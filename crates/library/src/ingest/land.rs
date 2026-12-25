@@ -8,8 +8,10 @@ use crate::bibtex::{Entry, Part};
 use crate::hidden::{self, Hidden};
 use crate::ids::{EntryIds, Identifier};
 use crate::item::{self, BIB_FILE, Item};
+use crate::kept::{Kept, Of};
 use crate::lock::{Lock, LockEntry};
 use crate::metadata::Metadata;
+use crate::project::Project;
 use crate::net::Recognized;
 use crate::{Error, Result, collection, guard, key};
 use std::path::{Path, PathBuf};
@@ -233,7 +235,7 @@ impl Ingest<'_> {
                         self.reindex(n.pos);
                         self.there.insert(opts.collection.folded());
                     }
-                    Ok(n.added(item))
+                    Ok(n.added(&self.lib.project, item))
                 }
                 Err(e) => {
                     failed.push(n.dir);
@@ -330,15 +332,16 @@ impl Named {
         Some(LockEntry { name, hash: p.hash.clone(), url: p.url.clone() })
     }
 
-    fn added(self, item: Option<Item>) -> Added {
+    fn added(self, project: &Project, item: Option<Item>) -> Added {
+        let made = Of::new(&project.root, &self.key);
         Added {
             attachment: self.attachment(),
+            kept: self.new.fetched.filter(|_| item.is_some()).map(|bib| Kept::Fetched(made, bib)).into_iter().collect(),
             item,
             key: self.key,
             dir: self.dir,
             action: Action::Created,
             entry: self.new.entry,
-            fetched: self.new.fetched,
             resolved: self.new.resolved,
             recognized: self.new.recognized,
             incomplete: self.new.incomplete,

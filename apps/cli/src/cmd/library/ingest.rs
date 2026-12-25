@@ -10,7 +10,7 @@ use crate::Global;
 use crate::out::{BIN, Fail, line, print_json};
 use clap::{Args, ValueEnum};
 use lanti_library::ingest::fetch;
-use lanti_library::ingest::{self, Action, AddError, AddOptions, Added, Ingest, NewVersion, Request, Services};
+use lanti_library::ingest::{self, Action, AddError, AddOptions, Ingest, NewVersion, Request, Services};
 use lanti_library::item::LOCK_FILE;
 use lanti_library::net::Net;
 use lanti_library::reffile::RefFile;
@@ -266,11 +266,8 @@ pub(super) fn add_all(p: &Project, requests: Vec<Asked>, dry_run: bool, again: b
     let remember = super::store::Remember::default();
     let mut outcomes = VecDeque::with_capacity(readable.len());
     ing.add_all(&readable, |outcome| {
-        // The BibTeX as fetched, for the update check to come (spec 7.3, 8).
-        if let Ok(Added { fetched: Some(bib), key, .. }) = &outcome
-            && !dry_run
-        {
-            remember.fetched(&p.root, key, bib);
+        if let Ok(added) = &outcome {
+            remember.keep(&added.kept);
         }
         outcomes.push_back(outcome);
     });
@@ -426,9 +423,7 @@ pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fa
         Err(AddError::OtherVersion { key, .. }) => return Err(Fail::of("duplicate", format!("{} turns out to be {key}, which the project has already", a.key))),
         Err(AddError::Failed(e)) => return Err(fail(e)),
     };
-    if let Some(bib) = done.fetched.as_deref().filter(|_| !a.dry_run) {
-        super::store::Remember::default().fetched(&p.root, &done.key, bib);
-    }
+    super::store::Remember::default().keep(&done.kept);
     let doc = LibCompleteDoc {
         schema: schema("lib-complete"),
         project: project_doc(&p),

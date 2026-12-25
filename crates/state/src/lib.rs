@@ -29,6 +29,7 @@ pub use lanti_library::{Error, Result};
 pub use lanti_library::reading::{RECENT_SEARCHES, ReadingStatus, reading_status};
 
 use engine::{Db, Val};
+use lanti_library::kept::{Kept, Of};
 use lanti_library::reading::read_elsewhere;
 use lanti_library::time::now;
 use std::fs::File;
@@ -356,23 +357,20 @@ impl Store {
         Ok(())
     }
 
-    /// The item's key changed from `old` to `new` (after `lib rename`): its row moves. A row
-    /// already under `new` (left by an item that no longer exists) is replaced. Whether a row moved.
-    pub fn rename_item(&self, project: &Path, old: &str, new: &str) -> Result<bool> {
-        let sql = "UPDATE OR REPLACE item SET key = ?3 WHERE project = ?1 AND key = ?2";
-        Ok(self.db.exec(sql, vec![project_key(project).into(), old.into(), new.into()])? > 0)
-    }
-
-    /// The item `old` of the project `from` was copied or moved (`moved`) into the project `to`, as
-    /// `new`: its row goes with it, times and all, and a move leaves none behind.
-    pub fn carry_item(&self, from: &Path, old: &str, to: &Path, new: &str, moved: bool) -> Result<()> {
+    /// What an operation on a project's items makes of their rows, all or none. One that comes to
+    /// where a row is already (left by an item that no longer exists) replaces it.
+    pub fn keep(&self, kept: &[Kept]) -> Result<()> {
+        let from_to = |from: &Of, to: &Of| vec![project_key(&from.project).into(), from.key.as_str().into(), project_key(&to.project).into(), to.key.as_str().into()];
         self.db.tx(|db| {
-            let sql = "INSERT OR REPLACE INTO item (project, key, fetched, fetched_at, checked_at) SELECT ?3, ?4, fetched, fetched_at, checked_at FROM item WHERE project = ?1 AND key = ?2";
-            db.exec(sql, vec![project_key(from).into(), old.into(), project_key(to).into(), new.into()])?;
-            if moved {
-                self.forget_item(from, old)?;
-            }
-            Ok(())
+            kept.iter().try_for_each(|k| match k {
+                Kept::Fetched(of, bibtex) => self.set_fetched(&of.project, &of.key, bibtex),
+                Kept::Moved { from, to } => db.exec("UPDATE OR REPLACE item SET project = ?3, key = ?4 WHERE project = ?1 AND key = ?2", from_to(from, to)).map(drop),
+                Kept::Copied { from, to } => {
+                    let sql = "INSERT OR REPLACE INTO item (project, key, fetched, fetched_at, checked_at) SELECT ?3, ?4, fetched, fetched_at, checked_at FROM item WHERE project = ?1 AND key = ?2";
+                    db.exec(sql, from_to(from, to)).map(drop)
+                }
+                Kept::Gone(of) => self.forget_item(&of.project, &of.key).map(drop),
+            })
         })
     }
 

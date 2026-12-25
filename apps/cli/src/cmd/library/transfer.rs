@@ -249,12 +249,7 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
     let mut dst = dst_p.as_ref().map(super::read_to_add);
     let report = transfer::transfer(&mut src, dst.as_mut(), &what, mode, &Options { collection, from, dry_run: a.dry_run }).map_err(fail)?;
     let to_p = if report.same_project { &src_p } else { dst_p.as_ref().unwrap_or(&src_p) };
-    if !a.dry_run {
-        let remember = super::store::Remember::default();
-        for (r, moved) in report.carried(mode) {
-            remember.carried(&src_p.root, &r.key, &to_p.root, &r.new_key, moved);
-        }
-    }
+    super::store::Remember::default().keep(&report.kept);
     for r in &report.items {
         let mut d = TransferResultDoc {
             new_key: (r.new_key != r.key).then(|| r.new_key.clone()),

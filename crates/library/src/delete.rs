@@ -11,6 +11,7 @@
 //!   puts it back as it was. An item in it that is in another collection too, which isn't being
 //!   deleted, is moved there first unless it is named itself; when one can't be, no collection goes.
 
+use crate::kept::{Kept, Of};
 use crate::link::{self, Unlinked};
 use crate::project::Project;
 use crate::scan::{self, Library};
@@ -59,6 +60,7 @@ pub struct Deleted {
     pub rescued: Vec<(PathBuf, PathBuf)>,
     /// Links that lead nowhere now: to an item that went or moved.
     pub unlinked: Vec<Unlinked>,
+    pub kept: Vec<Kept>,
 }
 
 /// Only the project's own items are deleted from it.
@@ -145,6 +147,7 @@ impl Plan {
             folders: self.folders.iter().map(|f| (f.clone(), goes(f))).collect(),
             rescued: moved.to_vec(),
             unlinked: Vec::new(),
+            kept: Vec::new(),
         }
     }
 
@@ -181,6 +184,7 @@ impl Plan {
             }
         }
         (out.rescued, out.unlinked) = (r.moved, r.unlinked);
+        out.kept = out.items.iter().filter(|(_, _, went)| went.is_ok()).map(|(_, key, _)| Kept::Gone(Of::new(&self.project.root, key))).collect();
         // The links that led to what went, but for those that went with a collection.
         let links = link::by_item(&now.links);
         let gone = out.items.iter().filter(|(_, _, went)| went.is_ok()).filter_map(|(dir, ..)| links.get(dir.as_path()));

@@ -37,16 +37,17 @@
 //! a target that is an item or a link, a collection into itself); after that each item has its
 //! own outcome, and one failing doesn't stop the rest (spec 7.2: each input's result reported).
 
+use crate::collection::{self, Place};
 use crate::hidden::{self, Hidden};
 use crate::ingest::dup::{self, Rule};
 use crate::item::{BIB_FILE, Item, is_item};
+use crate::kept::{Kept, Of};
 use crate::link::{self, Link, State, Unlinked};
 use crate::moving::{copy_to_stage, put_in_place, remove_original, rename_to};
 use crate::rename;
 use crate::scan::{self, Library};
 use crate::tree::{Renamed, entries_of, move_file, refuse_symlinks, regular, stamps, survey, taken};
-use crate::collection::Place;
-use crate::{Collection, Error, Result, collection, guard, key};
+use crate::{Collection, Error, Result, guard, key};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -165,6 +166,7 @@ pub struct Report {
     pub bad_links: Vec<Unlinked>,
     /// Files of the collections themselves (beside the items) that couldn't be copied or moved.
     pub bad_files: Vec<(PathBuf, Error)>,
+    pub kept: Vec<Kept>,
 }
 
 impl Report {
@@ -178,12 +180,6 @@ impl Report {
     pub fn landed(&self, mode: Mode) -> impl Iterator<Item = (&ItemResult, bool)> {
         let themselves = self.items.iter().filter(move |r| mode != Mode::Link && !r.link && matches!(r.status, Status::Done));
         themselves.map(move |r| (r, mode == Mode::Move && !r.copied))
-    }
-
-    /// Those of [`Report::landed`] that what the state store keeps of an item is to follow: its
-    /// key or its project is another now.
-    pub fn carried(&self, mode: Mode) -> impl Iterator<Item = (&ItemResult, bool)> {
-        self.landed(mode).filter(|(_, moved)| !(*moved && self.same_project))
     }
 }
 
@@ -904,7 +900,22 @@ impl<'a> Run<'a> {
         }
         let left = &self.report.left;
         self.report.named.retain(|(from, ..)| !left.contains(from));
+        if !self.dry {
+            self.report.kept = self.kept();
+        }
         self.report
+    }
+
+    /// For what is kept of the items: one moved within its project has its project and key still.
+    fn kept(&self) -> Vec<Kept> {
+        let to = self.dst.as_deref().unwrap_or(self.src);
+        let landed = self.report.landed(self.mode).filter(|(_, moved)| !moved || self.dst.is_some());
+        landed
+            .map(|(r, moved)| {
+                let (from, to) = (Of::new(&self.src.project.root, &r.key), Of::new(&to.project.root, &r.new_key));
+                if moved { Kept::Moved { from, to } } else { Kept::Copied { from, to } }
+            })
+            .collect()
     }
 
     /// The items and links under `dir` all failed with `e` (the collection's folder couldn't be made or read).

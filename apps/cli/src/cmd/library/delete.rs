@@ -82,12 +82,7 @@ pub fn run(a: &DeleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     }
     let plan = delete::plan(&lib, &dirs, &out.collections).map_err(fail)?;
     let did = if a.dry_run { plan.done() } else { plan.apply(&lanti_trash::Trash).map_err(fail)? };
-    if !a.dry_run {
-        let remember = super::store::Remember::default();
-        for (_, key, _) in did.items.iter().filter(|(_, _, went)| went.is_ok()) {
-            remember.forget(&p.root, key);
-        }
-    }
+    super::store::Remember::default().keep(&did.kept);
     let bad = bad_links(&p.root, &did.unlinked);
     out.take(did);
     let doc = LibDeleteDoc { schema: schema("lib-delete"), project: project_doc(&p), dry_run: a.dry_run, results: out.results, bad_links: bad };

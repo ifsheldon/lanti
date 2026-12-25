@@ -10,10 +10,10 @@ use clap::Args;
 use lanti_connector::{Event, Host, Place, What};
 use lanti_library::ingest::Services;
 use lanti_library::net::Net;
-use lanti_library::{Collection, Project, collection};
+use lanti_library::{Collection, Kept, Project, collection};
 use schemars::JsonSchema;
 use serde::Serialize;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 #[derive(Args, Debug)]
@@ -63,12 +63,6 @@ struct Cli {
     remember: Mutex<super::store::Remember>,
 }
 
-impl Cli {
-    fn remember(&self, f: impl FnOnce(&super::store::Remember)) {
-        f(&self.remember.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
-    }
-}
-
 impl Host for Cli {
     fn marker(&self) -> &str {
         crate::brand::PROJECT_FILE
@@ -90,12 +84,8 @@ impl Host for Cli {
         self.dry_run
     }
 
-    fn fetched(&self, root: &Path, key: &str, bibtex: &str) {
-        self.remember(|r| r.fetched(root, key, bibtex));
-    }
-
-    fn carried(&self, from: &Path, old: &str, to: &Path, new: &str) {
-        self.remember(|r| r.carried(from, old, to, new, true));
+    fn keep(&self, kept: &[Kept]) {
+        self.remember.lock().unwrap_or_else(std::sync::PoisonError::into_inner).keep(kept);
     }
 
     fn event(&self, e: &Event) {

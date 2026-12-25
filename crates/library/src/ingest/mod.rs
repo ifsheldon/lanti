@@ -25,6 +25,7 @@ pub use version::{Relocated, Slot};
 use crate::bibtex::{self, Entry};
 use crate::ids::{self, EntryIds, Identifier};
 use crate::item::Item;
+use crate::kept::Kept;
 use crate::lock::{self, LockEntry};
 use crate::net::{Address, Downloader, NetError, NetErrorKind, Recognized, Recognizer, RecognizerInput, Resolver};
 use crate::scan::Library;
@@ -127,8 +128,8 @@ pub struct Added {
     /// The entry as `ref.bib` has it.
     pub entry: Entry,
     /// The resolver's BibTeX as it came, before its key and form were changed: what a later
-    /// update check compares against (the app keeps it in its state; nothing in the project).
-    pub fetched: Option<String>,
+    /// update check compares against.
+    pub kept: Vec<Kept>,
     /// The identifier the entry was resolved from.
     pub resolved: Option<Identifier>,
     pub recognized: Option<Recognized>,

@@ -8,6 +8,7 @@ use super::{AddError, FirstLook, Ingest, dup, fill_from_recognized};
 use crate::bibtex::Entry;
 use crate::ids::{self, EntryIds, Identifier};
 use crate::item;
+use crate::kept::{Kept, Of};
 use crate::net::{NetError, NetErrorKind, Recognized};
 use crate::{Error, key};
 use std::path::PathBuf;
@@ -19,8 +20,8 @@ pub struct Completed {
     pub dir: PathBuf,
     /// The entry as `ref.bib` has it now.
     pub entry: Entry,
-    /// The resolver's BibTeX as it came, for the app's state (as `Added::fetched`).
-    pub fetched: Option<String>,
+    /// The resolver's BibTeX as it came, as `Added::kept` has it.
+    pub kept: Vec<Kept>,
     pub resolved: Option<Identifier>,
     pub recognized: Option<Recognized>,
     /// The key the new data would give, when it isn't the item's: offered, never applied.
@@ -128,6 +129,7 @@ impl Ingest<'_> {
             self.read_again(pos);
         }
         drop(held);
-        Ok(Completed { suggested_key: (!key::same(&suggested, &key)).then_some(suggested), key, dir, entry, fetched, resolved, recognized, possible_duplicates: possible })
+        let kept = fetched.filter(|_| !dry_run).map(|bib| Kept::Fetched(Of::new(&self.lib.project.root, &key), bib)).into_iter().collect();
+        Ok(Completed { suggested_key: (!key::same(&suggested, &key)).then_some(suggested), key, dir, entry, kept, resolved, recognized, possible_duplicates: possible })
     }
 }

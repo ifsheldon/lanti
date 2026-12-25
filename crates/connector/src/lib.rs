@@ -18,7 +18,7 @@ mod received;
 mod service;
 mod session;
 
-use lanti_library::{Collection, Project};
+use lanti_library::{Collection, Kept, Project};
 use lanti_library::ingest::Services;
 use service::Service;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
@@ -125,10 +125,8 @@ pub trait Host: Send + Sync {
     fn dry_run(&self) -> bool {
         false
     }
-    /// A lookup gave this BibTeX for the item: kept for the update check (spec 7.3).
-    fn fetched(&self, root: &Path, key: &str, bibtex: &str);
-    /// An item went to another project.
-    fn carried(&self, from: &Path, old: &str, to: &Path, new: &str);
+    /// For the state store, from an operation's result.
+    fn keep(&self, kept: &[Kept]);
     fn event(&self, e: &Event);
     /// Show an item to the person, in the library's own window; the extension brings that to the
     /// front. False when there is no such window to show it in.

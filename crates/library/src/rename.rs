@@ -12,6 +12,7 @@
 //! A rename is the person choosing the key, so `metadata.toml`'s `provisional-key` goes with it.
 
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
+use crate::kept::{Kept, Of};
 use crate::link;
 use crate::project::Project;
 use crate::scan::{self, Library};
@@ -30,6 +31,14 @@ pub struct RenamePlan {
     /// Files in the folder rewritten: (name, new text).
     pub writes: Vec<(String, String)>,
     project: Project,
+}
+
+/// What [`RenamePlan::apply`] did besides what the plan says.
+#[derive(Debug)]
+pub struct Renamed {
+    /// The links that couldn't be made right, with why.
+    pub unlinked: Vec<link::Unlinked>,
+    pub kept: Vec<Kept>,
 }
 
 /// The new name of a file named after `old` (`old.pdf` → `new.pdf`), and of another arXiv
@@ -188,8 +197,8 @@ impl RenamePlan {
     /// Do it, on the project as it is now: others may have written since the plan was made (a
     /// note on the item, another item with the key), so what changes is worked out again while
     /// no one else can, and `moves` and `writes` are then what was done. The links to the item
-    /// that couldn't be made right after, with why: the rename itself is done.
-    pub fn apply(&mut self) -> Result<Vec<link::Unlinked>> {
+    /// that couldn't be made right after are said, with why: the rename itself is done.
+    pub fn apply(&mut self) -> Result<Renamed> {
         let _project = guard::projects([self.project.root.as_path()])?;
         let now = scan::folders(&self.project);
         if !now.items.contains(&self.from) {
@@ -203,7 +212,8 @@ impl RenamePlan {
             (self.moves, self.writes) = changes(&self.from, &self.to, &self.old, &self.new)?;
             rename_item(&self.from, &self.to, &self.moves, &self.writes)?;
         }
-        Ok(link::relink(&now.links, &[(self.from.clone(), self.to.clone())]))
+        let of = |key: &str| Of::new(&self.project.root, key);
+        Ok(Renamed { unlinked: link::relink(&now.links, &[(self.from.clone(), self.to.clone())]), kept: vec![Kept::Moved { from: of(&self.old), to: of(&self.new) }] })
     }
 }
 

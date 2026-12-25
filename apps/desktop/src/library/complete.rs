@@ -126,9 +126,7 @@ impl Back {
         match r {
             Ok(done) => {
                 // Kept for its project, even if no window shows it any more.
-                if let Some(bib) = &done.fetched {
-                    super::remember::fetched(self, &root, &done.key, bib);
-                }
+                super::remember::keep(self, done.kept);
                 self.reload(&root, &[done.dir]);
             }
             Err(e) => {

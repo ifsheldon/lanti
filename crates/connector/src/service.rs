@@ -125,9 +125,7 @@ impl Service {
     fn went(&self, saved: &mut Saved, lib: &Library, r: Result<Added, AddError>) {
         match r {
             Ok(a) => {
-                if let Some(bib) = a.fetched.as_deref().filter(|_| !self.host.dry_run()) {
-                    self.host.fetched(&saved.root, &a.key, bib);
-                }
+                self.host.keep(&a.kept);
                 if let Some(t) = a.entry.title() {
                     saved.title = t;
                 }
@@ -550,14 +548,12 @@ impl Service {
         let mut dst = if to.root == i.root { None } else { Some(scan::scan(&Project::open(&to.root, self.host.marker())?)) };
         let opts = transfer::Options { collection: to.collection.clone(), from: None, dry_run: false };
         let report = transfer::transfer(&mut src, dst.as_mut(), &[transfer::What::Item(i.key.clone())], Mode::Move, &opts)?;
+        self.host.keep(&report.kept);
         let Some(r) = report.items.into_iter().next() else { return Err(Error::new("no_such_item", format!("no item {}", i.key))) };
         match r.status {
             Status::Done | Status::Unchanged => {}
             Status::Duplicate { key, .. } => return Err(Error::new("duplicate", format!("that project has it already, as {key}: it stays where it is"))),
             Status::Failed(e) => return Err(e),
-        }
-        if !report.same_project {
-            self.host.carried(&i.root, &i.key, &to.root, &r.new_key);
         }
         i.root.clone_from(&to.root);
         i.collection.clone_from(&to.collection);

@@ -231,7 +231,7 @@ impl Ingest<'_> {
             key,
             dir,
             action: if replaced { Action::Replaced } else { Action::Attached },
-            fetched: None,
+            kept: Vec::new(),
             resolved: None,
             recognized: None,
             incomplete: None,

@@ -51,10 +51,7 @@ impl Back {
                 continue;
             }
             if let Ok(a) = &mut d.result {
-                // The BibTeX as fetched, for the update check to come (spec 7.3, 8), in its project.
-                if let Some(bib) = &a.fetched {
-                    crate::library::remember::fetched(self, &d.job.root, &a.key, bib);
-                }
+                crate::library::remember::keep(self, std::mem::take(&mut a.kept));
                 fresh.entry(d.job.root.clone()).or_default().push((a.dir.clone(), a.item.take()));
                 // Its collection was deleted meanwhile, and takes it along to the trash.
                 if self.trash.borrow().hides_collection(&d.job.root, &d.job.opts.collection.to_string()) {

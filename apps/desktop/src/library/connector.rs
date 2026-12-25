@@ -11,7 +11,7 @@ use super::{ingest, network, platform, projects, resident};
 use crate::app::App;
 use crate::i18n::display_name;
 use lanti_connector::{Event, Host, Place, What};
-use lanti_library::Collection;
+use lanti_library::{Collection, Kept};
 use lanti_library::ingest::Services;
 use lanti_library::net::Net;
 use lanti_state::Store;
@@ -179,17 +179,6 @@ struct Desk {
     net: Net,
 }
 
-impl Desk {
-    /// Opened for each thing kept, and not the window's own connection: there may be no window,
-    /// and one held open would go on with a damaged store after the window's thread replaced it.
-    fn keep(&self, f: impl FnOnce(&Store) -> lanti_state::Result<()>) {
-        let path = lanti_state::default_path(crate::brand::BUNDLE_ID).ok_or_else(|| lanti_state::Error::new("io", "no state folder"));
-        if let Err(e) = path.and_then(|p| Store::open(&p)).and_then(|s| f(&s)) {
-            tracing::warn!("couldn't keep what was fetched for a paper from the browser: {e}");
-        }
-    }
-}
-
 impl Host for Desk {
     fn marker(&self) -> &str {
         crate::brand::PROJECT_FILE
@@ -226,12 +215,17 @@ impl Host for Desk {
         network::services(&self.net, None)
     }
 
-    fn fetched(&self, root: &Path, key: &str, bibtex: &str) {
-        self.keep(|s| s.set_fetched(root, key, bibtex));
-    }
-
-    fn carried(&self, from: &Path, old: &str, to: &Path, new: &str) {
-        self.keep(|s| s.carry_item(from, old, to, new, true));
+    /// The store opened for each thing kept, and not the window's own connection: there may be no
+    /// window, and one held open would go on with a damaged store after the window's thread
+    /// replaced it.
+    fn keep(&self, kept: &[Kept]) {
+        if kept.is_empty() {
+            return;
+        }
+        let path = lanti_state::default_path(crate::brand::BUNDLE_ID).ok_or_else(|| lanti_state::Error::new("io", "no state folder"));
+        if let Err(e) = path.and_then(|p| Store::open(&p)).and_then(|s| s.keep(kept)) {
+            tracing::warn!("couldn't keep what was fetched for a paper from the browser: {e}");
+        }
     }
 
     fn shows(&self) -> bool {

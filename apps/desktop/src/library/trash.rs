@@ -598,6 +598,7 @@ impl Back {
         for (g, went) in answers {
             // Before the folders are looked at again: the tabs on what moved go on there.
             self.moved(went.rescued);
+            remember::keep(self, went.kept);
             self.trashed(&g, went.items);
             if let Some(c) = &g.collection {
                 self.collection_trashed(&g, c, went.folders);
@@ -623,10 +624,6 @@ impl Back {
     fn trashed(&self, g: &Going, done: Vec<(PathBuf, String, Result<(), Error>)>) {
         let dirs: Vec<PathBuf> = done.iter().map(|(d, _, _)| d.clone()).collect();
         self.trash.borrow_mut().show();
-        // What was kept of an item that went goes with it, in the project it was in.
-        for (_, key, _) in done.iter().filter(|(_, _, r)| r.is_ok()) {
-            remember::forget(self, &g.root, key);
-        }
         let named: Vec<What> = done.iter().filter(|(_, _, r)| r.is_ok()).map(|(_, key, _)| What::Item(key.clone())).collect();
         self.clip.borrow_mut().trashed(&g.root, &named);
         // The tabs showing an item that went close with it; one still within its Undo stays open.
