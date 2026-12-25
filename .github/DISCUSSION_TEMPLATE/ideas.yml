@@ -1,0 +1,14 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For an idea you want to talk over first. If you know what you need, [open an issue](https://github.com/ifsheldon/lanti/issues/new?template=idea.yml).
+
+        适合想先聊聊的想法。已经知道需要什么的话，请[开一个 issue](https://github.com/ifsheldon/lanti/issues/new?template=idea.yml)。
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea · 你的想法
+      description: What you are trying to do, and how it goes today. 你想做的事，现在是怎么做的。
+    validations:
+      required: true

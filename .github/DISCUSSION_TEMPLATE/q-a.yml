@@ -1,0 +1,19 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [documentation](https://lanti.reify.ing/docs/) and its [questions and answers](https://lanti.reify.ing/docs/faq/) may have it already. If something is broken, [report a bug](https://github.com/ifsheldon/lanti/issues/new?template=bug.yml) instead.
+
+        [文档](https://lanti.reify.ing/zh/docs/)和[常见问题](https://lanti.reify.ing/zh/docs/faq/)里也许已经有答案。如果是哪里坏了，请[报告问题](https://github.com/ifsheldon/lanti/issues/new?template=bug.yml)。
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question · 你的问题
+      description: What you want to do, and what you have tried. 你想做什么，试过什么。
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and system · 版本和系统
+      placeholder: Lanti 0.1.0, macOS 27.3

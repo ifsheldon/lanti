@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Question · 提问
+    url: https://github.com/ifsheldon/lanti/discussions/new?category=q-a
+    about: Ask how to do something. 问某件事怎么做。
   - name: Security · 安全问题
     url: https://github.com/ifsheldon/lanti/security/policy
     about: Please report a vulnerability in private. 请私下报告漏洞。
