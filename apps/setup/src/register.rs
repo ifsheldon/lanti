@@ -24,6 +24,8 @@ use windows_registry::CURRENT_USER;
 
 use crate::install::{ID, MAKER, NAME, SCHEME, VERSION, WEBSITE, app_exe};
 
+/// The app looks for its entry here to know its folder (`updater/windows.rs`), and install.ps1 to
+/// uninstall.
 const UNINSTALL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
 const START_MENU_REL: &str = r"Microsoft\Windows\Start Menu\Programs";
 
@@ -276,7 +278,8 @@ pub fn unlist() -> Result<(), String> {
 }
 
 /// The user's PATH (`HKCU\Environment`), with `dir` added or removed; every open program learns
-/// of it, so a new terminal finds the CLI without signing out.
+/// of it, so a new terminal finds the CLI without signing out. install.ps1 does the same for the CLI
+/// alone (`Edit-UserPath`).
 fn add_to_path(dir: &Path) -> windows::core::Result<()> {
     edit_path(dir, true)
 }

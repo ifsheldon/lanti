@@ -54,7 +54,8 @@ function Installed([string]$exe) {
   $version
 }
 
-# The user's PATH with $cliDir added or removed, its %VARIABLES% kept as they are written.
+# The user's PATH with $cliDir added or removed, its %VARIABLES% kept as they are written; the
+# setup's `edit_path` does the same (apps/setup/src/register.rs).
 function Edit-UserPath([bool]$add) {
   $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
   try {

@@ -23,7 +23,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, Once, PoisonError};
 use std::time::Duration;
 
-/// The argument the process that stays is started with.
+/// The argument the process that stays is started with. Spelled again in the setup
+/// (`apps/setup/src/install.rs`, `STAY`) and in the launch agent (`scripts/bundle-macos.sh`).
 pub const ARG: &str = "--stay";
 /// The setting.
 const KEY: &str = "library.stay-in-background";

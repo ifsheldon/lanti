@@ -29,7 +29,7 @@ VERSION=$(pkg_version "$ROOT/apps/desktop/Cargo.toml")
 }
 
 # The licence texts a package carries, by name: all copied but the last, which is made. install.sh
-# has the same list.
+# and the app's updater (updater/launcher.rs) have the same list.
 LICENCES="LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt"
 
 # licences <dir> [<target triple> [<package>...]]: the licence texts every package carries, into

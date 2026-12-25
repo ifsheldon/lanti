@@ -109,7 +109,8 @@ marker="X-Reader-Installer=install.sh"
 # Linux: the receipt the app's updater reads (updater/linux.rs): the app here came from the GitHub
 # releases, so it may replace itself in this folder.
 receipt="$data/$id/install.json"
-# Linux: the licence texts, where the app's About finds them (scripts/brand.sh has the same list).
+# Linux: the licence texts, where the app's About finds them (scripts/brand.sh and updater/launcher.rs
+# have the same list).
 texts="LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt"
 shared="$(dirname "$dir")/share/$id"
 

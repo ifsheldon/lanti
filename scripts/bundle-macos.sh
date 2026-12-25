@@ -113,7 +113,7 @@ done
 # macOS asks once whether the app may find devices on the local network, saying why.
 LOCALIZATIONS=$(for f in "$ROOT"/crates/i18n/locales/*.ftl; do printf '<string>%s</string>' "$(basename "$f" .ftl)"; done)
 # What the system starts at login once the person switches it on in Settings
-# (apps/desktop/src/library/resident.rs): the app's program without a window. A launch agent, since
+# (apps/desktop/src/library/resident.rs, `ARG`): the app's program without a window. A launch agent, since
 # a login item gets no arguments.
 mkdir -p "$APP/Contents/Library/LaunchAgents"
 cat > "$APP/Contents/Library/LaunchAgents/$ID.stay.plist" <<EOF
