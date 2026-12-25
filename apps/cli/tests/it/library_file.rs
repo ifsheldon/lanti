@@ -1,7 +1,7 @@
 //! `lib file` end to end (spec 16): a reference file looked into, converted, its keys and fields
 //! changed, without a project.
 
-use super::library::project;
+use super::library::{project, put};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -84,6 +84,17 @@ fn edits_at_once_all_stay() {
         }
     });
     assert_eq!(read(&d, "a.bib").matches("2020").count(), 8, "{}", read(&d, "a.bib"));
+}
+
+/// An item's `ref.bib` is changed as any `.bib`; another `.bib` in its folder is an attachment.
+#[test]
+fn an_attachment_is_never_edited() {
+    let (_, p, _) = folder("attached", &[]);
+    let entry = "@article{k1,\n  title = {T},\n}\n";
+    put(&p, "refs/k1", &[("ref.bib", entry), ("more.bib", entry)]);
+    let edit = |f: &str| run(&p, &["edit", f, "k1", "--set", "year=2017"]).status.code();
+    assert_eq!((edit("refs/k1/ref.bib"), edit("refs/k1/more.bib")), (Some(0), Some(2)));
+    assert_eq!(read(&p, "refs/k1/more.bib"), entry);
 }
 
 /// BibTeX reads a key up to a comma or white space: a DOI is one, and so is `Smith(2010)`.

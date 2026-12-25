@@ -3,6 +3,7 @@
 //! needs a project, and none puts anything in one (`lib add` does).
 
 use super::common::warn;
+use super::item_ref::attachment_of;
 use super::{fail, schema};
 use crate::Global;
 use crate::out::{BIN, Fail, emit, err_line, line, note, print_json};
@@ -428,8 +429,10 @@ fn place(f: &RefFile, key: &str) -> Result<usize, Fail> {
 fn put((file, read): (&Path, &[u8]), f: &mut RefFile, new: String, output: Option<&str>, force: bool, dry_run: bool) -> Result<(Option<String>, Option<String>), Fail> {
     let to = match output {
         None => {
-            // An item's `ref.bib` too: one field changed is still the item's file.
-            crate::confine::within(&file.to_string_lossy())?;
+            // An item's `ref.bib` too: one field changed is still the item's file. A `.bib` that is
+            // an item's attachment isn't changed, as none is.
+            let may = if attachment_of(file).is_some() { crate::confine::write } else { crate::confine::within };
+            may(&file.to_string_lossy())?;
             Some(file)
         }
         o => new_file(o, force)?,
