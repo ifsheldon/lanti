@@ -347,6 +347,10 @@ pub fn bring(doc: &EditDoc, pdf: &Inspector, hidden: &[&str], from: Option<Sourc
     };
     let known = index(&known);
     x.marks.retain(|a| known.find(a).is_empty());
+    // All of it brought in before: what is asked for now is the rest.
+    if x.marks.is_empty() && from.is_none() {
+        return Ok(pages(own, &[]));
+    }
     let on_pages = index(&own.marks);
     let mut in_xfdf = HashSet::new();
     let mut differ = 0;
