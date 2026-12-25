@@ -3164,6 +3164,7 @@ library-why-full = ディスクに空き領域がありません。
 library-why-read-only = ディスクは読み出し専用です。
 library-why-read-only-file = 「{ $name }」は読み出し専用です。
 library-why-gone = 「{ $name }」はもうありません。
+library-why-in-use = 「{ $name }」はほかのプログラムで開かれています。そちらで閉じてから、もう一度お試しください。
 library-why-broke = { $app } の内部で問題が起きました。
 library-why-busy = ほかのプログラムがこのプロジェクトを変更しています。しばらくしてからもう一度お試しください。
 library-unread-folders = { $names } を読み込めません

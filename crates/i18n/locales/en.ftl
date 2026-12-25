@@ -5318,6 +5318,8 @@ library-why-read-only = The disk is read-only.
 library-why-read-only-file = “{ $name }” is read-only.
 # Library: why something failed: the file or folder $name isn't there any more.
 library-why-gone = “{ $name }” isn’t there any more.
+# Why something failed, on Windows: another program has the file $name open, and lets no one else use it. Sentences of their own.
+library-why-in-use = Another program has “{ $name }” open. Close it there, then try again.
 # Why something failed: a fault of the app's own. A sentence of its own.
 library-why-broke = Something went wrong inside { $app }.
 # Why something failed: another program or window is writing in the same project, for a long time. Sentences of their own.

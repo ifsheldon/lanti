@@ -3155,6 +3155,7 @@ library-why-full = 디스크가 가득 찼습니다.
 library-why-read-only = 디스크가 읽기 전용입니다.
 library-why-read-only-file = “{ $name }”은(는) 읽기 전용입니다.
 library-why-gone = “{ $name }”이(가) 더 이상 없습니다.
+library-why-in-use = 다른 프로그램에서 “{ $name }”을(를) 열어 두었습니다. 그 프로그램에서 닫은 다음 다시 시도하세요.
 library-why-broke = { $app } 내부에서 문제가 발생했습니다.
 library-why-busy = 다른 프로그램이 이 프로젝트를 변경하고 있습니다. 잠시 후 다시 시도하세요.
 library-unread-folders = { $names }을(를) 읽을 수 없습니다

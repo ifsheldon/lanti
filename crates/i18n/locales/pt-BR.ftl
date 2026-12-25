@@ -3441,6 +3441,7 @@ library-why-full = O disco está cheio.
 library-why-read-only = O disco é somente leitura.
 library-why-read-only-file = “{ $name }” é somente leitura.
 library-why-gone = “{ $name }” não está mais lá.
+library-why-in-use = “{ $name }” está aberto em outro programa. Feche-o lá e tente novamente.
 library-why-broke = Algo deu errado no { $app }.
 library-why-busy = Outro programa está alterando este projeto. Tente novamente em instantes.
 library-unread-folders = Não foi possível ler { $names }

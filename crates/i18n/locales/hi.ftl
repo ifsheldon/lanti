@@ -3364,6 +3364,7 @@ library-why-full = डिस्क भर गई है।
 library-why-read-only = डिस्क केवल पढ़ने के लिए है।
 library-why-read-only-file = “{ $name }” केवल पढ़ने के लिए है।
 library-why-gone = “{ $name }” अब मौजूद नहीं है।
+library-why-in-use = “{ $name }” किसी दूसरे प्रोग्राम में खुला है। उसे वहाँ बंद करें, फिर दोबारा कोशिश करें।
 library-why-broke = { $app } में कोई गड़बड़ी हुई।
 library-why-busy = कोई दूसरा प्रोग्राम इस प्रोजेक्ट को बदल रहा है। थोड़ी देर में फिर से कोशिश करें।
 library-unread-folders = { $names } पढ़ा नहीं जा सका

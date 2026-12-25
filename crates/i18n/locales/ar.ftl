@@ -3728,6 +3728,7 @@ library-why-full = القرص ممتلئ.
 library-why-read-only = القرص للقراءة فقط.
 library-why-read-only-file = «{ $name }» للقراءة فقط.
 library-why-gone = لم يعد «{ $name }» موجودًا.
+library-why-in-use = «{ $name }» مفتوح في برنامج آخر. أغلقه هناك ثم أعد المحاولة.
 library-why-broke = حدث خطأ داخل { $app }.
 library-why-busy = يغيّر برنامج آخر هذا المشروع الآن. أعد المحاولة بعد لحظات.
 library-unread-folders = تعذّرت قراءة { $names }

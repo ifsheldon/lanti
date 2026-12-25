@@ -3390,6 +3390,7 @@ library-why-full = Das Volume ist voll.
 library-why-read-only = Das Volume ist schreibgeschützt.
 library-why-read-only-file = „{ $name }“ ist schreibgeschützt.
 library-why-gone = „{ $name }“ ist nicht mehr vorhanden.
+library-why-in-use = „{ $name }“ ist in einem anderen Programm geöffnet. Schließe die Datei dort und versuche es noch einmal.
 library-why-broke = In { $app } ist ein Fehler aufgetreten.
 library-why-busy = Ein anderes Programm ändert dieses Projekt gerade. Versuche es gleich noch einmal.
 library-unread-folders = { $names } kann nicht gelesen werden

@@ -3137,6 +3137,7 @@ library-why-full = 磁盘已满。
 library-why-read-only = 磁盘是只读的。
 library-why-read-only-file = “{ $name }”是只读的。
 library-why-gone = “{ $name }”已经不在了。
+library-why-in-use = 另一个程序正打开着“{ $name }”。请先在那里关掉，再试一次。
 library-why-broke = { $app }内部出错了。
 library-why-busy = 另一个程序正在改这个项目，请稍后再试。
 library-unread-folders = 读不到 { $names }

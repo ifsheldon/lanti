@@ -3570,6 +3570,7 @@ library-why-full = Диск заполнен.
 library-why-read-only = Диск доступен только для чтения.
 library-why-read-only-file = «{ $name }» доступен только для чтения.
 library-why-gone = «{ $name }» больше нет на месте.
+library-why-in-use = «{ $name }» открыт в другой программе. Закройте его там и повторите попытку.
 library-why-broke = Внутри { $app } произошла ошибка.
 library-why-busy = Другая программа сейчас изменяет этот проект. Повторите попытку чуть позже.
 library-unread-folders = Не удалось прочитать { $names }
