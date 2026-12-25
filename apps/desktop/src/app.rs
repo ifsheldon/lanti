@@ -393,6 +393,8 @@ pub struct App {
     pub gotor_notice: Option<(String, Option<crate::nav::PendingGoToR>)>,
     /// SyncTeX Settings editor fields and inverse-search notice state.
     pub synctex: crate::synctex::State,
+    /// What the link under the pointer leads to.
+    pub link_preview: crate::link_preview::State,
 }
 
 /// How many recent files the empty window lists.
@@ -597,6 +599,7 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
         pending_gotor_pick_dest: None,
         gotor_notice: None,
         synctex: Default::default(),
+        link_preview: Default::default(),
         gpu: crate::gpu::Scenes::new(std::env::var_os(brand::env_var("TRACE")).is_some()),
         recent: Vec::new(),
         recents: Default::default(),
@@ -932,6 +935,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     changed |= crate::agents::poll(s, tx);
     changed |= crate::synctex::poll(s, tx);
     changed |= crate::reading::poll(s, tx);
+    changed |= crate::link_preview::poll(s, tx);
     changed |= crate::reading::images::poll(s, tx);
     changed |= crate::media::poll(s, tx);
     // Presentation's rendered pages, its timers and its transitions (src/present.rs).

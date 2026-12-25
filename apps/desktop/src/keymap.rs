@@ -467,6 +467,10 @@ fn run(s: &mut App, ev: &KeyEvent, tx: &mut Tx, phase: Phase) -> bool {
         s.held = None;
         s.space = None;
     }
+    // A key puts a link's preview away; Esc, only that.
+    if phase == Phase::First && crate::link_preview::close(s) && ev.key == Key::Escape && plain(ev) {
+        return true;
+    }
     let stack = stack(s, tx);
     if phase == Phase::First && stack.first() == Some(&Layer::Recording) {
         return crate::settings::record(s, ev, tx);
