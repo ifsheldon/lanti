@@ -1,22 +1,19 @@
 //! Annotations to and from other PDF programs (spec 5.2): `annotate export` and `annotate import`
-//! (XFDF, or the annotations a PDF's pages have), and `lib export KEY --pdf`, a copy of an item's
-//! PDF with its annotations drawn on it. `lanti-library` reads and writes XFDF,
+//! (XFDF, or the annotations a PDF's pages have). `lanti-library` reads and writes XFDF,
 //! `lanti-library-pdf`'s `own` does the rest; this wires them to arguments and output.
 
-use super::annotate::{annotation_value, item_ref, rel_file};
-use super::common::warn;
-use super::item_ref::{self, ItemRef};
-use super::{fail, schema};
+use super::{annotation_value, item_named, rel_file};
 use crate::Global;
+use crate::cmd::library::common::warn;
+use crate::cmd::library::item_ref::{self, ItemRef};
+use crate::cmd::library::{fail, schema};
 use crate::input::Input;
 use crate::out::{BIN, Fail, emit, line, note, print_json};
-use crate::write::{WriteOpts, Written};
 use clap::{Args, ValueEnum};
 use lanti_library::ingest::looks_like_pdf;
 use lanti_library::item::ANNOTATION_FILE;
 use lanti_library::{Json, annotate, fsio, xfdf};
 use lanti_library_pdf::own::{self, Source};
-use reader_ops::edit::SaveOptions;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -76,24 +73,6 @@ pub struct ImportArgs {
     pub password: crate::secret::PasswordArgs,
 }
 
-#[derive(Args, Debug)]
-pub struct LibExportArgs {
-    /// The item, KEY or @KEY (@KEY/FILE for another of its attachments).
-    pub key: String,
-    /// The PDF, its annotations drawn on it.
-    #[arg(long, required = true)]
-    pub pdf: bool,
-    /// The file to write.
-    #[arg(short, long, value_name = "FILE.pdf")]
-    pub output: String,
-    /// Put the annotations in the PDF as XFDF too, with the text they mark and their ids, for
-    /// another Lanti to read back. Their comments go with them either way.
-    #[arg(long)]
-    pub embed_xfdf: bool,
-    #[command(flatten)]
-    pub password: crate::secret::PasswordArgs,
-}
-
 /// `lanti.lib-annotate-export/1`
 #[derive(Serialize, JsonSchema)]
 pub struct LibAnnotateExportDoc {
@@ -140,23 +119,6 @@ pub struct LibAnnotateImportDoc {
     skipped: BTreeMap<String, usize>,
     /// The attachment's own annotations that are no longer shown, the annotation file having them.
     hidden: usize,
-}
-
-/// `lanti.lib-export/1`
-#[derive(Serialize, JsonSchema)]
-pub struct LibExportDoc {
-    schema: String,
-    key: String,
-    file: String,
-    output: Written,
-    /// Annotations drawn on it.
-    annotations: usize,
-    /// Left out: not found again in the item's PDF as it is now.
-    unlocated: usize,
-    /// Left out: of a kind that isn't drawn.
-    skipped: usize,
-    /// The XFDF is in it.
-    embedded_xfdf: bool,
 }
 
 /// The marks a PDF brings, or why the person has to choose.
@@ -276,7 +238,7 @@ fn read_marks(a: &ImportArgs, to: &ItemRef, password: Option<&str>) -> Result<(o
 
 pub fn import(a: &ImportArgs, g: &Global) -> Result<(), Fail> {
     let password = a.password.get()?;
-    let r = item_ref(&a.to)?;
+    let r = item_named(&a.to)?;
     let (brought, source) = read_marks(a, &r, password)?;
     let input = Input::open(&r.path.to_string_lossy(), password)?;
     let edit = crate::cmd::edit::open(&input, password)?;
@@ -313,43 +275,4 @@ pub fn import(a: &ImportArgs, g: &Global) -> Result<(), Fail> {
         line(format!("{} of them are on the PDF's pages too, and are shown once, from the file", doc.hidden))?;
     }
     Ok(())
-}
-
-// ---- lib export ----
-
-pub fn lib_export(a: &LibExportArgs, g: &Global) -> Result<(), Fail> {
-    let password = a.password.get()?;
-    let arg = if a.key.starts_with('@') { a.key.clone() } else { format!("@{}", a.key) };
-    let r = item_ref(&arg)?;
-    let f = annotate::read(&r.item.dir).map_err(fail)?;
-    let input = Input::open(&r.path.to_string_lossy(), password)?;
-    let mut edit = crate::cmd::edit::open(&input, password)?;
-    let drawn = own::draw_on(&mut edit, &f, &r.file, a.embed_xfdf).map_err(Fail::from)?;
-    crate::confine::write(&a.output)?;
-    let w = WriteOpts { output: Some(a.output.clone()), in_place: false, dry_run: false, rewrite: true, incremental: false };
-    let pages = edit.page_count();
-    let written = crate::cmd::edit::save_doc(&edit, &a.output, false, &w, SaveOptions::default(), pages)?;
-    if drawn.unlocated > 0 {
-        warn(format!("{} annotations left out: they weren't found again in the PDF as it is now", drawn.unlocated));
-    }
-    if drawn.skipped > 0 {
-        warn(format!("{} annotations left out: of kinds that aren't drawn", drawn.skipped));
-    }
-    let doc = LibExportDoc {
-        schema: schema("lib-export"),
-        key: r.item.key.clone(),
-        file: r.file.clone(),
-        output: written,
-        annotations: drawn.drawn,
-        unlocated: drawn.unlocated,
-        skipped: drawn.skipped,
-        embedded_xfdf: a.embed_xfdf,
-    };
-    if a.output == "-" {
-        return Ok(());
-    }
-    if g.json {
-        return print_json(&doc);
-    }
-    line(format!("wrote {} with {} annotations", doc.output.path, doc.annotations))
 }

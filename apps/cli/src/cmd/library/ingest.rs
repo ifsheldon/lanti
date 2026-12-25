@@ -162,7 +162,7 @@ pub struct AddResultDoc {
     error: Option<ErrorDoc>,
     /// For `replaced`: the item's annotations found again in the new PDF (spec 5), unless a dry run.
     #[serde(skip_serializing_if = "Option::is_none")]
-    relocated: Option<super::annotate::RelocateSummary>,
+    relocated: Option<super::annotations::relocate::RelocateSummary>,
     /// They couldn't be found again (why): `lib relocate` tries again.
     #[serde(skip_serializing_if = "Option::is_none")]
     relocate_failed: Option<String>,
@@ -192,7 +192,7 @@ fn entry_type(s: &str) -> Result<String, String> {
 
 /// What ingest works through, for the commands that add.
 pub(super) fn services(net: &Net) -> Services<'_> {
-    Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &super::annotate::Reader }
+    Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &super::annotations::relocate::Reader }
 }
 
 pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {

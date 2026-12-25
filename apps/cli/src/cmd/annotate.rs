@@ -6,7 +6,7 @@
 
 use crate::Global;
 use crate::cmd::edit::{EditFiles, edit_each, edit_each_saved};
-use crate::cmd::library::edit as lib;
+use crate::cmd::library::annotations::edit as lib;
 use crate::out::Fail;
 use clap::{Args, Subcommand, ValueEnum};
 use reader_ops::edit::annots::{self, LineEnding, Markup, Shape};
@@ -546,10 +546,10 @@ pub enum AnnotateAction {
     Sign(AnnotateSignArgs),
     /// Write a library item's annotations, or a PDF's own, as XFDF, which other PDF programs
     /// import. An annotation that wasn't found again in the item's PDF is left out.
-    Export(crate::cmd::library::exchange::ExportArgs),
+    Export(crate::cmd::library::annotations::exchange::ExportArgs),
     /// Add the annotations of an XFDF file, or of a PDF, to a library item's annotation.jsonc.
     /// One it has already is skipped, and never changed.
-    Import(crate::cmd::library::exchange::ImportArgs),
+    Import(crate::cmd::library::annotations::exchange::ImportArgs),
     /// Remove annotations, with their replies. On a library item, from its annotation.jsonc.
     Delete(AnnotateDeleteArgs),
 }
@@ -561,7 +561,7 @@ pub struct AnnotateArgs {
     #[command(subcommand)]
     pub action: Option<AnnotateAction>,
     #[command(flatten)]
-    pub quote: crate::cmd::library::annotate::QuoteArgs,
+    pub quote: crate::cmd::library::annotations::quote::QuoteArgs,
 }
 
 #[derive(Args, Debug)]
@@ -788,14 +788,14 @@ pub struct AnnotateDeleteArgs {
 
 pub fn annotate(a: &AnnotateArgs, g: &Global) -> Result<(), Fail> {
     match &a.action {
-        None => crate::cmd::library::annotate::annotate(&a.quote, g),
+        None => crate::cmd::library::annotations::quote::annotate(&a.quote, g),
         // A library item's attachment (without -o): its annotation.jsonc, never the PDF.
         Some(AnnotateAction::Add(a)) => lib::add(a, g).unwrap_or_else(|| annotate_add(a, g)),
         Some(AnnotateAction::Edit(a)) => lib::edit(a, g).unwrap_or_else(|| lib::page_given(a.page, "edit").and_then(|()| annotate_edit(a, g))),
         Some(AnnotateAction::Move(a)) => lib::move_(a, g).unwrap_or_else(|| lib::page_given(a.page, "move").and_then(|()| annotate_move(a, g))),
         Some(AnnotateAction::Sign(a)) => lib::sign(&a.files).unwrap_or_else(|| annotate_sign(a, g)),
-        Some(AnnotateAction::Export(a)) => crate::cmd::library::exchange::export(a, g),
-        Some(AnnotateAction::Import(a)) => crate::cmd::library::exchange::import(a, g),
+        Some(AnnotateAction::Export(a)) => crate::cmd::library::annotations::exchange::export(a, g),
+        Some(AnnotateAction::Import(a)) => crate::cmd::library::annotations::exchange::import(a, g),
         Some(AnnotateAction::Delete(a)) => lib::delete(a, g).unwrap_or_else(|| lib::page_given(a.page, "delete").and_then(|()| annotate_delete(a, g))),
     }
 }
