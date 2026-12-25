@@ -291,6 +291,7 @@ pub fn settings(s: &App, k: &Kit) -> Option<El> {
         Status::Off(super::Off::Disabled) => (t::updates_disabled().into(), false, None),
         Status::Off(super::Off::Managed) => (t::updates_managed().into(), false, None),
         Status::Current { checked: false } if !super::auto_check() => (t::updates_check_off().into(), false, None),
+        Status::Current { checked: false } if !(super::updates_itself() && super::auto_download()) => (t::updates_about_told().into(), false, None),
         Status::Current { checked: false } => (t::updates_about().into(), false, None),
         Status::Current { checked: true } => (t::updates_current(display_name()), false, None),
         Status::Checking => (t::updates_checking().into(), false, None),

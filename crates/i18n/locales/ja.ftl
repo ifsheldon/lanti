@@ -829,6 +829,7 @@ restart-to-update = 再起動してアップデート
 updates = アップデート
 updates-app-version = { $app } { $version }
 updates-about = 新しいバージョンはバックグラウンドでダウンロードされ、再起動時にインストールされます。
+updates-about-told = 新しいバージョンが公開されると通知され、ダウンロードは選択したときにだけ行われます。
 updates-web-about = 新しいバージョンはバックグラウンドでダウンロードされます。「今すぐアップデート」でページを新しいバージョンで再読み込みします。保存していない変更がある場合は、先に確認します。
 updates-checking = アップデートを確認中…
 updates-current = { $app }は最新の状態です。

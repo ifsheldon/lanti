@@ -897,6 +897,7 @@ restart-to-update = Zum Aktualisieren neu starten
 updates = Updates
 updates-app-version = { $app } { $version }
 updates-about = Neue Versionen werden im Hintergrund geladen und beim Neustart installiert.
+updates-about-told = Eine neue Version wird gemeldet und erst geladen, wenn Sie es möchten.
 updates-web-about = Neue Versionen werden im Hintergrund geladen; „Jetzt aktualisieren“ lädt die Seite mit der neuen Version neu und fragt vorher nach nicht gespeicherten Änderungen.
 updates-checking = Suche nach Updates …
 updates-current = { $app } ist auf dem neuesten Stand.

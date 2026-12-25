@@ -925,6 +925,7 @@ restart-to-update = Reiniciar para actualizar
 updates = Actualizaciones
 updates-app-version = { $app } { $version }
 updates-about = Las nuevas versiones se descargan en segundo plano y se instalan al reiniciar.
+updates-about-told = Cuando haya una versión nueva, se te avisará, y solo se descargará cuando tú quieras.
 updates-web-about = Las nuevas versiones se descargan en segundo plano; Actualizar ahora vuelve a cargar la página con la nueva versión y antes pregunta por los cambios sin guardar.
 updates-checking = Buscando actualizaciones…
 updates-current = { $app } está al día.

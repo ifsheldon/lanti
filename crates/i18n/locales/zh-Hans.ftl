@@ -829,6 +829,7 @@ restart-to-update = 重新启动以更新
 updates = 更新
 updates-app-version = { $app } { $version }
 updates-about = 新版本会在后台下载，并在您重新启动时安装。
+updates-about-told = 有新版本时会通知您，由您选择是否下载。
 updates-web-about = 新版本会在后台下载；“立即更新”会用新版本重新载入页面，并先询问如何处理未保存的更改。
 updates-checking = 正在检查更新…
 updates-current = { $app }已是最新版本。

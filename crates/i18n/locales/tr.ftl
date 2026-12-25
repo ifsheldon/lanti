@@ -879,6 +879,7 @@ restart-to-update = Yeniden Başlat ve Güncelle
 updates = Güncellemeler
 updates-app-version = { $app } { $version }
 updates-about = Yeni sürümler arka planda indirilir ve yeniden başlattığınızda yüklenir.
+updates-about-told = Yeni bir sürüm çıktığında size bildirilir; sürüm yalnızca siz istediğinizde indirilir.
 updates-web-about = Yeni sürümler arka planda indirilir; Şimdi Güncelle, sayfayı yeni sürümle yeniden yükler ve önce kaydedilmemiş değişiklikleri sorar.
 updates-checking = Güncellemeler denetleniyor…
 updates-current = { $app } güncel.

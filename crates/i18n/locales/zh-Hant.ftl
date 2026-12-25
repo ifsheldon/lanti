@@ -829,6 +829,7 @@ restart-to-update = 重新啟動以更新
 updates = 更新
 updates-app-version = { $app } { $version }
 updates-about = 新版本會在背景下載，並於重新啟動時安裝。
+updates-about-told = 有新版本時會發出通知，選擇下載後才會下載。
 updates-web-about = 新版本會在背景下載；「立即更新」會以新版本重新載入頁面，並先詢問如何處理未儲存的變更。
 updates-checking = 正在檢查更新項目…
 updates-current = { $app }已是最新版本。
