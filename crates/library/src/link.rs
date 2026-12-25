@@ -413,6 +413,10 @@ pub fn put_back(lib: &mut Library, took: &[(PathBuf, Taken)]) -> Result<PutBack>
     let mut again = Vec::new();
     for (item, t) in took {
         match t {
+            Taken::Link(_) if !crate::transfer::is_item(item) => {
+                let key = item.file_name().unwrap_or_default().display();
+                out.failed.push(Error::new("no_such_item", format!("{key} was moved, renamed or removed meanwhile")).at(item));
+            }
             Taken::Link(dir) => out.failed.extend(create(dir, item).err()),
             Taken::ToLink { from, to, .. } | Taken::ToTop { from, to } => match crate::transfer::move_item(to, from) {
                 Ok(()) => {
