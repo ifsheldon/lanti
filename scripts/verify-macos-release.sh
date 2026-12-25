@@ -73,6 +73,8 @@ team=$(sed -n 's/^pub const TEAM: Option<&str> = Some("\(.*\)");/\1/p' "$ROOT/cr
 if developer_id "$dmg" 2> /dev/null; then
   xcrun stapler validate "$dmg"
   spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+elif $signed; then
+  die "$dmg isn't signed with a Developer ID."
 fi
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$check/dmg" "$dmg"
 [ -L "$check/dmg/Applications" ] || die "The DMG has no Applications link."
