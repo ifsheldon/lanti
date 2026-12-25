@@ -140,7 +140,6 @@ pub use first_run::user_name;
 pub use narrow::{came_forward, focus_search, pick, save_prefs, search_changed, searchable, selected, sort_by};
 pub use poll::{loading, poll, reload_items};
 pub(crate) use poll::catch_up;
-pub(crate) use projects::use_folder;
 pub use projects::{choose_folder, project_menu, project_name, switch, switch_project};
 pub use state::{Failed, Load, Pick, State};
 pub use strip::{before_documents, home, leave, move_tab, select_tab, show, shown, shown_project, step_tab, tab_items, tab_name, tab_shown};

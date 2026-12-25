@@ -111,6 +111,8 @@ pub struct Back {
     /// Items being moved, copied or linked.
     pub moves: RefCell<moves::Moves>,
     pub shelf: RefCell<shelf::Shared>,
+    /// Folders being made projects, or taken as the ones they are.
+    pub(super) adding: RefCell<Asked<projects::Added>>,
     /// Projects' `.bib` files being written.
     pub(super) exporting: RefCell<Asked<export::Outcome>>,
     /// Annotations being written to files, or brought in.
@@ -142,6 +144,7 @@ impl Back {
             clip: RefCell::default(),
             moves: RefCell::default(),
             shelf: RefCell::default(),
+            adding: RefCell::default(),
             exporting: RefCell::default(),
             exchanging: RefCell::default(),
             import: RefCell::default(),

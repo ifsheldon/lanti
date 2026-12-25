@@ -20,7 +20,7 @@ use crate::privacy::{self, Pane};
 use crate::tokens;
 use reader_i18n::t;
 use rune::{Color, El, Icon, TextEdit, TextStyle, Tx, col, el, icon, row, text};
-use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Kit};
+use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Kit, Spinner};
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -174,7 +174,14 @@ fn on(s: &mut App, tx: &mut Tx) {
 }
 
 fn folder(s: &mut App, tx: &mut Tx) {
-    if !first_run::complete(s) {
+    if first_run::complete(s) {
+        placed(s, tx);
+    }
+}
+
+/// The library is where the person wants it: the next screen, unless they left this one meanwhile.
+pub(super) fn placed(s: &mut App, tx: &mut Tx) {
+    if s.library.first.at != Some(Screen::Folder) {
         return;
     }
     tx.blur();
@@ -270,6 +277,10 @@ fn buttons(s: &App, at: Screen, k: &Kit) -> El {
         _ => t::welcome_continue(),
     };
     let ghost = |words: &str, key: &str, f: fn(&mut App)| Button::new(words.to_string()).variant(ButtonVariant::Ghost).on_press(f).build(k).key(key.to_string());
+    let mut goes = Button::new(words).variant(ButtonVariant::Submit).shortcut("↩").on_press(on);
+    if at == Screen::Folder && f.making.is_some() {
+        goes = goes.leading(Spinner::new().size(12.0).color(k.c.submit_fg).build(k));
+    }
     // The folder can't be skipped: there'd be no library. Asked for again, any screen closes.
     let away = if f.again { Some(ghost(t::close(), "welcome-close", close)) } else { matches!(at, Screen::Look | Screen::System).then(|| ghost(t::welcome_skip(), "welcome-skip", skip)) };
     row()
@@ -281,7 +292,7 @@ fn buttons(s: &App, at: Screen, k: &Kit) -> El {
         .children(away)
         // Leaves out this alone: the screen after it is still asked.
         .children((at == Screen::Zotero).then(|| ghost(t::welcome_skip(), "welcome-skip-zotero", |s| go(s, Screen::System))))
-        .child(Button::new(words).variant(ButtonVariant::Submit).shortcut("↩").on_press(on).build(k).key("welcome-go").default_button())
+        .child(goes.build(k).key("welcome-go").default_button())
 }
 
 /// The screen, in the table's place.

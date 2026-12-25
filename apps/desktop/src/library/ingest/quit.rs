@@ -39,7 +39,7 @@ pub fn holds_quit(s: &mut App, how: Closing) -> bool {
 
 fn busy(s: &App) -> bool {
     let back = &s.library.back;
-    left(back) > 0 || back.moves.borrow().busy() || back.deleting() || back.exporting.borrow().busy() || back.exchanging.borrow().busy() || folder::making(s)
+    left(back) > 0 || back.moves.borrow().busy() || back.deleting() || back.exporting.borrow().busy() || back.exchanging.borrow().busy() || back.adding.borrow().busy() || s.library.first.making.is_some() || folder::making(s)
 }
 
 /// Items still coming in: papers being added, and an import's.
