@@ -14,17 +14,15 @@
 #   TARGET   where cargo builds: cargo metadata's target_directory (CARGO_TARGET_DIR, a config's
 #            build.target-dir, else target/), as a path this shell takes
 BRAND=$ROOT/apps/desktop/src/brand.rs
-NAME=$(sed -n 's/^pub const NAME: &str = "\(.*\)";/\1/p' "$BRAND")
-NAME_HANS=$(sed -n 's/^pub const NAME_ZH_HANS: &str = "\(.*\)";/\1/p' "$BRAND")
-NAME_HANT=$(sed -n 's/^pub const NAME_ZH_HANT: &str = "\(.*\)";/\1/p' "$BRAND")
-ID=$(sed -n 's/^pub const BUNDLE_ID: &str = "\(.*\)";/\1/p' "$BRAND")
+. "$ROOT/.github/release/names.sh"
+NAME_HANS=$(brand NAME_ZH_HANS)
+NAME_HANT=$(brand NAME_ZH_HANT)
 # shellcheck disable=SC2034 # Used by the scripts that source this.
-SCHEME=$(sed -n 's/^pub const SCHEME: &str = "\(.*\)";/\1/p' "$BRAND")
-CLI=$(awk '/^\[\[bin\]\]/{b=1} b && /^name/{gsub(/"/,"",$3); print $3; exit}' "$ROOT/apps/cli/Cargo.toml")
+SCHEME=$(brand SCHEME)
 LOWER=$(echo "$NAME" | tr '[:upper:]' '[:lower:]')
 # shellcheck disable=SC2034 # Used by the scripts that source this.
 APP="$LOWER-desktop"
-VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/apps/desktop/Cargo.toml" | head -1)
+VERSION=$(pkg_version "$ROOT/apps/desktop/Cargo.toml")
 [ -n "$NAME" ] && [ -n "$NAME_HANS" ] && [ -n "$NAME_HANT" ] && [ -n "$ID" ] && [ -n "$SCHEME" ] && [ -n "$CLI" ] && [ -n "$VERSION" ] || {
   echo "Could not read the names from $BRAND and apps/cli/Cargo.toml." >&2
   exit 1

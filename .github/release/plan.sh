@@ -12,9 +12,6 @@
 . "$(dirname "$0")/lib.sh"
 
 cd "$release_root"
-pkg_version() {
-  awk '/^\[package\]/ { p = 1; next } /^\[/ { p = 0 } p && /^version = "/ { gsub(/^version = "|"$/, ""); print; exit }' "$1"
-}
 version=$(pkg_version apps/desktop/Cargo.toml)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta)\.[1-9][0-9]*)?$ ]] || die "apps/desktop's version must be X.Y.Z or X.Y.Z-alpha.N, not '$version'."
 [ "$(pkg_version apps/cli/Cargo.toml)" = "$version" ] || die "apps/desktop and apps/cli must have the same version."

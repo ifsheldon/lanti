@@ -29,22 +29,14 @@ ui=$(cargo tree -q --no-dedupe -p reader-core -p "$LOWER-library" -p "$LOWER-ref
 # The library is ours, not upstream's: its crates, its schema names and its environment variable
 # carry the name, so its code and its tests are left out of the Rust check.
 ours=(':!crates/library' ':!crates/ref-formats' ':!crates/library-pdf' ':!crates/library-zotero' ':!crates/state' ':!crates/connector' ':!apps/desktop/src/library' ':!apps/cli/src/cmd/library' ':!apps/cli/tests/it/library*.rs' ':!apps/cli/tests/it/state.rs')
-name=$(sed -n 's/^pub const NAME: &str = "\(.*\)";/\1/p' apps/desktop/src/brand.rs)
-id=$(sed -n 's/^pub const BUNDLE_ID: &str = "\(.*\)";/\1/p' apps/desktop/src/brand.rs)
-hans=$(sed -n 's/^pub const NAME_ZH_HANS: &str = "\(.*\)";/\1/p' apps/desktop/src/brand.rs)
-hant=$(sed -n 's/^pub const NAME_ZH_HANT: &str = "\(.*\)";/\1/p' apps/desktop/src/brand.rs)
-if [ -z "$name" ] || [ -z "$id" ] || [ -z "$hans" ] || [ -z "$hant" ]; then
-  fail "brand.rs: NAME, NAME_ZH_HANS, NAME_ZH_HANT or BUNDLE_ID not found"
-else
-  id_re=$(printf '%s' "$id" | sed 's/\./\\./g')
-  names="$name|$hans|$hant"
-  # Compared as bytes: in a UTF-8 locale glibc's -i takes the Turkish dotless i for an i, and
-  # "bağlantı" (link) for the name.
-  hits=$(LC_ALL=C git grep --untracked -n -i -E "\"[^\"]*($names|$id_re)[^\"]*\"" -- '*.rs' ':!apps/desktop/src/brand.rs' "${ours[@]}" | grep -v -E '^[^:]+:[0-9]+:\s*//')
-  hits+=$(LC_ALL=C git grep --untracked -n -i -E "$names|$id_re" -- 'crates/i18n/locales/*.ftl' | grep -v -E '^[^:]+:[0-9]+:\s*#')
-  hits+=$(LC_ALL=C git grep --untracked -n -i -E "$names|$id_re" -- scripts ':!scripts/site')
-  [ -z "$hits" ] || fail "the name or bundle id outside brand.rs" "$hits"
-fi
+id_re=$(printf '%s' "$ID" | sed 's/\./\\./g')
+names="$NAME|$NAME_HANS|$NAME_HANT"
+# Compared as bytes: in a UTF-8 locale glibc's -i takes the Turkish dotless i for an i, and
+# "bağlantı" (link) for the name.
+hits=$(LC_ALL=C git grep --untracked -n -i -E "\"[^\"]*($names|$id_re)[^\"]*\"" -- '*.rs' ':!apps/desktop/src/brand.rs' "${ours[@]}" | grep -v -E '^[^:]+:[0-9]+:\s*//')
+hits+=$(LC_ALL=C git grep --untracked -n -i -E "$names|$id_re" -- 'crates/i18n/locales/*.ftl' | grep -v -E '^[^:]+:[0-9]+:\s*#')
+hits+=$(LC_ALL=C git grep --untracked -n -i -E "$names|$id_re" -- scripts ':!scripts/site')
+[ -z "$hits" ] || fail "the name or bundle id outside brand.rs" "$hits"
 
 # 3. i18n: every message a locale defines is in en.ftl and uses only the placeables its English
 # has (a message used in code but missing from en.ftl already fails the build); no English
@@ -137,10 +129,7 @@ served=$(grep -c 'rel.parts\[0\] in ("ocr", "models")' scripts/web.sh || true)
 [ "$served" -ge 1 ] || fail "scripts/web.sh's offline list doesn't exclude the OCR module and models" "served() in scripts/web.sh"
 
 # 13. GitHub Releases and the app read the same concise notes.
-pkg_version() {
-  awk '/^\[package\]/ { p = 1; next } /^\[/ { p = 0 } p && /^version = "/ { gsub(/^version = "|"$/, ""); print; exit }' "$1"
-}
-version=$(pkg_version apps/desktop/Cargo.toml)
+version=$VERSION
 # A prerelease (0.1.0-alpha.1) has the notes of the version it leads to.
 numbers=${version%%-*}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta)\.[1-9][0-9]*)?$ && $version = "$(pkg_version apps/cli/Cargo.toml)" ]] ||
@@ -176,7 +165,7 @@ notes=$(perl -CSD -e '
     }
     close $fh;
     die "$file: each release needs sections with bullets\n" unless $bullets;
-  }' "$name" 2>&1) || fail "release notes" "$notes"
+  }' "$NAME" 2>&1) || fail "release notes" "$notes"
 
 # 14. One integration test binary per crate (excluding vendor/): every Cargo
 # integration test target links the crate graph again, multiplying link time and target/ size.

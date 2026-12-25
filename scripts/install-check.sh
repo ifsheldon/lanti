@@ -77,8 +77,7 @@ cp "$ROOT/apps/desktop/src/brand.rs" "$tree/apps/desktop/src/"
 cp "$ROOT/apps/cli/Cargo.toml" "$tree/apps/cli/"
 PATH="$signing_path" openssl genpkey -algorithm ed25519 -out "$T/key.pem"
 PATH="$signing_path" openssl pkey -in "$T/key.pem" -pubout -out "$tree/.github/release/signing.pub"
-(cd "$rel" && if command -v sha256sum >/dev/null 2>&1; then sha256sum -- *; else shasum -a 256 -- *; fi) > "$T/sums"
-mv "$T/sums" "$rel/SHA256SUMS"
+bash "$tree/.github/release/write-checksums.sh" "$rel" >/dev/null 2>&1
 PATH="$signing_path" RELEASE_SIGNING_KEY=$(cat "$T/key.pem") bash "$tree/.github/release/sign-checksums.sh" "$rel" >/dev/null
 GITHUB_REPOSITORY=example/example bash "$tree/.github/release/render-install.sh" "$T/install.sh"
 GITHUB_REPOSITORY=example/example bash "$tree/.github/release/render-install.sh" "$T/install-cli.sh"

@@ -23,13 +23,7 @@ posix() {
   if command -v cygpath > /dev/null; then cygpath -u "$1"; else printf '%s' "$1"; fi
 }
 
-# The product's names, from the files that spell them (AGENTS.md, "Naming"); scripts/brand.sh
-# reads the same, for the build scripts.
 release_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-# shellcheck disable=SC2034 # Used by the scripts that source this.
-NAME=$(sed -n 's/^pub const NAME: &str = "\(.*\)";/\1/p' "$release_root/apps/desktop/src/brand.rs")
-# shellcheck disable=SC2034
-ID=$(sed -n 's/^pub const BUNDLE_ID: &str = "\(.*\)";/\1/p' "$release_root/apps/desktop/src/brand.rs")
-# shellcheck disable=SC2034
-CLI=$(awk '/^\[\[bin\]\]/{b=1} b && /^name/{gsub(/"/,"",$3); print $3; exit}' "$release_root/apps/cli/Cargo.toml")
+ROOT=$release_root
+. "$release_root/.github/release/names.sh"
 [ -n "$NAME" ] && [ -n "$ID" ] && [ -n "$CLI" ] || die "Could not read the product's names."
