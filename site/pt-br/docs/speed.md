@@ -6,16 +6,16 @@ O Lanti abre 7 vezes mais rápido que o Zotero, busca em menos da metade do temp
 
 | | Lanti | Zotero 11.0 |
 |---|---:|---:|
-| Abertura, 500 referências | 115 ms | 841 ms |
-| Abertura, 5000 referências | 175 ms | 1058 ms |
-| Busca, 500 referências | 33 ms | 79 ms |
-| Busca, 5000 referências | 39 ms | 126 ms |
-| Memória, só a biblioteca, 500 referências | 161 MB | 379 MB |
-| Memória, só a biblioteca, 5000 referências | 178 MB | 426 MB |
-| Memória, com dez PDFs abertos | 367 MB | 1566 MB |
-| Desse total, o driver de vídeo | 72 MB | 101 MB |
+| Abertura, 500 referências | 115 ms | 864 ms |
+| Abertura, 5000 referências | 199 ms | 1039 ms |
+| Busca, 500 referências | 33 ms | 78 ms |
+| Busca, 5000 referências | 36 ms | 110 ms |
+| Memória, só a biblioteca, 500 referências | 171 MB | 385 MB |
+| Memória, só a biblioteca, 5000 referências | 188 MB | 432 MB |
+| Memória, com dez PDFs abertos | 365 MB | 1548 MB |
+| Desse total, o driver de vídeo | 81 MB | 112 MB |
 
-Medições de 24 de dezembro de 2026. Cada número é uma mediana: de dez execuções para a abertura e a busca, de cinco para a memória.
+Medições de 25 de dezembro de 2026. Cada número é uma mediana: de dez execuções para a abertura e a busca, de cinco para a memória.
 
 ## Como medimos {#method}
 

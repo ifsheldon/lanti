@@ -6,16 +6,16 @@ Lanti starts 7 times as fast as Zotero, searches more than twice as fast, and us
 
 | | Lanti | Zotero 11.0 |
 |---|---:|---:|
-| Start, 500 references | 115 ms | 841 ms |
-| Start, 5000 references | 175 ms | 1058 ms |
-| Search, 500 references | 33 ms | 79 ms |
-| Search, 5000 references | 39 ms | 126 ms |
-| Memory, library only, 500 references | 161 MB | 379 MB |
-| Memory, library only, 5000 references | 178 MB | 426 MB |
-| Memory, with ten PDFs open | 367 MB | 1566 MB |
-| Of that, the graphics driver | 72 MB | 101 MB |
+| Start, 500 references | 115 ms | 864 ms |
+| Start, 5000 references | 199 ms | 1039 ms |
+| Search, 500 references | 33 ms | 78 ms |
+| Search, 5000 references | 36 ms | 110 ms |
+| Memory, library only, 500 references | 171 MB | 385 MB |
+| Memory, library only, 5000 references | 188 MB | 432 MB |
+| Memory, with ten PDFs open | 365 MB | 1548 MB |
+| Of that, the graphics driver | 81 MB | 112 MB |
 
-Measured on 24 December 2026. Each number is a median: of ten runs for startup and search, of five for memory.
+Measured on 25 December 2026. Each number is a median: of ten runs for startup and search, of five for memory.
 
 ## How we measured {#method}
 

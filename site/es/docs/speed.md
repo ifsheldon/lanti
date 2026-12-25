@@ -6,16 +6,16 @@ Lanti arranca 7 veces más rápido que Zotero, busca más del doble de rápido y
 
 | | Lanti | Zotero 11.0 |
 |---|---:|---:|
-| Arranque, 500 referencias | 115 ms | 841 ms |
-| Arranque, 5000 referencias | 175 ms | 1058 ms |
-| Búsqueda, 500 referencias | 33 ms | 79 ms |
-| Búsqueda, 5000 referencias | 39 ms | 126 ms |
-| Memoria, solo la biblioteca, 500 referencias | 161 MB | 379 MB |
-| Memoria, solo la biblioteca, 5000 referencias | 178 MB | 426 MB |
-| Memoria, con diez PDF abiertos | 367 MB | 1566 MB |
-| De ella, el controlador gráfico | 72 MB | 101 MB |
+| Arranque, 500 referencias | 115 ms | 864 ms |
+| Arranque, 5000 referencias | 199 ms | 1039 ms |
+| Búsqueda, 500 referencias | 33 ms | 78 ms |
+| Búsqueda, 5000 referencias | 36 ms | 110 ms |
+| Memoria, solo la biblioteca, 500 referencias | 171 MB | 385 MB |
+| Memoria, solo la biblioteca, 5000 referencias | 188 MB | 432 MB |
+| Memoria, con diez PDF abiertos | 365 MB | 1548 MB |
+| De ella, el controlador gráfico | 81 MB | 112 MB |
 
-Medido el 24 de diciembre de 2026. Cada número es una mediana: de diez ejecuciones en el arranque y la búsqueda, y de cinco en la memoria.
+Medido el 25 de diciembre de 2026. Cada número es una mediana: de diez ejecuciones en el arranque y la búsqueda, y de cinco en la memoria.
 
 ## Cómo lo medimos {#method}
 

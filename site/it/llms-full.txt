@@ -960,16 +960,16 @@ Lanti si avvia 7 volte più velocemente di Zotero, trova i risultati in meno del
 
 | | Lanti | Zotero 11.0 |
 |---|---:|---:|
-| Avvio, 500 riferimenti | 115 ms | 841 ms |
-| Avvio, 5000 riferimenti | 175 ms | 1058 ms |
-| Ricerca, 500 riferimenti | 33 ms | 79 ms |
-| Ricerca, 5000 riferimenti | 39 ms | 126 ms |
-| Memoria, solo la libreria, 500 riferimenti | 161 MB | 379 MB |
-| Memoria, solo la libreria, 5000 riferimenti | 178 MB | 426 MB |
-| Memoria, con dieci PDF aperti | 367 MB | 1566 MB |
-| Di cui driver grafico | 72 MB | 101 MB |
+| Avvio, 500 riferimenti | 115 ms | 864 ms |
+| Avvio, 5000 riferimenti | 199 ms | 1039 ms |
+| Ricerca, 500 riferimenti | 33 ms | 78 ms |
+| Ricerca, 5000 riferimenti | 36 ms | 110 ms |
+| Memoria, solo la libreria, 500 riferimenti | 171 MB | 385 MB |
+| Memoria, solo la libreria, 5000 riferimenti | 188 MB | 432 MB |
+| Memoria, con dieci PDF aperti | 365 MB | 1548 MB |
+| Di cui driver grafico | 81 MB | 112 MB |
 
-Misurato il 24 dicembre 2026. Ogni numero è una mediana: di dieci esecuzioni per avvio e ricerca, di cinque per la memoria.
+Misurato il 25 dicembre 2026. Ogni numero è una mediana: di dieci esecuzioni per avvio e ricerca, di cinque per la memoria.
 
 ### Come abbiamo misurato
 

@@ -960,16 +960,16 @@ Lanti terbuka 7 kali lebih cepat daripada Zotero, mencari lebih dari dua kali le
 
 | | Lanti | Zotero 11.0 |
 |---|---:|---:|
-| Waktu buka, 500 referensi | 115 ms | 841 ms |
-| Waktu buka, 5000 referensi | 175 ms | 1058 ms |
-| Pencarian, 500 referensi | 33 ms | 79 ms |
-| Pencarian, 5000 referensi | 39 ms | 126 ms |
-| Memori, pustaka saja, 500 referensi | 161 MB | 379 MB |
-| Memori, pustaka saja, 5000 referensi | 178 MB | 426 MB |
-| Memori, dengan sepuluh PDF terbuka | 367 MB | 1566 MB |
-| Dari jumlah itu, driver grafis | 72 MB | 101 MB |
+| Waktu buka, 500 referensi | 115 ms | 864 ms |
+| Waktu buka, 5000 referensi | 199 ms | 1039 ms |
+| Pencarian, 500 referensi | 33 ms | 78 ms |
+| Pencarian, 5000 referensi | 36 ms | 110 ms |
+| Memori, pustaka saja, 500 referensi | 171 MB | 385 MB |
+| Memori, pustaka saja, 5000 referensi | 188 MB | 432 MB |
+| Memori, dengan sepuluh PDF terbuka | 365 MB | 1548 MB |
+| Dari jumlah itu, driver grafis | 81 MB | 112 MB |
 
-Diukur pada 24 Desember 2026. Setiap angka adalah median: dari sepuluh kali percobaan untuk waktu buka dan pencarian, dan dari lima kali untuk memori.
+Diukur pada 25 Desember 2026. Setiap angka adalah median: dari sepuluh kali percobaan untuk waktu buka dan pencarian, dan dari lima kali untuk memori.
 
 ### Cara kami mengukurnya
 

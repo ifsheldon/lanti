@@ -6,16 +6,16 @@ Lanti, Zotero’dan 7 kat hızlı açılır, 2 kattan da hızlı arar ve on maka
 
 | | Lanti | Zotero 11.0 |
 |---|---:|---:|
-| Açılış, 500 kaynak | 115 ms | 841 ms |
-| Açılış, 5000 kaynak | 175 ms | 1058 ms |
-| Arama, 500 kaynak | 33 ms | 79 ms |
-| Arama, 5000 kaynak | 39 ms | 126 ms |
-| Bellek, yalnızca kitaplık, 500 kaynak | 161 MB | 379 MB |
-| Bellek, yalnızca kitaplık, 5000 kaynak | 178 MB | 426 MB |
-| Bellek, on PDF açıkken | 367 MB | 1566 MB |
-| Bunun grafik sürücüsüne düşen kısmı | 72 MB | 101 MB |
+| Açılış, 500 kaynak | 115 ms | 864 ms |
+| Açılış, 5000 kaynak | 199 ms | 1039 ms |
+| Arama, 500 kaynak | 33 ms | 78 ms |
+| Arama, 5000 kaynak | 36 ms | 110 ms |
+| Bellek, yalnızca kitaplık, 500 kaynak | 171 MB | 385 MB |
+| Bellek, yalnızca kitaplık, 5000 kaynak | 188 MB | 432 MB |
+| Bellek, on PDF açıkken | 365 MB | 1548 MB |
+| Bunun grafik sürücüsüne düşen kısmı | 81 MB | 112 MB |
 
-24 Aralık 2026’da ölçüldü. Her sayı bir ortancadır: açılış ve aramada on, bellekte beş ölçümün ortancası.
+25 Aralık 2026’da ölçüldü. Her sayı bir ortancadır: açılış ve aramada on, bellekte beş ölçümün ortancası.
 
 ## Nasıl ölçtük {#method}
 

@@ -6,16 +6,16 @@ Lanti startet 7-mal so schnell wie Zotero, sucht mehr als doppelt so schnell und
 
 | | Lanti | Zotero 11.0 |
 |---|---:|---:|
-| Start, 500 Einträge | 115 ms | 841 ms |
-| Start, 5000 Einträge | 175 ms | 1058 ms |
-| Suche, 500 Einträge | 33 ms | 79 ms |
-| Suche, 5000 Einträge | 39 ms | 126 ms |
-| Arbeitsspeicher, nur Bibliothek, 500 Einträge | 161 MB | 379 MB |
-| Arbeitsspeicher, nur Bibliothek, 5000 Einträge | 178 MB | 426 MB |
-| Arbeitsspeicher, zehn PDFs geöffnet | 367 MB | 1566 MB |
-| Davon der Grafiktreiber | 72 MB | 101 MB |
+| Start, 500 Einträge | 115 ms | 864 ms |
+| Start, 5000 Einträge | 199 ms | 1039 ms |
+| Suche, 500 Einträge | 33 ms | 78 ms |
+| Suche, 5000 Einträge | 36 ms | 110 ms |
+| Arbeitsspeicher, nur Bibliothek, 500 Einträge | 171 MB | 385 MB |
+| Arbeitsspeicher, nur Bibliothek, 5000 Einträge | 188 MB | 432 MB |
+| Arbeitsspeicher, zehn PDFs geöffnet | 365 MB | 1548 MB |
+| Davon der Grafiktreiber | 81 MB | 112 MB |
 
-Gemessen am 24. Dezember 2026. Jede Zahl ist ein Median: bei Start und Suche aus zehn Durchläufen, beim Arbeitsspeicher aus fünf.
+Gemessen am 25. Dezember 2026. Jede Zahl ist ein Median: bei Start und Suche aus zehn Durchläufen, beim Arbeitsspeicher aus fünf.
 
 ## So haben wir gemessen {#method}
 
