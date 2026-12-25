@@ -113,7 +113,7 @@ fn write_in_place(path: &Path, bytes: &[u8]) -> Result<()> {
         f.set_len(0)?;
         f.rewind()?;
         f.write_all(bytes)?;
-        f.sync_all()
+        sync_file(&f)
     };
     let written = put(bytes).map_err(|e| Error::io(path, e));
     if written.is_err()
@@ -140,7 +140,7 @@ fn beside(path: &Path, ending: &str, permissions: Option<Permissions>, bytes: &[
             f.set_permissions(p)?;
         }
         f.write_all(bytes)?;
-        f.sync_all()
+        sync_file(&f)
     })();
     drop(f);
     written.map_err(|e| drop_beside(&new, Error::io(&new, e)))?;
@@ -194,10 +194,31 @@ pub fn at_once<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
     crate::scan::spread(items, AT_ONCE.min(items.len()), 1, f)
 }
 
+/// `File::sync_all`, which on Apple's systems asks the drive to empty its cache too (`F_FULLFSYNC`).
+/// Network shares (SMB, NFS, WebDAV) can't do that and fail with "not supported", so every save there
+/// would: they get the plain `fsync`, as `reader_core::private::sync_file` does, which this crate
+/// doesn't depend on. A disk that is full or gone is still an error.
+#[cfg(target_vendor = "apple")]
+pub(crate) fn sync_file(f: &File) -> std::io::Result<()> {
+    use rustix::io::Errno;
+    let unsupported = |e: &std::io::Error| {
+        e.kind() == ErrorKind::Unsupported || matches!(Errno::from_io_error(e), Some(Errno::NOTSUP | Errno::OPNOTSUPP | Errno::NOTTY | Errno::INVAL | Errno::NODEV))
+    };
+    match f.sync_all() {
+        Err(e) if unsupported(&e) => Ok(rustix::io::retry_on_intr(|| rustix::fs::fsync(f))?),
+        r => r,
+    }
+}
+
+#[cfg(not(target_vendor = "apple"))]
+pub(crate) fn sync_file(f: &File) -> std::io::Result<()> {
+    f.sync_all()
+}
+
 /// Sync a file that is already written to disk.
 #[cfg(not(windows))]
 pub fn sync(path: &Path) -> std::io::Result<()> {
-    File::open(path)?.sync_all()
+    sync_file(&File::open(path)?)
 }
 
 /// Windows syncs only through a handle that may write ("Access is denied" otherwise), and a copy

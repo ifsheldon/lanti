@@ -206,6 +206,10 @@ pub struct Typing {
 }
 
 impl Typing {
+    pub(super) fn composing(&self) -> bool {
+        self.text.is_composing()
+    }
+
     fn changed(&self) -> bool {
         self.text.text.trim() != self.was.trim()
     }

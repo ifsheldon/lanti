@@ -85,6 +85,10 @@ impl Edits {
         self.open.retain(|e| e.item != item || e.what != *what);
     }
 
+    pub(super) fn composing(&self) -> bool {
+        self.open.iter().any(|e| e.edit.is_composing())
+    }
+
     /// Something of the item in `item` is being typed.
     fn on(&self, item: &Path) -> bool {
         let item = self.now(item);

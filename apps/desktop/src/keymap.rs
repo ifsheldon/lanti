@@ -163,14 +163,17 @@ pub enum Layer {
     Global,
 }
 
-/// The stack's order, top first. Pages selected and a text selection sit under the tools, so ⌫
-/// with a redaction tool takes back its mark rather than deleting the pages selected in the
-/// sidebar (the thumbnails with the keyboard on them come first).
+/// The stack's order, top first. Full-window modal overlays (ImageViewer, Dialog, Settings,
+/// Presentation) sit above document/sidebar/tool layers and block them so shortcuts in
+/// mutually exclusive modes (such as Presentation vs Document) neither leak across modes nor
+/// conflict in Settings. Pages selected and a text selection sit under the tools, so ⌫ with a
+/// redaction tool takes back its mark rather than deleting the pages selected in the sidebar
+/// (the thumbnails with the keyboard on them come first).
 const ORDER: [Layer; 33] = {
     use Layer::*;
     [
-        Recording, Popup, Palette, ImageViewer, Dialog, ShortcutList, Settings, Customize, Scene3D, Find, GoTo, OutlineFilter, TextEdit, FormField, OutlinePreview, Picked, Thumbnails, Outline, Snapshot, Crop, Sign, Markup, SplitChooser, Scan,
-        PagesSelected, TextSelection, ReadingNote, Reading, Presentation, Media, Grid, Document, Global,
+        Recording, Popup, Palette, ImageViewer, Dialog, ShortcutList, Settings, Presentation, Customize, Scene3D, Find, GoTo, OutlineFilter, TextEdit, FormField, OutlinePreview, Picked, Thumbnails, Outline, Snapshot, Crop, Sign, Markup, SplitChooser, Scan,
+        PagesSelected, TextSelection, ReadingNote, Reading, Media, Grid, Document, Global,
     ]
 };
 
@@ -238,7 +241,7 @@ impl Layer {
     /// While it's open, the layers below hear nothing but the commands that work everywhere
     /// (`Command::always`: Settings, All commands, Quit).
     fn blocks(self) -> bool {
-        matches!(self, Layer::Recording | Layer::Popup | Layer::Palette | Layer::ImageViewer | Layer::Dialog | Layer::Settings)
+        matches!(self, Layer::Recording | Layer::Popup | Layer::Palette | Layer::ImageViewer | Layer::Dialog | Layer::Settings | Layer::Presentation)
     }
 
     fn open(self, s: &App, tx: &Tx) -> bool {
@@ -454,14 +457,18 @@ pub fn dispatch(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     run(s, ev, tx, Phase::First)
 }
 
-/// A key the focused control passed on (Rune's `on_key`): the page's keys without modifiers.
+/// A key the focused control passed on (Rune's `on_key`): the page's keys without modifiers,
+/// and standalone modifier keys (`App::modifier_keys`) for lone-Alt menu activation.
 pub fn after(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    if let Key::Modifier { modifier, pressed } = ev.key {
+        return alt_key(s, modifier, pressed, ev.mods, tx);
+    }
     run(s, ev, tx, Phase::After)
 }
 
 fn run(s: &mut App, ev: &KeyEvent, tx: &mut Tx, phase: Phase) -> bool {
     // A key while Alt is down: Alt was a modifier, not a tap.
-    s.alt_tap = false;
+    s.alt_tap = None;
     // Another key: a key held for its release (Space) whose release went elsewhere is let go.
     if s.held.as_ref().is_some_and(|(_, k)| *k != ev.key) {
         s.held = None;
@@ -620,8 +627,29 @@ fn state() -> &'static RwLock<State> {
     STATE.get_or_init(|| RwLock::new(read()))
 }
 
+#[cfg(test)]
+thread_local! {
+    static TEST_STATE: std::cell::RefCell<Option<State>> = const { std::cell::RefCell::new(None) };
+}
+
+fn with_state<R>(f: impl FnOnce(&State) -> R) -> R {
+    #[cfg(test)]
+    if TEST_STATE.with(|cell| cell.borrow().is_some()) {
+        return TEST_STATE.with(|cell| f(cell.borrow().as_ref().expect("test keymap")));
+    }
+    match state().read() {
+        Ok(st) => f(&st),
+        Err(e) => f(&e.into_inner()),
+    }
+}
+
 /// The settings file changed: its shortcuts in use, and in the menu bar.
 pub fn reread() {
+    #[cfg(test)]
+    if TEST_STATE.with(|cell| cell.borrow().is_some()) {
+        TEST_STATE.with(|cell| *cell.borrow_mut() = Some(read()));
+        return;
+    }
     if let Ok(mut st) = state().write() {
         *st = read();
     }
@@ -630,7 +658,7 @@ pub fn reread() {
 
 /// Command `id`'s chords now, the one menus show first.
 pub fn chords(id: &str) -> Vec<Chord> {
-    state().read().ok().and_then(|s| s.current.get(id).cloned()).unwrap_or_default()
+    with_state(|s| s.current.get(id).cloned()).unwrap_or_default()
 }
 
 /// `chord` as the menu bar and global shortcuts take it.
@@ -694,11 +722,11 @@ pub fn label(id: &str) -> String {
 
 /// Whether `id` has the person's chords rather than its default.
 pub fn is_changed(id: &str) -> bool {
-    state().read().is_ok_and(|s| s.overrides.contains_key(id))
+    with_state(|s| s.overrides.contains_key(id))
 }
 
 pub fn any_changed() -> bool {
-    state().read().is_ok_and(|s| !s.overrides.is_empty())
+    with_state(|s| !s.overrides.is_empty())
 }
 
 /// Gives command `id` the chords `to` (none: no chord) here, in the settings file and the menu
@@ -824,52 +852,163 @@ const RESERVED: &[(KeyPlatform, &str, Msg)] = &[
     (KeyPlatform::Linux, "printscreen", msg::SYS_SCREENSHOT),
 ];
 
-/// A tap of Alt alone opens the ≡ menu on Windows and Linux, as F10 does (the menu command):
-/// Alt down from nothing, then up with no key between (`run` lets go of it), no other modifier,
-/// and no pane moved alone by it (a synced split's Alt), all while the window has the keys. The
-/// menu opens on the next frame (`alt_menu`), not here: leaving with Alt+Tab, Windows clears the
-/// modifiers just before the window hears it lost focus, which looked like a tap (#561), and
-/// within one frame Rune hands them over only after it. True when it was a tap.
-pub fn alt_tap(s: &mut App, m: rune::Mods) -> bool {
-    let before = std::mem::replace(&mut s.last_mods, m);
-    if KeyPlatform::current() == KeyPlatform::Mac || !s.window_focused {
+/// A pending lone-Alt tap: pressing Alt when the window is unblocked can only open the ≡ menu,
+/// and pressing Alt while the ≡ menu is already open can only close it (never re-open it if an
+/// Alt+click dismissed the menu in between).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AltTap {
+    Open(rune::Modifier),
+    Close(rune::Modifier),
+}
+
+/// Tracks an `Alt` modifier flag that arrived without a matching physical `AltLeft`/`AltRight`
+/// press (such as Alt held across focus-in on Wayland/X11/Windows), so tapping the other Alt key
+/// while the carried Alt is still down cannot open the ≡ menu.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AltCarry {
+    #[default]
+    None,
+    Pending,
+    SeenOnce,
+    Carried,
+}
+
+/// Whether an in-window text field currently holds an open IME composition.
+fn composing(s: &App, tx: &Tx) -> bool {
+    if !tx.text_focused() {
+        return false;
+    }
+    s.search_edit.is_composing()
+        || s.goto_edit.is_composing()
+        || s.edit.tb.text.is_composing()
+        || s.edit.te.text.is_composing()
+        || s.edit.fm.text.is_composing()
+        || s.edit.mk.note.is_composing()
+        || s.edit.nt.query.is_composing()
+        || s.edit.nt.text.is_composing()
+        || s.edit.ol.filter.is_composing()
+        || s.edit.ol.name.is_composing()
+        || s.edit.rp.with.is_composing()
+        || s.edit.sp.words.is_composing()
+        || s.edit.sp.label.is_composing()
+        || s.edit.sp.name.is_composing()
+        || s.edit.sg.text.is_composing()
+        || s.edit.a11y.title.is_composing()
+        || s.edit.a11y.lang.is_composing()
+        || s.edit.a11y.figure_alts.values().any(|t| t.is_composing())
+        || crate::library::composing(s)
+}
+
+/// A tap of Alt alone opens (or closes) the ≡ menu on Windows and Linux, as F10 does (the menu
+/// command): a physical `AltLeft` or `AltRight` press from nothing while focused, followed by its
+/// own non-inferred physical release with no key, pointer press, wheel/split move or focus change
+/// between (#561, #734). Driving this from `Key::Modifier` instead of `on_modifiers` ignores
+/// Wayland/X11 focus-in modifier sync (`Focused(true)` followed by `ModifiersChanged(alt)` with
+/// no physical Alt press) and focus-loss/compositor-grab inferred releases (`tx.key_inferred()`).
+fn alt_key(s: &mut App, modifier: rune::Modifier, pressed: bool, mods: rune::Mods, tx: &mut Tx) -> bool {
+    if KeyPlatform::current() == KeyPlatform::Mac || !s.window_focused || composing(s, tx) {
+        s.alt_tap = None;
         return false;
     }
     let alt_only = rune::Mods { alt: true, ..Default::default() };
-    if m == alt_only {
-        s.alt_tap = before == rune::Mods::default() && !crate::library::row_drag::on(s);
+    let ms = tx.key_modifier_state();
+    let ext = ms.alt_graph() || ms.hyper() || ms.xkb_meta();
+    let is_alt = matches!(modifier, rune::Modifier::AltLeft | rune::Modifier::AltRight) && !ext;
+    if pressed {
+        if is_alt
+            && mods == alt_only
+            && s.alt_tap.is_none()
+            && s.alt_carry != AltCarry::Carried
+            && s.held.is_none()
+            && !s.settings.recording()
+            && !crate::library::row_drag::on(s)
+        {
+            s.alt_carry = AltCarry::None;
+            if crate::own_menu::open_under(s, "app-menu") {
+                s.alt_tap = Some(AltTap::Close(modifier));
+            } else if !stack(s, tx).first().is_some_and(|l| l.blocks()) {
+                s.alt_tap = Some(AltTap::Open(modifier));
+            } else {
+                s.alt_tap = None;
+            }
+        } else {
+            s.alt_tap = None;
+        }
+        return false;
+    }
+    let armed = s.alt_tap.take();
+    if !is_alt || tx.key_inferred() || mods != rune::Mods::default() {
         return false;
     }
     let moved = s.split.as_ref().is_some_and(|sp| sp.adjusted);
-    if !(std::mem::take(&mut s.alt_tap) && before == alt_only && m == rune::Mods::default() && !moved) {
+    if moved || s.settings.recording() {
         return false;
     }
-    s.alt_menu = true;
-    true
+    match armed {
+        Some(AltTap::Close(m)) if m == modifier => {
+            if crate::own_menu::open_under(s, "app-menu") {
+                crate::own_menu::close(s);
+                return true;
+            }
+            false
+        }
+        Some(AltTap::Open(m)) if m == modifier => {
+            if stack(s, tx).first().is_some_and(|l| l.blocks()) {
+                return false;
+            }
+            match commands::by_id("menu").and_then(|c| c.action()) {
+                Some(f) => {
+                    f(s, tx);
+                    true
+                }
+                None => false,
+            }
+        }
+        _ => false,
+    }
 }
 
-/// The window gained or lost the keys (`App::on_focus`): Alt let go or still down across it is
-/// no tap. The next change starts from the modifiers Rune holds now, so Alt held over from the
-/// switcher isn't one either.
+/// Tracks modifier flag changes alongside physical Alt keys: other modifiers (including extended
+/// XKB `AltGr`/`Hyper`/`Meta`) disarm a pending Alt tap, and an unmatched `alt` flag is marked
+/// pending so `alt_poll` promotes it to `Carried` if no physical Alt press matches it.
+pub fn alt_mods(s: &mut App, m: rune::Mods, tx: &mut Tx) {
+    let ms = tx.key_modifier_state();
+    if m.ctrl || m.shift || m.cmd || m.logo || ms.alt_graph() || ms.hyper() || ms.xkb_meta() {
+        s.alt_tap = None;
+    }
+    if !m.alt {
+        s.alt_carry = AltCarry::None;
+    } else if s.alt_tap.is_none() && s.alt_carry == AltCarry::None {
+        s.alt_carry = AltCarry::Pending;
+        tx.request_poll();
+    }
+}
+
+/// Promotes an unmatched `alt` modifier flag to `AltCarry::Carried` once no physical Alt press
+/// arrives in the same frame (`app::poll`).
+pub fn alt_poll(s: &mut App, tx: &Tx) {
+    if !tx.mods().alt {
+        s.alt_carry = AltCarry::None;
+        return;
+    }
+    if s.alt_tap.is_some() {
+        s.alt_carry = AltCarry::None;
+        return;
+    }
+    s.alt_carry = match s.alt_carry {
+        AltCarry::None => AltCarry::None,
+        AltCarry::Pending if !tx.input_waiting() => AltCarry::Carried,
+        AltCarry::Pending => AltCarry::SeenOnce,
+        AltCarry::SeenOnce | AltCarry::Carried => AltCarry::Carried,
+    };
+}
+
+/// The window gained or lost the keys in action-queue order (`on_window_focus` on the outer
+/// `rune_kit::root`): Alt let go or still down across focus transitions is never a tap.
 pub fn alt_focus(s: &mut App, focused: bool, tx: &Tx) {
     s.window_focused = focused;
-    s.alt_tap = false;
-    s.alt_menu = false;
-    s.last_mods = tx.mods();
-}
-
-/// The ≡ menu for a tap of Alt the window kept the keys past (`alt_tap`), from `app::poll`.
-pub fn alt_menu(s: &mut App, tx: &mut Tx) -> bool {
-    if !(std::mem::take(&mut s.alt_menu) && s.window_focused) {
-        return false;
-    }
-    match commands::by_id("menu").and_then(|c| c.action()) {
-        Some(f) => {
-            f(s, tx);
-            true
-        }
-        None => false,
-    }
+    s.alt_tap = None;
+    s.alt_carry = if focused && tx.mods().alt { AltCarry::Carried } else { AltCarry::None };
 }
 
 /// Who keeps `chord` on `p`, if the system does.
@@ -1155,4 +1294,433 @@ mod tests {
             assert!(rt.state.own_menu.is_none());
         }
     }
+
+    /// Wayland and X11 send `Focused(true)` before `ModifiersChanged(alt)` when returning with
+    /// Alt+Tab (#734), and a compositor grab can clear modifiers before `Focused(false)` arrives.
+    /// Neither may open the ≡ menu, nor may Alt+click; a real standalone Alt tap still toggles it.
+    #[test]
+    fn wayland_alt_tab_and_pointer_use_is_no_tap() {
+        use rune::{PhysicalInput, PhysicalKeyCode};
+        crate::init_headless_process();
+        let (alt, none) = (rune::Mods { alt: true, ..Default::default() }, rune::Mods::default());
+        let alt_key = |pressed: bool, mods: rune::Mods| PhysicalInput::Key {
+            key: PhysicalKeyCode::AltLeft,
+            mods,
+            pressed,
+            repeat: false,
+            text: None,
+            consumed_mods: Default::default(),
+        };
+        let mut rt = crate::build_headless_app((1180.0, 860.0)).headless_runtime((1180.0, 860.0), rune::Env::new(true, 1.0));
+        let step = |rt: &mut rune::Runtime<App>| rt.frame(1.0 / 60.0);
+        rt.window_focus(true);
+        step(&mut rt);
+
+        // 1. Wayland/X11 Alt+Tab return (same batch): wl_keyboard::enter emits Focused(true)
+        //    first, then seat.modifiers_pending / wl_keyboard::modifiers(alt) with no physical
+        //    Alt press, then the user releases Alt.
+        rt.window_focus(false);
+        step(&mut rt);
+        rt.window_focus(true);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(alt), None);
+        step(&mut rt);
+        rt.physical_with_fallback(alt_key(false, alt), None);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(none), None);
+        step(&mut rt);
+        assert!(rt.state.own_menu.is_none(), "Wayland/X11 Alt+Tab return (same batch) opened the menu");
+
+        // 2. Wayland Alt+Tab return (next frame): Focused(true) arrives, a frame renders, then
+        //    KWin sends wl_keyboard::modifiers(alt) without a physical Alt press, then Alt release.
+        rt.window_focus(false);
+        step(&mut rt);
+        rt.window_focus(true);
+        step(&mut rt);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(alt), None);
+        step(&mut rt);
+        rt.physical_with_fallback(alt_key(false, alt), None);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(none), None);
+        step(&mut rt);
+        assert!(rt.state.own_menu.is_none(), "Wayland Alt+Tab return (delayed modifiers) opened the menu");
+
+        // 3. Wayland Alt+Tab leave (split batch): Alt down, compositor grabs Alt+Tab and sends
+        //    Modifiers(none) a frame before Focused(false), with no physical Alt release.
+        rt.window_focus(true);
+        step(&mut rt);
+        rt.physical_with_fallback(alt_key(true, none), None);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(alt), None);
+        step(&mut rt);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(none), None);
+        step(&mut rt);
+        rt.window_focus(false);
+        step(&mut rt);
+        assert!(rt.state.own_menu.is_none(), "Wayland Alt+Tab leave (split batch) opened the menu");
+
+        // 4. Wayland Alt+Tab leave (direct Focused(false) without preceding Modifiers(none)).
+        rt.window_focus(true);
+        step(&mut rt);
+        rt.physical_with_fallback(alt_key(true, none), None);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(alt), None);
+        step(&mut rt);
+        rt.window_focus(false);
+        step(&mut rt);
+        assert!(rt.state.own_menu.is_none(), "Alt+Tab leave (direct blur) opened the menu");
+
+        // 5. Sub-frame Alt+Tab away and back within a single frame batch.
+        rt.window_focus(true);
+        step(&mut rt);
+        rt.physical_with_fallback(alt_key(true, none), None);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(alt), None);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(none), None);
+        rt.window_focus(false);
+        rt.window_focus(true);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(alt), None);
+        rt.physical_with_fallback(alt_key(false, alt), None);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(none), None);
+        step(&mut rt);
+        assert!(rt.state.own_menu.is_none(), "sub-frame Alt+Tab round-trip opened the menu");
+
+        // 6. Alt+click while focused: pointer press while Alt is held disarms the tap.
+        rt.window_focus(true);
+        step(&mut rt);
+        rt.physical_with_fallback(alt_key(true, none), None);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(alt), None);
+        step(&mut rt);
+        rt.pointer_down(600.0, 400.0);
+        rt.pointer_up(600.0, 400.0);
+        step(&mut rt);
+        rt.physical_with_fallback(alt_key(false, alt), None);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(none), None);
+        step(&mut rt);
+        assert!(rt.state.own_menu.is_none(), "Alt+click opened the menu");
+
+        // 7. Alt combined with another modifier (Shift or Right Alt) disarms the tap.
+        let shift_alt = rune::Mods { alt: true, shift: true, ..Default::default() };
+        rt.physical_with_fallback(alt_key(true, none), None);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(alt), None);
+        step(&mut rt);
+        rt.physical_with_fallback(
+            PhysicalInput::Key { key: PhysicalKeyCode::ShiftLeft, mods: alt, pressed: true, repeat: false, text: None, consumed_mods: Default::default() },
+            None,
+        );
+        rt.physical_with_fallback(PhysicalInput::Modifiers(shift_alt), None);
+        step(&mut rt);
+        rt.physical_with_fallback(
+            PhysicalInput::Key { key: PhysicalKeyCode::ShiftLeft, mods: shift_alt, pressed: false, repeat: false, text: None, consumed_mods: Default::default() },
+            None,
+        );
+        rt.physical_with_fallback(PhysicalInput::Modifiers(alt), None);
+        step(&mut rt);
+        rt.physical_with_fallback(alt_key(false, alt), None);
+        rt.physical_with_fallback(PhysicalInput::Modifiers(none), None);
+        step(&mut rt);
+        assert!(rt.state.own_menu.is_none(), "Alt+Shift opened the menu");
+
+        // 8. Genuine standalone Alt tap while focused opens ≡ menu, tapping Alt again closes it,
+        //    and tapping Alt a third time opens it again.
+        if KeyPlatform::current() != KeyPlatform::Mac {
+            for expect_open in [true, false, true] {
+                rt.physical_with_fallback(alt_key(true, none), None);
+                rt.physical_with_fallback(PhysicalInput::Modifiers(alt), None);
+                step(&mut rt);
+                rt.physical_with_fallback(alt_key(false, alt), None);
+                rt.physical_with_fallback(PhysicalInput::Modifiers(none), None);
+                step(&mut rt);
+                assert_eq!(rt.state.own_menu.is_some(), expect_open, "standalone Alt tap (expect_open: {expect_open})");
+            }
+            rt.key(KeyEvent { key: Key::Escape, mods: none });
+            step(&mut rt);
+            assert!(rt.state.own_menu.is_none());
+
+            // 9. Alt+click outside while ≡ menu is open dismisses it and must not re-open on release.
+            rt.physical_with_fallback(alt_key(true, none), None);
+            rt.physical_with_fallback(PhysicalInput::Modifiers(alt), None);
+            step(&mut rt);
+            rt.physical_with_fallback(alt_key(false, alt), None);
+            rt.physical_with_fallback(PhysicalInput::Modifiers(none), None);
+            step(&mut rt);
+            assert!(rt.state.own_menu.is_some(), "menu should be open before Alt+click dismiss");
+            rt.physical_with_fallback(alt_key(true, none), None);
+            rt.physical_with_fallback(PhysicalInput::Modifiers(alt), None);
+            step(&mut rt);
+            rt.pointer_down(600.0, 400.0);
+            rt.pointer_up(600.0, 400.0);
+            step(&mut rt);
+            rt.physical_with_fallback(alt_key(false, alt), None);
+            rt.physical_with_fallback(PhysicalInput::Modifiers(none), None);
+            step(&mut rt);
+            assert!(rt.state.own_menu.is_none(), "Alt+click dismissing ≡ menu re-opened it");
+
+            // 10. Unfocused Alt press/release inside a same-frame blur -> focus batch must not open.
+            rt.window_focus(false);
+            rt.physical_with_fallback(alt_key(true, none), None);
+            rt.physical_with_fallback(alt_key(false, alt), None);
+            rt.window_focus(true);
+            step(&mut rt);
+            assert!(rt.state.own_menu.is_none(), "unfocused Alt inside blur/focus batch opened menu");
+
+            // 11. Tapping AltRight while AltLeft is carried over from focus-in must not open menu.
+            rt.window_focus(false);
+            step(&mut rt);
+            rt.window_focus(true);
+            rt.physical_with_fallback(PhysicalInput::Modifiers(alt), None);
+            step(&mut rt);
+            let alt_right = |pressed: bool| PhysicalInput::Key {
+                key: PhysicalKeyCode::AltRight,
+                mods: alt,
+                pressed,
+                repeat: false,
+                text: None,
+                consumed_mods: Default::default(),
+            };
+            rt.physical_with_fallback(alt_right(true), None);
+            step(&mut rt);
+            rt.physical_with_fallback(alt_right(false), None);
+            step(&mut rt);
+            assert!(rt.state.own_menu.is_none(), "tapping AltRight while AltLeft carried from focus-in opened menu");
+            rt.physical_with_fallback(PhysicalInput::Modifiers(none), None);
+            step(&mut rt);
+        }
+    }
+
+    fn with_test_keymap<R>(toml: &str, f: impl FnOnce() -> R) -> R {
+        struct Restore(Option<State>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                let prev = self.0.take();
+                TEST_STATE.with(|cell| *cell.borrow_mut() = prev);
+            }
+        }
+        crate::config::with_test(toml, || {
+            let _guard = Restore(TEST_STATE.with(|cell| cell.borrow_mut().replace(read())));
+            f()
+        })
+    }
+
+    fn make_multipage_pdf(pages: usize) -> Vec<u8> {
+        let mut pdf = b"%PDF-1.4\n".to_vec();
+        let mut offsets = vec![0usize];
+        let mut push_obj = |body: &[u8]| {
+            offsets.push(pdf.len());
+            pdf.extend_from_slice(body);
+        };
+        push_obj(b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n");
+        let kids: String = (0..pages).map(|i| format!("{} 0 R", i + 3)).collect::<Vec<_>>().join(" ");
+        push_obj(format!("2 0 obj << /Type /Pages /Kids [{kids}] /Count {pages} >> endobj\n").as_bytes());
+        for i in 0..pages {
+            push_obj(format!("{} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >> endobj\n", i + 3).as_bytes());
+        }
+        let xref = pdf.len();
+        pdf.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", offsets.len()).as_bytes());
+        for off in &offsets[1..] {
+            pdf.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+        }
+        pdf.extend_from_slice(format!("trailer << /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", offsets.len()).as_bytes());
+        pdf
+    }
+
+    /// #748: Document `next-page` and Presentation `present-next` are in mutually exclusive scopes
+    /// and must be able to share `Right` (and `Left` for previous) without false conflict notices,
+    /// while same-scope conflicts and text-input focus protection stay intact.
+    #[test]
+    fn document_next_page_and_presentation_next_slide_share_right_arrow() {
+        crate::init_headless_process();
+        let right = Chord::new(ChordKey::Right);
+        let left = Chord::new(ChordKey::Left);
+        let next_page = commands::by_id("next-page").expect("next-page");
+        let prev_page = commands::by_id("previous-page").expect("previous-page");
+        let present_next = commands::by_id("present-next").expect("present-next");
+        let present_prev = commands::by_id("present-prev").expect("present-prev");
+        let scroll_right = commands::by_id("scroll-right").expect("scroll-right");
+        let all_cmds = commands::by_id("all-commands").expect("all-commands");
+
+        // 1. Scope-aware clash & taken checks + settings recording + TOML round-trip.
+        let saved_toml = with_test_keymap("version = 1\n", || {
+            // Same-scope Document conflict: scroll-right still owns Right by default.
+            assert!(
+                matches!(taken(&right, next_page), Some(Taken::Command(other)) if other.id() == scroll_right.id()),
+                "same-scope Document command scroll-right must still conflict with next-page"
+            );
+            // Same-scope Presentation conflict: present-next owns Right by default.
+            assert!(
+                matches!(taken(&right, present_prev), Some(Taken::Command(other)) if other.id() == present_next.id()),
+                "same-scope Presentation command present-next must still conflict with present-prev"
+            );
+            // Always-on Global shortcut (all-commands) must still conflict with Presentation.
+            let mod_k = parse("mod+k").unwrap().remove(0);
+            assert!(
+                matches!(taken(&mod_k, present_next), Some(Taken::Command(other)) if other.id() == all_cmds.id()),
+                "always-active Global shortcut must still conflict with Presentation"
+            );
+
+            // Clear scroll-right and scroll-left in Document scope.
+            set("scroll-right", &[]);
+            set("scroll-left", &[]);
+
+            // Binding Right/Left to next-page/previous-page (both LTR and RTL polarity) while
+            // present-next/present-prev keep Right/Left must NOT conflict.
+            assert!(
+                taken(&right, next_page).is_none(),
+                "binding Right to Document next-page must not conflict when scroll-right is cleared (present-next has Right)"
+            );
+            assert!(
+                taken(&left, prev_page).is_none(),
+                "binding Left to Document previous-page must not conflict when scroll-left is cleared (present-prev has Left)"
+            );
+            assert!(
+                taken(&left, next_page).is_none(),
+                "RTL: binding Left to Document next-page must not conflict when scroll-left is cleared"
+            );
+            assert!(
+                taken(&right, prev_page).is_none(),
+                "RTL: binding Right to Document previous-page must not conflict when scroll-right is cleared"
+            );
+
+            // Exercise the real Settings recording UI flow for next-page -> Right.
+            let mut rt = crate::build_headless_app((1180.0, 860.0)).headless_runtime((1180.0, 860.0), rune::Env::new(false, 1.0));
+            rt.frame(1.0 / 60.0);
+            rt.update(|s, tx| {
+                crate::settings::open_shortcuts(s, tx);
+            });
+            rt.frame(1.0 / 60.0);
+            rt.update(|_, tx| tx.focus("sc-next-page", true));
+            rt.frame(1.0 / 60.0);
+            rt.key(KeyEvent { key: Key::Enter, mods: rune::Mods::default() });
+            rt.frame(1.0 / 60.0);
+            assert!(rt.state.settings.recording(), "pressing Return on sc-next-page must start recording");
+            rt.key(KeyEvent { key: Key::Right, mods: rune::Mods::default() });
+            rt.frame(1.0 / 60.0);
+            assert!(
+                !crate::settings::notice_open(&rt.state),
+                "recording Right for next-page must not show a conflict notice"
+            );
+            assert!(!rt.state.settings.recording(), "recording should finish once Right is accepted");
+            assert_eq!(chords("next-page"), vec![right]);
+            assert!(
+                chords("present-next").iter().any(|c| c.same_keys(&right, KeyPlatform::current())),
+                "present-next must keep its Right binding"
+            );
+
+            // Re-recording Right on present-next while next-page owns Right must ALSO have no conflict.
+            assert!(
+                taken(&right, present_next).is_none(),
+                "binding Right to Presentation present-next must not conflict with Document next-page"
+            );
+            rt.update(|_, tx| tx.focus("sc-present-next", true));
+            rt.frame(1.0 / 60.0);
+            rt.key(KeyEvent { key: Key::Enter, mods: rune::Mods::default() });
+            rt.frame(1.0 / 60.0);
+            assert!(rt.state.settings.recording(), "pressing Return on sc-present-next must start recording");
+            rt.key(KeyEvent { key: Key::Right, mods: rune::Mods::default() });
+            rt.frame(1.0 / 60.0);
+            assert!(
+                !crate::settings::notice_open(&rt.state),
+                "recording Right for present-next must not show a conflict notice"
+            );
+            assert_eq!(chords("present-next"), vec![right]);
+            assert_eq!(chords("next-page"), vec![right]);
+
+            // Same-scope Document conflict still triggers when binding Right to previous-page now.
+            assert!(
+                matches!(taken(&right, prev_page), Some(Taken::Command(other)) if other.id() == next_page.id()),
+                "same-scope Document conflict between previous-page and next-page must still fire"
+            );
+
+            assert!(problems().is_empty(), "settings.toml must have no shortcut problems: {:?}", problems());
+            crate::config::export()
+        });
+
+        // 2. Reload from saved settings.toml and verify runtime dispatch in Document, TextEdit, and Presentation modes.
+        with_test_keymap(&saved_toml, || {
+            assert_eq!(chords("next-page"), vec![right], "next-page Right must survive reload");
+            assert_eq!(chords("present-next"), vec![right], "present-next Right must survive reload");
+            assert!(problems().is_empty(), "reloaded settings.toml must have no problems");
+
+            let mut rt = crate::build_headless_app((1180.0, 860.0)).headless_runtime((1180.0, 860.0), rune::Env::new(false, 1.0));
+            rt.frame(1.0 / 60.0);
+            rt.update(|s, _| {
+                let doc = reader_core::Document::from_bytes(make_multipage_pdf(4), None).expect("open pdf");
+                let sizes = std::sync::Arc::new(doc.page_sizes_quick(&[]).0);
+                let k = crate::app::sanitize_text_scale(s.text_scale);
+                let mut tab = crate::tab::Tab::new(1, std::path::PathBuf::from("deck.pdf"));
+                tab.doc = Some(doc);
+                tab.view.layout = crate::layout::Layout::new(sizes, 1.0 / k, s.viewport, s.scale);
+                tab.view.ui_scale = k;
+                tab.view.placed = true;
+                tab.view.viewport = s.viewport;
+                s.tabs = vec![tab];
+                s.active = 0;
+            });
+            for _ in 0..3 {
+                rt.frame(1.0 / 60.0);
+            }
+            let doc_page = |rt: &rune::Runtime<App>| rt.state.tab().expect("tab").view.current_page(rt.state.viewport);
+            assert_eq!(doc_page(&rt), 0);
+
+            // Document mode: Right advances page 0 -> 1.
+            rt.key(KeyEvent { key: Key::Right, mods: rune::Mods::default() });
+            rt.frame(1.0 / 60.0);
+            assert_eq!(doc_page(&rt), 1, "Right in Document mode must advance to page 1");
+
+            // Text input focus protection: open Find bar, type text, press Right -> must NOT advance page.
+            rt.update(commands::open_search);
+            rt.frame(1.0 / 60.0);
+            rt.key(KeyEvent { key: Key::Text("ab".into()), mods: rune::Mods::default() });
+            rt.key(KeyEvent { key: Key::Left, mods: rune::Mods::default() });
+            rt.key(KeyEvent { key: Key::Right, mods: rune::Mods::default() });
+            rt.frame(1.0 / 60.0);
+            assert_eq!(doc_page(&rt), 1, "Right while Find text field is focused must not turn the page");
+
+            // Enter Presentation directly while Find bar is open and focused: present::enter
+            // blurs the hidden text input and Presentation sits above Find, so Right advances
+            // the slide immediately and Esc exits Presentation rather than closing hidden Find.
+            rt.update(crate::present::enter);
+            rt.frame(1.0 / 60.0);
+            assert!(crate::present::is_active(&rt.state), "must be presenting");
+            assert_eq!(crate::present::snapshot(&rt.state).expect("snap").page, 1);
+            rt.key(KeyEvent { key: Key::Right, mods: rune::Mods::default() });
+            rt.frame(1.0 / 60.0);
+            assert_eq!(
+                crate::present::snapshot(&rt.state).expect("snap").page,
+                2,
+                "Right in Presentation mode must advance slide even when Find had focus on entry"
+            );
+            rt.key(KeyEvent { key: Key::Escape, mods: rune::Mods::default() });
+            rt.frame(1.0 / 60.0);
+            assert!(!crate::present::is_active(&rt.state), "Esc must exit Presentation ahead of hidden Find");
+            assert_eq!(doc_page(&rt), 2, "exiting presentation must land on slide 2");
+
+            // Close Find bar, then re-enter Presentation via F5 (or present::enter on macOS) and
+            // verify Document shortcuts (Find: mod+f) are blocked while presenting.
+            rt.key(KeyEvent { key: Key::Escape, mods: rune::Mods::default() });
+            rt.frame(1.0 / 60.0);
+            assert!(!rt.state.search_open);
+            if KeyPlatform::current() == KeyPlatform::Mac {
+                rt.update(crate::present::enter);
+            } else {
+                rt.key(KeyEvent { key: Key::Function(5), mods: rune::Mods::default() });
+            }
+            rt.frame(1.0 / 60.0);
+            assert!(crate::present::is_active(&rt.state), "must be presenting");
+
+            let primary = if KeyPlatform::current() == KeyPlatform::Mac {
+                rune::Mods { cmd: true, ..Default::default() }
+            } else {
+                rune::Mods { ctrl: true, ..Default::default() }
+            };
+            rt.key(KeyEvent { key: Key::Text("f".into()), mods: primary });
+            rt.frame(1.0 / 60.0);
+            assert!(!rt.state.search_open, "Document shortcut Mod+F must not open Find during Presentation");
+
+            // Exit Presentation mode with Esc: lands on page 2, then Right advances Document page 2 -> 3.
+            rt.key(KeyEvent { key: Key::Escape, mods: rune::Mods::default() });
+            rt.frame(1.0 / 60.0);
+            assert!(!crate::present::is_active(&rt.state), "Esc must exit presentation");
+            assert_eq!(doc_page(&rt), 2, "exiting presentation must land on slide 2");
+
+            rt.key(KeyEvent { key: Key::Right, mods: rune::Mods::default() });
+            rt.frame(1.0 / 60.0);
+            assert_eq!(doc_page(&rt), 3, "Right after exiting Presentation must advance Document page 2 -> 3");
+        });
+    }
+
 }
