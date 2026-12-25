@@ -178,6 +178,20 @@ pub(super) fn put_listed(from: &Path, to: &Path, dir: &Path, lock: &lock::Lock) 
     })
 }
 
+/// `f`, which leaves no use for the file `path`: that is gone after it, and back when `f` fails.
+/// When it can't be taken away, `f` isn't done.
+pub(super) fn without(path: &Path, f: impl FnOnce() -> Result<()>) -> Result<()> {
+    let aside = hidden_file(path.parent().unwrap_or(path));
+    match std::fs::rename(path, &*aside) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return f(),
+        r => r.map_err(|e| Error::io(path, e))?,
+    }
+    f().map_err(|e| match std::fs::rename(&*aside, path) {
+        Ok(()) => e,
+        Err(back) => e.also(format!("and {} couldn't be put back: it is at {} ({back})", path.display(), DropGuard::dismiss(aside).display())),
+    })
+}
+
 /// A new item's folder while its files are put into it: hidden, on the disk it goes to, and taken
 /// away again unless it is put in place, so an item is there whole or not at all.
 pub struct Staged(Hidden);

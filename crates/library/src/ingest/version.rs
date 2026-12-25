@@ -2,7 +2,7 @@
 //! its arXiv paper.
 
 use super::land::PdfFile;
-use super::staged::{hidden, hidden_file, home, put_listed, reserve};
+use super::staged::{hidden, hidden_file, home, put_listed, reserve, without};
 use super::{Action, AddError, AddOptions, Added, FirstLook, Ingest, Input, MAX_PDF_BYTES, NewVersion, PdfReader, Request, Rule, dup, looks_like_pdf, pdf_hash, web};
 use crate::bibtex::Entry;
 use crate::ids::{self, EntryIds};
@@ -211,17 +211,13 @@ impl Ingest<'_> {
         let attachment = LockEntry { name, hash: pdf.hash.clone(), url: pdf.url.clone() };
         if let Some(from) = pdf.path().filter(|_| !opts.dry_run) {
             lock.upsert(&attachment);
+            let put = || put_listed(from, &target, &dir, &lock);
             if replaced {
                 // What was recognised on the pages of the one before: other words may be there now.
-                // First, so that a file that can't be taken away leaves everything as it was.
-                let ocr = dir.join(format!("{}{}", attachment.name, item::OCR_SUFFIX));
-                if let Err(e) = std::fs::remove_file(&ocr)
-                    && e.kind() != std::io::ErrorKind::NotFound
-                {
-                    return Err(Error::io(ocr, e).into());
-                }
+                without(&dir.join(format!("{}{}", attachment.name, item::OCR_SUFFIX)), put)?;
+            } else {
+                put()?;
             }
-            put_listed(from, &target, &dir, &lock)?;
             self.read_again(pos);
         }
         drop(held);

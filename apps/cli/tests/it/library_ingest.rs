@@ -805,15 +805,15 @@ fn a_new_version_replaces_the_main_pdf_whatever_it_is_called() {
     let v2 = std::fs::read(paper(e.p.parent().unwrap(), "v2.pdf", &["Version two"])).unwrap();
     e.can("download/arxiv.org/pdf/2010.11929v2", &v2);
     put(&e.p, "refs/vit", &[("ref.bib", "@misc{vit, title = {ViT}, eprint = {2010.11929v1}, archiveprefix = {arXiv}}\n"), ("paper.pdf", "%PDF-1.4 one")]);
-    // Where `lock.toml` can't be written the old one stays: it was gone, and listed still.
-    put(&e.p, "refs/vit", &[("lock.toml", "")]);
+    // Where `lock.toml` can't be written the old one stays, and what was recognised on its pages.
+    put(&e.p, "refs/vit", &[("lock.toml", ""), ("paper.pdf.ocr.json", "{}\n")]);
     let lock = e.p.join("refs/vit/lock.toml");
     let writable = std::fs::metadata(&lock).unwrap().permissions();
     let mut read_only = writable.clone();
     read_only.set_readonly(true);
     std::fs::set_permissions(&lock, read_only).unwrap();
     e.refused(&["2010.11929v2", "--new-version", "replace"]);
-    assert_eq!(e.read("refs/vit/paper.pdf"), "%PDF-1.4 one");
+    assert_eq!((e.read("refs/vit/paper.pdf"), e.read("refs/vit/paper.pdf.ocr.json")), ("%PDF-1.4 one".into(), "{}\n".into()));
     std::fs::set_permissions(&lock, writable).unwrap();
     assert_eq!(e.added(&["2010.11929v2", "--new-version", "replace"])["status"], "replaced");
     assert_eq!(e.files("refs/vit"), ["lock.toml", "paper.pdf", "ref.bib"]);
