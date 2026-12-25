@@ -216,6 +216,13 @@ fn list_filters_and_fields() {
     assert_eq!(list(&["--author", "BERG"]), ["muller2019uber"]);
     assert_eq!(list(&["--author", "张"]), ["zhang2020shendu"]);
     assert_eq!(list(&["--author", "zs"]), ["zhang2020shendu"]);
+    // An option given twice is either, two options are both; whole values in any case.
+    assert_eq!(list(&["--author", "zs", "--author", "jorg muller"]), ["muller2019uber", "zhang2020shendu"]);
+    assert_eq!(list(&["--any-tag", "ATTENTION", "--any-tag", "none"]), ["vaswani2017attention"]);
+    assert_eq!(list(&["--venue", "jisuanji", "--type", "Article"]), ["zhang2020shendu"]);
+    assert_eq!(list(&["--without", "tags"]), ["zhang2020shendu"]);
+    assert_eq!(list(&["--without", "author", "--without", "journal", "--tag", "nlp", "--annotations", "no"]), ["muller2019uber"]);
+    assert_eq!(err_in(&p, &root, &["list", "--pdf", "maybe"]).1, 2);
     assert_eq!(list(&["--year", "2019-2020"]), ["muller2019uber", "zhang2020shendu"]);
     assert_eq!(list(&["--year", "-2018"]), ["vaswani2017attention"]);
     assert_eq!(list(&["--year", "2020"]), ["zhang2020shendu"]);
@@ -636,6 +643,7 @@ fn list_reports_the_reading_status_and_filters_unread() {
     let s = |k: &str, v: &str| (k.to_string(), Some(v.to_string()));
     assert_eq!(status(&json_in(&p, &root, &["list"])), vec![s("new", "unread"), s("old", "read"), s("opened", "reading")]);
     assert_eq!(status(&json_in(&p, &root, &["list", "--unread"])), vec![s("new", "unread")]);
+    assert_eq!(status(&json_in(&p, &root, &["list", "--unread", "--status", "reading", "--pdf", "yes"])), vec![s("new", "unread"), s("opened", "reading")]);
     // The app's reading shelf goes by the same: what's being read, then what waits.
     let shelf = json_in(&p, &root, &["shelf"]);
     let on = |part: &str| shelf["projects"][0][part].as_array().unwrap().iter().map(|i| i["key"].as_str().unwrap().to_string()).collect::<Vec<_>>();

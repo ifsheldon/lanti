@@ -37,13 +37,24 @@ Chinesische Artikel findest du über Pinyin. Für 《深度学习综述》 geht 
 
 Die Suche umfasst die Angaben zu den Artikeln, nicht ihren Text. Den Text vieler PDFs durchsuchst du in der Befehlszeile mit [`lanti grep`](/de/docs/cli/#pdf).
 
+## Filter {#filters}
+
+Klicke auf die Schaltfläche neben dem Suchfeld und wähle, wonach gefiltert wird: Schlagwörter, Autoren, Zeitschrift oder Tagung, Eintragsart, Lesestatus, ob es ein PDF oder Anmerkungen gibt, Sprache, Verlag oder ein Zeitraum. Ein Rechtsklick auf den Spaltenkopf geht auch.
+
+- Hake beliebig viele Werte an. Die Zahl daneben sagt, wie viele Artikel du dann siehst. In einer langen Liste findest du einen Wert durch Tippen.
+- Artikel, denen etwas fehlt, stehen unter „(leer)“. So findest du die ohne Autoren oder ohne Zeitschrift.
+- Bei Schlagwörtern wählst du, ob eines genügt oder alle vorkommen müssen.
+- Bei Daten gibst du an jedem Ende ein Jahr, einen Monat oder einen Tag ein, etwa 2020 bis 2023.
+
+Wonach gefiltert wird, steht immer über der Liste. Klicke darauf, um es zu ändern, oder auf ×, um es zu entfernen.
+
 ## Spalten {#columns}
 
 Klicke mit der rechten Maustaste auf einen Spaltenkopf, um:
 
 - zu wählen, welche Spalten zu sehen sind; die selteneren stehen unter „Weitere Spalten“
 - die Breite an den Inhalt anzupassen
-- eine Datumsspalte auf einen Zeitraum einzugrenzen, etwa 2020 bis 2023
+- nach ihrem Inhalt zu filtern
 
 Ein Klick auf den Spaltenkopf sortiert, durch Ziehen verschiebst du die Spalte.
 

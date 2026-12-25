@@ -16,7 +16,7 @@ If `lanti` isn't found, ask the user to install it from Lanti's settings (Genera
 # Find or add a paper
 
 - Search metadata with `lanti lib search "attention" --json`. Check authors, year and identifiers before choosing among similar papers.
-- Filter with `lanti lib list --collection transformers --tag survey --year 2017- --json`.
+- Filter with `lanti lib list --collection transformers --tag survey --year 2017- --json`. There are also `--author`, `--venue`, `--type`, `--status unread` and more (`lanti lib list --help`). `--pdf missing` finds papers whose PDF isn't on disk, and `--without doi` those without a field.
 - Inspect a record with `lanti lib show KEY --json`. Commands that take a PDF need `@KEY`; library commands take `KEY` or `@KEY`.
 - When asked to import a paper, pass its DOI, versioned arXiv ID, ISBN, reference file (BibTeX, RIS, CSL JSON) or local PDF to `lanti lib add`. For example, the link https://arxiv.org/abs/1706.03762v7 becomes `lanti lib add arXiv:1706.03762v7`. `--collection PATH` and `--tag TAG` file it at once, and `--dry-run` only reports what would be added.
 - When asked to bring over a Zotero library, run `lanti lib import zotero --dry-run` first and say what it reports, then run it without `--dry-run`. It copies everything into the project and changes nothing in Zotero, which can stay open; `--library NAME` adds a group library.

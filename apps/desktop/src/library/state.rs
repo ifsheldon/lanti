@@ -7,7 +7,7 @@ use super::details::{self, editing, shown_fields};
 use super::first_run::{self, tour};
 use super::ingest::{self, by_hand, folder};
 use super::sidebar::collections;
-use super::table::{column_drag, columns, row_drag};
+use super::table::{column_drag, columns, filters, row_drag};
 use super::{Data, TABLE, drop_layer, links, notice, prefs, reffile, shelf, tabs, trace};
 use crate::windows;
 use lanti_library::{Collection, Item};
@@ -103,8 +103,8 @@ pub struct State {
     pub(super) files: reffile::State,
     /// Which fields the details pane shows.
     pub(super) fields: shown_fields::Fields,
-    /// The ranges the date columns are filtered by, in the strip over the table.
-    pub(super) ranges: Vec<columns::Range>,
+    /// What the strip over the table filters by.
+    pub(super) filters: filters::Filters,
     /// Collections folded in the sidebar, by path, of each project (its root).
     pub(super) folded: BTreeMap<PathBuf, HashSet<String>>,
     /// What is being typed in the details pane.
@@ -206,7 +206,7 @@ impl State {
             tabs: annotations::Followed::default(),
             counted: tour::Counted::default(),
             files: reffile::State::default(),
-            ranges: Vec::new(),
+            filters: filters::Filters::default(),
             folded: BTreeMap::new(),
             edits: editing::Edits::default(),
             failed: None,
@@ -252,7 +252,7 @@ impl State {
         self.load = Load::Loading;
         self.asked = Some(rune::time::Instant::now());
         self.pick = Pick::All;
-        self.ranges.clear();
+        self.filters = filters::Filters::default();
         self.table.reset_selection();
         self.backend.look(self.me, &path);
     }
@@ -341,7 +341,12 @@ impl State {
         Some(&self.data.as_ref()?.lib.items[self.selected()?])
     }
 
-    /// The rows the sidebar's pick and the search leave, in the sort's order.
+    /// Whether the search or a filter narrows the list.
+    pub(super) fn is_narrowed(&self) -> bool {
+        !self.search.text.trim().is_empty() || self.filters.on()
+    }
+
+    /// The rows the sidebar's pick, the search and the filters leave, in the sort's order.
     pub(super) fn refilter(&mut self) {
         let Some(d) = self.data.clone() else {
             self.visible.clear();
@@ -350,22 +355,27 @@ impl State {
         };
         let t0 = rune::time::now();
         let words = lanti_library::search::query_words(&self.search.text);
-        let mut filter = Filter { dates: self.ranges.iter().filter_map(columns::Range::filter).collect(), ..Filter::default() };
+        let mut filter = Filter { dates: self.filters.dates(), picked: self.filters.picked(), ..Filter::default() };
         match &self.pick {
             Pick::All => {}
             Pick::Collection(c) => filter.collection = Some(collections::parts(c)),
             Pick::Tag(t) => filter.tags.push(t.clone()),
         }
         let (r, trash) = (self.backend.remember.borrow(), self.backend.trash.borrow());
+        let root = &d.lib.project.root;
         let last_read = |it: &Item| r.last_read(it);
+        let status = |it: &Item| r.item_status(root, it);
         // Items Delete moved out of view stay out until their Undo's time is up: a set lookup per
         // row, none when nothing is (a linear search per row was 548 ms after Delete on 5,000).
         let gone = (!trash.is_empty()).then_some(&*trash);
         // Under a pending Delete of one collection, an item still in view elsewhere isn't in the
         // one picked any more, when that collection was all that put it there.
         let within = self.pick.parts().unwrap_or_default();
-        let root = &d.lib.project.root;
-        self.visible = self.sorted.iter().copied().filter(|&i| filter.matches(&d.lib.items[i], last_read) && lanti_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir)) && !trash.leaves(root, &d.lib.items[i], &within)).collect();
+        let found = |i: usize| lanti_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir)) && !trash.leaves(root, &d.lib.items[i], &within);
+        self.visible = self.sorted.iter().copied().filter(|&i| filter.matches(&d.lib.items[i], || &d.rows[i], last_read, status) && found(i)).collect();
+        if let Some(list) = &mut self.filters.list {
+            list.take(filter.values(list.facet, &d.lib.items, &d.rows, last_read, status, found));
+        }
         self.shown_at.clear();
         self.shown_at.resize(d.rows.len(), u32::MAX);
         for (at, &i) in self.visible.iter().enumerate() {
@@ -386,11 +396,11 @@ impl State {
         self.refilter();
     }
 
-    /// When a paper was last opened changed (or came in from the store): the list again if it's
-    /// sorted or filtered by it.
+    /// When a paper was last opened, or its reading status, changed (or came in from the store):
+    /// the list again if it's sorted or filtered by it.
     pub(super) fn reads_changed(&mut self) {
         self.shelf.stale = true;
-        if self.sort.0 == Column::LastRead || self.ranges.iter().any(|r| r.column == Column::LastRead) {
+        if self.sort.0 == Column::LastRead || self.filters.by_reading() {
             self.resort();
         }
     }

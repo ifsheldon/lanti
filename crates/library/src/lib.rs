@@ -26,6 +26,7 @@ pub mod delete;
 pub mod dirs;
 pub mod edit;
 mod error;
+pub mod facet;
 pub mod foreign;
 pub mod fsio;
 pub mod guard;

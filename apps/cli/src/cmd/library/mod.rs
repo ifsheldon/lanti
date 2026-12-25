@@ -130,8 +130,8 @@ pub struct ProjectArgs {
 pub enum LibCommand {
     /// Make a project: the marker file and `refs/`, and add it to the projects the app knows. An existing project is an error that changes nothing.
     Init(init::InitArgs),
-    /// List items by key, filtered by collection, tag, author or year.
-    List(list::ListArgs),
+    /// List items by key, filtered by collection, tag, author, venue, type, reading status, dates and more.
+    List(Box<list::ListArgs>),
     /// What the app's reading shelf shows: the papers being read, the last opened first, with the page each was left at; and the newest not opened yet.
     Shelf(list::ShelfArgs),
     /// Everything about one item: clean bibliographic fields, tags, attachments and whether each is on disk, annotations, the paths of its files.

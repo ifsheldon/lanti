@@ -22,49 +22,77 @@
 
 use crate::Collection;
 use crate::columns::{Column, DateRange};
+use crate::facet::{self, Counted, Facet, Picked};
 use crate::item::Item;
 use crate::key::{fold_search, push_han_readings, surname_syllables};
+use crate::listing::Listing;
 use crate::names::{Person, is_han};
+use crate::reading::ReadingStatus;
 
-/// `lib list`'s filters; every one given must hold.
+/// What a list is narrowed to, in the app and by `lib list`; every condition given must hold.
 #[derive(Clone, Debug, Default)]
 pub struct Filter {
     /// A collection and everything under it: `a/b` matches `a/b` and `a/b/c`, not `a/bc`.
     pub collection: Option<Collection>,
     /// Each of these tags, exactly.
     pub tags: Vec<String>,
-    /// Part of an author's or editor's name, without case or diacritics.
-    pub author: Option<String>,
+    /// What an author's or editor's name has in it, as search finds it: the words
+    /// ([`query_words`]) of each text asked for, any of which will do.
+    pub author: Vec<Vec<String>>,
+    /// The same of the venue.
+    pub venue: Vec<Vec<String>>,
+    /// The same of the publisher.
+    pub publisher: Vec<Vec<String>>,
+    /// Lacking any of these: `author` (and editor), `venue`, `tags`, or a BibTeX field by name.
+    pub without: Vec<String>,
     /// Date columns ([`Column::is_date`]) and the range each must be in: an item without that
     /// date isn't in any.
     pub dates: Vec<(Column, DateRange)>,
+    /// The values picked, a facet at most once.
+    pub picked: Vec<Picked>,
 }
 
 impl Filter {
-    /// `last_read`: when the item's paper was last opened (Unix seconds), asked for only by a
-    /// range over it.
-    pub fn matches(&self, item: &Item, last_read: impl Fn(&Item) -> Option<i64>) -> bool {
-        if self.collection.as_ref().is_some_and(|c| item.place_in(c).is_none()) {
-            return false;
-        }
-        if !self.tags.iter().all(|t| item.tags.contains(t)) {
-            return false;
-        }
-        if let Some(a) = &self.author {
-            let want = fold_search(a);
-            let Some(e) = &item.bib else { return false };
-            if !e.authors().iter().chain(e.editors().iter()).any(|p| fold_search(&p.search_text()).contains(&want) || {
-                let mut r = Runs::default();
-                r.person(p);
-                pinyin_matches(&r.s, &want)
-            }) {
-                return false;
-            }
-        }
-        self.dates.iter().all(|(column, range)| {
-            let read = if *column == Column::LastRead { last_read(item) } else { None };
-            column.date(item, read).is_some_and(|d| range.contains(d))
-        })
+    /// What isn't the item's own is asked for only by a condition on it: its `row`, and from the
+    /// app's state store `last_read`, when its paper was last opened (Unix seconds), and its
+    /// reading `status`.
+    pub fn matches<'a>(&self, item: &'a Item, row: impl Fn() -> &'a Listing, last_read: impl Fn(&Item) -> Option<i64>, status: impl Fn(&Item) -> Option<ReadingStatus>) -> bool {
+        self.matches_but(None, item, row, last_read, status)
+    }
+
+    /// The values `facet` can be filtered by, and how many items each would leave: those that
+    /// match every condition, and `also` (the search's words, what is on its way out). The values
+    /// picked of `facet` itself count only where all of them have to hold: where any will do, one
+    /// more adds to what they leave. In the order they are shown in; `rows` are the items', in
+    /// their order.
+    pub fn values(&self, facet: Facet, items: &[Item], rows: &[Listing], last_read: impl Fn(&Item) -> Option<i64>, status: impl Fn(&Item) -> Option<ReadingStatus>, also: impl Fn(usize) -> bool) -> Vec<Counted> {
+        let picked = self.picked.iter().find(|p| p.facet == facet);
+        let but = (!picked.is_some_and(|p| p.every)).then_some(facet);
+        facet::values(facet, items, rows, picked.map_or(&[], |p| &p.values), |i| self.matches_but(but, &items[i], || &rows[i], &last_read, &status) && also(i), &status)
+    }
+
+    fn matches_but<'a>(&self, but: Option<Facet>, item: &'a Item, row: impl Fn() -> &'a Listing, last_read: impl Fn(&Item) -> Option<i64>, status: impl Fn(&Item) -> Option<ReadingStatus>) -> bool {
+        self.collection.as_ref().is_none_or(|c| item.place_in(c).is_some())
+            && self.tags.iter().all(|t| item.tags.contains(t))
+            && self.dates.iter().all(|(column, range)| {
+                let read = if *column == Column::LastRead { last_read(item) } else { None };
+                column.date(item, read).is_some_and(|d| range.contains(d))
+            })
+            && self.picked.iter().all(|p| Some(p.facet) == but || p.passes(item, &row, &status))
+            && (self.author.is_empty() || item.bib.as_ref().is_some_and(|e| e.authors().iter().chain(&e.editors()).any(|p| Hay::of_person(p).matches_any(&self.author))))
+            && (self.venue.is_empty() || Hay::of_text(&row().venue).matches_any(&self.venue))
+            && (self.publisher.is_empty() || Hay::of_text(&row().publisher).matches_any(&self.publisher))
+            && (self.without.is_empty() || self.without.iter().any(|name| lacks(item, &row, name)))
+    }
+}
+
+/// Whether the item has no `name` ([`Filter::without`]).
+fn lacks<'a>(item: &'a Item, row: impl Fn() -> &'a Listing, name: &str) -> bool {
+    match name {
+        "author" => Facet::Authors.is_empty(item, row),
+        "venue" => Facet::Venue.is_empty(item, row),
+        "tags" => Facet::Tags.is_empty(item, row),
+        field => item.bib.as_ref().is_none_or(|e| e.clean(field).is_none()),
     }
 }
 
@@ -81,6 +109,25 @@ pub struct Hay {
 }
 
 impl Hay {
+    /// Of one text.
+    pub(crate) fn of_text(text: &str) -> Hay {
+        let mut pinyin = Runs::default();
+        pinyin.text(text);
+        Hay { text: fold_search(text), pinyin: pinyin.s.into_boxed_str() }
+    }
+
+    /// Of one name.
+    pub(crate) fn of_person(p: &Person) -> Hay {
+        let mut pinyin = Runs::default();
+        pinyin.person(p);
+        Hay { text: fold_search(&p.search_text()), pinyin: pinyin.s.into_boxed_str() }
+    }
+
+    /// Whether it matches what any one of these texts asks for, each its words.
+    fn matches_any(&self, asked: &[Vec<String>]) -> bool {
+        asked.iter().any(|words| self.matches(words))
+    }
+
     /// Whether every one of `words` (folded: [`query_words`]) is in the text, or names its
     /// Chinese by pinyin (the module's rules).
     pub fn matches(&self, words: &[String]) -> bool {

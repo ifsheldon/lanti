@@ -3,7 +3,7 @@
 //! and filtering a 5000-item project on each keystroke is then comparisons only: building the
 //! haystack is most of `search::matches`'s cost, and doing it per keystroke for 5000 items
 //! would not fit in a frame. The columns shown only when picked aren't kept here
-//! ([`Column::text`]).
+//! ([`Column::text`]), but for the two a list is also filtered by ([`crate::facet`]).
 
 use crate::Collection;
 use crate::bibtex::{Entry, VENUES};
@@ -44,6 +44,10 @@ pub struct Listing {
     pub incomplete: bool,
     /// [`search::haystack`]: what metadata search looks in, folded, and its Chinese as pinyin.
     pub hay: search::Hay,
+    /// Everybody `authors` is made from, by their whole names, a line each.
+    pub(crate) people: String,
+    pub(crate) language: String,
+    pub(crate) publisher: String,
     title_key: String,
     author_key: String,
     venue_key: String,
@@ -62,6 +66,11 @@ fn short_name(p: &Person) -> String {
     } else {
         format!("{} {}", p.von, p.family)
     }
+}
+
+/// A person's whole name, as a list by family name has it: "Vaswani, Ashish", 张三.
+fn whole_name(p: &Person) -> String {
+    if p.family.chars().next().is_some_and(is_han) { p.display() } else { p.family_first() }
 }
 
 /// Whose work an entry is, as a line of text names it: "Vaswani", "Hinton and Salakhutdinov",
@@ -114,6 +123,9 @@ pub fn listing(item: &Item) -> Listing {
         year_num: year.parse().ok(),
         added_key: item.added.clone().unwrap_or_default(),
         hay,
+        people: people.iter().map(whole_name).collect::<Vec<_>>().join("\n"),
+        language: Column::Language.text(item, None),
+        publisher: Column::Publisher.text(item, None),
         title,
         authors,
         year,

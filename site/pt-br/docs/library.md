@@ -37,13 +37,24 @@ Você pode encontrar artigos em chinês pelo pinyin. Para 《深度学习综述�
 
 A busca olha os dados dos artigos, não o texto deles. Para procurar no texto de muitos PDFs, use [`lanti grep`](/pt-br/docs/cli/#pdf) na linha de comando.
 
+## Filtros {#filters}
+
+Clique no botão ao lado do campo de busca e escolha por que filtrar: etiquetas, autores, periódico ou evento, tipo de item, status de leitura, se há PDF ou anotações, idioma, editora ou um período. Você também pode clicar com o botão direito no título de uma coluna.
+
+- Marque quantos valores quiser. O número ao lado mostra quantos artigos você veria. Se a lista for longa, digite para encontrar um valor.
+- Os artigos em que falta algo ficam em “(vazio)”: assim você encontra os que estão sem autores ou sem periódico.
+- Nas etiquetas, escolha se basta uma ou se são necessárias todas.
+- Nas datas, digite um ano, um mês ou um dia em cada ponta, como de 2020 a 2023.
+
+Os filtros ficam à vista acima da lista. Clique em um para mudá-lo, ou no × dele para limpá-lo.
+
 ## Colunas {#columns}
 
 Clique com o botão direito no título de uma coluna para:
 
 - escolher quais colunas aparecem; as menos comuns ficam em “Mais colunas”
 - ajustar a largura ao conteúdo
-- limitar uma coluna de data a um período, como de 2020 a 2023
+- filtrar pelo conteúdo dela
 
 Clique em um título para ordenar e arraste-o para mudar a coluna de lugar.
 
