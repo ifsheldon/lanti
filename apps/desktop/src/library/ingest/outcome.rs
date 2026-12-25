@@ -404,7 +404,8 @@ pub(super) fn away<'a>(q: &'a mut Adds, root: &Path) -> &'a mut Away {
 
 /// The last add into another project is in: one notice says what came of them all, with Show
 /// (to that project, the item selected, a version question asked there); failures go in the
-/// error pill with their reasons under Details, which stays until closed. Nothing is dropped. Whether there is a notice.
+/// error pill with their reasons under Details, which stays until closed. Nothing is dropped. True
+/// when there is a notice.
 fn report_away(s: &mut App, root: &Path) -> bool {
     let q = &mut s.library.ingest;
     let Some(at) = q.away.iter().position(|a| a.root == root) else { return false };
