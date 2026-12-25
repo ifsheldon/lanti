@@ -77,11 +77,10 @@
  	}
  	
  	this.onTabActivated = function(tab) {
-@@ -399,22 +396,6 @@
- 		return _browserAction(tab);
+@@ -400,22 +397,6 @@
  	}
  	
--	/**
+ 	/**
 -	 * Called if Zotero version is determined to be incompatible with Standalone
 -	 */
 -	this.newerVersionRequiredPrompt = function() {
@@ -97,9 +96,10 @@
 -		});
 -	}
 -
- 	/**
+-	/**
  	 * Checks whether a given frame has any matching translators. Injects translation code
  	 * into the first frame on the page or if translators are found.
+ 	 * 
 @@ -616,14 +597,6 @@
  		}
  	};
@@ -135,24 +135,23 @@
  		// Fix positioning in Chrome when window is on second monitor
  		// https://bugs.chromium.org/p/chromium/issues/detail?id=137681
  		if (win.left < options.left) {
-@@ -656,14 +638,10 @@
+@@ -656,13 +638,9 @@
  		// this one might actually get fixed, unlike the one above
  		if (Zotero.isFirefox) {
  			await Zotero.Promise.delay(1000);
 -			browser.windows.update(win.id, {width: win.width+1});
-+			// The width it has by now, which may not be the first one (saveWindow/). It may have closed.
-+			browser.windows.get(win.id).then(({ width }) => browser.windows.update(win.id, { width: width + 1 }))
-+				.catch(Zotero.logError);
- 		}
+-		}
 -		if (typeof options.onClose == 'function') {
 -			browser.windows.onRemoved.addListener(function onClose(id) {
 -				if (id == win.id) options.onClose();
 -				browser.windows.onRemoved.removeListener(onClose);
 -			});
--		}
++			// The width it has by now, which may not be the first one (saveWindow/). It may have closed.
++			browser.windows.get(win.id).then(({ width }) => browser.windows.update(win.id, { width: width + 1 }))
++				.catch(Zotero.logError);
+ 		}
  		return win;
  	};
- 	
 @@ -765,7 +743,7 @@
  		if (!tab) {
  			tab = await getCurrentTab();
@@ -189,15 +188,38 @@
  		"zotero-context-menu-webpage-withoutSnapshot-save": function (info, tab) {
  			Zotero.Connector_Browser.saveAsWebpage(tab, 0);
  		},
-@@ -894,6 +859,7 @@
+@@ -894,6 +859,17 @@
  			// it's not treated like we do it within a gesture
  			await browser.permissions.request({permissions: ['clipboardWrite']});
  		}
-+		if (!await Zotero.Lanti.askToRead(tab)) return;
++		// The PDF viewer in Chromium is apparently implemented as a special extension.
++		// If you right-click on the pdf-reader UI and select a Zotero option, the handler
++		// here gets passed a tab that has id == -1 and an internal extension URL.y
++		if (Zotero.isChromium && tab.id === -1) {
++			tab = await getCurrentTab();
++		}
++		const agreed = await Zotero.Lanti.mayRead();
++		tab = await Zotero.Lanti.askToRead(tab);
++		if (!tab) return;
++		// The page hadn't been looked at when the menu was made: a web page was all it could offer
++		if (!agreed && id == "zotero-context-menu-webpage-withoutSnapshot-save") return _browserAction(tab);
  		const shouldContinue = await Zotero.HostPermissions.checkChromiumActionPermissions(tab);
  		if (!shouldContinue) {
  			return;
-@@ -932,16 +898,16 @@
+@@ -902,12 +878,6 @@
+ 			return;
+ 		}
+ 
+-		// The PDF viewer in Chromium is apparently implemented as a special extension.
+-		// If you right-click on the pdf-reader UI and select a Zotero option, the handler
+-		// here gets passed a tab that has id == -1 and an internal extension URL.y
+-		if (Zotero.isChromium && tab.id === -1) {
+-			tab = await getCurrentTab();
+-		}
+ 		const handler = _contextMenuHandlers[id];
+ 		if (handler) {
+ 			return handler(info, tab);
+@@ -932,16 +902,16 @@
  		Zotero.Connector.checkIsOnline().then(function(isOnline) {
  			var icon, title;
  			if (isOnline) {
@@ -217,7 +239,7 @@
  				title = Zotero.getString('browserAction_status_offline', ZOTERO_CONFIG.CLIENT_NAME);
  			}
  			if (typeof message === 'string') {
-@@ -1003,11 +969,7 @@
+@@ -1003,11 +973,7 @@
  			tabId: tab.id,
  			path: getToolbarIconPaths(Zotero.ItemTypes.getImageSrc("webpage-gray"))
  		});
@@ -230,7 +252,7 @@
  		browser.action.setTitle({tabId: tab.id, title});
  	}
  
-@@ -1033,37 +995,13 @@
+@@ -1033,37 +999,13 @@
  		}
  	}
  
@@ -271,7 +293,7 @@
  	}
  
  	function _showPDFContextMenuItem(parentID) {
-@@ -1141,7 +1079,7 @@
+@@ -1141,7 +1083,7 @@
  	function _showMessageButton(tab) {
  		browser.action.setIcon({
  			tabId: tab.id,
@@ -280,15 +302,16 @@
  		});
  		browser.action.setTitle({
  			tabId: tab.id,
-@@ -1223,6 +1161,7 @@
+@@ -1223,6 +1165,8 @@
  	}
  
  	async function _browserAction(tab) {
-+		if (!await Zotero.Lanti.askToRead(tab)) return;
++		tab = await Zotero.Lanti.askToRead(tab);
++		if (!tab) return;
  		const shouldContinue = await Zotero.HostPermissions.checkChromiumActionPermissions(tab);
  		if (!shouldContinue) {
  			return;
-@@ -1235,13 +1174,6 @@
+@@ -1235,13 +1179,6 @@
  		if (_isBetaBuildBeyondExpiration) {
  			Zotero.Messaging.sendMessage('expiredBetaBuild')
  		}
@@ -302,7 +325,7 @@
  		else if(tabInfo.translators && tabInfo.translators.length) {
  			Zotero.Connector_Browser.saveWithTranslator(tab, 0, {fallbackOnFailure: true});
  		}
-@@ -1255,9 +1187,7 @@
+@@ -1255,9 +1192,7 @@
  					}
  				);
  			} else {
@@ -313,7 +336,7 @@
  			}
  		}
  	}
-@@ -1312,8 +1242,7 @@
+@@ -1312,8 +1247,7 @@
  	}
  	
  	Zotero.Messaging.addMessageListener("selectDone", function(data) {

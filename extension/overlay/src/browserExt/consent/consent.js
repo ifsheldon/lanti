@@ -35,8 +35,12 @@ async function load() {
 	const close = async () => browser.windows.remove((await browser.windows.getCurrent()).id);
 	$('no').addEventListener('click', close);
 	$('yes').addEventListener('click', async () => {
-		await Zotero.Lanti.agree();
-		close();
+		try {
+			await Zotero.Lanti.agree();
+		}
+		finally {
+			close();
+		}
 	});
 	window.addEventListener('keydown', event => event.key == 'Escape' && close());
 

@@ -130,7 +130,7 @@ let PageSaving = {
 			let { translators, observers } = await Zotero.RemoteTranslate.detect({ document });
 			this.translators = translators;
 			this._setDetectionObservers(observers);
-			Zotero.Connector_Browser.onTranslators(translators, instanceID, document.contentType);
+			await Zotero.Connector_Browser.onTranslators(translators, instanceID, document.contentType);
 		} catch (e) {
 			Zotero.logError(e);
 		}
