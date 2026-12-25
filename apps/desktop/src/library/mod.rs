@@ -92,6 +92,7 @@ pub mod edit_mode;
 mod drop_layer;
 pub mod exchange;
 mod export;
+mod field_editor;
 mod fields;
 pub mod first_run;
 mod folder;
@@ -152,7 +153,6 @@ use crate::app::App;
 use crate::windows::wake;
 use lanti_library::index::Index as Data;
 use lanti_library::registry::KnownProject;
-use rune::TextEdit;
 use std::path::Path;
 
 /// The library tab's id in the tab strip (a document's is its number).
@@ -174,15 +174,6 @@ fn name_of(path: &Path) -> String {
     path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
-/// A field of a reference file's entry being edited in place (`reffile`), and why the last write
-/// failed. An item's are [`fields::Editing`].
-pub struct FieldEdit {
-    pub item: String,
-    pub field: String,
-    pub edit: TextEdit,
-    pub error: Option<String>,
-}
-
 /// One of the library's fields holds words an input method hasn't finished: Alt is the input
 /// method's then, not the menu's (`keymap::composing`).
 pub fn composing(s: &App) -> bool {
@@ -190,8 +181,8 @@ pub fn composing(s: &App) -> bool {
     l.search.is_composing()
         || l.edits.composing()
         || l.ranges.iter().any(columns::Range::composing)
-        || l.collections.naming.as_ref().is_some_and(|n| n.edit.is_composing())
-        || l.ingest.field.as_ref().is_some_and(|(e, _)| e.is_composing())
+        || l.collections.naming.as_ref().is_some_and(|n| n.typed.edit.is_composing())
+        || l.ingest.field.as_ref().is_some_and(|f| f.edit.is_composing())
         || [&l.first.folder, &l.first.name, &l.first.settings_name].iter().any(|e| e.is_composing())
         || l.files.composing()
         || s.tab().and_then(|t| t.edit.library.as_ref()?.typing.as_ref()).is_some_and(annotation_list::Typing::composing)

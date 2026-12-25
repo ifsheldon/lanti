@@ -9,7 +9,7 @@ use crate::windows::Id;
 use reader_i18n::t;
 use lanti_library::ingest::folder::Found;
 use lanti_library::ingest::{self, AddOptions, Input, Request};
-use rune::{TextEdit, Tx};
+use rune::Tx;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -282,24 +282,18 @@ pub fn import(s: &mut App, content: &rune::ClipboardContent) {
 
 /// Add…'s field: Return adds what's in it (the field closes), or says under it why it can't.
 pub fn submit_field(s: &mut App, tx: &mut Tx) {
-    let Some((edit, _)) = &s.library.ingest.field else { return };
-    match requests_in(&edit.text) {
+    let Some(f) = &mut s.library.ingest.field else { return };
+    match requests_in(&f.edit.text) {
         Ok(reqs) => {
             s.library.ingest.field = None;
             enqueue_picked(s, reqs);
             tx.focus(TABLE, false);
         }
-        Err(why) => {
-            if let Some((_, err)) = &mut s.library.ingest.field {
-                *err = Some(why.to_string());
-            }
-        }
+        Err(why) => f.error = Some(why.to_string()),
     }
 }
 
 pub fn open_field(s: &mut App, tx: &mut Tx) {
-    if s.library.ingest.field.is_none() {
-        s.library.ingest.field = Some((TextEdit::new(""), None));
-    }
+    s.library.ingest.field.get_or_insert_default();
     tx.focus_when_shown(FIELD, false);
 }

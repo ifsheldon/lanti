@@ -7,7 +7,8 @@
 //! restart. What fails says why in the error pill.
 
 use super::back::{Back, News};
-use super::fields::{self, Editing};
+use super::field_editor::Typed;
+use super::fields;
 use super::jobs::Job;
 use super::went::Went;
 use super::{Failed, network, platform};
@@ -157,9 +158,10 @@ pub fn suggested(s: &App) -> Option<String> {
 pub fn rename(s: &mut App, tx: &mut Tx) {
     let (Some(new), Some(item)) = (suggested(s), s.library.selected_item()) else { return };
     let (dir, old) = (item.dir.clone(), item.key.clone());
-    let mut edit = rune::TextEdit::new(&new);
-    edit.set_selection(new.len(), new.len());
-    s.library.edits.open(Editing::new(&dir, fields::What::Key, edit, old));
+    let mut key = Typed::new(old);
+    key.edit = rune::TextEdit::new(&new);
+    key.edit.set_selection(new.len(), new.len());
+    s.library.edits.open(&dir, fields::What::Key, key);
     fields::commit_key(s, &dir, tx);
 }
 

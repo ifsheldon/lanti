@@ -5,7 +5,7 @@ use super::input::{add_files, ask, enqueue, enqueue_to, is_here, shown_root};
 use super::{Adds, Question};
 use crate::library::reffile::lost_name;
 use crate::library::went::Went;
-use crate::library::{Failed, Pick, fields, name_of, notice, blank, exchange, selected, switch, trash, why};
+use crate::library::{Failed, Pick, actions, name_of, notice, blank, exchange, selected, switch, trash, why};
 use crate::app::App;
 use reader_i18n::t;
 use lanti_library::ingest::{self, AddError, Added, Input, NewVersion};
@@ -380,9 +380,7 @@ pub(in crate::library) fn settle(s: &mut App, tx: &mut Tx) {
 /// not from whoever has picked or looked for something else since they asked for it, nor from a
 /// field being typed in.
 fn free(s: &App, tx: &Tx) -> bool {
-    let st = &s.library;
-    let typing = fields::editing(s) || st.ingest.field.is_some() || st.collections.naming.is_some();
-    !st.ingest.went_on && !(typing && tx.text_focused())
+    !s.library.ingest.went_on && !(actions::typing(s) && tx.text_focused())
 }
 
 /// Select the item in `dir` that an add came to, when that is still where the person is.

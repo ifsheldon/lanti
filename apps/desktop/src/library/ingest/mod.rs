@@ -39,8 +39,8 @@ pub use quit::{holds_quit, quit_now, stay};
 pub(super) use quit::{asks, leave, left};
 
 use super::State;
+use super::field_editor::Typed;
 use crate::app::App;
-use rune::TextEdit;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -94,8 +94,8 @@ pub struct Adds {
     pub questions: VecDeque<Question>,
     /// What came in that nothing recognises, waiting to hear whether to add it all the same.
     pub unsure: VecDeque<Unsure>,
-    /// The toolbar's Add… field while it's open, and why what was typed couldn't be added.
-    pub field: Option<(TextEdit, Option<String>)>,
+    /// The toolbar's Add… field while it's open.
+    pub field: Option<Typed>,
     /// What came of adds into projects other than the one shown, per project, until its last
     /// one is in: said together in one notice (`report_away`).
     away: Vec<Away>,

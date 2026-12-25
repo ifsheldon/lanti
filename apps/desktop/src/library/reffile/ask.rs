@@ -384,10 +384,7 @@ fn rekey(r: &Rekey, k: &Kit, layer: &mut Vec<El>) {
                     .border(1.0, c.border_focus)
                     .color(c.text_base)
                     .caret(c.text_base, k.selection())
-                    .on_edit(|s: &mut App| match &mut s.library.files.ask {
-                        Some(Ask::Rekey(_, r)) => &mut r.edit,
-                        _ => &mut s.library.search,
-                    })
+                    .on_edit_opt(rune::edit_access_opt(|s: &mut App| renames(s).map(|r| &mut r.edit)))
                     .on_submit(|s: &mut App, _: &mut Tx| {
                         if let Some(r) = renames(s) {
                             r.take();

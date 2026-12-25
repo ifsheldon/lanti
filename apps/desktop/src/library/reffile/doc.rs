@@ -2,8 +2,9 @@
 //! shows of it.
 
 use super::ask::Writing;
-use super::{FieldEdit, TABLE, view};
+use super::{TABLE, view};
 use crate::edit::Closing;
+use crate::library::field_editor::Typed;
 use lanti_library::columns::Column;
 use lanti_library::listing::{self, Listing};
 use lanti_library::reffile::{Lost, RefFile};
@@ -172,6 +173,14 @@ impl Step {
     }
 }
 
+/// A field of an entry being edited in place.
+pub(super) struct Editing {
+    /// The entry's row id.
+    pub(super) item: String,
+    pub(super) field: String,
+    pub(super) typed: Typed,
+}
+
 /// An open reference file.
 pub struct Doc {
     pub(super) id: u64,
@@ -205,10 +214,9 @@ pub struct Doc {
     pub(super) sort: Option<(Column, bool)>,
     /// Entries in the order shown.
     pub(super) visible: Vec<usize>,
-    /// A field being edited in place (`item`: the entry's row id).
-    pub(super) field: Option<FieldEdit>,
+    pub(super) field: Option<Editing>,
     /// The name of a field being added.
-    pub(super) adding: Option<FieldEdit>,
+    pub(super) adding: Option<Typed>,
     /// The entry whose authors all show, however many, by its id.
     pub(super) all_authors: Option<u64>,
     /// How many threads are converting it, or reading it again.

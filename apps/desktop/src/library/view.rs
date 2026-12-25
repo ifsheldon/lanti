@@ -8,7 +8,7 @@
 //! on another project's row, into that project; on the details column, opened only. While they're
 //! dragged, a layer says which (`drop_layer`).
 
-use super::{Load, Pick, SEARCH, TABLE, ask, blank, column_drag, columns, drop_layer, ingest, prefs};
+use super::{Load, Pick, SEARCH, TABLE, ask, blank, column_drag, columns, drop_layer, field_editor, ingest, prefs};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -384,9 +384,9 @@ pub(super) fn show_details(s: &mut App) {
 /// Add…'s field: under the bar at its end, a raised card with a box for a DOI, an arXiv id, a
 /// URL or BibTeX (several lines), Add and Cancel; why what was typed can't be added under it.
 fn add_popover(s: &App, k: &Kit) -> Option<El> {
-    let (edit, err) = s.library.ingest.field.as_ref()?;
+    let typed = s.library.ingest.field.as_ref()?;
     let c = &k.c;
-    let input = text_input(edit, k.ty.ui)
+    let input = field_editor::typing(text_input(&typed.edit, k.ty.ui), |s| s.library.ingest.field.as_mut())
         .key(ingest::FIELD)
         .label(t::library_add())
         .placeholder(t::library_add_placeholder().to_string(), c.text_faint)
@@ -397,15 +397,6 @@ fn add_popover(s: &App, k: &Kit) -> Option<El> {
         .wrap_anywhere()
         .color(c.text_base)
         .caret(c.text_base, k.selection())
-        .on_edit(|s: &mut App| match &mut s.library.ingest.field {
-            Some((e, _)) => e,
-            None => &mut s.library.search,
-        })
-        .on_input_change(|s: &mut App, _tx: &mut Tx| {
-            if let Some((_, err)) = &mut s.library.ingest.field {
-                *err = None;
-            }
-        })
         // Return adds (Shift+Return starts a line, for BibTeX typed by hand); Esc closes.
         .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| match ev.key {
             rune::Key::Escape => {
@@ -440,13 +431,10 @@ fn add_popover(s: &App, k: &Kit) -> Option<El> {
         .py(6.0)
         .radius(k.radius.md)
         .fill(c.bg_base)
-        .border(1.0, if err.is_some() { c.danger.fg } else { c.border_base })
+        .border(1.0, if typed.error.is_some() { c.danger.fg } else { c.border_base })
         .child(viewport.scroll_bar(k));
-    let mut card = col().key("library-add-card").role("dialog").label(t::library_add()).w(380.0).padding(12.0).gap(8.0).radius(8.0).fill(c.bg_base).child(field);
-    if let Some(e) = err {
-        card = card.child(crate::chrome::inline_error("library-add-error", e.clone(), k));
-    }
-    card = card.child(row().w_full().gap(8.0).child(el().grow(1.0)).child(cancel).child(add));
+    let field = field_editor::with_error(field, "library-add-error", typed, k).gap(8.0);
+    let card = col().key("library-add-card").role("dialog").label(t::library_add()).w(380.0).padding(12.0).gap(8.0).radius(8.0).fill(c.bg_base).child(field).child(row().w_full().gap(8.0).child(el().grow(1.0)).child(cancel).child(add));
     let card = k.elevate(card, &k.elevation.floating);
     Some(row().key("library-add-pop").pin(None, Some(crate::chrome::TOOLBAR_H + 4.0), Some(8.0), None).child(card))
 }

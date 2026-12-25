@@ -7,6 +7,7 @@
 //! field, with rows of the file's.
 
 use super::annotations::{self, Own};
+use super::field_editor::{self, Typed};
 use crate::app::App;
 use crate::edit::notes;
 use reader_i18n::t;
@@ -197,25 +198,12 @@ fn go(s: &mut App, id: Option<String>, page: usize, top: Option<f32>) {
 /// shows then.
 pub struct Typing {
     id: String,
-    was: String,
-    text: TextEdit,
-    /// The words that couldn't be written, once tried (the disk is full, the file doesn't read).
-    tried: Option<String>,
-    /// Those a closing already waited for.
-    held: Option<String>,
+    typed: Typed,
 }
 
 impl Typing {
     pub(super) fn composing(&self) -> bool {
-        self.text.is_composing()
-    }
-
-    fn changed(&self) -> bool {
-        self.text.text.trim() != self.was.trim()
-    }
-
-    fn tried(&self) -> bool {
-        self.tried.as_ref() == Some(&self.text.text)
+        self.typed.edit.is_composing()
     }
 }
 
@@ -223,15 +211,14 @@ fn start_edit(s: &mut App, id: String, words: String) {
     commit(s, s.active);
     // One that couldn't be written keeps its field, with its words.
     if let Some(m) = tab_mode(s).filter(|m| m.typing.is_none()) {
-        m.typing = Some(Typing { id, text: TextEdit::new(words.clone()), was: words, tried: None, held: None });
+        m.typing = Some(Typing { id, typed: Typed::new(words) });
     }
     notes::focus_field(s);
 }
 
-/// The words in the field.
-fn field_text(s: &mut App) -> &mut TextEdit {
-    let App { tabs, active, edit, .. } = s;
-    tabs.get_mut(*active).and_then(|t| t.edit.library.as_mut()?.typing.as_mut()).map_or(&mut edit.nt.text, |t| &mut t.text)
+/// The words being typed in the tab showing.
+fn being_typed(s: &mut App) -> Option<&mut Typed> {
+    tab_mode(s)?.typing.as_mut().map(|t| &mut t.typed)
 }
 
 /// The comment being typed in tab `i`, written. False when it can't be, with why said: the field
@@ -239,16 +226,17 @@ fn field_text(s: &mut App) -> &mut TextEdit {
 fn commit(s: &mut App, i: usize) -> bool {
     let Some(m) = s.tabs.get_mut(i).and_then(|t| t.edit.library.as_mut()) else { return true };
     let Some(mut t) = m.typing.take() else { return true };
-    if !t.changed() || annotations::set_comment(s, i, &t.id, &t.text.text) {
+    if !t.typed.changed() || annotations::set_comment(s, i, &t.id, &t.typed.edit.text) {
         return true;
     }
-    t.tried = Some(t.text.text.clone());
+    // Said over the page, as every failure of an annotation's is.
+    t.typed.error = Some(s.edit.error.clone().unwrap_or_default());
     if let Some(m) = s.tabs.get_mut(i).and_then(|t| t.edit.library.as_mut()) {
         if m.shown.error.is_some() || m.shown.list.iter().any(|a| a.id() == Some(t.id.as_str())) {
             m.typing = Some(t);
         } else {
             // Deleted by someone else meanwhile: there is nothing left for the words to belong to.
-            annotations::give_back(s, t.text.text.trim());
+            annotations::give_back(s, t.typed.words());
         }
     }
     false
@@ -261,7 +249,7 @@ pub fn leave(s: &mut App, i: usize) -> bool {
         return true;
     }
     let Some(t) = s.tabs.get_mut(i).and_then(|t| t.edit.library.as_mut()?.typing.as_mut()) else { return false };
-    if t.held.replace(t.text.text.clone()).as_ref() == Some(&t.text.text) {
+    if t.typed.may_go() {
         return true;
     }
     s.edit.nt.open = true;
@@ -285,7 +273,7 @@ pub fn leave_all(s: &mut App) -> bool {
 /// A comment is typed and not written yet.
 #[cfg(any(test, feature = "updates"))]
 pub fn has_uncommitted(s: &App) -> bool {
-    s.tabs.iter().filter_map(|t| t.edit.library.as_ref()?.typing.as_ref()).any(Typing::changed)
+    s.tabs.iter().filter_map(|t| t.edit.library.as_ref()?.typing.as_ref()).any(|t| t.typed.changed())
 }
 
 /// Once a frame: a comment being typed whose field no longer shows (another tab, the library, the
@@ -295,7 +283,7 @@ pub fn poll(s: &mut App) -> bool {
     let mut changed = false;
     for i in 0..s.tabs.len() {
         let typing = s.tabs[i].edit.library.as_ref().and_then(|m| m.typing.as_ref());
-        if (away || i != s.active) && typing.is_some_and(|t| !t.tried()) {
+        if (away || i != s.active) && typing.is_some_and(|t| t.typed.error.is_none()) {
             commit(s, i);
             changed = true;
         }
@@ -369,7 +357,7 @@ fn row_el(s: &App, r: &Row, drawn: &HashMap<Rc<str>, (usize, Ref)>, k: &Kit) -> 
                 .border(1.0, c.border_focus)
                 // A long note scrolls in its box.
                 .child(rune::auto_grow(
-                    text_input(&typing.text, k.ty.ui)
+                    field_editor::typing(text_input(&typing.typed.edit, k.ty.ui), being_typed)
                         .key("note-row-text")
                         .autofocus()
                         .placeholder(t::markup_note().to_string(), c.text_faint)
@@ -377,7 +365,6 @@ fn row_el(s: &App, r: &Row, drawn: &HashMap<Rc<str>, (usize, Ref)>, k: &Kit) -> 
                         .min_h(40.0)
                         .color(c.text_base)
                         .caret(c.text_base, k.selection())
-                        .on_edit(field_text)
                         .return_inserts_newline(true)
                         .on_submit(|s: &mut App, _tx: &mut Tx| {
                             commit(s, s.active);
@@ -598,7 +585,7 @@ mod tests {
             s.activate(0);
             let (id, was) = listed(s, 0).remove(0);
             start_edit(s, id, was);
-            *field_text(s) = TextEdit::new(words.to_string());
+            super::being_typed(s).unwrap().edit = TextEdit::new(words);
         };
         typed(&mut s, "one");
         s.activate(1);
@@ -620,7 +607,7 @@ mod tests {
         note(&mut s, 50.0, "as it was");
         let (id, was) = listed(&s, 0).remove(0);
         start_edit(&mut s, id.clone(), was);
-        *field_text(&mut s) = TextEdit::new("a long thought");
+        super::being_typed(&mut s).unwrap().edit = TextEdit::new("a long thought");
         annotations::remove(&mut s, 0, &id);
         commit(&mut s, 0);
         assert!(s.edit.error.as_ref().is_some_and(|e| e.ends_with("\na long thought")), "{:?}", s.edit.error);

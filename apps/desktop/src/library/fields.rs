@@ -6,6 +6,7 @@
 //! it is written then ([`settle_edits`]). What can't be written keeps its words, and why, for
 //! when the item shows again. A new key waits for Return: a rename moves the folder.
 
+use super::field_editor::{Field, Typed};
 use super::moves::{self, NewKey, Todo};
 use super::went::Went;
 use super::{Failed, TABLE, detail, reload_items};
@@ -13,7 +14,7 @@ use crate::app::App;
 use crate::edit::Closing;
 use lanti_library::{Error, Item, edit};
 use reader_i18n::t;
-use rune::{TextEdit, Tx};
+use rune::Tx;
 use std::path::{Path, PathBuf};
 
 /// What of an item is being typed.
@@ -30,28 +31,7 @@ pub struct Editing {
     /// The item's folder.
     pub item: PathBuf,
     pub what: What,
-    pub edit: TextEdit,
-    /// The text it opened with: left as it was, nothing is written, or a change made on disk
-    /// since would be undone.
-    original: String,
-    /// Why the last try to write it failed.
-    pub error: Option<String>,
-    /// The words a closing already waited for.
-    held: Option<String>,
-}
-
-impl Editing {
-    pub fn new(item: &Path, what: What, edit: TextEdit, original: String) -> Editing {
-        Editing { item: item.to_path_buf(), what, edit, original, error: None, held: None }
-    }
-
-    fn typed(&self) -> &str {
-        self.edit.text.trim()
-    }
-
-    fn changed(&self) -> bool {
-        self.typed() != self.original.trim()
-    }
+    pub typed: Typed,
 }
 
 /// The editors open: one, but for those whose words couldn't be written, and a key not decided on.
@@ -64,20 +44,19 @@ pub struct Edits {
 }
 
 impl Edits {
-    pub fn get(&self, item: &Path, what: &What) -> Option<&Editing> {
+    pub fn get(&self, item: &Path, what: &What) -> Option<&Typed> {
         let item = self.now(item);
-        self.open.iter().find(|e| e.item == item && e.what == *what)
+        self.open.iter().find(|e| e.item == item && e.what == *what).map(|e| &e.typed)
     }
 
-    pub fn get_mut(&mut self, item: &Path, what: &What) -> Option<&mut Editing> {
+    pub fn get_mut(&mut self, item: &Path, what: &What) -> Option<&mut Typed> {
         let item = self.now(item);
-        self.open.iter_mut().find(|e| e.item == item && e.what == *what)
+        self.open.iter_mut().find(|e| e.item == item && e.what == *what).map(|e| &mut e.typed)
     }
 
-    pub fn open(&mut self, mut e: Editing) {
-        self.close(&e.item, &e.what);
-        e.item = self.now(&e.item);
-        self.open.push(e);
+    pub fn open(&mut self, item: &Path, what: What, typed: Typed) {
+        self.close(item, &what);
+        self.open.push(Editing { item: self.now(item), what, typed });
     }
 
     pub fn close(&mut self, item: &Path, what: &What) {
@@ -86,7 +65,7 @@ impl Edits {
     }
 
     pub(super) fn composing(&self) -> bool {
-        self.open.iter().any(|e| e.edit.is_composing())
+        self.open.iter().any(|e| e.typed.edit.is_composing())
     }
 
     /// Something of the item in `item` is being typed.
@@ -142,7 +121,7 @@ pub(super) fn settle_edits(s: &mut App) {
     }
     let shown = in_view(s).map(|i| s.library.edits.now(&i.dir));
     // One that failed isn't tried again on every frame, only as it is left once more.
-    let out: Vec<(PathBuf, What)> = s.library.edits.open.iter().filter(|e| e.error.is_none() && Some(&e.item) != shown.as_ref()).map(|e| (e.item.clone(), e.what.clone())).collect();
+    let out: Vec<(PathBuf, What)> = s.library.edits.open.iter().filter(|e| e.typed.error.is_none() && Some(&e.item) != shown.as_ref()).map(|e| (e.item.clone(), e.what.clone())).collect();
     for (item, what) in out {
         left(s, &item, &what);
     }
@@ -163,7 +142,7 @@ pub(super) fn holds(s: &mut App, how: Closing) -> bool {
     settle_all(s);
     let mut item = None;
     for e in s.library.edits.open.iter_mut().filter(|e| e.what != What::Key) {
-        if e.held.replace(e.edit.text.clone()).as_ref() != Some(&e.edit.text) {
+        if !e.typed.may_go() {
             item.get_or_insert_with(|| e.item.clone());
         }
     }
@@ -188,7 +167,7 @@ pub(super) fn holds(s: &mut App, how: Closing) -> bool {
 /// key changed waits.
 pub(super) fn left(s: &mut App, item: &Path, what: &What) {
     match what {
-        What::Key if s.library.edits.get(item, what).is_some_and(Editing::changed) => {}
+        What::Key if s.library.edits.get(item, what).is_some_and(Typed::changed) => {}
         What::Key => s.library.edits.close(item, what),
         What::Field(_) | What::Tag => {
             write(s, item, what);
@@ -200,8 +179,8 @@ pub(super) fn left(s: &mut App, item: &Path, what: &What) {
 /// closed: written, or nothing changed. A failure keeps it open, its words as they are.
 pub(super) fn write(s: &mut App, item: &Path, what: &What) -> bool {
     let Some(e) = s.library.edits.get(item, what) else { return true };
-    let typed = e.typed().to_string();
-    let item = &e.item.clone();
+    let typed = e.words().to_string();
+    let item = &s.library.edits.now(item);
     let done = match what {
         _ if !e.changed() => {
             s.library.edits.close(item, what);
@@ -235,11 +214,50 @@ pub(super) fn write(s: &mut App, item: &Path, what: &What) -> bool {
     false
 }
 
-/// Return in a field: written, the keys go back to the table (as Esc and a key's rename do),
-/// rather than to whatever control comes next; a failure keeps the field and its focus.
-pub(super) fn submit_field(s: &mut App, item: &Path, what: &What, tx: &mut Tx) {
-    if write(s, item, what) {
-        tx.focus(TABLE, false);
+/// The editor of `what` of the item in `item`, in the details pane.
+pub(super) struct Editor {
+    pub item: PathBuf,
+    pub what: What,
+}
+
+impl Field for Editor {
+    const TABLE: &'static str = TABLE;
+
+    fn typed<'a>(&self, s: &'a mut App) -> Option<&'a mut Typed> {
+        s.library.edits.get_mut(&self.item, &self.what)
+    }
+
+    fn submit(&self, s: &mut App, tx: &mut Tx) {
+        match self.what {
+            What::Key => commit_key(s, &self.item, tx),
+            What::Tag => commit_tag(s, &self.item, tx),
+            // The keys go back to the table (as Esc and a key's rename do), rather than to whatever
+            // control comes next; a failure keeps the field and its focus.
+            What::Field(_) if write(s, &self.item, &self.what) => tx.focus(TABLE, false),
+            What::Field(_) => {}
+        }
+    }
+
+    fn close(&self, s: &mut App) {
+        s.library.edits.close(&self.item, &self.what);
+    }
+
+    fn left(&self, s: &mut App) {
+        // A tag typed and not entered waits in its box while its item shows.
+        let waits = self.what == What::Tag && s.library.edits.get(&self.item, &self.what).is_some_and(|t| !t.words().is_empty());
+        if !waits {
+            left(s, &self.item, &self.what);
+        }
+    }
+
+    fn next(&self, s: &mut App, back: bool, tx: &mut Tx) -> bool {
+        let What::Field(now) = &self.what else { return false };
+        let Some(next) = detail::beside(s, &self.item, now, back) else { return false };
+        // A write that fails keeps the field, with why under it.
+        if write(s, &self.item, &self.what) {
+            detail::start_edit(s, &self.item, &next, tx);
+        }
+        true
     }
 }
 
@@ -252,7 +270,7 @@ pub(super) fn commit_key(s: &mut App, item: &Path, tx: &mut Tx) {
         tx.focus(TABLE, false);
         return;
     }
-    let new = f.typed().to_string();
+    let new = f.words().to_string();
     let Some(d) = &s.library.data else { return };
     let Some(old) = d.at(item).map(|i| d.lib.items[i].key.clone()) else { return };
     if s.library.back.moves.borrow().renaming(item) {
@@ -271,7 +289,7 @@ pub(super) fn keyed(s: &mut App, k: &NewKey, r: Result<PathBuf, Error>, tx: &mut
     match r {
         Ok(to) => {
             // Still open, unless it was left or typed in since.
-            if s.library.edits.get(&to, &What::Key).is_none_or(|e| e.typed() != k.new) {
+            if s.library.edits.get(&to, &What::Key).is_none_or(|e| e.words() != k.new) {
                 return;
             }
             s.library.edits.close(&to, &What::Key);
@@ -307,9 +325,9 @@ pub(super) fn keyed(s: &mut App, k: &NewKey, r: Result<PathBuf, Error>, tx: &mut
 
 /// Add the typed tag to its item; the box stays, empty, ready for another. An empty box closes.
 pub(super) fn commit_tag(s: &mut App, item: &Path, tx: &mut Tx) {
-    let another = s.library.edits.get(item, &What::Tag).is_some_and(Editing::changed);
+    let another = s.library.edits.get(item, &What::Tag).is_some_and(Typed::changed);
     if write(s, item, &What::Tag) && another {
-        s.library.edits.open(Editing::new(item, What::Tag, TextEdit::new(""), String::new()));
+        s.library.edits.open(item, What::Tag, Typed::default());
         tx.focus_when_shown(detail::TAG_FIELD, false);
     }
 }
