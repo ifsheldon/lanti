@@ -61,11 +61,14 @@ impl Filter {
     }
 
     /// The values `facet` can be filtered by, and how many items each would leave: those that
-    /// match every condition but the one on `facet` itself, and `also` (the search's words, what
-    /// is on its way out). In the order they are shown in; `rows` are the items', in their order.
+    /// match every condition, and `also` (the search's words, what is on its way out). The values
+    /// picked of `facet` itself count only where all of them have to hold: where any will do, one
+    /// more adds to what they leave. In the order they are shown in; `rows` are the items', in
+    /// their order.
     pub fn values(&self, facet: Facet, items: &[Item], rows: &[Listing], last_read: impl Fn(&Item) -> Option<i64>, status: impl Fn(&Item) -> Option<ReadingStatus>, also: impl Fn(usize) -> bool) -> Vec<Counted> {
-        let picked = self.picked.iter().find(|p| p.facet == facet).map_or(&[][..], |p| &p.values);
-        facet::values(facet, items, rows, picked, |i| self.matches_but(Some(facet), &items[i], || &rows[i], &last_read, &status) && also(i), &status)
+        let picked = self.picked.iter().find(|p| p.facet == facet);
+        let but = (!picked.is_some_and(|p| p.every)).then_some(facet);
+        facet::values(facet, items, rows, picked.map_or(&[], |p| &p.values), |i| self.matches_but(but, &items[i], || &rows[i], &last_read, &status) && also(i), &status)
     }
 
     fn matches_but<'a>(&self, but: Option<Facet>, item: &'a Item, row: impl Fn() -> &'a Listing, last_read: impl Fn(&Item) -> Option<i64>, status: impl Fn(&Item) -> Option<ReadingStatus>) -> bool {
