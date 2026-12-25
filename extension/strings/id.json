@@ -16,6 +16,8 @@
 	"lanti_silent_text": "Jika browser bertanya apakah boleh membukanya, izinkan. Anda juga bisa menjalankan $1 sendiri.",
 	"lanti_blocked_title": "Browser belum diizinkan menghubungi $1 di komputer ini",
 	"lanti_blocked_text": "Coba lagi, dan izinkan jika Safari bertanya. Jika tidak, buka pengaturan Safari, pilih “Situs Web” lalu “$1”, dan ubah 127.0.0.1, alamat komputer ini sendiri, menjadi “Izinkan”.",
+	"lanti_old_title": "Versi ekstensi ini terlalu lama untuk $1 di komputer ini",
+	"lanti_old_text": "Perbarui ekstensi.",
 	"lanti_opening_title": "Membuka $1",
 	"lanti_opening_text": "Anda dapat menyimpan halaman ini begitu $1 siap.",
 	"lanti_opening_empty": "Buka atau buat proyek di $1. Setelah itu Anda dapat menyimpan halaman ini.",

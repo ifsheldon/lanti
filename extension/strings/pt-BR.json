@@ -16,6 +16,8 @@
 	"lanti_silent_text": "Se o navegador perguntar se pode abri-lo, permita. Você também pode iniciar o $1 por conta própria.",
 	"lanti_blocked_title": "O navegador não tem permissão para acessar o $1 neste computador",
 	"lanti_blocked_text": "Tente de novo e permita se o Safari perguntar. Se ele não perguntar, abra os ajustes do Safari, escolha “Sites” e depois “$1”, e mude 127.0.0.1, o endereço deste computador, para “Permitir”.",
+	"lanti_old_title": "Esta versão da extensão é antiga demais para o $1 deste computador",
+	"lanti_old_text": "Atualize a extensão.",
 	"lanti_opening_title": "Abrindo o $1",
 	"lanti_opening_text": "Você poderá salvar esta página assim que o $1 estiver pronto.",
 	"lanti_opening_empty": "Abra ou crie um projeto no $1. Em seguida você poderá salvar esta página.",

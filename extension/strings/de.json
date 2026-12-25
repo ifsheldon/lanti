@@ -16,6 +16,8 @@
 	"lanti_silent_text": "Wenn der Browser fragt, ob er es öffnen darf, erlaube es. Du kannst $1 auch selbst starten.",
 	"lanti_blocked_title": "Der Browser darf $1 auf diesem Computer noch nicht erreichen",
 	"lanti_blocked_text": "Versuche es erneut und erlaube es, wenn Safari fragt. Fragt Safari nicht, öffne die Safari-Einstellungen, wähle „Websites“ und dann „$1“ und stelle 127.0.0.1, die Adresse dieses Computers, auf „Erlauben“.",
+	"lanti_old_title": "Diese Version der Erweiterung ist zu alt für $1 auf diesem Computer",
+	"lanti_old_text": "Aktualisiere die Erweiterung.",
 	"lanti_opening_title": "$1 wird geöffnet",
 	"lanti_opening_text": "Du kannst diese Seite speichern, sobald $1 bereit ist.",
 	"lanti_opening_empty": "Öffne in $1 ein Projekt oder lege eines an. Danach kannst du diese Seite speichern.",

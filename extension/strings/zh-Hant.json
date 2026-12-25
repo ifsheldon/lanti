@@ -16,6 +16,8 @@
 	"lanti_silent_text": "如果瀏覽器詢問是否打開，請選擇允許。也可以自己啟動$1。",
 	"lanti_blocked_title": "瀏覽器還沒有獲准連接這台電腦上的$1",
 	"lanti_blocked_text": "請重試，Safari 詢問時選擇允許。如果沒有詢問，請打開 Safari 的設定，選「網站」，再選「$1」，把 127.0.0.1（這台電腦自己的位址）設為「允許」。",
+	"lanti_old_title": "這個版本的擴充功能太舊，不能用於這台電腦上的$1",
+	"lanti_old_text": "請更新擴充功能。",
 	"lanti_opening_title": "正在打開$1",
 	"lanti_opening_text": "$1準備好以後，就可以儲存這個頁面。",
 	"lanti_opening_empty": "請在$1裡打開或新增一個專案，之後就可以儲存這個頁面。",

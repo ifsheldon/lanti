@@ -16,6 +16,8 @@
 	"lanti_silent_text": "Si le navigateur demande s’il peut l’ouvrir, autorisez-le. Vous pouvez aussi lancer $1 vous-même.",
 	"lanti_blocked_title": "Le navigateur n’est pas autorisé à joindre $1 sur cet ordinateur",
 	"lanti_blocked_text": "Réessayez et autorisez-le si Safari le demande. S’il ne demande rien, ouvrez les réglages de Safari, choisissez « Sites web », puis « $1 », et réglez 127.0.0.1, l’adresse de cet ordinateur, sur « Autoriser ».",
+	"lanti_old_title": "Cette version de l’extension est trop ancienne pour $1 sur cet ordinateur",
+	"lanti_old_text": "Mettez l’extension à jour.",
 	"lanti_opening_title": "Ouverture de $1",
 	"lanti_opening_text": "Vous pourrez enregistrer cette page dès que $1 sera prêt.",
 	"lanti_opening_empty": "Ouvrez ou créez un projet dans $1. Vous pourrez ensuite enregistrer cette page.",

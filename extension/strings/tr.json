@@ -16,6 +16,8 @@
 	"lanti_silent_text": "Tarayıcı açıp açmayacağını sorarsa izin verin. $1 uygulamasını kendiniz de başlatabilirsiniz.",
 	"lanti_blocked_title": "Tarayıcının bu bilgisayardaki $1 uygulamasına erişmesine izin verilmemiş",
 	"lanti_blocked_text": "Yeniden deneyin ve Safari sorarsa izin verin. Sormazsa Safari ayarlarını açın, “Web Siteleri”ni, ardından “$1” öğesini seçin ve bu bilgisayarın kendi adresi olan 127.0.0.1 için “İzin Ver”i seçin.",
+	"lanti_old_title": "Uzantının bu sürümü, bu bilgisayardaki $1 için çok eski",
+	"lanti_old_text": "Uzantıyı güncelleyin.",
 	"lanti_opening_title": "$1 açılıyor",
 	"lanti_opening_text": "$1 hazır olur olmaz bu sayfayı kaydedebilirsiniz.",
 	"lanti_opening_empty": "$1 içinde bir proje açın veya oluşturun. Ardından bu sayfayı kaydedebilirsiniz.",

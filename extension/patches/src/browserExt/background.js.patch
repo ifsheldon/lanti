@@ -1,6 +1,14 @@
 --- a/src/browserExt/background.js
 +++ b/src/browserExt/background.js
-@@ -70,7 +70,7 @@
+@@ -30,7 +30,6 @@
+ Zotero.Connector_Browser = new function() {
+ 	var _tabInfo = {};
+ 	var _tabInjections = {};
+-	var _incompatibleVersionMessageShown;
+ 	var _injectTranslationScripts = [
+ 		/*INJECT SCRIPTS*/
+ 	];
+@@ -70,7 +69,7 @@
  				// is included in the context list.
  				buttonContext.push('action');
  			}
@@ -9,7 +17,7 @@
  			setInterval(async () => {
  				let tabs = await browser.tabs.query({});
  				for (let tab of tabs) {
-@@ -143,7 +143,7 @@
+@@ -143,7 +142,7 @@
  	 */
  	function _setDefaultIcon() {
  		browser.action.setIcon({
@@ -18,7 +26,7 @@
  		});
  	}
  	
-@@ -151,7 +151,6 @@
+@@ -151,7 +150,6 @@
  		return {
  			url: null,
  			translators: null,
@@ -26,7 +34,7 @@
  			frameChecked: false,
  			isPDF: false,
  			uninjectable: false,
-@@ -323,36 +322,40 @@
+@@ -323,36 +321,40 @@
  	 * If there's a frame with a PDF mimeType this gets invoked
  	 * @param frameURL
  	 * @param tabId
@@ -78,7 +86,7 @@
  			Zotero.Connector_Browser.setKeepServiceWorkerAlive(false);
  		}
  	};
-@@ -369,13 +372,8 @@
+@@ -369,53 +371,19 @@
  	 * @param [String|Boolean] version - either `false` or version string from X-Zotero-Version header
  	 */
  	this.onStateChange = function(version) {
@@ -94,7 +102,24 @@
  	}
  	
  	this.onTabActivated = function(tab) {
-@@ -400,22 +398,6 @@
+ 		Zotero.Connector_Browser._updateExtensionUI(tab);
+ 	};
+ 	
+-	/**
+-	 * Called if the Zotero Connector version is incompatible with the Zotero client
+-	 */
+-	this.onIncompatibleStandaloneVersion = function(connectorVersion, clientVersion) {
+-		if (_incompatibleVersionMessageShown) return;
+-		alert(Zotero.getString('browserAction_incompatibleVersion', [
+-			ZOTERO_CONFIG.CLIENT_NAME,
+-			connectorVersion,
+-			clientVersion ? " (" + clientVersion + ")" : ""
+-		]));
+-		_incompatibleVersionMessageShown = true;
+-	}
+-
+ 	this.onZoteroButtonElementClick = function(tab) {
+ 		return _browserAction(tab);
  	}
  	
  	/**
@@ -117,7 +142,7 @@
  	 * Checks whether a given frame has any matching translators. Injects translation code
  	 * into the first frame on the page or if translators are found.
  	 * 
-@@ -616,14 +598,6 @@
+@@ -616,14 +584,6 @@
  		}
  	};
  
@@ -132,7 +157,7 @@
  	this.openWindow = async function(url, options={}, tab=null) {
  		if (!tab) {
  			tab = await getCurrentTab();
-@@ -643,9 +617,18 @@
+@@ -643,9 +603,18 @@
  			width: options.width,
  			height: options.height,
  			left: options.left,
@@ -152,7 +177,7 @@
  		// Fix positioning in Chrome when window is on second monitor
  		// https://bugs.chromium.org/p/chromium/issues/detail?id=137681
  		if (win.left < options.left) {
-@@ -656,13 +639,9 @@
+@@ -656,13 +625,9 @@
  		// this one might actually get fixed, unlike the one above
  		if (Zotero.isFirefox) {
  			await Zotero.Promise.delay(1000);
@@ -169,7 +194,7 @@
  		}
  		return win;
  	};
-@@ -765,7 +744,7 @@
+@@ -765,7 +730,7 @@
  		if (!tab) {
  			tab = await getCurrentTab();
  		}
@@ -178,7 +203,7 @@
  		if (!tab.active || tab.id < 0) return;
  		let url = tab.url || tab.pendingUrl;
  		if (!url) {
-@@ -819,7 +798,6 @@
+@@ -819,7 +784,6 @@
  		if (translators && translators.length) {
  			_showTranslatorIcon(tab, translators[0]);
  			_showTranslatorContextMenuItem(translators, saveMenuID);
@@ -186,7 +211,7 @@
  		} else if (isPDF) {
  			Zotero.Connector_Browser._showPDFIcon(tab);
  		} else {
-@@ -849,23 +827,12 @@
+@@ -849,23 +813,12 @@
  	// context menu item onclick event not supported in event pages (i.e. MV3),
  	// so we handle all clicks in a single handler
  	const _contextMenuHandlers = {
@@ -212,7 +237,7 @@
  		},
  		"zotero-context-menu-preferences": function () {
  			browser.tabs.create({url: browser.runtime.getURL('preferences/preferences.html')});
-@@ -894,6 +861,17 @@
+@@ -894,6 +847,17 @@
  			// it's not treated like we do it within a gesture
  			await browser.permissions.request({permissions: ['clipboardWrite']});
  		}
@@ -230,7 +255,7 @@
  		const shouldContinue = await Zotero.HostPermissions.checkChromiumActionPermissions(tab);
  		if (!shouldContinue) {
  			return;
-@@ -902,12 +880,6 @@
+@@ -902,12 +866,6 @@
  			return;
  		}
  
@@ -243,7 +268,7 @@
  		const handler = _contextMenuHandlers[id];
  		if (handler) {
  			return handler(info, tab);
-@@ -932,16 +904,16 @@
+@@ -932,16 +890,16 @@
  		Zotero.Connector.checkIsOnline().then(function(isOnline) {
  			var icon, title;
  			if (isOnline) {
@@ -263,7 +288,7 @@
  				title = Zotero.getString('browserAction_status_offline', ZOTERO_CONFIG.CLIENT_NAME);
  			}
  			if (typeof message === 'string') {
-@@ -1003,11 +975,7 @@
+@@ -1003,11 +961,7 @@
  			tabId: tab.id,
  			path: getToolbarIconPaths(Zotero.ItemTypes.getImageSrc("webpage-gray"))
  		});
@@ -276,7 +301,7 @@
  		browser.action.setTitle({tabId: tab.id, title});
  	}
  
-@@ -1033,37 +1001,13 @@
+@@ -1033,37 +987,13 @@
  		}
  	}
  
@@ -317,7 +342,7 @@
  	}
  
  	function _showPDFContextMenuItem(parentID) {
-@@ -1141,7 +1085,7 @@
+@@ -1141,7 +1071,7 @@
  	function _showMessageButton(tab) {
  		browser.action.setIcon({
  			tabId: tab.id,
@@ -326,7 +351,7 @@
  		});
  		browser.action.setTitle({
  			tabId: tab.id,
-@@ -1223,6 +1167,8 @@
+@@ -1223,6 +1153,8 @@
  	}
  
  	async function _browserAction(tab) {
@@ -335,7 +360,7 @@
  		const shouldContinue = await Zotero.HostPermissions.checkChromiumActionPermissions(tab);
  		if (!shouldContinue) {
  			return;
-@@ -1235,13 +1181,6 @@
+@@ -1235,13 +1167,6 @@
  		if (_isBetaBuildBeyondExpiration) {
  			Zotero.Messaging.sendMessage('expiredBetaBuild')
  		}
@@ -349,7 +374,7 @@
  		else if(tabInfo.translators && tabInfo.translators.length) {
  			Zotero.Connector_Browser.saveWithTranslator(tab, 0, {fallbackOnFailure: true});
  		}
-@@ -1255,9 +1194,7 @@
+@@ -1255,9 +1180,7 @@
  					}
  				);
  			} else {
@@ -360,7 +385,7 @@
  			}
  		}
  	}
-@@ -1312,8 +1249,7 @@
+@@ -1312,8 +1235,7 @@
  	}
  	
  	Zotero.Messaging.addMessageListener("selectDone", function(data) {
@@ -370,7 +395,7 @@
  	});
  
  	async function getCurrentTab() {
-@@ -1386,7 +1322,6 @@
+@@ -1386,7 +1308,6 @@
  		_updateInfoForTab(details.tabId, details.url);
  		if (!tab) tab = await browser.tabs.get(details.tabId);
  		Zotero.Connector_Browser._updateExtensionUI(tab);
@@ -378,7 +403,7 @@
  		
  		if (historyChange) {
  			Zotero.Messaging.sendMessage('historyChanged');
-@@ -1415,7 +1350,6 @@
+@@ -1415,7 +1336,6 @@
  		if (url.indexOf(browser.runtime.getURL("itemSelector/itemSelector.html")) === 0) return;
  		Zotero.debug("Connector_Browser: onActivated for " + url);
  		Zotero.Connector_Browser.onTabActivated(tab);

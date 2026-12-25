@@ -64,6 +64,11 @@ async function untilOpen({ ask, dismiss, open }) {
 	const name = ZOTERO_CONFIG.CLIENT_NAME;
 	let { state } = await Zotero.Lanti.status();
 	while (state != 'ready') {
+		// An update puts another extension in this one's place, so there is nothing to wait for here
+		if (state == 'old') {
+			await ask({ ...Zotero.askToOpen.words(state), button1Text: Zotero.getString('general_ok'), button2Text: '' });
+			return false;
+		}
 		// Opening the app wouldn't change it
 		const elsewhere = state == 'other' || state == 'blocked';
 		const button = await ask({

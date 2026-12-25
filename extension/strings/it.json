@@ -16,6 +16,8 @@
 	"lanti_silent_text": "Se il browser chiede se può aprirlo, consentilo. Puoi anche avviare $1 da te.",
 	"lanti_blocked_title": "Il browser non è autorizzato a raggiungere $1 su questo computer",
 	"lanti_blocked_text": "Riprova e consentilo se Safari lo chiede. Se non lo chiede, apri le impostazioni di Safari, scegli “Siti web” e poi “$1”, e imposta 127.0.0.1, l’indirizzo di questo computer, su “Consenti”.",
+	"lanti_old_title": "Questa versione dell’estensione è troppo vecchia per $1 su questo computer",
+	"lanti_old_text": "Aggiorna l’estensione.",
 	"lanti_opening_title": "Apertura di $1",
 	"lanti_opening_text": "Potrai salvare questa pagina appena $1 è pronto.",
 	"lanti_opening_empty": "Apri o crea un progetto in $1. Subito dopo potrai salvare questa pagina.",

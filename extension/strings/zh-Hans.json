@@ -16,6 +16,8 @@
 	"lanti_silent_text": "如果浏览器问是否打开，请选择允许。也可以自己启动$1。",
 	"lanti_blocked_title": "浏览器还没有获准连接这台电脑上的$1",
 	"lanti_blocked_text": "请重试，Safari 询问时选择允许。如果没有询问，请打开 Safari 的设置，选“网站”，再选“$1”，把 127.0.0.1（这台电脑自己的地址）设为“允许”。",
+	"lanti_old_title": "这个版本的扩展太旧，不能用于这台电脑上的$1",
+	"lanti_old_text": "请更新扩展。",
 	"lanti_opening_title": "正在打开$1",
 	"lanti_opening_text": "$1准备好以后，就可以保存这个页面。",
 	"lanti_opening_empty": "请在$1里打开或新建一个项目，之后就可以保存这个页面。",
