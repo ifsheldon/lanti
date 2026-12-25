@@ -54,10 +54,8 @@ impl Staged {
     }
 }
 
-/// The folder the installer's receipt names, when this executable runs from it, this user owns
-/// it and no one else can write it: not the world, and its group only when that's this user's
-/// own (the private group Debian and Ubuntu give each user, whose umask 002 leaves folders
-/// group-writable).
+/// The folder the installer's receipt names, when this executable runs from it and this user may
+/// replace it there (`cli::replaceable`).
 fn install_root() -> Option<PathBuf> {
     #[derive(serde::Deserialize)]
     struct Receipt {
@@ -68,23 +66,20 @@ fn install_root() -> Option<PathBuf> {
         root: PathBuf,
     }
     #[allow(unsafe_code)]
-    // SAFETY: geteuid and getegid have no preconditions.
-    let (user, group) = unsafe { (libc::geteuid(), libc::getegid()) };
-    if user == 0 {
+    // SAFETY: geteuid has no preconditions.
+    if unsafe { libc::geteuid() } == 0 {
         return None;
     }
     let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
     let data = crate::app::app_dirs()?.data().to_path_buf();
     let receipt: Receipt = serde_json::from_slice(&fs::read(data.join("install.json")).ok()?).ok()?;
     let root = receipt.root.canonicalize().ok()?;
-    let owned = |p: &Path| fs::metadata(p).is_ok_and(|m| m.uid() == user && m.mode() & 0o002 == 0 && (m.mode() & 0o020 == 0 || m.gid() == group));
     (receipt.app == super::app()
         && receipt.artifact == super::ARTIFACT
         && receipt.method == "direct"
         && super::CHANNELS.contains(&receipt.channel.as_str())
         && exe.parent() == Some(root.as_path())
-        && owned(&root)
-        && owned(&exe))
+        && cli::replaceable(&exe, &root).is_ok())
     .then_some(root)
 }
 
@@ -97,7 +92,6 @@ pub fn updates_disabled_by_policy() -> bool {
 }
 
 pub fn finish_on_launch() {}
-
 
 /// Unpacks the tarball beside it, to install at a quit or Restart to update.
 pub fn stage(archive: &Path, version: &str) -> Result<Staged, String> {
