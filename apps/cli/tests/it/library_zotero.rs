@@ -108,16 +108,23 @@ fn a_library_comes_in_whole_and_once() {
     z.sql("INSERT INTO tags VALUES (1, 'mine'), (2, 'publisher word'); INSERT INTO itemTags VALUES (1, 1, 0), (1, 2, 1)");
     z.mark(7, 2, 1, ["Hello World", "why <b>this</b>", "#2ea8e5"], r#"{"pageIndex":0,"rects":[[72,695,210,722]]}"#);
     z.mark(8, 2, 3, ["", "", "#ffd400"], r#"{"pageIndex":1,"rects":[[100,200,300,400]]}"#);
+    // Neither has a place here: one says none, the other is on a page the PDF hasn't got.
+    z.mark(10, 2, 1, ["nowhere", "", "#ffd400"], r#"{"pageIndex":0}"#);
+    z.mark(11, 2, 1, ["too far", "", "#ffd400"], r#"{"pageIndex":900,"rects":[[72,695,210,722]]}"#);
     z.item(9, "book", &[("title", "Trashed")], None);
     // Zotero may be running, its database locked and the last changes in its log only: neither
     // stops the import, and not a file of its folder changes or is added.
     z.sql("PRAGMA locking_mode = EXCLUSIVE; PRAGMA journal_mode = WAL; INSERT INTO deletedItems VALUES (9)");
     let before = snapshot(&z.dir);
 
+    // The dry run counts what the import then brings.
+    let mut dry = import(&dir, &root, &z, &["--dry-run"]);
     let doc = import(&dir, &root, &z, &[]);
+    dry["dry_run"] = false.into();
+    assert_eq!(dry, doc);
     assert_eq!(doc["schema"], "lanti.lib-import/1");
     assert_eq!((&doc["imported"], &doc["files"], &doc["annotations"], &doc["notes"]), (&1.into(), &3.into(), &2.into(), &1.into()), "{doc}");
-    assert_eq!(doc["problems"]["missing_file"], 1);
+    assert_eq!((&doc["problems"]["missing_file"], &doc["problems"]["annotation_skipped"]), (&1.into(), &2.into()));
     let item = dir.join("refs/ML/Vision - 1/mykey");
     let read = |n: &str| std::fs::read_to_string(item.join(n)).unwrap();
     assert_eq!(std::fs::read(item.join("mykey.pdf")).unwrap(), pdf);

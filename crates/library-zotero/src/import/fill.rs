@@ -11,7 +11,7 @@ use lanti_library::clone::copy_file;
 use lanti_library::fsio::write_atomic;
 use lanti_library::ingest::copy_hashing;
 use lanti_library::item::ASSETS_DIR;
-use lanti_library::{AnnotationFile, Error, LockEntry, Result};
+use lanti_library::{Annotation, AnnotationFile, Error, LockEntry, Result};
 use lanti_ref_formats::bibtex::collapse_ws;
 use reader_core::Document;
 use std::collections::BTreeMap;
@@ -148,25 +148,14 @@ impl Run<'_> {
 
     /// The marks on `f`, whose file is at `path`, as records in `file`.
     pub(super) fn marks(&self, file: &mut AnnotationFile, f: &FileJob, path: Option<&Path>, out: &mut Outcome) {
-        let Some(on) = self.plan.marks.get(&f.attachment).filter(|_| f.marks) else { return };
-        let doc = path.and_then(|p| Document::open(p).ok());
-        let writer = marks::Writer { file: &f.name, doc: doc.as_ref(), by: self.by };
-        let mut all = Vec::new();
-        for m in on {
-            let records = writer.records(m);
-            if records.is_empty() {
-                out.problems.push(Problem::of_file("annotation_skipped", &f.name, skipped(m, &f.name)));
-                continue;
-            }
-            out.annotations += 1;
-            all.extend(records);
-        }
-        marks::insert(file, all, id_seed());
+        let doc = path.filter(|_| f.marks).and_then(|p| Document::open(p).ok());
+        let writer = marks::Writer { file: &f.name, pages: doc.as_ref().map(Document::page_count), doc: doc.as_ref(), by: self.by };
+        marks::insert(file, records(self.plan, f, &writer, out), id_seed());
     }
 
     /// The marks on a file the annotation file has no places for, as `name` in the folder `dir`.
     pub(super) fn text(&self, dir: &Path, name: &str, t: &TextJob, out: &mut Outcome) -> Result<()> {
-        let on: Vec<&Mark> = self.plan.marks.get(&t.attachment).into_iter().flatten().filter(|m| marks::has_words(m)).collect();
+        let on = with_words(self.plan, t);
         std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
         write_atomic(&dir.join(name), marks::as_markdown(&t.of, &on).as_bytes())?;
         out.annotations += on.len();
@@ -192,6 +181,26 @@ impl Run<'_> {
         write_atomic(&dir.join(name), text.as_bytes())?;
         Ok(left)
     }
+}
+
+/// The marks on `f` as `writer`'s records, counted in `out`; one that has no place is a problem.
+pub(super) fn records(plan: &Plan, f: &FileJob, writer: &marks::Writer, out: &mut Outcome) -> Vec<Annotation> {
+    let mut all = Vec::new();
+    for m in plan.marks.get(&f.attachment).into_iter().flatten().filter(|_| f.marks) {
+        let records = writer.records(m);
+        if records.is_empty() {
+            out.problems.push(Problem::of_file("annotation_skipped", &f.name, skipped(m, &f.name)));
+            continue;
+        }
+        out.annotations += 1;
+        all.extend(records);
+    }
+    all
+}
+
+/// The marks a note can have, of those on its file: the ones that say something.
+pub(super) fn with_words<'a>(plan: &'a Plan, t: &TextJob) -> Vec<&'a Mark> {
+    plan.marks.get(&t.attachment).into_iter().flatten().filter(|m| marks::has_words(m)).collect()
 }
 
 /// That a mark was left out, with its words: they are nowhere else here.

@@ -209,13 +209,13 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         if damaged { f.hint("this file is damaged or isn't Zotero's: a Zotero that opens it offers to repair it") } else { f }
     })?;
     let mut lib = super::read_to_add(&p);
-    let options = zotero::Options { libraries: (!a.libraries.is_empty()).then(|| a.libraries.clone()), collection: a.collection.clone().unwrap_or_default(), force: a.force, by: a.by.clone() };
+    let options = zotero::Options { libraries: (!a.libraries.is_empty()).then(|| a.libraries.clone()), collection: a.collection.clone().unwrap_or_default(), force: a.force };
     let plan = zotero::plan(&data, &place, &p, &lib, &options).map_err(fail)?;
-    if place.linked_base.is_none() && data.attachments.iter().any(|f| f.held == zotero::source::Held::Linked && f.path.starts_with("attachments:")) {
+    if data.lacks_linked_base(&place) {
         // Said before the work: it is a long one to do twice.
         warn("some files are linked from a folder this Zotero library doesn't name: `--linked-files DIR` names it, now or when importing again");
     }
-    let report = if a.dry_run { dry(&plan) } else { carry_out(&plan, &data, &mut lib, a.by.as_deref()) };
+    let report = if a.dry_run { zotero::dry_run(&plan) } else { carry_out(&plan, &data, &mut lib, a.by.as_deref()) };
     let doc = document(&p, &place, &data, &plan, &report, a.dry_run);
     if g.json {
         print_json(&doc)?;
@@ -256,27 +256,12 @@ fn is_zero(n: &usize) -> bool {
     *n == 0
 }
 
-/// What the plan would make, as a report.
-fn dry(plan: &zotero::Plan) -> zotero::Report {
-    let mut items = zotero::import::left(plan);
-    items.extend(plan.items.iter().map(|j| zotero::import::planned(j, plan)));
-    items.extend(plan.more.iter().map(zotero::import::planned_more));
-    zotero::Report {
-        items,
-        notes: plan.notes.iter().map(|n| n.parent.join(&n.note.name)).collect(),
-        note_problems: plan.notes.iter().flat_map(|n| n.note.problems().into_iter().map(|p| (n.title.clone(), p))).collect(),
-        pictures: plan.pictures.iter().filter(|p| p.from.is_some()).count(),
-        collections: plan.folders.iter().filter(|f| !f.is_dir()).count(),
-        ..zotero::Report::default()
-    }
-}
-
 fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero::Data, plan: &zotero::Plan, report: &zotero::Report, dry_run: bool) -> LibImportDoc {
     let libraries = data
         .libraries
         .iter()
         .map(|l| ImportLibraryDoc {
-            name: l.group.as_ref().map_or_else(|| "My Library".to_string(), |(_, n)| n.clone()),
+            name: l.name().to_string(),
             group: l.group.is_some(),
             items: data.items_in(l.id),
             trashed: data.trashed.get(&l.id).copied().unwrap_or_default(),
