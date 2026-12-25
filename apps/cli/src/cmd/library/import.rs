@@ -4,9 +4,9 @@
 //! `lib add` does.
 
 use super::common::{ErrorDoc, ended, rel, warn};
+use super::store::Remember;
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
-use crate::library_state::Remember;
 use crate::out::{BIN, Fail, line, note, print_json};
 use clap::{Args, Subcommand};
 use lanti_library::ingest::{self, AddOptions};

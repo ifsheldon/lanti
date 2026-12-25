@@ -279,7 +279,7 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
     let thumb_px = a.thumbnail.unwrap_or(256);
     common.each(g.json, |input: &Input| {
         // A library item's: its annotation file's annotations drawn, as the app shows them.
-        let library = if a.no_library_annotations || a.no_annotations { None } else { crate::cmd::library_edit::drawn(input, common.password.get()?)? };
+        let library = if a.no_library_annotations || a.no_annotations { None } else { crate::cmd::library::edit::drawn(input, common.password.get()?)? };
         let doc = match library.as_ref().and_then(|l| l.doc.as_ref()) {
             Some(d) => d,
             None => input.doc()?,

@@ -10,7 +10,6 @@ pub mod form;
 pub mod images;
 pub mod info;
 pub mod library;
-pub use library::{annotate as library_annotate, edit as library_edit, ingest as library_ingest, ocr as library_ocr, state_diag};
 pub mod media;
 pub mod models;
 pub mod inspect;

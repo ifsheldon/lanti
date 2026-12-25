@@ -60,11 +60,11 @@ struct Cli {
     json: bool,
     net: Net,
     /// The state store's connection, which is one thread's at a time.
-    remember: Mutex<crate::library_state::Remember>,
+    remember: Mutex<super::store::Remember>,
 }
 
 impl Cli {
-    fn remember(&self, f: impl FnOnce(&crate::library_state::Remember)) {
+    fn remember(&self, f: impl FnOnce(&super::store::Remember)) {
         f(&self.remember.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
     }
 }

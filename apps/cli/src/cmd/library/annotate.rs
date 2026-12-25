@@ -5,10 +5,10 @@
 //! `lanti-library` writes the file; this wires them to arguments and output.
 
 use super::common::{fail, warn};
+use super::item_ref::{self, ItemRef};
+use super::schema;
 use crate::Global;
 use crate::input::Input;
-use crate::library_ref::{self, ItemRef};
-use super::schema;
 use crate::out::{BIN, Fail, line, note, print_json};
 use clap::Args;
 use lanti_library::annotate::{self, KINDS, TextAnnotation};
@@ -140,7 +140,7 @@ pub(crate) fn annotation_value(a: &Annotation) -> serde_json::Value {
 
 /// The item and attachment `arg` names: `@KEY[/FILE]`, or a path to a library attachment.
 pub(crate) fn item_ref(arg: &str) -> Result<ItemRef, Fail> {
-    library_ref::item_ref(arg).unwrap_or_else(|| {
+    item_ref::item_ref(arg).unwrap_or_else(|| {
         Err(Fail::usage(format!("{arg} isn't a library item's attachment: annotate --quote writes to an item's annotation.jsonc")).hint(format!("name the item as @KEY; to mark a PDF outside the library, `{BIN} annotate add FILE --page P --type highlight --quads X,Y,W,H -o OUT.pdf`")))
     })
 }
@@ -275,7 +275,7 @@ pub fn annotations(input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g: &
     if input.name == "-" {
         return None;
     }
-    let r = library_ref::item_ref(&input.name)?;
+    let r = item_ref::item_ref(&input.name)?;
     Some(r.and_then(|r| list(&r, input, a, g)))
 }
 
@@ -287,7 +287,7 @@ fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g:
     let (file, annotation_error) = match annotate::read(&r.item.dir) {
         Ok(f) => (f, None),
         Err(e) => {
-            let msg = crate::cmd::library_edit::unreadable_note(e);
+            let msg = super::edit::unreadable_note(e);
             warn(&msg);
             (lanti_library::AnnotationFile::new(), Some(msg))
         }
@@ -436,7 +436,7 @@ pub struct LibRelocateDoc {
 
 fn open_with_ocr(p: &Path, password: Option<&str>) -> lanti_library::Result<reader_core::Document> {
     let doc = relocate::open_attachment(p, password)?;
-    crate::cmd::library_ocr::apply(&doc, &p.to_string_lossy());
+    super::ocr::apply(&doc, &p.to_string_lossy());
     Ok(doc)
 }
 
@@ -456,7 +456,7 @@ impl PdfReader for Reader {
 
 /// Find an item's annotations on text again in its attachments as they are on disk now, and
 /// write the file when something changed (unless `dry_run`): `lanti_library_pdf::relocate`'s
-/// `relocate_item`, with an attachment's OCR file joined to its scanned pages (`library_ocr`), as
+/// `relocate_item`, with an attachment's OCR file joined to its scanned pages (`library::ocr`), as
 /// every command that reads its text has. What `lib relocate` and `lib add --new-version replace`
 /// run.
 pub fn relocate_item(item: &Item, password: Option<&str>, dry_run: bool) -> Result<LibRelocateDoc, Fail> {
@@ -466,7 +466,7 @@ pub fn relocate_item(item: &Item, password: Option<&str>, dry_run: bool) -> Resu
 }
 
 pub fn relocate_cmd(a: &RelocateArgs, g: &Global) -> Result<(), Fail> {
-    let (_, item) = library_ref::item(&a.key)?;
+    let (_, item) = item_ref::item(&a.key)?;
     let doc = relocate_item(&item, a.password.get()?, a.dry_run)?;
     if g.json {
         return print_json(&doc);

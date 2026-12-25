@@ -90,14 +90,14 @@ pub fn run(a: &OcrArgs, g: &Global) -> Result<(), Fail> {
         let mode = if a.force { OcrMode::Force } else { OcrMode::Auto };
         let doc = input.doc_for_ocr(mode)?;
         let pages = a.common.pages(input)?;
-        // A library attachment's result is kept beside it (`library_ocr`), the PDF never changed.
-        let keep = if a.dry_run { None } else { crate::cmd::library_ocr::keep(&input.name, &doc) };
+        // A library attachment's result is kept beside it (`library::ocr`), the PDF never changed.
+        let keep = if a.dry_run { None } else { crate::cmd::library::ocr::keep(&input.name, &doc) };
         let results = prepare(&doc, &pages, mode, &a.opts)?;
         // Kept before it is printed: `| head` ends the command as it prints. What went wrong is said
         // after, for the words are there all the same.
         let saved = keep.map(|keep| {
             let records = pages.iter().zip(&results).map(|(&p, o)| PageOcr::of(&doc, p, o.as_ref().expect("auto or force"), &input.name));
-            crate::cmd::library_ocr::save(&keep, records.collect::<Result<_, _>>()?)
+            crate::cmd::library::ocr::save(&keep, records.collect::<Result<_, _>>()?)
         });
         for (i, (&p, o)) in pages.iter().zip(results).enumerate() {
             let o = o.expect("auto or force");

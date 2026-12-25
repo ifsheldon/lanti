@@ -6,7 +6,7 @@
 
 use crate::Global;
 use crate::cmd::edit::{EditFiles, edit_each, edit_each_saved};
-use crate::cmd::library_edit as lib;
+use crate::cmd::library::edit as lib;
 use crate::out::Fail;
 use clap::{Args, Subcommand, ValueEnum};
 use reader_ops::edit::annots::{self, LineEnding, Markup, Shape};
@@ -561,7 +561,7 @@ pub struct AnnotateArgs {
     #[command(subcommand)]
     pub action: Option<AnnotateAction>,
     #[command(flatten)]
-    pub quote: crate::cmd::library_annotate::QuoteArgs,
+    pub quote: crate::cmd::library::annotate::QuoteArgs,
 }
 
 #[derive(Args, Debug)]
@@ -788,7 +788,7 @@ pub struct AnnotateDeleteArgs {
 
 pub fn annotate(a: &AnnotateArgs, g: &Global) -> Result<(), Fail> {
     match &a.action {
-        None => crate::cmd::library_annotate::annotate(&a.quote, g),
+        None => crate::cmd::library::annotate::annotate(&a.quote, g),
         // A library item's attachment (without -o): its annotation.jsonc, never the PDF.
         Some(AnnotateAction::Add(a)) => lib::add(a, g).unwrap_or_else(|| annotate_add(a, g)),
         Some(AnnotateAction::Edit(a)) => lib::edit(a, g).unwrap_or_else(|| lib::page_given(a.page, "edit").and_then(|()| annotate_edit(a, g))),

@@ -92,7 +92,7 @@ pub(super) fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
     let filter = Filter { collection: collection.map(|c| c.join("/")), tags: a.tags.clone(), author: a.author.clone(), dates };
     // The reading status, when the app's state store is there: wanted by --unread, else only
     // reported (without it the items list all the same).
-    let statuses = match crate::library_state::Statuses::read(&[&p.root]) {
+    let statuses = match super::store::Statuses::read(&[&p.root]) {
         Ok(s) => Some(s),
         Err(e) if a.unread || a.last_read.is_some() => return Err(e.hint("--unread and --last-read need what the app keeps of reading; without them the items list without it")),
         Err(_) => None,
@@ -158,7 +158,7 @@ pub(super) fn shelf(a: &ShelfArgs, at: &ProjectArgs, g: &Global) -> Result<(), F
     } else {
         vec![project(at)?]
     };
-    let mut kept = crate::library_state::Statuses::read(&projects.iter().map(|p| p.root.as_path()).collect::<Vec<_>>())?;
+    let mut kept = super::store::Statuses::read(&projects.iter().map(|p| p.root.as_path()).collect::<Vec<_>>())?;
     let mut shelves = Vec::new();
     for p in &projects {
         let lib = read_all(p);

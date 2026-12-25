@@ -56,7 +56,7 @@ pub(super) fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result
     if !a.dry_run {
         bad = bad_links(&p.root, &plan.apply().map_err(fail)?);
         // What the app's state store keeps of the item follows its key (spec 8).
-        crate::library_state::Remember::default().renamed(&p.root, &plan.old, &plan.new);
+        super::store::Remember::default().renamed(&p.root, &plan.old, &plan.new);
     }
     let doc = LibRenameDoc {
         schema: schema("lib-rename"),

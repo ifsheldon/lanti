@@ -4,11 +4,11 @@
 //! The source is the project `--project`/`--global`/the current folder picks, as for every
 //! command; the target is `--to-project DIR` or `--to-global`, else the source itself.
 
-use super::store::tell_once;
 use super::common::{BadLinkDoc, ErrorDoc, bad_links, ended, global_project, rel, warn, warn_of_links};
+use super::ingest::ExistingDoc;
+use super::store::tell_once;
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
-use crate::cmd::library_ingest::ExistingDoc;
 use crate::out::{Fail, err_line, line, print_json};
 use clap::Args;
 use lanti_library::link::{self, Taken};
@@ -233,7 +233,7 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
     let report = transfer::transfer(&mut src, dst.as_mut(), &what, mode, &Options { collection, from, dry_run: a.dry_run }).map_err(fail)?;
     let to_p = if report.same_project { &src_p } else { dst_p.as_ref().unwrap_or(&src_p) };
     if !a.dry_run {
-        let remember = crate::library_state::Remember::default();
+        let remember = super::store::Remember::default();
         for (r, moved) in report.carried(mode) {
             remember.carried(&src_p.root, &r.key, &to_p.root, &r.new_key, moved);
         }

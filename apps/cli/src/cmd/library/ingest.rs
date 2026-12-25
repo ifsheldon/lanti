@@ -3,10 +3,10 @@
 //! A command line never asks: what the app would ask about (the same arXiv paper in another
 //! version) is an error naming the choices, each an option.
 
+use super::schema;
 use crate::cmd::library::common::{ErrorDoc, ended, rel, warn};
 use crate::cmd::library::{ProjectArgs, ProjectDoc, fail, project, project_doc};
 use crate::Global;
-use super::schema;
 use crate::out::{BIN, Fail, line, print_json};
 use clap::{Args, ValueEnum};
 use lanti_library::ingest::fetch;
@@ -162,7 +162,7 @@ pub struct AddResultDoc {
     error: Option<ErrorDoc>,
     /// For `replaced`: the item's annotations found again in the new PDF (spec 5), unless a dry run.
     #[serde(skip_serializing_if = "Option::is_none")]
-    relocated: Option<crate::cmd::library_annotate::RelocateSummary>,
+    relocated: Option<super::annotate::RelocateSummary>,
     /// They couldn't be found again (why): `lib relocate` tries again.
     #[serde(skip_serializing_if = "Option::is_none")]
     relocate_failed: Option<String>,
@@ -192,7 +192,7 @@ fn entry_type(s: &str) -> Result<String, String> {
 
 /// What ingest works through, for the commands that add.
 pub(super) fn services(net: &Net) -> Services<'_> {
-    Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &crate::cmd::library_annotate::Reader }
+    Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &super::annotate::Reader }
 }
 
 pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
@@ -263,7 +263,7 @@ pub(super) fn add_all(p: &Project, requests: Vec<Asked>, dry_run: bool, again: b
     let mut ing = Ingest::new(&mut lib, services(&net));
     // Together, for references go in many at a time; reported in the order they were given.
     let readable: Vec<(&Request, &AddOptions)> = requests.iter().flatten().map(|(r, opts)| (r, opts)).collect();
-    let remember = crate::library_state::Remember::default();
+    let remember = super::store::Remember::default();
     let mut outcomes = VecDeque::with_capacity(readable.len());
     ing.add_all(&readable, |outcome| {
         // The BibTeX as fetched, for the update check to come (spec 7.3, 8).
@@ -427,7 +427,7 @@ pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fa
         Err(AddError::Failed(e)) => return Err(fail(e)),
     };
     if let Some(bib) = done.fetched.as_deref().filter(|_| !a.dry_run) {
-        crate::library_state::Remember::default().fetched(&p.root, &done.key, bib);
+        super::store::Remember::default().fetched(&p.root, &done.key, bib);
     }
     let doc = LibCompleteDoc {
         schema: schema("lib-complete"),

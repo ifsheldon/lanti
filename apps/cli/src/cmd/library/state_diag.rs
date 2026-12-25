@@ -3,11 +3,11 @@
 //! `RUNE_DIRS_ROOT` when that is set) unless `--db` names another. They work while the app has
 //! the store open; `locked` means another process held a write for longer than a statement waits.
 
+use super::common::path_str;
+use super::schema;
 use crate::Global;
 use crate::brand;
 use crate::cmd::library::ProjectArgs;
-use super::common::path_str;
-use super::schema;
 use crate::out::{Fail, line, print_json};
 use clap::{Args, Subcommand};
 use lanti_state::{AttachmentState, Fit, ItemState, Position, ReadingStatus, Store, Task, Zoom};

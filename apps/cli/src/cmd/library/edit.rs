@@ -15,13 +15,13 @@
 //! the file's; any other that reads as an object number is one of the PDF's own annotations,
 //! which are read-only on an item.
 
+use super::annotate::{LibAnnotateDoc, rel_file};
+use super::common::{fail, warn};
+use super::item_ref::{self, ItemRef};
 use crate::cmd::annotate::{AnnotateAddArgs, AnnotateDeleteArgs, AnnotateEditArgs, AnnotateMoveArgs, box_of, dash_of, font_spec, parse_xy, shape_of};
 use crate::cmd::edit::EditFiles;
-use super::common::{fail, warn};
-use crate::cmd::library_annotate::{LibAnnotateDoc, rel_file};
 use crate::Global;
 use crate::input::Input;
-use crate::library_ref::{self, ItemRef};
 use crate::out::{BIN, Fail, line, print_json};
 use reader_core::Document;
 use lanti_library::annotate;
@@ -39,7 +39,7 @@ fn on_item(e: &EditFiles) -> Option<Result<ItemRef, Fail>> {
     if e.write.output.is_some() {
         return None;
     }
-    library_ref::item_ref(f)
+    item_ref::item_ref(f)
 }
 
 fn copy_hint(r: &ItemRef) -> String {
@@ -375,7 +375,7 @@ pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fai
     if input.name == "-" {
         return Ok(None);
     }
-    let Some((dir, file)) = library_ref::attachment_of(std::path::Path::new(&input.name)) else { return Ok(None) };
+    let Some((dir, file)) = item_ref::attachment_of(std::path::Path::new(&input.name)) else { return Ok(None) };
     let found = match annotate::read(&dir) {
         Ok(f) => f,
         Err(e) => {

@@ -3,12 +3,12 @@
 //! PDF with its annotations drawn on it. `lanti-library` reads and writes XFDF,
 //! `lanti-library-pdf`'s `own` does the rest; this wires them to arguments and output.
 
+use super::annotate::{annotation_value, item_ref, rel_file};
 use super::common::warn;
+use super::item_ref::{self, ItemRef};
 use super::{fail, schema};
 use crate::Global;
-use crate::cmd::library_annotate::{annotation_value, item_ref, rel_file};
 use crate::input::Input;
-use crate::library_ref::{self, ItemRef};
 use crate::out::{BIN, Fail, emit, line, note, print_json};
 use crate::write::{WriteOpts, Written};
 use clap::{Args, ValueEnum};
@@ -196,7 +196,7 @@ fn say_skipped(skipped: &BTreeMap<String, usize>) {
 
 pub fn export(a: &ExportArgs, g: &Global) -> Result<(), Fail> {
     let password = a.password.get()?;
-    let (key, file, source, written, mut skipped) = if let Some(r) = library_ref::item_ref(&a.from) {
+    let (key, file, source, written, mut skipped) = if let Some(r) = item_ref::item_ref(&a.from) {
         let r = r?;
         let f = annotate::read(&r.item.dir).map_err(fail)?;
         let written = xfdf::write(&f.annotations, &r.file);
@@ -253,7 +253,7 @@ pub fn export(a: &ExportArgs, g: &Global) -> Result<(), Fail> {
 
 /// The marks `a.file` brings, and what they were read from.
 fn read_marks(a: &ImportArgs, to: &ItemRef, password: Option<&str>) -> Result<(own::Brought, &'static str), Fail> {
-    if let Some(r) = library_ref::item_ref(&a.file) {
+    if let Some(r) = item_ref::item_ref(&a.file) {
         let r = r?;
         if r.path != to.path {
             return Err(Fail::usage(format!("{} is another item's PDF", a.file)).hint(format!("`{BIN} annotate export {} -o FILE.xfdf` writes its annotations to a file to import", a.file)));

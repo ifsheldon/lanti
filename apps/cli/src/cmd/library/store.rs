@@ -10,8 +10,8 @@
 //! it, as it does the app's). A corrupt store is left for the app to move aside: a command line
 //! doesn't replace a file the app may have open. A dry run writes nothing, here as in the project.
 
-use crate::brand;
 use super::common::warn;
+use crate::brand;
 use crate::out::{Fail, note, quiet};
 use lanti_library::Item;
 use lanti_state::{ReadingStatus, Store};

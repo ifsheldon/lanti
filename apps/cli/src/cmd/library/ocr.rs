@@ -4,7 +4,7 @@
 //! page's own text where the page has none (`Document::set_ocr`).
 
 use super::common::{fail, warn};
-use crate::library_ref;
+use super::item_ref;
 use crate::out::Fail;
 use lanti_library_pdf::ocr::{self, Keep, PageOcr};
 use reader_core::Document;
@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 /// The item folder and the name of the library attachment `name` (a path), when it is one.
 fn attachment(name: &str) -> Option<(PathBuf, String)> {
-    if name == "-" { None } else { library_ref::attachment_of(Path::new(name)) }
+    if name == "-" { None } else { item_ref::attachment_of(Path::new(name)) }
 }
 
 /// The attachment `name` (a path), when it is one beside which what is recognised is kept.

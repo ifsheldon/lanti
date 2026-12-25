@@ -83,7 +83,7 @@ pub fn run(a: &DeleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let plan = delete::plan(&lib, &dirs, &out.collections).map_err(fail)?;
     let did = if a.dry_run { plan.done() } else { plan.apply(&lanti_trash::Trash).map_err(fail)? };
     if !a.dry_run {
-        let remember = crate::library_state::Remember::default();
+        let remember = super::store::Remember::default();
         for (_, key, _) in did.items.iter().filter(|(_, _, went)| went.is_ok()) {
             remember.forget(&p.root, key);
         }
