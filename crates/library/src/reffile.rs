@@ -14,7 +14,7 @@ use crate::ingest::{self, Input, Request};
 use crate::{Error, Result, key};
 use lanti_ref_formats::audit::{self, Loss};
 use lanti_ref_formats::convert::{self, Target};
-use lanti_ref_formats::{Coding, Format, Item, ReadError, Records, bibtex_edit, decode_as_is};
+use lanti_ref_formats::{Coding, Format, Item, ReadError, Records, bibtex_edit, bibtex_item, decode_as_is};
 use std::path::{Path, PathBuf};
 
 /// A record that can't be read: the others are shown all the same.
@@ -199,7 +199,7 @@ impl RefFile {
     /// Records as an item each.
     fn items(&self) -> Vec<Item> {
         match &self.body {
-            Body::Bib { .. } => self.whole().iter().map(lanti_ref_formats::from_bibtex).collect(),
+            Body::Bib { .. } => self.whole().iter().map(bibtex_item::read).collect(),
             Body::Items { items, .. } => items.clone(),
         }
     }

@@ -6,11 +6,11 @@
 use crate::source::{Creator, Item};
 use lanti_library::bibtex::Entry;
 use lanti_library::ids;
+use lanti_ref_formats::bibtex_item::{FIELDS, NUMBERS, escape};
 use lanti_ref_formats::date::str_to_date;
-use lanti_ref_formats::export::{FIELDS, NUMBERS, escape};
 use lanti_ref_formats::schema::{base_field, primary_creator};
 
-/// Where Zotero's export writes a base field, beyond `export::FIELDS`: a name for each type of item.
+/// Where Zotero's export writes a base field, beyond `bibtex_item::FIELDS`: a name for each type of item.
 const ELSEWHERE: &[(&str, &str)] = &[("journal", "publicationTitle"), ("booktitle", "publicationTitle"), ("publisher", "publisher"), ("school", "publisher"), ("institution", "publisher"), ("pages", "pages"), ("pmid", "PMID"), ("pmcid", "PMCID")];
 
 /// The key a line of `Extra` gives (`Citation Key: smith2020`, how Better BibTeX pins one),

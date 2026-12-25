@@ -61,7 +61,7 @@ pub fn loses(item: &Item, target: Target) -> Vec<Loss> {
     let before = item.to_write();
     let first = |read: Vec<Result<Item, String>>| read.into_iter().next().and_then(Result::ok);
     let after = match target {
-        Target::Bibtex => Some(bibtex_item::from_entry(&crate::to_bibtex(item))),
+        Target::Bibtex => Some(bibtex_item::read(&crate::to_bibtex(item))),
         Target::Ris => first(ris::read(&ris::write(&before).replace("\r\n", "\n"))),
         Target::CslJson => first(csl::read(&csl::write(&before).to_string())),
         Target::EndnoteXml => xml::parse_file(&format!("<xml><records>{}</records></xml>", endnote_xml::write(&before))).ok().and_then(|doc| first(endnote_xml::read(&doc))),
