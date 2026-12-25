@@ -6,7 +6,7 @@
 use super::why;
 use crate::app::App;
 use crate::privacy::{self, Pane};
-use lanti_library::scan::ScanProblem;
+use lanti_library::scan::{Passed, ScanProblem};
 use reader_i18n::t;
 use rune::{Align, El, Tx, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit};
@@ -32,8 +32,8 @@ fn unread(s: &App) -> Option<Unread> {
     if hidden.iter().all(|p| p.made_by_adding) {
         return Some(Unread { title: t::library_no_refs(names), about: t::library_no_refs_about(t::library_empty()), settings: false, fresh: true });
     }
-    let errors: Vec<lanti_library::Error> = hidden.iter().map(|p| lanti_library::Error { os_error: p.os_error, ..lanti_library::Error::new(p.code, p.message.clone()).at(&p.path) }).collect();
-    let reason = if first.code == "refs_missing" { t::library_unread_missing().to_string() } else { why::why(&errors[0]) };
+    let errors: Vec<lanti_library::Error> = hidden.iter().map(|p| lanti_library::Error { os_error: p.os_error, ..lanti_library::Error::new(p.why.code(), p.message.clone()).at(&p.path) }).collect();
+    let reason = if first.why == Passed::RefsMissing { t::library_unread_missing().to_string() } else { why::why(&errors[0]) };
     Some(Unread { title: t::library_unread_folders(names), about: t::library_unread_folders_about(reason), settings: errors.iter().any(lanti_library::Error::is_privacy), fresh: false })
 }
 

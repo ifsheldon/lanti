@@ -33,15 +33,35 @@ pub struct Library {
     pub links: Vec<Link>,
 }
 
+/// Why the scan passed a folder over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Passed {
+    /// A reference directory that isn't there.
+    RefsMissing,
+    /// A reference directory inside another.
+    RefsNested,
+    /// The system doesn't let it be read.
+    Unreadable,
+}
+
+impl Passed {
+    pub fn code(self) -> &'static str {
+        match self {
+            Passed::RefsMissing => "refs_missing",
+            Passed::RefsNested => "refs_nested",
+            Passed::Unreadable => "unreadable",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScanProblem {
-    /// `refs_missing`, `refs_nested` or `unreadable`.
-    pub code: &'static str,
+    pub why: Passed,
     pub path: PathBuf,
     pub message: String,
     /// The system's own number for it, when the system said no.
     pub os_error: Option<i32>,
-    /// `refs_missing` where adding a paper makes the folder: the first reference directory, with
+    /// A missing one where adding a paper makes the folder: the first reference directory, with
     /// nothing at its path. A clone of a project with no items yet is like this (git keeps no
     /// empty folder). A link whose target is away (a drive not connected) isn't.
     pub made_by_adding: bool,
@@ -52,7 +72,7 @@ impl ScanProblem {
     /// so, or it looks as if they were gone. (One reference directory inside another hides
     /// nothing.)
     pub fn hides_items(&self) -> bool {
-        self.code != "refs_nested"
+        self.why != Passed::RefsNested
     }
 
     /// For what can't be told without the items it hides.
@@ -96,8 +116,8 @@ type ItemDir = (String, Collection, PathBuf);
 /// The reference directories a scan walks, as the project names them and where they are. One
 /// inside another (`refs/sub` beside `refs`, or a second name for one through a link) adds
 /// nothing: its items are found from the outer one, and walking it too would list them twice
-/// (and call every key a duplicate); it is left out with a `refs_nested` problem. One that
-/// isn't there is left out with `refs_missing`, one the system keeps us out of with `unreadable`.
+/// (and call every key a duplicate); it is left out with a problem that says so, as is one
+/// that isn't there and one the system keeps us out of.
 fn walked_refs(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(String, PathBuf)> {
     let dirs = project.refs_dirs();
     let real: Vec<PathBuf> = dirs.iter().map(|(_, p)| p.canonicalize().unwrap_or_else(|_| p.clone())).collect();
@@ -105,7 +125,7 @@ fn walked_refs(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(Strin
     for ((n, (name, path)), mine) in dirs.into_iter().enumerate().zip(&real) {
         let outer = real.iter().enumerate().find(|&(o, r)| o != n && mine.starts_with(r) && (mine != r || o < n)).map(|(o, _)| o);
         if let Some(within) = outer.and_then(|o| project.config.refs.get(o)) {
-            problems.push(ScanProblem { code: "refs_nested", message: format!("the reference directory {name} is inside {within}, which lists its items already; take it out of the project file"), path, os_error: None, made_by_adding: false });
+            problems.push(ScanProblem { why: Passed::RefsNested, message: format!("the reference directory {name} is inside {within}, which lists its items already; take it out of the project file"), path, os_error: None, made_by_adding: false });
             continue;
         }
         let there = std::fs::metadata(&path);
@@ -113,10 +133,10 @@ fn walked_refs(project: &Project, problems: &mut Vec<ScanProblem>) -> Vec<(Strin
         match there {
             Ok(m) if m.is_dir() => out.push((name, path)),
             // There, but the system doesn't let us look: not the same as gone.
-            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => problems.push(ScanProblem { code: "unreadable", message: e.to_string(), path, os_error, made_by_adding: false }),
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => problems.push(ScanProblem { why: Passed::Unreadable, message: e.to_string(), path, os_error, made_by_adding: false }),
             _ => {
                 let made_by_adding = n == 0 && std::fs::symlink_metadata(&path).is_err();
-                problems.push(ScanProblem { code: "refs_missing", message: format!("the reference directory {name} isn't there"), path, os_error, made_by_adding });
+                problems.push(ScanProblem { why: Passed::RefsMissing, message: format!("the reference directory {name} isn't there"), path, os_error, made_by_adding });
             }
         }
     }
@@ -155,7 +175,7 @@ fn find_all(project: &Project, problems: &mut Vec<ScanProblem>, known: &HashSet<
                         }
                     }
                 }
-                Err(e) => problems.push(ScanProblem { code: "unreadable", message: e.to_string(), path: dir, os_error: e.raw_os_error(), made_by_adding: false }),
+                Err(e) => problems.push(ScanProblem { why: Passed::Unreadable, message: e.to_string(), path: dir, os_error: e.raw_os_error(), made_by_adding: false }),
             }
         }
         level = next;
@@ -487,7 +507,7 @@ pub struct Places {
 
 /// The reference directories `problems` says aren't there.
 fn missing(problems: &[ScanProblem]) -> impl Iterator<Item = &PathBuf> {
-    problems.iter().filter(|p| p.code == "refs_missing").map(|p| &p.path)
+    problems.iter().filter(|p| p.why == Passed::RefsMissing).map(|p| &p.path)
 }
 
 /// What a change at a path is, by the scan's rules ([`Places::changed`]).

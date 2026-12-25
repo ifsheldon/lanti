@@ -29,7 +29,7 @@ use crate::key;
 use crate::link::{LINK_FILE, Link, State};
 use crate::lock::hash_file;
 use crate::parallel::par_map;
-use crate::scan::Library;
+use crate::scan::{Library, Passed};
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -170,7 +170,7 @@ pub fn check(lib: &Library, opts: CheckOptions) -> Vec<Problem> {
     out.extend(lib.links.iter().filter_map(|l| check_link(l, &lib.project)));
     out.extend(lib.left_half_way().iter().map(|p| Problem { code: "left_half_way", severity: Severity::Error, key: None, path: rel(p), message: "a move or a rename stopped half way left this, hidden: look at what is in it, and give it its name back unless the project has it elsewhere".into() }));
     for p in &lib.problems {
-        out.push(Problem { code: p.code, severity: if p.code == "unreadable" { Severity::Error } else { Severity::Warning }, key: None, path: rel(&p.path), message: p.message.clone() });
+        out.push(Problem { code: p.why.code(), severity: if p.why == Passed::Unreadable { Severity::Error } else { Severity::Warning }, key: None, path: rel(&p.path), message: p.message.clone() });
     }
     for group in lib.duplicates() {
         let dirs: Vec<String> = group.iter().map(|i| i.rel_dir()).collect();
