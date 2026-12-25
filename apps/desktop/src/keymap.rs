@@ -282,6 +282,7 @@ impl Layer {
                     || crate::js::dialog_open(s)
                     || s.pending_gotor.is_some()
                     || crate::synctex::dialog_open(s)
+                    || s.library.asks.get()
             }
             ShortcutList => crate::settings::on_shortcuts(s),
             Settings => s.settings.open,

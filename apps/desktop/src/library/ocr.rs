@@ -4,6 +4,7 @@
 //! again; and written with what the app recognises. All of it on the recogniser's threads
 //! (`crate::ocr`) and one of its own: a paper with text never gets here.
 
+use super::went::Went;
 use crate::app::App;
 use lanti_library_pdf::ocr::{self, PageOcr};
 use reader_core::{Document, OcrPage};
@@ -19,8 +20,8 @@ const QUIET: Duration = Duration::from_secs(3);
 
 /// The attachment a document is.
 struct Paper {
-    dir: PathBuf,
-    file: String,
+    /// Its item's folder, and its name there: those change with the item's key or collection.
+    at: Mutex<(PathBuf, String)>,
     /// The file's size and time when it was opened: another in its place has other words.
     was: Option<(u64, SystemTime)>,
     /// Its OCR file has been read.
@@ -28,8 +29,13 @@ struct Paper {
 }
 
 impl Paper {
+    fn at(&self) -> (PathBuf, String) {
+        self.at.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
     fn now(&self) -> Option<(u64, SystemTime)> {
-        let m = std::fs::metadata(self.dir.join(&self.file)).ok()?;
+        let (dir, file) = self.at();
+        let m = std::fs::metadata(dir.join(file)).ok()?;
         Some((m.len(), m.modified().ok()?))
     }
 }
@@ -49,10 +55,22 @@ pub fn shows(s: &App, doc: &Document) {
         return;
     }
     PAPERS.lock().unwrap_or_else(PoisonError::into_inner).entry(doc.id()).or_insert_with(|| {
-        let mut p = Paper { dir: m.dir.clone(), file: m.file.clone(), was: None, read: Mutex::new(false) };
+        let mut p = Paper { at: Mutex::new((m.dir.clone(), m.file.clone())), was: None, read: Mutex::new(false) };
         p.was = p.now();
         Arc::new(p)
     });
+}
+
+/// Items are elsewhere now perhaps: what is recognised of their attachments is kept there.
+pub(super) fn went(w: &Went) {
+    for p in PAPERS.lock().unwrap_or_else(PoisonError::into_inner).values() {
+        let mut at = p.at.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(now) = w.path(&at.0.join(&at.1))
+            && let (Some(dir), Some(file)) = (now.parent(), now.file_name())
+        {
+            *at = (dir.to_path_buf(), file.to_string_lossy().into_owned());
+        }
+    }
 }
 
 /// `doc` was closed.
@@ -67,10 +85,11 @@ pub fn known(doc: &Document, page: usize, mut each: impl FnMut(usize, usize)) ->
     let mut read = p.read.lock().unwrap_or_else(PoisonError::into_inner);
     if !*read {
         *read = true;
-        match ocr::apply(doc, &p.dir, &p.file) {
+        let (dir, file) = p.at();
+        match ocr::apply(doc, &dir, &file) {
             Ok(done) => {
                 if done.unread > 0 {
-                    tracing::warn!("{}: {} lines can't be read", ocr::beside(&p.dir, &p.file).display(), done.unread);
+                    tracing::warn!("{}: {} lines can't be read", ocr::beside(&dir, &file).display(), done.unread);
                 }
                 done.pages.into_iter().for_each(|(page, words)| each(page, words));
             }
@@ -92,7 +111,7 @@ pub fn keep(doc: &Document, page: usize, o: &OcrPage) {
         std::thread::Builder::new().name("ocr-beside".into()).spawn(move || write(&rx)).ok().map(|_| tx)
     });
     let Some(p) = paper(doc).filter(|_| !o.regions.is_empty()) else { return };
-    if let (Some(tx), Ok(record)) = (&*KEEPER, PageOcr::of(doc, page, o, &p.file)) {
+    if let (Some(tx), Ok(record)) = (&*KEEPER, PageOcr::of(doc, page, o, &p.at().1)) {
         _ = tx.send((p, record));
     }
 }
@@ -109,8 +128,9 @@ fn write(rx: &Receiver<Page>) {
             Err(RecvTimeoutError::Timeout) => {
                 for (p, records) in waiting.drain(..).filter(|(p, _)| p.was.is_some() && p.now() == p.was) {
                     // Another program at the item, a folder that can't be written to: the cache has it.
-                    if let Err(e) = ocr::save(&p.dir, &p.file, records) {
-                        tracing::warn!("couldn't keep recognised text beside {}: {e}", p.dir.join(&p.file).display());
+                    let (dir, file) = p.at();
+                    if let Err(e) = ocr::save(&dir, &file, records) {
+                        tracing::warn!("couldn't keep recognised text beside {}: {e}", dir.join(&file).display());
                     }
                 }
             }

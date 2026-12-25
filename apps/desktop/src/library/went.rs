@@ -6,7 +6,7 @@
 
 use super::back::{Back, News};
 use super::fields::moved_to;
-use super::{Pick, annotations, collections};
+use super::{Pick, annotations, collections, reffile};
 use crate::app::App;
 use lanti_library::transfer::What;
 use lanti_library::whereabouts::Elsewhere;
@@ -128,6 +128,8 @@ impl Back {
         self.completing.borrow_mut().went(&w);
         self.moves.borrow_mut().went(&w);
         self.remember.borrow_mut().went(&w);
+        #[cfg(feature = "ocr-native")]
+        super::ocr::went(&w);
         // What a window hasn't heard yet is of before.
         self.each_news(|n| match n {
             News::Added(d) => d.went(&w),
@@ -150,6 +152,9 @@ pub(super) fn take(s: &mut App, w: &Went) {
     st.blank.went(w);
     st.ingest.went(st.current.as_deref(), w);
     st.exchange.went(w);
+    if let Some(i) = &mut st.folder {
+        i.went(w);
+    }
     // The papers of another project may be on the shelf.
     st.shelf.stale = true;
     if let Some(e) = &mut st.explaining {
@@ -173,5 +178,6 @@ pub(super) fn take(s: &mut App, w: &Went) {
             w.follow_name(&root, name);
         }
     }
+    reffile::went(s, w);
     annotations::went(s, w);
 }

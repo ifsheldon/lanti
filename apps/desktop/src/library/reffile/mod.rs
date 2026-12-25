@@ -150,6 +150,21 @@ fn find(s: &mut App, id: u64) -> Option<&mut Doc> {
     s.library.files.open.iter_mut().find(|d| d.id == id)
 }
 
+/// An item's `ref.bib` open as a file is elsewhere now perhaps: where it was, there is no folder
+/// left to save it in.
+pub(super) fn went(s: &mut App, w: &super::went::Went) {
+    let mut any = false;
+    for d in &mut s.library.files.open {
+        if let Some(now) = w.path(&d.path) {
+            d.path = now;
+            any = true;
+        }
+    }
+    if any {
+        follow(s);
+    }
+}
+
 /// A file is being read, made another or written (`--settle` waits for it).
 pub fn loading(s: &App) -> bool {
     s.library.files.open.iter().any(|d| d.content.is_none() && d.broken.is_none() || d.busy > 0 || d.saving.is_some())

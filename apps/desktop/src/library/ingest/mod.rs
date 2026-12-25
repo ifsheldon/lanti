@@ -33,6 +33,7 @@ pub use outcome::{ShowIn, again, answer, arrived, can_retry, retry, reveal_waiti
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) use outcome::show_item;
 pub(super) use outcome::{after_trash, landed, pick_out, reveal, settle};
+pub(super) use queue::into;
 pub use queue::{Done, Job, Left, Queue, Row};
 pub use quit::{holds_quit, quit_now, stay};
 pub(super) use quit::{asks, leave, left};

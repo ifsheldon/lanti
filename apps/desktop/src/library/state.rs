@@ -105,6 +105,9 @@ pub struct State {
     pub failed: Option<Failed>,
     /// The citation key or BibTeX just copied: its button shows a check until the selection moves.
     pub copied: Option<&'static str>,
+    /// A question of the library's is open, as the last view had it (`view::layers`): the keys are
+    /// its own (`keymap::Layer::Dialog`).
+    pub asks: std::cell::Cell<bool>,
     /// Papers coming in: their rows "recognising…", what came of those added here.
     pub ingest: ingest::Adds,
     /// A folder of PDFs being imported, until they are the queue's.
@@ -199,6 +202,7 @@ impl State {
             edits: fields::Edits::default(),
             failed: None,
             copied: None,
+            asks: std::cell::Cell::default(),
             ingest: ingest::Adds::default(),
             folder: None,
             first: first_run::Form::default(),

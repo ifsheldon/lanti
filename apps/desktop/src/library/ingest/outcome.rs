@@ -73,7 +73,13 @@ impl Tally {
         self.whole |= other.whole;
     }
 
-    fn went(&mut self, w: &Went) {
+    /// `root`: the project it is about.
+    fn went(&mut self, root: &Path, w: &Went) {
+        for key in self.maybe.iter_mut().flat_map(|(key, other)| [key, other]) {
+            if let Some((_, What::Item(now))) = w.what(root, &What::Item(key.clone())) {
+                *key = now;
+            }
+        }
         for (key, dir) in &mut self.there {
             if let Some(now) = w.path(dir) {
                 (*key, *dir) = (name_of(&now), now);
@@ -127,8 +133,8 @@ impl Adds {
     /// `root`: the project shown.
     pub(in crate::library) fn went(&mut self, root: Option<&Path>, w: &Went) {
         self.added.iter_mut().for_each(|dir| w.follow(dir));
-        self.tally.went(w);
         if let Some(root) = root {
+            self.tally.went(root, w);
             self.failures.iter_mut().for_each(|f| f.went(root, w));
         }
         let named = |job: &mut Job, key: &mut String| {
@@ -143,7 +149,7 @@ impl Adds {
         }
         for a in &mut self.away {
             a.added.iter_mut().for_each(|dir| w.follow(dir));
-            a.tally.went(w);
+            a.tally.went(&a.root, w);
             a.versions.iter_mut().for_each(|(key, job)| named(job, key));
             a.failed.iter_mut().for_each(|f| f.went(&a.root, w));
         }
@@ -337,9 +343,9 @@ pub(in crate::library) fn settle(s: &mut App, tx: &mut Tx) {
         s.library.ingest.away.iter().filter(|a| !q.has(&a.root, me)).map(|a| a.root.clone()).collect()
     };
     // What was just said of another batch is added to, not replaced.
-    let said = !over.is_empty();
+    let mut said = false;
     for root in over {
-        report_away(s, &root);
+        said |= report_away(s, &root);
     }
     let Some(root) = current else { return };
     if s.library.back.ingest.borrow().has(&root, me) {
@@ -398,10 +404,10 @@ pub(super) fn away<'a>(q: &'a mut Adds, root: &Path) -> &'a mut Away {
 
 /// The last add into another project is in: one notice says what came of them all, with Show
 /// (to that project, the item selected, a version question asked there); failures go in the
-/// error pill with their reasons under Details, which stays until closed. Nothing is dropped.
-fn report_away(s: &mut App, root: &Path) {
+/// error pill with their reasons under Details, which stays until closed. Nothing is dropped. Whether there is a notice.
+fn report_away(s: &mut App, root: &Path) -> bool {
     let q = &mut s.library.ingest;
-    let Some(at) = q.away.iter().position(|a| a.root == root) else { return };
+    let Some(at) = q.away.iter().position(|a| a.root == root) else { return false };
     let a = q.away.remove(at);
     let name = s.library.back.name_of(root);
     if let Some(f) = couldnt_add(&a.failed, Some(&name)) {
@@ -414,7 +420,7 @@ fn report_away(s: &mut App, root: &Path) {
     words.extend(a.tally.words(&name));
     words.extend(a.versions.iter().map(|(key, _)| t::library_other_version_in(key, &name)));
     if words.is_empty() {
-        return;
+        return false;
     }
     // What Show selects there: the one item added, else the first one that was there already.
     let reveal = match a.added.as_slice() {
@@ -423,6 +429,7 @@ fn report_away(s: &mut App, root: &Path) {
     };
     let show = ShowIn { root: a.root, reveal, again: a.versions.into_iter().map(|(_, j)| j).collect() };
     notice::show(s, notice::sentences(&words), Some(notice::Action::Show(Box::new(show))));
+    true
 }
 
 /// A notice's Show: the project some adds went into, what to select there, and the adds that

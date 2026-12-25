@@ -60,7 +60,7 @@ pub(super) fn show(s: &mut App, id: u64) {
     if shown_id(s) != Some(id) {
         commit(s);
         // A menu open is about the file that showed: a file opened from outside comes under it.
-        s.own_menu = None;
+        crate::own_menu::close(s);
         crate::library::show(s);
         s.library.files.on = Some(id);
     }

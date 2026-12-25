@@ -837,10 +837,18 @@ fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
     ask::dialog("library-quit", title, ingest::stay).description(about).child(buttons).build(k, layer);
 }
 
-/// The questions ingest has, over the window, one at a time: only the person can choose, so a
-/// dialog (interaction.md: errors), the question as its title, verbs on its buttons. The other
-/// version's (spec 7.2) first, then what wasn't recognised.
+/// Over the window: the rows being dragged, and what the library asks.
 pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
+    layer.extend(super::row_drag::label(s, k));
+    let below = layer.len();
+    dialogs(s, k, layer);
+    s.library.asks.set(layer.len() > below);
+}
+
+/// The questions ingest has, one at a time: only the person can choose, so a dialog
+/// (interaction.md: errors), the question as its title, verbs on its buttons. The other
+/// version's (spec 7.2) first, then what wasn't recognised.
+fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
     super::exchange::dialogs(s, k, layer);
     if super::reffile::dialogs(s, k, layer) {
         return;
@@ -848,7 +856,6 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if ingest::asks(s) {
         return quitting(s, k, layer);
     }
-    layer.extend(super::row_drag::label(s, k));
     if super::links::explain(s, k, layer) {
         return;
     }
