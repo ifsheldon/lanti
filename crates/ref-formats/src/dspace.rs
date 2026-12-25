@@ -10,19 +10,19 @@
 use crate::item::{Attachment, Item};
 use crate::names::clean_author;
 use crate::text::trim_internal;
-use crate::xml::{self, N};
+use crate::xml::{self, N, Ns};
 use crate::{Format, Reader, Source};
 
 pub const FORMAT: Format = Format { id: "dspace-dim", name: "DSpace Intermediate Metadata", extensions: &["xml"], detect, reader: Reader::Xml { record: &["dim"], read } };
 
-const DIM: &str = "http://www.dspace.org/xmlns/dspace/dim";
-const METS: &str = "http://www.loc.gov/METS/";
+const DIM: Ns = Ns("http://www.dspace.org/xmlns/dspace/dim");
+const METS: Ns = Ns("http://www.loc.gov/METS/");
 
 /// `detectImport`: DIM's namespace in the first 1,000 characters. That is the signature even
 /// in a METS wrapper (the METS reader skips DIM sections), so it outranks the METS root.
 fn detect(src: &Source) -> u8 {
     let Some(text) = src.text else { return 0 };
-    if xml::head(text).contains(DIM) { 96 } else { 0 }
+    if xml::head(text).contains(DIM.0) { 96 } else { 0 }
 }
 
 /// `getType`.
@@ -44,13 +44,7 @@ fn item_type(s: &str) -> &'static str {
 /// `dim:field` elements below `scope` with this `element` and `qualifier` (`Some("")`: any,
 /// `None`: none).
 fn fields<'a, 'i>(scope: N<'a, 'i>, element: Option<&'a str>, qualifier: Option<Option<&'a str>>) -> impl Iterator<Item = N<'a, 'i>> + 'a {
-    scope.descendants().filter(move |n| {
-        n.is_element()
-            && n.tag_name().namespace() == Some(DIM)
-            && n.tag_name().name() == "field"
-            && element.is_none_or(|e| n.attribute("element") == Some(e))
-            && qualifier.is_none_or(|q| n.attribute("qualifier") == q)
-    })
+    scope.descendants().filter(move |n| DIM.is(*n, "field") && element.is_none_or(|e| n.attribute("element") == Some(e)) && qualifier.is_none_or(|q| n.attribute("qualifier") == q))
 }
 
 fn joined<'a, 'i: 'a>(nodes: impl Iterator<Item = N<'a, 'i>>) -> Option<String> {
@@ -106,7 +100,7 @@ fn record(scope: N, files: Option<N>) -> Item {
     if let Some(files) = files {
         let pdfs: Vec<String> = files
             .descendants()
-            .filter(|f| f.is_element() && f.tag_name().namespace() == Some(METS) && f.tag_name().name() == "file" && f.attribute("MIMETYPE") == Some("application/pdf"))
+            .filter(|f| METS.is(*f, "file") && f.attribute("MIMETYPE") == Some("application/pdf"))
             .filter(|f| !f.prev_siblings().skip(1).any(|s| s.tag_name() == f.tag_name() && s.attribute("MIMETYPE") == Some("application/pdf")))
             .flat_map(|f| f.children().filter(|l| l.is_element() && l.tag_name().name() == "FLocat").filter_map(|l| xml::attr(l, "href").map(str::to_string)).collect::<Vec<_>>())
             .collect();
@@ -119,7 +113,7 @@ fn record(scope: N, files: Option<N>) -> Item {
 
 /// Every `dim` record of the file (the whole file when there is one or none).
 pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
-    let dims: Vec<N> = doc.root().descendants().filter(|n| n.is_element() && n.tag_name().namespace() == Some(DIM) && n.tag_name().name() == "dim").collect();
+    let dims: Vec<N> = doc.root().descendants().filter(|n| DIM.is(*n, "dim")).collect();
     if dims.len() <= 1 {
         return vec![Ok(record(doc.root(), Some(doc.root())))];
     }

@@ -8,7 +8,7 @@
 use crate::item::Item;
 use crate::iso2709::SUBFIELD;
 use crate::marc::Record;
-use crate::xml::{self, children};
+use crate::xml::{self, Ns, children};
 use crate::{Format, Reader, Source};
 use roxmltree::Node;
 
@@ -19,7 +19,7 @@ pub const FORMAT: Format = Format { id: "marcxml", name: "MARCXML", extensions: 
 /// the National Library of Poland writes it.
 fn detect(src: &Source) -> u8 {
     let Some(text) = src.text else { return 0 };
-    let declares = |l: &str| ["xmlns", "xmlns:marc"].iter().any(|a| ['"', '\''].iter().any(|q| l.contains(&format!("{a}={q}{MARCXML_NS}{q}"))));
+    let declares = |l: &str| ["xmlns", "xmlns:marc"].iter().any(|a| ['"', '\''].iter().any(|q| l.contains(&format!("{a}={q}{}{q}", MARCXML.0))));
     if text.split('\n').filter(|l| !l.is_empty()).take(7).any(declares) { 90 } else { 0 }
 }
 
@@ -30,27 +30,27 @@ pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
 
 /// The MARCXML records at or below `n`, each as an item: a file's, or a METS section's.
 pub fn items_in(n: Node) -> Vec<Result<Item, String>> {
-    records_in(n, MARCXML_NS).iter().map(Record::translate).collect()
+    records_in(n, MARCXML).iter().map(Record::translate).collect()
 }
 
 /// MARCXML's namespace.
-pub const MARCXML_NS: &str = "http://www.loc.gov/MARC21/slim";
+const MARCXML: Ns = Ns("http://www.loc.gov/MARC21/slim");
 
 /// The records of a MARCXML document that have data fields; `Err` when it doesn't parse
 /// (`parseDocument`).
 pub fn parse(text: &str) -> Result<Vec<Record>, String> {
-    parse_ns(text, MARCXML_NS)
+    parse_ns(text, MARCXML.0)
 }
 
 /// [`parse`] for records in namespace `ns`: MarcXchange (ISO 25577), which the BnF answers, is
 /// MARCXML in a namespace of its own, and its translator reads it as MARCXML.
 pub fn parse_ns(text: &str, ns: &str) -> Result<Vec<Record>, String> {
-    Ok(records_in(xml::parse(text)?.root(), ns))
+    Ok(records_in(xml::parse(text)?.root(), Ns(ns)))
 }
 
-fn records_in(n: Node, ns: &str) -> Vec<Record> {
+fn records_in(n: Node, ns: Ns) -> Vec<Record> {
     let mut out = Vec::new();
-    for r in n.descendants().filter(|n| n.is_element() && n.tag_name().name() == "record" && n.tag_name().namespace() == Some(ns)) {
+    for r in n.descendants().filter(|n| ns.is(*n, "record")) {
         let datafields: Vec<_> = children(r, "datafield").collect();
         if datafields.is_empty() {
             continue;

@@ -20,6 +20,27 @@ pub fn children<'a, 'i>(n: N<'a, 'i>, name: &'a str) -> impl Iterator<Item = N<'
     n.children().filter(move |c| c.is_element() && c.tag_name().name() == name)
 }
 
+/// A namespace, for the formats whose translator selects by it (`m:titleInfo`).
+#[derive(Clone, Copy, Debug)]
+pub struct Ns<'n>(pub &'n str);
+
+impl<'n> Ns<'n> {
+    /// Whether `n` is its element `name`.
+    pub fn is(self, n: N, name: &str) -> bool {
+        n.is_element() && n.tag_name().namespace() == Some(self.0) && n.tag_name().name() == name
+    }
+
+    /// The children of `n` so named.
+    pub fn children<'a, 'i>(self, n: N<'a, 'i>, name: &'n str) -> impl Iterator<Item = N<'a, 'i>> {
+        n.children().filter(move |c| self.is(*c, name))
+    }
+
+    /// The elements below `n` (not `n` itself) so named, in document order.
+    pub fn descendants<'a, 'i>(self, n: N<'a, 'i>, name: &'n str) -> impl Iterator<Item = N<'a, 'i>> {
+        n.descendants().skip(1).filter(move |d| self.is(*d, name))
+    }
+}
+
 /// The nodes a relative path selects from each of `from`, in document order. A step is a name,
 /// `name[1]` for the first only, or names joined by `|`.
 pub fn select<'a, 'i>(from: &[N<'a, 'i>], path: &str) -> Vec<N<'a, 'i>> {

@@ -14,7 +14,7 @@ use crate::item::{Attachment, Item};
 use crate::names::clean_author;
 use crate::pattern::re;
 use crate::text::trim_internal;
-use crate::xml::{self, N};
+use crate::xml::{self, N, Ns};
 use crate::{Format, Reader, Source};
 use regex::Regex;
 use std::collections::HashMap;
@@ -22,25 +22,21 @@ use std::sync::OnceLock;
 
 pub const FORMAT: Format = Format { id: "primo-pnx", name: "Primo Normalized XML", extensions: &["xml", "pnx"], detect, reader: Reader::Xml { record: &["record"], read } };
 
-const NS: &str = "http://www.exlibrisgroup.com/xsd/primo/primo_nm_bib";
+const P: Ns = Ns("http://www.exlibrisgroup.com/xsd/primo/primo_nm_bib");
 
 /// `detectImport`: PNX's namespace in the first 1,000 characters; a root element in it is the
 /// signature.
 fn detect(src: &Source) -> u8 {
     let Some(text) = src.text else { return 0 };
-    if xml::root(text).is_some_and(|r| r.namespace == Some(NS)) {
+    if xml::root(text).is_some_and(|r| r.namespace == Some(P.0)) {
         return 95;
     }
-    if xml::head(text).contains(NS) { 90 } else { 0 }
-}
-
-fn is_p(n: &N, name: &str) -> bool {
-    n.is_element() && n.tag_name().namespace() == Some(NS) && n.tag_name().name() == name
+    if xml::head(text).contains(P.0) { 90 } else { 0 }
 }
 
 /// `//p:a/p:b` within one record, in document order.
 fn all<'a, 'i>(scope: N<'a, 'i>, a: &str, b: &str) -> Vec<N<'a, 'i>> {
-    scope.descendants().filter(|n| is_p(n, b) && n.parent().is_some_and(|p| is_p(&p, a))).collect()
+    scope.descendants().filter(|n| P.is(*n, b) && n.parent().is_some_and(|p| P.is(p, a))).collect()
 }
 
 /// `ZU.xpathText(doc, '//p:a/p:b')`.
@@ -156,7 +152,7 @@ fn record(scope: N) -> Result<Item, String> {
     }
     // `addata`'s `Last, First` names tell where to split the display names.
     let mut guidance = HashMap::new();
-    for au in scope.descendants().filter(|n| (is_p(n, "addau") || is_p(n, "au")) && n.parent().is_some_and(|p| is_p(&p, "addata"))) {
+    for au in scope.descendants().filter(|n| (P.is(*n, "addau") || P.is(*n, "au")) && n.parent().is_some_and(|p| P.is(p, "addata"))) {
         let author = strip_author(&xml::text(au));
         let parts: Vec<&str> = author.split(',').collect();
         if let [last, first] = parts.as_slice() {
@@ -196,13 +192,13 @@ fn record(scope: N) -> Result<Item, String> {
             item.set("date", Some(format!("{}-{}-{}", d.get(..4).unwrap_or_default(), d.get(4..6).unwrap_or_default(), d.get(6..8).unwrap_or_default())));
         }
         _ => {
-            let created = scope.descendants().filter(|n| is_p(n, "creationdate") && n.parent().is_some_and(|p| is_p(&p, "display") || is_p(&p, "search"))).map(xml::text).collect::<Vec<_>>().join(", ");
+            let created = scope.descendants().filter(|n| P.is(*n, "creationdate") && n.parent().is_some_and(|p| P.is(p, "display") || P.is(p, "search"))).map(xml::text).collect::<Vec<_>>().join(", ");
             if let Some(m) = re(&DIGITS, r"\d+").find(&created) {
                 item.set("date", Some(m.as_str()));
             }
         }
     }
-    item.set("language", scope.descendants().find(|n| is_p(n, "language") && n.parent().is_some_and(|p| is_p(&p, "display") || is_p(&p, "facets"))).map(xml::text));
+    item.set("language", scope.descendants().find(|n| P.is(*n, "language") && n.parent().is_some_and(|p| P.is(p, "display") || P.is(p, "facets"))).map(xml::text));
     if let Some(format) = text(scope, "display", "format")
         && ty == "book"
         && format.chars().any(|c| c.is_ascii_digit())
@@ -273,7 +269,7 @@ fn record(scope: N) -> Result<Item, String> {
     static SUBFIELD: OnceLock<Regex> = OnceLock::new();
     let mut calls: Vec<String> = all(scope, "browse", "callnumber").into_iter().filter_map(|c| re(&CALL, r"\$\$D(.+?)\$").captures(&xml::text(c)).map(|m| m[1].to_string())).collect();
     if calls.is_empty() {
-        let nodes = scope.descendants().filter(|n| (is_p(n, "availlibrary") && n.parent().is_some_and(|p| is_p(&p, "display"))) || (is_p(n, "callNumber") && n.parent().is_some_and(|p| is_p(&p, "bestlocation") && p.parent().is_some_and(|d| is_p(&d, "delivery")))));
+        let nodes = scope.descendants().filter(|n| (P.is(*n, "availlibrary") && n.parent().is_some_and(|p| P.is(p, "display"))) || (P.is(*n, "callNumber") && n.parent().is_some_and(|p| P.is(p, "bestlocation") && p.parent().is_some_and(|d| P.is(d, "delivery")))));
         calls = nodes.map(|c| {
             let t = xml::text(c);
             re(&SUBFIELD, r"\$\$2\(?(.+?)(?:\s*\))?\$").captures(&t).map_or_else(|| t.clone(), |m| m[1].to_string())
@@ -289,8 +285,7 @@ fn record(scope: N) -> Result<Item, String> {
         item.set("callNumber", Some(unique.join(", ")));
     }
     // Harvard's own: the HOLLIS number and permalink.
-    let organization = scope.descendants().filter(|n| is_p(n, "organization") && n.parent().is_some_and(|p| is_p(&p, "bestlocation"))).map(xml::text).collect::<Vec<_>>().join(", ");
-    let source = Some(organization).filter(|s| !s.is_empty()).or_else(|| some(scope, "control", "sourceid"));
+    let source = some(scope, "bestlocation", "organization").or_else(|| some(scope, "control", "sourceid"));
     static LIBRARY: OnceLock<Regex> = OnceLock::new();
     let library = source.and_then(|s| re(&LIBRARY, r"^(?:\$\$V)?(?:\d+)?(.+?)_").captures(&s).map(|c| c[1].to_string()));
     if library.as_deref() == Some("HVD") {
@@ -309,7 +304,7 @@ fn record(scope: N) -> Result<Item, String> {
 
 /// Every PNX `record` of the file (outermost ones), else the file as one record.
 pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
-    let records: Vec<N> = doc.root().descendants().filter(|n| is_p(n, "record") && !n.ancestors().skip(1).any(|a| is_p(&a, "record"))).collect();
+    let records: Vec<N> = doc.root().descendants().filter(|n| P.is(*n, "record") && !n.ancestors().skip(1).any(|a| P.is(a, "record"))).collect();
     if records.is_empty() {
         return vec![record(doc.root())];
     }
