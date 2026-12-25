@@ -188,7 +188,7 @@ fn parse(pairs: &[(String, String)]) -> Option<Item> {
             "rft.subject" => item.tags.push(value),
             "rft.type" => {
                 if let Some(t) = item_type(&value) {
-                    item.item_type = t.0.to_string();
+                    item.item_type = t.name.to_string();
                 }
             }
             "rft.source" => item.set("publicationTitle", Some(value)),

@@ -159,7 +159,7 @@ impl Item {
     }
 
     fn api(&self, base_replaces: bool) -> Item {
-        let ty = item_type(&self.item_type).map_or("webpage", |t| t.0);
+        let ty = item_type(&self.item_type).map_or("webpage", |t| t.name);
         let mut out = Item::new(ty);
         for (field, val) in self.fields() {
             if !is_field(field) {

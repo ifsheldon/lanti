@@ -127,7 +127,7 @@ fn type_exists(t: &str) -> bool {
 /// English names (Zotero sorts by the localised name; "Series Editor" after "Editor").
 pub(crate) fn creators_for_type(ty: &str) -> Vec<&'static str> {
     let Some(t) = item_type(ty) else { return Vec::new() };
-    let mut kinds: Vec<&'static str> = t.2.split(' ').filter(|k| !k.is_empty()).collect();
+    let mut kinds: Vec<&'static str> = t.creators.split(' ').filter(|k| !k.is_empty()).collect();
     if kinds.len() > 1 {
         let label = |k: &str| -> String {
             match k {

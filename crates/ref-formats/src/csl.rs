@@ -41,7 +41,7 @@ fn zotero_type(c: &Value) -> &'static str {
         "book" if has("version") => "computerProgram",
         "song" if has("number") => "podcast",
         "motion_picture" if ["collection-title", "volume", "number-of-volumes", "ISBN"].iter().any(|k| has(k)) => "videoRecording",
-        _ => CSL_TYPES.iter().find(|(k, _)| *k == t).and_then(|(_, v)| v.split(' ').next()).and_then(|ty| item_type(ty).map(|x| x.0)).unwrap_or("document"),
+        _ => CSL_TYPES.iter().find(|(k, _)| *k == t).and_then(|(_, v)| v.split(' ').next()).and_then(|ty| item_type(ty).map(|x| x.name)).unwrap_or("document"),
     }
 }
 

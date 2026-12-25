@@ -222,7 +222,7 @@ fn no_space(s: &str) -> String {
 
 /// `processGenre`.
 fn genre(ctx: N) -> Option<&'static str> {
-    if let Some(t) = genres(ctx, Some(&["local"])).find_map(|g| item_type(&g).map(|t| t.0)) {
+    if let Some(t) = genres(ctx, Some(&["local"])).find_map(|g| item_type(&g).map(|t| t.name)) {
         return Some(t);
     }
     if let Some(t) = genres(ctx, Some(&["marcgt", "marc"])).find_map(|g| lookup(MARC_GENRES, &g)) {
@@ -231,7 +231,7 @@ fn genre(ctx: N) -> Option<&'static str> {
     if let Some(t) = genres(ctx, Some(&["dct"])).find_map(|g| lookup(DCT_GENRES, &no_space(&g))) {
         return Some(t);
     }
-    genres(ctx, None).find_map(|g| item_type(&g).map(|t| t.0).or_else(|| lookup(MARC_GENRES, &g)).or_else(|| lookup(DCT_GENRES, &no_space(&g))).or_else(|| type_by_pattern(&g)))
+    genres(ctx, None).find_map(|g| item_type(&g).map(|t| t.name).or_else(|| lookup(MARC_GENRES, &g)).or_else(|| lookup(DCT_GENRES, &no_space(&g))).or_else(|| type_by_pattern(&g)))
 }
 
 fn marc_authority(n: &N) -> bool {
