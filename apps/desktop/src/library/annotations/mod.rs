@@ -25,6 +25,7 @@ mod watch;
 
 pub use follow::trashed;
 pub(super) use follow::went;
+pub(super) use ops::give_back;
 pub use ops::{Routed, can_redo, can_undo, intercept, redo, remove, set_comment, undo};
 pub use own::{has_own, own, own_at, read_only};
 #[cfg(feature = "fs")]

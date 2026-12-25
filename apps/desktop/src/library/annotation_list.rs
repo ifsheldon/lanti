@@ -244,9 +244,11 @@ fn commit(s: &mut App, i: usize) -> bool {
     }
     t.tried = Some(t.text.text.clone());
     if let Some(m) = s.tabs.get_mut(i).and_then(|t| t.edit.library.as_mut()) {
-        // Deleted by someone else meanwhile: there is nothing left for the words to belong to.
         if m.shown.error.is_some() || m.shown.list.iter().any(|a| a.id() == Some(t.id.as_str())) {
             m.typing = Some(t);
+        } else {
+            // Deleted by someone else meanwhile: there is nothing left for the words to belong to.
+            annotations::give_back(s, t.text.text.trim());
         }
     }
     false
@@ -605,6 +607,23 @@ mod tests {
         typed(&mut s, "two");
         s.close_tab(0);
         assert_eq!((comments(&a), comments(&b)), (vec!["two".to_string()], vec!["as it was".to_string()]));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The words being typed for an annotation deleted meanwhile are given back with why.
+    #[test]
+    fn a_comment_with_nowhere_to_go_is_given_back() {
+        let (root, [path, _]) = project("comment-given-back");
+        let mut s = crate::app::init_headless();
+        s.tabs.clear();
+        s.open_path(path);
+        note(&mut s, 50.0, "as it was");
+        let (id, was) = listed(&s, 0).remove(0);
+        start_edit(&mut s, id.clone(), was);
+        *field_text(&mut s) = TextEdit::new("a long thought");
+        annotations::remove(&mut s, 0, &id);
+        commit(&mut s, 0);
+        assert!(s.edit.error.as_ref().is_some_and(|e| e.ends_with("\na long thought")), "{:?}", s.edit.error);
         let _ = std::fs::remove_dir_all(&root);
     }
 
