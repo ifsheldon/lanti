@@ -12,7 +12,8 @@
 /**
  * Which results of a list to save, and where they go. Only what is ticked is fetched from the site.
  */
-// Read by sendMessage() in itemSelector_browserSpecific.js
+// Read by sendMessage() in itemSelector_browserSpecific.js, where `tabID` says which list it is: the
+// tab may ask about another by the time this one is answered
 var tabID, items, responseSent = false;
 
 async function load() {
@@ -23,9 +24,9 @@ async function load() {
 
 	const given = await Zotero.Lanti.given(window.location.href);
 	if (!given) return window.close();
-	let offered;
-	[tabID, offered] = JSON.parse(given);
-	const rows = Object.entries(offered).map(([link, item]) => {
+	const list = JSON.parse(given);
+	tabID = list.id;
+	const rows = Object.entries(list.items).map(([link, item]) => {
 		// Most scripts give a title, some an object that says it is ticked to begin with
 		const title = item?.title ?? item;
 		let row = document.createElement('label');
@@ -89,6 +90,10 @@ async function load() {
 		items = false;
 		sendMessage();
 	};
+
+	// With the page gone nothing can be fetched for it
+	browser.webNavigation.onCommitted.addListener(({ tabId, frameId }) => tabId == list.page && !frameId && cancel());
+	browser.tabs.onRemoved.addListener(id => id == list.page && cancel());
 
 	$('list').addEventListener('change', update);
 	$('filter').addEventListener('input', () => {

@@ -76,7 +76,7 @@
  		Zotero.Connector.getPref('canUserAddNote').then(res => {
  			this.canUserAddNote = res;
  		});
-@@ -150,15 +166,18 @@
+@@ -150,15 +166,19 @@
  	
  	
  	componentDidUpdate() {
@@ -93,6 +93,7 @@
 +		if (held != this.held) {
 +			this.held = held;
 +			this.sendMessage('hold', held);
++			if (held) this.staysOpen();
  		}
 +
 +		// Return saves
@@ -103,7 +104,7 @@
  		// Focus the focused tree
  		else if (this.focusTreeOnUpdate) {
  			this.focusTreeOnUpdate = false;
-@@ -192,10 +211,11 @@
+@@ -192,10 +212,11 @@
  	changeHeadline(text, target, targets, tags) {
  		// Target selector mode
  		if (targets) {
@@ -117,7 +118,7 @@
  			
  			// Auto-expand libraries
  			targets.forEach((t) => {
-@@ -223,14 +243,21 @@
+@@ -223,14 +244,21 @@
  		if (!targets) {
  			state.targetSelectorShown = false;
  		}
@@ -136,12 +137,12 @@
 +	
 +	setPhase(phase) {
 +		// Another save: what was said of the last one is over
-+		this.done = false;
++		this.staysOpen();
 +		this.setState({ phase, errors: [] });
  	}
  	
  	makeReadOnly(target) {
-@@ -280,9 +307,20 @@
+@@ -280,9 +308,20 @@
  			else if (typeof progress == 'number') {
  				p.percentage = progress;
  			}
@@ -162,7 +163,7 @@
  			return newState;
  		});
  		// Do not being announcing alerts until all top level items are loaded
-@@ -376,16 +414,6 @@
+@@ -376,16 +415,6 @@
  		return Zotero.Messaging.addMessageListener(name, handler);
  	}
  	
@@ -179,7 +180,7 @@
  	//
  	// Handlers
  	//
-@@ -394,10 +422,81 @@
+@@ -394,10 +423,81 @@
  		if (this.state.targetSelectorShown) {
  			this.focusTreeOnUpdate = true;
  		}
@@ -261,7 +262,20 @@
  	
  	handleMouseEnter() {
  		this.sendMessage('mouseenter');
-@@ -446,11 +545,6 @@
+@@ -415,6 +515,12 @@
+ 		this.done = true;
+ 	}
+ 	
++	/** It isn't about to close after all: a screen reader that goes through the log isn't told so */
++	staysOpen() {
++		this.done = false;
++		document.querySelector('#messageLog [data-id="allDone"]')?.remove();
++	}
++	
+ 	handleVisibilityChange() {
+ 		// When the tab becomes visible, check whether the mouse is over the frame and trigger a
+ 		// mouseenter/mouseleave accordingly. We don't trigger a mouseleave when the tab becomes
+@@ -446,11 +552,6 @@
  	}
  	
  	handleHeadlineSelectFocus() {
@@ -273,7 +287,7 @@
  		this.handleUserInteraction();
  	}
  	
-@@ -487,30 +581,9 @@
+@@ -487,30 +588,9 @@
  	
  	onTargetChange(id) {
  		var target = this.state.targets.find(row => row.id == id);
@@ -307,7 +321,7 @@
  		this.handleUserInteraction();
  	}
  	
-@@ -565,6 +638,7 @@
+@@ -565,6 +645,7 @@
  		}
  	}
  	handleKeyDown(event) {
@@ -315,7 +329,7 @@
  		if (event.target.classList.contains("ProgressWindow-filterInput")) {
  			// Escape from a non-empty collections filter just clears it 
  			if (event.key == 'Escape' && event.target.value.length > 0) {
-@@ -604,7 +678,19 @@
+@@ -604,7 +685,19 @@
  		if (event.altKey || event.ctrlKey || event.metaKey) return;
  		
  		if (event.key == 'Enter') {
@@ -336,7 +350,7 @@
  		}
  		// Consider keyboard navigation of the drop-down equivalent to clicking in the popup
  		else {
-@@ -621,7 +707,6 @@
+@@ -621,7 +714,6 @@
  	onTagsKeyPress(event) {
  		// Commit tags and close popup on Enter
  		if (event.which == 13) {
@@ -344,7 +358,7 @@
  			this.handleDone();
  		}
  	}
-@@ -632,7 +717,6 @@
+@@ -632,7 +724,6 @@
  	
  	onTagsBlur() {
  		this.sendMessage('enableCloseTimer');
@@ -352,7 +366,7 @@
  	}
  	
  	onNoteChange(event) {
-@@ -649,7 +733,6 @@
+@@ -649,7 +740,6 @@
  
  	onNoteBlur() {
  		this.sendMessage('enableCloseTimer');
@@ -360,7 +374,7 @@
  	}
  
  	onNoteKeyPress(event) {
-@@ -661,6 +744,7 @@
+@@ -661,6 +751,7 @@
  
  	handleDone() {
  		//this.headlineSelectNode.current.focus();
@@ -368,7 +382,7 @@
  		this.sendMessage('close');
  	}
  	
-@@ -670,16 +754,46 @@
+@@ -670,16 +761,46 @@
  	renderHeadline() {
  		return (
  			<div className="ProgressWindow-headline">
@@ -419,7 +433,7 @@
  	renderHeadlineSelect() {
  		var rowTargets = [
  			this.state.target,
-@@ -700,7 +814,7 @@
+@@ -700,7 +821,7 @@
  						onFocus={this.handleHeadlineSelectFocus}
  						onChange={this.onHeadlineSelectChange}
  						value={this.state.target.id}
@@ -428,11 +442,10 @@
  					{rowTargets.map((row) => {
  						var props = {
  							key: row.id,
-@@ -721,17 +835,6 @@
- 	}
+@@ -722,17 +843,6 @@
  	
  	
--	/**
+ 	/**
 -	 * Image and target name (old client that doesn't provide collections)
 -	 */
 -	renderHeadlineTarget() {
@@ -443,10 +456,11 @@
 -	}
 -
 -
- 	/**
+-	/**
  	 * Clear the value of the collections filter and display all rows
  	 */
-@@ -821,10 +924,7 @@
+ 	clearFilter() {
+@@ -821,10 +931,7 @@
  	}
  
  	updateSelectedTags(tags, callback) {
@@ -458,7 +472,7 @@
  	}
  
  	// Set extra height required for tags autocomplete to fit in the iframe
-@@ -833,7 +933,7 @@
+@@ -833,7 +940,7 @@
  	}
  
  	renderTargetSelector() {
@@ -467,7 +481,7 @@
  		const filterElement = (
  			<div className="ProgressWindow-filterWrapper">
  				<input
-@@ -874,20 +974,20 @@
+@@ -874,20 +981,20 @@
  		}
  		const tagsInputElement = (
  			<TagsInput
@@ -492,7 +506,7 @@
  				{noteEditorElement}
  				{tagsInputElement}
  			</div>
-@@ -939,6 +1039,21 @@
+@@ -939,6 +1046,21 @@
  		return (
  			<div className="ProgressWindow-progressBox">
  				{items.map(item => this.renderItem(item))}
@@ -514,7 +528,7 @@
  			</div>
  		);
  	}
-@@ -957,15 +1072,14 @@
+@@ -957,15 +1079,14 @@
  				marginTop: "4px",
  				marginLeft: "12px"
  			},
@@ -533,7 +547,7 @@
  				backgroundImage: `url('${Zotero.UI.style.imageBase}toolbar/cross.png')`,
  				backgroundPosition: ""
  			},
-@@ -976,7 +1090,7 @@
+@@ -976,7 +1097,7 @@
  				backgroundSize: "auto"
  			},
  			// Show item type icon on completion
@@ -542,7 +556,7 @@
  				backgroundImage: `url('${item.iconSrc}')`,
  				backgroundPosition: "",
  				backgroundSize: "contain"
-@@ -984,14 +1098,89 @@
+@@ -984,12 +1105,87 @@
  		);
  		
  		return (
@@ -557,8 +571,8 @@
 +					{this.renderReport(item)}
  				</div>
  			</div>
- 		);
- 	}
++		);
++	}
 +
 +	/**
 +	 * What became of an item, and what can be done about it
@@ -629,12 +643,10 @@
 +					: ""}
 +			</React.Fragment>,
 +			actions
-+		);
-+	}
+ 		);
+ 	}
  	
- 	renderErrors() {
- 		return (
-@@ -1008,60 +1197,38 @@
+@@ -1008,13 +1204,15 @@
  		var contents = "";
  		
  		if (err === "translationError") {
@@ -657,12 +669,10 @@
  		}
  		else if (err === "fallback") {
  			let t1 = `<b>${args[0]}</b>`
- 			let t2 = `<b>${args[1]}</b>`
- 			let html = {
- 				__html: Zotero.getString('progressWindow_error_fallback', [t1, t2])
--			};
--			contents = <span dangerouslySetInnerHTML={html}/>;
--		}
+@@ -1024,44 +1222,20 @@
+ 			};
+ 			contents = <span dangerouslySetInnerHTML={html}/>;
+ 		}
 -		else if (err === "noTranslator") {
 -			contents = Zotero.getString('progressWindow_error_noTranslator', ZOTERO_CONFIG.CLIENT_NAME);
 -		}
@@ -679,9 +689,9 @@
 -			let pageLink = `<a href="${url}">${pageName}</a>`;
 -			let html = {
 -				__html: Zotero.getString("progressWindow_error_upgradeClient", [clientName, pageLink])
- 			};
- 			contents = <span dangerouslySetInnerHTML={html}/>;
- 		}
+-			};
+-			contents = <span dangerouslySetInnerHTML={html}/>;
+-		}
 -		else if (err === "siteAccessLimits") {
 -			const translator = `<b>${args[0]}</b>`;
 -			const siteAccessURL = "https://www.zotero.org/support/kb/site_access_limits";
@@ -715,7 +725,7 @@
  				{contents}
  			</div>
  		);
-@@ -1070,7 +1237,8 @@
+@@ -1070,7 +1244,8 @@
  	render() {
  		return (
  			<div ref={(el) => {this.rootNode = el}}
@@ -725,7 +735,7 @@
  					onMouseEnter={this.handleMouseEnter}
  					onMouseLeave={this.handleMouseLeave}
  					onClick={this.handleUserInteraction}
-@@ -1080,6 +1248,7 @@
+@@ -1080,6 +1255,7 @@
  				{this.renderTargetSelector()}
  				{this.renderProgress()}
  				{this.renderErrors()}
@@ -733,7 +743,7 @@
  			</div>
  		);
  	}
-@@ -1093,7 +1262,7 @@
+@@ -1093,7 +1269,7 @@
  			: "collection.svg";
  		var style = {
  			maskImage: `url('${Zotero.UI.style.imageBase}${image}')`,
@@ -742,7 +752,7 @@
  		};
  		return <div className="ProgressWindow-targetIcon" style={style} />;
  	}
-@@ -1293,7 +1462,6 @@
+@@ -1293,7 +1469,6 @@
  		this.selectedTagActiveIndex = 0;
  		this.isClickingTag = false;
  		this.text = {
@@ -750,7 +760,7 @@
  			tagsPlaceholder: Zotero.getString('progressWindow_tagPlaceholder')
  		};
  	}
-@@ -1344,7 +1512,8 @@
+@@ -1344,7 +1519,8 @@
  		}
  		this.setState({ tagsInput: "", currentTagIndex: -1 });
  		this.props.updateSelectedTags(selectedTags, () => {
@@ -760,7 +770,7 @@
  		});
  	}
  
-@@ -1394,7 +1563,7 @@
+@@ -1394,7 +1570,7 @@
  				this.addTag(newTag);
  			}
  			else {
@@ -769,7 +779,7 @@
  			}
  			event.preventDefault();
  			event.stopPropagation();
-@@ -1434,7 +1603,7 @@
+@@ -1434,7 +1610,7 @@
  					document.querySelector(".ProgressWindow-noteEditor").focus();
  				}
  				else {
@@ -778,7 +788,7 @@
  				}		
  			}
  			else {
-@@ -1459,7 +1628,6 @@
+@@ -1459,7 +1635,6 @@
  			this.addTag(this.state.tagsInput);
  		}
  		this.props.sendMessage('tagsblur');
@@ -786,7 +796,7 @@
  		this.setState({ showTagsAutocomplete: false });
  	}
  
-@@ -1508,7 +1676,6 @@
+@@ -1508,7 +1683,6 @@
  						onFocus={this.onTagsInputFocus}
  						onBlur={this.onTagsInputBlur}
  					/>

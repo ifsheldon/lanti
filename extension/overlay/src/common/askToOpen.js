@@ -9,6 +9,10 @@
 	COPYING file, or <https://www.gnu.org/licenses/>.
 */
 
+(function() {
+
+let asking = false;
+
 /**
  * Whether the app is there to take a paper. When it isn't, the person is asked to open it, and this
  * goes on by itself once it answers. Asked in the page, or in a window of our own where a page takes
@@ -18,9 +22,21 @@
  *     promise of the button that was pressed: 1, or anything else for no
  * @param {Function} dismiss - takes the question away; its promise then resolves
  * @param {Function} open - brings the app up
- * @returns {Promise<Boolean>} whether to go on
+ * @returns {Promise<Boolean|null>} whether to go on; null when an earlier press of the button is
+ *     still being asked about, and goes on by itself
  */
-Zotero.askToOpen = async function ({ ask, dismiss, open }) {
+Zotero.askToOpen = async function (how) {
+	if (asking) return null;
+	asking = true;
+	try {
+		return await untilOpen(how);
+	}
+	finally {
+		asking = false;
+	}
+};
+
+async function untilOpen({ ask, dismiss, open }) {
 	const name = ZOTERO_CONFIG.CLIENT_NAME;
 	let { state } = await Zotero.Lanti.status();
 	while (state != 'ready') {
@@ -48,14 +64,15 @@ Zotero.askToOpen = async function ({ ask, dismiss, open }) {
 			message: Zotero.getString(before == 'empty' ? 'lanti_opening_empty' : 'lanti_opening_text', name),
 			button1Text: Zotero.getString('general_cancel'),
 			button2Text: ''
-		}).then(() => left = true);
+		}).then(() => left = true, e => Zotero.logError(e)); // The question broke off: the wait goes on without it
 		// Making a first project takes a person longer than an app takes to start
 		const until = Date.now() + (before == 'empty' ? 10 : 1) * 60e3;
 		while (!left && Date.now() < until) {
 			await Zotero.Promise.delay(1000);
 			if (left) break;
 			({ state } = await Zotero.Lanti.status());
-			if (state == 'ready' || state == 'other' || state != before) break;
+			// Offline is what it is while it starts, also when what answered before gave way to it
+			if (state != 'offline' && state != before) break;
 		}
 		if (left) return false;
 		await dismiss();
@@ -63,4 +80,6 @@ Zotero.askToOpen = async function ({ ask, dismiss, open }) {
 		if (state == 'offline') state = 'silent';
 	}
 	return true;
-};
+}
+
+})();

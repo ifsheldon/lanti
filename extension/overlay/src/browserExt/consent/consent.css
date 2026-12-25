@@ -1,0 +1,7 @@
+/*
+	Part of the Lanti Connector, a modified version of the Zotero Connector: see COPYING.
+	Copyright © 2026 Reifying. Based on work copyright © Corporation for Digital Scholarship.
+*/
+
+p + p, main > p { margin-top: 8px; }
+a { color: var(--accent); }

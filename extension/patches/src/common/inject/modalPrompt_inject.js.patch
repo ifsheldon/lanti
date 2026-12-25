@@ -1,6 +1,14 @@
 --- a/src/common/inject/modalPrompt_inject.js
 +++ b/src/common/inject/modalPrompt_inject.js
-@@ -89,7 +89,7 @@
+@@ -45,6 +45,7 @@
+ 	var initialized = false;
+ 	var frameSrc;
+ 	var previousFocus;
++	var asked = 0;
+ 	frameSrc = Zotero.getExtensionURL('modalPrompt/modalPrompt.html');
+ 
+ 	function isExtensionPage() {
+@@ -89,7 +90,7 @@
  			display: "none",
  			zIndex: 2147483647,
  			// Keep the frame transparent on pages with a dark color scheme
@@ -9,10 +17,21 @@
  		});
  		iframe = zoteroFrame.frame;
  		setTimeout(() => deferred.reject(new Error('Timed out while injecting modal prompt')), 800);
-@@ -133,6 +133,11 @@
- 			let result = await sendModalPromptMessage('modalPrompt.show', props);
- 			iframe.style.display = 'none';
- 			return result
+@@ -130,9 +131,19 @@
+ 			}
+ 			iframe.style.display = 'block';
+ 			previousFocus = getActiveElement();
+-			let result = await sendModalPromptMessage('modalPrompt.show', props);
+-			iframe.style.display = 'none';
+-			return result
++			const question = ++asked;
++			try {
++				return await sendModalPromptMessage('modalPrompt.show', props);
++			}
++			finally {
++				// Chrome can stop the background, which passes the answer on, under a question left open
++				if (question == asked) iframe.style.display = 'none';
++			}
 +		},
 +
 +		/** Close the prompt that is up: its confirm() resolves with `button` 0. */

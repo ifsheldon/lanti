@@ -48,10 +48,10 @@
  						permissionPromptShown: true
  					}, tab);
 -					zoteroOnline = true;
--				}
+ 				}
 -				catch (e) {
 -					zoteroOnline = false;
- 				}
+-				}
 -				// The user may have granted access in Safari's native prompt, so don't rely on the value
 -				// captured before the request.
 -				localhostAllowed = await hasPermission(LOCALHOST_DOMAIN);
@@ -78,3 +78,13 @@
  			this._permissionsPromptDisplayed = false;
  			Zotero.debug('Error checking host permissions: ' + e.message);
  		}
+@@ -287,8 +255,7 @@
+ 				button1Text: Zotero.getString("permissions_siteAccess_openPreferences"),
+ 				button2Text: Zotero.getString("general_cancel"),
+ 				button3Text: Zotero.getString("general_continueAnyway"),
+-				message: Zotero.getString("permissions_siteAccess_message_intro")
+-					+ Zotero.getString("permissions_siteAccess_message")
++				message: Zotero.getString("permissions_siteAccess_message")
+ 			}, tab);
+ 			if (result?.button === 1) {
+ 				browser.tabs.create({

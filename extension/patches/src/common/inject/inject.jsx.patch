@@ -45,7 +45,7 @@
  	_addMessageListeners() {
  		// add listener for translate message from background page
  		Zotero.Messaging.addMessageListener("translate", function(data) {
-@@ -139,9 +129,10 @@
+@@ -139,9 +129,14 @@
  		Zotero.Messaging.addMessageListener("saveAsWebpage", function(data) {
  			return Zotero.PageSaving.onSaveAsWebpage(data);
  		});
@@ -56,10 +56,14 @@
 +		Zotero.Messaging.addMessageListener('act', (data) => {
 +			return Zotero.PageSaving.onAct(data);
 +		});
++		// The person has just said that pages may be read: see Zotero.Lanti.askToRead
++		Zotero.Messaging.addMessageListener("mayRead", () => {
++			Zotero.PageSaving.onPageLoad(true);
++		});
  		// add listener to rerun detection on page modifications
  		Zotero.Messaging.addMessageListener("pageModified", Zotero.Utilities.debounce(function() {
  			Zotero.PageSaving.onPageLoad(true);
-@@ -150,10 +141,6 @@
+@@ -150,10 +145,6 @@
  			Zotero.PageSaving.onPageLoad(true);
  		}, 1000));
  
@@ -70,7 +74,7 @@
  		Zotero.Messaging.addMessageListener("expiredBetaBuild", function () {
  			return Zotero.Inject.expiredBetaBuildPrompt();
  		});
-@@ -164,41 +151,6 @@
+@@ -164,41 +155,6 @@
  		});
  	},
  
@@ -112,7 +116,7 @@
  	/**
  	 * Check if React and components are loaded and if not - load into page.
  	 * 
-@@ -229,17 +181,7 @@
+@@ -229,17 +185,7 @@
  
  	async confirm(props) {
  		await Zotero.initializedPromise;
@@ -131,7 +135,7 @@
  	},
  
  	/**
-@@ -288,136 +230,21 @@
+@@ -288,136 +234,21 @@
  		});
  	},
  
@@ -163,7 +167,11 @@
  	/**
 -	 * @param {Boolean} localhostDenied - Zotero is unreachable because Safari denies the
 -	 *     Connector access to 127.0.0.1, rather than because Zotero isn't running
--	 */
++	 * Called before every save: whether the app is there to take it. When it isn't, the person is
++	 * asked to open it, and the save goes on by itself once it answers.
++	 *
++	 * @returns {Promise<Boolean>} whether to go on
+ 	 */
 -	async firstSaveToServerPrompt(localhostDenied=false) {
 -		var clientName = ZOTERO_CONFIG.CLIENT_NAME;
 -		
@@ -199,7 +207,13 @@
 -			button3Text: Zotero.getString('error_connection_enableSavingToOnlineLibrary'),
 -			title,
 -			message
--		});
++	checkActionToServer() {
++		return Zotero.askToOpen({
++			// In the page's top frame: the frame that saves may be a small one inside it
++			ask: async props => (await Zotero.Messaging.sendMessage('confirm', props))?.button,
++			dismiss: () => Zotero.Messaging.sendMessage('confirmDone', null),
++			open: () => Zotero.Lanti.open()
+ 		});
 -		
 -		switch (result.button) {
 -			case 1:
@@ -211,7 +225,7 @@
 -			default:
 -				return 'cancel';
 -		}
--	},
+ 	},
 -	
 -	getConnectionErrorTroubleshootingString() {
 -		var clientName = ZOTERO_CONFIG.CLIENT_NAME;
@@ -228,14 +242,11 @@
 -	 * If Zotero is offline and attempting action fallback to zotero.org for first time: prompts about it
 -	 * Prompt only available on BrowserExt which supports programmatic injection
 -	 * Otherwise just resolves to true
-+	 * Called before every save: whether the app is there to take it. When it isn't, the person is
-+	 * asked to open it, and the save goes on by itself once it answers.
- 	 *
+-	 *
 -	 * @param {Boolean} permissionPromptShown - Skip the localhost permission explanation before
 -	 *     the status check, e.g., on a retry after it has already been displayed
 -	 * return {Promise<Boolean>} whether the action should proceed
-+	 * @returns {Promise<Boolean>} whether to go on
- 	 */
+-	 */
 -	async checkActionToServer(permissionPromptShown=false) {
 -		var [firstSaveToServer, zoteroIsOnline] = await Zotero.Promise.all([
 -			Zotero.Prefs.getAsync('firstSaveToServer'),
@@ -266,14 +277,7 @@
 -			return this.checkActionToServer(true);
 -		}
 -		return false;
-+	checkActionToServer() {
-+		return Zotero.askToOpen({
-+			// In the page's top frame: the frame that saves may be a small one inside it
-+			ask: async props => (await Zotero.Messaging.sendMessage('confirm', props))?.button,
-+			dismiss: () => Zotero.Messaging.sendMessage('confirmDone', null),
-+			open: () => Zotero.Lanti.open()
-+		});
- 	},
+-	},
 -	
 +
  	addKeyboardShortcut(eventDescriptor, fn, elem) {

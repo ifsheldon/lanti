@@ -1,22 +1,26 @@
 --- a/src/common/modalPrompt/modalPrompt.jsx
 +++ b/src/common/modalPrompt/modalPrompt.jsx
-@@ -24,6 +24,7 @@
+@@ -24,14 +24,18 @@
  */
  
  window.onload = async function () {
-+	let close;
++	let close, asked = 0;
  	Zotero.Messaging.addMessageListener('modalPrompt.show', async function(props) {
  		window.focus();
++		// One question at a time: whoever asked the last one isn't left waiting
++		close?.({});
  		var deferred = Zotero.Promise.defer();
-@@ -32,6 +33,7 @@
- 			<Zotero.UI.ModalPrompt onClose={onClose} {...props}/>
+ 		let div = document.querySelector('#zotero-modal-prompt');
+ 		let prompt = (
+-			<Zotero.UI.ModalPrompt onClose={onClose} {...props}/>
++			<Zotero.UI.ModalPrompt key={++asked} onClose={onClose} {...props}/>
  		);
  		function onClose(state, event) {
 +			close = null;
  			deferred.resolve({
  				button: event ? parseInt(event.target.name || 0) : 0,
  				checkboxChecked: state.checkboxChecked,
-@@ -42,8 +44,11 @@
+@@ -42,8 +46,11 @@
  		}
  		ReactDOM.render(prompt, div);
  		document.body.appendChild(div);

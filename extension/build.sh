@@ -58,12 +58,13 @@ fresh_source() {
 
 save() {
 	[ -d "$source" ] || fail "Nothing to save: build first"
+	# Before anything is removed: it may fail
+	local list="$out/list"
+	rsync -rcni --delete "${left_out[@]}" "$source/" "$upstream/" > "$list"
 	rm -rf "$here/overlay" "$here/patches"
 	mkdir -p "$here/overlay" "$here/patches"
 	: > "$here/removed.txt"
 	: > "$here/overlay/replaces.txt"
-	local list="$out/list"
-	rsync -rcni --delete "${left_out[@]}" "$source/" "$upstream/" > "$list"
 	while read -r what path; do
 		case "$what" in
 			\*deleting) [ "${path%/}" != "$path" ] || echo "$path" >> "$here/removed.txt" ;;
@@ -106,8 +107,10 @@ build() {
 	ln -s "$modules" "$work/node_modules"
 
 	node "$here/prepare.mjs" "$work" "$pins/translators" "$root/apps/desktop/assets/icon/png"
+	# Its own, not the app's: a store takes a package only with a new version, and a change to the
+	# extension alone has none from the app
 	local version
-	version="$(sed -n 's/^version = "\([0-9.]*\).*/\1/p' "$root/apps/desktop/Cargo.toml" | head -1)"
+	version="$(cat "$here/version.txt")"
 	(cd "$work" && ./build.sh -v "$version") || { tail -20 "$work/build.log" >&2 || true; exit 1; }
 	node "$here/finish.mjs" "$work" "$here/strings" "$work/build/manifestv3" "$work/build/firefox" "$work/build/safari"
 	mv "$work/build/manifestv3" "$out/chrome"
@@ -150,7 +153,6 @@ pack() {
 	cp "$here/SOURCE.md" "$source/README.md"
 	cp "$root/LICENSE" "$source/"
 	rsync -a --exclude=.DS_Store "$here" "$source/"
-	cp "$root/apps/desktop/Cargo.toml" "$source/apps/desktop/"
 	cp "$root"/apps/desktop/assets/icon/png/icon-{16,32,64,128}.png "$source/apps/desktop/assets/icon/png/"
 	for pin in zotero-connectors translators; do
 		rsync -a --no-links -q --exclude=.git --exclude=.DS_Store --exclude=node_modules "$pins/$pin" "$source/zotero-pins/"

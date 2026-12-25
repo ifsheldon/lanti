@@ -30,6 +30,9 @@ Zotero.Lanti = new function() {
 		return { state: answer.lanti.ready ? 'ready' : 'empty', shows: !!answer.lanti.shows };
 	};
 
+	/** The address of a window of ours for `tab` */
+	const address = (path, tab) => `${browser.runtime.getURL(path)}?${tab.id}`;
+
 	/** What each window of ours is given, by its address */
 	const given = new Map();
 
@@ -40,7 +43,7 @@ Zotero.Lanti = new function() {
 	 * @param {String} path - the page to show; it asks for `data` with Zotero.Lanti.given()
 	 */
 	this.openWindow = async function (path, data, options, tab) {
-		const url = `${browser.runtime.getURL(path)}?${tab.id}`;
+		const url = address(path, tab);
 		// As text, which keeps the order of a list
 		const text = JSON.stringify(data);
 		given.set(url, text);
@@ -56,6 +59,69 @@ Zotero.Lanti = new function() {
 	/** @returns {Promise<String>} what the window of ours at `url` was given; nothing after it closed */
 	this.given = async url => given.get(url);
 
+	/**
+	 * Bring the window of ours for `tab` to the front.
+	 *
+	 * @returns {Promise<Object>} the tab it is, if it is open
+	 */
+	this.front = async function (path, tab) {
+		const url = address(path, tab);
+		const there = (await browser.tabs.query({})).find(open => open.url == url);
+		if (there) await browser.windows.update(there.windowId, { focused: true });
+		return there;
+	};
+
+	/**
+	 * Whether pages may be read at all. Chrome's store has an extension say in its own interface what
+	 * it reads and what for, and be told yes, before it reads anything, also where nothing leaves the
+	 * computer (https://developer.chrome.com/docs/webstore/program-policies/user-data-faq). Firefox
+	 * says it itself when an extension is installed. Safari's comes with the app, for no store.
+	 */
+	this.mayRead = async () => !Zotero.isChromium || Zotero.Prefs.get('lanti.agreed');
+
+	/** Yes, said in the question's window (consent/). */
+	this.agree = async () => Zotero.Prefs.set('lanti.agreed', true);
+
+	let asking = false;
+
+	/**
+	 * Ask for that yes, when the button is pressed for the first time.
+	 *
+	 * @returns {Promise<Boolean>} whether to go on with what was pressed
+	 */
+	this.askToRead = async function (tab) {
+		if (await this.mayRead()) return true;
+		if (asking) {
+			const there = (await browser.tabs.query({})).find(({ url }) => url?.startsWith(browser.runtime.getURL('consent/')));
+			if (there) await browser.windows.update(there.windowId, { focused: true });
+			return false;
+		}
+		asking = true;
+		Zotero.Connector_Browser.setKeepServiceWorkerAlive(true);
+		try {
+			// The answer is kept before its window closes; closing it is saying no
+			await new Promise((resolve, reject) => {
+				this.openWindow('consent/consent.html', {}, { width: 460, height: 420, onClose: resolve }, tab).catch(reject);
+			});
+			if (!await this.mayRead()) return false;
+			// The pages that are open already haven't been looked at
+			for (const { id } of await browser.tabs.query({})) {
+				Zotero.Messaging.sendMessage('mayRead', null, { id }).catch(() => {});
+			}
+			// What the button does on this one depends on what is found
+			for (let i = 0; i < 50; i++) {
+				const { translators, uninjectable } = Zotero.Connector_Browser.getTabInfo(tab.id);
+				if (translators || uninjectable) break;
+				await Zotero.Promise.delay(100);
+			}
+			return true;
+		}
+		finally {
+			asking = false;
+			Zotero.Connector_Browser.setKeepServiceWorkerAlive(false);
+		}
+	};
+
 	/** The tabs a window of our own is being opened for */
 	const opening = new Set();
 
@@ -70,10 +136,8 @@ Zotero.Lanti = new function() {
 		opening.add(tab.id);
 		try {
 			const page = 'saveWindow/saveWindow.html';
-			const address = `${browser.runtime.getURL(page)}?${tab.id}`;
-			const there = (await browser.tabs.query({})).find(({ url }) => url == address);
+			const there = await this.front(page, tab);
 			if (there) {
-				await browser.windows.update(there.windowId, { focused: true });
 				await Zotero.Messaging.sendMessage('saveWindow.pressed', null, there);
 				return;
 			}

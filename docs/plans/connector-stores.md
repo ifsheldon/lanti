@@ -90,7 +90,7 @@ Save papers and their references from the page you are viewing to the Lanti app 
 |---|---|
 | tabs | To know which tab the button was clicked in, and its address and title, which become part of the saved reference. |
 | contextMenus | Adds "Save to Lanti" and its choices to the button's right-click menu. |
-| cookies | To download a paper's PDF from the site the user is signed in to. Cookies go only to the site they belong to. They are not stored or sent elsewhere. |
+| cookies | To read a paper's details and download its PDF from the site the user is signed in to. Cookies go only to the site they belong to. They are not stored or sent elsewhere. |
 | scripting | Runs the extension's own packaged scripts in the page being saved, to show the panel and to fetch PDFs that load only inside the page. |
 | offscreen | Service workers have no DOM. The packaged site scripts that read a paper's details need one to parse pages. |
 | webRequest | Reads response headers to tell when a tab shows a PDF and to recognise a library's proxy. |

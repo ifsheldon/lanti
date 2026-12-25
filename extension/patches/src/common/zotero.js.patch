@@ -102,7 +102,7 @@
  		Zotero.Connector_Types.init();
  		Zotero.Schema.init();
  		await this._initDateFormatsJSON();
-@@ -335,20 +271,14 @@
+@@ -335,20 +271,15 @@
  		"debug.time": false,
  		"lastVersion": "",
  		"downloadAssociatedFiles": true,
@@ -119,6 +119,7 @@
 -		"allowedInterceptHosts": [],
 -		"firstUse": true,
 -		"firstSaveToServer": true,
++		"lanti.agreed": false,
  		"suppressAllHostsRecommendation": false,
 -		"reportTranslationFailure": true,
 -		"singleFileConfig": {},
@@ -126,7 +127,7 @@
  		"translatorMetadata": [],
  		
  		"proxies.transparent": true,
-@@ -359,15 +289,7 @@
+@@ -359,15 +290,7 @@
  		"proxies.proxies": [],
  		"proxies.loopPreventionTimestamp": 0,
  		

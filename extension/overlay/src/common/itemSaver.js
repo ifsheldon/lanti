@@ -101,17 +101,8 @@ ItemSaver.prototype = {
 			item.attachments = [];
 		}
 		
-		let report;
-		try {
-			// Nothing is looked up for it, but the disk may be slow and the list long
-			report = await Zotero.Connector.callMethod({ method: "saveItems", timeout: 300e3 }, payload);
-		}
-		catch (e) {
-			// None could be saved: each says why, and can be tried again
-			if (!Array.isArray(e.value?.items)) throw e;
-			report = e.value;
-		}
-		this.take(report);
+		// Nothing is looked up for it, but the disk may be slow and the list long
+		await this.take(Zotero.Connector.callMethod({ method: "saveItems", timeout: 300e3 }, payload));
 		// Update UI for top-level items
 		itemsDoneCallback(items);
 		await this.savePDFs(items.filter(item => item.report?.status == 'created'), attachmentCallback);
@@ -120,8 +111,19 @@ ItemSaver.prototype = {
 
 	/**
 	 * What became of each item, as the app says it: kept as `item.report`.
+	 *
+	 * @param {Promise<Object>} answer - the app's
 	 */
-	take(report) {
+	async take(answer) {
+		let report;
+		try {
+			report = await answer;
+		}
+		catch (e) {
+			// None could be saved: each says why, and can be tried again
+			if (!Array.isArray(e.value?.items)) throw e;
+			report = e.value;
+		}
 		for (let item of this._items) {
 			let r = report.items?.find(r => r.id == item.id);
 			if (r) item.report = r;
