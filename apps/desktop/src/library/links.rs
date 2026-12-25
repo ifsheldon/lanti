@@ -86,7 +86,7 @@ pub(super) fn collections(s: &App, item: &Item, k: &Kit) -> El {
 fn show_in(s: &mut App, path: &str, tx: &mut Tx) {
     let st = &mut s.library;
     st.panes.side_open = true;
-    st.unfold_to(path);
+    st.unfold(super::collections::parent(path));
     super::pick(s, Pick::Collection(path.to_string()), tx);
     if let Some(id) = s.library.selected_id().map(str::to_string) {
         s.library.table.reveal(id, tx);

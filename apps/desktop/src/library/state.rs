@@ -10,7 +10,7 @@ use lanti_library::registry::KnownProject;
 use lanti_library::search::Filter;
 use rune::TextEdit;
 use rune_kit::{SortDir, TableState};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -98,8 +98,8 @@ pub struct State {
     pub fields: detail_fields::Fields,
     /// The ranges the date columns are filtered by, in the strip over the table.
     pub ranges: Vec<columns::Range>,
-    /// Collections folded in the sidebar, by path.
-    pub folded: HashSet<String>,
+    /// Collections folded in the sidebar, by path, of each project (its root).
+    pub folded: BTreeMap<PathBuf, HashSet<String>>,
     /// What is being typed in the details pane.
     pub edits: fields::Edits,
     pub failed: Option<Failed>,
@@ -200,7 +200,7 @@ impl State {
             counted: tour::Counted::default(),
             files: reffile::State::default(),
             ranges: Vec::new(),
-            folded: HashSet::new(),
+            folded: BTreeMap::new(),
             edits: fields::Edits::default(),
             failed: None,
             copied: None,

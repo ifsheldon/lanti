@@ -160,13 +160,15 @@ pub(super) fn take(s: &mut App, w: &Went) {
     if let Some((_, dir)) = &mut st.reveal_after {
         w.follow(dir);
     }
+    for (root, folded) in &mut st.folded {
+        *folded = std::mem::take(folded).into_iter().map(|mut f| (w.follow_name(root, &mut f), f).1).collect();
+    }
     if let Some(root) = st.current.clone() {
         // The rows are filtered again when the project is read: until then they are the ones that
         // were in it under its old name.
         if let Pick::Collection(c) = &mut st.pick {
             w.follow_name(&root, c);
         }
-        st.folded = std::mem::take(&mut st.folded).into_iter().map(|mut f| (w.follow_name(&root, &mut f), f).1).collect();
         let c = &mut st.collections;
         for name in c.focused.iter_mut().chain(c.naming.iter_mut().flat_map(|n| n.old.iter_mut().chain([&mut n.parent]))) {
             w.follow_name(&root, name);

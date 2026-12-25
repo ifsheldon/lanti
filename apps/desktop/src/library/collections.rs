@@ -93,10 +93,11 @@ pub fn new_command(s: &mut App, tx: &mut Tx) {
 }
 
 impl State {
-    /// The collections above `path` unfolded, so its row shows.
-    pub(super) fn unfold_to(&mut self, path: &str) {
-        for up in std::iter::successors(parent(path), |up| parent(up)) {
-            self.folded.remove(up);
+    /// The collection `path` and those above it unfolded, so the rows right under it show.
+    pub(super) fn unfold(&mut self, path: Option<&str>) {
+        let Some(folded) = self.current.as_ref().and_then(|root| self.folded.get_mut(root)) else { return };
+        for path in std::iter::successors(path, |path| parent(path)) {
+            folded.remove(path);
         }
     }
 }
@@ -108,8 +109,7 @@ fn start_new(s: &mut App, tx: &mut Tx, parent: String) {
     let st = &mut s.library;
     st.panes.side_open = true;
     // Its parent unfolds, so the field shows where the collection will be.
-    st.folded.remove(&parent);
-    st.unfold_to(&parent);
+    st.unfold(Some(&parent));
     st.collections.naming = Some(Naming { parent, old: None, typed: Typed::default() });
     tx.focus_when_shown(FIELD, false);
 }
