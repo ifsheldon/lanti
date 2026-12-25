@@ -22,7 +22,8 @@
 //! the item Zotero gives.
 
 use crate::ids::{clean_doi, clean_isbn, clean_issn};
-use crate::item::{Attachment, Creator, Item, clean_author, item_type};
+use crate::item::{Attachment, Creator, Item, item_type};
+use crate::names::clean_author;
 use crate::rdf_xml::{self, Graph, Node, Object, RDF};
 use crate::{Format, Reader, Source, xml};
 

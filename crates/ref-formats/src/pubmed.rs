@@ -9,7 +9,8 @@
 //! author with no first name gets none (the translator's gives "null").
 
 use crate::date::str_to_iso;
-use crate::item::{Attachment, Creator, Item, clean_author};
+use crate::item::{Attachment, Creator, Item};
+use crate::names::clean_author;
 use crate::pattern::re;
 use crate::text::{capitalize_title, trim_internal};
 use crate::xml::{self, N, select, xpath_text};

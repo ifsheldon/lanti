@@ -10,7 +10,8 @@
 //! paper again and tells a duplicate.
 
 use crate::ids::clean_doi;
-use crate::item::{Creator, Item, clean_author};
+use crate::item::{Creator, Item};
+use crate::names::clean_author;
 use crate::tagged::{self, Field, Grammar};
 use crate::{Format, Reader, Source};
 

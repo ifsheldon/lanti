@@ -7,7 +7,8 @@
 //! library downloads the PDF itself).
 
 use lanti_ref_formats::date::str_to_iso;
-use lanti_ref_formats::item::{Item, clean_author};
+use lanti_ref_formats::item::Item;
+use lanti_ref_formats::names::clean_author;
 use lanti_ref_formats::text::trim_internal;
 use super::xml::{self, first, first_text};
 use super::{Lookup, encode_uri_component};

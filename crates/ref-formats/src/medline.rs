@@ -6,7 +6,8 @@
 //! version 3 or later.
 
 use crate::ids::{clean_isbn, clean_issn};
-use crate::item::{Attachment, Creator, Item, clean_author};
+use crate::item::{Attachment, Creator, Item};
+use crate::names::clean_author;
 use crate::pattern::re;
 use crate::tagged::{self, Context, Field, Grammar};
 use crate::text::expand_page_ranges;

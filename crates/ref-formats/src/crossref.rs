@@ -7,7 +7,8 @@
 //! not exported. One change for files: each `doi_record` is an item of its own (the translator
 //! reads every record of a file into one item, each field the records' values joined by `, `).
 
-use crate::item::{Creator, Item, capitalize_name, field_valid};
+use crate::item::{Creator, Item, field_valid};
+use crate::names::capitalize_name;
 use crate::text::trim_internal;
 use crate::xml::{self, N, select, xpath_text};
 use crate::{Format, Reader, Source};

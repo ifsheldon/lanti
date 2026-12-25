@@ -10,7 +10,8 @@
 
 use crate::html::unescape_html;
 use crate::ids::{clean_isbn, clean_issn};
-use crate::item::{Attachment, Item, clean_author};
+use crate::item::{Attachment, Item};
+use crate::names::clean_author;
 use crate::pattern::re;
 use crate::text::trim_internal;
 use crate::xml::{self, N};

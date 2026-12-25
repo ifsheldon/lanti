@@ -8,7 +8,8 @@
 //! out, as it keeps no notes.
 
 use crate::csl::{claim, json_text, one_or_many};
-use crate::item::{Creator, Item, clean_author};
+use crate::item::{Creator, Item};
+use crate::names::clean_author;
 use serde_json::Value;
 
 /// The citeproc type DataCite gives → the item type (pre-kernel-4 records carry one).

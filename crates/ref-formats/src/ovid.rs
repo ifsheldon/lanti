@@ -7,7 +7,8 @@
 //! version 3 or later. Most of a journal article's details are read out of its citation (`SO`).
 
 use crate::ids::{clean_doi, clean_isbn, clean_issn};
-use crate::item::{Creator, Item, clean_author};
+use crate::item::{Creator, Item};
+use crate::names::clean_author;
 use crate::pattern::re;
 use crate::tagged::{self, Context, Field, Grammar};
 use crate::text::{capitalize_title, expand_page_ranges, trim_internal};
