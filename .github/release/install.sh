@@ -141,7 +141,7 @@ our_link() {
 
 # ours <file>: whether it is this app's CLI or, on Linux, the app itself, as this script puts them
 # there: a program, not a link to one, that holds the app's id. It isn't asked for its version: that
-# would run whatever has the name.
+# would run whatever has the name. The app's updater tells the same way (updater/linux.rs, `is_ours`).
 ours() {
   [ "$os" = linux ] && magic=7f454c46 || magic=cffaedfe
   [ -f "$1" ] && [ ! -L "$1" ] && [ "$(od -An -tx1 -N4 "$1" | tr -d ' \n')" = "$magic" ] &&

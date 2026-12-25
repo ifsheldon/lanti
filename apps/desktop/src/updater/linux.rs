@@ -93,6 +93,13 @@ pub fn updates_disabled_by_policy() -> bool {
 
 pub fn finish_on_launch() {}
 
+/// Whether `file` is this app's CLI, by what is in it, as install.sh's `ours` tells: a program that
+/// holds the app's id. Before it's asked for its version, which runs whatever has the name.
+fn is_ours(file: &Path) -> bool {
+    let id = crate::brand::BUNDLE_ID.as_bytes();
+    fs::read(file).is_ok_and(|b| b.starts_with(b"\x7fELF") && b.windows(id.len()).any(|w| w == id))
+}
+
 /// Unpacks the tarball beside it, to install at a quit or Restart to update.
 pub fn stage(archive: &Path, version: &str) -> Result<Staged, String> {
     let root = install_root().ok_or("this install's receipt no longer matches it")?;
@@ -108,7 +115,7 @@ pub fn stage(archive: &Path, version: &str) -> Result<Staged, String> {
     let installed = root.join(super::app());
     let current = cli::Identity::of(&installed);
     let ours = match &current {
-        Some(_) => cli::version_of(&installed, &super::app()).is_some_and(|v| !cli::older(version, &v)),
+        Some(_) => is_ours(&installed) && cli::version_of(&installed, &super::app()).is_some_and(|v| !cli::older(version, &v)),
         None => installed.symlink_metadata().is_err(),
     };
     let cli = ours.then_some(current);
