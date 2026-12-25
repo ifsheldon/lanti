@@ -10,7 +10,7 @@ use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::out::{Fail, err_line, line, note, print_json, quiet};
 use crate::{Global, brand};
 use clap::Args;
-use lanti_library::link::{self, Taken};
+use lanti_library::takeout::{self, Taken};
 use lanti_library::transfer::{self, Mode, Options, Status, What};
 use lanti_library::Project;
 use schemars::JsonSchema;
@@ -416,7 +416,7 @@ pub fn unlink(a: &UnlinkArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
     let p = project(at)?;
     let mut lib = super::read_all(&p);
     let parts = lib.collection(&a.collection).map_err(fail)?;
-    let out = link::take_out(&mut lib, &a.keys, &parts, a.dry_run).map_err(fail)?;
+    let out = takeout::take_out(&mut lib, &a.keys, &parts, a.dry_run).map_err(fail)?;
     let mut doc = LibUnlinkDoc { schema: schema("lib-unlink"), project: project_doc(&p), collection: parts.to_string(), dry_run: a.dry_run, results: Vec::new(), bad_links: bad_links(&p.root, &out.unlinked) };
     let mut first_exit = None;
     for (key, r) in out.results {

@@ -15,6 +15,7 @@ use crate::kept::{Kept, Of};
 use crate::link::{self, Unlinked};
 use crate::project::Project;
 use crate::scan::{self, Library};
+use crate::takeout;
 use crate::tree::Moves;
 use crate::{Collection, Error, Item, Result, collection, guard};
 use std::collections::HashSet;
@@ -104,8 +105,8 @@ pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Collection]) -> Resu
         }
     }
     let may_stay = lib.items.iter().map(|i| i.dir.as_path()).filter(|d| !wanted.contains(d));
-    let moving = link::elsewhere(may_stay, &lib.links, &plan.folders);
-    plan.stopped = moving.iter().enumerate().find_map(|(n, (_, l, to))| Some((n, link::check_free(to, Some(&l.dir)).err()?)));
+    let moving = takeout::elsewhere(may_stay, &lib.links, &plan.folders);
+    plan.stopped = moving.iter().enumerate().find_map(|(n, (_, l, to))| Some((n, takeout::check_free(to, Some(&l.dir)).err()?)));
     plan.moving = moving.into_iter().map(|(dir, _, to)| (dir.to_path_buf(), to)).collect();
     Ok(plan)
 }
@@ -164,7 +165,7 @@ impl Plan {
             trash.put(dir)
         };
         let named: HashSet<&Path> = self.named.iter().map(|(dir, _)| dir.as_path()).collect();
-        let r = link::rescue(now.items.iter().map(PathBuf::as_path).filter(|d| !named.contains(d)), &now.links, &self.folders);
+        let r = takeout::rescue(now.items.iter().map(PathBuf::as_path).filter(|d| !named.contains(d)), &now.links, &self.folders);
         let mut out = Deleted::default();
         for f in &self.folders {
             out.folders.push((f.clone(), r.stopped.clone().map_or_else(|| put(f), Err)));
@@ -194,7 +195,7 @@ impl Plan {
 }
 
 /// Delete the links in the folders `dirs` of the project at `root`, at once: a link is a small
-/// file that is easily made again ([`link::put_back`]), so it doesn't go to the trash. How each went.
+/// file that is easily made again ([`takeout::put_back`]), so it doesn't go to the trash. How each went.
 pub fn links(root: &Path, dirs: &[PathBuf]) -> Result<Vec<(PathBuf, Result<()>)>> {
     let _held = guard::projects([root])?;
     Ok(dirs.iter().map(|d| (d.clone(), link::remove(d))).collect())

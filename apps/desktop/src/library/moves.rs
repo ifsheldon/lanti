@@ -16,7 +16,8 @@ use super::notice::Action;
 use super::{Failed, links, why::why};
 use crate::app::App;
 use crate::windows::Id;
-use lanti_library::link::{self, Taken, Unlinked};
+use lanti_library::link::Unlinked;
+use lanti_library::takeout::{self, Taken};
 use lanti_library::rename::{self, RenamePlan};
 use lanti_library::scan::Library;
 use lanti_library::transfer::{self, ItemResult, Mode, Options, Report, Status, What};
@@ -300,7 +301,7 @@ impl Todo {
                 let mut dst = if c.from == c.to { None } else { Some(read(&c.to)?) };
                 transfer::transfer(&mut src, dst.as_mut(), &c.what, c.mode, &Options { collection: c.collection.clone(), from: c.out_of.clone(), dry_run: false })
             })()),
-            Todo::TakeOut(TakeOut { root, what: Out::Of(keys, collection), .. }) => match read(root).and_then(|mut lib| link::take_out(&mut lib, keys, collection, false)) {
+            Todo::TakeOut(TakeOut { root, what: Out::Of(keys, collection), .. }) => match read(root).and_then(|mut lib| takeout::take_out(&mut lib, keys, collection, false)) {
                 Ok(out) => {
                     let (mut took, mut failed) = (Vec::new(), Vec::new());
                     for (k, r) in out.results {
@@ -326,8 +327,8 @@ impl Todo {
                 }
                 Err(e) => self.refused(&e),
             },
-            Todo::PutBack(p) => match read(&p.root).and_then(|mut lib| link::put_back(&mut lib, &p.took)) {
-                Ok(link::PutBack { moved, failed, unlinked }) => Outcome::PutBack { moved, unlinked, failed },
+            Todo::PutBack(p) => match read(&p.root).and_then(|mut lib| takeout::put_back(&mut lib, &p.took)) {
+                Ok(takeout::PutBack { moved, failed, unlinked }) => Outcome::PutBack { moved, unlinked, failed },
                 Err(e) => self.refused(&e),
             },
             Todo::Clear(root, links) => match delete::links(root, links) {

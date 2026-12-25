@@ -54,6 +54,7 @@ pub mod scan;
 pub mod search;
 pub mod shelf;
 pub mod skill;
+pub mod takeout;
 pub mod time;
 mod toml_list;
 pub mod transfer;

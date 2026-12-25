@@ -46,6 +46,7 @@ use crate::link::{self, Link, State, Unlinked};
 use crate::moving::{copy_to_stage, put_in_place, remove_original, rename_to};
 use crate::rename;
 use crate::scan::{self, Library};
+use crate::takeout;
 use crate::tree::{Renamed, entries_of, move_file, refuse_symlinks, regular, stamps, survey, taken};
 use crate::{Collection, Error, Result, guard, key};
 use std::collections::{HashMap, HashSet};
@@ -219,7 +220,7 @@ fn find_collection(lib: &Library, parts: &Collection) -> Result<Source> {
 pub fn item_in<'a>(lib: &'a Library, k: &str, from: Option<&Collection>) -> Result<&'a Item> {
     let item = lib.find(k)?;
     match from.filter(|c| item.place_in(c).is_none()) {
-        Some(c) => Err(link::not_in(item, c)),
+        Some(c) => Err(takeout::not_in(item, c)),
         None => Ok(item),
     }
 }
