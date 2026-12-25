@@ -438,7 +438,7 @@ fi
 if [ -n "$cli_only" ]; then
   echo "To update it later, run $cli update"
 elif [ "$os" = linux ]; then
-  if [ -f "$dir/$app" ]; then
+  if [ -f "$tmp/unpacked/$app" ]; then
     echo "Installed the app to $dir/$app: open $name from your launcher, or run $app file.pdf"
   else
     echo "This is the static build for servers and containers, without the desktop app."
