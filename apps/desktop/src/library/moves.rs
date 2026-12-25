@@ -16,11 +16,12 @@ use super::notice::Action;
 use super::{Failed, links, why::why};
 use crate::app::App;
 use crate::windows::Id;
-use lanti_library::link::{self, Taken, Unlinked};
+use lanti_library::link::Unlinked;
+use lanti_library::takeout::{self, Taken};
 use lanti_library::rename::{self, RenamePlan};
 use lanti_library::scan::Library;
 use lanti_library::transfer::{self, ItemResult, Mode, Options, Report, Status, What};
-use lanti_library::{Error, Project, collection, delete};
+use lanti_library::{Collection, Error, Project, collection, delete};
 use reader_i18n::t;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -37,9 +38,9 @@ pub struct Carry {
     pub what: Vec<What>,
     /// The collection they are taken from, as the sidebar had it: what is there by a link has
     /// the link moved (`transfer::Options::from`).
-    pub out_of: Option<Vec<String>>,
+    pub out_of: Option<Collection>,
     /// Where they go; empty: the top.
-    pub collection: Vec<String>,
+    pub collection: Collection,
     /// It is a paste: what fails says so.
     pub paste: bool,
 }
@@ -56,7 +57,7 @@ pub struct TakeOut {
 #[derive(Clone)]
 pub enum Out {
     /// Each item out of exactly this collection, the item itself moving when it is there.
-    Of(Vec<String>, Vec<String>),
+    Of(Vec<String>, Collection),
     /// These links gone: the item's key and folder, and the link's.
     Links(Vec<(String, PathBuf, PathBuf)>),
 }
@@ -93,15 +94,15 @@ pub struct NewKey {
 #[derive(Clone)]
 pub struct NewName {
     pub root: PathBuf,
-    pub parent: Vec<String>,
+    pub parent: Collection,
     /// The one renamed; none: a new one.
-    pub old: Option<Vec<String>>,
+    pub old: Option<Collection>,
     pub name: String,
 }
 
 impl NewName {
     /// The collection by its new name.
-    pub(super) fn path(&self) -> Vec<String> {
+    pub(super) fn path(&self) -> Collection {
         self.parent.iter().chain([&self.name]).cloned().collect()
     }
 }
@@ -112,7 +113,7 @@ enum Outcome {
     Took { took: Vec<(PathBuf, Taken)>, unlinked: Vec<Unlinked>, failed: Vec<(String, Error)> },
     PutBack { moved: Vec<(PathBuf, PathBuf)>, unlinked: Vec<Unlinked>, failed: Vec<Error> },
     Cleared(Vec<Unlinked>),
-    Keyed(Result<(RenamePlan, Vec<Unlinked>), Error>),
+    Keyed(Result<(RenamePlan, rename::Renamed), Error>),
     /// Nothing renamed for a new collection.
     Named(Result<collection::Renamed, Error>),
 }
@@ -300,7 +301,7 @@ impl Todo {
                 let mut dst = if c.from == c.to { None } else { Some(read(&c.to)?) };
                 transfer::transfer(&mut src, dst.as_mut(), &c.what, c.mode, &Options { collection: c.collection.clone(), from: c.out_of.clone(), dry_run: false })
             })()),
-            Todo::TakeOut(TakeOut { root, what: Out::Of(keys, collection), .. }) => match read(root).and_then(|mut lib| link::take_out(&mut lib, keys, collection, false)) {
+            Todo::TakeOut(TakeOut { root, what: Out::Of(keys, collection), .. }) => match read(root).and_then(|mut lib| takeout::take_out(&mut lib, keys, collection, false)) {
                 Ok(out) => {
                     let (mut took, mut failed) = (Vec::new(), Vec::new());
                     for (k, r) in out.results {
@@ -326,8 +327,8 @@ impl Todo {
                 }
                 Err(e) => self.refused(&e),
             },
-            Todo::PutBack(p) => match read(&p.root).and_then(|mut lib| link::put_back(&mut lib, &p.took)) {
-                Ok(link::PutBack { moved, failed, unlinked }) => Outcome::PutBack { moved, unlinked, failed },
+            Todo::PutBack(p) => match read(&p.root).and_then(|mut lib| takeout::put_back(&mut lib, &p.took)) {
+                Ok(takeout::PutBack { moved, failed, unlinked }) => Outcome::PutBack { moved, unlinked, failed },
                 Err(e) => self.refused(&e),
             },
             Todo::Clear(root, links) => match delete::links(root, links) {
@@ -336,8 +337,8 @@ impl Todo {
             },
             Todo::Key(k) => Outcome::Keyed((|| {
                 let mut p = rename::plan(&read(&k.root)?, &k.old, &k.new)?;
-                let bad = p.apply()?;
-                Ok((p, bad))
+                let done = p.apply()?;
+                Ok((p, done))
             })()),
             Todo::Name(n) => Outcome::Named((|| {
                 let project = Project::open(&n.root, crate::brand::PROJECT_FILE)?;
@@ -445,15 +446,15 @@ impl Back {
         true
     }
 
-    fn keyed(&self, to: Id, k: &NewKey, r: Result<(RenamePlan, Vec<Unlinked>), Error>) {
-        let done = r.map(|(p, bad)| {
-            super::remember::renamed(self, &k.root, &k.old, &k.new);
+    fn keyed(&self, to: Id, k: &NewKey, r: Result<(RenamePlan, rename::Renamed), Error>) {
+        let done = r.map(|(p, renamed)| {
+            super::remember::keep(self, renamed.kept);
             self.own([p.from.clone(), p.to.clone()]);
             let name = |key: &String| (k.root.clone(), What::Item(key.clone()));
             self.went(Went { folders: vec![(p.from.clone(), p.to.clone())], files: p.moves, names: vec![(name(&k.old), name(&k.new))] });
             self.reload(&k.root, &[p.from, p.to.clone()]);
             // Links to it follow; those that couldn't are said.
-            self.unlinked(to, &bad);
+            self.unlinked(to, &renamed.unlinked);
             p.to
         });
         self.tell(to, News::Keyed(k.clone(), done));
@@ -464,7 +465,7 @@ impl Back {
             if let Some(old) = &n.old {
                 // The watcher isn't told its folder is ours: it would take what the command line
                 // does beside it in the next seconds, a link made there, for ours too.
-                let name = |c: Vec<String>| (n.root.clone(), What::Collection(c));
+                let name = |c: Collection| (n.root.clone(), What::Collection(c));
                 self.went(Went { folders: done.folders, names: vec![(name(old.clone()), name(n.path()))], ..Went::default() });
             }
             self.unlinked(to, &done.unlinked);
@@ -505,7 +506,7 @@ impl Back {
             Mode::Move if !c.paste => t::library_couldnt_move(n),
             _ => t::library_couldnt_paste(n),
         };
-        let report = match r {
+        let mut report = match r {
             Ok(r) => r,
             Err(e) => {
                 let title = match e.code {
@@ -516,10 +517,8 @@ impl Back {
                 return self.fail(to, title, why(&e));
             }
         };
+        super::remember::keep(self, std::mem::take(&mut report.kept));
         let done: Vec<&ItemResult> = report.items.iter().filter(|r| matches!(r.status, Status::Done)).collect();
-        for (r, moved) in report.carried(c.mode) {
-            super::remember::carried(self, &c.from, &r.key, &c.to, &r.new_key, moved);
-        }
         let (went, copied): (Vec<_>, Vec<_>) = report.landed(c.mode).partition(|(_, moved)| *moved);
         self.own(went.iter().flat_map(|(r, _)| [r.from.clone(), r.to.clone()]).chain(copied.iter().map(|(r, _)| r.to.clone())));
         let name = |root: &Path, key: &String| (root.to_path_buf(), What::Item(key.clone()));

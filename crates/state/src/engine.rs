@@ -1,6 +1,6 @@
 //! The one file that knows the engine: SQLite, compiled in, through `rusqlite` (a native library,
 //! so it stays behind this boundary, AGENTS.md). Everything above it sees `Db` (statements in,
-//! rows of [`Val`] out) and this crate's `Error`; nothing of rusqlite is public.
+//! rows of [`Val`] out) and the library's `Error`; nothing of rusqlite is public.
 //!
 //! Why SQLite: the app keeps the store open for its whole run while a CLI command reads and writes
 //! the same file, which SQLite's WAL mode allows (readers never wait; writers take turns, and a

@@ -11,10 +11,13 @@
 //!   puts it back as it was. An item in it that is in another collection too, which isn't being
 //!   deleted, is moved there first unless it is named itself; when one can't be, no collection goes.
 
+use crate::kept::{Kept, Of};
 use crate::link::{self, Unlinked};
 use crate::project::Project;
 use crate::scan::{self, Library};
-use crate::{Error, Item, Result, collection, guard};
+use crate::takeout;
+use crate::tree::Moves;
+use crate::{Collection, Error, Item, Result, collection, guard};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -58,6 +61,7 @@ pub struct Deleted {
     pub rescued: Vec<(PathBuf, PathBuf)>,
     /// Links that lead nowhere now: to an item that went or moved.
     pub unlinked: Vec<Unlinked>,
+    pub kept: Vec<Kept>,
 }
 
 /// Only the project's own items are deleted from it.
@@ -68,7 +72,7 @@ pub fn check_own(i: &Item) -> Result<()> {
 /// To delete the items in the folders `dirs` (a key may be two folders' by mistake) and the
 /// `collections` with all in them, as one: what is in two of them goes. `no_such_item` when a
 /// folder isn't an item of the project, `outside_project` for another's, `no_such_collection`.
-pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Vec<String>]) -> Result<Plan> {
+pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Collection]) -> Result<Plan> {
     let wanted: HashSet<&Path> = dirs.iter().map(PathBuf::as_path).collect();
     let found: Vec<&Item> = lib.items.iter().filter(|i| wanted.contains(i.dir.as_path())).collect();
     found.iter().try_for_each(|i| check_own(i))?;
@@ -88,7 +92,7 @@ pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Vec<String>]) -> Res
     folders.sort();
     folders.dedup_by(|f, before| f.starts_with(before));
     let named = |i: &Item| (i.dir.clone(), i.key.clone());
-    let goes = |c: &[String]| collections.iter().any(|o| c.starts_with(o));
+    let goes = |c: &Collection| collections.iter().any(|o| c.starts_with(o));
     let mut plan = Plan { project: lib.project.clone(), named: found.into_iter().map(named).collect(), items: Vec::new(), staying: Vec::new(), moving: Vec::new(), stopped: None, outside: Vec::new(), folders };
     for i in &lib.items {
         let all = i.collections().all(goes);
@@ -101,8 +105,8 @@ pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Vec<String>]) -> Res
         }
     }
     let may_stay = lib.items.iter().map(|i| i.dir.as_path()).filter(|d| !wanted.contains(d));
-    let moving = link::elsewhere(may_stay, &lib.links, &plan.folders);
-    plan.stopped = moving.iter().enumerate().find_map(|(n, (_, l, to))| Some((n, link::check_free(to, Some(&l.dir)).err()?)));
+    let moving = takeout::elsewhere(may_stay, &lib.links, &plan.folders);
+    plan.stopped = moving.iter().enumerate().find_map(|(n, (_, l, to))| Some((n, takeout::check_free(to, Some(&l.dir)).err()?)));
     plan.moving = moving.into_iter().map(|(dir, _, to)| (dir.to_path_buf(), to)).collect();
     Ok(plan)
 }
@@ -117,12 +121,10 @@ impl Plan {
 
     /// Items' folders, or collections' whole, are elsewhere now (from, to): what goes goes from there.
     pub fn follow(&mut self, moves: &[(PathBuf, PathBuf)]) {
+        let moves = Moves::of(moves);
         let follow = |dir: &mut PathBuf| {
-            for (from, to) in moves {
-                if let Ok(rest) = dir.strip_prefix(from) {
-                    // Joined with nothing, a path gains a slash at its end.
-                    *dir = if rest.as_os_str().is_empty() { to.clone() } else { to.join(rest) };
-                }
+            if let Some(now) = moves.follow(dir) {
+                *dir = now;
             }
         };
         for (dir, key) in self.named.iter_mut().chain(&mut self.items).chain(&mut self.staying) {
@@ -146,6 +148,7 @@ impl Plan {
             folders: self.folders.iter().map(|f| (f.clone(), goes(f))).collect(),
             rescued: moved.to_vec(),
             unlinked: Vec::new(),
+            kept: Vec::new(),
         }
     }
 
@@ -156,12 +159,13 @@ impl Plan {
         // As it is now: an item linked elsewhere since the plan was made stays, there.
         let now = scan::folders(&self.project);
         let put = |dir: &Path| {
-            // One being written is waited for, and goes with what was written.
+            // An item being written is waited for, and goes with what was written. Not one in a
+            // collection that goes whole: what is written to it then goes along or fails.
             let _item = guard::item(dir)?;
             trash.put(dir)
         };
         let named: HashSet<&Path> = self.named.iter().map(|(dir, _)| dir.as_path()).collect();
-        let r = link::rescue(now.items.iter().map(PathBuf::as_path).filter(|d| !named.contains(d)), &now.links, &self.folders);
+        let r = takeout::rescue(now.items.iter().map(PathBuf::as_path).filter(|d| !named.contains(d)), &now.links, &self.folders);
         let mut out = Deleted::default();
         for f in &self.folders {
             out.folders.push((f.clone(), r.stopped.clone().map_or_else(|| put(f), Err)));
@@ -181,6 +185,7 @@ impl Plan {
             }
         }
         (out.rescued, out.unlinked) = (r.moved, r.unlinked);
+        out.kept = out.items.iter().filter(|(_, _, went)| went.is_ok()).map(|(_, key, _)| Kept::Gone(Of::new(&self.project.root, key))).collect();
         // The links that led to what went, but for those that went with a collection.
         let links = link::by_item(&now.links);
         let gone = out.items.iter().filter(|(_, _, went)| went.is_ok()).filter_map(|(dir, ..)| links.get(dir.as_path()));
@@ -190,7 +195,7 @@ impl Plan {
 }
 
 /// Delete the links in the folders `dirs` of the project at `root`, at once: a link is a small
-/// file that is easily made again ([`link::put_back`]), so it doesn't go to the trash. How each went.
+/// file that is easily made again ([`takeout::put_back`]), so it doesn't go to the trash. How each went.
 pub fn links(root: &Path, dirs: &[PathBuf]) -> Result<Vec<(PathBuf, Result<()>)>> {
     let _held = guard::projects([root])?;
     Ok(dirs.iter().map(|d| (d.clone(), link::remove(d))).collect())

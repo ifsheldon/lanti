@@ -2,7 +2,7 @@
 //! run for one project until it is stopped. What it did is reported as it happens: a line each,
 //! or with `--json` a `lanti.lib-connector/1` document each (JSON Lines).
 
-use super::common::rel;
+use super::common::{given_collection, rel};
 use super::{ProjectArgs, project, schema};
 use crate::Global;
 use crate::out::{BIN, Fail, err_line, line, note, print_json};
@@ -10,10 +10,10 @@ use clap::Args;
 use lanti_connector::{Event, Host, Place, What};
 use lanti_library::ingest::Services;
 use lanti_library::net::Net;
-use lanti_library::{Project, collection, transfer};
+use lanti_library::{Collection, Kept, Project, collection};
 use schemars::JsonSchema;
 use serde::Serialize;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 #[derive(Args, Debug)]
@@ -55,18 +55,12 @@ pub struct LibConnectorDoc {
 
 struct Cli {
     project: Project,
-    collection: Vec<String>,
+    collection: Collection,
     dry_run: bool,
     json: bool,
     net: Net,
     /// The state store's connection, which is one thread's at a time.
     remember: Mutex<super::store::Remember>,
-}
-
-impl Cli {
-    fn remember(&self, f: impl FnOnce(&super::store::Remember)) {
-        f(&self.remember.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
-    }
 }
 
 impl Host for Cli {
@@ -90,12 +84,8 @@ impl Host for Cli {
         self.dry_run
     }
 
-    fn fetched(&self, root: &Path, key: &str, bibtex: &str) {
-        self.remember(|r| r.fetched(root, key, bibtex));
-    }
-
-    fn carried(&self, from: &Path, old: &str, to: &Path, new: &str) {
-        self.remember(|r| r.carried(from, old, to, new, true));
+    fn keep(&self, kept: &[Kept]) {
+        self.remember.lock().unwrap_or_else(std::sync::PoisonError::into_inner).keep(kept);
     }
 
     fn event(&self, e: &Event) {
@@ -137,10 +127,9 @@ impl Host for Cli {
 
 pub fn run(a: &ConnectorArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let project = project(at)?;
-    let collection = transfer::parse_collection(a.collection.as_deref().unwrap_or_default()).map_err(super::fail)?;
     // Before it listens: one that can't be made would fail every save. Spelled as its folders are.
-    let collection = collection::target(&project, &collection).map_err(super::fail)?.parts;
-    let (root, into) = (project.root.to_string_lossy().into_owned(), collection.join("/"));
+    let collection = collection::target(&project, &given_collection(a.collection.as_deref())?).map_err(super::fail)?.collection;
+    let (root, into) = (project.root.to_string_lossy().into_owned(), collection.to_string());
     let host = Cli { project, collection, dry_run: a.dry_run, json: g.json, net: Net::from_env(), remember: Mutex::default() };
     let running = lanti_connector::serve(a.port, Arc::new(host)).map_err(|e| {
         if e.kind() == std::io::ErrorKind::AddrInUse {

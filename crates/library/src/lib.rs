@@ -4,8 +4,7 @@
 //! are the truth; this crate reads them, checks them and changes them atomically, keeping what
 //! it doesn't understand.
 //!
-//! The product's name never appears here: the caller passes the marker file's name
-//! (`brand::PROJECT_FILE`) and the registry's path.
+//! The caller passes the marker file's name (`brand::PROJECT_FILE`) and the registry's path.
 //!
 //! What the app needs next is public: [`Item::load`] reloads one item when its files change,
 //! [`item::write_bib`] and its siblings write one item's files, [`edit`] makes the details
@@ -27,21 +26,27 @@ pub mod delete;
 pub mod dirs;
 pub mod edit;
 mod error;
+pub mod foreign;
 pub mod fsio;
 pub mod guard;
+pub mod hidden;
 pub mod ids;
 pub mod index;
 pub mod ingest;
 pub mod item;
+pub mod kept;
 pub mod key;
 pub mod kind;
 pub mod link;
 pub mod listing;
 pub mod lock;
 pub mod look;
+pub mod merge;
 pub mod metadata;
+mod moving;
 pub mod net;
-mod pattern;
+pub mod parallel;
+pub mod private_dir;
 pub mod project;
 pub mod reading;
 pub mod reffile;
@@ -51,9 +56,11 @@ pub mod scan;
 pub mod search;
 pub mod shelf;
 pub mod skill;
+pub mod takeout;
 pub mod time;
 mod toml_list;
 pub mod transfer;
+pub mod tree;
 pub mod whereabouts;
 pub mod xfdf;
 
@@ -63,8 +70,10 @@ pub use lanti_ref_formats::{bibtex, bibtex_item, export, latex, names};
 
 pub use annotation::{Annotation, AnnotationFile, Json};
 pub use bibtex::Entry;
+pub use collection::Collection;
 pub use error::{Error, Result};
 pub use item::Item;
+pub use kept::Kept;
 pub use link::Link;
 pub use lock::{Lock, LockEntry};
 pub use metadata::Metadata;

@@ -2,6 +2,7 @@
 
 use crate::names::{self, Taken};
 use crate::source::{Data, Library};
+use lanti_library::Collection;
 use lanti_library::item::BIB_FILE;
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
@@ -11,8 +12,8 @@ use std::path::{Path, PathBuf};
 pub(super) struct Folders {
     refs: PathBuf,
     /// By library: where its top is.
-    tops: HashMap<i64, Vec<String>>,
-    of: HashMap<i64, Vec<String>>,
+    tops: HashMap<i64, Collection>,
+    of: HashMap<i64, Collection>,
     /// Names in each folder that are given out: collections, items, notes.
     taken: HashMap<PathBuf, Taken>,
     /// What each folder had, listed once: by lower-case name.
@@ -28,12 +29,12 @@ fn listed(dir: &Path) -> HashMap<String, String> {
 
 impl Folders {
     /// The folders of `libraries`' collections, under `base` in the reference directory `refs`.
-    pub(super) fn of(data: &Data, libraries: &[Library], refs: PathBuf, base: &[String]) -> Folders {
+    pub(super) fn of(data: &Data, libraries: &[Library], refs: PathBuf, base: &Collection) -> Folders {
         let mut f = Folders { refs, tops: HashMap::new(), of: HashMap::new(), taken: HashMap::new(), disk: HashMap::new(), made: Vec::new() };
         for l in libraries {
             let top = match &l.group {
                 Some((_, name)) => f.place(l.id, base, name),
-                None => base.to_vec(),
+                None => base.clone(),
             };
             f.tops.insert(l.id, top.clone());
             // The top itself may not be there yet, and items in no collection go straight into it.
@@ -72,7 +73,7 @@ impl Folders {
 
     /// The folder for a collection `name` in `parent`: the one there by that name (case apart)
     /// when it is a collection's and no sister of this one has it, else a new one.
-    fn place(&mut self, library: i64, parent: &[String], name: &str) -> Vec<String> {
+    fn place(&mut self, library: i64, parent: &Collection, name: &str) -> Collection {
         let dir = self.dir(parent);
         let want = names::folder(name);
         let on_disk = self.disk.entry(dir.clone()).or_insert_with(|| listed(&dir));
@@ -91,8 +92,7 @@ impl Folders {
             }
         };
         taken.add(&name);
-        let mut path = parent.to_vec();
-        path.push(name);
+        let path = parent.child(name);
         self.made.push((library, self.dir(&path)));
         path
     }
@@ -113,8 +113,8 @@ impl Folders {
 
     /// The collection an item goes into, and the others, where it gets links: the deepest (it says
     /// the most), the first by name among those; it shows in one above any of them anyway.
-    pub(super) fn choose(&self, within: &[i64], library: i64) -> (Vec<String>, Vec<Vec<String>>) {
-        let mut paths: Vec<&Vec<String>> = within.iter().filter_map(|c| self.of.get(c)).collect();
+    pub(super) fn choose(&self, within: &[i64], library: i64) -> (Collection, Vec<Collection>) {
+        let mut paths: Vec<&Collection> = within.iter().filter_map(|c| self.of.get(c)).collect();
         paths.sort_by_key(|p| (Reverse(p.len()), p.join("/").to_lowercase()));
         paths.dedup();
         let Some((home, others)) = paths.split_first() else { return (self.tops.get(&library).cloned().unwrap_or_default(), Vec::new()) };

@@ -4,6 +4,7 @@ use crate::http::{Body, Head, Reply};
 use crate::session::{Held, lock};
 use lanti_library::ingest::web;
 use lanti_library::lock::HASH_PREFIX;
+use lanti_library::private_dir::PrivateDir;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::fs::File;
@@ -56,60 +57,33 @@ fn rfc2047(s: &str) -> String {
 
 /// What the folders of [`Inbox`] are called.
 const INBOX: &str = "lanti-connector-";
-/// In each: locked while the process that made it lives.
-const ALIVE: &str = "alive";
 
-static TEMP: AtomicU64 = AtomicU64::new(0);
-
-/// A folder of this process in the system's temporary one, that only this user can read: what the
-/// browser sends is whole and looked at before anything is written into a project. A PDF the
-/// project has already waits here for an answer, so one could be left by a process that was killed:
-/// the next that starts takes its folder away.
+/// What the browser sends, in a folder of this process's own: whole and looked at before anything is
+/// written into a project. A PDF the project has already waits here for an answer.
 #[derive(Default)]
-pub(super) struct Inbox(Mutex<Option<(PathBuf, File)>>);
+pub(super) struct Inbox {
+    dir: Mutex<Option<PrivateDir>>,
+    count: AtomicU64,
+}
 
 impl Inbox {
     pub(super) fn new() -> Self {
-        for e in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
-            let left = || File::open(e.path().join(ALIVE)).is_ok_and(|f| f.try_lock().is_ok());
-            if e.file_name().to_string_lossy().starts_with(INBOX) && e.file_type().is_ok_and(|t| t.is_dir()) && left() {
-                // Another start may be at it too; the system clears the folder as well.
-                std::fs::remove_dir_all(e.path()).unwrap_or_default();
-            }
-        }
+        PrivateDir::sweep(INBOX);
         Inbox::default()
     }
 
     /// A new file in it.
     fn file(&self) -> std::io::Result<(File, PathBuf)> {
-        let nth = TEMP.fetch_add(1, Ordering::Relaxed);
-        let mut at = lock(&self.0);
-        if at.as_ref().is_none_or(|(d, _)| !d.is_dir()) {
-            let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
-            let dir = std::env::temp_dir().join(format!("{INBOX}{}-{nanos}", std::process::id()));
-            let mut b = std::fs::DirBuilder::new();
-            b.recursive(false);
-            #[cfg(unix)]
-            std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
-            b.create(&dir)?;
-            let alive = File::create_new(dir.join(ALIVE))?;
-            alive.lock()?;
-            *at = Some((dir, alive));
-        }
-        let path = at.as_ref().map(|(d, _)| d.join(format!("{nth}.pdf"))).ok_or(std::io::ErrorKind::NotFound)?;
+        let nth = self.count.fetch_add(1, Ordering::Relaxed);
+        let mut at = lock(&self.dir);
+        // Made anew when the system has cleared its temporary folder.
+        let dir = match at.take().filter(|d| d.path().is_dir()) {
+            Some(d) => d,
+            None => PrivateDir::new(INBOX)?,
+        };
+        let path = at.insert(dir).path().join(format!("{nth}.pdf"));
         drop(at);
         Ok((File::create_new(&path)?, path))
-    }
-}
-
-impl Drop for Inbox {
-    fn drop(&mut self) {
-        let made = lock(&self.0).take();
-        if let Some((dir, alive)) = made {
-            drop(alive);
-            // Files in it that are still held have nobody left to go to.
-            std::fs::remove_dir_all(dir).unwrap_or_default();
-        }
     }
 }
 

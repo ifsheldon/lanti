@@ -14,7 +14,7 @@ use crate::brand;
 use crate::cmd::library::{ProjectArgs, project};
 use crate::out::{BIN, Fail};
 use lanti_library::item::{self, is_item_file};
-use lanti_library::{Item, Project, scan};
+use lanti_library::{Collection, Item, Project, scan};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
@@ -128,7 +128,7 @@ pub fn item_ref(arg: &str) -> Option<Result<ItemRef, Fail>> {
     // Read where it is: the folder is the item whichever project (if any) it is in, and finding
     // it in a project's listing would read every item folder's name.
     let project = lanti_library::Project::find(&dir, brand::PROJECT_FILE).ok();
-    let item = Item::load(&dir, "", Vec::new());
+    let item = Item::load(&dir, "", Collection::default());
     Some(Ok(ItemRef { project, item, file: name, path }))
 }
 

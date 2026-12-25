@@ -179,8 +179,7 @@ impl super::Downloader for HttpDownloader {
             return Err(too_large());
         }
         let file_name = r.headers().get("content-disposition").and_then(|v| v.to_str().ok()).and_then(super::disposition_file_name);
-        let io = |e: std::io::Error| NetError::new(NetErrorKind::Network, format!("{}: {e}", to.display()));
-        let mut out = std::fs::File::create(to).map_err(io)?;
+        let mut out = std::fs::File::create(to).map_err(NetError::disk)?;
         // One byte past the limit tells "exactly the limit" from "over it".
         let mut reader = r.body_mut().with_config().limit(opts.max_bytes + 1).reader();
         let mut buf = vec![0u8; 1 << 16];
@@ -197,10 +196,10 @@ impl super::Downloader for HttpDownloader {
             if n > opts.max_bytes {
                 return Err(too_large());
             }
-            out.write_all(&buf[..k]).map_err(io)?;
+            out.write_all(&buf[..k]).map_err(NetError::disk)?;
             hash.update(&buf[..k]);
         }
-        crate::fsio::sync_file(&out).map_err(io)?;
+        crate::fsio::sync_file(&out).map_err(NetError::disk)?;
         Ok(Downloaded { bytes: n, hash: format!("{}{}", crate::lock::HASH_PREFIX, hash.finalize().to_hex()), file_name })
     }
 }

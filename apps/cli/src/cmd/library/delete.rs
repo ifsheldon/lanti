@@ -7,8 +7,8 @@ use crate::Global;
 use crate::out::{Fail, line, print_json};
 use clap::Args;
 use lanti_library::delete::{self, Deleted};
-use lanti_library::transfer::{self, What};
-use lanti_library::{Error, Project};
+use lanti_library::transfer::What;
+use lanti_library::{Collection, Error, Project};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -64,7 +64,7 @@ pub fn run(a: &DeleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     for w in &a.what {
         let found = What::named(&lib, w).and_then(|n| match n {
             What::Item(k) => {
-                let item = transfer::find_item(&lib, &k)?;
+                let item = lib.find(&k)?;
                 delete::check_own(item)?;
                 dirs.push(item.dir.clone());
                 Ok(())
@@ -82,12 +82,7 @@ pub fn run(a: &DeleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     }
     let plan = delete::plan(&lib, &dirs, &out.collections).map_err(fail)?;
     let did = if a.dry_run { plan.done() } else { plan.apply(&lanti_trash::Trash).map_err(fail)? };
-    if !a.dry_run {
-        let remember = super::store::Remember::default();
-        for (_, key, _) in did.items.iter().filter(|(_, _, went)| went.is_ok()) {
-            remember.forget(&p.root, key);
-        }
-    }
+    super::store::Remember::default().keep(&did.kept);
     let bad = bad_links(&p.root, &did.unlinked);
     out.take(did);
     let doc = LibDeleteDoc { schema: schema("lib-delete"), project: project_doc(&p), dry_run: a.dry_run, results: out.results, bad_links: bad };
@@ -103,7 +98,7 @@ pub fn run(a: &DeleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
 struct Report<'a> {
     p: &'a Project,
     /// Those named.
-    collections: Vec<Vec<String>>,
+    collections: Vec<Collection>,
     results: Vec<DeleteResultDoc>,
     first_exit: Option<u8>,
 }
@@ -113,7 +108,7 @@ impl Report<'_> {
         let root = &self.p.root;
         let refs = self.p.refs_dirs();
         // The outermost, whose folder takes the others along.
-        let collection = self.collections.iter().filter(|c| refs.iter().any(|(_, r)| dir.starts_with(r.join(c.join("/"))))).min_by_key(|c| c.len()).map(|c| c.join("/"));
+        let collection = self.collections.iter().filter(|c| refs.iter().any(|(_, r)| dir.starts_with(r.join(c.join("/"))))).min_by_key(|c| c.len()).map(Collection::to_string);
         self.results.push(DeleteResultDoc { key, path: Some(rel(root, dir)), collection, status: status.into(), to: to.map(|t| rel(root, t)), error });
     }
 

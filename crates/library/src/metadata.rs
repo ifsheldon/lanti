@@ -29,9 +29,15 @@
 //! Edits go through `toml_edit`: comments, order and keys this version doesn't know stay.
 
 use crate::toml_list;
-use regex::Regex;
+use regex::{Regex, RegexBuilder};
 use std::collections::BTreeMap;
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Value};
+
+/// The file may be someone else's, and is read for every list: `\w{60}`, a hundred and fifty times
+/// over, took it 22 s. A real expression stays below this (`\w+_\w+_\w+\.png` needs most of it)
+/// and compiles in under a millisecond.
+const MOST_COMPILED: usize = 256 << 10;
+const MOST_TRACKED: usize = 1_000;
 
 #[derive(Clone, Debug)]
 pub struct Metadata {
@@ -73,9 +79,12 @@ impl Metadata {
         let doc: DocumentMut = src.parse().map_err(|e: toml_edit::TomlError| e.message().to_string())?;
         strings(&doc, "tags")?;
         let track = strings(&doc, "track")?;
+        if track.len() > MOST_TRACKED {
+            return Err(format!("track lists more than {MOST_TRACKED} files: name them by a regular expression"));
+        }
         for t in &track {
-            if !crate::fsio::is_safe_relative(t) && Regex::new(t).is_err() {
-                return Err(format!("track: {t:?} is neither a path inside assets/ nor a regular expression"));
+            if !crate::fsio::is_safe_relative(t) && expression(t).is_none() {
+                return Err(format!("track: {t:?} is neither a path inside assets/ nor a regular expression, or it is too large a one"));
             }
         }
         match doc.get("added") {
@@ -212,16 +221,10 @@ impl Metadata {
         let table: InlineTable = left.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
         self.doc.insert("zotero-left", toml_edit::value(table));
     }
+}
 
-    /// Whether `path` (inside `assets/`, `/`-separated) is tracked.
-    pub fn tracks(&self, path: &str) -> bool {
-        (self.tracker())(path)
-    }
-
-    /// Compiled once for many paths: see [`Metadata::tracks`].
-    pub fn tracker(&self) -> impl Fn(&str) -> bool + use<> {
-        tracker(&self.track())
-    }
+fn expression(p: &str) -> Option<Regex> {
+    RegexBuilder::new(p).size_limit(MOST_COMPILED).build().ok()
 }
 
 /// Whether a path inside `assets/` is tracked by these `track` patterns, compiled once.
@@ -229,7 +232,7 @@ pub fn tracker(track: &[String]) -> impl Fn(&str) -> bool + use<> {
     // Wrapped to match the whole path only when the entry is an expression by itself: `x)|(.*`
     // isn't, yet wrapped it becomes `^(?:x)|(.*)$`, which matches everything. Such an entry
     // is a path, matched as written.
-    let pats: Vec<(String, Option<Regex>)> = track.iter().map(|p| (p.clone(), Regex::new(p).ok().and_then(|_| Regex::new(&format!("^(?:{p})$")).ok()))).collect();
+    let pats: Vec<(String, Option<Regex>)> = track.iter().map(|p| (p.clone(), expression(p).and_then(|_| expression(&format!("^(?:{p})$"))))).collect();
     move |path: &str| pats.iter().any(|(p, r)| p == path || r.as_ref().is_some_and(|r| r.is_match(path)))
 }
 

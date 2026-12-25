@@ -10,39 +10,38 @@ use lanti_library::item::OCR_SUFFIX;
 use lanti_library::{Error, Result, fsio, guard};
 use reader_core::{Document, OcrLine, OcrPage, OcrRegion, OcrWord, Point, Quad, Rect};
 use schemars::JsonSchema;
-use serde::Serialize;
-use serde_json::Value;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize, Deserialize, JsonSchema)]
 struct Word {
     text: String,
     quad: [[f32; 2]; 4],
     confidence: f32,
 }
 
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize, Deserialize, JsonSchema)]
 struct Line {
     text: String,
     bbox: [f32; 4],
     block: u32,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     rtl: bool,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     hyphenated: bool,
     words: Vec<Word>,
 }
 
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize, Deserialize, JsonSchema)]
 struct Region {
     rect: [f32; 4],
     whole_page: bool,
 }
 
 /// What was recognised on one page (`reader.ocr/1`).
-#[derive(Serialize, JsonSchema)]
+#[derive(Serialize, Deserialize, JsonSchema)]
 pub struct PageOcr {
     schema: String,
     file: String,
@@ -87,6 +86,18 @@ impl PageOcr {
     }
 }
 
+impl From<PageOcr> for OcrPage {
+    fn from(r: PageOcr) -> OcrPage {
+        let word = |w: Word| OcrWord { text: w.text, quad: Quad { points: w.quad.map(|[x, y]| Point::new(x, y)) }, confidence: w.confidence };
+        OcrPage {
+            lines: r.lines.into_iter().map(|l| OcrLine { words: l.words.into_iter().map(word).collect(), rtl: l.rtl, hyphenated: l.hyphenated, block: l.block }).collect(),
+            engine: r.engine,
+            regions: r.regions.into_iter().map(|g| OcrRegion { rect: Rect { x0: g.rect[0], y0: g.rect[1], x1: g.rect[2], y1: g.rect[3] }, whole_page: g.whole_page }).collect(),
+            ms: r.ms,
+        }
+    }
+}
+
 /// A page's recognised text, a line each, a word broken at a line's end joined.
 pub fn plain(o: &OcrPage) -> String {
     let mut s = String::new();
@@ -108,10 +119,13 @@ pub fn beside(dir: &Path, name: &str) -> PathBuf {
     dir.join(format!("{name}{OCR_SUFFIX}"))
 }
 
-/// The page a line of an OCR file is of (from 1), and its record.
-fn record(line: &str) -> Option<(u64, Value)> {
-    let v: Value = serde_json::from_str(line).ok()?;
-    Some((v["page"].as_u64()?, v))
+/// The page a line of an OCR file is of (from 1), whether or not the rest of it reads.
+fn page_of(line: &str) -> Option<usize> {
+    #[derive(Deserialize)]
+    struct Of {
+        page: usize,
+    }
+    serde_json::from_str(line).ok().map(|r: Of| r.page)
 }
 
 /// Keep `records` in the OCR file of the attachment `name` of the item in `dir`, replacing what it
@@ -124,15 +138,14 @@ pub fn save(dir: &Path, name: &str, records: Vec<PageOcr>) -> Result<()> {
     // The lines that aren't a record (cut short, a merge's marks) stay, for whoever can put them right.
     let (mut pages, mut unread) = (BTreeMap::new(), Vec::new());
     for l in old.lines().filter(|l| !l.trim().is_empty()) {
-        match record(l) {
-            Some((page, _)) => drop(pages.insert(page, l.to_string())),
+        match page_of(l) {
+            Some(page) => drop(pages.insert(page, l.to_string())),
             None => unread.push(l.to_string()),
         }
     }
     for r in records.into_iter().filter(|r| !r.regions.is_empty()) {
-        let page = r.page as u64;
         // As text at once: by way of a `Value`, 72.1 becomes 72.0999984741211.
-        pages.insert(page, serde_json::to_string(&PageOcr { file: name.to_string(), ..r }).map_err(|e| Error::new("io", e.to_string()).at(&path))?);
+        pages.insert(r.page, serde_json::to_string(&PageOcr { file: name.to_string(), ..r }).map_err(|e| Error::new("io", e.to_string()).at(&path))?);
     }
     if pages.is_empty() {
         return Ok(());
@@ -202,34 +215,17 @@ pub fn apply(doc: &Document, dir: &Path, name: &str) -> Result<Applied> {
     let text = fsio::read_opt(&beside(dir, name))?.unwrap_or_default();
     let (mut pages, mut done) = (BTreeMap::new(), Applied::default());
     for l in text.lines().filter(|l| !l.trim().is_empty()) {
-        match record(l).and_then(|(page, v)| Some((page, page_of(&v)?))) {
-            Some((page, o)) => drop(pages.insert(page, o)),
-            None => done.unread += 1,
+        match serde_json::from_str::<PageOcr>(l) {
+            Ok(r) => drop(pages.insert(r.page, OcrPage::from(r))),
+            Err(_) => done.unread += 1,
         }
     }
     for (page, o) in pages {
-        let Some(p) = usize::try_from(page).ok().and_then(|p| p.checked_sub(1)).filter(|p| *p < doc.page_count()) else { continue };
+        let Some(p) = page.checked_sub(1).filter(|p| *p < doc.page_count()) else { continue };
         let words = o.word_count();
         if doc.set_ocr(p, o).is_ok() {
             done.pages.push((p, words));
         }
     }
     Ok(done)
-}
-
-#[expect(clippy::cast_possible_truncation, reason = "the OCR layer keeps f32 coordinates: the nearest one is what's wanted")]
-fn f(v: &Value) -> f32 {
-    v.as_f64().unwrap_or(0.0) as f32
-}
-
-fn page_of(v: &Value) -> Option<OcrPage> {
-    let word = |w: &Value| -> Option<OcrWord> {
-        let q = w["quad"].as_array()?;
-        let pts: Vec<Point> = q.iter().map(|p| Point::new(f(&p[0]), f(&p[1]))).collect();
-        let points: [Point; 4] = pts.try_into().ok()?;
-        Some(OcrWord { text: w["text"].as_str()?.to_string(), quad: Quad { points }, confidence: f(&w["confidence"]) })
-    };
-    let lines = v["lines"].as_array()?.iter().map(|l| OcrLine { words: l["words"].as_array().map_or_default(|ws| ws.iter().filter_map(word).collect()), rtl: l["rtl"].as_bool().unwrap_or(false), hyphenated: l["hyphenated"].as_bool().unwrap_or(false), block: l["block"].as_u64().and_then(|b| u32::try_from(b).ok()).unwrap_or(0) }).collect();
-    let regions = v["regions"].as_array().map_or_default(|rs| rs.iter().map(|r| OcrRegion { rect: Rect { x0: f(&r["rect"][0]), y0: f(&r["rect"][1]), x1: f(&r["rect"][2]), y1: f(&r["rect"][3]) }, whole_page: r["whole_page"].as_bool().unwrap_or(false) }).collect());
-    Some(OcrPage { lines, engine: v["engine"].as_str().unwrap_or("").to_string(), regions, ms: 0.0 })
 }

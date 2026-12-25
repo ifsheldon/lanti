@@ -5,7 +5,7 @@ use crate::Place;
 use crate::http::Reply;
 use crate::service::{Answered, Service};
 use crate::session::lock;
-use lanti_library::{Error, Project, scan};
+use lanti_library::{Collection, Error, Project, scan};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -20,7 +20,7 @@ impl Service {
     fn number(&self, p: &Place) -> u64 {
         let mut h = blake3::Hasher::new();
         h.update(p.root.as_os_str().as_encoded_bytes());
-        for c in &p.collection {
+        for c in p.collection.iter() {
             h.update(b"\0").update(c.as_bytes());
         }
         let n = h.finalize().as_bytes().iter().take(6).fold(0, |n, b| n << 8 | u64::from(*b));
@@ -41,7 +41,7 @@ impl Service {
             // Named by the one that ran before this.
             for root in self.host.projects() {
                 let Ok(p) = Project::open(&root, self.host.marker()) else { continue };
-                for collection in std::iter::once(Vec::new()).chain(scan::scan(&p).collections) {
+                for collection in std::iter::once(Collection::default()).chain(scan::scan(&p).collections) {
                     self.number(&Place { root: root.clone(), collection });
                 }
             }
@@ -89,7 +89,7 @@ impl Service {
         let of_session = v.get("sessionID").and_then(Value::as_str).and_then(|id| self.sessions.get(id)).and_then(|s| lock(&s).place.clone());
         let at = of_session.map_or_else(|| self.target(), Ok)?;
         let here = self.open(&at.root)?;
-        let top = Place { root: at.root.clone(), collection: Vec::new() };
+        let top = Place { root: at.root.clone(), collection: Collection::default() };
         let recent = lock(&self.recent).clone();
         let mut roots = self.host.projects();
         // The one saved to first, the rest as the host orders them.
@@ -100,7 +100,7 @@ impl Service {
             // A project that can't be read now (a disk not mounted) can't be saved to.
             let Ok(p) = Project::open(&root, self.host.marker()) else { continue };
             let lib = scan::scan(&p);
-            let mut row = |collection: Vec<String>, name: String| {
+            let mut row = |collection: Collection, name: String| {
                 let (level, place) = (collection.len(), Place { root: root.clone(), collection });
                 let mut t = json!({ "id": self.id(&place), "name": name, "level": level, "filesEditable": true });
                 if recent.contains(&place) {
@@ -109,7 +109,7 @@ impl Service {
                 targets.push(t);
                 self.id(&place)
             };
-            let id = row(Vec::new(), p.display_name());
+            let id = row(Collection::default(), p.display_name());
             for c in lib.collections.iter().filter(|c| !self.host.deleted(&Place { root: root.clone(), collection: (*c).clone() })) {
                 row(c.clone(), c.last().cloned().unwrap_or_default());
             }

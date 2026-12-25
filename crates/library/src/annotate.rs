@@ -9,6 +9,7 @@
 
 use crate::annotation::{Annotation, AnnotationFile, Json};
 use crate::item::ANNOTATION_FILE;
+use crate::look::Passage;
 use crate::{Error, Result, color, look};
 use std::path::Path;
 
@@ -34,9 +35,7 @@ pub struct TextAnnotation {
     /// `#rrggbb` or a name (`color::parse`); written as the first.
     pub color: String,
     pub quads: Vec<[f64; 8]>,
-    pub quote: String,
-    pub before: String,
-    pub after: String,
+    pub passage: Passage,
     pub comment: Option<String>,
     /// Who made it; `None` leaves the field out (spec 5.1: never filled in for the caller).
     pub by: Option<String>,
@@ -104,7 +103,7 @@ impl TextAnnotation {
         a.set("kind", Json::Str(self.kind.clone()));
         a.set("color", Json::Str(color_of(&self.color, &self.kind).unwrap_or_else(|_| self.color.clone())));
         set_place(&mut a, &self.quads);
-        look::set_quote(&mut a, (self.quote.clone(), self.before.clone(), self.after.clone()));
+        look::set_quote(&mut a, self.passage.clone());
         if let Some(c) = &self.comment {
             a.set("comment", Json::Str(c.clone()));
         }

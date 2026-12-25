@@ -186,7 +186,7 @@ pub fn file_name(url: &str) -> String {
 
 impl Received {
     fn file(&self, ing: &Ingest<'_>) -> Result<PdfFile> {
-        if !looks_like_pdf(&self.path) {
+        if !looks_like_pdf(&self.path)? {
             return Err(Error::new("not_a_pdf", format!("{} isn't a PDF: the site answered with something else (a page to sign in?)", self.file_name)));
         }
         let url = self.url.clone().map(|u| pinned(ing.services.pdf, u, &self.path, None));
@@ -227,8 +227,7 @@ impl Ingest<'_> {
     pub fn give(&mut self, key: &str, r: &Received, slot: Slot, opts: &AddOptions) -> std::result::Result<Added, AddError> {
         let pos = self.position(key)?;
         let from = Source::File(r.file(self)?);
-        let done = self.place(pos, slot, from, opts).map(Ready::Done);
-        self.land_one(done, opts)
+        self.place(pos, slot, from, opts)
     }
 }
 

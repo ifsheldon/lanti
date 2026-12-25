@@ -3,10 +3,10 @@
 
 use crate::library::jobs::{self, guarded};
 use crate::library::went::Went;
-use crate::library::{collections, name_of, network, platform, trash, wake, why};
+use crate::library::{name_of, network, platform, trash, wake, why};
 use crate::windows::Id;
 use reader_i18n::t;
-use lanti_library::{Project, scan};
+use lanti_library::{Collection, Project, scan};
 use lanti_library::transfer::What;
 use lanti_library::ingest::{self, AddError, AddOptions, Added, Ingest, Input, Request};
 use std::collections::{BTreeMap, VecDeque};
@@ -52,7 +52,7 @@ struct Sorting {
     rows: Vec<u64>,
     files: Vec<PathBuf>,
     root: PathBuf,
-    collection: String,
+    collection: Collection,
     window: Id,
 }
 
@@ -69,7 +69,7 @@ struct Sorted {
 /// What of a window's dropped files isn't being added: it says so, or asks.
 pub struct Left {
     pub(super) root: PathBuf,
-    pub(super) collection: String,
+    pub(super) collection: Collection,
     pub(super) unsure: Vec<PathBuf>,
     pub(super) unread: Vec<(PathBuf, String)>,
 }
@@ -114,9 +114,9 @@ impl Job {
 }
 
 /// The collection of the project at `root` that something goes into, elsewhere now perhaps.
-pub(in crate::library) fn into(w: &Went, root: &mut PathBuf, collection: &mut String) -> bool {
-    let Some((there, What::Collection(now))) = w.what(root, &What::Collection(collections::parts(collection))) else { return false };
-    (*root, *collection) = (there.to_path_buf(), now.join("/"));
+pub(in crate::library) fn into(w: &Went, root: &mut PathBuf, collection: &mut Collection) -> bool {
+    let Some((there, What::Collection(now))) = w.what(root, &What::Collection(collection.clone())) else { return false };
+    (*root, *collection) = (there.to_path_buf(), now);
     true
 }
 
@@ -180,7 +180,7 @@ impl Queue {
     pub(super) fn add_whole(&mut self, me: Id, project: &Path, reqs: Vec<(Request, AddOptions)>, under: usize) {
         let mut jobs = self.jobs(self.rows.len(), me, project, reqs);
         for j in &mut jobs {
-            (j.whole, j.unmade) = (true, collections::parts(&j.opts.collection).len() - under);
+            (j.whole, j.unmade) = (true, j.opts.collection.len() - under);
         }
         self.push(jobs);
     }
@@ -203,7 +203,7 @@ impl Queue {
     }
 
     /// Queue what `files` turn out to be ([`Queue::take_sorted`]) for `project`, in `collection`.
-    pub(super) fn sort(&mut self, me: Id, project: &Path, files: Vec<PathBuf>, collection: String) {
+    pub(super) fn sort(&mut self, me: Id, project: &Path, files: Vec<PathBuf>, collection: Collection) {
         let first = self.row(self.rows.len(), me, project, files.iter().map(|f| name_of(f)).collect());
         let todo = files.clone();
         let job = jobs::Job::spawn("library-sort", move || sort(todo));
@@ -453,16 +453,15 @@ fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<
 /// Why `job` can't go into its collection any more: it was there when it was asked for, and what is
 /// deleted isn't made again by a paper that comes late.
 fn gone(project: &Project, job: &Job) -> Option<lanti_library::Error> {
-    let collection = job.opts.collection.as_str();
-    let parts = collections::parts(collection);
-    let was = parts[..parts.len().saturating_sub(job.unmade)].join("/");
+    let collection = &job.opts.collection;
+    let was = collection[..collection.len().saturating_sub(job.unmade)].join("/");
     let on_disk = || project.refs_dirs().iter().any(|(_, refs)| refs.join(&was).is_dir());
-    let there = collection.is_empty() || (!trash::deleted(&project.root, collection) && on_disk());
+    let there = collection.is_empty() || (!trash::deleted(&project.root, &collection.to_string()) && on_disk());
     (!there).then(|| no_collection(&project.root, collection))
 }
 
-pub(super) fn no_collection(root: &Path, collection: &str) -> lanti_library::Error {
-    lanti_library::Error::new("no_such_collection", format!("no collection {collection} in the project")).at(root.join(collection))
+pub(super) fn no_collection(root: &Path, collection: &Collection) -> lanti_library::Error {
+    lanti_library::Error::new("no_such_collection", format!("no collection {collection} in the project")).at(root.join(collection.to_string()))
 }
 
 /// The worker has something for the windows: they are woken for the first of what waits, and take
@@ -476,11 +475,11 @@ fn finish(shared: &Mutex<Shared>, job: &Job, result: Result<Added, AddError>) {
     let d = Done { job, result, moved };
     // Its collection is there now, and so are those it is in.
     if d.job.unmade > 0 && d.result.is_ok() {
-        let made = collections::parts(&d.job.opts.collection);
+        let made = &d.job.opts.collection;
         for j in sh.jobs.iter_mut().filter(|j| j.unmade > 0 && j.root == d.job.root) {
-            let parts = collections::parts(&j.opts.collection);
-            let same = parts.iter().zip(&made).take_while(|(a, b)| a == b).count();
-            j.unmade = j.unmade.min(parts.len() - same);
+            let into = &j.opts.collection;
+            let same = into.iter().zip(made.iter()).take_while(|(a, b)| a == b).count();
+            j.unmade = j.unmade.min(into.len() - same);
         }
     }
     let first = sh.results.is_empty();

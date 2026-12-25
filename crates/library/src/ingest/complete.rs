@@ -4,10 +4,11 @@
 //! is cleared. The citation key never changes here (spec 4.1: it may be cited already): the key
 //! the new data would give is reported, for the caller to offer as a rename.
 
-use super::{AddError, FirstLook, Ingest, dup, add_id_fields, fill_from_recognized, ids_of, merge_ids, net_failed};
+use super::{AddError, FirstLook, Ingest, dup, fill_from_recognized};
 use crate::bibtex::Entry;
-use crate::ids::{self, Identifier};
+use crate::ids::{self, EntryIds, Identifier};
 use crate::item;
+use crate::kept::{Kept, Of};
 use crate::net::{NetError, NetErrorKind, Recognized};
 use crate::{Error, key};
 use std::path::PathBuf;
@@ -19,28 +20,14 @@ pub struct Completed {
     pub dir: PathBuf,
     /// The entry as `ref.bib` has it now.
     pub entry: Entry,
-    /// The resolver's BibTeX as it came, for the app's state (as `Added::fetched`).
-    pub fetched: Option<String>,
+    /// The resolver's BibTeX as it came, as `Added::kept` has it.
+    pub kept: Vec<Kept>,
     pub resolved: Option<Identifier>,
     pub recognized: Option<Recognized>,
     /// The key the new data would give, when it isn't the item's: offered, never applied.
     pub suggested_key: Option<String>,
     /// Items that may be the same paper (title, first author, year).
     pub possible_duplicates: Vec<String>,
-}
-
-/// The identifiers an entry names, in the order ingest tries them (spec 7.1: arXiv, DOI, ISBN).
-fn identifiers_of(e: &Entry) -> Vec<Identifier> {
-    let ids = ids::of_entry(e);
-    let mut out = Vec::new();
-    if let Some((a, v)) = ids.arxiv {
-        out.push(Identifier::Arxiv(v.map_or_else(|| a.clone(), |v| format!("{a}v{v}"))));
-    }
-    if let Some(d) = ids.doi {
-        out.push(Identifier::Doi(d));
-    }
-    out.extend(ids.isbns.into_iter().map(Identifier::Isbn));
-    out
 }
 
 impl Ingest<'_> {
@@ -61,7 +48,7 @@ impl Ingest<'_> {
             None if dir.join(item::BIB_FILE).exists() => item::read_bib(&dir)?.1,
             None => Entry::new("misc", &key),
         };
-        let mut list = identifiers_of(&old);
+        let mut list = ids::of_entry(&old).identifiers();
         let mut recognized = None;
         if list.is_empty() {
             // Nothing kept to look up: the main attachment goes to the recogniser again, as when
@@ -76,7 +63,7 @@ impl Ingest<'_> {
             match self.look(&dir.join(&name), &name).map_err(|why| Error::new(why.reason, why.message).at(dir.join(&name)))? {
                 FirstLook::Stamp(stamp) => list = vec![Identifier::Arxiv(stamp.versioned())],
                 FirstLook::Input(input) => {
-                    let r = self.services.recognizer.recognize(&input).map_err(net_failed)?.ok_or_else(|| Error::new("unrecognized", "the recogniser didn't recognise it"))?;
+                    let r = self.services.recognizer.recognize(&input)?.ok_or_else(|| Error::new("unrecognized", "the recogniser didn't recognise it"))?;
                     list = r.identifiers();
                     recognized = Some(r);
                 }
@@ -95,14 +82,14 @@ impl Ingest<'_> {
                 Some(r) => (r.to_entry(), None, None),
                 None => return Err(Error::new("unrecognized", "nothing to look up").into()),
             },
-            Err(last) => return Err(net_failed(last.unwrap_or_else(|| NetError::new(NetErrorKind::NotFound, "no source knows it")))),
+            Err(last) => return Err(last.unwrap_or_else(|| NetError::new(NetErrorKind::NotFound, "no source knows it")).into()),
         };
         if let Some(r) = &recognized
             && resolved.is_none()
         {
-            add_id_fields(&mut entry, &r.identifiers());
+            ids::write_missing(&mut entry, &r.identifiers());
         }
-        let ids = merge_ids(dup::entry_ids(&entry), &ids_of(&list));
+        let ids = dup::entry_ids(&entry).or(EntryIds::of(&list));
         entry.key.clone_from(&key);
         // Looking it up took its time: from here on the project and the item are held, and are
         // what they are now.
@@ -142,6 +129,7 @@ impl Ingest<'_> {
             self.read_again(pos);
         }
         drop(held);
-        Ok(Completed { suggested_key: (!key::same(&suggested, &key)).then_some(suggested), key, dir, entry, fetched, resolved, recognized, possible_duplicates: possible })
+        let kept = fetched.filter(|_| !dry_run).map(|bib| Kept::Fetched(Of::new(&self.lib.project.root, &key), bib)).into_iter().collect();
+        Ok(Completed { suggested_key: (!key::same(&suggested, &key)).then_some(suggested), key, dir, entry, kept, resolved, recognized, possible_duplicates: possible })
     }
 }

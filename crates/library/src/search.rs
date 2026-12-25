@@ -20,6 +20,7 @@
 //! `z`, not `zh`), and a word does not run from Chinese into the Latin beside it (`jiyubert`
 //! for 基于BERT).
 
+use crate::Collection;
 use crate::columns::{Column, DateRange};
 use crate::item::Item;
 use crate::key::{fold_search, push_han_readings, surname_syllables};
@@ -29,7 +30,7 @@ use crate::names::{Person, is_han};
 #[derive(Clone, Debug, Default)]
 pub struct Filter {
     /// A collection and everything under it: `a/b` matches `a/b` and `a/b/c`, not `a/bc`.
-    pub collection: Option<String>,
+    pub collection: Option<Collection>,
     /// Each of these tags, exactly.
     pub tags: Vec<String>,
     /// Part of an author's or editor's name, without case or diacritics.
@@ -43,15 +44,8 @@ impl Filter {
     /// `last_read`: when the item's paper was last opened (Unix seconds), asked for only by a
     /// range over it.
     pub fn matches(&self, item: &Item, last_read: impl Fn(&Item) -> Option<i64>) -> bool {
-        if let Some(c) = &self.collection {
-            // Each part wanted is the item's, or one of its links', at that depth.
-            let holds = |have: &[String]| {
-                let mut have = have.iter();
-                c.split('/').filter(|p| !p.is_empty()).all(|want| have.next().is_some_and(|h| h == want))
-            };
-            if !item.collections().any(holds) {
-                return false;
-            }
+        if self.collection.as_ref().is_some_and(|c| item.place_in(c).is_none()) {
+            return false;
         }
         if !self.tags.iter().all(|t| item.tags.contains(t)) {
             return false;

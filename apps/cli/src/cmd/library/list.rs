@@ -89,7 +89,7 @@ pub(super) fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
     if let Some(parts) = collection.as_ref().filter(|c| !c.is_empty() && !lib.collections.contains(c)) {
         return Err(fail(lanti_library::collection::missing(&p, parts)));
     }
-    let filter = Filter { collection: collection.map(|c| c.join("/")), tags: a.tags.clone(), author: a.author.clone(), dates };
+    let filter = Filter { collection, tags: a.tags.clone(), author: a.author.clone(), dates };
     // The reading status, when the app's state store is there: wanted by --unread, else only
     // reported (without it the items list all the same).
     let statuses = match super::store::Statuses::read(&[&p.root]) {

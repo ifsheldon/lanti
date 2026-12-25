@@ -72,9 +72,19 @@ pub fn around(points: impl IntoIterator<Item = [f64; 2]>) -> Option<[f64; 4]> {
     (b[0] <= b[2]).then_some(b)
 }
 
+/// A stretch of a page's text, as an annotation on it records it (spec 5.1).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Passage {
+    pub quote: String,
+    /// Up to [`annotate::CONTEXT_CHARS`](crate::annotate::CONTEXT_CHARS) characters of the page's
+    /// text before and after it.
+    pub before: String,
+    pub after: String,
+}
+
 /// Give a mark the text under it and that around it.
-pub fn set_quote(a: &mut Annotation, (quote, before, after): (String, String, String)) {
-    a.set("quote", Json::Str(quote));
-    a.set("before", Json::Str(before));
-    a.set("after", Json::Str(after));
+pub fn set_quote(a: &mut Annotation, p: Passage) {
+    a.set("quote", Json::Str(p.quote));
+    a.set("before", Json::Str(p.before));
+    a.set("after", Json::Str(p.after));
 }

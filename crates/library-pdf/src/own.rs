@@ -1,23 +1,16 @@
 //! A PDF's own annotations (another program's, or the ones Lanti drew in a copy it exported) as
-//! records of the annotation file (spec 5.2): exported as XFDF, or brought into an item, whose
-//! page then no longer shows them itself ([`hide_op`]).
+//! records of the annotation file (spec 5.2), and those of them taken off the page because the
+//! annotation file has them now ([`hide_op`]).
 
-use crate::markup::{self, record, space_of, text_at};
-use crate::quote::PageSpace;
-use lanti_library::xfdf::{self, Index, Style, close, iso_date, join_reply};
-use lanti_library::{Annotation, AnnotationFile, Json, annotate, look};
+use crate::markup::{self, record};
+use crate::space::PageSpace;
+use lanti_library::foreign::{self, Style, iso_date, join_reply};
+use lanti_library::{Annotation, Json, look};
 use reader_core::Document;
 use reader_ops::edit::annots::{self, Markup, Shape};
-use reader_ops::edit::attachments::{AttachmentSpec, add_attachment, remove_attachment};
 use reader_ops::edit::{EditDoc, Op, StandardFont};
-use reader_ops::inspect::Inspector;
 use reader_ops::pdf::{Dict, Obj, Ref};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::path::Path;
-use std::sync::Arc;
-
-/// The name an exported PDF's XFDF is attached under, what it is known by again.
-pub const EMBEDDED: &str = "annotations.xfdf";
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// One of the page's annotations.
 #[derive(Debug)]
@@ -72,7 +65,7 @@ pub fn read(doc: &EditDoc, hidden: &[&str]) -> Own {
     let mut out = Own::default();
     let mut keys = Keys(HashSet::new());
     for page in 0..doc.pages().len() {
-        let (Ok(list), Some(space)) = (annots::list(doc, page), space_of(doc, page)) else { continue };
+        let (Ok(list), Some(space)) = (annots::list(doc, page), PageSpace::edited(doc, page)) else { continue };
         // Where each annotation of this page went, for the replies to it: `None`, left out.
         let mut placed: HashMap<Ref, Option<usize>> = HashMap::new();
         let mut replies: Vec<(Ref, Dict, Ref)> = Vec::new();
@@ -95,7 +88,7 @@ pub fn read(doc: &EditDoc, hidden: &[&str]) -> Own {
             let known = hidden.contains(&key.as_str());
             if known || number(doc, &a, b"F").is_some_and(|f| f.rem_euclid(4.0) >= 2.0) {
                 if !known {
-                    *out.skipped.entry(xfdf::UNSEEN.into()).or_default() += 1;
+                    *out.skipped.entry(foreign::UNSEEN.into()).or_default() += 1;
                 }
                 placed.insert(x.annot, None);
                 continue;
@@ -126,7 +119,7 @@ pub fn read(doc: &EditDoc, hidden: &[&str]) -> Own {
             }
             if let Some(n) = name {
                 let id = n.trim_prefix(markup::BOX);
-                if xfdf::is_own_id(id) {
+                if foreign::is_own_id(id) {
                     r.set("id", Json::Str(id.to_string()));
                 } else {
                     r.set("name", Json::Str(n));
@@ -246,213 +239,4 @@ pub fn hidden_places(doc: &Document, names: &[&str]) -> HashSet<(usize, usize)> 
 pub fn hide_op(doc: &EditDoc, names: &[&str]) -> Option<Op> {
     let items = hidden_refs(doc, names);
     (!items.is_empty()).then_some(Op::DeleteAnnots { items })
-}
-
-fn index(own: &[Mark]) -> Index {
-    Index::of(own.iter().map(|m| &m.record))
-}
-
-/// The keys of the page's annotations that `marks` are: what to hide once `marks` are in the
-/// annotation file.
-pub fn keys_of(own: &Own, marks: &[Annotation]) -> Vec<String> {
-    let index = index(&own.marks);
-    let them: BTreeSet<usize> = marks.iter().flat_map(|m| index.find(m)).collect();
-    them.into_iter().filter_map(|at| own.marks.get(at)).map(|o| o.key.clone()).collect()
-}
-
-/// Fill in the text under each mark on text that came without it, from the attachment, and drop the
-/// marks on pages it doesn't have: how many.
-pub fn fill_quotes(doc: &Document, marks: &mut Vec<Annotation>) -> usize {
-    let before = marks.len();
-    marks.retain(|a| a.page().is_some_and(|p| p <= doc.page_count() as u64));
-    let mut pages: HashMap<usize, Option<Arc<reader_core::TextPage>>> = HashMap::new();
-    for a in marks.iter_mut().filter(|a| a.get("quote").is_none() && a.get("quads").is_some()) {
-        let Some(page) = a.page().and_then(|p| usize::try_from(p).ok()).and_then(|p| p.checked_sub(1)) else { continue };
-        let Some(tp) = pages.entry(page).or_insert_with(|| doc.text_page(page).ok()) else { continue };
-        if let Some(words) = text_at(tp, &PageSpace::of(doc, page), &look::lists(a, "quads")) {
-            look::set_quote(a, words);
-        }
-    }
-    before - marks.len()
-}
-
-// ---- The XFDF in a PDF ----
-
-/// `xml` as the attachment an exported PDF carries beside the marks drawn on its pages: those are
-/// for people and any program, this has what a page has no place for (the quotes, the ids).
-pub fn attachment(xml: String) -> AttachmentSpec {
-    AttachmentSpec {
-        name: EMBEDDED.to_string(),
-        bytes: Arc::new(xml.into_bytes()),
-        mime: Some("application/vnd.adobe.xfdf".into()),
-        description: Some("The annotations, with the text they mark".into()),
-        relationship: Some("Supplement".into()),
-        page: None,
-        rect: None,
-    }
-}
-
-/// The XFDF an exported PDF carries, if it does.
-pub fn embedded(pdf: &Inspector) -> Option<Result<xfdf::Read, String>> {
-    let at = pdf.attachments().into_iter().find(|a| a.page.is_none() && a.filename == EMBEDDED)?;
-    let bytes = pdf.attachment_bytes(at.index);
-    Some(bytes.map_err(|e| e.message).and_then(|b| xfdf::read_bytes(&b).map_err(|e| e.message)))
-}
-
-/// Where a PDF's marks are taken from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Source {
-    /// The XFDF in it.
-    Embedded,
-    /// What its pages show.
-    Pages,
-}
-
-/// The marks a PDF or an XFDF file brings, and what of it they leave out.
-#[derive(Debug)]
-pub struct Brought {
-    pub marks: Vec<Annotation>,
-    pub source: Source,
-    /// Marks on the pages that the XFDF, taken here, doesn't have: they were the PDF's own before it
-    /// was exported, or were added since. They stay on the pages, so it isn't a difference to ask
-    /// about.
-    pub pages_only: usize,
-    pub skipped: BTreeMap<String, usize>,
-    /// Why the XFDF in it doesn't read, when it doesn't: it is as if there were none.
-    pub unread: Option<String>,
-}
-
-impl From<xfdf::Read> for Brought {
-    fn from(x: xfdf::Read) -> Brought {
-        Brought { marks: x.marks, source: Source::Embedded, pages_only: 0, skipped: x.skipped, unread: None }
-    }
-}
-
-/// It has both an XFDF and marks on its pages, and another program changed or deleted some of the
-/// latter: how many, and it's the person's to say which to take.
-#[derive(Debug)]
-pub struct Differs(pub usize);
-
-/// The marks of the PDF `doc` and `pdf` are: those of the XFDF in it when it has one and the pages show the same, else
-/// the pages', each with what the XFDF knows of the ones that weren't changed. `hidden` are left
-/// out; `from` picks when they differ.
-pub fn bring(doc: &EditDoc, pdf: &Inspector, hidden: &[&str], from: Option<Source>) -> Result<Brought, Differs> {
-    let mut own = read(doc, &[]);
-    let (known, shown): (Vec<Mark>, Vec<Mark>) = own.marks.into_iter().partition(|m| hidden.contains(&m.key.as_str()));
-    own.marks = shown;
-    let mut x = match embedded(pdf) {
-        Some(Ok(x)) => x,
-        Some(Err(why)) => return Ok(Brought { unread: Some(why), ..pages(own, &[]) }),
-        None => return Ok(pages(own, &[])),
-    };
-    let known = index(&known);
-    x.marks.retain(|a| known.find(a).is_empty());
-    // All of it brought in before: what is asked for now is the rest.
-    if x.marks.is_empty() && from.is_none() {
-        return Ok(pages(own, &[]));
-    }
-    let on_pages = index(&own.marks);
-    let mut in_xfdf = HashSet::new();
-    let mut differ = 0;
-    for a in &x.marks {
-        let same = on_pages.find(a);
-        differ += usize::from(!same.iter().filter_map(|at| own.marks.get(*at)).any(|m| looks_same(a, &m.record)));
-        in_xfdf.extend(same);
-    }
-    match from {
-        Some(Source::Pages) => Ok(pages(own, &x.marks)),
-        None if differ > 0 => Err(Differs(differ)),
-        _ => Ok(Brought { pages_only: own.marks.len() - in_xfdf.len(), ..Brought::from(x) }),
-    }
-}
-
-/// What the pages have, each with what `known`, the XFDF, has of it when it wasn't changed.
-fn pages(own: Own, known: &[Annotation]) -> Brought {
-    let index = index(&own.marks);
-    let mut marks: Vec<Annotation> = own.marks.into_iter().map(|m| m.record).collect();
-    let mut taken = HashSet::new();
-    for k in known {
-        for at in index.find(k) {
-            if let Some(m) = marks.get_mut(at).filter(|m| !taken.contains(&at) && looks_same(k, m)) {
-                *m = k.clone();
-                taken.insert(at);
-            }
-        }
-    }
-    Brought { marks, source: Source::Pages, pages_only: 0, skipped: own.skipped, unread: None }
-}
-
-/// Whether a mark drawn from a record still is as the record has it: where it is, its colours and
-/// its words. The rest (a font this computer doesn't have) may be drawn otherwise than recorded
-/// without anyone having changed it.
-fn looks_same(a: &Annotation, b: &Annotation) -> bool {
-    a.kind() == b.kind()
-        && a.page() == b.page()
-        && ["rect", "quads", "ink", "line", "points", "color", "fill", "width", "comment"].iter().all(|k| match (a.get(k), b.get(k)) {
-            (Some(Json::Str(x)), Some(Json::Str(y))) if *k == "comment" => x.trim() == y.trim(),
-            (Some(x), Some(y)) => close(x, y),
-            (None, None) => true,
-            _ => false,
-        })
-}
-
-// ---- Into an item, and out of it ----
-
-/// What bringing marks into an item's annotation file did.
-#[derive(Debug)]
-pub struct Imported {
-    pub merged: xfdf::Merged,
-    /// Marks on pages the attachment doesn't have.
-    pub no_page: usize,
-    /// As in [`Brought`], for who asked to be told.
-    pub pages_only: usize,
-    pub skipped: BTreeMap<String, usize>,
-    pub unread: Option<String>,
-    /// The attachment's own annotations that are no longer shown, being in the file now.
-    pub hidden: usize,
-}
-
-/// Put the marks `b` brings in the annotation file of the item at `item_dir`, on its attachment `file`: `doc` and
-/// `edit`, the attachment as it is on disk, give the text under those that came without it and the
-/// annotations of its own that are among them, which stop being shown. Nothing is written with
-/// `dry_run`.
-pub fn import(item_dir: &Path, file: &str, (doc, edit): (&Document, &EditDoc), b: Brought, dry_run: bool) -> lanti_library::Result<Imported> {
-    let Brought { mut marks, pages_only, skipped, unread, .. } = b;
-    let before = annotate::read(item_dir)?;
-    let no_page = fill_quotes(doc, &mut marks);
-    let hidden = keys_of(&read(edit, &before.hidden(file)), &marks);
-    let merged = xfdf::merge(item_dir, file, marks, &hidden, dry_run)?;
-    Ok(Imported { merged, no_page, pages_only, skipped, unread, hidden: hidden.len() })
-}
-
-/// What [`draw_on`] put on the pages.
-#[derive(Debug, Default)]
-pub struct DrawnOn {
-    pub drawn: usize,
-    pub unlocated: usize,
-    /// Of a kind that isn't drawn, or that couldn't be.
-    pub skipped: usize,
-}
-
-/// Draw an item's annotations on `doc`, its attachment, for a copy to send: the marks of the
-/// annotation file on `file`, in place of those of the page's own they were made from; with
-/// `embed`, their XFDF attached too.
-pub fn draw_on(doc: &mut EditDoc, annotations: &AnnotationFile, file: &str, embed: bool) -> reader_core::Result<DrawnOn> {
-    let of_file: Vec<&Annotation> = annotations.annotations.iter().filter(|a| a.file() == Some(file)).collect();
-    let mut out = DrawnOn { unlocated: of_file.iter().filter(|a| a.unlocated()).count(), ..DrawnOn::default() };
-    let mut marks = Vec::new();
-    for (id, op) in markup::layer_ops(doc, &annotations.annotations, file, &annotations.hidden(file)) {
-        // The first, with no id, takes the page's own off.
-        if id.is_empty() { drop(doc.apply(op)?) } else { marks.push(op) }
-    }
-    // Together: `apply` copies everything changed so far before each, 2.5 s for 2,000 marks. A
-    // batch is all or nothing, so with one that can't be drawn they go one by one, without it.
-    out.drawn = if doc.apply_batch(marks.clone()).is_ok() { marks.len() } else { marks.into_iter().filter_map(|op| doc.apply(op).ok()).count() };
-    out.skipped = of_file.len() - out.unlocated - out.drawn;
-    // One from whoever sent the attachment would say what its pages no longer show.
-    remove_attachment(doc, EMBEDDED)?;
-    if embed {
-        add_attachment(doc, &attachment(xfdf::write(&annotations.annotations, file).xml))?;
-    }
-    Ok(out)
 }

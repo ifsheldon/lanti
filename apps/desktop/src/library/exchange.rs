@@ -1,7 +1,7 @@
 //! Annotations to and from other PDF programs (spec 5.2, 15): a copy of a paper with its
 //! annotations drawn on it, the annotations alone as XFDF, and either brought into an item: a file
 //! picked, one dropped on a paper, what a PDF just added came with, or the ones a paper's own PDF
-//! has, which can be changed once they are in the annotation file. `lanti_library_pdf::own` does it, as it
+//! has, which can be changed once they are in the annotation file. `lanti_library_pdf::exchange` does it, as it
 //! does for the command line's `annotate export`, `annotate import` and `lib export`; the files are
 //! read and written on a thread, and what came of it is said in the library's notice (or its error
 //! pill), over the paper too when it was asked for there.
@@ -11,7 +11,7 @@ use super::went::Went;
 use super::{Failed, annotations, ask, notice, why};
 use crate::app::App;
 use lanti_library::{annotate, fsio, xfdf};
-use lanti_library_pdf::own::{self, Differs, Source};
+use lanti_library_pdf::exchange::{self, Differs, Source};
 use reader_core::Document;
 use reader_i18n::t;
 use reader_ops::edit::{EditDoc, SaveMode, SaveOptions};
@@ -58,7 +58,7 @@ pub(super) enum From {
 
 pub(super) enum News {
     Exported { count: usize, left: usize, to: PathBuf },
-    Imported { paper: Paper, done: own::Imported },
+    Imported { paper: Paper, done: exchange::Imported },
     Differ { paper: Paper, from: From, count: usize },
     /// A PDF just added has marks to bring in.
     Came(Paper),
@@ -131,7 +131,7 @@ fn save_marked(s: &mut App, tx: &mut Tx) {
             annotations::guard(&to).map_err(|e| e.to_string())?;
             let f = annotate::read(&paper.dir).map_err(|e| super::why::why(&e))?;
             let (_, mut edit) = open(&paper.path())?;
-            let done = own::draw_on(&mut edit, &f, &paper.file, embed).map_err(|e| e.message)?;
+            let done = exchange::draw_on(&mut edit, &f, &paper.file, embed).map_err(|e| e.message)?;
             // Rewritten: an update after the paper would keep what was taken off its pages.
             edit.save(&to, false, &SaveOptions { mode: SaveMode::Rewrite, new_file: true, ..SaveOptions::default() }).map_err(|e| e.message)?;
             Ok(Some(News::Exported { count: done.drawn, left: done.unlocated + done.skipped, to }))
@@ -219,11 +219,11 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
         let brought = match &from {
             From::Itself => {
                 let f = annotate::read(&paper.dir).map_err(|e| super::why::why(&e))?;
-                own::bring(&edit, &inspect(&doc)?, &f.hidden(&paper.file), which)
+                exchange::bring(&edit, &inspect(&doc)?, &f.hidden(&paper.file), which)
             }
-            From::File(p) if lanti_library::ingest::looks_like_pdf(p) => {
+            From::File(p) if lanti_library::ingest::looks_like_pdf(p).unwrap_or(false) => {
                 let (doc, edit) = open(p)?;
-                own::bring(&edit, &inspect(&doc)?, &[], which)
+                exchange::bring(&edit, &inspect(&doc)?, &[], which)
             }
             From::File(p) => {
                 let bytes = std::fs::read(p).map_err(|e| super::why::why_io(p, e))?;
@@ -233,7 +233,7 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
         Ok(Some(match brought {
             Err(Differs(count)) => News::Differ { paper, from, count },
             Ok(b) => {
-                let done = own::import(&paper.dir, &paper.file, (&doc, &edit), b, false).map_err(|e| super::why::why(&e))?;
+                let done = exchange::import(&paper.dir, &paper.file, (&doc, &edit), b, false).map_err(|e| super::why::why(&e))?;
                 News::Imported { paper, done }
             }
         }))
@@ -246,11 +246,11 @@ pub fn added(s: &mut App, dir: &Path) {
     let dir = dir.to_path_buf();
     let reading = s.library.exchange.reading;
     run(s, t::library_couldnt_import_annotations(), move || {
-        let item = lanti_library::Item::load(&dir, "", Vec::new());
+        let item = lanti_library::Item::load(&dir, "", lanti_library::Collection::default());
         // Not said when it doesn't open: adding it said so, and nothing was asked of this.
         if let Some(p) = Paper::of(&item)
             && let Ok((doc, _)) = open(&p.path())
-            && own::embedded(&inspect(&doc)?).is_some_and(|x| x.is_ok_and(|x| !x.marks.is_empty()))
+            && exchange::embedded(&inspect(&doc)?).is_some_and(|x| x.is_ok_and(|x| !x.marks.is_empty()))
         {
             return Ok(Some(News::Came(p)));
         }

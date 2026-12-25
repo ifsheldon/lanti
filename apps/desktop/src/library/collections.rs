@@ -8,7 +8,7 @@ use super::{Pick, State};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::collection::{self, NameProblem};
-use lanti_library::Error;
+use lanti_library::{Collection, Error};
 use lanti_library::transfer::Mode;
 use reader_i18n::t;
 use rune::{TextEdit, Tx};
@@ -59,7 +59,7 @@ fn problem_words(p: NameProblem) -> String {
 // A collection's path as the sidebar has it: `a/b`; empty: the top.
 
 /// The folders `path` goes through.
-pub(super) fn parts(path: &str) -> Vec<String> {
+pub(super) fn parts(path: &str) -> Collection {
     path.split('/').filter(|p| !p.is_empty()).map(str::to_string).collect()
 }
 

@@ -30,7 +30,7 @@ pub fn copy_file(src: &Path, dst: &Path) -> io::Result<u64> {
     let parent = dst.parent().filter(|p| !p.is_empty()).unwrap_or_else(|| Path::new("."));
     let name = dst.file_name().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, format!("{} has no file name", dst.display())))?;
     // Hidden, so a scan or the app's watcher running meanwhile never takes it for an item.
-    let fresh = crate::ingest::temp_in(parent, "copying");
+    let fresh = crate::hidden::temp_in(parent, "copying");
     #[expect(clippy::create_dir, reason = "a folder made fresh: one already there is someone else's, and must be an error")]
     std::fs::create_dir(&fresh)?;
     let inside = fresh.join(name);

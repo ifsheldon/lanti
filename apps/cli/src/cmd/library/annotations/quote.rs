@@ -7,6 +7,7 @@ use crate::input::Input;
 use crate::out::{BIN, Fail, line, print_json};
 use clap::Args;
 use lanti_library::annotate::{self, KINDS, TextAnnotation};
+use lanti_library::look::Passage;
 use lanti_library::{Annotation, time};
 use lanti_library_pdf::quote::{self, QuoteMatch};
 use schemars::JsonSchema;
@@ -60,11 +61,12 @@ pub struct MatchDoc {
 }
 
 fn match_doc(m: &QuoteMatch) -> MatchDoc {
-    MatchDoc { page: m.page + 1, text: m.text.clone(), before: m.before.clone(), after: m.after.clone(), quads: m.quads.clone() }
+    let Passage { quote, before, after } = m.passage.clone();
+    MatchDoc { page: m.page + 1, text: quote, before, after, quads: m.quads.clone() }
 }
 
 fn context_line(m: &QuoteMatch) -> String {
-    format!("page {}: …{}[{}]{}…", m.page + 1, m.before, m.text, m.after)
+    format!("page {}: …{}[{}]{}…", m.page + 1, m.passage.before, m.passage.quote, m.passage.after)
 }
 
 pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
@@ -115,9 +117,7 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
         kind: a.kind.clone(),
         color: a.color.clone(),
         quads: m.quads.clone(),
-        quote: m.text.clone(),
-        before: m.before.clone(),
-        after: m.after.clone(),
+        passage: m.passage.clone(),
         comment: a.comment.clone(),
         by: a.by.clone(),
         created: time::now_utc(),
@@ -127,5 +127,5 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
         return print_json(&doc_of(&[added]));
     }
     let rel = rel_file(&r);
-    line(format!("{} {} to {}: page {} {} \"{}\"", if a.dry_run { "would add" } else { "added" }, added.id().unwrap_or(""), rel.display(), t.page, t.kind, t.quote))
+    line(format!("{} {} to {}: page {} {} \"{}\"", if a.dry_run { "would add" } else { "added" }, added.id().unwrap_or(""), rel.display(), t.page, t.kind, t.passage.quote))
 }

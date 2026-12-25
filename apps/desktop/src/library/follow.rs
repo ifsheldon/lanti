@@ -186,6 +186,6 @@ impl Follow {
 /// The reference directories of the project `d`, and whether each was there: one that wasn't is
 /// watched for, and in full once it is.
 pub fn dirs(d: &Index) -> Vec<(PathBuf, bool)> {
-    let there = |p: &Path| !d.lib.problems.iter().any(|x| x.code == "refs_missing" && x.path == p);
+    let there = |p: &Path| !d.lib.problems.iter().any(|x| x.why == lanti_library::scan::Passed::RefsMissing && x.path == p);
     d.lib.project.refs_dirs().into_iter().map(|(_, p)| (p.clone(), there(&p))).collect()
 }

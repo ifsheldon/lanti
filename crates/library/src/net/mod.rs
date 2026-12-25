@@ -42,6 +42,8 @@ pub enum NetErrorKind {
     Unavailable,
     /// The person switched it off (the app's settings): nothing was sent.
     SwitchedOff,
+    /// What came can't be written to this computer's disk ([`NetError::disk`]).
+    Disk,
 }
 
 impl NetErrorKind {
@@ -54,6 +56,7 @@ impl NetErrorKind {
             NetErrorKind::TooLarge => "too_large",
             NetErrorKind::Unavailable => "unavailable",
             NetErrorKind::SwitchedOff => "switched_off",
+            NetErrorKind::Disk => "io",
         }
     }
 }
@@ -62,11 +65,23 @@ impl NetErrorKind {
 pub struct NetError {
     pub kind: NetErrorKind,
     pub message: String,
+    /// The system's own number for it, for [`NetErrorKind::Disk`].
+    pub os_error: Option<i32>,
 }
 
 impl NetError {
     pub fn new(kind: NetErrorKind, message: impl Into<String>) -> Self {
-        Self { kind, message: message.into() }
+        Self { kind, message: message.into(), os_error: None }
+    }
+
+    pub fn disk(e: std::io::Error) -> Self {
+        Self { os_error: e.raw_os_error(), ..Self::new(NetErrorKind::Disk, format!("the download can't be written: {e}")) }
+    }
+}
+
+impl From<NetError> for crate::Error {
+    fn from(e: NetError) -> Self {
+        crate::Error { os_error: e.os_error, ..crate::Error::new(e.kind.code(), e.message) }
     }
 }
 

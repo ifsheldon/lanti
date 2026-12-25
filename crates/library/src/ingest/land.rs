@@ -1,14 +1,17 @@
 //! What is ready going into the project: named, checked against what is there by now, written and
 //! put in place, all while the project is held ([`crate::guard::projects`]).
 
-use super::staged::{Hidden, Staged, copy_hashing, hidden_file};
-use super::version::{Relocated, Source};
+use super::staged::{Staged, copy_hashing};
+use super::version::Source;
 use super::{Action, AddError, AddOptions, Added, Incomplete, Ingest, PDF};
 use crate::bibtex::{Entry, Part};
+use crate::hidden::{self, Hidden};
 use crate::ids::{EntryIds, Identifier};
 use crate::item::{self, BIB_FILE, Item};
+use crate::kept::{Kept, Of};
 use crate::lock::{Lock, LockEntry};
 use crate::metadata::Metadata;
+use crate::project::Project;
 use crate::net::Recognized;
 use crate::{Error, Result, collection, guard, key};
 use std::path::{Path, PathBuf};
@@ -72,7 +75,7 @@ impl PdfFile {
             At::Theirs(p) => p,
             At::Ours(p) => &**p,
         };
-        let to = hidden_file(dir);
+        let to = hidden::file(dir);
         // Ours may be moved; on another file system it is copied after all.
         if !(matches!(self.at, At::Ours(_)) && std::fs::rename(from, &*to).is_ok()) {
             let got = copy_hashing(from, &to).map_err(|e| Error::io(from, e))?;
@@ -125,7 +128,7 @@ struct Named {
     /// Its place in the library, held for it.
     pos: usize,
     /// The collection it goes to.
-    to: collection::Target,
+    to: collection::Place,
     meta: Metadata,
     possible: Vec<String>,
 }
@@ -166,7 +169,6 @@ impl Ingest<'_> {
         let mut out: Vec<Option<Outcome>> = Vec::with_capacity(ready.len());
         let mut left: Vec<(usize, NewItem, &AddOptions)> = Vec::new();
         let mut versions = Vec::new();
-        let dry: Vec<bool> = ready.iter().map(|(_, o)| o.dry_run).collect();
         for (at, (r, opts)) in ready.into_iter().enumerate() {
             out.push(match r {
                 Ok(Ready::New(new)) => {
@@ -195,13 +197,6 @@ impl Ingest<'_> {
         for (Version { at, pdf, dir, ids, _stage }, opts) in versions {
             out[at] = Some(self.add_version(&dir, Source::File(pdf), &ids, opts));
         }
-        // Another file may set the text elsewhere: the annotations follow it (spec 5), whoever
-        // replaced it. Reading the PDF takes its time, so the project isn't held any more.
-        let replaced = out.iter_mut().zip(dry).filter_map(|(r, dry)| r.as_mut()?.as_mut().ok().filter(|a| a.action == Action::Replaced && !dry));
-        for a in replaced {
-            let marked = self.lib.items.iter().any(|i| i.dir == a.dir && i.has_annotations);
-            a.relocated = Some(if marked { self.services.pdf.relocate(&a.dir) } else { Ok(Relocated::default()) });
-        }
         out.into_iter().flatten().collect()
     }
 
@@ -228,7 +223,7 @@ impl Ingest<'_> {
                 Err(e) => out[at] = Some(Err(e.into())),
             }
         }
-        let written = crate::fsio::at_once(&named, |(_, n, opts)| if opts.dry_run { Ok(None) } else { write(n).map(Some) });
+        let written = crate::parallel::at_once(&named, |(_, n, opts)| if opts.dry_run { Ok(None) } else { write(n).map(Some) });
         let mut failed: Vec<PathBuf> = Vec::new();
         for ((at, mut n, opts), written) in named.into_iter().zip(written) {
             let own = n.new.stage.take();
@@ -238,9 +233,9 @@ impl Ingest<'_> {
                     if let Some(i) = &item {
                         self.lib.items[n.pos] = i.clone();
                         self.reindex(n.pos);
-                        self.there.insert(opts.collection.clone());
+                        self.there.insert(opts.collection.folded());
                     }
-                    Ok(n.added(item))
+                    Ok(n.added(&self.lib.project, item))
                 }
                 Err(e) => {
                     failed.push(n.dir);
@@ -295,7 +290,7 @@ impl Ingest<'_> {
             meta.set_provisional_key(true);
         }
         let n = Named { new, key, dir, pos, to, meta, possible };
-        self.lib.items.push(Item::in_memory(n.dir.clone(), &n.to.refs, n.to.parts.clone(), n.new.entry.clone(), n.attachment().into_iter().collect(), n.meta.tags()));
+        self.lib.items.push(Item::in_memory(n.dir.clone(), &n.to.refs, n.to.collection.clone(), n.new.entry.clone(), n.attachment().into_iter().collect(), n.meta.tags()));
         self.reindex(pos);
         Ok(n)
     }
@@ -325,7 +320,7 @@ fn write(n: &Named) -> Result<(Option<Staged>, Item)> {
     }
     // Made from what was just written, not read back from the folder (`Item::load` there
     // was 13-73 us an add, and the app read the folder a second time for its row).
-    let item = Item::written(n.dir.clone(), &n.to.refs, n.to.parts.clone(), &bib, &n.meta, lock.as_ref(), files);
+    let item = Item::written(n.dir.clone(), &n.to.refs, n.to.collection.clone(), &bib, &n.meta, lock.as_ref(), files);
     Ok((made, item))
 }
 
@@ -337,15 +332,16 @@ impl Named {
         Some(LockEntry { name, hash: p.hash.clone(), url: p.url.clone() })
     }
 
-    fn added(self, item: Option<Item>) -> Added {
+    fn added(self, project: &Project, item: Option<Item>) -> Added {
+        let made = Of::new(&project.root, &self.key);
         Added {
             attachment: self.attachment(),
+            kept: self.new.fetched.filter(|_| item.is_some()).map(|bib| Kept::Fetched(made, bib)).into_iter().collect(),
             item,
             key: self.key,
             dir: self.dir,
             action: Action::Created,
             entry: self.new.entry,
-            fetched: self.new.fetched,
             resolved: self.new.resolved,
             recognized: self.new.recognized,
             incomplete: self.new.incomplete,
