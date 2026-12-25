@@ -314,7 +314,7 @@ pub fn take_out(lib: &mut Library, keys: &[String], parts: &[String], dry_run: b
     let mut out = TookOut::default();
     let (mut seen, mut gone, mut moved) = (HashSet::new(), HashSet::new(), Vec::new());
     for k in keys {
-        let item = match crate::transfer::find_item(lib, k) {
+        let item = match lib.find(k) {
             Ok(i) if !seen.insert(&i.dir) => continue,
             Ok(i) => i,
             Err(e) => {

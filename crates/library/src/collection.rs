@@ -3,6 +3,7 @@
 //! command line makes one by putting something in it, and renames it (`lib collection rename`):
 //! the links into it and out of it follow, which a folder renamed by hand breaks.
 
+use crate::fsio::is_safe_relative;
 use crate::link;
 use crate::project::Project;
 use crate::rename::{listed, rename_fresh};
@@ -122,6 +123,18 @@ pub(crate) fn spelled(dir: &Path, name: &str) -> Option<String> {
             std::fs::read_dir(dir).ok()?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).find(|n| folded(n) == want)
         }
     }
+}
+
+/// Collection folders as given (`a/b`) checked: relative, no `..`, nothing hidden.
+pub fn parse(path: &str) -> Result<Vec<String>> {
+    let p = path.trim_matches('/');
+    if p.is_empty() {
+        return Ok(Vec::new());
+    }
+    if !is_safe_relative(p) || p.split('/').any(|x| x.starts_with('.')) {
+        return Err(Error::new("invalid_argument", format!("{path:?} isn't a collection path (folders under the reference directory, `/`-separated)")));
+    }
+    Ok(p.split('/').map(str::to_string).collect())
 }
 
 /// Where a collection is, or would be made ([`target`]).

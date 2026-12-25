@@ -10,7 +10,7 @@ use clap::Args;
 use lanti_connector::{Event, Host, Place, What};
 use lanti_library::ingest::Services;
 use lanti_library::net::Net;
-use lanti_library::{Project, collection, transfer};
+use lanti_library::{Project, collection};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -133,7 +133,7 @@ impl Host for Cli {
 
 pub fn run(a: &ConnectorArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let project = project(at)?;
-    let collection = transfer::parse_collection(a.collection.as_deref().unwrap_or_default()).map_err(super::fail)?;
+    let collection = collection::parse(a.collection.as_deref().unwrap_or_default()).map_err(super::fail)?;
     // Before it listens: one that can't be made would fail every save. Spelled as its folders are.
     let collection = collection::target(&project, &collection).map_err(super::fail)?.parts;
     let root = project.root.to_string_lossy().into_owned();

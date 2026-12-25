@@ -405,12 +405,18 @@ impl Library {
         keys
     }
 
+    /// The item `k` names (case ignored): one, else `no_such_item`, or `duplicate_key` when two
+    /// folders hold it.
+    pub fn find(&self, k: &str) -> crate::Result<&Item> {
+        only(&self.project, k, self.items.iter().filter(|i| key::same(&i.key, k)).collect(), &self.problems)
+    }
+
     /// The collection the person names by `path` (`a/b`), spelled as its folders are: a name in
     /// another case, or with its accents written another way, is that collection, as it is for what
     /// is put into one ([`crate::collection::target`]). As given when there is none. Everything
     /// that works on a collection there already takes it from here.
     pub fn collection(&self, path: &str) -> crate::Result<Vec<String>> {
-        let given = crate::transfer::parse_collection(path)?;
+        let given = crate::collection::parse(path)?;
         if self.collections.contains(&given) {
             return Ok(given);
         }

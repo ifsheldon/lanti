@@ -9,7 +9,7 @@ use crate::cmd::library_ingest::ErrorDoc;
 use crate::out::{Fail, err_line, line, print_json};
 use clap::Args;
 use lanti_library::delete::{self, Deleted};
-use lanti_library::transfer::{self, What};
+use lanti_library::transfer::What;
 use lanti_library::{Error, Project};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -64,7 +64,7 @@ pub fn run(a: &DeleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let (mut dirs, mut collections) = (Vec::<PathBuf>::new(), Vec::<Vec<String>>::new());
     for w in &a.what {
         match classify(&lib, w)? {
-            What::Item(k) => dirs.push(transfer::find_item(&lib, &k).map_err(fail)?.dir.clone()),
+            What::Item(k) => dirs.push(lib.find(&k).map_err(fail)?.dir.clone()),
             What::Collection(c) => collections.push(c),
         }
     }

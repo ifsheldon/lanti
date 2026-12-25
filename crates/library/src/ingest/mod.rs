@@ -306,7 +306,7 @@ impl<'a> Ingest<'a> {
     /// Where new items go: the collection ([`collection::target`]), perhaps still to be made.
     /// `no_such_collection` when it was there and isn't any more.
     fn target(&mut self, collection: &str) -> Result<collection::Target> {
-        let t = collection::target(&self.lib.project, &crate::transfer::parse_collection(collection)?)?;
+        let t = collection::target(&self.lib.project, &collection::parse(collection)?)?;
         if t.parts.is_empty() {
             return Ok(t);
         }

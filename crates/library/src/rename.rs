@@ -136,7 +136,7 @@ pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
 }
 
 pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
-    let item = transfer::find_item(lib, old)?;
+    let item = lib.find(old)?;
     // The key as the item spells it, whatever case it was asked for in: the files are named by it.
     let old = item.key.as_str();
     if !key::is_valid(new) {

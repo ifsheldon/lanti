@@ -37,7 +37,7 @@
 //! a target that is an item or a link, a collection into itself); after that each item has its
 //! own outcome, and one failing doesn't stop the rest (spec 7.2: each input's result reported).
 
-use crate::fsio::{is_safe_relative, write_atomic};
+use crate::fsio::write_atomic;
 use crate::ingest::dup::{self, Rule};
 use crate::ingest::{Hidden, hidden, into_place, refuse_symlinks, temp_in};
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE, is_item};
@@ -167,18 +167,6 @@ fn invalid(msg: String) -> Error {
     Error::new("invalid_argument", msg)
 }
 
-/// Collection folders as given (`a/b`) checked: relative, no `..`, nothing hidden.
-pub fn parse_collection(path: &str) -> Result<Vec<String>> {
-    let p = path.trim_matches('/');
-    if p.is_empty() {
-        return Ok(Vec::new());
-    }
-    if !is_safe_relative(p) || p.split('/').any(|x| x.starts_with('.')) {
-        return Err(invalid(format!("{path:?} isn't a collection path (folders under the reference directory, `/`-separated)")));
-    }
-    Ok(p.split('/').map(str::to_string).collect())
-}
-
 /// A regular file: not a link, and not a pipe or device, which a copy would read forever or
 /// not at all.
 #[expect(clippy::filetype_is_file, reason = "regular files only is the point: a link or a pipe is never copied")]
@@ -205,12 +193,6 @@ fn find_collection(lib: &Library, parts: &[String]) -> Result<Source> {
         return Err(collection::missing(&lib.project, parts));
     }
     Ok(Source { parts: parts.to_vec(), roots })
-}
-
-/// The item `k` names (case ignored): one, else `no_such_item`, or `duplicate_key` when two
-/// folders hold it.
-pub fn find_item<'a>(lib: &'a Library, k: &str) -> Result<&'a Item> {
-    scan::only(&lib.project, k, lib.items.iter().filter(|i| key::same(&i.key, k)).collect(), &lib.problems)
 }
 
 /// Below a collection being copied or moved to `dst`: every folder that would be merged into
@@ -1198,7 +1180,7 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
     for w in what {
         match w {
             What::Item(k) => {
-                let item = find_item(src, k)?;
+                let item = src.find(k)?;
                 if let Some(c) = opts.from.as_deref().filter(|c| item.place_in(c).is_none()) {
                     return Err(link::not_in(item, c));
                 }

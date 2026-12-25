@@ -13,7 +13,7 @@ use crate::out::{Fail, err_line, line, note, print_json};
 use clap::Args;
 use lanti_library::link::{self, Taken};
 use lanti_library::transfer::{self, Mode, Options, Status, What};
-use lanti_library::{Library, Project, key};
+use lanti_library::{Library, Project, collection, key};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::PathBuf;
@@ -227,7 +227,7 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
     let mut src = super::read_all(&src_p);
     let what = a.what.iter().map(|w| if mode == Mode::Link { Ok(What::Item(w.clone())) } else { classify(&src, w) }).collect::<Result<Vec<_>, _>>()?;
     let from = from.map(|c| src.collection(c)).transpose().map_err(fail)?;
-    let collection = transfer::parse_collection(a.collection.as_deref().unwrap_or_default()).map_err(fail)?;
+    let collection = collection::parse(a.collection.as_deref().unwrap_or_default()).map_err(fail)?;
     let mut dst = dst_p.as_ref().map(super::read_to_add);
     let report = transfer::transfer(&mut src, dst.as_mut(), &what, mode, &Options { collection, from, dry_run: a.dry_run }).map_err(fail)?;
     let to_p = if report.same_project { &src_p } else { dst_p.as_ref().unwrap_or(&src_p) };
