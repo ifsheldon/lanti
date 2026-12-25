@@ -4,8 +4,8 @@
 use crate::fsio::write_atomic;
 use crate::hidden::{self, Hidden};
 use crate::item::{ANNOTATION_FILE, BIB_FILE, LOCK_FILE, METADATA_FILE};
-use crate::tree::{copy_checked, copy_tree, into_place, rename_fresh, taken};
-use crate::{Error, Result, guard, key, rename};
+use crate::tree::{Renamed, copy_checked, copy_tree, into_place, rename_fresh, rename_or, taken};
+use crate::{Error, Result, guard, key, link, rename};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
@@ -84,42 +84,41 @@ pub(crate) fn remove_original(src: &Path, fin: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The code of [`rename_to`]'s error when `src` and `fin` are on different file systems.
-pub(crate) const OTHER_DISK: &str = "other_disk";
-
-/// Move the item folder `src` (key `old`) to `fin` by renaming it (under a hidden name in the
-/// target folder first, so a rename across file systems is found before anything changes, and
-/// said by [`OTHER_DISK`]), the files named after the key following. It is back where it was
-/// after an error. For a caller that holds the project.
-pub(crate) fn rename_to(src: &Path, fin: &Path, old: &str) -> Result<()> {
+/// Move the item folder `src` (key `old`) to `fin` by renaming it, the files named after the key
+/// following; the link in `there`, if any, makes room for it. Under a hidden name in the target
+/// folder first, so that another file system is found out before anything changes. It is back where
+/// it was after an error. For a caller that holds the project.
+pub(crate) fn rename_to(src: &Path, fin: &Path, old: &str, there: Option<&Path>) -> Result<Renamed> {
     let new = fin.file_name().map_or_default(|n| n.to_string_lossy());
     let parent = fin.parent().unwrap_or(fin);
-    if fin.exists() {
-        return Err(taken(fin));
-    }
     // An annotation or a field being written is waited for, and the next one finds it moved.
     let _item = guard::item(src)?;
     let (moves, writes) = if key::same(old, &new) { (Vec::new(), Vec::new()) } else { rename::rewrites(src, old, &new)? };
     std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
     let stage = hidden::moving(parent, &new);
-    std::fs::rename(src, &stage).map_err(|e| if e.kind() == ErrorKind::CrossesDevices { Error::new(OTHER_DISK, e.to_string()).at(src) } else { Error::io(src, e) })?;
-    rename::rename_item(&stage, fin, &moves, &writes).map_err(|e| match std::fs::rename(&stage, src) {
+    if let Renamed::OtherDisk = rename_or(src, &stage).map_err(|e| Error::io(src, e))? {
+        return Ok(Renamed::OtherDisk);
+    }
+    let placed = link::in_place_of(there, || rename::rename_item(&stage, fin, &moves, &writes));
+    placed.map(|()| Renamed::Done).map_err(|e| match std::fs::rename(&stage, src) {
         Ok(()) => e,
         Err(back) => e.also(format!("and it couldn't be put back: it is at {} ({back})", stage.display())),
     })
 }
 
 /// Move the item folder `from` to `to`, keeping its key: a rename, or across file systems a
-/// checked copy, then the original removed. For a caller that holds the project.
-pub(crate) fn move_item(from: &Path, to: &Path) -> Result<()> {
+/// checked copy, then the original removed. The link in `there`, if any, makes room for it. For a
+/// caller that holds the project.
+pub(crate) fn move_item(from: &Path, to: &Path, there: Option<&Path>) -> Result<()> {
     let k = to.file_name().map_or_default(|n| n.to_string_lossy());
-    match rename_to(from, to, &k) {
-        Err(e) if e.code == OTHER_DISK => {
+    match rename_to(from, to, &k, there)? {
+        Renamed::Done => Ok(()),
+        Renamed::OtherDisk => {
             let _item = guard::item(from)?;
             let beside = to.parent().unwrap_or(to);
-            put_in_place(&copy_to_stage(from, hidden::folder(beside, beside)?, true)?.0, to, from)?;
+            let (copy, _) = copy_to_stage(from, hidden::folder(beside, beside)?, true)?;
+            link::in_place_of(there, || put_in_place(&copy, to, from))?;
             remove_original(from, to)
         }
-        r => r,
     }
 }

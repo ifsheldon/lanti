@@ -53,6 +53,22 @@ pub(crate) fn rename_fresh(from: &Path, to: &Path) -> Result<()> {
     })
 }
 
+/// How [`rename_or`] went.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Renamed {
+    Done,
+    /// The two are on different file systems: nothing was done, and it takes a copy.
+    OtherDisk,
+}
+
+/// Rename `from` to `to`, or say that only a copy gets there.
+pub(crate) fn rename_or(from: &Path, to: &Path) -> std::io::Result<Renamed> {
+    match std::fs::rename(from, to) {
+        Err(e) if e.kind() == ErrorKind::CrossesDevices => Ok(Renamed::OtherDisk),
+        r => r.map(|()| Renamed::Done),
+    }
+}
+
 /// Refuse a path under `dir` (`/`-separated, already relative and without `..`) that passes
 /// through a symlink: a shared project can carry one (`assets -> /elsewhere`), and the folders
 /// made, the temporary file and the rename would all follow it out of the project.
@@ -169,9 +185,8 @@ pub(crate) fn copy_checked(src: &Path, dst: &Path) -> Result<()> {
 /// folder to take away. For a caller that holds the project, so nothing is renamed meanwhile.
 pub fn into_place(from: &Path, to: &Path) -> Result<()> {
     let io = |e| Error::io(to, e);
-    match std::fs::rename(from, to) {
-        Err(e) if e.kind() == ErrorKind::CrossesDevices => {}
-        r => return r.map_err(io),
+    if rename_or(from, to).map_err(io)? == Renamed::Done {
+        return Ok(());
     }
     let parent = to.parent().unwrap_or(to);
     let near = hidden::folder(parent, parent)?;
@@ -205,9 +220,8 @@ pub(crate) fn stamps(dir: &Path) -> std::io::Result<Vec<(PathBuf, u64, Option<Sy
 /// A loose file of a collection moved to `to`, where nothing is: to another file system as an item
 /// goes there, copied and checked before the original is removed. After an error it is where it was.
 pub(crate) fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
-    match std::fs::rename(from, to) {
-        Err(e) if e.kind() == ErrorKind::CrossesDevices => {}
-        r => return r,
+    if rename_or(from, to)? == Renamed::Done {
+        return Ok(());
     }
     // Leaves nothing when it fails; what is at `to` after it is ours to take away.
     crate::clone::copy_file(from, to)?;

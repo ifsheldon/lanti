@@ -41,10 +41,10 @@ use crate::hidden::{self, Hidden};
 use crate::ingest::dup::{self, Rule};
 use crate::item::{BIB_FILE, Item, is_item};
 use crate::link::{self, Link, State, Unlinked};
-use crate::moving::{OTHER_DISK, copy_to_stage, put_in_place, remove_original, rename_to};
+use crate::moving::{copy_to_stage, put_in_place, remove_original, rename_to};
 use crate::rename;
 use crate::scan::{self, Library};
-use crate::tree::{entries_of, move_file, refuse_symlinks, regular, stamps, survey, taken};
+use crate::tree::{Renamed, entries_of, move_file, refuse_symlinks, regular, stamps, survey, taken};
 use crate::{Error, Result, collection, guard, key};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
@@ -491,13 +491,13 @@ impl<'a> Run<'a> {
         }
         let fin = match self.place(item, parent, line, mode) {
             Ok((fin, _)) if self.dry => self.can_have_key(item, line).map(|()| fin),
-            Ok((fin, there)) => match link::in_place_of(there.as_deref(), || rename_to(&item.dir, &fin, &item.key)) {
-                Err(e) if e.code == OTHER_DISK => {
+            Ok((fin, there)) => match rename_to(&item.dir, &fin, &item.key, there.as_deref()) {
+                Ok(Renamed::OtherDisk) => {
                     self.apart = true;
                     self.copy(item, parent, refs, coll, line, true);
                     return;
                 }
-                r => r.map(|()| fin),
+                r => r.map(|_| fin),
             },
             Err(e) => Err(e),
         };
