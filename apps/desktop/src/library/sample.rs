@@ -58,7 +58,7 @@ fn data(here: bool) -> Option<Data> {
     // Named, with no hash: nothing here compares it.
     let lock = vec![LockEntry { name: PDF.to_string(), hash: None, url: None }];
     let tags = vec!["transformer".to_string()];
-    let mut item = Item::in_memory(dir(), REFS, Vec::new(), bib, lock, tags);
+    let mut item = Item::in_memory(dir(), REFS, lanti_library::Collection::default(), bib, lock, tags);
     // As if added today (std's clock panics in a page; Rune's asks the browser).
     let now = rune::time::SystemTime::now().duration_since(rune::time::UNIX_EPOCH).ok().and_then(|d| i64::try_from(d.as_secs()).ok());
     item.added = now.map(lanti_library::time::format_utc);
