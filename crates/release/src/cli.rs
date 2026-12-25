@@ -36,10 +36,8 @@ pub const ARTIFACT: &str = "cli";
 /// This build's CLI as the release names it (`release-manifest.sh`, `scripts/package-cli.sh`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Platform {
-    /// The cli manifest's target.
+    /// The cli manifest's target, which the file's name has too.
     pub target: &'static str,
-    /// The platform in the file's name.
-    name: &'static str,
     /// A gzip'd tarball; else the executable itself (Windows').
     tarball: bool,
     /// The tarball holds the CLI alone (glibc Linux's holds the app beside it).
@@ -47,26 +45,27 @@ pub struct Platform {
 }
 
 impl Platform {
-    /// `<cli>-<version>-<platform>.tar.gz`, or Windows' `.exe`.
+    /// `<cli>-<version>-<platform>.tar.gz`, or Windows' `.exe`; `<cli>-cli-…` for the CLI alone.
     pub fn file_name(&self, cli: &str, version: &str) -> String {
-        format!("{cli}-{version}-{}{}", self.name, if self.tarball { ".tar.gz" } else { ".exe" })
+        let alone = if self.alone { "-cli" } else { "" };
+        format!("{cli}{alone}-{version}-{}{}", self.target, if self.tarball { ".tar.gz" } else { ".exe" })
     }
 }
 
 /// This build's platform, when the release has one.
 pub fn platform() -> Option<Platform> {
-    let p = |target, name, tarball, alone| Some(Platform { target, name, tarball, alone });
+    let p = |target, tarball, alone| Some(Platform { target, tarball, alone });
     let arm = cfg!(target_arch = "aarch64");
     if cfg!(not(any(target_arch = "aarch64", target_arch = "x86_64"))) {
         None
     } else if cfg!(target_os = "macos") {
-        if arm { p("macos-arm64", "darwin-arm64", true, true) } else { p("macos-x64", "darwin-x64", true, true) }
+        if arm { p("macos-arm64", true, true) } else { p("macos-x64", true, true) }
     } else if cfg!(windows) {
-        if arm { p("windows-arm64", "windows-arm64", false, true) } else { p("windows-x64", "windows-x64", false, true) }
+        if arm { p("windows-arm64", false, true) } else { p("windows-x64", false, true) }
     } else if cfg!(all(target_os = "linux", target_env = "musl")) {
-        if arm { p("linux-arm64-musl", "linux-arm64-musl", true, true) } else { p("linux-x64-musl", "linux-x64-musl", true, true) }
+        if arm { p("linux-arm64-musl", true, true) } else { p("linux-x64-musl", true, true) }
     } else if cfg!(target_os = "linux") {
-        if arm { p("linux-arm64", "linux-arm64", true, false) } else { p("linux-x64", "linux-x64", true, false) }
+        if arm { p("linux-arm64", true, false) } else { p("linux-x64", true, false) }
     } else {
         None
     }
@@ -590,7 +589,7 @@ mod tests {
     /// replayed must not install).
     #[test]
     fn offers_need_the_platforms_file_and_signed_checksums_and_older_is_told_apart() {
-        let p = Platform { target: "linux-x64", name: "linux-x64", tarball: true, alone: false };
+        let p = Platform { target: "linux-x64", tarball: true, alone: false };
         let t = |size: u64| serde_json::json!({ "url": format!("/release/app/files/{}/f", "a".repeat(64)), "sha256": "a".repeat(64), "size": size });
         let full = serde_json::json!({ "linux-x64": t(9), "sha256sums": t(9), "sha256sums-sig": t(64) });
         let url = "https://anoma.ly/release/app/cli/stable.json";

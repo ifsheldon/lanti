@@ -31,7 +31,7 @@ done
 signing_path="${OPENSSL_BIN:+$OPENSSL_BIN:}$PATH"
 PATH="$signing_path" openssl pkeyutl -help 2>&1 | grep -q -- -rawin || { echo "install-check: signing needs OpenSSL 3 (set OPENSSL_BIN)" >&2; exit 2; }
 
-case "$(uname -s)" in Darwin) os=darwin ;; *) os=linux ;; esac
+case "$(uname -s)" in Darwin) os=macos ;; *) os=linux ;; esac
 case "$(uname -m)" in x86_64 | amd64) arch=x64 ;; *) arch=arm64 ;; esac
 
 # The release: this platform's tarball or the macOS app (with a stand-in CLI), SHA256SUMS and its signature.
@@ -47,7 +47,7 @@ stand_in() {
   chmod 755 "$1"
 }
 stand_in "$T/stage/$CLI"
-if [ "$os" = darwin ]; then
+if [ "$os" = macos ]; then
   mkdir -p "$T/app/$NAME.app/Contents/Helpers"
   cp "$T/stage/$CLI" "$T/app/$NAME.app/Contents/Helpers/"
   /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $ID" "$T/app/$NAME.app/Contents/Info.plist" >/dev/null
@@ -61,13 +61,13 @@ else
 fi
 # The command alone. On macOS a real program: the script knows its own by what a program holds.
 mkdir "$T/alone"
-if [ "$os" = darwin ]; then
+if [ "$os" = macos ]; then
   printf '#include <stdio.h>\nint main(void) { puts("%s 0.0.1"); return "%s"[0] == 0; }\nconst char id[] = "%s";\n' "$CLI" "$ID" "$ID" > "$T/alone.c"
   cc -o "$T/alone/$CLI" "$T/alone.c"
-  tar -czf "$rel/$CLI-0.0.1-darwin-arm64.tar.gz" -C "$T/alone" "$CLI"
+  tar -czf "$rel/$CLI_FILE-0.0.1-macos-arm64.tar.gz" -C "$T/alone" "$CLI"
 else
   stand_in "$T/alone/$CLI"
-  tar -czf "$rel/$CLI-0.0.1-linux-$arch-musl.tar.gz" -C "$T/alone" "$CLI"
+  tar -czf "$rel/$CLI_FILE-0.0.1-linux-$arch-musl.tar.gz" -C "$T/alone" "$CLI"
 fi
 # The release scripts, with the throwaway key's public half in place of the real one.
 tree=$T/tree
@@ -132,7 +132,7 @@ n=$((n + 1))
 env -i HOME="$T/home$n" PATH="$T/nocheck" READER_RELEASE_URL="file://$rel" READER_INSTALL="$T/i$n/bin" READER_APPLICATIONS="$T/i$n/Applications" XDG_DATA_HOME="$T/i$n/share" sh "$T/install.sh" --allow-unverified > "$T/out" 2>&1 && rc=0 || rc=$?
 check "--allow-unverified does the same" '[ $rc = 0 ] && grep -qi "not verified" "$T/out"'
 
-if [ "$os" = darwin ]; then
+if [ "$os" = macos ]; then
   run "$STOCK" "$rel" && rc=0 || rc=$?
   check "macOS: the command is a link into the app" '[ $rc = 0 ] && [ "$(readlink "$T/i$n/bin/$CLI")" = "$T/i$n/Applications/$NAME.app/Contents/Helpers/$CLI" ] && [ "$("$T/i$n/bin/$CLI")" = "$CLI 0.0.1" ]'
   env -i HOME="$T/home$n" PATH="$STOCK" READER_INSTALL="$T/i$n/bin" READER_APPLICATIONS="$T/i$n/Applications" sh "$T/install.sh" uninstall > "$T/out" 2>&1 && rc=0 || rc=$?
@@ -197,9 +197,9 @@ alone() {
   env -i HOME="$T/home$n" PATH="$STOCK" READER_INSTALL="$T/i$n/bin" XDG_DATA_HOME="$T/i$n/share" $vars sh "$T/install-cli.sh" "$@" > "$T/out" 2>&1
 }
 run "$STOCK" "$rel"
-[ "$os" = darwin ] && theirs=$(readlink "$T/i$n/bin/$CLI") || theirs=$(cksum < "$T/i$n/bin/$CLI")
+[ "$os" = macos ] && theirs=$(readlink "$T/i$n/bin/$CLI") || theirs=$(cksum < "$T/i$n/bin/$CLI")
 alone && rc=0 || rc=$?
-[ "$os" = darwin ] && now=$(readlink "$T/i$n/bin/$CLI") || now=$(cksum < "$T/i$n/bin/$CLI")
+[ "$os" = macos ] && now=$(readlink "$T/i$n/bin/$CLI") || now=$(cksum < "$T/i$n/bin/$CLI")
 check "the command alone: the app's own command is left as it is" '[ $rc = 0 ] && [ "$now" = "$theirs" ] && grep -q "brought it" "$T/out"'
 n=$((n + 1))
 alone READER_RELEASE_URL="file://$T/bad" && rc=0 || rc=$?
@@ -216,7 +216,7 @@ alone && rc=0 || rc=$?
 check "the command alone: a file of the person's own isn't replaced" '[ $rc != 0 ] && [ "$(cat "$T/i$n/bin/$CLI")" = mine ]'
 alone -- uninstall && rc=0 || rc=$?
 check "the command alone: nor removed by uninstalling" '[ $rc = 0 ] && [ "$(cat "$T/i$n/bin/$CLI")" = mine ]'
-if [ "$os" = darwin ]; then
+if [ "$os" = macos ]; then
   cp "$T/alone/$CLI" "$T/i$n/bin/$CLI"
   env -i HOME="$T/home$n" PATH="$STOCK" READER_RELEASE_URL="file://$rel" READER_INSTALL="$T/i$n/bin" READER_APPLICATIONS="$T/i$n/Applications" sh "$T/install.sh" > "$T/out" 2>&1 && rc=0 || rc=$?
   check "macOS: installing the app later turns the command alone into its link" '[ $rc = 0 ] && [ -L "$T/i$n/bin/$CLI" ]'

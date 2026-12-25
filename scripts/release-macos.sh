@@ -5,7 +5,7 @@
 #                                    updater install this one)
 #   <Name>-<v>-macos-arm64.dmg       the same app beside an Applications link, in the window
 #                                    apps/desktop/assets/dmg draws
-#   <cli>-<v>-darwin-arm64.tar.gz    the CLI on its own, for servers and CI
+#   <cli>-cli-<v>-macos-arm64.tar.gz the CLI on its own, for servers and CI
 #   SHA256SUMS                       their checksums
 # Apple silicon only.
 # The app carries the browser extension for Safari: SAFARI_EXTENSION, or what extension/build.sh made
@@ -34,14 +34,14 @@ export PROFILE
 v=$VERSION
 zip="$out/$NAME-$v-macos-arm64.zip"
 dmg="$out/$NAME-$v-macos-arm64.dmg"
-rm -f "${out:?}/$NAME-$v-macos-arm64.zip" "${out:?}/$NAME-$v-macos-arm64.dmg" "${out:?}/$CLI-$v-darwin-arm64.tar.gz" "${out:?}/SHA256SUMS"
+rm -f "${out:?}/$NAME-$v-macos-arm64.zip" "${out:?}/$NAME-$v-macos-arm64.dmg" "${out:?}/$CLI_FILE-$v-macos-arm64.tar.gz" "${out:?}/SHA256SUMS"
 
 SAFARI_EXTENSION=${SAFARI_EXTENSION:-$TARGET/extension/safari}
 export SAFARI_EXTENSION
 app=$(scripts/bundle-macos.sh --release)
 
 # The bundle's own copy of the CLI, already signed.
-scripts/package-cli.sh "$v" darwin-arm64 "$app/Contents/Helpers" "$out" > /dev/null
+scripts/package-cli.sh "$v" macos-arm64 "$app/Contents/Helpers" "$out" > /dev/null
 
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
 bash .github/release/make-dmg.sh "$app" "$dmg"

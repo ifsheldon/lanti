@@ -4,7 +4,7 @@
 # into dist/ or <out>:
 #   <cli>-setup-<v>-windows-<x64|arm64>.exe    the per-user setup (apps/setup), the app and CLI inside it
 #   <cli>-<v>-windows-<x64|arm64>-portable.exe the same app alone, to run anywhere (src/portable.rs)
-#   <cli>-<v>-windows-<x64|arm64>.exe          the CLI alone, for scripts and agents
+#   <cli>-cli-<v>-windows-<x64|arm64>.exe      the CLI alone, for scripts and agents
 #   <cli>-<v>-windows-licenses.txt             (x64) the licence texts, which the two single files can't carry
 #   SHA256SUMS                                their checksums
 # Unsigned: Hex Authenticode-signs its executables and installers through Azure Artifact
@@ -32,7 +32,7 @@ case "$arch" in
   *) echo "READER_WINDOWS_ARCH must be x86_64 or aarch64." >&2; exit 1 ;;
 esac
 triple="$arch-pc-windows-msvc"
-cli="$out/$CLI-$v-windows-$label.exe"
+cli="$out/$CLI_FILE-$v-windows-$label.exe"
 setup="$out/$CLI-setup-$v-windows-$label.exe"
 portable="$out/$CLI-$v-windows-$label-portable.exe"
 rm -f "$cli" "$setup" "$portable" "$out/SHA256SUMS"

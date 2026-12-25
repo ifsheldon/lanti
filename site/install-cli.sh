@@ -46,7 +46,7 @@ fail() {
 
 case "$(uname -s)" in
   Linux) os="linux" ;;
-  Darwin) os="darwin" ;;
+  Darwin) os="macos" ;;
   *) fail "unsupported operating system $(uname -s); on Windows, run install.ps1 from https://github.com/$repo/releases/latest" ;;
 esac
 
@@ -56,7 +56,7 @@ case "$(uname -m)" in
   *) fail "unsupported architecture $(uname -m)" ;;
 esac
 # A shell under Rosetta says x86_64 on Apple silicon.
-if [ "$os" = darwin ] && [ "$arch" = x64 ]; then
+if [ "$os" = macos ] && [ "$arch" = x64 ]; then
   [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = 1 ] || fail "$name for macOS needs a Mac with Apple silicon"
   arch="arm64"
 fi
@@ -185,7 +185,7 @@ uninstall() {
   if [ ! -e "$dir/$cli" ] && [ ! -L "$dir/$cli" ] && [ ! -e "$dir/$app" ] && [ ! -e "$bundle" ] && [ ! -e "$desktop" ]; then
     echo "$name isn't in $dir. If it was installed in another folder, name that in READER_INSTALL (on macOS, READER_APPLICATIONS)."
   fi
-  if [ "$os" = darwin ] && our_link "$dir/$cli"; then
+  if [ "$os" = macos ] && our_link "$dir/$cli"; then
     rm -f "${dir:?}/${cli:?}"
     echo "Removed $dir/$cli"
   fi
@@ -212,7 +212,7 @@ uninstall() {
     for text in $texts; do rm -f "${shared:?}/${text:?}"; done
     rmdir "$shared" 2>/dev/null || true
   fi
-  if [ "$os" = darwin ] && [ -d "$bundle" ] && [ "$(bundle_id "$bundle")" = "$id" ]; then
+  if [ "$os" = macos ] && [ -d "$bundle" ] && [ "$(bundle_id "$bundle")" = "$id" ]; then
     rm -rf "$bundle"
     echo "Removed $bundle"
   fi
@@ -323,13 +323,15 @@ get() {
 }
 
 platform="$os-$arch$libc"
-if [ "$os" = darwin ] && [ -z "$cli_only" ]; then
+if [ "$os" = macos ] && [ -z "$cli_only" ]; then
   file="$(release_file "^$name-.+-macos-$arch[.]zip\$")"
   version="${file#"$name-"}"
   version="${version%"-macos-$arch.zip"}"
 else
-  file="$(release_file "^$cli-.+-$platform[.]tar[.]gz\$")"
-  version="${file#"$cli-"}"
+  # glibc Linux's holds the app too; the others hold the command alone, and are named for it.
+  [ "$platform" = "linux-$arch" ] && package="$cli" || package="$cli-cli"
+  file="$(release_file "^$package-.+-$platform[.]tar[.]gz\$")"
+  version="${file#"$package-"}"
   version="${version%"-$platform.tar.gz"}"
 fi
 [ -n "$file" ] || fail "the release at $base has no $platform build"
@@ -339,7 +341,7 @@ fi
 echo "Downloading $what $version for $platform..."
 get "$file"
 
-if [ "$os" = darwin ] && [ -z "$cli_only" ]; then
+if [ "$os" = macos ] && [ -z "$cli_only" ]; then
   /usr/bin/ditto -x -k "$tmp/$file" "$tmp/app"
   [ "$(bundle_id "$tmp/app/$name.app")" = "$id" ] || fail "$file does not hold $name.app ($id)"
   if [ -e "$bundle" ] && [ "$(bundle_id "$bundle")" != "$id" ]; then

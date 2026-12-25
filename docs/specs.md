@@ -1774,6 +1774,7 @@ Linux（glibc）下应用和命令行启动时把 malloc 的 mmap 阈值固定�
   - 安装和卸载时应用开着，就像点了关闭按钮那样请它关掉，没保存的由它自己问；不强行结束。它设了留在后台也一样，一次就能卸掉。
 - 发布由所有者手动触发，在 GitHub 的机器上构建，先存成草稿，所有者看过再公开。GitHub 缺 Mac 时，macOS 那一份的构建、签名和签名后的检查可以改在所有者的 Mac 上做，各用一台用完就删的虚拟机。
 - 除了应用，每次发布还有单独的命令行程序、`install.sh`（macOS 和 Linux）和 `install.ps1`（Windows）。安装脚本从最新发布的地址下载，先验证签名。
+  - 文件名里 Mac 一律写 `macos`。只含命令行的包叫 `lanti-cli-…`，从名字就看得出里面没有应用。
   - 只装命令行的 `install-cli.sh` 和 `install-cli.ps1` 放在官网的根目录，从 GitHub 下载程序。它们和上面两个是同一份源文件，由 `scripts/site-docs.py` 生成，所以验证签名的代码只有一份。
     - 装到 `~/.local/bin`，Windows 上是 `%LOCALAPPDATA%\Programs\Lanti CLI`，并加进用户的 PATH。应用已经带来命令的，不重复装；同名的是别人的程序，不覆盖。Linux 上装静态的那份。
   - `install.sh` 在 macOS 上装应用，再像应用自己做的那样建命令的链接（11.4）。

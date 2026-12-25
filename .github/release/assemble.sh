@@ -12,11 +12,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 in=$(posix "$1")
 dist=$(posix "$2")
 v=$RELEASE_VERSION
-files=("$NAME-$v-macos-arm64.zip" "$NAME-$v-macos-arm64.dmg" "$CLI-$v-darwin-arm64.tar.gz" "$CLI-$v-windows-licenses.txt")
+files=("$NAME-$v-macos-arm64.zip" "$NAME-$v-macos-arm64.dmg" "$CLI_FILE-$v-macos-arm64.tar.gz" "$CLI-$v-windows-licenses.txt")
 for arch in x64 arm64; do
-  files+=("$CLI-$v-linux-$arch.tar.gz" "$CLI-$v-linux-$arch-musl.tar.gz" "$CLI-$v-linux-$arch.deb"
+  files+=("$CLI-$v-linux-$arch.tar.gz" "$CLI_FILE-$v-linux-$arch-musl.tar.gz" "$CLI-$v-linux-$arch.deb"
     "$CLI-$v-linux-$arch.rpm" "$CLI-$v-linux-$arch.AppImage"
-    "$CLI-$v-windows-$arch.exe" "$CLI-setup-$v-windows-$arch.exe" "$CLI-$v-windows-$arch-portable.exe")
+    "$CLI_FILE-$v-windows-$arch.exe" "$CLI-setup-$v-windows-$arch.exe" "$CLI-$v-windows-$arch-portable.exe")
 done
 mkdir -p "$dist"
 [ -z "$(ls -A "$dist")" ] || die "$dist isn't empty."
