@@ -386,10 +386,12 @@ fn rekey(r: &Rekey, k: &Kit, layer: &mut Vec<El>) {
                     .color(c.text_base)
                     .caret(c.text_base, k.selection())
                     .on_edit_opt(rune::edit_access_opt(|s: &mut App| renames(s).map(|r| &mut r.edit)))
-                    .on_submit(|s: &mut App, _: &mut Tx| {
+                    .on_submit(|s: &mut App, tx: &mut Tx| {
                         if let Some(r) = renames(s) {
                             r.take();
                         }
+                        // Not to the first box, which the next Return would untick.
+                        tx.focus(GO, false);
                     })
                     .on_focus_change(move |s: &mut App, on: bool, _: &mut Tx| {
                         if let Some(r) = renames(s).filter(|r| !on && r.at == Some(i)) {
@@ -435,6 +437,10 @@ fn rekey(r: &Rekey, k: &Kit, layer: &mut Vec<El>) {
     let go = |s: &mut App, _: &mut Tx| {
         let Some(Ask::Rekey(id, r)) = &mut s.library.files.ask else { return };
         r.take();
+        if let Some(wrong) = r.rows.iter().find(|r| r.on && !lanti_library::key::is_valid(&r.new)) {
+            r.error = Some(format!("{}: {}", wrong.old, crate::library::why::not_a_key(&wrong.new)));
+            return;
+        }
         let id = *id;
         let keys: Vec<(usize, String)> = r.rows.iter().filter(|r| r.on).map(|r| (r.entry, r.new.clone())).collect();
         match change(s, id, |f| f.rekeyed(&keys)) {
