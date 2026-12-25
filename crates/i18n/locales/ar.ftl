@@ -4132,6 +4132,7 @@ library-folder-about = { $count ->
     [one] يُنسخ ملف PDF واحد إلى «{ $project }».
     [two] يُنسخ ملفا PDF إلى «{ $project }».
     [few] تُنسخ { $count } ملفات PDF إلى «{ $project }».
+    [many] يُنسخ { $count } ملفًا بصيغة PDF إلى «{ $project }».
    *[other] يُنسخ { $count } ملف PDF إلى «{ $project }».
 }
 library-folder-collections = تصبح المجلدات الموجودة داخله مجموعات.
