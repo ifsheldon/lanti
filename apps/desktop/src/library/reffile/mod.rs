@@ -6,7 +6,8 @@
 //! What a file holds and how it is changed is `lanti_library::reffile`'s; here is what the tab
 //! keeps: the file as it is now, the changes made to undo, and what the table shows of it. A
 //! `.bib` is written where it is, on Save. Another format is never changed where it is: the first
-//! change makes a `.bib` of it in memory, saved as a new file.
+//! change makes a `.bib` of it in memory, saved as a new file. What isn't saved outlives a crash
+//! (`recovery`).
 //!
 //! These tabs aren't the reader's (`crate::tab::Tab`), which holds a PDF everywhere it is used:
 //! they stand beside them as the library's do.
@@ -15,6 +16,7 @@ mod ask;
 mod detail;
 mod doc;
 mod entries;
+pub mod recovery;
 mod save;
 mod tabs;
 mod view;
@@ -83,6 +85,8 @@ pub struct State {
     refused: Option<PathBuf>,
     /// The shown project's items by what makes two the same paper, and which project's as of when.
     index: Option<(PathBuf, u64, dup::Index)>,
+    /// What a session that didn't end had unsaved, not answered yet.
+    found: Vec<recovery::Found>,
     lane: Lane,
 }
 
@@ -133,6 +137,11 @@ enum News {
     Written(Box<Writing>, PathBuf, Option<Box<Content>>),
     /// The new file couldn't be written, and why.
     Unwritten(u64, PathBuf, String),
+    /// What a session that didn't end left behind, one of those read for its tab, and a tab
+    /// whose changes couldn't be kept.
+    Found(Vec<recovery::Found>),
+    Recovered(u64, recovery::Found, Result<Box<recovery::Before>, String>),
+    Unkept(u64),
 }
 
 fn shown_id(s: &App) -> Option<u64> {
@@ -143,8 +152,15 @@ fn shown_id(s: &App) -> Option<u64> {
 }
 
 /// The files' tabs, by the reader's own reckoning of a closing: "Don't save" was said to it.
-fn let_go(s: &App, id: u64) -> bool {
+fn may_go(s: &App, id: u64) -> bool {
     s.edit.discarding.contains(&id)
+}
+
+/// "Don't save", and nothing calls the closing off any more: what it holds counts as saved.
+pub fn let_go(s: &mut App, id: u64) {
+    if let Some(d) = find(s, id) {
+        d.saved = Some(d.undo.len());
+    }
 }
 
 /// Whether a reference file is the tab showing.
@@ -173,6 +189,7 @@ pub(super) fn follow_moved(s: &mut App, moved: &moved::Moved) {
     for d in &mut s.library.files.open {
         if let Some(now) = moved.path(&d.path) {
             d.path = now;
+            d.kept.outdated();
             any = true;
         }
     }
@@ -204,6 +221,13 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
             News::Unconverted(id, how, why) => unconverted(s, id, how, why),
             News::Written(w, to, content) => written(s, *w, to, content, tx),
             News::Unwritten(id, to, why) => unwritten(s, id, &to, why),
+            News::Found(found) => recovery::offer(s, found),
+            News::Recovered(id, found, before) => recovery::recovered(s, id, found, before),
+            News::Unkept(id) => {
+                if let Some(d) = find(s, id) {
+                    d.kept.outdated();
+                }
+            }
         }
     }
     changed |= ask::next(s, tx);
@@ -222,6 +246,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     for id in look {
         load(s, id);
     }
+    recovery::poll(s, tx);
     changed | mark(s)
 }
 
@@ -236,10 +261,7 @@ fn landed(s: &mut App, id: u64, of: u64, read: Result<Box<Content>, Unreadable>)
         Ok(c) if d.content.as_ref().is_some_and(|have| have.disk == c.disk) => {}
         Ok(_) if d.dirty() => ask::later(s, ask::Ask::Changed(id, None)),
         Ok(c) => {
-            d.take(*c);
-            if let Some(&first) = d.visible.first().filter(|_| d.table.cursor().is_none()) {
-                d.table.select(d.row_id(first));
-            }
+            d.show(*c);
             prepare(s, id);
         }
         Err(e) if d.content.is_none() => {

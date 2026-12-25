@@ -4,7 +4,7 @@ use crate::library::backend::jobs::guarded;
 use crate::library::errors;
 use crate::library::tabs::{self, Front};
 use super::doc::{Unreadable, read};
-use super::{AT_ONCE, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, WATCHED, ask, doc, find, settled, shown_id, view};
+use super::{AT_ONCE, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, WATCHED, ask, doc, find, recovery, settled, shown_id, view};
 use crate::app::App;
 use crate::edit::Closing;
 use lanti_library::reffile::RefFile;
@@ -131,8 +131,9 @@ pub(super) fn drop_doc(s: &mut App, id: u64) {
     let was = shown_id(s) == Some(id);
     let st = &mut s.library.files;
     let Some(at) = st.open.iter().position(|d| d.id == id) else { return };
-    let d = st.open.remove(at);
+    let mut d = st.open.remove(at);
     ask::gone(s, id);
+    recovery::forget(s, std::mem::take(&mut d.kept));
     let st = &mut s.library.files;
     if was {
         match st.open.get(at).or_else(|| at.checked_sub(1).and_then(|i| st.open.get(i))).map(|d| d.id) {
@@ -223,12 +224,16 @@ pub fn open(s: &mut App, path: &Path) -> bool {
         return false;
     }
     let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    in_its_tab(s, path, |_, _| {});
+    true
+}
+
+/// `then` with the tab the file at `path` is in, whichever window's, or a new one: it shows.
+pub(super) fn in_its_tab(s: &mut App, path: PathBuf, then: impl FnOnce(&mut App, u64) + Send + 'static) {
     if let Some(h) = window_with(s, &path).filter(|w| *w != s.id).and_then(crate::windows::handle) {
-        h.update(move |s: &mut App, _: &mut Tx| {
-            open(s, &path);
-        });
+        h.update(move |s: &mut App, _: &mut Tx| in_its_tab(s, path, then));
         h.open();
-        return true;
+        return;
     }
     let start = s.tab().filter(|t| t.start).map(|t| t.id);
     let id = match s.library.files.open.iter().find(|d| d.path == path) {
@@ -242,7 +247,7 @@ pub fn open(s: &mut App, path: &Path) -> bool {
         show(s, id);
     }
     s.mark_dirty();
-    true
+    then(s, id);
 }
 
 pub(super) fn add(s: &mut App, path: PathBuf) -> u64 {

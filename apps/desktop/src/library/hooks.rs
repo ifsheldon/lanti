@@ -68,6 +68,12 @@ pub fn frame(s: &mut App, tx: &mut Tx) -> bool {
 /// Whether something is still being read or written (`--settle` waits for it).
 pub use super::poll::loading as busy;
 
+/// The first page is up: what a session that didn't end had unsaved in its reference files is
+/// looked for, with the documents' journals.
+pub use super::reffile::recovery::look as recovering;
+/// There is some, not answered yet; and its rows in the question about it.
+pub use super::reffile::recovery::{found as recovered, rows as recovered_rows};
+
 /// The person came to this window from another of the app's: the next launch starts with its
 /// project.
 pub use super::table::rows::came_forward as window_switched;
@@ -122,6 +128,7 @@ pub fn quitting(s: &mut App) {
 
 fn keep_what_is_open(s: &mut App) {
     poll::catch_up(s);
+    reffile::recovery::catch_up(s);
     editing::settle_all(s);
     remember::save_all(s);
 }
@@ -156,6 +163,8 @@ pub use super::annotations::leaving as tab_saved;
 pub use super::annotations::list::{leave as tab_may_close, leave_all as tabs_may_close};
 /// It is closing: an attachment's place is kept.
 pub use super::backend::remember::closing as tab_closing;
+/// "Don't Save" was said of the tab `id`, and its window closes now: a reference file's changes go.
+pub use super::reffile::let_go as tab_let_go;
 /// It goes to another window, and is there: with what an attachment's place is known by.
 pub use super::backend::remember::{arrived as tab_arrived, leaving as tab_leaving};
 /// The project a window shows, for another window and the session, which open it there; one from

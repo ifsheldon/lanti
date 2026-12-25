@@ -22,8 +22,8 @@ use std::time::Duration;
 
 /// A journal is written this long after the last edit, and a stream of edits waits no longer
 /// than `MOST`.
-const QUIET: Duration = Duration::from_secs(1);
-const MOST: Duration = Duration::from_secs(5);
+pub(crate) const QUIET: Duration = Duration::from_secs(1);
+pub(crate) const MOST: Duration = Duration::from_secs(5);
 
 /// A journal found at launch, offered back.
 pub struct Found {
@@ -60,6 +60,8 @@ enum Job {
     Delete { file: PathBuf, base: Option<PathBuf> },
     Scan { dir: PathBuf, waker: Option<Waker>, back: Sender<Vec<Found>> },
     Flush(SyncSender<()>),
+    /// The reference files' own (library/reffile/recovery.rs), in turn with the others.
+    Files(Box<dyn FnOnce() + Send>),
 }
 
 /// What's watched of one tab's editor.
@@ -135,6 +137,14 @@ fn send(s: &mut App, job: Job) {
         tx
     });
     let _ = tx.send(job);
+}
+
+/// `work` on the worker's thread, with the folder the journals are in: what a reference file has
+/// unsaved is kept there too. Not in tooling runs, which keep none.
+pub fn with_folder(s: &mut App, work: impl FnOnce(&Path) + Send + 'static) {
+    if let Some(dir) = dir(s) {
+        send(s, Job::Files(Box::new(move || work(&dir))));
+    }
 }
 
 struct OpenLog {
@@ -243,6 +253,7 @@ fn worker(rx: Receiver<Job>, heard: Arc<Mutex<Vec<Sender<Written>>>>) {
             Job::Flush(done) => {
                 let _ = done.send(());
             }
+            Job::Files(work) => work(),
         }
     }
 }
@@ -344,6 +355,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         s.recovery.found_rx = Some(rx);
         let waker = s.waker.clone();
         send(s, Job::Scan { dir: dir.clone(), waker, back });
+        crate::library::hooks::recovering(s);
     }
     if let Some(rx) = &s.recovery.found_rx
         && let Ok(found) = rx.try_recv()
@@ -351,7 +363,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         s.recovery.found_rx = None;
         if !found.is_empty() {
             s.recovery.found = found;
-            s.recovery.offer = true;
+            offer_the_rest(s);
             changed = true;
         }
     }
@@ -844,6 +856,11 @@ pub fn receipt(s: &App, k: &Kit) -> Option<El> {
     Some(text(t::saved_at(local_hhmm_of(*at))).font(k.ty.small).color(k.c.text_faint).ml(4.0).truncate().key("saved-receipt"))
 }
 
+/// The question stays while there is anything to answer.
+pub fn offer_the_rest(s: &mut App) {
+    s.recovery.offer = !s.recovery.found.is_empty() || crate::library::hooks::recovered(s);
+}
+
 fn restore(s: &mut App, idx: usize) {
     if idx >= s.recovery.found.len() {
         return;
@@ -861,7 +878,7 @@ fn restore(s: &mut App, idx: usize) {
         }
         s.recovery.pending.push((t.id, found));
     }
-    s.recovery.offer = !s.recovery.found.is_empty();
+    offer_the_rest(s);
 }
 
 fn discard_found(s: &mut App, idx: usize) {
@@ -874,12 +891,12 @@ fn discard_found(s: &mut App, idx: usize) {
     let keep_base = s.recovery.found.iter().any(|other| other.journal.document_path() == doc_path);
     let base = (!keep_base).then(|| base_beside(&found.file, &found.journal));
     send(s, Job::Delete { base, file: found.file });
-    s.recovery.offer = !s.recovery.found.is_empty();
+    offer_the_rest(s);
 }
 
 /// "Restore unsaved changes?": one row per document, with what changed since.
 pub fn dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
-    if !s.recovery.offer || s.recovery.found.is_empty() || s.recovery.result.is_some() {
+    if !s.recovery.offer || s.recovery.result.is_some() {
         return;
     }
     let mut rows = col().key("recovery-rows").w_full().px(16.0).pb(16.0).gap(4.0);
@@ -909,6 +926,7 @@ pub fn dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
         }
         rows = rows.child(line);
     }
+    rows = rows.children(crate::library::hooks::recovered_rows(s, k));
     Dialog::new("recovery", t::recovery_title()).close_label(t::close())
         .description(t::recovery_about(crate::i18n::display_name()))
         .width(500.0)
@@ -986,7 +1004,7 @@ pub(crate) fn local_datetime(secs: u64) -> (i32, u32, u32, u32, u32) {
 
 /// `14:32`, local time, from seconds since 1970.
 /// The local time of day at `secs`, as the current language's clock shows it.
-fn local_hhmm_of(secs: u64) -> String {
+pub(crate) fn local_hhmm_of(secs: u64) -> String {
     let (_, _, _, h, mi) = local_datetime(secs);
     reader_i18n::time(h, mi)
 }
