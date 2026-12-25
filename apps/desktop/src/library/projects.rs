@@ -4,6 +4,7 @@
 use super::back::Known;
 use super::{Failed, Load, export, ingest, save_prefs, show, trash};
 use crate::app::App;
+use lanti_library::guard;
 use lanti_library::registry::{KnownProject, Registry};
 use rune::Tx;
 use std::path::{Path, PathBuf};
@@ -15,13 +16,13 @@ pub(super) fn registry_path() -> Option<PathBuf> {
 /// The registry as it is on disk: the projects, global first.
 pub(super) fn read_registry() -> Known {
     let reg = registry_path().map(|p| Registry::load(&p));
-    let (mut projects, global) = match reg {
-        Some(Ok(r)) => (r.projects(), r.global()),
+    let (mut projects, global, unread) = match reg {
+        Some(Ok(r)) => (r.projects(), r.global(), false),
         Some(Err(e)) => {
             tracing::warn!("the project registry doesn't read: {e}");
-            (Vec::new(), None)
+            (Vec::new(), None, true)
         }
-        None => (Vec::new(), None),
+        None => (Vec::new(), None, false),
     };
     if let Some(g) = &global {
         if let Some(i) = projects.iter().position(|p| &p.path == g) {
@@ -31,7 +32,7 @@ pub(super) fn read_registry() -> Known {
             projects.insert(0, KnownProject { path: g.clone(), name: None });
         }
     }
-    Known { projects, global }
+    Known { projects, global, unread }
 }
 
 /// The project at `path` becomes the current one.
@@ -103,7 +104,7 @@ pub fn choose_folder(_s: &mut App, tx: &mut Tx, global: bool) {
 
 /// `dir` as a project, and the library shows it; why not when it can't be one.
 pub(super) fn add(s: &mut App, dir: &Path, global: bool) {
-    if let Err(e) = use_folder(dir, global) {
+    if let Err(e) = use_folder(dir, global, false) {
         s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_add_project().to_string(), details: Some(Refused::new(&e, dir).map_or_else(|| super::why::why_at(&e), |r| r.words)), shown: false });
         return;
     }
@@ -134,16 +135,43 @@ impl Refused {
 
 /// Take `dir` as a project, making one there unless it is one, and add it to the registry: as
 /// the global project when asked, or when it's the first. One that is there must open: a folder
-/// the system keeps the app out of is refused here, where another can be chosen.
-pub(crate) fn use_folder(dir: &Path, global: bool) -> lanti_library::Result<()> {
+/// the system keeps the app out of is refused here, where another can be chosen. `anew`: a damaged
+/// registry, which the person was told of, is put aside for a new one; else it is refused.
+pub(crate) fn use_folder(dir: &Path, global: bool, anew: bool) -> lanti_library::Result<()> {
     let marker = crate::brand::PROJECT_FILE;
     // The registry first: one that can't be read leaves the folder as it was.
     let path = registry_path().ok_or_else(|| lanti_library::Error::new("io", "no config folder"))?;
-    Registry::load(&path)?;
+    let damaged = match Registry::load(&path) {
+        Err(e) if anew && is_damaged(&e) => true,
+        read => read.map(|_| false)?,
+    };
     if dir.join(marker).is_file() {
         lanti_library::project::Project::open(dir, marker)?;
     } else {
         lanti_library::project::plan_init(dir, marker, &lanti_library::project::InitOptions::default())?.apply()?;
     }
+    if damaged {
+        put_aside(&path)?;
+    }
     Registry::change(&path, |reg| if global || reg.global().is_none() { reg.set_global(dir) } else { reg.add(dir, None).map(drop) })
+}
+
+/// What is in the registry is no list of projects; not one the system keeps the app out of.
+fn is_damaged(e: &lanti_library::Error) -> bool {
+    matches!(e.code, "invalid_registry" | "unparseable")
+}
+
+/// The damaged registry at `path` moved to a name beside it that is free: what can still be read in
+/// it by eye is the only record of the other projects.
+fn put_aside(path: &Path) -> lanti_library::Result<()> {
+    let _held = guard::beside(path)?;
+    // Mended since, or put aside by another process.
+    if !Registry::load(path).is_err_and(|e| is_damaged(&e)) {
+        return Ok(());
+    }
+    let named = |n: u32| path.with_extension(if n == 0 { "toml.bad".to_string() } else { format!("toml.bad{n}") });
+    let Some(to) = (0..).map(named).find(|p| p.symlink_metadata().is_err()) else { return Ok(()) };
+    std::fs::rename(path, &to).map_err(|e| lanti_library::Error::io(path, e))?;
+    tracing::warn!("the damaged project registry is kept at {}", to.display());
+    Ok(())
 }

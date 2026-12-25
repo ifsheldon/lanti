@@ -3363,6 +3363,7 @@ library-change = Cambia…
 library-location-about = Qui vengono create una cartella { $refs } e un file di progetto.
 library-choose-a-folder = Scegli una cartella per la libreria.
 library-couldnt-make = Impossibile usare questa cartella: { $why }
+library-list-unread = Impossibile leggere l’elenco dei tuoi progetti. I tuoi articoli sono ancora nelle loro cartelle: scegli di nuovo la cartella della tua libreria, poi aggiungi gli altri progetti.
 library-cant-make-folder = Impossibile creare questa cartella. Controlla il nome e che il disco sia presente.
 library-refused = { $app } non ha il permesso di usare questa cartella. Scegline un’altra o cambiane i permessi.
 library-refused-privacy = { $app } non ha il permesso di usare questa cartella. Scegline un’altra o consenti l’accesso in Impostazioni di Sistema.

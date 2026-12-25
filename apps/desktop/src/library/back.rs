@@ -51,6 +51,8 @@ pub enum News {
 pub struct Known {
     pub projects: Vec<KnownProject>,
     pub global: Option<PathBuf>,
+    /// The registry is there and doesn't read: not a first start, though it looks like one.
+    pub unread: bool,
 }
 
 /// A project some window shows.

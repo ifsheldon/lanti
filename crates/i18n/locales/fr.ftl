@@ -3409,6 +3409,7 @@ library-change = Modifier…
 library-location-about = Un dossier { $refs } et un fichier de projet y sont créés.
 library-choose-a-folder = Choisissez un dossier pour la bibliothèque.
 library-couldnt-make = Impossible d’utiliser ce dossier : { $why }
+library-list-unread = Impossible de lire la liste de vos projets. Vos articles sont toujours dans leurs dossiers : choisissez à nouveau le dossier de votre bibliothèque, puis ajoutez les autres projets.
 library-cant-make-folder = Impossible de créer ce dossier. Vérifiez son nom et que le disque est bien là.
 library-refused = { $app } n’est pas autorisé à utiliser ce dossier. Choisissez-en un autre ou modifiez ses autorisations.
 library-refused-privacy = { $app } n’est pas autorisé à utiliser ce dossier. Choisissez-en un autre ou autorisez l’accès dans Réglages Système.

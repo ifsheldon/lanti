@@ -3087,6 +3087,7 @@ library-change = 変更…
 library-location-about = ここに { $refs } フォルダとプロジェクトファイルが作成されます。
 library-choose-a-folder = ライブラリのフォルダを選択してください。
 library-couldnt-make = このフォルダは使用できません：{ $why }
+library-list-unread = プロジェクトの一覧を読み込めませんでした。論文は元のフォルダに残っています。ライブラリのフォルダをもう一度選び、そのあとでほかのプロジェクトを追加してください。
 library-cant-make-folder = このフォルダは作成できません。名前と、保存先のディスクがあるかどうかを確認してください。
 library-refused = { $app } にはこのフォルダを使用する権限がありません。別のフォルダを選択するか、アクセス権を変更してください。
 library-refused-privacy = { $app } にはこのフォルダを使用する権限がありません。別のフォルダを選択するか、「システム設定」で許可してください。

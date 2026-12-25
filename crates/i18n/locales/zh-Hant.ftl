@@ -3076,6 +3076,7 @@ library-change = 更改…
 library-location-about = 會在這裡建立一個 { $refs } 資料夾和一個專案檔案。
 library-choose-a-folder = 請選擇文獻庫的資料夾。
 library-couldnt-make = 無法使用這個資料夾：{ $why }
+library-list-unread = 讀不了你的專案列表。論文都還在原來的資料夾裡：請重新選擇文獻庫的資料夾，再把其他專案加回來。
 library-cant-make-folder = 沒辦法新增這個資料夾。請檢查它的名稱，以及它所在的磁碟還在不在。
 library-refused = { $app }沒有權限使用這個資料夾。請換一個，或者修改它的權限。
 library-refused-privacy = { $app }沒有權限使用這個資料夾。請換一個，或者在「系統設定」裡允許。

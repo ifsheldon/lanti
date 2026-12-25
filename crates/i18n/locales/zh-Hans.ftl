@@ -3060,6 +3060,7 @@ library-change = 更改…
 library-location-about = 会在这里建一个 { $refs } 文件夹和一个项目文件。
 library-choose-a-folder = 请选择文献库的文件夹。
 library-couldnt-make = 无法使用这个文件夹：{ $why }
+library-list-unread = 读不了您的项目列表。论文都还在原来的文件夹里：请重新选择文献库的文件夹，再把其他项目加回来。
 library-cant-make-folder = 没法新建这个文件夹。请检查它的名字，以及它所在的磁盘还在不在。
 library-refused = { $app }没有权限使用这个文件夹。请换一个，或者修改它的权限。
 library-refused-privacy = { $app }没有权限使用这个文件夹。请换一个，或者在“系统设置”里允许。

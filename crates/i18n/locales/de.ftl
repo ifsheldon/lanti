@@ -3312,6 +3312,7 @@ library-change = Ändern …
 library-location-about = Hier werden ein Ordner { $refs } und eine Projektdatei angelegt.
 library-choose-a-folder = Wähle einen Ordner für die Bibliothek.
 library-couldnt-make = Dieser Ordner kann nicht verwendet werden: { $why }
+library-list-unread = Die Liste deiner Projekte konnte nicht gelesen werden. Deine Artikel sind noch in ihren Ordnern: Wähle den Ordner deiner Bibliothek noch einmal und füge dann die anderen Projekte hinzu.
 library-cant-make-folder = Dieser Ordner kann nicht erstellt werden. Prüfe seinen Namen und ob das Laufwerk vorhanden ist.
 library-refused = { $app } darf diesen Ordner nicht verwenden. Wähle einen anderen oder ändere seine Zugriffsrechte.
 library-refused-privacy = { $app } darf diesen Ordner nicht verwenden. Wähle einen anderen oder erlaube den Zugriff in den Systemeinstellungen.

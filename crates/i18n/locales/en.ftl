@@ -5165,6 +5165,8 @@ library-location-about = A { $refs } folder and a project file are made here.
 library-choose-a-folder = Choose a folder for the library.
 # The welcome: error under the folder field when the library can't be made there, with why.
 library-couldnt-make = Couldn’t use this folder: { $why }
+# The welcome, over its screens: the app's list of projects (a file of its own) is there but can't be read, so the app starts as if it were new. The folders themselves are untouched.
+library-list-unread = Couldn’t read the list of your projects. Your papers are still in their folders: choose your library’s folder again, then add the other projects.
 # The welcome: error under the folder field when the folder typed isn't there and can't be made: a name that isn't allowed, a disk that isn't there.
 library-cant-make-folder = This folder can’t be made. Check its name, and that the disk it’s on is there.
 # The welcome, under the folder field, and the library view when a project can't be opened: the system doesn't let the app use the folder. $app is the app's name.

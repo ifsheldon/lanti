@@ -150,7 +150,7 @@ pub(super) fn complete(s: &mut App) -> bool {
     if had && s.library.global.as_ref() == Some(&dir) {
         return true;
     }
-    if let Err(e) = super::use_folder(&dir, true) {
+    if let Err(e) = super::use_folder(&dir, true, s.library.back.known().unread) {
         tracing::warn!("couldn't set up the library at {}: {e}", dir.display());
         let words = || if !had && cant_be_made(&e, &dir) { t::library_cant_make_folder().to_string() } else { t::library_couldnt_make(super::why::why(&e)) };
         s.library.first.error = Some(Refused::new(&e, &dir).unwrap_or_else(|| Refused { words: words(), settings: false }));
