@@ -7,7 +7,7 @@ use super::details::{self, editing, shown_fields};
 use super::first_run::{self, tour};
 use super::ingest::{self, by_hand, folder};
 use super::sidebar::collections;
-use super::table::{column_drag, columns, row_drag};
+use super::table::{column_drag, columns, filters, row_drag};
 use super::{Data, TABLE, drop_layer, links, notice, prefs, reffile, shelf, tabs, trace};
 use crate::windows;
 use lanti_library::{Collection, Item};
@@ -104,7 +104,7 @@ pub struct State {
     /// Which fields the details pane shows.
     pub(super) fields: shown_fields::Fields,
     /// The ranges the date columns are filtered by, in the strip over the table.
-    pub(super) ranges: Vec<columns::Range>,
+    pub(super) ranges: Vec<filters::Range>,
     /// Collections folded in the sidebar, by path, of each project (its root).
     pub(super) folded: BTreeMap<PathBuf, HashSet<String>>,
     /// What is being typed in the details pane.
@@ -350,7 +350,7 @@ impl State {
         };
         let t0 = rune::time::now();
         let words = lanti_library::search::query_words(&self.search.text);
-        let mut filter = Filter { dates: self.ranges.iter().filter_map(columns::Range::filter).collect(), ..Filter::default() };
+        let mut filter = Filter { dates: self.ranges.iter().filter_map(filters::Range::filter).collect(), ..Filter::default() };
         match &self.pick {
             Pick::All => {}
             Pick::Collection(c) => filter.collection = Some(collections::parts(c)),
