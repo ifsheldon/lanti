@@ -38,14 +38,14 @@
 //! own outcome, and one failing doesn't stop the rest (spec 7.2: each input's result reported).
 
 use crate::fsio::write_atomic;
-use crate::ingest::dup::{self, Rule};
 use crate::hidden::{self, Hidden};
-use crate::ingest::{into_place, refuse_symlinks};
+use crate::ingest::dup::{self, Rule};
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE, is_item};
 use crate::link::{self, Link, State, Unlinked};
 use crate::rename;
 use crate::scan::{self, Library};
-use crate::{Error, Result, collection, guard, key, lock};
+use crate::tree::{copy_checked, copy_tree, entries_of, into_place, move_file, refuse_symlinks, regular, stamps, survey, taken};
+use crate::{Error, Result, collection, guard, key};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::io::ErrorKind;
@@ -168,13 +168,6 @@ fn invalid(msg: String) -> Error {
     Error::new("invalid_argument", msg)
 }
 
-/// A regular file: not a link, and not a pipe or device, which a copy would read forever or
-/// not at all.
-#[expect(clippy::filetype_is_file, reason = "regular files only is the point: a link or a pipe is never copied")]
-fn regular(t: std::fs::FileType) -> bool {
-    t.is_file()
-}
-
 /// The collection `parts` in `lib`'s project: its folder in every reference directory that has
 /// it. A folder reached through a link, or one that is an item, is refused.
 fn find_collection(lib: &Library, parts: &[String]) -> Result<Source> {
@@ -217,103 +210,17 @@ fn spelled(dir: &Path, name: &OsStr) -> OsString {
     name.to_str().and_then(|n| collection::spelled(dir, n)).map_or_else(|| name.to_os_string(), OsString::from)
 }
 
-/// What is in the folder `dir`, all of it or an error: what a list cut short leaves out would be
-/// neither copied nor missed.
-pub(crate) fn entries_of(dir: &Path) -> Result<Vec<std::fs::DirEntry>> {
-    std::fs::read_dir(dir).and_then(Iterator::collect).map_err(|e| Error::io(dir, e))
-}
-
-/// What a copy of an item folder is made of: paths relative to it, a folder before what is in it.
-#[derive(Default)]
-struct Survey {
-    folders: Vec<PathBuf>,
-    files: Vec<PathBuf>,
-    /// Links and what else isn't a file or a folder: never copied.
-    skipped: Vec<String>,
-}
-
-/// The folder `src` looked through for a copy, each file opened to see that it can be read.
-fn survey(src: &Path) -> Result<Survey> {
-    fn look(src: &Path, rel: &Path, out: &mut Survey) -> Result<()> {
-        let mut entries = entries_of(&src.join(rel))?;
-        entries.sort_by_key(std::fs::DirEntry::file_name);
-        for e in entries {
-            let (from, rel) = (e.path(), rel.join(e.file_name()));
-            let t = e.file_type().map_err(|err| Error::io(&from, err))?;
-            if t.is_dir() {
-                out.folders.push(rel.clone());
-                look(src, &rel, out)?;
-            } else if regular(t) {
-                std::fs::File::open(&from).map_err(|err| Error::io(&from, err))?;
-                out.files.push(rel);
-            } else {
-                out.skipped.push(crate::project::rel(src, &from));
-            }
-        }
-        Ok(())
-    }
-    let mut out = Survey::default();
-    look(src, Path::new(""), &mut out)?;
-    Ok(out)
-}
-
-/// Copy the folder `src` into the new folder `dst` (made already), file by file
-/// ([`crate::clone::copy_file`]). What isn't copied is given back ([`Survey::skipped`]); when
-/// `moving` it is an error instead, as the original would be removed without it.
-fn copy_tree(src: &Path, dst: &Path, moving: bool) -> Result<Vec<String>> {
-    let s = survey(src)?;
-    if let Some(odd) = s.skipped.first().filter(|_| moving) {
-        let odd = src.join(odd);
-        return Err(invalid(format!("{} is a symlink or a special file: it can't go to another disk without following it, so nothing was moved", odd.display())).at(&odd));
-    }
-    for f in &s.folders {
-        let to = dst.join(f);
-        #[expect(clippy::create_dir, reason = "inside a folder this copy made: nothing else can be there")]
-        std::fs::create_dir(&to).map_err(|e| Error::io(&to, e))?;
-    }
-    for f in &s.files {
-        let from = src.join(f);
-        crate::clone::copy_file(&from, &dst.join(f)).map_err(|e| Error::io(&from, e))?;
-    }
-    Ok(s.skipped)
-}
-
-/// Before an original is removed: every file under `src` has a copy under `dst` with the same
-/// bytes, synced to disk.
-fn verify_tree(src: &Path, dst: &Path) -> Result<()> {
-    for e in entries_of(src)? {
-        let (from, to) = (e.path(), dst.join(e.file_name()));
-        if e.file_type().is_ok_and(|t| t.is_dir()) {
-            verify_tree(&from, &to)?;
-            continue;
-        }
-        crate::fsio::sync(&to).map_err(|err| Error::io(&to, err))?;
-        let (a, b) = (lock::hash_file(&from).map_err(|err| Error::io(&from, err))?, lock::hash_file(&to).map_err(|err| Error::io(&to, err))?);
-        if a != b {
-            return Err(Error::new("io", format!("the copy of {} doesn't have its bytes ({b}, not {a}); the original stays", from.display())).at(&to));
-        }
-    }
-    Ok(())
-}
-
 /// The files of an item folder renamed and rewritten in place for its new key (in a folder
 /// being built: a failure throws the folder away).
 fn rekey_in(dir: &Path, old: &str, new: &str) -> Result<()> {
     let (moves, writes) = rename::rewrites(dir, old, new)?;
     for (a, b) in moves {
-        rename::rename_fresh(&dir.join(&a), &dir.join(&b))?;
+        crate::tree::rename_fresh(&dir.join(&a), &dir.join(&b))?;
     }
     for (name, text) in writes {
         write_atomic(&dir.join(name), text.as_bytes())?;
     }
     Ok(())
-}
-
-/// The folder `src` copied into the new folder `dst`, checked byte for byte: what is there of `src`
-/// goes next.
-pub(crate) fn copy_checked(src: &Path, dst: &Path) -> Result<()> {
-    copy_tree(src, dst, true)?;
-    verify_tree(src, dst)
 }
 
 /// The item folder `src` copied into the hidden folder `stage`, and the links not copied. With
@@ -362,43 +269,9 @@ fn put_in_place(stage: &Hidden, fin: &Path, src: &Path) -> Result<()> {
         rekey_in(stage, &old, &new).map_err(|e| Error { path: e.path.clone().map(there), ..e })?;
     }
     if fin.exists() {
-        return Err(link::taken(fin));
+        return Err(taken(fin));
     }
     into_place(stage, fin)
-}
-
-/// Every file and folder in the tree `dir`, with its size and time: whether a copy of it is still
-/// a copy of what is there.
-fn stamps(dir: &Path) -> std::io::Result<Vec<(PathBuf, u64, Option<SystemTime>)>> {
-    let mut out = Vec::new();
-    let mut todo = vec![dir.to_path_buf()];
-    while let Some(d) = todo.pop() {
-        for e in std::fs::read_dir(d)? {
-            let e = e?;
-            let m = e.metadata()?;
-            if m.is_dir() {
-                todo.push(e.path());
-            }
-            out.push((e.path(), m.len(), m.modified().ok()));
-        }
-    }
-    out.sort();
-    Ok(out)
-}
-
-/// A loose file of a collection moved to `to`, where nothing is: to another file system as an item
-/// goes there, copied and checked before the original is removed. After an error it is where it was.
-fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
-    match std::fs::rename(from, to) {
-        Err(e) if e.kind() == ErrorKind::CrossesDevices => {}
-        r => return r,
-    }
-    // Leaves nothing when it fails; what is at `to` after it is ours to take away.
-    crate::clone::copy_file(from, to)?;
-    crate::fsio::sync(to)
-        .and_then(|()| (lock::hash_file(from)? == lock::hash_file(to)?).ok_or_else(|| std::io::Error::other("its copy on the other disk doesn't have its bytes")))
-        .and_then(|()| std::fs::remove_file(from))
-        .inspect_err(|_| std::fs::remove_file(to).unwrap_or_default())
 }
 
 /// The original `src` removed, its copy being at `fin`: out of sight first, in one step, as half of
@@ -423,7 +296,7 @@ fn rename_to(src: &Path, fin: &Path, old: &str) -> Result<()> {
     let new = fin.file_name().map_or_default(|n| n.to_string_lossy());
     let parent = fin.parent().unwrap_or(fin);
     if fin.exists() {
-        return Err(link::taken(fin));
+        return Err(taken(fin));
     }
     // An annotation or a field being written is waited for, and the next one finds it moved.
     let _item = guard::item(src)?;
@@ -778,7 +651,7 @@ impl<'a> Run<'a> {
         match &self.dst {
             None if mode == Mode::Move => {
                 if link.is_none() && there(&item.key) {
-                    return Err(link::taken(&at));
+                    return Err(taken(&at));
                 }
             }
             // A copy in the same project: its key is the original's, so it always gets a suffix;
@@ -925,7 +798,7 @@ impl<'a> Run<'a> {
                     continue;
                 }
                 if self.is_at(&at) || made.contains_key(&at) {
-                    self.report.bad_links.push((l.dir.clone(), link::taken(&at)));
+                    self.report.bad_links.push((l.dir.clone(), taken(&at)));
                 } else {
                     made.insert(at, to);
                 }
@@ -1039,7 +912,7 @@ impl<'a> Run<'a> {
                 }
                 if self.mode != Mode::Move {
                     // A move says that its folder is left; a copy of the folder would look whole.
-                    let e = if regular(t) { link::taken(&to) } else { invalid(format!("{} is a link or a hidden folder: it isn't copied", from.display())).at(&from) };
+                    let e = if regular(t) { taken(&to) } else { invalid(format!("{} is a link or a hidden folder: it isn't copied", from.display())).at(&from) };
                     self.report.bad_files.push((from.clone(), e));
                 }
                 self.stay.push(from);

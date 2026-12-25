@@ -4,8 +4,8 @@
 use crate::hidden::{self, Hidden};
 use crate::item::{self, LOCK_FILE};
 use crate::lock;
-use crate::link::taken;
 use crate::project::Project;
+use crate::tree::{into_place, taken};
 use crate::{Error, Result};
 use std::io::Read;
 use std::mem::DropGuard;
@@ -33,23 +33,6 @@ pub(super) fn reserve(path: &Path) -> std::io::Result<()> {
     std::fs::OpenOptions::new().write(true).create_new(true).open(path).map(drop)
 }
 
-/// Refuse a path under `dir` (`/`-separated, already relative and without `..`) that passes
-/// through a symlink: a shared project can carry one (`assets -> /elsewhere`), and the folders
-/// made, the temporary file and the rename would all follow it out of the project.
-pub fn refuse_symlinks(dir: &Path, rel: &str) -> Result<()> {
-    let mut p = dir.to_path_buf();
-    for part in rel.split('/') {
-        p.push(part);
-        match std::fs::symlink_metadata(&p) {
-            Ok(m) if m.file_type().is_symlink() => return Err(Error::new("invalid_argument", format!("{} is a symlink: nothing is written through one", p.display())).at(&p)),
-            Ok(_) => {}
-            // Missing: nothing below it exists either.
-            Err(_) => break,
-        }
-    }
-    Ok(())
-}
-
 /// A PDF's header in its first kilobyte (where readers accept it). An error when it can't be read:
 /// what the system says of it, not that it is no PDF, is then what to tell.
 pub fn looks_like_pdf(path: &Path) -> Result<bool> {
@@ -67,26 +50,6 @@ pub fn copy_hashing(src: &Path, dst: &Path) -> std::io::Result<String> {
     crate::clone::copy_file(src, dst)?;
     crate::fsio::sync(dst)?;
     lock::hash_file(dst)
-}
-
-/// The file or folder `from`, in a [`hidden::folder`] folder or one itself, to its place `to`, whose folder
-/// is there: whole or not at all. On another file system than the reference directory (a collection
-/// can be a disk of its own) it is copied once more, beside its place, and `from` stays for its
-/// folder to take away. For a caller that holds the project, so nothing is renamed meanwhile.
-pub fn into_place(from: &Path, to: &Path) -> Result<()> {
-    let io = |e| Error::io(to, e);
-    match std::fs::rename(from, to) {
-        Err(e) if e.kind() == std::io::ErrorKind::CrossesDevices => {}
-        r => return r.map_err(io),
-    }
-    let parent = to.parent().unwrap_or(to);
-    let near = hidden::folder(parent, parent)?;
-    if from.is_dir() {
-        crate::transfer::copy_checked(from, &near)?;
-        return std::fs::rename(&*near, to).map_err(io);
-    }
-    let copy = near.join("copy");
-    crate::clone::copy_file(from, &copy).and_then(|_| crate::fsio::sync(&copy)).and_then(|()| std::fs::rename(&copy, to)).map_err(io)
 }
 
 /// The file `from` to its place `to` in the item folder `dir` ([`into_place`]), and `lock.toml`

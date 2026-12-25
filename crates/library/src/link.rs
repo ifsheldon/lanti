@@ -22,6 +22,7 @@
 use crate::item::is_item;
 use crate::project::Project;
 use crate::scan::Library;
+use crate::tree::taken;
 use crate::{Error, Item, Result, fsio, guard};
 use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
@@ -177,11 +178,6 @@ pub(crate) fn write(dir: &Path, to: &Path) -> Result<()> {
     doc["item"] = value(to.file_name().map_or_default(|n| n.to_string_lossy().into_owned()));
     doc["path"] = value(path);
     fsio::write_atomic(&file, doc.to_string().as_bytes())
-}
-
-/// Something is at `dir` already.
-pub(crate) fn taken(dir: &Path) -> Error {
-    Error::new("key_exists", format!("{} exists", dir.display())).at(dir)
 }
 
 /// Make the folder `dir` a link to the item folder `to`. Nothing may be at `dir`. For a caller that

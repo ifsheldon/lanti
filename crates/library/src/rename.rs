@@ -11,13 +11,12 @@
 //! The links to the item follow it ([`crate::link::relink`]).
 //! A rename is the person choosing the key, so `metadata.toml`'s `provisional-key` goes with it.
 
-use crate::collection::folded;
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
 use crate::link;
 use crate::project::Project;
 use crate::scan::{self, Library};
-use crate::transfer;
-use crate::{Error, Result, fsio, guard, hidden, key};
+use crate::tree::{self, folded, listed, rename_fresh};
+use crate::{Error, Result, fsio, guard, key};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
@@ -50,41 +49,6 @@ fn renamed(name: &str, old: &str, new: &str) -> Option<String> {
     (rest.starts_with('.') || version().is_some()).then(|| format!("{new}{rest}"))
 }
 
-/// Whether `path`'s folder lists that very name. Asked of the path itself, macOS and Windows say
-/// yes to the name in another case.
-pub(crate) fn listed(path: &Path) -> bool {
-    path.parent().and_then(|d| std::fs::read_dir(d).ok()).is_some_and(|rd| rd.flatten().any(|e| Some(e.file_name().as_os_str()) == path.file_name()))
-}
-
-/// Rename the file or folder `from` to `to`, never over something else (`key_exists`). A change
-/// of the name's case alone goes through a hidden name, as the two are one on macOS and Windows,
-/// and back again when the second step fails: `from` is there still after any error, or the error
-/// says where it is.
-pub(crate) fn rename_fresh(from: &Path, to: &Path) -> Result<()> {
-    let name = |p: &Path| p.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
-    if from.parent() != to.parent() || folded(&name(from)) != folded(&name(to)) {
-        if std::fs::symlink_metadata(to).is_ok() {
-            return Err(link::taken(to));
-        }
-        return std::fs::rename(from, to).map_err(|e| Error::io(from, e));
-    }
-    if listed(to) {
-        return Err(link::taken(to));
-    }
-    let via = hidden::renaming(to);
-    if std::fs::symlink_metadata(&via).is_ok() {
-        return Err(link::taken(&via));
-    }
-    std::fs::rename(from, &via).map_err(|e| Error::io(from, e))?;
-    std::fs::rename(&via, to).map_err(|e| {
-        let e = Error::io(to, e);
-        match std::fs::rename(&via, from) {
-            Ok(()) => e,
-            Err(back) => e.also(format!("and it couldn't be put back: it is at {} ({back})", via.display())),
-        }
-    })
-}
-
 fn fix_first(e: Error) -> Error {
     Error { message: format!("{}; fix it first (`lib check`)", e.message), ..e }
 }
@@ -102,7 +66,7 @@ pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
     let bib = entry.replace_key_in(&src, new).ok_or_else(|| Error::new("unparseable", "its key couldn't be found in it to replace").at(dir.join(BIB_FILE)))?;
     let mut writes = vec![(BIB_FILE.to_string(), bib)];
     let mut moves = Vec::new();
-    let entries = transfer::entries_of(dir)?;
+    let entries = tree::entries_of(dir)?;
     let mut names: Vec<String> = entries.iter().filter(|e| e.file_type().is_ok_and(|t| !t.is_dir())).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
     names.sort();
     for n in &names {
@@ -164,7 +128,7 @@ fn taken(new: &str) -> Error {
 /// Something at `to` already is an error.
 fn changes(from: &Path, to: &Path, old: &str, new: &str) -> Result<Rewrites> {
     if if key::same(old, new) { listed(to) } else { to.exists() } {
-        return Err(link::taken(to));
+        return Err(tree::taken(to));
     }
     let (moves, mut writes) = rewrites(from, old, new)?;
     if from.join(METADATA_FILE).is_file() {

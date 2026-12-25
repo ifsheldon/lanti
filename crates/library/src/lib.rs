@@ -55,6 +55,7 @@ pub mod skill;
 pub mod time;
 mod toml_list;
 pub mod transfer;
+pub mod tree;
 pub mod whereabouts;
 pub mod xfdf;
 

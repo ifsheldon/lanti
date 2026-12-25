@@ -7,7 +7,7 @@ use super::{Outcome, Status};
 use crate::marks;
 use crate::plan::MoreJob;
 use lanti_library::hidden;
-use lanti_library::ingest::{into_place, refuse_symlinks};
+use lanti_library::tree::{into_place, refuse_symlinks};
 use lanti_library::item::{self, ASSETS_DIR};
 use lanti_library::{Error, Result, annotate, guard, lock};
 use reader_core::Document;

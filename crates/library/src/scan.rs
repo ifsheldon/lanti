@@ -419,7 +419,7 @@ impl Library {
         if self.collections.contains(&given) {
             return Ok(given);
         }
-        let folded = |c: &[String]| c.iter().map(|p| crate::collection::folded(p)).collect::<Vec<_>>();
+        let folded = |c: &[String]| c.iter().map(|p| crate::tree::folded(p)).collect::<Vec<_>>();
         let want = folded(&given);
         Ok(self.collections.iter().find(|c| c.len() == want.len() && folded(c) == want).cloned().unwrap_or(given))
     }

@@ -6,7 +6,7 @@
 use crate::fsio::is_safe_relative;
 use crate::link;
 use crate::project::Project;
-use crate::rename::{listed, rename_fresh};
+use crate::tree::{folded, listed, rename_fresh};
 use crate::{Error, Result, guard, key, scan};
 use std::path::{Path, PathBuf};
 use unicode_normalization::UnicodeNormalization;
@@ -103,11 +103,6 @@ pub fn folder(name: &str) -> String {
         return "Untitled".to_string();
     }
     if key::is_reserved(&s) { format!("{s}_") } else { s }
-}
-
-/// `name` as macOS and Windows compare it: without case, an accent one character or two.
-pub(crate) fn folded(name: &str) -> String {
-    name.nfd().flat_map(char::to_lowercase).collect()
 }
 
 /// What is in `dir` under `name`, spelled as it is there: `name` itself, else a name that is the

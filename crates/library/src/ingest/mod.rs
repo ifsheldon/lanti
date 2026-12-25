@@ -19,7 +19,7 @@ pub mod web;
 pub use complete::Completed;
 pub(crate) use request::comments_lost;
 pub use request::{Input, Request, as_is, blank, classify, entry_of, from_bib_text, from_text, is_blank, losses, named_in, not_references, unsure};
-pub use staged::{Staged, copy_hashing, into_place, looks_like_pdf, refuse_symlinks};
+pub use staged::{Staged, copy_hashing, looks_like_pdf};
 pub use version::{Relocated, Slot};
 
 use crate::bibtex::{self, Entry};

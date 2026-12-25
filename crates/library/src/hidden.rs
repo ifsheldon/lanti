@@ -84,7 +84,7 @@ pub(crate) fn file(dir: &Path) -> Hidden {
 /// the reference directory `refs`: in `refs` itself, which no one renames while files are copied or
 /// downloaded, as they may the others. Where nothing can be made there (it is read-only, and the
 /// collection isn't), in `to`. While either isn't there yet, in the nearest folder that is.
-/// [`crate::ingest::into_place`] takes what was put in it from there.
+/// [`crate::tree::into_place`] takes what was put in it from there.
 pub fn folder(refs: &Path, to: &Path) -> Result<Hidden> {
     let made = |dir: &Path| {
         let there = dir.ancestors().find(|d| d.is_dir()).ok_or_else(|| Error::new("io", format!("no folder to make {} in", dir.display())).at(dir))?;
