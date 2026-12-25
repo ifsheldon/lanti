@@ -32,11 +32,20 @@ roxmltree = "0.21"
 # The network behind `net`'s traits (feature `net`): the HTTP client reader-ops already uses for
 # form submits, with the same rustls provider, so the CLI links no second stack.
 ureq = { version = "3", default-features = false, features = ["rustls"], optional = true }
+# Which addresses are this computer's or its network's, for the downloads: core's own rule.
+reader-core = { path = "../core", default-features = false, optional = true }
+
+# The computer's time zone, for the days the date columns show (src/time.rs). MIT/Unlicense, pure
+# Rust; the trash crate brings it to Linux already. Windows keeps no zone files: its own call.
+[target.'cfg(not(windows))'.dependencies]
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Time"] }
 
 [features]
 # The real network: Zotero's recogniser, the identifier lookups and downloads, over HTTPS.
 # Without it every call fails as unavailable (phones, the browser), and the fake still works.
-net = ["dep:ureq"]
+net = ["dep:ureq", "dep:reader-core"]
 
 # Non-default lints for our own code (docs/dev/rust.md says what each guards against and why
 # the popular ones left out are). `warn`, not `deny`: CI's clippy runs with `-D warnings`, and a
@@ -47,7 +56,7 @@ net = ["dep:ureq"]
 unused_dependencies = "deny"
 
 [lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 
 [lints.clippy]
 # Panics on text and data from a file or a reply.

@@ -5,7 +5,7 @@
 
 use super::super::ask;
 use super::detail::{KEY, code, field_label};
-use super::{Doc, change, delete, doc, doc_mut, failed, find, go_on, load, load_over, save, show, write_made};
+use super::{Doc, change, delete, failed, find, go_on, load, load_over, save, show, write_made};
 use crate::app::App;
 use crate::edit::Closing;
 use lanti_library::edit::field_source;
@@ -26,11 +26,22 @@ pub enum Ask {
     Changed(u64, Option<Closing>),
     /// What the format doesn't keep, and which kinds show their values.
     Lossy(Box<Writing>, Vec<String>),
-    Rekey(Box<Rekey>),
+    /// Of tab's entries, which these three know by their places in the file.
+    Rekey(u64, Box<Rekey>),
     /// Entries to delete, and the keys of those that name one.
-    Named(Vec<usize>, Vec<String>),
+    Named(u64, Vec<usize>, Vec<String>),
     /// The same paper more than once.
-    Twins(Twins),
+    Twins(u64, Twins),
+}
+
+impl Ask {
+    /// The tab it is about: another may show by the time it's answered.
+    fn doc(&self) -> u64 {
+        match self {
+            Ask::Closing(id, _) | Ask::Changed(id, _) | Ask::Rekey(id, _) | Ask::Named(id, ..) | Ask::Twins(id, _) => *id,
+            Ask::Lossy(w, _) => w.id,
+        }
+    }
 }
 
 /// A file about to be written.
@@ -100,9 +111,18 @@ const VALUES: usize = 50;
 
 // ---- Asking ----
 
-/// Whether what is asked now is about entries, which it knows by their places in the file.
-pub fn of_entries(s: &App) -> bool {
-    matches!(s.library.files.ask, Some(Ask::Rekey(_) | Ask::Named(..) | Ask::Twins(_)))
+/// The tab whose entries what is asked now is about: they are known by their places in the file.
+pub fn of_entries(s: &App) -> Option<u64> {
+    s.library.files.ask.as_ref().filter(|a| matches!(a, Ask::Rekey(..) | Ask::Named(..) | Ask::Twins(..))).map(Ask::doc)
+}
+
+/// Tab `id` goes, and what was asked of it.
+pub fn gone(s: &mut App, id: u64) {
+    let st = &mut s.library.files;
+    st.waiting.retain(|a| a.doc() != id);
+    if st.ask.as_ref().is_some_and(|a| a.doc() == id) {
+        close(s);
+    }
 }
 
 /// Something a thread found that is to be asked: once what is asked now is answered.
@@ -139,13 +159,24 @@ pub fn next(s: &mut App, tx: &mut Tx) -> bool {
 /// Whether closing waits for a question about an unsaved file: the first of them, shown with it.
 /// Those let go of in this closing aren't asked about again (`let_go`).
 pub fn holds(s: &mut App, how: Closing) -> bool {
-    // What was being typed can't be written: it shows, with why under it.
-    if !super::commit(s) {
-        crate::settings::close(s);
-        crate::edit::call_off(s, Some(how));
+    // A question is open: it is answered first, or what it is about would go without a word.
+    if let Some(a) = &s.library.files.ask {
+        if !matches!(a, Ask::Closing(_, h) if *h == how) {
+            crate::edit::call_off(s, Some(how));
+        }
         return true;
     }
-    // Being written: it goes on after that.
+    // What was being typed in one of them can't be written: it shows, with why under it.
+    let ids: Vec<u64> = s.library.files.open.iter().map(|d| d.id).collect();
+    for id in ids {
+        if !super::commit_in(s, id) {
+            show(s, id);
+            crate::settings::close(s);
+            crate::edit::call_off(s, Some(how));
+            return true;
+        }
+    }
+    // Being converted or written: it goes on after that.
     if s.library.files.open.iter_mut().any(|d| d.wait(how)) {
         return true;
     }
@@ -158,14 +189,15 @@ pub fn holds(s: &mut App, how: Closing) -> bool {
     next.is_some()
 }
 
-/// The next papers that are more than once, `passed` groups on: false when there are none.
-pub fn next_twins(s: &mut App, passed: usize) -> bool {
-    let Some(f) = doc(s).and_then(Doc::file) else { return false };
+/// The next papers of tab `id` that are more than once, `passed` groups on: false when there are
+/// none.
+pub fn next_twins(s: &mut App, id: u64, passed: usize) -> bool {
+    let Some(f) = find(s, id).and_then(|d| d.file()) else { return false };
     let all = f.repeated();
     let left = all.len().saturating_sub(passed);
     let next = all.into_iter().nth(passed);
     let found = next.is_some();
-    s.library.files.ask = next.map(|g| Ask::Twins(Twins { sure: g.rule.is_some(), entries: g.entries, passed, left }));
+    s.library.files.ask = next.map(|g| Ask::Twins(id, Twins { sure: g.rule.is_some(), entries: g.entries, passed, left }));
     found
 }
 
@@ -187,9 +219,9 @@ pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) -> bool {
         Some(Ask::Closing(id, _)) => closing(&name(*id), k, layer),
         Some(Ask::Changed(id, _)) => changed(&name(*id), k, layer),
         Some(Ask::Lossy(w, open)) => lossy(w, open, k, layer),
-        Some(Ask::Rekey(r)) => rekey(r, k, layer),
-        Some(Ask::Named(_, by)) => named(by, k, layer),
-        Some(Ask::Twins(t)) => twins(s, t, k, layer),
+        Some(Ask::Rekey(_, r)) => rekey(r, k, layer),
+        Some(Ask::Named(_, _, by)) => named(by, k, layer),
+        Some(Ask::Twins(id, t)) => twins(s, *id, t, k, layer),
     }
     true
 }
@@ -241,7 +273,7 @@ fn changed(name: &str, k: &Kit, layer: &mut Vec<El>) {
 }
 
 /// A field a conversion loses, in words where it isn't one of the file's own.
-fn lost_name(field: &str) -> String {
+pub(in crate::library) fn lost_name(field: &str) -> String {
     match field {
         "comment" => t::library_file_lost_comments().to_string(),
         "type" => t::library_col_item_type().to_string(),
@@ -311,7 +343,7 @@ fn lossy(w: &Writing, open: &[String], k: &Kit, layer: &mut Vec<El>) {
 
 fn renames(s: &mut App) -> Option<&mut Rekey> {
     match &mut s.library.files.ask {
-        Some(Ask::Rekey(r)) => Some(r),
+        Some(Ask::Rekey(_, r)) => Some(r),
         _ => None,
     }
 }
@@ -328,7 +360,7 @@ fn rekey(r: &Rekey, k: &Kit, layer: &mut Vec<El>) {
         move |s: &App, i| {
             let k = &kit;
             let c = &k.c;
-            let Some(Ask::Rekey(r)) = &s.library.files.ask else { return el() };
+            let Some(Ask::Rekey(_, r)) = &s.library.files.ask else { return el() };
             let Some(one) = r.rows.get(i) else { return el() };
             let tick = Checkbox::new(one.on).label(one.old.clone()).hide_label().on_toggle(move |s: &mut App| {
                 if let Some(r) = renames(s).and_then(|r| r.rows.get_mut(i)) {
@@ -349,7 +381,7 @@ fn rekey(r: &Rekey, k: &Kit, layer: &mut Vec<El>) {
                     .color(c.text_base)
                     .caret(c.text_base, k.selection())
                     .on_edit(|s: &mut App| match &mut s.library.files.ask {
-                        Some(Ask::Rekey(r)) => &mut r.edit,
+                        Some(Ask::Rekey(_, r)) => &mut r.edit,
                         _ => &mut s.library.search,
                     })
                     .on_submit(|s: &mut App, _: &mut Tx| {
@@ -399,10 +431,11 @@ fn rekey(r: &Rekey, k: &Kit, layer: &mut Vec<El>) {
     let note = text(t::library_file_rekey_papers()).font(k.ty.small).color(c.text_muted).wrap().w_full();
     let wrong = r.error.as_ref().map(|e| crate::chrome::inline_error("file-rekey-error", e.clone(), k));
     let go = |s: &mut App, _: &mut Tx| {
-        let Some(r) = renames(s) else { return };
+        let Some(Ask::Rekey(id, r)) = &mut s.library.files.ask else { return };
         r.take();
+        let id = *id;
         let keys: Vec<(usize, String)> = r.rows.iter().filter(|r| r.on).map(|r| (r.entry, r.new.clone())).collect();
-        match change(s, |f| f.rekeyed(&keys)) {
+        match change(s, id, |f| f.rekeyed(&keys)) {
             Ok(()) => close(s),
             Err(why) => {
                 if let Some(r) = renames(s) {
@@ -424,8 +457,8 @@ fn named(by: &[String], k: &Kit, layer: &mut Vec<El>) {
         names.push('…');
     }
     let go = |s: &mut App, _: &mut Tx| {
-        if let Some(Ask::Named(gone, _)) = s.library.files.ask.take() {
-            delete(s, &gone);
+        if let Some(Ask::Named(id, gone, _)) = s.library.files.ask.take() {
+            delete(s, id, &gone);
         }
     };
     let body = ask::buttons().child(el().grow(1.0)).child(cancel(k)).child(Button::new(t::library_file_delete_anyway()).variant(ButtonVariant::Danger).on_press(go).build(k).key(GO));
@@ -433,11 +466,11 @@ fn named(by: &[String], k: &Kit, layer: &mut Vec<El>) {
 }
 
 /// The entries of one paper side by side, a line for each field, those that differ in full ink.
-fn twins(s: &App, tw: &Twins, k: &Kit, layer: &mut Vec<El>) {
+fn twins(s: &App, id: u64, tw: &Twins, k: &Kit, layer: &mut Vec<El>) {
     const NAME_W: f32 = 88.0;
     const COL_W: f32 = 220.0;
     let c = &k.c;
-    let Some(f) = doc(s).and_then(Doc::file) else { return };
+    let Some(f) = s.library.files.open.iter().find(|d| d.id == id).and_then(Doc::file) else { return };
     let entries: Vec<(usize, &lanti_library::Entry)> = tw.entries.iter().filter_map(|&i| Some((i, f.entries.get(i)?))).collect();
     let mut names: Vec<&str> = Vec::new();
     for field in entries.iter().flat_map(|(_, e)| &e.fields) {
@@ -460,9 +493,9 @@ fn twins(s: &App, tw: &Twins, k: &Kit, layer: &mut Vec<El>) {
     let keep = row().gap(12.0).py(6.0).child(el().w(NAME_W)).children(keep);
     let table = col().key("file-twins-list").w_full().max_h(420.0).scroll(ScrollSpec::default()).child(col().w_full().scroll_x().child(col().px(16.0).child(keep).child(keys).child(kinds).children(rest))).scroll_bar(k);
     let skip = |s: &mut App, _: &mut Tx| {
-        let Some(Ask::Twins(t)) = &s.library.files.ask else { return };
-        let passed = t.passed + 1;
-        next_twins(s, passed);
+        let Some(Ask::Twins(id, t)) = &s.library.files.ask else { return };
+        let (id, passed) = (*id, t.passed + 1);
+        next_twins(s, id, passed);
     };
     let count = (tw.left > 1).then(|| text(t::library_file_twins_left(tw.left as u64 - 1)).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_muted));
     let foot = ask::buttons().children(count).child(el().grow(1.0)).child(cancel(k)).child(Button::new(t::library_file_keep_all()).variant(ButtonVariant::Neutral).on_press(skip).build(k).key("file-keep-all"));
@@ -474,13 +507,13 @@ fn twins(s: &App, tw: &Twins, k: &Kit, layer: &mut Vec<El>) {
 
 /// Keep this one of the paper's entries: the others go, and what named them names it.
 fn keep(s: &mut App, kept: usize) {
-    let Some(Ask::Twins(t)) = s.library.files.ask.take() else { return };
+    let Some(Ask::Twins(id, t)) = s.library.files.ask.take() else { return };
     let gone: Vec<usize> = t.entries.iter().copied().filter(|i| *i != kept).collect();
-    if let Err(why) = change(s, |f| f.merged(kept, &gone)) {
+    if let Err(why) = change(s, id, |f| f.merged(kept, &gone)) {
         return failed(s, t::library_couldnt_save().to_string(), why);
     }
-    if let Some(d) = doc_mut(s) {
+    if let Some(d) = find(s, id) {
         d.table.reset_selection();
     }
-    next_twins(s, t.passed);
+    next_twins(s, id, t.passed);
 }

@@ -1,6 +1,7 @@
 //! Work of the library's off the UI thread, and the one answer it comes to.
 
 use super::wake;
+use crate::windows::{Id, Windows};
 use lanti_library::Error;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, channel};
@@ -43,6 +44,36 @@ impl<T: Send + 'static> Job<T> {
     pub fn wait(&self, at_most: Duration) -> Option<Result<T, Error>> {
         // Zero is a look: a page in the browser has no clock to wait by.
         if at_most.is_zero() { self.poll() } else { self.0.recv_timeout(at_most).ok() }
+    }
+}
+
+/// Work asked for in windows, each with the title of its error there: a file being written, say.
+/// Kept by the back end, so the answer comes to the window that asked, or, when that has closed,
+/// to one that is open.
+pub struct Asked<T>(Vec<(Id, &'static str, Job<T>)>);
+
+impl<T> Default for Asked<T> {
+    fn default() -> Asked<T> {
+        Asked(Vec::new())
+    }
+}
+
+impl<T: Send + 'static> Asked<T> {
+    pub fn add(&mut self, me: Id, title: &'static str, job: Job<T>) {
+        self.0.push((me, title, job));
+    }
+
+    /// Some of it goes on: quitting waits for it.
+    pub fn busy(&self) -> bool {
+        !self.0.is_empty()
+    }
+
+    /// The first answer for window `me`, with its title.
+    pub fn poll(&mut self, me: Id, windows: &Windows) -> Option<(&'static str, Result<T, Error>)> {
+        let theirs = |id: Id| id == me || !windows.is_open(id);
+        let (i, r) = self.0.iter().enumerate().filter(|(_, (id, ..))| theirs(*id)).find_map(|(i, (.., job))| Some((i, job.poll()?)))?;
+        let (_, title, _) = self.0.remove(i);
+        Some((title, r))
     }
 }
 

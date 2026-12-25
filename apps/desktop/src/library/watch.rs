@@ -11,8 +11,16 @@ use super::jobs::Job;
 use super::{platform, why};
 use lanti_library::index::{Index, ReadItem, read_items};
 use rune::time::Instant;
-use std::path::PathBuf;
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+/// A file's size and modified time; `None` when there is none. What the open files' watchers go
+/// by (`annotations::watch`, `reffile::watch`), which look at each file instead.
+pub(super) type Stamp = Option<(u64, SystemTime)>;
+
+pub(super) fn stamp(path: &Path) -> Stamp {
+    std::fs::metadata(path).ok().map(|m| (m.len(), m.modified().unwrap_or(SystemTime::UNIX_EPOCH)))
+}
 
 #[derive(Default)]
 pub struct Watch {

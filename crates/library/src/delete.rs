@@ -37,6 +37,9 @@ pub struct Plan {
     pub staying: Vec<(PathBuf, String)>,
     /// Those of them whose own folder is in a collection that goes: it moves (from, to).
     moving: Vec<(PathBuf, PathBuf)>,
+    /// The first of those that can't, as things are, and why: none after it does then, and no
+    /// collection goes.
+    stopped: Option<(usize, Error)>,
     /// Other projects' items that leave this one with the collections, their only links here
     /// being in them: their folders, which stay.
     pub outside: Vec<PathBuf>,
@@ -83,7 +86,7 @@ pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Vec<String>]) -> Res
     folders.dedup_by(|f, before| f.starts_with(before));
     let named = |i: &Item| (i.dir.clone(), i.key.clone());
     let goes = |c: &[String]| collections.iter().any(|o| c.starts_with(o));
-    let mut plan = Plan { project: lib.project.clone(), named: found.into_iter().map(named).collect(), items: Vec::new(), staying: Vec::new(), moving: Vec::new(), outside: Vec::new(), folders };
+    let mut plan = Plan { project: lib.project.clone(), named: found.into_iter().map(named).collect(), items: Vec::new(), staying: Vec::new(), moving: Vec::new(), stopped: None, outside: Vec::new(), folders };
     for i in &lib.items {
         let all = i.collections().all(goes);
         if wanted.contains(i.dir.as_path()) || (all && !i.outside) {
@@ -95,7 +98,9 @@ pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Vec<String>]) -> Res
         }
     }
     let may_stay = lib.items.iter().map(|i| i.dir.as_path()).filter(|d| !wanted.contains(d));
-    plan.moving = link::elsewhere(may_stay, &lib.links, &plan.folders).into_iter().map(|(dir, _, to)| (dir.to_path_buf(), to)).collect();
+    let moving = link::elsewhere(may_stay, &lib.links, &plan.folders);
+    plan.stopped = moving.iter().enumerate().find_map(|(n, (_, l, to))| Some((n, link::check_free(to, Some(&l.dir)).err()?)));
+    plan.moving = moving.into_iter().map(|(dir, _, to)| (dir.to_path_buf(), to)).collect();
     Ok(plan)
 }
 
@@ -128,12 +133,15 @@ impl Plan {
         self.outside.iter_mut().chain(&mut self.folders).for_each(follow);
     }
 
-    /// What [`Plan::apply`] will have done when all of it can be: for a dry run.
+    /// What [`Plan::apply`] will have done, as far as can be told: for a dry run.
     pub fn done(&self) -> Deleted {
+        let (moved, stays) = self.moving.split_at(self.stopped.as_ref().map_or(self.moving.len(), |(n, _)| *n));
+        let goes = |dir: &Path| self.stopped.as_ref().filter(|_| self.folders.iter().any(|f| dir.starts_with(f))).map_or(Ok(()), |(_, e)| Err(e.clone()));
+        let stays = stays.iter().filter_map(|(from, _)| self.staying.iter().find(|(dir, _)| dir == from));
         Deleted {
-            items: self.items.iter().map(|(dir, key)| (dir.clone(), key.clone(), Ok(()))).collect(),
-            folders: self.folders.iter().map(|f| (f.clone(), Ok(()))).collect(),
-            rescued: self.moving.clone(),
+            items: self.items.iter().chain(stays).map(|(dir, key)| (dir.clone(), key.clone(), goes(dir))).collect(),
+            folders: self.folders.iter().map(|f| (f.clone(), goes(f))).collect(),
+            rescued: moved.to_vec(),
             unlinked: Vec::new(),
         }
     }

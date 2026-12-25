@@ -630,6 +630,25 @@ fn another_arxiv_version_asks_through_options() {
     assert_eq!(code, 0, "{check}");
 }
 
+/// A security finding: an address in a `lock.toml` someone else wrote had this computer's own
+/// services, and its network's, asked for whatever it said.
+#[test]
+fn fetch_asks_nothing_of_this_computer_or_its_network() {
+    let e = env("fetch-private");
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    server.set_nonblocking(true).unwrap();
+    let lock = format!("[[file]]\nname = \"k.pdf\"\nurl = \"https://localhost:{}/k.pdf\"\n", server.local_addr().unwrap().port());
+    put(&e.p, "refs/k", &[("ref.bib", "@misc{k,\n  title = {T},\n}\n"), ("lock.toml", &lock)]);
+    let mut c = Command::new(crate::common::bin());
+    for proxy in ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"] {
+        c.env_remove(proxy).env_remove(proxy.to_lowercase());
+    }
+    let o = c.args(["lib", "fetch", "--json"]).current_dir(&e.p).env("RUNE_DIRS_ROOT", &e.root).env_remove("LANTI_NET_FAKE").output().unwrap();
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["files"][0]["error"]["code"], "rejected", "{v}");
+    assert_eq!(server.accept().unwrap_err().kind(), std::io::ErrorKind::WouldBlock);
+}
+
 #[test]
 fn fetch_restores_missing_files_and_refuses_wrong_bytes() {
     let e = env("fetch");
@@ -786,6 +805,16 @@ fn a_new_version_replaces_the_main_pdf_whatever_it_is_called() {
     let v2 = std::fs::read(paper(e.p.parent().unwrap(), "v2.pdf", &["Version two"])).unwrap();
     e.can("download/arxiv.org/pdf/2010.11929v2", &v2);
     put(&e.p, "refs/vit", &[("ref.bib", "@misc{vit, title = {ViT}, eprint = {2010.11929v1}, archiveprefix = {arXiv}}\n"), ("paper.pdf", "%PDF-1.4 one")]);
+    // Where `lock.toml` can't be written the old one stays: it was gone, and listed still.
+    put(&e.p, "refs/vit", &[("lock.toml", "")]);
+    let lock = e.p.join("refs/vit/lock.toml");
+    let writable = std::fs::metadata(&lock).unwrap().permissions();
+    let mut read_only = writable.clone();
+    read_only.set_readonly(true);
+    std::fs::set_permissions(&lock, read_only).unwrap();
+    e.refused(&["2010.11929v2", "--new-version", "replace"]);
+    assert_eq!(e.read("refs/vit/paper.pdf"), "%PDF-1.4 one");
+    std::fs::set_permissions(&lock, writable).unwrap();
     assert_eq!(e.added(&["2010.11929v2", "--new-version", "replace"])["status"], "replaced");
     assert_eq!(e.files("refs/vit"), ["lock.toml", "paper.pdf", "ref.bib"]);
     assert_eq!(std::fs::read(e.p.join("refs/vit/paper.pdf")).unwrap(), v2);

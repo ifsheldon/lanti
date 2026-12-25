@@ -557,7 +557,7 @@ fn paper_card(s: &App, root: &Path, c: &Card, tk: &Tokens, k: &Kit) -> El {
         }
         None => text(p.about.clone()).font(small).color(tk.text_muted).truncate().w_full(),
     };
-    let read = remember::store(s).opened_at(p.hash.as_deref().unwrap_or_default()).filter(|_| c.reading).and_then(|at| lanti_library::columns::Date::parse(&lanti_library::time::format_utc(at))).map(|d| t::library_shelf_last_read(d.text()));
+    let read = remember::store(s).opened_at(p.hash.as_deref().unwrap_or_default()).filter(|_| c.reading).and_then(lanti_library::columns::Date::local).map(|d| t::library_shelf_last_read(d.text()));
     let words: Vec<String> = [Some(p.title.clone()).filter(|t| !t.is_empty()), Some(p.about.clone()).filter(|t| !t.is_empty()), at.and_then(|(page, n)| Some(t::library_shelf_page_of(page, n?))), read].into_iter().flatten().collect();
     let words = words.join("\n");
     let (root, paper) = (root.to_path_buf(), p.clone());

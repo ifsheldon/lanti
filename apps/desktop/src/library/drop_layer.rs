@@ -18,7 +18,7 @@
 //! Tab. Their outcomes are reachable without dragging: Add… (the open project), switching project
 //! then Add…, and File ▸ Open (a PDF in a tab, not added).
 
-use super::{Pick, ingest};
+use super::ingest;
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -262,15 +262,11 @@ fn table_words(s: &App) -> String {
     if drag(s).is_some_and(|d| d.xfdf) {
         return t::library_drop_annotations_where().to_string();
     }
-    let picked = match &st.pick {
-        Pick::Collection(c) => c.as_str(),
-        _ => "",
-    };
-    add_to(&project, picked)
+    add_to(&project, st.pick.collection().unwrap_or_default())
 }
 
 /// "Add to <project>", or "… › <collection> › <sub-collection>".
-fn add_to(project: &str, collection: &str) -> String {
+pub(super) fn add_to(project: &str, collection: &str) -> String {
     if collection.is_empty() {
         return t::library_drop_add(project);
     }

@@ -1,4 +1,4 @@
-//! UTC timestamps as RFC 3339 text (`2026-12-20T10:00:00Z`), without a date crate.
+//! UTC timestamps as RFC 3339 text (`2026-12-20T10:00:00Z`), and the day one is on this computer.
 
 use lanti_ref_formats::item::civil;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -17,6 +17,29 @@ pub fn now_utc() -> String {
 pub fn format_utc(secs: i64) -> String {
     let (rem, (y, m, d)) = (secs.rem_euclid(86_400), civil(secs.div_euclid(86_400)));
     format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, rem / 60 % 60, rem % 60)
+}
+
+/// The year, month and day on this computer's clock at `secs` since 1970, by its time zone as the
+/// zone was then (summer time).
+#[cfg(not(windows))]
+pub fn local_day(secs: i64) -> Option<(u32, u32, u32)> {
+    let d = jiff::tz::TimeZone::system().to_datetime(jiff::Timestamp::from_second(secs).ok()?).date();
+    Some((u32::try_from(d.year()).ok()?, u32::try_from(d.month()).ok()?, u32::try_from(d.day()).ok()?))
+}
+
+#[cfg(windows)]
+#[expect(unsafe_code, reason = "Windows' own rules for the zone are only a system call away")]
+pub fn local_day(secs: i64) -> Option<(u32, u32, u32)> {
+    use windows_sys::Win32::Foundation::SYSTEMTIME;
+    use windows_sys::Win32::System::Time::SystemTimeToTzSpecificLocalTimeEx;
+    let (rem, (y, m, d)) = (secs.rem_euclid(86_400), civil(secs.div_euclid(86_400)));
+    let part = |n: i64| u16::try_from(n).ok();
+    let utc = SYSTEMTIME { wYear: u16::try_from(y).ok()?, wMonth: u16::try_from(m).ok()?, wDayOfWeek: 0, wDay: u16::try_from(d).ok()?, wHour: part(rem / 3600)?, wMinute: part(rem / 60 % 60)?, wSecond: part(rem % 60)?, wMilliseconds: 0 };
+    let mut local = utc;
+    // SAFETY: a null zone means the current one; both times are valid for the call, which only
+    // reads the first and fills the second.
+    let ok = unsafe { SystemTimeToTzSpecificLocalTimeEx(std::ptr::null(), &utc, &mut local) };
+    (ok != 0).then_some((u32::from(local.wYear), u32::from(local.wMonth), u32::from(local.wDay)))
 }
 
 /// An RFC 3339 date-time (`2026-12-20T10:00:00Z`, `2026-12-20 18:00:00.5+08:00`) as seconds

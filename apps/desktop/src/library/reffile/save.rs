@@ -5,8 +5,10 @@ use super::doc::{Content, Saving, read};
 use super::{Doc, News, ask, close, commit, doc, drop_doc, failed, find, follow, prepare, run, shown_id, window_with};
 use crate::app::App;
 use crate::edit::Closing;
+use crate::library::why::why;
 use crate::library::{name_of, notice};
 use lanti_library::convert::Target;
+use lanti_library::guard;
 use lanti_library::reffile as files;
 use reader_i18n::t;
 use rune::Tx;
@@ -56,6 +58,11 @@ pub(super) fn save(s: &mut App, id: u64, closing: Option<Closing>, over: bool, t
     let (path, file, disk) = (d.path.clone(), Arc::clone(&c.now.file), Arc::clone(&c.disk));
     d.saving = Some(Saving::new(&file, closing));
     run(lane, move || {
+        // Between the look and the write no command changes it (`lib file edit`, `rekey`).
+        let _held = match guard::bib(&path) {
+            Ok(held) => held,
+            Err(e) => return News::Saved(id, Err(why(&e))),
+        };
         // Gone is no one's change: it is written again.
         if !over && std::fs::read(&path).is_ok_and(|now| now != *disk) {
             return News::Saved(id, Ok(None));
@@ -135,7 +142,7 @@ fn after(s: &mut App, id: u64, tx: &mut Tx) {
 pub(super) fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     // Never over a library attachment (spec 4.6), as every save the app makes.
     crate::library::annotations::guard(path).map_err(|e| e.to_string())?;
-    lanti_library::fsio::save(path, bytes).map_err(|e| crate::library::why::why(&e))
+    lanti_library::fsio::save(path, bytes).map_err(|e| why(&e))
 }
 
 /// Tab `id` has nothing to save, or was let go of: the closing that asked.
@@ -203,7 +210,7 @@ fn make(s: &mut App, id: u64, target: Target, to: Option<PathBuf>, closing: Opti
     let Some(file) = d.file().cloned() else { return };
     // What the changes began without, before what this format has no place for.
     let mut lost = d.origin.as_ref().filter(|_| to.is_some()).map(|o| o.lost.clone()).unwrap_or_default();
-    d.busy = true;
+    d.busy += 1;
     run(lane, move || {
         let mut made = file.convert(target, None);
         lost.append(&mut made.lost);
@@ -214,16 +221,16 @@ fn make(s: &mut App, id: u64, target: Target, to: Option<PathBuf>, closing: Opti
 
 pub(super) fn unconverted(s: &mut App, id: u64, closing: Option<Closing>, why: String) {
     let Some(d) = find(s, id) else { return };
-    d.busy = false;
+    let closing = d.idle(closing);
     let name = d.name();
     failed(s, t::library_file_couldnt_save(name), why);
     crate::edit::call_off(s, closing);
 }
 
 /// The conversion is done.
-pub(super) fn converted(s: &mut App, w: Box<Writing>) {
+pub(super) fn converted(s: &mut App, mut w: Box<Writing>) {
     let Some(d) = find(s, w.id) else { return };
-    d.busy = false;
+    w.closing = d.idle(w.closing);
     if w.to.is_some() && !d.is_at(&w.file) {
         // Changed meanwhile: the tab can't go on as what it no longer is.
         return make(s, w.id, w.target, w.to, w.closing);
@@ -236,7 +243,7 @@ pub(super) fn write_made(s: &mut App, w: Box<Writing>, tx: &mut Tx) {
     if let Some(to) = w.to.clone() {
         return write_to(s, w, to);
     }
-    ask_where(s, w.id, Some(w.target), None, tx, move |s, _, to, _| write_to(s, w, to));
+    ask_where(s, w.id, Some(w.target), w.closing, tx, move |s, _, to, _| write_to(s, w, to));
 }
 
 fn write_to(s: &mut App, w: Box<Writing>, to: PathBuf) {
@@ -271,7 +278,7 @@ pub(super) fn written(s: &mut App, w: Writing, path: PathBuf, content: Option<Bo
     let name = name_of(&path);
     // Changed since it was made, or being changed: the tab stays the file it was, those changes
     // with it.
-    if w.to.is_some() && d.is_at(&w.file) && (w.stays_itself() || !d.in_use(asked)) {
+    if w.to.is_some() && d.is_at(&w.file) && (w.stays_itself() || !d.in_use(asked == Some(w.id))) {
         if w.stays_itself() {
             // The same text: what was done stays to be undone.
             d.path = path;

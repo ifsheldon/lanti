@@ -380,7 +380,7 @@ pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fai
         Ok(f) => f,
         Err(e) => {
             let msg = unreadable_note(e);
-            crate::out::note(&msg);
+            crate::out::err_line(&msg);
             return Ok(Some(Drawn { doc: None, per_page: Vec::new(), error: Some(msg) }));
         }
     };

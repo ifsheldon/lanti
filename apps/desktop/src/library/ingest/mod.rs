@@ -13,7 +13,8 @@
 //! What came of each: added (its row); added but left to be completed (the row's mark); there
 //! already (the existing item selected, a notice with Add anyway); the same arXiv paper in
 //! another version (a question: only the person can choose, interaction.md: errors); possibly the
-//! same paper as another (a notice naming it); failed (an error pill with Try again).
+//! same paper as another (a notice naming it, once the rest is in); without some of its fields,
+//! which the library has no place for (a notice too); failed (an error pill with Try again).
 //!
 //! The queue and its worker are the back end's ([`Queue`], in `back::Back`): every window showing
 //! the project shows its rows, and each item as it comes in. What came of an input is said in the
@@ -25,9 +26,9 @@ mod pump;
 mod queue;
 mod quit;
 
-pub(super) use input::{add_blank, add_from_file, add_sample, beside, left_out};
+pub(super) use input::{add_blank, add_folder, add_from_file, add_sample, beside, left_out};
 pub use input::{accepts, answer_unsure, drop_files, drop_on_item, drop_on_project, import, open_field, paste, requests_in, submit_field};
-use outcome::{Away, Failure};
+use outcome::{Away, Failure, Tally};
 pub use outcome::{ShowIn, again, answer, arrived, can_retry, retry, reveal_waiting, show_in, switched};
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) use outcome::show_item;
@@ -81,8 +82,13 @@ pub struct Adds {
     pub progress: Option<(usize, usize)>,
     /// The items this window's batch added into the project shown.
     added: Vec<PathBuf>,
+    /// The person picked or looked for something since they last added: what comes of it leaves
+    /// them there ([`outcome::settle`]).
+    pub(super) went_on: bool,
     /// This batch's inputs that failed: the error pill, and Try again.
     failures: Vec<Failure>,
+    /// What else came of this batch, said once it's over.
+    tally: Tally,
     /// Questions waiting for an answer, the first one asked.
     pub questions: VecDeque<Question>,
     /// What came in that nothing recognises, waiting to hear whether to add it all the same.

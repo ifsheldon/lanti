@@ -83,7 +83,7 @@ pub(super) fn init(a: &InitArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
                 r.add(&plan.root, a.name.as_deref())?;
                 if a.set_global { r.set_global(&plan.root) } else { Ok(()) }
             })
-            .map_err(fail)?;
+            .map_err(|e| fail(e).hint("the project itself is made: only the list of known projects lacks it, and opening it in the app adds it"))?;
         }
     }
     let doc = LibInitDoc {

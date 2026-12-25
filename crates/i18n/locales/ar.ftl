@@ -877,7 +877,7 @@ scripts-resume = استئناف
 script-link-title = هل تريد فتح { $host }؟
 script-link-about = تريد النصوص البرمجية لهذا المستند فتح { $link }.
 # Under that title, when the address carries what's typed in the form; $fields names those fields, $host is where it would go.
-script-link-leak-warning = يتضمّن هذا العنوان نصًا من النموذج ({ $fields }). فتحه سيشترك بتلك البيانات مع { $host }.
+script-link-leak-warning = يتضمّن هذا العنوان نصًا من النموذج ({ $fields }). فتحه سيشارك تلك البيانات مع { $host }.
 script-link-refused = حاول هذا المستند فتح رابط ليس عنوان ويب أو بريد إلكتروني. لم يُفتح.
 script-reset-title = هل تريد مسح حقول النموذج؟
 script-reset-about = طلبت النصوص البرمجية لهذا المستند مسح ما تم ملؤه. يمكنك التراجع عن ذلك.
@@ -1865,7 +1865,7 @@ reading-face = الخط
 reading-theme = السمة
 reading-theme-auto = تلقائي
 reading-theme-light = فاتح
-reading-theme-sepia = بني داكن
+reading-theme-sepia = سيبيا
 reading-theme-dark = داكن
 theme-colour = لون السمة
 theme-colour-about = الأزرار الرئيسية والمفاتيح ومربعات الاختيار، وكذلك التركيز والتحديد والصفحة الحالية والأداة النشطة، بهذا اللون.
@@ -2021,11 +2021,11 @@ selection-menu = إظهار قائمة التحديد
 suggested-outline = مخطط مقترح
 suggested-outline-entries = { $count ->
     [one] إدخال واحد
-   *[other] { $count } إدخالات
+   *[other] الإدخالات: { $count }
 }
 suggested-outline-kept = { $count ->
     [one] { $kept } من إدخال واحد
-   *[other] { $kept } من { $count } إدخالات
+   *[other] { $kept } من أصل { $count } من الإدخالات
 }
 outline-source = المصدر
 outline-source-headings = العناوين
@@ -2407,7 +2407,7 @@ scene3d-zoom-out = الابتعاد عن النموذج
 settings-3d-open = فتح نماذج 3D تلقائيًا
 settings-3d-open-about = تُفتح تلقائيًا النماذج التي يحدّدها المستند للفتح مع صفحتها، بعد لحظة من فتحه. عند إيقاف هذا الخيار، لا تُفتح إلا بالنقر.
 settings-reopen = إعادة فتح المستندات عند التشغيل
-settings-reopen-about = تُعاد فتح المستندات التي بقيت مفتوحة في المرة السابقة. عند إيقاف هذا الخيار، لا تظهر إلا الملفات التي تفتحها، ويبقى استرجاع التغييرات غير المحفوظة متاحًا.
+settings-reopen-about = يُعاد فتح المستندات التي بقيت مفتوحة في المرة السابقة. عند إيقاف هذا الخيار، لا تظهر إلا الملفات التي تفتحها، ويبقى استرجاع التغييرات غير المحفوظة متاحًا.
 settings-recent-files = تذكّر الملفات الحديثة
 settings-recent-files-about = عرض آخر الملفات المغلقة عندما لا يكون أي مستند مفتوحًا وفي «فتح ملف حديث». عند إيقاف هذا الخيار، لا يُحتفظ بأي ملف وتُمسح القائمة.
 
@@ -2432,7 +2432,7 @@ mobile-scripts-resume = استئناف
 mobile-script-link-title = هل تريد فتح { $host }؟
 mobile-script-link-about = تريد النصوص البرمجية لهذا المستند فتح { $link }.
 # Both apps, under that title, when the address carries what's typed in the form; $fields names those fields, $host is where it would go.
-mobile-script-link-leak-warning = يتضمّن هذا العنوان نصًا من النموذج ({ $fields }). فتحه سيشترك بتلك البيانات مع { $host }.
+mobile-script-link-leak-warning = يتضمّن هذا العنوان نصًا من النموذج ({ $fields }). فتحه سيشارك تلك البيانات مع { $host }.
 mobile-script-open-link = فتح الرابط
 mobile-script-link-refused = حاول هذا المستند فتح رابط ليس عنوان ويب أو بريد إلكتروني. لم يُفتح.
 mobile-script-reset-title = هل تريد مسح حقول النموذج؟
@@ -2754,7 +2754,7 @@ flatten-signed-warn = ستبطل توقيعاته الرقمية.
 flatten-btn-both = تسطيح النماذج والعلامات
 flatten-btn-forms = تسطيح حقول النموذج
 flatten-btn-markup = تسطيح العلامات
-flatten-choose-one = اختر ما تريد تسطيته.
+flatten-choose-one = اختر ما تريد تسطيحه.
 flatten-done-both = سُطّح { $forms } من حقول النموذج و{ $markup } من التعليقات
 flatten-done-forms = { $count ->
     [zero] لم يُسطَّح أي حقل نموذج
@@ -2986,8 +2986,8 @@ impose-orient-portrait = عمودي
 impose-orient-landscape = أفقي
 impose-booklet-orient-note = أوراق أفقية، صفحتان جنبًا إلى جنب.
 impose-order = الترتيب
-impose-order-row-ltr = عبرًا ثم نزولًا
-impose-order-col-ltr = نزولًا ثم عبرًا
+impose-order-row-ltr = أفقيًا ثم نزولًا
+impose-order-col-ltr = نزولًا ثم أفقيًا
 impose-order-row-rtl = من اليمين إلى اليسار ثم نزولًا
 impose-booklet-padding = { $blanks ->
     [zero] { $pages } من الصفحات تحتاج إلى { $sheets } من الأوراق. لا صفحات فارغة في النهاية؛ العدد { $blanks }.
@@ -3050,12 +3050,12 @@ margin-content = المحتوى
 margin-keep = الإبقاء في المكان
 margin-centre = التوسيط في الصفحة
 margin-foot-same = { $count ->
-    [zero] تمتد { $count } صفحة من { $from } إلى { $to }.
-    [one] تمتد صفحة واحدة من { $from } إلى { $to }.
-    [two] تمتد صفحتان من { $from } إلى { $to }.
-    [few] تمتد { $count } صفحات من { $from } إلى { $to }.
-    [many] تمتد { $count } صفحة من { $from } إلى { $to }.
-   *[other] تمتد { $count } صفحة من { $from } إلى { $to }.
+    [zero] يتغيّر حجم { $count } صفحة من { $from } إلى { $to }.
+    [one] يتغيّر حجم صفحة واحدة من { $from } إلى { $to }.
+    [two] يتغيّر حجم صفحتين من { $from } إلى { $to }.
+    [few] يتغيّر حجم { $count } صفحات من { $from } إلى { $to }.
+    [many] يتغيّر حجم { $count } صفحة من { $from } إلى { $to }.
+   *[other] يتغيّر حجم { $count } صفحة من { $from } إلى { $to }.
 }
 margin-foot-mixed = يضيف هوامش إلى { $count } صفحة.
 margin-btn = إضافة هوامش
@@ -3176,7 +3176,7 @@ hf-foot = { $count ->
 }
 hf-btn = إضافة رأس وتذييل
 hf-done = { $count ->
-    [zero] لم تُضف رأس وتذييل إلى أي صفحة
+    [zero] لم يُضف رأس وتذييل إلى أي صفحة
     [one] تمت إضافة رأس وتذييل إلى صفحة واحدة
     [two] تمت إضافة رأس وتذييل إلى صفحتين
     [few] تمت إضافة رأس وتذييل إلى { $count } صفحات
@@ -3240,8 +3240,8 @@ pdfa-scripts-remove = { $count ->
     [one] سيُزال نص برمجي واحد
     [two] سيُزال نصان برمجيان
     [few] ستُزال { $count } نصوص برمجية
-    [many] ستُزال { $count } نصًا برمجيًا
-   *[other] ستُزال { $count } نص برمجي
+    [many] سيُزال { $count } نصًا برمجيًا
+   *[other] سيُزال { $count } نص برمجي
 }
 pdfa-scripts-none = لا توجد نصوص برمجية
 pdfa-attachments-remove = { $count ->
@@ -3249,8 +3249,8 @@ pdfa-attachments-remove = { $count ->
     [one] سيُزال مرفق واحد غير متوافق مع PDF/A
     [two] سيُزال مرفقان غير متوافقين مع PDF/A
     [few] ستُزال { $count } مرفقات غير متوافقة مع PDF/A
-    [many] ستُزال { $count } مرفقًا غير متوافق مع PDF/A
-   *[other] ستُزال { $count } مرفق غير متوافق مع PDF/A
+    [many] سيُزال { $count } مرفقًا غير متوافق مع PDF/A
+   *[other] سيُزال { $count } مرفق غير متوافق مع PDF/A
 }
 pdfa-attachments-none = لا مرفقات لإزالتها
 pdfa-password = لا تحتوي النسخة على كلمة سر
@@ -3570,8 +3570,12 @@ library-collections = المجموعات
 library-tags = الوسوم
 library-search = البحث في المكتبة
 library-items = { $count ->
+    [zero] لا عناصر
     [one] عنصر واحد
-   *[other] { $count } عناصر
+    [two] عنصران
+    [few] { $count } عناصر
+    [many] { $count } عنصرًا
+   *[other] { $count } عنصر
 }
 library-items-of = { $shown } من { $count }
 library-col-title = العنوان
@@ -3584,8 +3588,8 @@ library-empty = اسحب ملفات PDF إلى هنا، أو الصق معرّف
 library-nothing-here-title = لا شيء هنا بعد
 library-nothing-here = تظهر هنا العناصر التي تضعها في هذه المجموعة.
 library-no-match-title = لا توجد نتائج
-library-no-match = لا توجد عناصر تطابق "{ $query }".
-library-no-match-here = لا توجد عناصر هنا تطابق "{ $query }".
+library-no-match = لا توجد عناصر تطابق «{ $query }».
+library-no-match-here = لا توجد عناصر هنا تطابق «{ $query }».
 library-no-project-title = لا يوجد مشروع بعد
 library-no-project = المشروع مجلد من المراجع. اختر مجلدًا، أو مجلدًا فارغًا لبدء مشروع.
 library-choose-folder = اختيار مجلد…
@@ -3613,15 +3617,18 @@ library-no-files = لا توجد ملفات
 library-not-on-disk = غير موجود على القرص
 library-annotations = { $count ->
     [one] تعليق توضيحي واحد
-   *[other] { $count } تعليقات توضيحية
+    [two] تعليقان توضيحيان
+    [few] { $count } تعليقات توضيحية
+    [many] { $count } تعليقًا توضيحيًا
+   *[other] { $count } تعليق توضيحي
 }
 library-add-tag = إضافة وسم
-library-remove-tag = إزالة الوسم "{ $tag }"
+library-remove-tag = إزالة الوسم «{ $tag }»
 library-couldnt-save = تعذّر حفظ التغيير.
 library-braces = كل قوس معقوف مفتوح يحتاج إلى قوس إغلاق.
 library-couldnt-reveal = تعذّر عرض المجلد
 library-incomplete = بحاجة إلى إكمال
-library-incomplete-about = لم تُعثر على كل تفاصيل هذا العنصر عند إضافته. أكمل ما ينقص.
+library-incomplete-about = لم يُعثر على كل تفاصيل هذا العنصر عند إضافته. أكمل ما ينقص.
 library-annotation-list = التعليقات التوضيحية
 library-annotation-list-empty = تظهر هنا التظليلات والملاحظات التي تضيفها.
 library-annotation-everyone = الجميع
@@ -3656,7 +3663,7 @@ library-switched-off = خيار «{ $switch }» متوقف في الإعدادا
 library-tools = سطر الأوامر ووكلاء الذكاء الاصطناعي
 library-tools-start = تثبيت الأمر { $command } والمهارة المخصصة لوكلاء الذكاء الاصطناعي
 library-tools-start-skill = تثبيت المهارة المخصصة لوكلاء الذكاء الاصطناعي
-library-tools-start-about = يمكن بعدها لوكلاء مثل Claude Code وCodex البحث في مكتبتك وإضافة الأوراق وتمييز المقاطع. يمكنك إزالتها من الإعدادات.
+library-tools-start-about = يمكن بعدها لوكلاء مثل Claude Code وCodex البحث في مكتبتك وإضافة الأوراق وتظليل المقاطع. يمكنك إزالتها من الإعدادات.
 library-tools-command = الأمر { $command }
 library-tools-command-about = استخدم مكتبتك من الطرفية. يضيف رابطًا في { $folder } ويُحدَّث مع التطبيق.
 library-tools-command-ready = جاهز للاستخدام في الطرفية. يُحدَّث مع التطبيق.
@@ -3677,7 +3684,7 @@ welcome-hello = أهلًا، ومرحبًا بك في { $app }.
 welcome-story = في ربيع عام 353 اجتمع نحو أربعين صديقًا في جناح يُدعى { $place } ليكتبوا الشعر معًا.
 welcome-wish = هذا مكان لأوراقك. نأمل أن تجد فيه ما يستحق أن يُقرأ مرتين.
 welcome-name = بماذا نناديك؟
-welcome-name-about = يُكتب على التعليقات التوضيحية التي تضيفها، ويبقى على هذا الحاسوب. يمكنك تركه فارغًا.
+welcome-name-about = يُكتب على التعليقات التوضيحية التي تضيفها، ويبقى على هذا الكمبيوتر. يمكنك تركه فارغًا.
 welcome-begin = البدء
 welcome-continue = متابعة
 welcome-skip = تخطٍّ
@@ -3685,9 +3692,9 @@ welcome-later = يمكنك تغيير كل هذا لاحقًا في الإعدا
 welcome-step = الخطوة { $step } من { $count }
 welcome-meet = سررنا بمعرفتك، { $name }.
 welcome-look = أولًا، اختر المظهر الذي يعجبك.
-welcome-zotero-here = مكتبة Zotero موجودة على هذا الحاسوب.
+welcome-zotero-here = مكتبة Zotero موجودة على هذا الكمبيوتر.
 welcome-zotero-later = يمكنك أيضًا الاستيراد لاحقًا من قائمة «ملف».
-welcome-system = الربط بحاسوبك
+welcome-system = الربط بالكمبيوتر
 welcome-pdf = فتح ملفات PDF باستخدام { $app }
 welcome-pdf-about = عندئذٍ تُفتح ملفات PDF هنا بالنقر المزدوج.
 welcome-pdf-about-windows = يفتح زر «متابعة» صفحة «التطبيقات الافتراضية» في إعدادات Windows، ومنها يمكنك اختياره.
@@ -3704,8 +3711,12 @@ tour-ok = فهمت
 tour-next = التالي
 tour-done = هذا كل شيء. قراءة ممتعة.
 welcome-existing = { $count ->
+    [zero] توجد هنا مكتبة بالفعل، ولا أوراق فيها. ستُستخدم كما هي.
     [one] توجد هنا مكتبة بالفعل، وفيها ورقة واحدة. ستُستخدم كما هي.
-   *[other] توجد هنا مكتبة بالفعل، وعدد أوراقها { $count }. ستُستخدم كما هي.
+    [two] توجد هنا مكتبة بالفعل، وفيها ورقتان. ستُستخدم كما هي.
+    [few] توجد هنا مكتبة بالفعل، وفيها { $count } أوراق. ستُستخدم كما هي.
+    [many] توجد هنا مكتبة بالفعل، وفيها { $count } ورقة. ستُستخدم كما هي.
+   *[other] توجد هنا مكتبة بالفعل، وفيها { $count } ورقة. ستُستخدم كما هي.
 }
 library-open-existing = فتح مشروع موجود…
 library-not-found = تعذّر العثور على المكتبة
@@ -3745,11 +3756,14 @@ library-adding = { $at } من { $total }
 library-stop-adding = إيقاف الإضافة
 library-quit-adding-title = { $count ->
     [one] ما زالت إضافة عنصر واحد جارية
-   *[other] ما زالت إضافة { $count } عناصر جارية
+    [two] ما زالت إضافة عنصرين جارية
+    [few] ما زالت إضافة { $count } عناصر جارية
+    [many] ما زالت إضافة { $count } عنصرًا جارية
+   *[other] ما زالت إضافة { $count } عنصر جارية
 }
 library-quit-adding-about = سيُنهى { $app } تلقائيًا بعد اكتمال الإضافة. إذا أنهيته الآن فلن يُضاف ما تبقّى.
 library-quit-changing-title = ما زال تغيير المكتبة جاريًا
-library-quit-changing-about = سيُنهى { $app } تلقائيًا بعد اكتمال النقل أو النسخ أو إعادة التسمية أو الحذف. إذا أنهيته الآن فلن يُنفَّذ ما تبقّى.
+library-quit-changing-about = سيُنهى { $app } تلقائيًا بعد اكتمال النقل أو النسخ أو إعادة التسمية أو الحذف أو التصدير. إذا أنهيته الآن فلن يُنفَّذ ما تبقّى.
 library-quit-now = إنهاء الآن
 library-nothing-to-add = لا يوجد هنا DOI أو معرّف arXiv أو رابط أو مرجع (BibTeX وRIS وغيرهما).
 library-bibtex-unreadable = تعذّرت قراءة BibTeX هذا.
@@ -3758,7 +3772,10 @@ library-couldnt-add-pasted = تعذّرت إضافة ما لُصق
 library-couldnt-add = تعذّرت إضافة { $name }
 library-couldnt-add-n = { $count ->
     [one] تعذّرت إضافة عنصر واحد
-   *[other] تعذّرت إضافة { $count } عناصر
+    [two] تعذّرت إضافة عنصرين
+    [few] تعذّرت إضافة { $count } عناصر
+    [many] تعذّرت إضافة { $count } عنصرًا
+   *[other] تعذّرت إضافة { $count } عنصر
 }
 library-duplicate = موجود في المكتبة باسم { $key }.
 library-add-anyway = الإضافة على أي حال
@@ -3772,13 +3789,16 @@ library-undo-delete = التراجع عن النقل إلى سلة المهمل�
 library-moved-to-trash = نُقل { $key } إلى سلة المهملات.
 library-moved-many-to-trash = { $count ->
     [one] نُقل عنصر واحد إلى سلة المهملات.
-   *[other] نُقلت { $count } عناصر إلى سلة المهملات.
+    [two] نُقل عنصران إلى سلة المهملات.
+    [few] نُقلت { $count } عناصر إلى سلة المهملات.
+    [many] نُقل { $count } عنصرًا إلى سلة المهملات.
+   *[other] نُقل { $count } عنصر إلى سلة المهملات.
 }
 library-couldnt-trash = تعذّر نقل { $key } إلى سلة المهملات
 library-couldnt-watch = تعذّرت مراقبة مجلدات المكتبة: تظهر التغييرات التي تُجرى خارج التطبيق عند فتح المشروع مرة أخرى
 library-couldnt-relocate = تعذّر وضع تعليقات { $key } على ملف PDF الجديد
-library-rename-key = إعادة تسمية مفتاح الاستشهاد
-library-key-invalid = يتكوّن مفتاح الاستشهاد من حروف لاتينية وأرقام و_ - و. ويبدأ بحرف أو رقم.
+library-rename-key = تغيير مفتاح الاستشهاد
+library-key-invalid = يتكوّن مفتاح الاستشهاد من حروف لاتينية وأرقام والرموز _ و- و.، ويبدأ بحرف أو رقم.
 library-key-taken = في المكتبة عنصر { $key } بالفعل.
 library-couldnt-rename = تعذّرت إعادة تسمية العنصر: تعذّر نقل ملف في مجلده أو الكتابة فيه. لم يتغير شيء.
 library-hide-sidebar = إخفاء الشريط الجانبي
@@ -3792,30 +3812,46 @@ library-mark-unread = تعليم كغير مقروء
 library-unread = غير مقروء
 library-label-with-state = { $name }، { $state }
 library-recent-searches = عمليات البحث الأخيرة
-library-rename-to = إعادة التسمية إلى { $key }
+library-rename-to = التغيير إلى { $key }
 library-couldnt-complete = تعذّر إكمال { $key }
 library-more-tags = +{ $count }
 library-copy-keys = نسخ مفاتيح الاستشهاد
 library-copied-keys = { $count ->
     [one] نُسخ مفتاح الاستشهاد.
-   *[other] نُسخت { $count } مفاتيح استشهاد.
+    [two] نُسخ مفتاحا استشهاد.
+    [few] نُسخت { $count } مفاتيح استشهاد.
+    [many] نُسخ { $count } مفتاح استشهاد.
+   *[other] نُسخ { $count } مفتاح استشهاد.
 }
 library-copied-bibtex = { $count ->
     [one] نُسخ BibTeX.
-   *[other] نُسخ BibTeX لـ { $count } عناصر.
+    [two] نُسخ BibTeX لعنصرين.
+    [few] نُسخ BibTeX لـ { $count } عناصر.
+    [many] نُسخ BibTeX لـ { $count } عنصرًا.
+   *[other] نُسخ BibTeX لـ { $count } عنصر.
 }
 library-selected-count = { $count ->
     [one] حُدّد عنصر واحد
-   *[other] حُدّدت { $count } عناصر
+    [two] حُدّد عنصران
+    [few] حُدّدت { $count } عناصر
+    [many] حُدّد { $count } عنصرًا
+   *[other] حُدّد { $count } عنصر
 }
 library-export-bib = تصدير BibTeX…
 library-exported-bib = { $count ->
+    [zero] لم يُصدَّر أي مدخل إلى { $file }.
     [one] صُدّر مدخل واحد إلى { $file }.
-   *[other] صُدّرت { $count } مدخلات إلى { $file }.
+    [two] صُدّر مدخلان إلى { $file }.
+    [few] صُدّرت { $count } مدخلات إلى { $file }.
+    [many] صُدّر { $count } مدخلًا إلى { $file }.
+   *[other] صُدّر { $count } مدخل إلى { $file }.
 }
 library-bib-left-out = { $count ->
-    [one] استُبعد { $keys }: تعذّرت قراءة ملف ref.bib الخاص به. حدّده لمعرفة السبب.
-   *[other] استُبعدت { $count } عناصر ({ $keys }): تعذّرت قراءة ملفات ref.bib الخاصة بها. حدّد أحدها لمعرفة السبب.
+    [one] استُبعد { $keys }: تعذّرت قراءته. السبب في «التفاصيل».
+    [two] استُبعد عنصران ({ $keys }): تعذّرت قراءتهما. السبب في «التفاصيل».
+    [few] استُبعدت { $count } عناصر ({ $keys }): تعذّرت قراءتها. السبب في «التفاصيل».
+    [many] استُبعد { $count } عنصرًا ({ $keys }): تعذّرت قراءتها. السبب في «التفاصيل».
+   *[other] استُبعد { $count } عنصر ({ $keys }): تعذّرت قراءتها. السبب في «التفاصيل».
 }
 library-keys-and-more = { $keys } و{ $count } غيرها
 library-couldnt-export-bib = تعذّر تصدير BibTeX
@@ -3840,7 +3876,10 @@ library-couldnt-export-annotations = تعذّر تصدير التعليقات ا
 library-couldnt-import-annotations = تعذّر استيراد التعليقات التوضيحية
 library-came-with-annotations = { $count ->
     [one] يحتوي ملف PDF هذا على تعليقات توضيحية يمكن إضافتها إلى المكتبة.
-   *[other] عدد ملفات PDF التي تحتوي على تعليقات توضيحية يمكن إضافتها إلى المكتبة: { $count }.
+    [two] يحتوي ملفا PDF على تعليقات توضيحية يمكن إضافتها إلى المكتبة.
+    [few] تحتوي { $count } ملفات PDF على تعليقات توضيحية يمكن إضافتها إلى المكتبة.
+    [many] يحتوي { $count } ملف PDF على تعليقات توضيحية يمكن إضافتها إلى المكتبة.
+   *[other] يحتوي { $count } ملف PDF على تعليقات توضيحية يمكن إضافتها إلى المكتبة.
 }
 library-bring-in = إضافتها
 library-annotations-differ = أي تعليقات توضيحية تريد إضافتها؟
@@ -3858,7 +3897,10 @@ library-drop-open-about = لا يُضاف إلى المكتبة
 library-drop-other-projects = إضافة إلى مشروع آخر
 library-added-to = { $count ->
     [one] أُضيف إلى { $project }.
-   *[other] أُضيف { $count } عناصر إلى { $project }.
+    [two] أُضيف عنصران إلى { $project }.
+    [few] أُضيفت { $count } عناصر إلى { $project }.
+    [many] أُضيف { $count } عنصرًا إلى { $project }.
+   *[other] أُضيف { $count } عنصر إلى { $project }.
 }
 library-may-be-same = قد يكون { $key } العمل نفسه مثل { $other }.
 library-already-in = موجود في { $project } باسم { $key }.
@@ -3867,7 +3909,10 @@ library-show-project = عرض
 library-couldnt-add-to = تعذّرت إضافة { $name } إلى { $project }
 library-couldnt-add-n-to = { $count ->
     [one] تعذّرت إضافة عنصر واحد إلى { $project }
-   *[other] تعذّرت إضافة { $count } عناصر إلى { $project }
+    [two] تعذّرت إضافة عنصرين إلى { $project }
+    [few] تعذّرت إضافة { $count } عناصر إلى { $project }
+    [many] تعذّرت إضافة { $count } عنصرًا إلى { $project }
+   *[other] تعذّرت إضافة { $count } عنصر إلى { $project }
 }
 library-follow-drop = الانتقال إلى المشروع الذي تُسحب إليه الملفات
 library-follow-drop-about = تُضاف الملفات المسحوبة إلى مشروع آخر في الشريط الجانبي إلى ذلك المشروع. عند إيقاف هذا الخيار تبقى المكتبة حيث هي ويخبرك إشعار عند إضافتها.
@@ -3890,29 +3935,44 @@ library-collection-too-long = هذا الاسم أطول من أن يكون اس
 library-collection-taken = يوجد هنا بالفعل شيء بهذا الاسم.
 library-moved-collection-to-trash = { $count ->
     [one] نُقلت { $name } والعنصر الذي فيها إلى سلة المهملات.
-   *[other] نُقلت { $name } و{ $count } عناصر فيها إلى سلة المهملات.
+    [two] نُقلت { $name } والعنصران اللذان فيها إلى سلة المهملات.
+    [few] نُقلت { $name } و{ $count } عناصر فيها إلى سلة المهملات.
+    [many] نُقلت { $name } و{ $count } عنصرًا فيها إلى سلة المهملات.
+   *[other] نُقلت { $name } و{ $count } عنصر فيها إلى سلة المهملات.
 }
 library-cut-items = { $count ->
     [one] قُصّ عنصر واحد. الصقه في مجموعة أو مشروع آخر.
-   *[other] قُصّت { $count } عناصر. الصقها في مجموعة أو مشروع آخر.
+    [two] قُصّ عنصران. الصقهما في مجموعة أو مشروع آخر.
+    [few] قُصّت { $count } عناصر. الصقها في مجموعة أو مشروع آخر.
+    [many] قُصّ { $count } عنصرًا. الصقها في مجموعة أو مشروع آخر.
+   *[other] قُصّ { $count } عنصر. الصقها في مجموعة أو مشروع آخر.
 }
 library-copied-items = { $count ->
     [one] نُسخ عنصر واحد مع BibTeX الخاص به.
-   *[other] نُسخت { $count } عناصر مع BibTeX الخاص بها.
+    [two] نُسخ عنصران مع BibTeX الخاص بهما.
+    [few] نُسخت { $count } عناصر مع BibTeX الخاص بها.
+    [many] نُسخ { $count } عنصرًا مع BibTeX الخاص بها.
+   *[other] نُسخ { $count } عنصر مع BibTeX الخاص بها.
 }
 library-cut-collection = قُصّت { $name }. الصقها في مجموعة أو مشروع آخر.
 library-copied-collection = نُسخت { $name }.
 library-pasted-moved = { $count ->
     [one] نُقل عنصر واحد إلى { $place }.
-   *[other] نُقلت { $count } عناصر إلى { $place }.
+    [two] نُقل عنصران إلى { $place }.
+    [few] نُقلت { $count } عناصر إلى { $place }.
+    [many] نُقل { $count } عنصرًا إلى { $place }.
+   *[other] نُقل { $count } عنصر إلى { $place }.
 }
 library-pasted-copied = { $count ->
     [one] نُسخ عنصر واحد إلى { $place }.
-   *[other] نُسخت { $count } عناصر إلى { $place }.
+    [two] نُسخ عنصران إلى { $place }.
+    [few] نُسخت { $count } عناصر إلى { $place }.
+    [many] نُسخ { $count } عنصرًا إلى { $place }.
+   *[other] نُسخ { $count } عنصر إلى { $place }.
 }
 library-paste-link = لصق كرابط
 library-add-link-to = إضافة رابط إلى
-library-take-out = إزالة من “{ $place }”
+library-take-out = إزالة من «{ $place }»
 library-linked = { $count ->
     [one] رُبط عنصر واحد في { $place }.
     [two] رُبط عنصران في { $place }.
@@ -3972,8 +4032,8 @@ library-stay-elsewhere = { $count ->
 library-link-in = رابط. العنصر موجود في { $place }.
 library-link-in-top = رابط. العنصر نفسه ليس في أي مجموعة.
 library-link-outside = رابط إلى مشروع آخر: { $path }
-library-drop-move = نقل إلى “{ $place }”
-library-drop-link = ربط في “{ $place }”
+library-drop-move = نقل إلى «{ $place }»
+library-drop-link = ربط في «{ $place }»
 library-copy-title = إنشاء نسخة؟
 library-copy-about = النسخة عنصر مستقل له ملفاته وملاحظاته وتعليقاته التوضيحية. تغيير أحدهما لا يغيّر الآخر. ليظهر العنصر نفسه في عدة مجموعات، أضف رابطًا بدلًا من ذلك.
 library-link-title = إضافة رابط؟
@@ -3989,7 +4049,10 @@ library-paste-into-itself = لا يمكن وضع مجموعة داخل نفسه�
 library-couldnt-paste-here = تعذّر اللصق هنا
 library-couldnt-paste = { $count ->
     [one] تعذّر لصق عنصر واحد
-   *[other] تعذّر لصق { $count } عناصر
+    [two] تعذّر لصق عنصرين
+    [few] تعذّر لصق { $count } عناصر
+    [many] تعذّر لصق { $count } عنصرًا
+   *[other] تعذّر لصق { $count } عنصر
 }
 library-col-item-type = نوع العنصر
 library-col-date = التاريخ
@@ -4033,7 +4096,7 @@ library-no-match-filter = لا توجد عناصر في هذه الفترة.
 library-import-clipboard = استيراد من الحافظة
 library-unsure-title = هل تريد الإضافة على أي حال؟
 library-unsure-text-adds = ستؤدي الإضافة إلى إنشاء عنصر عنوانه هذا النص لتكمل بقية بياناته.
-library-unsure-file = ‏“{ $name }” ليس ملف PDF ولا ملف مراجع يمكن قراءته.
+library-unsure-file = ‏«{ $name }» ليس ملف PDF ولا ملف مراجع يمكن قراءته.
 library-unsure-files = هذه الملفات ليست ملفات PDF ولا ملفات مراجع يمكن قراءتها.
 library-unsure-file-adds = يصبح كل ملف عنصرًا مرفقًا به الملف لتكمل بقية بياناته.
 library-unsure-picture = تحتوي الحافظة على صورة، وليس مرجعًا.
@@ -4042,7 +4105,7 @@ library-unsure-not-pdf = لا يؤدي عنوان الويب هذا إلى مل�
 library-read = مقروء
 library-reading = قيد القراءة
 library-choose-fields = اختيار الحقول
-library-hide-field = إخفاء “{ $name }”
+library-hide-field = إخفاء «{ $name }»
 library-more-fields = حقول أخرى
 library-reset-fields = إعادة تعيين الحقول
 library-edit = تحرير
@@ -4061,6 +4124,26 @@ library-shelf-show = إظهار في المكتبة
 library-shelf-empty-title = لا يوجد ما يُقرأ بعد
 library-shelf-empty = تظهر هنا الأوراق التي تقرؤها مع الصفحة التي توقفت عندها، وتليها الجديدة، ولكل مشروع صف.
 library-import-zotero = استيراد من Zotero…
+library-import-folder = استيراد مجلد من ملفات PDF…
+library-folder-picker = اختر مجلدًا من ملفات PDF
+library-folder-title = استيراد «{ $name }»
+library-folder-looking = جارٍ البحث عن ملفات PDF…
+library-folder-about = { $count ->
+    [one] يُنسخ ملف PDF واحد إلى «{ $project }».
+    [two] يُنسخ ملفا PDF إلى «{ $project }».
+    [few] تُنسخ { $count } ملفات PDF إلى «{ $project }».
+   *[other] يُنسخ { $count } ملف PDF إلى «{ $project }».
+}
+library-folder-collections = تصبح المجلدات الموجودة داخله مجموعات.
+library-folder-into = توضع في المجموعة { $collection }.
+library-folder-stays = يبقى المجلد نفسه كما هو.
+library-folder-projects = استُبعدت لأنها مشاريع بحد ذاتها: { $names }
+library-folder-unread = تعذّرت قراءتها: { $names }
+library-folder-none = لا توجد ملفات PDF في «{ $name }».
+library-folder-is-project = «{ $name }» مشروع بالفعل. افتحه وتبقى أوراقه في مكانها.
+library-folder-open-project = فتح المشروع
+library-folder-own = «{ $name }» جزء من هذه المكتبة بالفعل.
+library-lost-fields = لم يُحتفظ به لعدم وجود مكان له في المكتبة: { $fields }
 library-zotero-title = استيراد من Zotero
 library-zotero-about = تُنسخ العناصر والملفات والملاحظات والتعليقات التوضيحية الموجودة لديك في Zotero إلى «{ $project }». لا يتغيّر شيء في Zotero.
 library-zotero-places = العنصر الموجود في عدة مجموعات يوضع في واحدة منها، ويوضع في المجموعات الأخرى رابط إليه.
@@ -4081,49 +4164,83 @@ library-zotero-progress = { $done } من { $total }
 library-zotero-importing = جارٍ الاستيراد…
 library-zotero-stop = إيقاف
 library-zotero-done = { $count ->
+    [zero] لم يُستورد أي عنصر
     [one] استُورد عنصر واحد
-   *[other] استُوردت { $count } عناصر
+    [two] استُورد عنصران
+    [few] استُوردت { $count } عناصر
+    [many] استُورد { $count } عنصرًا
+   *[other] استُورد { $count } عنصر
 }
 library-zotero-completed = { $count ->
     [one] أُضيف إلى عنصر واحد ما فات الاستيراد السابق
-   *[other] أُضيف إلى { $count } عناصر ما فات الاستيراد السابق
+    [two] أُضيف إلى عنصرين ما فات الاستيراد السابق
+    [few] أُضيف إلى { $count } عناصر ما فات الاستيراد السابق
+    [many] أُضيف إلى { $count } عنصرًا ما فات الاستيراد السابق
+   *[other] أُضيف إلى { $count } عنصر ما فات الاستيراد السابق
 }
 library-zotero-already = { $count ->
     [one] عنصر واحد استُورد من قبل
-   *[other] { $count } عناصر استُوردت من قبل
+    [two] عنصران استُوردا من قبل
+    [few] { $count } عناصر استُوردت من قبل
+    [many] { $count } عنصرًا استُوردت من قبل
+   *[other] { $count } عنصر استُوردت من قبل
 }
 library-zotero-duplicates = { $count ->
     [one] عنصر واحد كان في المكتبة من قبل
-   *[other] { $count } عناصر كانت في المكتبة من قبل
+    [two] عنصران كانا في المكتبة من قبل
+    [few] { $count } عناصر كانت في المكتبة من قبل
+    [many] { $count } عنصرًا كانت في المكتبة من قبل
+   *[other] { $count } عنصر كانت في المكتبة من قبل
 }
 library-zotero-failed = { $count ->
     [one] تعذّر استيراد عنصر واحد
-   *[other] تعذّر استيراد { $count } عناصر
+    [two] تعذّر استيراد عنصرين
+    [few] تعذّر استيراد { $count } عناصر
+    [many] تعذّر استيراد { $count } عنصرًا
+   *[other] تعذّر استيراد { $count } عنصر
 }
 library-zotero-stopped = توقف قبل النهاية. استورد مرة أخرى لإضافة ما تبقّى.
 library-zotero-missing = { $count ->
     [one] ملف واحد غير موجود على هذا الكمبيوتر
-   *[other] { $count } ملفات غير موجودة على هذا الكمبيوتر
+    [two] ملفان غير موجودين على هذا الكمبيوتر
+    [few] { $count } ملفات غير موجودة على هذا الكمبيوتر
+    [many] { $count } ملفًا غير موجود على هذا الكمبيوتر
+   *[other] { $count } ملف غير موجود على هذا الكمبيوتر
 }
 library-zotero-unread-files = { $count ->
     [one] تعذّرت قراءة ملف واحد
-   *[other] تعذّرت قراءة { $count } ملفات
+    [two] تعذّرت قراءة ملفين
+    [few] تعذّرت قراءة { $count } ملفات
+    [many] تعذّرت قراءة { $count } ملفًا
+   *[other] تعذّرت قراءة { $count } ملف
 }
 library-zotero-keys-changed = { $count ->
     [one] تغيّر مفتاح استشهاد واحد
-   *[other] تغيّرت { $count } مفاتيح استشهاد
+    [two] تغيّر مفتاحا استشهاد
+    [few] تغيّرت { $count } مفاتيح استشهاد
+    [many] تغيّر { $count } مفتاح استشهاد
+   *[other] تغيّر { $count } مفتاح استشهاد
 }
 library-zotero-marks-lost = { $count ->
     [one] تعذّر تحديد موضع تعليق توضيحي واحد
-   *[other] تعذّر تحديد مواضع { $count } تعليقات توضيحية
+    [two] تعذّر تحديد موضعي تعليقين توضيحيين
+    [few] تعذّر تحديد مواضع { $count } تعليقات توضيحية
+    [many] تعذّر تحديد مواضع { $count } تعليقًا توضيحيًا
+   *[other] تعذّر تحديد مواضع { $count } تعليق توضيحي
 }
 library-zotero-unlinked = { $count ->
     [one] تعذّر إنشاء رابط واحد إلى عنصر
-   *[other] تعذّر إنشاء { $count } روابط إلى عناصر
+    [two] تعذّر إنشاء رابطين إلى عناصر
+    [few] تعذّر إنشاء { $count } روابط إلى عناصر
+    [many] تعذّر إنشاء { $count } رابطًا إلى عناصر
+   *[other] تعذّر إنشاء { $count } رابط إلى عناصر
 }
 library-zotero-notes-failed = { $count ->
     [one] تعذّر استيراد ملاحظة واحدة
-   *[other] تعذّر استيراد { $count } ملاحظات
+    [two] تعذّر استيراد ملاحظتين
+    [few] تعذّر استيراد { $count } ملاحظات
+    [many] تعذّر استيراد { $count } ملاحظة
+   *[other] تعذّر استيراد { $count } ملاحظة
 }
 library-zotero-key-now = أصبح { $old } الآن { $key }
 library-zotero-there = في المكتبة باسم { $key }
@@ -4131,7 +4248,10 @@ library-zotero-file-missing = الملف «{ $name }» غير موجود على 
 library-zotero-file-unread = تعذّرت قراءة «{ $name }»
 library-zotero-file-marks = { $count ->
     [one] تعذّر تحديد موضع تعليق توضيحي واحد في «{ $name }»
-   *[other] تعذّر تحديد مواضع { $count } تعليقات توضيحية في «{ $name }»
+    [two] تعذّر تحديد موضعي تعليقين توضيحيين في «{ $name }»
+    [few] تعذّر تحديد مواضع { $count } تعليقات توضيحية في «{ $name }»
+    [many] تعذّر تحديد مواضع { $count } تعليقًا توضيحيًا في «{ $name }»
+   *[other] تعذّر تحديد مواضع { $count } تعليق توضيحي في «{ $name }»
 }
 library-zotero-file-unlinked = تعذّر وضع رابط إليه في «{ $name }»
 library-zotero-problems = عناصر تحتاج إلى نظرة
@@ -4324,10 +4444,10 @@ library-file-duplicates = البحث عن المكرر…
 library-file-save = حفظ ملف المراجع
 library-file-save-as = حفظ ملف المراجع باسم…
 library-file-delete = حذف المدخلات
-library-file-couldnt-open = تعذّر فتح ”{ $name }“
-library-file-couldnt-save = تعذّر حفظ ”{ $name }“
+library-file-couldnt-open = تعذّر فتح «{ $name }»
+library-file-couldnt-save = تعذّر حفظ «{ $name }»
 library-file-open-elsewhere = إنه مفتوح في علامة تبويب أخرى. أغلقها أولًا، أو احفظ باسم آخر.
-library-file-saved = حُفظ ”{ $name }“.
+library-file-saved = حُفظ «{ $name }».
 library-file-key-taken = هذا المفتاح مستخدم لمدخل آخر في هذا الملف.
 library-file-keys-fine = مفاتيح الاستشهاد تتبع القاعدة بالفعل.
 library-file-no-duplicates = لا مزيد من المكرر في هذا الملف.
@@ -4343,7 +4463,7 @@ library-file-add-field = إضافة حقل
 library-file-other-field = آخر…
 library-file-field-name = اسم الحقل
 library-file-field-name-wrong = يتكون اسم الحقل من أحرف لاتينية وأرقام و_ و-، ويبدأ بحرف.
-library-file-remove-field = إزالة ”{ $field }“
+library-file-remove-field = إزالة «{ $field }»
 library-file-lost-title = لا يتسع { $format } لكل ما في هذا الملف
 library-file-lost-about = لن يتضمن الملف الجديد المعلومات أدناه. يبقى الملف الأصلي كما هو.
 library-file-lost-comments = التعليقات
@@ -4364,9 +4484,9 @@ library-file-keep = إبقاء هذا
 library-file-keep-all = إبقاء الكل
 library-files-default = التطبيق الافتراضي لملفات المراجع
 library-files-default-about = تُفتح الأنواع المحددة في { $app } عند النقر المزدوج.
-library-files-default-about-windows = تُفتح الأنواع المحددة في { $app } عند النقر المزدوج. في Windows لا يمكن لأحد غيرك تغيير ذلك: النقر هنا يفتح ”التطبيقات الافتراضية“.
+library-files-default-about-windows = تُفتح الأنواع المحددة في { $app } عند النقر المزدوج. في Windows لا يمكن لأحد غيرك تغيير ذلك: النقر هنا يفتح «التطبيقات الافتراضية».
 library-files-default-asking = يسأل macOS عما إذا كان يجب تغيير ذلك. أجب في نافذته.
 library-files-default-failed = تعذّر تغيير التطبيق لملفات .{ $ext }: { $reason }
-library-files-default-orphan = لا يُعرف التطبيق الذي كان يفتح ملفات .{ $ext } من قبل. اختر تطبيقًا في معلومات الملف أو خصائصه، ضمن ”فتح باستخدام“.
+library-files-default-orphan = لا يُعرف التطبيق الذي كان يفتح ملفات .{ $ext } من قبل. اختر تطبيقًا في معلومات الملف أو خصائصه، ضمن «فتح باستخدام».
 library-welcome-files = فتح ملفات .bib و.ris باستخدام { $app }
 library-welcome-files-about = ملفات المراجع التي تنقرها نقرًا مزدوجًا ستُفتح هنا.

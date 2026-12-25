@@ -20,6 +20,7 @@ mod tabs;
 mod view;
 mod watch;
 
+pub(super) use ask::lost_name;
 pub use ask::{dialogs, holds};
 pub use doc::Doc;
 pub use entries::*;
@@ -31,6 +32,7 @@ use super::FieldEdit;
 use crate::app::App;
 use crate::edit::Closing;
 use ask::Writing;
+use detail::commit_in;
 use doc::{Content, Form, Unreadable};
 use lanti_library::columns::Column;
 use lanti_library::ingest::dup;
@@ -142,7 +144,7 @@ fn find(s: &mut App, id: u64) -> Option<&mut Doc> {
 
 /// A file is being read, made another or written (`--settle` waits for it).
 pub fn loading(s: &App) -> bool {
-    s.library.files.open.iter().any(|d| d.content.is_none() && d.broken.is_none() || d.busy || d.saving.is_some())
+    s.library.files.open.iter().any(|d| d.content.is_none() && d.broken.is_none() || d.busy > 0 || d.saving.is_some())
 }
 
 /// Once a frame: what the threads and the watcher have, and which entries the project has.
@@ -172,7 +174,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         }
     }
     let asked = ask::of_entries(s);
-    let look: Vec<u64> = s.library.files.open.iter().filter(|d| d.look && !d.held(asked)).map(|d| d.id).collect();
+    let look: Vec<u64> = s.library.files.open.iter().filter(|d| d.look && !d.held(asked == Some(d.id))).map(|d| d.id).collect();
     for id in look {
         load(s, id);
     }
@@ -185,7 +187,7 @@ fn landed(s: &mut App, id: u64, of: u64, read: Result<Box<Content>, Unreadable>)
     let asked = ask::of_entries(s);
     let Some(d) = find(s, id) else { return };
     match read {
-        _ if d.version != of || d.held(asked) => d.look = true,
+        _ if d.version != of || d.held(asked == Some(id)) => d.look = true,
         // The app's own save, or a change back.
         Ok(c) if d.content.as_ref().is_some_and(|have| have.disk == c.disk) => {}
         Ok(_) if d.dirty() => ask::later(s, ask::Ask::Changed(id, None)),
@@ -214,10 +216,10 @@ fn landed(s: &mut App, id: u64, of: u64, read: Result<Box<Content>, Unreadable>)
 fn landed_over(s: &mut App, id: u64, of: u64, closing: Option<Closing>, read: Result<Box<Content>, Unreadable>, tx: &mut Tx) {
     let asked = ask::of_entries(s);
     let Some(d) = find(s, id) else { return };
-    d.busy = false;
+    let closing = d.idle(closing);
     match read {
         // Changed since: those changes weren't let go of.
-        _ if d.version != of || d.held(asked) => {
+        _ if d.version != of || d.held(asked == Some(id)) => {
             d.look = true;
             crate::edit::call_off(s, closing);
         }
@@ -280,9 +282,9 @@ fn failed(s: &mut App, title: String, why: String) {
     s.library.failed = Some(super::Failed { title, details: Some(why), shown: false });
 }
 
-/// A change of the file showing: true when it was made, or there was nothing to change.
-fn change(s: &mut App, make: impl FnOnce(&RefFile) -> lanti_library::Result<String>) -> Result<(), String> {
-    let Some(d) = doc_mut(s) else { return Ok(()) };
+/// A change of tab `id`'s file: `Ok` when it was made, or there was nothing to change.
+fn change(s: &mut App, id: u64, make: impl FnOnce(&RefFile) -> lanti_library::Result<String>) -> Result<(), String> {
+    let Some(d) = find(s, id) else { return Ok(()) };
     d.change(make).map(|_| ()).map_err(|e| {
         tracing::debug!("a reference file wasn't changed: {e}");
         match e.code {

@@ -7,6 +7,7 @@
 //! pill), over the paper too when it was asked for there.
 
 use super::jobs::Job;
+use super::went::Went;
 use super::{Failed, annotations, ask, notice, why};
 use crate::app::App;
 use lanti_library::{annotate, fsio, xfdf};
@@ -38,17 +39,24 @@ impl Paper {
     fn path(&self) -> PathBuf {
         self.dir.join(&self.file)
     }
+
+    pub(super) fn went(&mut self, w: &Went) {
+        let Some(now) = w.path(&self.path()) else { return };
+        if let Some(dir) = now.parent() {
+            *self = Paper { dir: dir.to_path_buf(), key: super::name_of(dir), file: super::name_of(&now) };
+        }
+    }
 }
 
 /// Where marks come from.
 #[derive(Clone)]
-enum From {
+pub(super) enum From {
     File(PathBuf),
     /// The paper's own PDF.
     Itself,
 }
 
-enum News {
+pub(super) enum News {
     Exported { count: usize, left: usize, to: PathBuf },
     Imported { paper: Paper, done: own::Imported, skipped: usize },
     Differ { paper: Paper, from: From, count: usize },
@@ -58,18 +66,23 @@ enum News {
 }
 
 /// What a thread did, if there's something to say of it; or why it couldn't.
-type Done = Result<Option<News>, String>;
+pub(super) type Done = Result<Option<News>, String>;
 
 #[derive(Default)]
 pub struct Exchange {
-    /// Under way, each with the title of its error.
-    jobs: Vec<(&'static str, Job<Done>)>,
     /// The dialog for the marked copy, and whether the XFDF goes in it.
     marked: Option<(Paper, bool)>,
     /// Which annotations to take, asked of one after another: several files can be picked at once.
     differ: VecDeque<(Paper, From, usize)>,
     /// Asked for over a paper: what came of it is said there.
     reading: bool,
+}
+
+impl Exchange {
+    /// The papers its questions are about are elsewhere now perhaps.
+    pub(super) fn went(&mut self, w: &Went) {
+        self.marked.iter_mut().map(|(p, _)| p).chain(self.differ.iter_mut().map(|(p, ..)| p)).for_each(|p| p.went(w));
+    }
 }
 
 /// The paper in view, or the one item selected in the library.
@@ -92,7 +105,7 @@ pub fn can_bring_own(s: &App) -> bool {
 }
 
 fn run(s: &mut App, title: &'static str, f: impl FnOnce() -> Done + Send + 'static) {
-    s.library.exchange.jobs.push((title, Job::spawn("library-exchange", f)));
+    s.library.back.exchanging.borrow_mut().add(s.library.me, title, Job::spawn("library-exchange", f));
     s.library.exchange.reading = !super::shown(s);
 }
 
@@ -268,11 +281,13 @@ pub(super) fn bring_all(s: &mut App, papers: Vec<Paper>) {
 /// What came of it.
 pub fn poll(s: &mut App) -> bool {
     let mut news = Vec::new();
-    s.library.exchange.jobs.retain(|(title, job)| {
-        let Some(done) = job.poll() else { return true };
-        news.extend(done.unwrap_or_else(|e| Err(why::why(&e))).unwrap_or_else(|why| Some(News::Failed { title, why })));
-        false
-    });
+    {
+        let back = &s.library.back;
+        let mut jobs = back.exchanging.borrow_mut();
+        while let Some((title, done)) = jobs.poll(s.library.me, &back.windows) {
+            news.extend(done.unwrap_or_else(|e| Err(why::why(&e))).unwrap_or_else(|why| Some(News::Failed { title, why })));
+        }
+    }
     let any = !news.is_empty();
     for n in news {
         match n {
@@ -293,7 +308,7 @@ pub fn poll(s: &mut App) -> bool {
                 if skipped + done.no_page > 0 {
                     words.push(t::library_annotations_not_added((skipped + done.no_page) as u64));
                 }
-                notice::show(s, words.join(" "), None);
+                notice::show(s, notice::sentences(&words), None);
             }
             News::Differ { paper, from, count } => s.library.exchange.differ.push_back((paper, from, count)),
             News::Came(paper) => {
@@ -305,7 +320,10 @@ pub fn poll(s: &mut App) -> bool {
                 papers.push(paper);
                 notice::show(s, t::library_came_with_annotations(papers.len() as u64), Some(notice::Action::BringIn(papers)));
             }
-            News::Failed { title, why } => s.library.failed = Some(Failed { title: title.to_string(), details: Some(why), shown: false }),
+            News::Failed { title, why } => {
+                s.library.back.refuse();
+                s.library.failed = Some(Failed { title: title.to_string(), details: Some(why), shown: false });
+            }
         }
     }
     any

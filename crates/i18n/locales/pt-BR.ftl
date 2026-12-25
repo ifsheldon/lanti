@@ -1302,7 +1302,7 @@ page-colour-snow = Neve
 page-colour-custom = Próprio { $n }
 page-colour-add = Adicionar
 page-colour-change = Alterar cores
-page-colour-delete = Excluir cor
+page-colour-delete = Apagar cor
 page-colour-paper = Papel
 page-colour-text = Texto
 page-colour-shade = Saturação e brilho
@@ -3304,7 +3304,7 @@ library-col-year = Ano
 library-col-venue = Publicado em
 library-col-added = Adicionado
 library-empty-title = Por qual artigo começar?
-library-empty = Arraste PDFs para cá ou cole um DOI ou id do arXiv.
+library-empty = Arraste PDFs para cá ou cole um DOI ou ID do arXiv.
 library-nothing-here-title = Nada aqui ainda
 library-nothing-here = Os itens que você colocar nesta coleção aparecem aqui.
 library-no-match-title = Nenhum resultado
@@ -3380,7 +3380,7 @@ library-switched-off = “{ $switch }” está desativado nos ajustes, em “{ $
 library-tools = Linha de comando e agentes de IA
 library-tools-start = Instalar o comando { $command } e a skill para agentes de IA
 library-tools-start-skill = Instalar a skill para agentes de IA
-library-tools-start-about = Agentes de IA como Claude Code e Codex poderão pesquisar na sua biblioteca, adicionar artigos e destacar trechos. Você pode remover nos ajustes.
+library-tools-start-about = Agentes de IA como Claude Code e Codex poderão pesquisar na sua biblioteca, adicionar artigos e realçar trechos. Você pode remover nos ajustes.
 library-tools-command = Comando { $command }
 library-tools-command-about = Use sua biblioteca em um terminal. Adiciona um link em { $folder } e é atualizado com o app.
 library-tools-command-ready = Pronto para usar no terminal. É atualizado com o app.
@@ -3418,7 +3418,7 @@ welcome-pdf-about-windows = “Continuar” abre “Aplicativos padrão” nas c
 welcome-sample = Experimentar com um artigo de exemplo
 welcome-command = Ver as boas-vindas de novo
 tour-command = Ver as dicas de novo
-tour-add = Arraste um PDF para cá ou cole aqui um DOI ou id do arXiv.
+tour-add = Arraste um PDF para cá ou cole aqui um DOI ou ID do arXiv.
 tour-open = Clique duas vezes para abrir.
 tour-mark = Selecione uma frase e realce-a. As anotações ficam em um arquivo ao lado do artigo; o PDF não é alterado.
 tour-back = De volta à biblioteca: só mais uma coisa.
@@ -3464,7 +3464,7 @@ library-kind-techreport = Relatório
 library-kind-unpublished = Trabalho não publicado
 library-kind-misc = Preprint, página da web ou outro
 library-add-button = Adicionar
-library-add-placeholder = DOI, id do arXiv, URL ou BibTeX
+library-add-placeholder = DOI, ID do arXiv, URL ou BibTeX
 library-adding = { $at } de { $total }
 library-stop-adding = Parar de adicionar
 library-quit-adding-title = { $count ->
@@ -3473,9 +3473,9 @@ library-quit-adding-title = { $count ->
 }
 library-quit-adding-about = O { $app } será encerrado automaticamente quando tudo for adicionado. Se você sair agora, o restante não será adicionado.
 library-quit-changing-title = Ainda fazendo alterações na biblioteca
-library-quit-changing-about = O { $app } será encerrado automaticamente quando tudo for movido, copiado, renomeado ou excluído. Se você sair agora, o restante não será feito.
+library-quit-changing-about = O { $app } será encerrado automaticamente quando tudo for movido, copiado, renomeado, apagado ou exportado. Se você sair agora, o restante não será feito.
 library-quit-now = Sair agora
-library-nothing-to-add = Não há DOI, id do arXiv, URL nem referência (BibTeX, RIS e outros) aqui.
+library-nothing-to-add = Não há DOI, ID do arXiv, URL nem referência (BibTeX, RIS e outros) aqui.
 library-bibtex-unreadable = Não é possível ler este BibTeX.
 library-references-unreadable = Não é possível ler estas referências.
 library-couldnt-add-pasted = Não foi possível adicionar o que foi colado
@@ -3492,7 +3492,7 @@ library-other-version-about = A biblioteca tem a versão { $have } deste artigo;
 library-replace-pdf = Substituir PDF
 library-keep-both = Manter os dois
 library-move-to-trash = Mover para o Lixo
-library-undo-delete = Desfazer mover para o Lixo
+library-undo-delete = Desfazer envio para o Lixo
 library-moved-to-trash = { $key } foi movido para o Lixo.
 library-moved-many-to-trash = { $count ->
     [one] { $count } item foi movido para o Lixo.
@@ -3538,8 +3538,8 @@ library-exported-bib = { $count ->
    *[other] { $count } entradas exportadas para { $file }.
 }
 library-bib-left-out = { $count ->
-    [one] { $keys } ficou de fora: o ref.bib dele não pode ser lido. Selecione-o para ver o motivo.
-   *[other] { $count } itens ficaram de fora ({ $keys }): os arquivos ref.bib deles não podem ser lidos. Selecione um para ver o motivo.
+    [one] { $keys } ficou de fora: não pode ser lido. O motivo está em “Detalhes”.
+   *[other] { $count } itens ficaram de fora ({ $keys }): não podem ser lidos. O motivo está em “Detalhes”.
 }
 library-keys-and-more = { $keys } e mais { $count }
 library-couldnt-export-bib = Não foi possível exportar o BibTeX
@@ -3787,6 +3787,24 @@ library-shelf-show = Mostrar na biblioteca
 library-shelf-empty-title = Nada para ler ainda
 library-shelf-empty = Os artigos que você está lendo aparecem aqui com a página em que parou, seguidos dos novos, uma linha para cada projeto.
 library-import-zotero = Importar do Zotero…
+library-import-folder = Importar uma pasta de PDFs…
+library-folder-picker = Escolha uma pasta de PDFs
+library-folder-title = Importar “{ $name }”
+library-folder-looking = Procurando PDFs…
+library-folder-about = { $count ->
+    [one] Copia { $count } PDF para “{ $project }”.
+   *[other] Copia { $count } PDFs para “{ $project }”.
+}
+library-folder-collections = As pastas dentro dela viram coleções.
+library-folder-into = Vão para a coleção { $collection }.
+library-folder-stays = A pasta original fica como está.
+library-folder-projects = Deixadas de fora porque já são projetos: { $names }
+library-folder-unread = Não foi possível ler: { $names }
+library-folder-none = Não há PDFs em “{ $name }”.
+library-folder-is-project = “{ $name }” já é um projeto. Abra-o, e os artigos ficam onde estão.
+library-folder-open-project = Abrir projeto
+library-folder-own = “{ $name }” já faz parte desta biblioteca.
+library-lost-fields = Não foi mantido porque a biblioteca não tem onde guardar: { $fields }
 library-zotero-title = Importar do Zotero
 library-zotero-about = Copia para “{ $project }” os itens, arquivos, notas e anotações que você tem no Zotero. Nada muda no Zotero.
 library-zotero-places = Um item que está em várias coleções vai para uma delas. As outras recebem um link para ele.

@@ -282,7 +282,7 @@ impl RefFile {
     fn lost_adding(&self, record: usize) -> Vec<Loss> {
         match &self.body {
             Body::Items { items, .. } => items.get(record).map_or_default(ingest::losses),
-            Body::Bib { loose, .. } => loose.comments.iter().filter(|c| c.entry == record).map(|c| Loss { field: "comment".into(), value: c.text.clone(), became: None }).collect(),
+            Body::Bib { loose, .. } => ingest::comments_lost(&loose.comments, record, loose.entries.len()),
         }
     }
 
@@ -336,7 +336,7 @@ impl RefFile {
     /// Its text with one field set, to LaTeX text as the file has it.
     pub fn with_field(&self, record: usize, name: &str, value: &str) -> Result<String> {
         let (text, e) = self.entry(record)?;
-        if name.is_empty() || !name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'+' | b'.' | b':')) || !name.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        if !crate::kind::is_field_name(name) {
             return Err(Error::new("invalid_argument", format!("{name:?} isn't a field's name")));
         }
         let new = bibtex_edit::set_field(text, e, name, value).filter(|new| {

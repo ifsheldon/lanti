@@ -109,11 +109,6 @@ pub struct Index {
     places: HashMap<Key, Vec<usize>>,
 }
 
-/// The content hashes of an item's attachments, as `lock.toml` lists them.
-fn hashes(i: &Item) -> impl Iterator<Item = &str> {
-    i.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.as_deref())
-}
-
 /// What an entry with the identifiers `ids` is found by.
 fn entry_keys(ids: EntryIds, e: Option<&Entry>) -> impl Iterator<Item = Key> {
     let arxiv = ids.arxiv.map(|(a, _)| Key::Arxiv(a));
@@ -130,7 +125,7 @@ impl Index {
     /// In step with `lib` after its items were read again or changed places: what each is found
     /// by is worked out anew only for those that are new or have changed.
     pub fn follow(&mut self, lib: &Library) {
-        let same = |k: &Keys, i: &Item| k.modified == i.modified && k.dir == i.dir && k.all.iter().filter_map(|k| if let Key::Hash(h) = k { Some(h.as_str()) } else { None }).eq(hashes(i));
+        let same = |k: &Keys, i: &Item| k.modified == i.modified && k.dir == i.dir && k.all.iter().filter_map(|k| if let Key::Hash(h) = k { Some(h.as_str()) } else { None }).eq(i.hashes());
         if self.items.len() == lib.items.len() && self.items.iter().zip(&lib.items).all(|(k, i)| same(k, i)) {
             return;
         }
@@ -145,7 +140,7 @@ impl Index {
 
     /// The item at `pos` is new (the next place) or has changed: index it as it is now.
     pub fn set(&mut self, pos: usize, item: &Item) {
-        let own = hashes(item).map(|h| Key::Hash(h.to_string())).chain([Key::Cite(item.key.to_ascii_lowercase())]);
+        let own = item.hashes().map(|h| Key::Hash(h.to_string())).chain([Key::Cite(item.key.to_ascii_lowercase())]);
         let all = entry_keys(item_ids(item), item.bib.as_ref()).chain(own).collect();
         self.put(pos, Keys { dir: item.dir.clone(), modified: item.modified, all });
     }

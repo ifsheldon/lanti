@@ -8,8 +8,10 @@ use lanti_library::annotate::{self, num, quads_json, rect_json};
 use lanti_library::{Annotation, AnnotationFile, Json, look};
 use lanti_library_pdf::markup::text_at;
 use lanti_library_pdf::quote::PageSpace;
+use lanti_ref_formats::bibtex::collapse_ws;
 use reader_core::Document;
 use serde_json::Value;
+use std::collections::HashSet;
 use unicode_normalization::UnicodeNormalization;
 
 /// The line of an area's box, in points: Zotero's own.
@@ -132,7 +134,7 @@ impl Writer<'_> {
         for (page, rects) in parts.iter().filter(|(_, r)| !r.is_empty()) {
             let Some(mut a) = self.base(m, *page, kind) else { continue };
             a.set("quads", quads_json(&rects.iter().map(quad).collect::<Vec<_>>()));
-            let text = m.text.split_whitespace().collect::<Vec<_>>().join(" ");
+            let text = collapse_ws(&m.text);
             match self.words(*page, rects) {
                 Some(words) => quote(&mut a, words, &text, whole),
                 None if out.is_empty() && !text.is_empty() => a.set("quote", Json::Str(text)),
@@ -194,8 +196,11 @@ impl Writer<'_> {
 
 /// Put records into `file`, each with an id no other there has.
 pub fn insert(file: &mut AnnotationFile, records: Vec<Annotation>, seed: u64) {
+    // Looked up in a set: 16,000 marks on one PDF took 9 s, each going through those before it.
+    let mut taken: HashSet<String> = file.annotations.iter().filter_map(|a| a.id().map(str::to_string)).collect();
     for (i, mut a) in records.into_iter().enumerate() {
-        let id = annotate::new_id(file, seed.wrapping_add(i as u64));
+        let id = annotate::free_id(seed.wrapping_add(i as u64), |id| taken.contains(id));
+        taken.insert(id.clone());
         a.set("id", Json::Str(id));
         file.insert(a);
     }
@@ -206,7 +211,7 @@ pub fn insert(file: &mut AnnotationFile, records: Vec<Annotation>, seed: u64) {
 pub fn as_markdown(title: &str, marks: &[&Mark]) -> String {
     let mut out = format!("# {title}\n");
     for m in marks {
-        let text = m.text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let text = collapse_ws(&m.text);
         let comment = comment_of(m);
         if text.is_empty() && comment.is_empty() {
             continue;

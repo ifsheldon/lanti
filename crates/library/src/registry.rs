@@ -1,5 +1,5 @@
 //! The projects the app knows (spec 8: app state that rarely changes, as text): a small TOML
-//! file whose path the caller gives (`projects.toml` in the app's config folder).
+//! file, `projects.toml` in the app's config folder ([`Registry::path`]).
 //!
 //! ```toml
 //! global = "/home/me/Papers"
@@ -18,7 +18,8 @@
 //! which reads it again under a lock.
 
 use crate::fsio::{self, read_opt};
-use crate::{Error, Result, guard};
+use crate::link::same_dir;
+use crate::{Error, Result, dirs, guard};
 use std::path::{Path, PathBuf};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
 
@@ -34,6 +35,11 @@ pub struct KnownProject {
 }
 
 impl Registry {
+    /// Where the app `app_id` and the commands keep it; `None` without a home folder.
+    pub fn path(app_id: &str) -> Option<PathBuf> {
+        dirs::app_config_dir(app_id).map(|d| d.join("projects.toml"))
+    }
+
     /// Read the file at `path`; empty when it isn't there.
     pub fn load(path: &Path) -> Result<Registry> {
         let doc = match read_opt(path)? {
@@ -76,10 +82,17 @@ impl Registry {
         self.doc.get("global").and_then(Item::as_str).map(PathBuf::from)
     }
 
+    /// The project at `path` as the file has it: one folder can be spelled in two ways, through a
+    /// link or in other letter case, and is one project.
+    fn known(&self, path: &Path) -> Option<PathBuf> {
+        let all = self.projects();
+        all.iter().find(|p| p.path == path).or_else(|| all.iter().find(|p| same_dir(&p.path, path))).map(|p| p.path.clone())
+    }
+
     /// Add a project at the end (its path made absolute); `false` when it is known already.
     pub fn add(&mut self, path: &Path, name: Option<&str>) -> Result<bool> {
         let path = std::path::absolute(path).map_err(|e| Error::io(path, e))?;
-        if self.projects().iter().any(|p| p.path == path) {
+        if self.known(&path).is_some() {
             return Ok(false);
         }
         if !self.doc.contains_key("project") {
@@ -102,6 +115,8 @@ impl Registry {
     pub fn set_global(&mut self, path: &Path) -> Result<()> {
         let path = std::path::absolute(path).map_err(|e| Error::io(path, e))?;
         self.add(&path, None)?;
+        // As the list spells it: whoever looks for it there finds it.
+        let path = self.known(&path).unwrap_or(path);
         let global = toml_edit::value(path.to_string_lossy().as_ref());
         if self.doc.contains_key("global") {
             self.doc.insert("global", global);

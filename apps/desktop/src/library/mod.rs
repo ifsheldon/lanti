@@ -94,6 +94,7 @@ pub mod exchange;
 mod export;
 mod fields;
 pub mod first_run;
+mod folder;
 mod follow;
 #[cfg_attr(target_arch = "wasm32", path = "../off/library_import.rs")]
 mod import;
@@ -105,6 +106,8 @@ mod moves;
 mod narrow;
 mod network;
 mod notice;
+#[cfg(feature = "ocr-native")]
+pub mod ocr;
 mod platform;
 mod prefs;
 mod projects;
@@ -128,9 +131,10 @@ mod unread;
 pub mod view;
 mod watch;
 pub mod welcome;
+mod went;
 mod why;
 
-pub use actions::{add_command, can_add, can_delete, can_undo_delete, copy_bibtex, copy_key, delete_selected, export_bib, has_selection, import_zotero, main_attachment, open_item, open_selected, paste, reveal, targets, toggle_read, undo_delete};
+pub use actions::{add_command, can_add, can_delete, can_undo_delete, copy_bibtex, copy_key, delete_selected, export_bib, has_selection, import_folder, import_zotero, main_attachment, open_item, open_selected, paste, reveal, targets, toggle_read, undo_delete};
 pub use first_run::user_name;
 pub use narrow::{came_forward, focus_search, pick, save_prefs, search_changed, searchable, selected, sort_by};
 pub use poll::{loading, poll, reload_items};

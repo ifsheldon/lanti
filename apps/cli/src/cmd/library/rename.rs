@@ -1,6 +1,6 @@
 //! `lib rename`: an item's citation key.
 
-use super::common::{BadLinkDoc, bad_links, fail, note_bad_links, path_str, project, read_all};
+use super::common::{BadLinkDoc, bad_links, fail, warn_of_links, ended, path_str, project, read_all};
 use super::{ProjectArgs, schema};
 use crate::Global;
 use crate::out::{Fail, line, print_json};
@@ -54,7 +54,6 @@ pub(super) fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result
     let mut bad = Vec::new();
     if !a.dry_run {
         bad = bad_links(&p.root, &plan.apply().map_err(fail)?);
-        note_bad_links(&bad);
         // What the app's state store keeps of the item follows its key (spec 8).
         crate::library_state::Remember::default().renamed(&p.root, &plan.old, &plan.new);
     }
@@ -70,14 +69,17 @@ pub(super) fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result
         bad_links: bad,
     };
     if g.json {
-        return print_json(&doc);
+        print_json(&doc)?;
+    } else {
+        line(format!("{} {} -> {}", if a.dry_run { "would rename" } else { "renamed" }, doc.old, doc.new))?;
+        for m in &doc.moves {
+            line(format!("  {} -> {}", m.from, m.to))?;
+        }
+        for w in &doc.writes {
+            line(format!("  {w} rewritten"))?;
+        }
     }
-    line(format!("{} {} -> {}", if a.dry_run { "would rename" } else { "renamed" }, doc.old, doc.new))?;
-    for m in &doc.moves {
-        line(format!("  {} -> {}", m.from, m.to))?;
-    }
-    for w in &doc.writes {
-        line(format!("  {w} rewritten"))?;
-    }
-    Ok(())
+    let mut exit = None;
+    warn_of_links(&doc.bad_links, &mut exit);
+    ended(exit, "bad_links")
 }

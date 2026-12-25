@@ -4,6 +4,7 @@
 //! the place of the one before. Delete's Undo is the trash's own pill (`trash::pill`), with its
 //! own time, so a notice showing never ends a pending Undo.
 
+use super::went::Went;
 use crate::app::App;
 use crate::chrome::{self, Countdown};
 use reader_i18n::t;
@@ -34,7 +35,28 @@ pub struct Notice {
     countdown: Countdown,
 }
 
+impl Action {
+    pub(super) fn went(&mut self, w: &Went) {
+        match self {
+            Action::AddAnyway(job) => {
+                job.went(w);
+            }
+            Action::Show(show) => show.went(w),
+            Action::BringIn(papers) => papers.iter_mut().for_each(|p| p.went(w)),
+            Action::PutBack(p) => p.went(w),
+            Action::Settings => {}
+        }
+    }
+}
+
 impl Notice {
+    /// What its button is about is elsewhere now perhaps.
+    pub(super) fn went(&mut self, w: &Went) {
+        if let Some(a) = &mut self.action {
+            a.went(w);
+        }
+    }
+
     /// It offers to bring annotations in ([`Action::BringIn`]), for these papers.
     pub(super) fn brings(&self) -> bool {
         matches!(self.action, Some(Action::BringIn(_)))
@@ -47,6 +69,25 @@ impl Notice {
 
 pub fn show(s: &mut App, words: String, action: Option<Action>) {
     s.library.notice = Some(Notice { words, action, countdown: Countdown::new(SHOWN, Instant::now()) });
+}
+
+/// `all` one after the other: a language that ends its sentences with 。 has no space after them.
+pub(super) fn sentences(all: &[String]) -> String {
+    let tag = reader_i18n::Language::current().tag();
+    all.join(if tag.starts_with("zh") || tag.starts_with("ja") { "" } else { " " })
+}
+
+/// What else there is to say of what the notice showing is about: after its words, its button kept.
+pub(super) fn more(s: &mut App, words: String) {
+    match s.library.notice.take() {
+        Some(n) => show(s, sentences(&[n.words, words]), n.action),
+        None => show(s, words, None),
+    }
+}
+
+/// Whether the notice showing offers something about a paper that was added, or not.
+pub(super) fn of_paper(s: &App) -> bool {
+    matches!(s.library.notice, Some(Notice { action: Some(Action::AddAnyway(_) | Action::BringIn(_)), .. }))
 }
 
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {

@@ -4,11 +4,11 @@
 
 use super::{fail, schema};
 use crate::Global;
-use crate::out::{BIN, Fail, emit, line, note, print_json};
+use crate::out::{BIN, Fail, emit, err_line, line, note, print_json};
 use clap::{Args, Subcommand, ValueEnum};
 use lanti_library::listing::short_people;
 use lanti_library::reffile::{self, Lost, RefFile};
-use lanti_library::{Entry, Error, fsio, key};
+use lanti_library::{Entry, Error, Person, fsio, guard, key};
 use lanti_ref_formats::convert::Target;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -127,12 +127,6 @@ pub struct FileDuplicatesArgs {
     pub file: PathBuf,
 }
 
-/// `van Beethoven, Ludwig`.
-fn family_first(p: &lanti_library::Person) -> String {
-    let family = [p.von.as_str(), &p.family].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
-    [family.as_str(), &p.suffix, &p.given].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")
-}
-
 /// `NAME=VALUE`.
 fn pair(s: &str) -> Result<(String, String), String> {
     let (a, b) = s.split_once('=').ok_or("write it as NAME=VALUE")?;
@@ -188,7 +182,7 @@ pub struct LostDoc {
     #[serde(skip_serializing_if = "Option::is_none")]
     key: Option<String>,
     /// Its name in the source (`AD`, `annote`), or in Zotero's fields when it was read and the format has no place for it; `creator`, `tag`, `note`, `attachment`, `type`, `citationKey` or `comment`.
-    field: String,
+    pub(super) field: String,
     value: String,
     /// What it became, when something is left of it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -283,13 +277,44 @@ pub fn run(a: &FileArgs, g: &Global) -> Result<(), Fail> {
     }
 }
 
-/// The file, read. `lib check`, the hint for a file that doesn't read, is about a project's own.
+/// `lib check`, the hint for a file that doesn't read, is about a project's own.
+fn unhinted(e: Error) -> Fail {
+    let mut f = fail(e);
+    f.hint = None;
+    f
+}
+
+/// The file, read.
 fn open(path: &Path) -> Result<RefFile, Fail> {
-    RefFile::open(path).map_err(|e| {
-        let mut f = fail(e);
-        f.hint = None;
-        f
-    })
+    RefFile::open(path).map_err(unhinted)
+}
+
+/// A `.bib` that is being changed.
+struct Changing {
+    file: RefFile,
+    /// What was read.
+    disk: Vec<u8>,
+    /// Held until it is written, when it is changed where it is: 12 of these at once on one file
+    /// left one's change in it.
+    _held: Option<guard::Guard>,
+}
+
+/// The `.bib` at `path`, to be changed: where it is, or into another file.
+fn open_bib(path: &Path, in_place: bool) -> Result<Changing, Fail> {
+    let read = || std::fs::read(path).map_err(|e| unhinted(Error::io(path, e)));
+    let mut disk = read()?;
+    let held = if in_place {
+        let held = guard::bib(path).map_err(fail)?;
+        disk = read()?;
+        Some(held)
+    } else {
+        None
+    };
+    let file = RefFile::read(&disk, path.extension().map(|e| e.to_string_lossy()).as_deref()).map_err(|e| unhinted(e.at(path)))?;
+    if !file.is_bib() {
+        return Err(fail(Error::new("invalid_argument", format!("it is {}, and only .bib files are changed where they are", file.format.name)).at(path)).hint(format!("`{BIN} lib file convert` makes a .bib of it")));
+    }
+    Ok(Changing { file, disk, _held: held })
 }
 
 fn unread(f: &RefFile) -> Vec<UnreadDoc> {
@@ -300,7 +325,7 @@ fn unread(f: &RefFile) -> Vec<UnreadDoc> {
 fn note_unread(file: &Path, f: &RefFile, left: &str) {
     for u in &f.unread {
         let at = u.line.map(|l| format!(":{l}")).or_else(|| u.record.map(|r| format!("#{r}"))).unwrap_or_default();
-        note(format!("{}{at}: can't be read, {left}: {}", file.display(), u.message));
+        err_line(&format!("{}{at}: can't be read, {left}: {}", file.display(), u.message));
     }
 }
 
@@ -322,7 +347,7 @@ fn show(a: &FileShowArgs, g: &Global) -> Result<(), Fail> {
             kind: e.kind.clone(),
             line: f.line(i),
             title: e.title(),
-            authors: e.authors().iter().map(family_first).collect(),
+            authors: e.authors().iter().map(Person::family_first).collect(),
             // An article in a volume may have it from there alone.
             year: f.whole().get(i).and_then(Entry::year),
             fields: e.fields.iter().map(|f| (f.name.clone(), f.value.latex().into_owned())).collect(),
@@ -404,9 +429,9 @@ fn place(f: &RefFile, key: &str) -> Result<usize, Fail> {
     f.entries.iter().position(|e| e.key == key).ok_or_else(|| Fail::new("no_such_item", 2, format!("there's no entry {key}")).hint(format!("`{BIN} lib file show FILE` lists the keys")))
 }
 
-/// A changed `.bib`, written where it goes: over itself, to a new file or on stdout. The new file
-/// and the text, for the report.
-fn put(file: &Path, f: &mut RefFile, new: String, output: Option<&str>, force: bool, dry_run: bool) -> Result<(Option<String>, Option<String>), Fail> {
+/// A changed `.bib`, written where it goes: over itself (`file`, unless it isn't what was read any
+/// more), to a new file or on stdout. The new file and the text, for the report.
+fn put((file, read): (&Path, &[u8]), f: &mut RefFile, new: String, output: Option<&str>, force: bool, dry_run: bool) -> Result<(Option<String>, Option<String>), Fail> {
     let to = match output {
         None => {
             // An item's `ref.bib` too: one field changed is still the item's file.
@@ -425,21 +450,17 @@ fn put(file: &Path, f: &mut RefFile, new: String, output: Option<&str>, force: b
     if !(same && output.is_none())
         && let Some(b) = f.bytes()
     {
+        // An editor or a sync service asks for no lock.
+        if output.is_none() && std::fs::read(file).ok().as_deref() != Some(read) {
+            return Err(fail(Error::new("changed", "another program changed the file meanwhile: nothing was written").at(file)).hint("run it again"));
+        }
         fsio::save(p, &b).map_err(fail)?;
     }
     Ok((Some(shown(p)), None))
 }
 
-fn only_bib(f: &RefFile, file: &Path) -> Result<(), Fail> {
-    if f.is_bib() {
-        return Ok(());
-    }
-    Err(fail(Error::new("invalid_argument", format!("it is {}, and only .bib files are changed where they are", f.format.name)).at(file)).hint(format!("`{BIN} lib file convert` makes a .bib of it")))
-}
-
 fn rekey(a: &FileRekeyArgs, g: &Global) -> Result<(), Fail> {
-    let mut f = open(&a.file)?;
-    only_bib(&f, &a.file)?;
+    let Changing { file: mut f, disk, _held } = open_bib(&a.file, a.output.is_none() && !a.dry_run)?;
     let changes: Vec<(usize, String)> = if a.keys.is_empty() {
         f.conventional_keys().into_iter().enumerate().filter(|(i, k)| f.entries.get(*i).is_some_and(|e| e.key != *k)).collect()
     } else {
@@ -448,7 +469,7 @@ fn rekey(a: &FileRekeyArgs, g: &Global) -> Result<(), Fail> {
     let keys: Vec<RekeyDoc> = changes.iter().filter_map(|(i, new)| Some(RekeyDoc { old: f.entries.get(*i)?.key.clone(), new: new.clone() })).filter(|k| k.old != k.new).collect();
     let new = f.rekeyed(&changes).map_err(fail)?;
     note_unread(&a.file, &f, "left as it is");
-    let (output, text) = put(&a.file, &mut f, new, a.output.as_deref(), a.force, a.dry_run)?;
+    let (output, text) = put((&a.file, &disk), &mut f, new, a.output.as_deref(), a.force, a.dry_run)?;
     if g.json {
         return print_json(&LibFileRekeyDoc { schema: schema("lib-file-rekey"), file: shown(&a.file), dry_run: a.dry_run, keys, unread: unread(&f), output, text });
     }
@@ -470,8 +491,7 @@ fn edit(a: &FileEditArgs, g: &Global) -> Result<(), Fail> {
     if a.set.is_empty() && a.unset.is_empty() && a.delete.is_empty() {
         return Err(Fail::usage("say what to change: --set FIELD=VALUE, --unset FIELD or --delete KEY"));
     }
-    let mut f = open(&a.file)?;
-    only_bib(&f, &a.file)?;
+    let Changing { file: mut f, disk, _held } = open_bib(&a.file, a.output.is_none() && !a.dry_run)?;
     let before = f.text().unwrap_or_default().to_string();
     let coding = f.bytes().unwrap_or_default();
     if let Some(k) = &a.key {
@@ -497,7 +517,7 @@ fn edit(a: &FileEditArgs, g: &Global) -> Result<(), Fail> {
     let after = f.text().unwrap_or_default().to_string();
     let changed = f.bytes().is_some_and(|b| b != coding);
     f = f.with_text(before);
-    let (output, text) = put(&a.file, &mut f, after, a.output.as_deref(), a.force, a.dry_run)?;
+    let (output, text) = put((&a.file, &disk), &mut f, after, a.output.as_deref(), a.force, a.dry_run)?;
     if g.json {
         return print_json(&LibFileEditDoc { schema: schema("lib-file-edit"), file: shown(&a.file), dry_run: a.dry_run, changed, output, text });
     }

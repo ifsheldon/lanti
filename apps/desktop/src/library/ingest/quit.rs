@@ -1,5 +1,5 @@
-//! Quitting with inputs still waiting, or items on their way to another place or to the trash: the
-//! question, and its answers.
+//! Quitting with inputs still waiting, items on their way to another place or to the trash, or a
+//! file being written: the question, and its answers.
 
 use crate::library::back::Back;
 use crate::app::App;
@@ -22,12 +22,12 @@ pub(in crate::library) struct Leaving {
     refusals: u64,
 }
 
-/// The app is about to quit (`how`) and things are still being added, moved or deleted: true when
+/// The app is about to quit (`how`) and things are still being added, moved, deleted or exported: true when
 /// it waits, and this window asks whether to. It quits by itself once the last is done (`leave`).
 /// A Delete still within its Undo goes to the trash now.
 pub fn holds_quit(s: &mut App, how: Closing) -> bool {
     let back = &s.library.back;
-    let hold = back.ingest.borrow().quit_now != Some(s.shared.quits.get()) && busy(back);
+    let hold = back.ingest.borrow().quit_now != Some(s.shared.quits.get()) && busy(s);
     s.library.ingest.leaving = hold.then(|| Leaving { how, since: Instant::now(), asked: left(back) > 0, refusals: back.refusals() });
     if hold {
         back.trash.borrow_mut().hurry(None);
@@ -36,8 +36,9 @@ pub fn holds_quit(s: &mut App, how: Closing) -> bool {
     hold
 }
 
-fn busy(back: &Back) -> bool {
-    left(back) > 0 || back.moves.borrow().busy() || back.trash.borrow().busy()
+fn busy(s: &App) -> bool {
+    let back = &s.library.back;
+    left(back) > 0 || back.moves.borrow().busy() || back.trash.borrow().busy() || back.exporting.borrow().busy() || back.exchanging.borrow().busy()
 }
 
 /// Items still coming in: papers being added, and an import's.
@@ -67,9 +68,13 @@ pub fn stay(s: &mut App) {
 /// Once a frame: when everything is done, the quit that waited for it goes on. It doesn't when
 /// something couldn't be done, which the window says instead.
 pub(in crate::library) fn leave(s: &mut App, tx: &mut Tx) -> bool {
+    if s.library.ingest.leaving.is_none() {
+        return false;
+    }
+    let busy = busy(s);
     let back = &s.library.back;
     let Some(l) = &mut s.library.ingest.leaving else { return false };
-    if busy(back) {
+    if busy {
         // Those of another window since, too.
         back.trash.borrow_mut().hurry(None);
         let rest = ASK_AFTER.saturating_sub(l.since.elapsed());

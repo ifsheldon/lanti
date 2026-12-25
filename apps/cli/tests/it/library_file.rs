@@ -71,6 +71,21 @@ fn rekey_and_edit_change_only_what_they_name() {
     assert_eq!(read(&d, "a.bib"), edited);
 }
 
+/// Several at once on one file: each read it, changed its own entry and wrote the whole, and all but
+/// one's change was gone though each said `changed`.
+#[test]
+fn edits_at_once_all_stay() {
+    let text: String = (0..8).map(|i| format!("@article{{k{i}, title = {{T}}}}\n")).collect();
+    let (d, ..) = folder("at-once", &[("a.bib", &text)]);
+    std::thread::scope(|s| {
+        for i in 0..8 {
+            let d = &d;
+            s.spawn(move || assert!(run(d, &["edit", "a.bib", &format!("k{i}"), "--set", "year=2020"]).status.success()));
+        }
+    });
+    assert_eq!(read(&d, "a.bib").matches("2020").count(), 8, "{}", read(&d, "a.bib"));
+}
+
 /// BibTeX reads a key up to a comma or white space: a DOI is one, and so is `Smith(2010)`.
 #[test]
 fn keys_with_parentheses_read() {

@@ -14,6 +14,9 @@
 #[cfg_attr(not(any(target_os = "macos", windows)), path = "system/linux.rs")]
 mod system;
 
+#[cfg(not(windows))]
+use lanti_library::{fsio, guard};
+#[cfg(not(windows))]
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -89,10 +92,12 @@ pub fn choose(app: App) -> Result<(), String> {
 /// line both write it. A system can go by more than the extension (Linux has two types for `.bib`,
 /// each with an app of its own), so they are kept by what it goes by (`system::types`).
 pub struct Kept {
+    #[cfg_attr(windows, expect(dead_code, reason = "nothing is given back there: only the person chooses"))]
     path: PathBuf,
 }
 
 /// Whether `handler`, the system's name for an app, is this one.
+#[cfg(not(windows))]
 fn ours(app: App, handler: &str) -> bool {
     handler.strip_suffix(".desktop").unwrap_or(handler).eq_ignore_ascii_case(app.id)
 }
@@ -102,49 +107,68 @@ impl Kept {
     pub fn new(folder: PathBuf) -> Kept {
         Kept { path: folder.join("default-app-before.tsv") }
     }
+}
 
-    /// One a line: the type, a tab, the system's name for the app.
-    fn read(&self) -> BTreeMap<String, String> {
-        std::fs::read_to_string(&self.path).unwrap_or_default().lines().filter_map(|l| l.split_once('\t')).map(|(e, a)| (e.to_string(), a.to_string())).collect()
+#[cfg(windows)]
+impl Kept {
+    /// The system's settings open: the person chooses there.
+    pub fn take(&self, app: App, _: &Kind) -> Result<(), String> {
+        choose(app)
     }
 
-    fn write(&self, all: &BTreeMap<String, String>) -> std::io::Result<()> {
-        if let Some(folder) = self.path.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
-        std::fs::write(&self.path, all.iter().map(|(e, a)| format!("{e}\t{a}\n")).collect::<String>())
+    /// The same, so never `true`.
+    pub fn give_back(&self, app: App, _: &Kind) -> Result<bool, String> {
+        choose(app).map(|()| false)
+    }
+}
+
+#[cfg(not(windows))]
+impl Kept {
+    /// One a line: the type, a tab, the system's name for the app. A file that doesn't read is an
+    /// error: taken for an empty one, the next change would write over it.
+    fn read(&self) -> Result<BTreeMap<String, String>, String> {
+        let text = fsio::read_opt(&self.path).map_err(|e| self.why(&e))?.unwrap_or_default();
+        Ok(text.lines().filter_map(|l| l.split_once('\t')).map(|(e, a)| (e.to_string(), a.to_string())).collect())
+    }
+
+    /// The file changed by `f` as it is by then, held meanwhile: the app and the command line both
+    /// write it. Not held while the system asks the person, who has two minutes.
+    fn change(&self, f: impl FnOnce(&mut BTreeMap<String, String>)) -> Result<(), String> {
+        let _held = guard::beside(&self.path).map_err(|e| self.why(&e))?;
+        let mut all = self.read()?;
+        f(&mut all);
+        let text: String = all.iter().map(|(e, a)| format!("{e}\t{a}\n")).collect();
+        fsio::save(&self.path, text.as_bytes()).map_err(|e| self.why(&e))
+    }
+
+    fn why(&self, e: &lanti_library::Error) -> String {
+        format!("{}: {}", self.path.display(), e.message)
     }
 
     /// This app opens files of `kind` from now on. The ones that did are kept first; when that
     /// can't be written down nothing changes, for there would be no way back.
     pub fn take(&self, app: App, kind: &Kind) -> Result<(), String> {
-        if CHOOSES {
-            return choose(app);
-        }
         if status(app, kind) == Status::Ours {
             return Ok(());
         }
-        let mut all = self.read();
-        for of in system::types(kind) {
-            match system::handler(kind, of) {
-                // Had already, with the other type someone else's: what was kept of it stays.
-                Some(before) if ours(app, &before) => {}
-                Some(before) => drop(all.insert((*of).to_string(), before)),
-                None => drop(all.remove(*of)),
+        let had: Vec<Option<String>> = system::types(kind).iter().map(|of| system::handler(kind, of)).collect();
+        self.change(|all| {
+            for (of, before) in system::types(kind).iter().zip(had) {
+                match before {
+                    // Had already, with the other type someone else's: what was kept of it stays.
+                    Some(before) if ours(app, &before) => {}
+                    Some(before) => drop(all.insert((*of).to_string(), before)),
+                    None => drop(all.remove(*of)),
+                }
             }
-        }
-        self.write(&all).map_err(|e| format!("{}: {e}", self.path.display()))?;
+        })?;
         let set = system::types(kind).iter().try_for_each(|of| system::set(kind, of, app.id));
         // Some versions answer that it is done and go on as before.
         let set = set.and_then(|()| if status(app, kind) == Status::Ours { Ok(()) } else { Err("the system kept the app it had".into()) });
         if set.is_err() {
             // What wasn't taken isn't to be given back; the reason above is what matters.
-            for of in system::types(kind) {
-                if !system::handler(kind, of).is_some_and(|h| ours(app, &h)) {
-                    all.remove(*of);
-                }
-            }
-            drop(self.write(&all));
+            let not_taken: Vec<&str> = system::types(kind).iter().copied().filter(|of| !system::handler(kind, of).is_some_and(|h| ours(app, &h))).collect();
+            drop(self.change(|all| all.retain(|of, _| !not_taken.contains(&of.as_str()))));
         }
         set
     }
@@ -152,20 +176,17 @@ impl Kept {
     /// The apps that had files of `kind` before open them again. `false`: none is known, or they
     /// are gone, and another has to be chosen in the system's settings.
     pub fn give_back(&self, app: App, kind: &Kind) -> Result<bool, String> {
-        if CHOOSES {
-            return choose(app).map(|()| false);
-        }
         if status(app, kind) != Status::Ours {
             return Ok(true);
         }
-        let mut all = self.read();
-        let before: Vec<Option<String>> = system::types(kind).iter().map(|of| all.remove(*of).filter(|b| system::exists(b))).collect();
+        let all = self.read()?;
+        let before: Vec<Option<&String>> = system::types(kind).iter().map(|of| all.get(*of).filter(|b| system::exists(b))).collect();
         // A type nothing is known of goes with the other: nothing takes an app away from one.
         let Some(any) = before.iter().flatten().next() else { return Ok(false) };
         for (of, before) in system::types(kind).iter().zip(&before) {
-            system::set(kind, of, before.as_ref().unwrap_or(any))?;
+            system::set(kind, of, before.unwrap_or(any))?;
         }
-        self.write(&all).map_err(|e| format!("{}: {e}", self.path.display()))?;
+        self.change(|all| all.retain(|of, _| !system::types(kind).contains(&of.as_str())))?;
         Ok(status(app, kind) != Status::Ours)
     }
 }

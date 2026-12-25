@@ -11,6 +11,11 @@ description = "Which app the system opens PDF and reference files with, and maki
 test = false
 doctest = false
 
+# The file of the apps that had the files before is written as the library writes its own: under a
+# lock, in one step. Windows keeps none, and its setup, which uses this crate, stays small.
+[target.'cfg(not(windows))'.dependencies]
+lanti-library = { path = "../library" }
+
 # Launch Services has no safe binding; Core Foundation's strings and URLs do, and so does the
 # workspace, which says when the person has answered.
 [target.'cfg(target_os = "macos")'.dependencies]

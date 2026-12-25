@@ -321,7 +321,7 @@ struct Planner<'a> {
     pictures: HashMap<i64, Vec<usize>>,
     marks: HashMap<usize, Vec<Annotation>>,
     folders: Folders,
-    /// Keys given out, without case.
+    /// Keys given out, without case, and those kept as another name of an item's (`ids`).
     keys: HashSet<String>,
     /// How many suffixes each base has had tried (`key::with_suffix_from`): 12,000 items of one
     /// author and year would each try all those before.
@@ -361,6 +361,7 @@ impl Planner<'_> {
         // two items share, or with a character BibTeX can't take, would break the file.
         if let Some(o) = changed.as_ref().filter(|o| !o.contains(|c: char| c.is_whitespace() || ",{}()\"=#%\\~'".contains(c)) && !self.is_taken(o)) {
             entry.set("ids", o.as_str());
+            self.keys.insert(o.to_ascii_lowercase());
         }
         entry.key.clone_from(&k);
         (k, changed)

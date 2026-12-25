@@ -217,22 +217,47 @@ pub(super) fn pane_toggle(key: &'static str, icon: &'static rune::Icon, help: &s
     IconButton::new(icon).variant(IconButtonVariant::GhostMuted).help(help.to_string()).on_press(f).build(k).key(key)
 }
 
-/// The bar over the table, on the window's colour (visual.md 7.1): the sidebar's toggle, the
-/// search field, how far adding is, the number of items shown, Add…, the details pane's toggle.
-fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
+/// A bar's search field, its look: what it does is the caller's.
+pub(super) fn search_field(edit: &rune::TextEdit, key: &'static str, words: &str, k: &Kit) -> El {
     let c = &k.c;
-    let st = &s.library;
-    let field = text_input(&st.search, k.ty.ui)
-        .key(SEARCH)
+    text_input(edit, k.ty.ui)
+        .key(key)
         .single_line()
-        .label(t::library_search())
-        .placeholder(t::library_search().to_string(), c.text_faint)
+        .label(words)
+        .placeholder(words.to_string(), c.text_faint)
         .grow(1.0)
         .shrink()
         .min_w(64.0)
         .h(20.0)
         .color(c.text_base)
         .caret(c.text_base, k.selection())
+}
+
+/// The box around it, with the glass.
+pub(super) fn search_box(key: &'static str, field: El, k: &Kit) -> El {
+    let c = &k.c;
+    row()
+        .key(key)
+        .w(320.0)
+        .shrink()
+        .min_w(120.0)
+        .h(28.0)
+        .px(8.0)
+        .gap(6.0)
+        .center_y()
+        .radius(k.radius.md)
+        .fill(c.bg_base)
+        .border(1.0, c.border_base)
+        .child(icon(&ic::MAGNIFYING_GLASS, 14.0).color(c.icon_muted))
+        .child(field)
+}
+
+/// The bar over the table, on the window's colour (visual.md 7.1): the sidebar's toggle, the
+/// search field, how far adding is, the number of items shown, Add…, the details pane's toggle.
+fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
+    let c = &k.c;
+    let st = &s.library;
+    let field = search_field(&st.search, SEARCH, t::library_search(), k)
         .on_edit(|s: &mut App| &mut s.library.search)
         .on_input_change(|s: &mut App, tx: &mut Tx| super::search_changed(s, tx))
         // The arrows move through the rows from the field, Return opens, Esc clears: the search
@@ -259,21 +284,7 @@ fn toolbar(s: &App, k: &Kit, side_shown: bool, detail_shown: bool) -> El {
             }
         })
         .on_submit(super::open_selected);
-    let search = row()
-        .key("library-search-box")
-        .w(320.0)
-        .shrink()
-        .min_w(120.0)
-        .h(28.0)
-        .px(8.0)
-        .gap(6.0)
-        .center_y()
-        .radius(k.radius.md)
-        .fill(c.bg_base)
-        .border(1.0, c.border_base)
-        .child(icon(&ic::MAGNIFYING_GLASS, 14.0).color(c.icon_muted))
-        .child(field)
-        .children(recent_button(s, k));
+    let search = search_box("library-search-box", field, k).children(recent_button(s, k));
     let shown = st.data.as_ref().map(|d| {
         let n = d.rows.len().saturating_sub(st.out.total);
         if st.visible.len() == n { t::library_items(n as u64) } else { t::library_items_of(st.visible.len() as u64, n as u64) }
@@ -840,6 +851,7 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
         return;
     }
     super::import::layer(s, k, layer);
+    super::folder::layer(s, k, layer);
     let Some(q) = s.library.ingest.questions.front() else {
         if let Some(u) = s.library.ingest.unsure.front() {
             unsure(u, k, layer);

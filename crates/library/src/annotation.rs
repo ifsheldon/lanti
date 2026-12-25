@@ -24,6 +24,8 @@
 //! An annotation is marked unlocated (spec 5: its text wasn't found again in a new version of
 //! its file) with `"unlocated": true`.
 
+use crate::look::nums;
+
 pub(crate) const FORMAT_VERSION: u64 = 1;
 
 /// The keys an annotation line starts with, in this order.
@@ -205,7 +207,6 @@ impl Annotation {
 
     /// The top and left of where it sits on its page (PDF points, y up).
     pub fn position(&self) -> Option<(f64, f64)> {
-        let nums = |v: &Json| -> Vec<f64> { v.as_array().map_or_default(|a| a.iter().filter_map(Json::as_f64).collect()) };
         let first = |key: &str| self.get(key).and_then(Json::as_array).and_then(|a| a.first()).map(nums);
         let xy = |n: &[f64]| -> Option<(f64, f64)> {
             let ys = n.iter().skip(1).step_by(2);

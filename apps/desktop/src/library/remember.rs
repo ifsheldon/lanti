@@ -27,6 +27,8 @@
 //! PDFs outside the library are left to the reader's own session, as upstream has it.
 
 use super::back::{Back, News};
+#[cfg(not(target_arch = "wasm32"))]
+use super::jobs::guarded;
 use crate::app::App;
 use crate::tab::{Fit, Restore, Tab};
 use lanti_library::reading;
@@ -34,7 +36,7 @@ pub use lanti_library::reading::ReadingStatus as Status;
 use rune::Tx;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use rune::time::Instant;
 use std::time::Duration;
 
@@ -71,6 +73,7 @@ pub struct Open {
     sent_at: Option<Instant>,
 }
 
+#[cfg_attr(target_arch = "wasm32", expect(dead_code, reason = "the browser has no store to send it to"))]
 enum Cmd {
     Place(String, u32, f32),
     Zoom(String, Fit, f32),
@@ -91,6 +94,7 @@ enum Cmd {
     Flush(Sender<()>),
 }
 
+#[cfg_attr(target_arch = "wasm32", expect(dead_code, reason = "the browser has no store to answer"))]
 enum Reply {
     Opened(Vec<(String, Kept)>),
     /// The store can't be had (its error code).
@@ -110,8 +114,6 @@ pub struct Remember {
     loaded: bool,
     /// Why the store can't be had, once known; said once.
     unavailable: Option<&'static str>,
-    /// The store's thread went away after it opened (`send` found it gone).
-    gone: std::sync::atomic::AtomicBool,
     said: bool,
     /// The store was damaged and a new one made, not said yet.
     renewed: bool,
@@ -149,12 +151,10 @@ fn store_mut(s: &App) -> std::cell::RefMut<'_, Remember> {
 
 impl Remember {
     fn send(&self, c: Cmd) {
-        // Refused: the store's thread has ended (it ends only when its loop does), so nothing is
-        // kept from here on; `poll` says so, as for a store that couldn't be opened.
-        if let Some(tx) = &self.tx
-            && tx.send(c).is_err()
-        {
-            self.gone.store(true, std::sync::atomic::Ordering::Relaxed);
+        // Refused: the store's thread has ended, so nothing is kept from here on; `pump_remember`
+        // says so, as for a store that couldn't be opened.
+        if let Some(tx) = &self.tx {
+            tx.send(c).unwrap_or_default();
         }
     }
 
@@ -349,7 +349,12 @@ impl Remember {
             let (tx, rx) = channel();
             let (rtx, rrx) = channel();
             let path = lanti_state::default_path(crate::brand::BUNDLE_ID);
-            if std::thread::Builder::new().name("state-store".into()).spawn(move || worker(path, rx, rtx)).is_ok() {
+            if std::thread::Builder::new().name("state-store".into()).spawn(move || {
+                // Its end lets go of `rtx`, which `pump_remember` sees once it's woken.
+                if guarded(|| worker(path, rx, rtx)).is_err() {
+                    super::wake();
+                }
+            }).is_ok() {
                 self.tx = Some(tx);
                 self.rx = Some(rrx);
             } else {
@@ -360,6 +365,12 @@ impl Remember {
         {
             self.unavailable = Some("off");
         }
+    }
+
+    /// Items are elsewhere: the hashes worked out here go with their files, or the next paper at
+    /// one's path would have its status and place.
+    pub(super) fn went(&mut self, w: &super::went::Went) {
+        self.hashes = std::mem::take(&mut self.hashes).into_iter().map(|(p, h)| (w.path(&p).unwrap_or(p), h)).collect();
     }
 
     /// The attachment known by `hash` is being opened: read now, and reading if it was unread.
@@ -596,7 +607,19 @@ impl Back {
     /// The store's answers.
     pub(super) fn pump_remember(&self) {
         let mut r = self.remember.borrow_mut();
-        let replies: Vec<Reply> = r.rx.as_ref().map_or_default(|rx| rx.try_iter().collect());
+        let mut replies: Vec<Reply> = Vec::new();
+        while let Some(rx) = &r.rx {
+            match rx.try_recv() {
+                Ok(reply) => replies.push(reply),
+                Err(TryRecvError::Empty) => break,
+                // The store's thread ends before the app only by a panic: whoever waits for what it
+                // knew goes on without it.
+                Err(TryRecvError::Disconnected) => {
+                    r.rx = None;
+                    replies.push(Reply::Unavailable("io"));
+                }
+            }
+        }
         let some = !replies.is_empty();
         for reply in replies {
             match reply {
@@ -631,9 +654,6 @@ impl Back {
                     }
                 }
             }
-        }
-        if r.gone.load(std::sync::atomic::Ordering::Relaxed) && r.unavailable.is_none() {
-            r.unavailable = Some("io");
         }
         // Said once, quietly: a neutral notice, no error (nothing is lost but convenience).
         let say = r.unavailable.is_some_and(|code| !std::mem::replace(&mut r.said, true) && code != "off");
@@ -811,11 +831,14 @@ pub(super) fn forget(b: &Back, project: &Path, key: &str) {
 /// The attachment in tab `id` is at `to` now (its item's key renamed, or its folder moved): kept
 /// under the new path, its hash and place as they were.
 pub fn moved(s: &mut App, id: u64, from: &Path, to: &Path) {
-    if let Some(o) = s.library.reading.open.get_mut(&id) {
-        o.path = to.to_path_buf();
-    }
+    let Some(o) = s.library.reading.open.get_mut(&id) else { return };
+    o.path = to.to_path_buf();
+    let hash = o.hash.clone();
     let mut r = store_mut(s);
-    if let Some(h) = r.hashes.remove(from) {
+    // Its own: another paper may be at `from` by now ([`Remember::went`]).
+    if hash.is_some() && r.hashes.get(from) == hash.as_ref()
+        && let Some(h) = r.hashes.remove(from)
+    {
         r.hashes.insert(to.to_path_buf(), h);
     }
 }

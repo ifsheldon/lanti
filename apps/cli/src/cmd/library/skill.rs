@@ -70,7 +70,8 @@ pub fn run(a: &SkillArgs, g: &Global) -> Result<(), Fail> {
         SkillCommand::Show => return line(skill::TEXT.trim_end()),
         SkillCommand::Install { dirs, force, dry_run: false } => skill::install(&at(dirs), *force),
         SkillCommand::Remove { dirs, dry_run: false } => skill::remove(&at(dirs)),
-        SkillCommand::Install { dirs, .. } | SkillCommand::Status { dirs } | SkillCommand::Remove { dirs, .. } => skill::status(&at(dirs)),
+        SkillCommand::Install { dirs, force, dry_run: true } => skill::could_install(&at(dirs), *force),
+        SkillCommand::Status { dirs } | SkillCommand::Remove { dirs, .. } => skill::status(&at(dirs)),
     }
     .map_err(fail)?;
     if g.json {

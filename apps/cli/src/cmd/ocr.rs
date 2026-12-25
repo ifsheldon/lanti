@@ -1,10 +1,9 @@
 use crate::Global;
 use crate::input::Common;
-use crate::out::{Fail, emit, par_map, print_json, r2, rect, schema};
-use schemars::JsonSchema;
+use crate::out::{Fail, emit, par_map, print_json};
 use clap::{Args, ValueEnum};
 use reader_core::{CancelToken, Document, OcrCache, OcrEngine, OcrPage, OcrParams};
-use serde::Serialize;
+use lanti_library_pdf::ocr::{PageOcr, plain};
 
 /// When `text` and `search` recognise text in images.
 #[derive(Clone, Copy, Debug, ValueEnum, PartialEq, Eq)]
@@ -86,65 +85,6 @@ pub struct OcrArgs {
     pub dry_run: bool,
 }
 
-#[derive(Serialize, JsonSchema)]
-struct Word {
-    text: String,
-    quad: [[f32; 2]; 4],
-    confidence: f32,
-}
-
-#[derive(Serialize, JsonSchema)]
-struct Line {
-    text: String,
-    bbox: [f32; 4],
-    block: u32,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    rtl: bool,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    hyphenated: bool,
-    words: Vec<Word>,
-}
-
-#[derive(Serialize, JsonSchema)]
-struct Region {
-    rect: [f32; 4],
-    whole_page: bool,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct PageOcr {
-    schema: String,
-    file: String,
-    page: usize,
-    width: f32,
-    height: f32,
-    engine: String,
-    ms: f32,
-    regions: Vec<Region>,
-    word_count: usize,
-    text: String,
-    lines: Vec<Line>,
-}
-
-fn plain(o: &OcrPage) -> String {
-    let mut s = String::new();
-    let mut prev: Option<(u32, bool)> = None;
-    for l in &o.lines {
-        match prev {
-            Some((_, true)) => {
-                if s.ends_with('-') {
-                    s.pop();
-                }
-            }
-            Some(_) => s.push('\n'),
-            None => {}
-        }
-        s.push_str(&l.text());
-        prev = Some((l.block, l.hyphenated));
-    }
-    s
-}
-
 pub fn run(a: &OcrArgs, g: &Global) -> Result<(), Fail> {
     a.common.each(g.json, |input| {
         let mode = if a.force { OcrMode::Force } else { OcrMode::Auto };
@@ -152,42 +92,19 @@ pub fn run(a: &OcrArgs, g: &Global) -> Result<(), Fail> {
         let pages = a.common.pages(input)?;
         let results = prepare(&doc, &pages, mode, &a.opts)?;
         // A library attachment's result is kept beside it (`library_ocr`), the PDF never changed.
-        let keep = crate::cmd::library_ocr::sidecar(&input.name).is_some();
+        let keep = if a.dry_run { None } else { crate::cmd::library_ocr::attachment(&input.name) };
         let mut kept = Vec::new();
         for (i, (&p, o)) in pages.iter().zip(results).enumerate() {
             let o = o.expect("auto or force");
-            let size = doc.page_size(p)?;
-            if g.json || keep {
-                let q = |q: &reader_core::Quad| q.points.map(|p| [r2(p.x), r2(p.y)]);
-                let rec = PageOcr {
-                    schema: schema("ocr"),
-                    file: input.name.clone(),
-                    page: p + 1,
-                    width: r2(size.w),
-                    height: r2(size.h),
-                    engine: o.engine.clone(),
-                    ms: r2(o.ms),
-                    regions: o.regions.iter().map(|g| Region { rect: rect(&g.rect), whole_page: g.whole_page }).collect(),
-                    word_count: o.word_count(),
-                    text: plain(&o),
-                    lines: o
-                        .lines
-                        .iter()
-                        .map(|l| Line {
-                            text: l.text(),
-                            bbox: rect(&l.bbox()),
-                            block: l.block,
-                            rtl: l.rtl,
-                            hyphenated: l.hyphenated,
-                            words: l.words.iter().map(|w| Word { text: w.text.clone(), quad: q(&w.quad), confidence: (w.confidence * 1000.0).round() / 1000.0 }).collect(),
-                        })
-                        .collect(),
-                };
-                if keep {
-                    kept.push(serde_json::to_value(&rec).unwrap_or_default());
+            if g.json || keep.is_some() {
+                let record = PageOcr::of(&doc, p, &o, &input.name)?;
+                if g.json {
+                    print_json(&record)?;
+                }
+                if keep.is_some() {
+                    kept.push(record);
                 }
                 if g.json {
-                    print_json(&rec)?;
                     continue;
                 }
             }
@@ -196,8 +113,8 @@ pub fn run(a: &OcrArgs, g: &Global) -> Result<(), Fail> {
             s.push('\n');
             emit(s.as_bytes())?;
         }
-        if keep {
-            crate::cmd::library_ocr::save(&input.name, kept, a.dry_run)?;
+        if let Some((dir, file)) = keep {
+            crate::cmd::library_ocr::save(&dir, &file, kept)?;
         }
         Ok(())
     })

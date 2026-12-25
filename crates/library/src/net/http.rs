@@ -2,12 +2,16 @@
 //! form submits (one HTTP stack in the binary). No cookies, the generic User-Agent, timeouts
 //! on every phase, and limits on every body read.
 
-use super::{DownloadOptions, Downloaded, NetError, NetErrorKind, Resolved, USER_AGENT};
+use super::{Address, DownloadOptions, Downloaded, NetError, NetErrorKind, Resolved, USER_AGENT};
 use crate::ids::Identifier;
 use std::io::{Read, Write};
+use std::net::IpAddr;
 use std::path::Path;
 use std::sync::LazyLock;
 use std::time::Duration;
+use ureq::http::Uri;
+use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
+use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
 
 /// Connecting (DNS, TCP, TLS) takes at most this.
 const CONNECT: Duration = Duration::from_secs(15);
@@ -17,7 +21,9 @@ const CONNECT: Duration = Duration::from_secs(15);
 /// PDFs) reuse the connection instead of a DNS lookup, TCP and TLS handshake each. An agent per
 /// request had a pool of its own, thrown away with it: three downloads from one host were three
 /// connections, now one. ureq keeps at most 3 idle connections a host, for 15 s.
-static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
+static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| config().into());
+
+fn config() -> ureq::config::Config {
     ureq::Agent::config_builder()
         .user_agent(USER_AGENT)
         .http_status_as_error(false)
@@ -28,8 +34,47 @@ static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
         // A stall mid-body ends the download rather than hanging it.
         .timeout_per_read(Some(Duration::from_secs(30)))
         .build()
-        .into()
-});
+}
+
+/// The same, but nothing on this computer or its network is asked: for an address that other
+/// people wrote, and for where one on the open network leads.
+static OPEN: LazyLock<ureq::Agent> = LazyLock::new(|| ureq::Agent::with_parts(config(), DefaultConnector::default(), OpenResolver(DefaultResolver::default())));
+
+/// Leaves out the addresses of this computer and its network. `ureq` connects to the very ones
+/// returned, so a name that gives a public address when asked and a private one later gets
+/// nowhere either. Behind an HTTP proxy it is the proxy that looks names up, and nothing is
+/// asked here.
+#[derive(Debug)]
+struct OpenResolver(DefaultResolver);
+
+/// Every address of this host is on this computer or its network.
+#[derive(Debug)]
+struct Private(String);
+
+impl std::fmt::Display for Private {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} is on this computer or its network", self.0)
+    }
+}
+
+impl std::error::Error for Private {}
+
+impl Resolver for OpenResolver {
+    fn resolve(&self, uri: &Uri, config: &ureq::config::Config, timeout: NextTimeout) -> Result<ResolvedSocketAddrs, ureq::Error> {
+        let mut open = self.empty();
+        for a in self.0.resolve(uri, config, timeout)?.iter().filter(|a| !is_private(a.ip())) {
+            open.push(*a);
+        }
+        if open.is_empty() { Err(ureq::Error::Other(Box::new(Private(uri.host().unwrap_or_default().to_string())))) } else { Ok(open) }
+    }
+}
+
+/// 198.18.0.0/15, kept for measuring networks, is what a proxy such as Clash answers for every
+/// name in its "fake IP" mode: it stands for the open network there.
+fn is_private(ip: IpAddr) -> bool {
+    let fake = matches!(ip, IpAddr::V4(v4) if v4.octets()[0] == 198 && v4.octets()[1] & 0xfe == 18);
+    !fake && reader_core::url::is_blocked_ip(ip)
+}
 
 /// A request on the shared agent with what differs per call: the whole call's time limit, and
 /// whether a plain `http` URL (or a redirect to one) is refused.
@@ -41,6 +86,7 @@ fn net_error(e: ureq::Error) -> NetError {
     let kind = match e {
         ureq::Error::BodyExceedsLimit(_) => NetErrorKind::TooLarge,
         ureq::Error::RequireHttpsOnly(_) | ureq::Error::BadUri(_) | ureq::Error::TooManyRedirects | ureq::Error::RedirectFailed => NetErrorKind::Rejected,
+        ureq::Error::Other(ref why) if why.is::<Private>() => return NetError::new(NetErrorKind::Rejected, why.to_string()),
         _ => NetErrorKind::Network,
     };
     NetError::new(kind, e.to_string())
@@ -85,7 +131,18 @@ const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
 
 impl super::Downloader for HttpDownloader {
     fn download(&self, url: &str, opts: &DownloadOptions, to: &Path) -> Result<Downloaded, NetError> {
-        let mut r = configured(AGENT.get(url), DOWNLOAD_TIMEOUT, opts.https_only).call().map_err(net_error)?;
+        let get = |agent: &ureq::Agent| configured(agent.get(url), DOWNLOAD_TIMEOUT, opts.from.https_only()).call();
+        let mut r = match opts.from {
+            Address::Ours => get(&AGENT),
+            Address::Listed => get(&OPEN),
+            // Its own host may be on the person's network, for they said so; another it leads to
+            // may not.
+            Address::Given => match get(&OPEN) {
+                Err(ureq::Error::Other(why)) if why.downcast_ref::<Private>().is_some_and(|p| url.parse::<Uri>().is_ok_and(|u| u.host() == Some(p.0.as_str()))) => get(&AGENT),
+                r => r,
+            },
+        }
+        .map_err(net_error)?;
         let status = r.status().as_u16();
         match status {
             200..=299 => {}

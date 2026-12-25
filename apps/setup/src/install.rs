@@ -420,8 +420,9 @@ fn swap_programs(root: &Path, staging: &Path) -> std::io::Result<()> {
         move_one(entry.path(), dest)
     });
     if let Err(e) = result {
+        // All that can go back: one that can't doesn't keep the rest from it.
         for (from, to) in moved.into_iter().rev() {
-            rename(&to, &from)?;
+            let _ = rename(&to, &from);
         }
         let _ = std::fs::remove_dir(&old);
         return Err(e);

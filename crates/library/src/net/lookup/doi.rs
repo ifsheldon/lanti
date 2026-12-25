@@ -43,7 +43,8 @@ pub fn search(l: &mut Lookup, doi: &str, child: bool) -> Option<Item> {
             l.note_rejected("doi.org: the answer isn't DataCite, Crossref or CSL JSON".into());
             return None;
         };
-        fix_control_characters(&mut i);
+        // An en dash sent as escaped bytes, 10.1057/9780230391116.0016.
+        lanti_ref_formats::crossref::fix_mojibake(&mut i);
         i
     };
     // The import translator's completion, then (at the top) the search translator's.
@@ -52,16 +53,4 @@ pub fn search(l: &mut Lookup, doi: &str, child: bool) -> Option<Item> {
         item.search_done();
     }
     Some(item)
-}
-
-/// The DOI Content Negotiation translator's repair for CSL-JSON (10.1057/9780230391116.0016:
-/// an en dash sent as escaped bytes): a field with C1 control characters is read again as
-/// UTF-8 bytes. Where Zotero's `decodeURIComponent` would throw, the field is left as it is.
-fn fix_control_characters(item: &mut Item) {
-    let bad: Vec<(String, String)> = item.fields().filter(|(_, v)| v.chars().any(|c| ('\u{7f}'..='\u{9f}').contains(&c))).map(|(k, v)| (k.to_string(), v.to_string())).collect();
-    for (k, v) in bad {
-        if let Some(fixed) = lanti_ref_formats::crossref::redecode(&v) {
-            item.set(&k, Some(fixed));
-        }
-    }
 }

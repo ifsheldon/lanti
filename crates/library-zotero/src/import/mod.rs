@@ -13,6 +13,7 @@ use lanti_library::ingest::Staged;
 use lanti_library::ingest::dup::{Index, Rule};
 use lanti_library::item::{self, ASSETS_DIR, BIB_FILE};
 use lanti_library::{AnnotationFile, Error, Item, Library, Lock, Metadata, Result, clone, guard};
+use lanti_ref_formats::bibtex::collapse_ws;
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -101,7 +102,7 @@ pub struct Report {
 
 /// Web addresses and related items: neither has a place in the entry.
 fn links_file(job: &ItemJob, plan: &Plan) -> Option<String> {
-    let line = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ").replace(['[', ']'], "");
+    let line = |s: &str| collapse_ws(s).replace(['[', ']'], "");
     let mut out = String::new();
     if !job.links.is_empty() {
         out.push_str("# Links\n\n");
@@ -211,8 +212,8 @@ fn make<'a>(run: &Run, at: usize, job: &'a ItemJob, out: &mut Outcome) -> Result
 /// The project as the import goes: what is in it, and what others put there meanwhile.
 struct Here<'a> {
     lib: &'a mut Library,
-    /// The name of the reference directory, and where it is.
-    refs: (String, PathBuf),
+    /// The reference directories: the name of each, and where it is.
+    refs: Vec<(String, PathBuf)>,
     /// Items there when the plan was made, and the import's own.
     known: HashSet<PathBuf>,
     /// The others, by what makes two items one.
@@ -222,7 +223,7 @@ struct Here<'a> {
 
 impl<'a> Here<'a> {
     fn new(lib: &'a mut Library) -> Self {
-        let refs = lib.project.refs_dirs().into_iter().next().unwrap_or_default();
+        let refs = lib.project.refs_dirs();
         Here { known: lib.items.iter().map(|i| i.dir.clone()).collect(), refs, theirs: Index::default(), others: Vec::new(), lib }
     }
 
@@ -279,8 +280,10 @@ impl<'a> Here<'a> {
                 continue;
             }
             links.extend(job.also.iter().map(|c| (done.len(), c.clone(), dir.clone())));
-            let collection = job.parent.strip_prefix(&self.refs.1).map_or_default(|p| p.iter().map(|c| c.to_string_lossy().into_owned()).collect());
-            self.lib.items.push(Item::written(dir.clone(), &self.refs.0, collection, &m.bib, &m.meta, m.lock.as_ref(), m.files));
+            // Its collection may be in another than the first.
+            let within = self.refs.iter().find_map(|(name, r)| Some((name.as_str(), job.parent.strip_prefix(r).ok()?)));
+            let (refs, collection) = within.map_or_default(|(name, p)| (name, p.iter().map(|c| c.to_string_lossy().into_owned()).collect()));
+            self.lib.items.push(Item::written(dir.clone(), refs, collection, &m.bib, &m.meta, m.lock.as_ref(), m.files));
             self.known.insert(dir.clone());
             done.push((m.at, Outcome { dir: Some(dir), ..m.out }));
         }

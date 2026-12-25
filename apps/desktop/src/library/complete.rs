@@ -7,14 +7,16 @@
 //! restart. What fails says why in the error pill.
 
 use super::back::{Back, News};
-use super::fields::{Editing, What};
+use super::fields::{self, Editing};
 use super::jobs::Job;
+use super::went::Went;
 use super::{Failed, network, platform};
 use crate::app::App;
 use crate::windows::Id;
 use reader_i18n::t;
 use lanti_library::ingest::{AddError, Completed, Ingest};
 use lanti_library::net::NetErrorKind;
+use lanti_library::transfer::What;
 use lanti_library::{Project, scan};
 use rune::Tx;
 use std::collections::VecDeque;
@@ -27,6 +29,8 @@ struct Item {
     dir: PathBuf,
     key: String,
     root: PathBuf,
+    /// It was renamed or moved after the thread took it: what failed there is tried again.
+    followed: bool,
 }
 
 /// One item at a time, as adding does: the services are asked no faster.
@@ -41,6 +45,29 @@ impl Completing {
     /// Whether the item in `dir` is being looked up again, or is to be.
     pub fn running(&self, dir: &std::path::Path) -> bool {
         self.running.iter().map(|(it, _)| it).chain(&self.waiting).any(|it| it.dir == dir)
+    }
+
+    /// Items are elsewhere now perhaps.
+    pub(super) fn went(&mut self, w: &Went) {
+        let follow = |it: &mut Item| {
+            let Some(dir) = w.path(&it.dir) else { return false };
+            if let Some((root, What::Item(key))) = w.what(&it.root, &What::Item(it.key.clone())) {
+                (it.root, it.key) = (root.to_path_buf(), key);
+            }
+            it.dir = dir;
+            true
+        };
+        if let Some((it, _)) = &mut self.running {
+            it.followed |= follow(it);
+        }
+        for it in &mut self.waiting {
+            follow(it);
+        }
+    }
+
+    /// The items in `dirs` are in the trash: those waiting aren't looked up any more.
+    pub(super) fn trashed(&mut self, dirs: &[PathBuf]) {
+        self.waiting.retain(|it| !dirs.contains(&it.dir));
     }
 
     /// The next one's turn, unless one is under way.
@@ -73,7 +100,7 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
     let (dir, key) = (item.dir.clone(), item.key.clone());
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
     let mut c = s.library.back.completing.borrow_mut();
-    c.waiting.push_back(Item { window: s.library.me, dir, key, root });
+    c.waiting.push_back(Item { window: s.library.me, dir, key, root, followed: false });
     c.next();
     drop(c);
     s.library.failed = None;
@@ -83,13 +110,18 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
 impl Back {
     /// The answer: the item read again and its fetched BibTeX kept; or why not.
     pub(super) fn pump_complete(&self) {
-        let (Item { window, dir, key, root }, r) = {
+        let (Item { window, dir, key, root, .. }, r) = {
             let mut c = self.completing.borrow_mut();
             let Some(r) = c.running.as_ref().and_then(|(_, job)| job.poll()) else { return };
-            let Some((item, _)) = c.running.take() else { return };
+            let Some((mut item, _)) = c.running.take() else { return };
+            let r = r.unwrap_or_else(|e| Err(AddError::Failed(e)));
+            if std::mem::take(&mut item.followed) && matches!(r, Err(AddError::Failed(_))) {
+                c.waiting.push_front(item);
+                return c.next();
+            }
             c.next();
             drop(c);
-            (item, r.unwrap_or_else(|e| Err(AddError::Failed(e))))
+            (item, r)
         };
         match r {
             Ok(done) => {
@@ -127,15 +159,13 @@ pub fn rename(s: &mut App, tx: &mut Tx) {
     let (dir, old) = (item.dir.clone(), item.key.clone());
     let mut edit = rune::TextEdit::new(&new);
     edit.set_selection(new.len(), new.len());
-    s.library.edits.open(Editing::new(&dir, What::Key, edit, old));
-    super::fields::commit_key(s, &dir, tx);
+    s.library.edits.open(Editing::new(&dir, fields::What::Key, edit, old));
+    fields::commit_key(s, &dir, tx);
 }
 
 /// Keep the key: the offer goes, for good (the marker comes off `metadata.toml`).
 pub fn dismiss(s: &mut App, _tx: &mut Tx) {
     let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return };
-    match lanti_library::edit::set_provisional_key(&dir, false) {
-        Ok(()) => super::reload_items(s, &[dir]),
-        Err(e) => s.library.failed = Some(Failed { title: t::library_couldnt_save().to_string(), details: Some(super::why::why_at(&e)), shown: false }),
-    }
+    let done = lanti_library::edit::set_provisional_key(&dir, false);
+    fields::edited(s, &dir, done);
 }

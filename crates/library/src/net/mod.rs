@@ -223,8 +223,27 @@ pub struct Resolved {
 pub struct DownloadOptions {
     /// Stop and fail past this many bytes.
     pub max_bytes: u64,
+    pub from: Address,
+}
+
+/// Whose word a download's address is: what of it is refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Address {
+    /// Ours, arXiv's: `https` only.
+    Ours,
+    /// The person gave it: plain `http` too, and a server on their own network (a university's).
+    /// An address on the open network can't lead there, though.
+    Given,
+    /// Read from a file of the project, which other people write: `https` only, and nothing on
+    /// this computer or its network.
+    Listed,
+}
+
+impl Address {
     /// Refuse `http://`, and redirects to it.
-    pub https_only: bool,
+    pub fn https_only(self) -> bool {
+        self != Address::Given
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

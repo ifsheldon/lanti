@@ -12,6 +12,7 @@ use lanti_library::fsio::write_atomic;
 use lanti_library::ingest::copy_hashing;
 use lanti_library::item::ASSETS_DIR;
 use lanti_library::{AnnotationFile, Error, LockEntry, Result};
+use lanti_ref_formats::bibtex::collapse_ws;
 use reader_core::Document;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -197,6 +198,6 @@ impl Run<'_> {
 fn skipped(m: &Mark, on: &str) -> String {
     let comment = marks::comment_of(m);
     let said = [m.text.trim(), comment.trim()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" — ");
-    let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
+    let said = collapse_ws(&said);
     if said.is_empty() { format!("an annotation on {on} has no place this app reads") } else { format!("an annotation on {on} has no place this app reads: “{said}”") }
 }

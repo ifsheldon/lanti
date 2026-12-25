@@ -3,20 +3,21 @@
 
 use super::{attachment_of, draw, mode, mode_mut, reload, root_of};
 use crate::app::App;
+use crate::library::went::Went;
 use lanti_library::whereabouts;
 use reader_i18n::t;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 
-/// The item folder `from` is `to` now (its key renamed here: `rename::RenamePlan`), its files
-/// renamed by `moves` (old name, new name): every tab showing one of its files goes on there,
-/// with its view, its undo and its place as they were.
-pub fn moved(s: &mut App, from: &Path, to: &Path, moves: &[(String, String)]) {
+/// Items are elsewhere now (`went`), in another project too, where [`check_moved`] doesn't look:
+/// every tab showing one of their files goes on there, with its view, its undo and its place as
+/// they were. Only where the file is: one renamed along with its item from outside is known by
+/// its content.
+pub(in crate::library) fn went(s: &mut App, w: &Went) {
     for i in 0..s.tabs.len() {
-        let Ok(rel) = s.tabs[i].path.strip_prefix(from) else { continue };
-        let name = rel.to_string_lossy().into_owned();
-        let name = moves.iter().find(|(a, _)| *a == name).map_or(name, |(_, b)| b.clone());
-        retarget(s, i, to.join(name));
+        if let Some(to) = w.path(&s.tabs[i].path).filter(|to| to.exists()) {
+            retarget(s, i, to);
+        }
     }
 }
 
@@ -91,20 +92,6 @@ pub(super) fn check_moved(s: &mut App) {
         m.shown.text = None;
         draw(s, i);
         s.mark_dirty();
-    }
-}
-
-/// Items moved by a paste (`clip`), (from, to) folders: the tabs on their files follow them, in
-/// another project too (`check_moved` looks only in the one they were in).
-pub fn follow(s: &mut App, moves: &[(PathBuf, PathBuf)]) {
-    for i in 0..s.tabs.len() {
-        let path = s.tabs[i].path.clone();
-        if path.exists() {
-            continue;
-        }
-        if let Some(to) = moves.iter().find_map(|(from, to)| path.strip_prefix(from).ok().map(|rest| to.join(rest))) {
-            retarget(s, i, to);
-        }
     }
 }
 

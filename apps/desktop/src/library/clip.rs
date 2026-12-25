@@ -24,6 +24,7 @@
 
 use super::jobs::Job;
 use super::moves::{self, Carry, Todo};
+use super::went::Went;
 use super::{Failed, notice};
 use crate::app::App;
 use crate::windows::Id;
@@ -260,6 +261,26 @@ pub fn dims(s: &App, item: &Item) -> bool {
 }
 
 impl Clip {
+    /// What Copy or Cut took is elsewhere now perhaps: it is pasted from there.
+    pub(super) fn went(&mut self, w: &Went) {
+        let Some(h) = &mut self.held else { return };
+        w.follow_taken(&mut h.root, &mut h.what, &mut h.from);
+        h.dirs = std::mem::take(&mut h.dirs).into_iter().map(|dir| w.path(&dir).unwrap_or(dir)).collect();
+    }
+
+    /// `gone` of the project at `root` are in the trash: another by the same name isn't what was
+    /// taken.
+    pub(super) fn trashed(&mut self, root: &Path, gone: &[What]) {
+        let in_it = |what: &What| gone.iter().any(|g| match (what, g) {
+            (What::Collection(c), What::Collection(g)) => c.starts_with(g),
+            _ => what == g,
+        });
+        if let Some(h) = self.held.as_mut().filter(|h| h.root == root) {
+            h.what.retain(|w| !in_it(w));
+        }
+        self.held.take_if(|h| h.what.is_empty());
+    }
+
     /// What was cut, `what` of the project `from`, has been pasted: a cut pastes once.
     pub(super) fn pasted(&mut self, from: &Path, what: &[What]) {
         self.held.take_if(|h| h.mode == Mode::Move && h.root == from && h.what == what);

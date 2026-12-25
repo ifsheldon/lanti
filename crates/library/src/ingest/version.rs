@@ -2,22 +2,22 @@
 //! its arXiv paper.
 
 use super::land::PdfFile;
-use super::staged::{hidden, hidden_file, home, into_place, reserve};
+use super::staged::{hidden, hidden_file, home, put_listed, reserve};
 use super::{Action, AddError, AddOptions, Added, FirstLook, Ingest, Input, MAX_PDF_BYTES, NewVersion, PdfReader, Request, Rule, dup, looks_like_pdf, pdf_hash, web};
 use crate::bibtex::Entry;
 use crate::ids::{self, EntryIds};
-use crate::item::{self, BIB_FILE, Item};
+use crate::item::{self, Item};
 use crate::lock::LockEntry;
-use crate::net::DownloadOptions;
+use crate::net::{Address, DownloadOptions};
 use crate::scan::Library;
+use crate::transfer::is_item;
 use crate::{Error, Result, guard, key};
 use std::path::{Path, PathBuf};
 
 /// A PDF still to be downloaded.
 pub(super) struct ToDownload {
     pub(super) url: String,
-    /// Refuse plain http: the address is ours, not one the person gave.
-    pub(super) https_only: bool,
+    pub(super) from: Address,
 }
 
 /// A download, in a hidden file.
@@ -55,11 +55,6 @@ pub struct Relocated {
     pub missing: Vec<String>,
 }
 
-/// Whether the folder `dir` is an item now.
-pub(super) fn is_there(dir: &Path) -> bool {
-    dir.join(BIB_FILE).is_file()
-}
-
 /// What a PDF put into `item` is called there; `key_exists` when there is no room for one.
 fn name_in(item: &Item, slot: Slot) -> Result<String> {
     let key = &item.key;
@@ -88,7 +83,7 @@ impl Ingest<'_> {
     /// where it was.
     pub(super) fn position(&mut self, key: &str) -> Result<usize> {
         let find = |lib: &Library| lib.items.iter().position(|i| key::same(&i.key, key));
-        if let Some(pos) = find(self.lib).filter(|&p| is_there(&self.lib.items[p].dir)) {
+        if let Some(pos) = find(self.lib).filter(|&p| is_item(&self.lib.items[p].dir)) {
             return Ok(pos);
         }
         self.catch_up();
@@ -101,7 +96,7 @@ impl Ingest<'_> {
     pub(super) fn hold(&mut self, item: &Item) -> Result<(usize, (guard::Projects, guard::Guard))> {
         let project = guard::projects([home(&self.lib.project, &item.dir).root.as_path()])?;
         self.catch_up();
-        let same = |i: &Item| i.outside == item.outside && key::same(&i.key, &item.key) && i.added == item.added && is_there(&i.dir);
+        let same = |i: &Item| i.outside == item.outside && key::same(&i.key, &item.key) && i.added == item.added && is_item(&i.dir);
         let items = &self.lib.items;
         let pos = items.iter().position(|i| i.dir == item.dir && same(i)).or_else(|| items.iter().position(same));
         let pos = pos.ok_or_else(|| Error::new("no_such_item", format!("{} was renamed or removed meanwhile", item.key)).at(&item.dir))?;
@@ -123,9 +118,9 @@ impl Ingest<'_> {
         let pos = self.position(key)?;
         let from = match &req.input {
             Input::Pdf(path) => Source::File(PdfFile::at(path.clone(), pdf_hash(path)?, None)),
-            Input::PdfUrl(u) => Source::Url(ToDownload { url: u.clone(), https_only: false }),
+            Input::PdfUrl(u) => Source::Url(ToDownload { url: u.clone(), from: Address::Given }),
             // An arXiv PDF's address is read as the paper's id.
-            Input::Id(id) if req.is_pdf_url() => Source::Url(ToDownload { url: ids::arxiv_pdf_url(id.value()), https_only: true }),
+            Input::Id(id) if req.is_pdf_url() => Source::Url(ToDownload { url: ids::arxiv_pdf_url(id.value()), from: Address::Ours }),
             _ => return Err(Error::new("invalid_argument", format!("{}: only a PDF can be given to an item", req.label)).into()),
         };
         self.place(pos, Slot::Main, from, opts)
@@ -148,7 +143,7 @@ impl Ingest<'_> {
     pub(super) fn download(&self, d: &ToDownload, dir: &Path) -> Result<Got> {
         let to = hidden_file(dir);
         reserve(&to).map_err(|e| Error::io(&*to, e))?;
-        let got = self.services.downloader.download(&d.url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, https_only: d.https_only }, &to).map_err(|e| Error::new(e.kind.code(), e.message))?;
+        let got = self.services.downloader.download(&d.url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, from: d.from }, &to).map_err(|e| Error::new(e.kind.code(), e.message))?;
         if !looks_like_pdf(&to) {
             return Err(Error::new("not_a_pdf", format!("{} didn't give a PDF", d.url)));
         }
@@ -174,7 +169,7 @@ impl Ingest<'_> {
     /// any other attachment in the project are a duplicate, unless forced.
     pub(super) fn place(&mut self, mut pos: usize, slot: Slot, from: Source, opts: &AddOptions) -> std::result::Result<Added, AddError> {
         // Gone from there, it may have moved: `hold` looks for it.
-        if !opts.dry_run && is_there(&self.lib.items[pos].dir) {
+        if !opts.dry_run && is_item(&self.lib.items[pos].dir) {
             self.read_again(pos);
         }
         let item = self.lib.items[pos].clone();
@@ -216,8 +211,16 @@ impl Ingest<'_> {
         let attachment = LockEntry { name, hash: pdf.hash.clone(), url: pdf.url.clone() };
         if let Some(from) = pdf.path().filter(|_| !opts.dry_run) {
             lock.upsert(&attachment);
-            into_place(from, &target)?;
-            item::write_lock(&dir, &lock)?;
+            put_listed(from, &target, &dir, &lock)?;
+            if replaced {
+                // What was recognised on the pages of the one before: other words may be there now.
+                let ocr = dir.join(format!("{}{}", attachment.name, item::OCR_SUFFIX));
+                if let Err(e) = std::fs::remove_file(&ocr)
+                    && e.kind() != std::io::ErrorKind::NotFound
+                {
+                    return Err(Error::io(ocr, e).into());
+                }
+            }
             self.read_again(pos);
         }
         drop(held);

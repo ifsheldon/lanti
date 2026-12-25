@@ -23,6 +23,8 @@ The documents live in `docs/`, written in Chinese but for `interaction.md` and t
   built moves to `specs.md`.
 - `dev/rust.md`: how the library's Rust is written, and its non-default lints. Read it before writing
   Rust for the library.
+- `dev/review.md`: the kinds of bug that keep coming back, the rule against each and how to look for
+  it. Read it before a code review, and before changing what writes files, waits or runs on a thread.
 - `perf/`: the performance comparison with Zotero: scripts and how to run them.
 
 When something is decided, write it into `specs.md`. When something is deliberately left for

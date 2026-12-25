@@ -1,7 +1,9 @@
 //! Files on their way into a project: hidden temporary names, and an item's folder built in the
 //! reference directory it goes to.
 
+use crate::item::{self, LOCK_FILE};
 use crate::lock;
+use crate::link::taken;
 use crate::project::Project;
 use crate::{Error, Result};
 use std::collections::BTreeSet;
@@ -113,10 +115,6 @@ pub fn copy_hashing(src: &Path, dst: &Path) -> std::io::Result<String> {
     lock::hash_file(dst)
 }
 
-fn taken(dir: &Path) -> Error {
-    Error::new("key_exists", format!("{} exists", dir.display())).at(dir)
-}
-
 /// A hidden file or folder, taken away again when this is dropped.
 pub type Hidden = DropGuard<PathBuf, fn(PathBuf)>;
 
@@ -161,6 +159,19 @@ pub fn into_place(from: &Path, to: &Path) -> Result<()> {
     }
     let copy = near.join("copy");
     crate::clone::copy_file(from, &copy).and_then(|_| crate::fsio::sync(&copy)).and_then(|()| std::fs::rename(&copy, to)).map_err(io)
+}
+
+/// The file `from` to its place `to` in the item folder `dir` ([`into_place`]), and `lock.toml`
+/// there as `lock`, which lists it: both or neither. The list goes first: when it can't be
+/// written, the file `to` was before is untouched, and a stop between the two loses nothing
+/// (`lib check` says that the two don't match). For a caller that holds the item.
+pub(super) fn put_listed(from: &Path, to: &Path, dir: &Path, lock: &lock::Lock) -> Result<()> {
+    let was = item::read_lock(dir)?;
+    item::write_lock(dir, lock)?;
+    into_place(from, to).map_err(|e| match item::write_lock(dir, &was) {
+        Ok(()) => e,
+        Err(b) => e.also(format!("and {} lists the new file all the same ({})", LOCK_FILE, b.message)),
+    })
 }
 
 /// A new item's folder while its files are put into it: hidden, on the disk it goes to, and taken

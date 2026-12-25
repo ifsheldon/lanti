@@ -315,7 +315,7 @@ colour-red = Rot
 colour-black = Schwarz
 colour-orange = Orange
 colour-pink = Rosa
-colour-more = Andere Farbe…
+colour-more = Andere Farbe …
 colour-use = Verwenden
 colour-white = Weiß
 markup-highlight = Hervorheben
@@ -3134,9 +3134,9 @@ tabs-at-top = Oben
 tabs-at-bottom = Unten
 tabs-at-left = Links
 tabs-at-right = Rechts
-toolbar-position = Position der Symbolleiste
-toolbar-at-top = Symbolleiste oben
-toolbar-at-bottom = Symbolleiste unten
+toolbar-position = Position der Werkzeugleiste
+toolbar-at-top = Werkzeugleiste oben
+toolbar-at-bottom = Werkzeugleiste unten
 tab-name = Tab-Namen
 tab-name-about = Für Artikel in deiner Bibliothek. Andere PDFs zeigen ihren Dateinamen.
 tab-name-title = Titel des Artikels
@@ -3367,9 +3367,9 @@ welcome-pdf-about-windows = „Weiter“ öffnet „Standard-Apps“ in den Wind
 welcome-sample = Mit einer Beispielarbeit ausprobieren
 welcome-command = Willkommen erneut anzeigen
 tour-command = Tipps erneut anzeigen
-tour-add = Zieh eine PDF hierher oder füge hier eine DOI oder arXiv-ID ein.
+tour-add = Zieh ein PDF hierher oder füge hier eine DOI oder arXiv-ID ein.
 tour-open = Zum Öffnen doppelklicken.
-tour-mark = Wähle einen Satz aus und hebe ihn hervor. Anmerkungen liegen in einer Datei neben der Arbeit; die PDF bleibt unverändert.
+tour-mark = Wähle einen Satz aus und hebe ihn hervor. Anmerkungen liegen in einer Datei neben der Arbeit; das PDF bleibt unverändert.
 tour-back = Zurück zur Bibliothek: noch eine Sache.
 tour-cite = Zitiere beim Schreiben von hier aus: Das kopiert das BibTeX der Arbeit.
 tour-cite-menu = Zitiere beim Schreiben von hier aus: Rechtsklick auf die Arbeit, dann „BibTeX kopieren“.
@@ -3422,7 +3422,7 @@ library-quit-adding-title = { $count ->
 }
 library-quit-adding-about = { $app } wird automatisch beendet, sobald alles hinzugefügt ist. Beim sofortigen Beenden wird der Rest nicht hinzugefügt.
 library-quit-changing-title = Die Bibliothek wird noch geändert
-library-quit-changing-about = { $app } wird automatisch beendet, sobald alles verschoben, kopiert, umbenannt oder gelöscht ist. Beim sofortigen Beenden wird der Rest nicht ausgeführt.
+library-quit-changing-about = { $app } wird automatisch beendet, sobald alles verschoben, kopiert, umbenannt, gelöscht oder exportiert ist. Beim sofortigen Beenden wird der Rest nicht ausgeführt.
 library-quit-now = Jetzt beenden
 library-nothing-to-add = Darin ist keine DOI, arXiv-ID, URL und keine Literaturangabe (BibTeX, RIS und andere).
 library-bibtex-unreadable = Dieses BibTeX kann nicht gelesen werden.
@@ -3487,8 +3487,8 @@ library-exported-bib = { $count ->
    *[other] { $count } Einträge nach { $file } exportiert.
 }
 library-bib-left-out = { $count ->
-    [one] { $keys } ausgelassen: Die ref.bib lässt sich nicht lesen. Wähle den Eintrag aus, um den Grund zu sehen.
-   *[other] { $count } Einträge ausgelassen ({ $keys }): Ihre ref.bib-Dateien lassen sich nicht lesen. Wähle einen aus, um den Grund zu sehen.
+    [one] { $keys } ausgelassen: Der Eintrag lässt sich nicht lesen. Der Grund steht unter „Details“.
+   *[other] { $count } Einträge ausgelassen ({ $keys }): Sie lassen sich nicht lesen. Der Grund steht unter „Details“.
 }
 library-keys-and-more = { $keys } und { $count } weitere
 library-couldnt-export-bib = BibTeX konnte nicht exportiert werden
@@ -3502,7 +3502,7 @@ library-export-xfdf = Anmerkungen (XFDF) …
 library-export-xfdf-menu = Als XFDF exportieren …
 library-export-xfdf-long = Anmerkungen als XFDF exportieren
 library-import-annotations = Anmerkungen importieren …
-library-own-annotations = Eigene Anmerkungen der PDF in die Bibliothek kopieren
+library-own-annotations = Eigene Anmerkungen des PDFs in die Bibliothek kopieren
 library-exported-annotations = { $count ->
     [one] { $count } Anmerkung nach { $file } exportiert.
    *[other] { $count } Anmerkungen nach { $file } exportiert.
@@ -3527,14 +3527,14 @@ library-annotations-not-added = { $count ->
 library-couldnt-export-annotations = Anmerkungen konnten nicht exportiert werden
 library-couldnt-import-annotations = Anmerkungen konnten nicht importiert werden
 library-came-with-annotations = { $count ->
-    [one] Diese PDF enthält Anmerkungen, die in die Bibliothek aufgenommen werden können.
+    [one] Dieses PDF enthält Anmerkungen, die in die Bibliothek aufgenommen werden können.
    *[other] { $count } PDFs enthalten Anmerkungen, die in die Bibliothek aufgenommen werden können.
 }
 library-bring-in = Aufnehmen
 library-annotations-differ = Welche Anmerkungen sollen hinzugefügt werden?
 library-annotations-differ-about = { $count ->
-    [one] { $count } Anmerkung wurde nach dem Export dieser PDF auf den Seiten geändert.
-   *[other] { $count } Anmerkungen wurden nach dem Export dieser PDF auf den Seiten geändert.
+    [one] { $count } Anmerkung wurde nach dem Export dieses PDFs auf den Seiten geändert.
+   *[other] { $count } Anmerkungen wurden nach dem Export dieses PDFs auf den Seiten geändert.
 }
 library-take-exported = Wie exportiert
 library-take-pages = Wie auf den Seiten
@@ -3568,7 +3568,7 @@ library-stay-login-off = Die Systemeinstellungen verhindern, dass { $app } bei d
 library-stay-login-failed = { $app } konnte nicht für den Start bei der Anmeldung eingerichtet werden: { $error }
 library-stay-login-settings = Systemeinstellungen öffnen
 library-stay-open = { $app } öffnen
-library-browser = Aus dem Browser sichern
+library-browser = Aus dem Browser speichern
 library-browser-taken = Ein anderes Programm verwendet Port { $port }, daher erreicht dein Browser { $app } nicht. Beende dieses Programm, dann klappt es von selbst.
 library-browser-failed = Dein Browser erreicht { $app } nicht: { $error }
 library-new-collection = Neue Sammlung
@@ -3697,7 +3697,7 @@ library-col-archive = Archiv
 library-col-archive-location = Standort im Archiv
 library-fit-column = Spalte an Inhalt anpassen
 library-fit-columns = Alle Spalten anpassen
-library-filter-range = Nach Zeitraum filtern…
+library-filter-range = Nach Zeitraum filtern …
 library-clear-filter = Filter löschen
 library-more-columns = Weitere Spalten
 library-reset-columns = Spalten zurücksetzen
@@ -3722,7 +3722,7 @@ library-more-fields = Weitere Felder
 library-reset-fields = Felder zurücksetzen
 library-edit = Bearbeiten
 library-edit-pdf = PDF bearbeiten
-library-edit-note = Änderungen werden als Kopie gesichert. Das Original bleibt unverändert.
+library-edit-note = Änderungen werden als Kopie gespeichert. Das Original bleibt unverändert.
 settings-reader = Reader
 appearance-theme = Design
 tools-edit-row-note = Erscheinen mit „Bearbeiten“.
@@ -3736,6 +3736,24 @@ library-shelf-show = In Bibliothek zeigen
 library-shelf-empty-title = Noch nichts zu lesen
 library-shelf-empty = Hier stehen die Artikel, die du gerade liest, mit der letzten Seite. Neue folgen dahinter, pro Projekt eine Reihe.
 library-import-zotero = Aus Zotero importieren …
+library-import-folder = Ordner mit PDFs importieren …
+library-folder-picker = Ordner mit PDFs wählen
+library-folder-title = „{ $name }“ importieren
+library-folder-looking = PDFs werden gesucht …
+library-folder-about = { $count ->
+    [one] Kopiert { $count } PDF nach „{ $project }“.
+   *[other] Kopiert { $count } PDFs nach „{ $project }“.
+}
+library-folder-collections = Die Ordner darin werden zu Sammlungen.
+library-folder-into = Das Ziel ist die Sammlung { $collection }.
+library-folder-stays = Der Ordner selbst bleibt, wie er ist.
+library-folder-projects = Ausgelassen, weil selbst ein Projekt: { $names }
+library-folder-unread = Nicht lesbar: { $names }
+library-folder-none = In „{ $name }“ sind keine PDFs.
+library-folder-is-project = „{ $name }“ ist bereits ein Projekt. Öffne es, dann bleiben die Artikel, wo sie sind.
+library-folder-open-project = Projekt öffnen
+library-folder-own = „{ $name }“ gehört schon zu dieser Bibliothek.
+library-lost-fields = Nicht übernommen, weil die Bibliothek keinen Platz dafür hat: { $fields }
 library-zotero-title = Aus Zotero importieren
 library-zotero-about = Kopiert deine Einträge, Dateien, Notizen und Anmerkungen aus Zotero nach „{ $project }“. In Zotero ändert sich nichts.
 library-zotero-places = Ein Eintrag aus mehreren Sammlungen kommt in eine davon. Die anderen erhalten eine Verknüpfung zu ihm.

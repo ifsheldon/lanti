@@ -11,7 +11,7 @@ use lanti_library::{Item, kind};
 use reader_i18n::t;
 use rune::{Icon, Tx};
 use std::borrow::Cow;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// The toolbar button, which its menu opens under.
 pub const BUTTON: &str = "library-new-item";
@@ -37,10 +37,8 @@ impl Blank {
         self.fresh = Some(dir);
     }
 
-    pub fn renamed(&mut self, from: &Path, to: &Path) {
-        for dir in self.made.iter_mut().filter(|d| *d == from) {
-            *dir = to.to_path_buf();
-        }
+    pub(super) fn went(&mut self, w: &super::went::Went) {
+        self.made.iter_mut().chain(&mut self.fresh).for_each(|dir| w.follow(dir));
     }
 }
 
@@ -87,9 +85,10 @@ pub fn add(s: &mut App, kind: &str) {
     }
 }
 
-/// The item just made is in: selected, its details shown and its title ready to type.
-pub fn begin(s: &mut App, tx: &mut Tx) {
-    let Some(dir) = s.library.blank.fresh.take() else { return };
+/// The item just made is in: selected, its details shown and its title ready to type. Not when
+/// the person is no longer where they made it (`free`): it is just there.
+pub fn begin(s: &mut App, free: bool, tx: &mut Tx) {
+    let Some(dir) = s.library.blank.fresh.take().filter(|_| free) else { return };
     ingest::reveal(s, &dir, tx);
     if s.library.selected_item().is_none_or(|i| i.dir != dir) {
         return;
@@ -103,8 +102,8 @@ pub fn kind_menu(s: &mut App, under: &str) {
     let Some(item) = s.library.selected_item() else { return };
     let Some(now) = item.bib.as_ref().map(|e| e.kind.clone()) else { return };
     let dir = item.dir.clone();
-    crate::own_menu::open(s, t::library_col_item_type(), kinds(Some(&now)).done(), At::Under(under.into()), move |s, picked, _| match lanti_library::edit::set_kind(&dir, picked) {
-        Ok(()) => super::reload_items(s, std::slice::from_ref(&dir)),
-        Err(e) => s.library.failed = Some(super::Failed { title: t::library_couldnt_save().to_string(), details: Some(super::why::why_at(&e)), shown: false }),
+    crate::own_menu::open(s, t::library_col_item_type(), kinds(Some(&now)).done(), At::Under(under.into()), move |s, picked, _| {
+        let done = lanti_library::edit::set_kind(&dir, picked);
+        super::fields::edited(s, &dir, done);
     });
 }

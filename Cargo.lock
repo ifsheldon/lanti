@@ -2026,6 +2026,7 @@ name = "lanti-default-app"
 version = "0.1.0"
 dependencies = [
  "block2",
+ "lanti-library",
  "objc2-app-kit",
  "objc2-core-foundation",
  "objc2-foundation",
@@ -2104,14 +2105,17 @@ name = "lanti-library"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "jiff",
  "lanti-ref-formats",
  "pinyin",
+ "reader-core",
  "regex",
  "roxmltree",
  "serde_json",
  "toml_edit",
  "unicode-normalization",
  "ureq",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2121,6 +2125,9 @@ dependencies = [
  "lanti-library",
  "reader-core",
  "reader-ops",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

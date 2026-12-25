@@ -2,13 +2,18 @@
 
 use super::mode;
 use crate::app::App;
+#[cfg(feature = "fs")]
 use lanti_library::item::ASSETS_DIR;
+#[cfg(feature = "fs")]
 use reader_i18n::t;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(feature = "fs")]
+use std::path::PathBuf;
 
 /// Where Save As starts for tab `i`'s document: the item's `assets/` and `<key>-edited.pdf`
 /// (spec 6).
-pub fn copy_place(s: &App, i: usize) -> Option<(String, PathBuf)> {
+#[cfg(feature = "fs")]
+fn copy_place(s: &App, i: usize) -> Option<(String, PathBuf)> {
     let m = mode(s, i)?;
     // A folder that's gone isn't made again by saving into it.
     if m.shown.gone {

@@ -6,6 +6,7 @@
 //! ([`Column::text`]).
 
 use crate::bibtex::{Entry, VENUES};
+use crate::columns::Date;
 pub use crate::columns::Column;
 use crate::item::Item;
 use crate::key::fold_search;
@@ -35,7 +36,7 @@ pub struct Listing {
     pub year: String,
     pub venue: String,
     pub tags: String,
-    /// The day it came in (`2026-12-20`), from `metadata.toml`'s `added`.
+    /// The day it came in on this computer's clock (`2026-12-20`), from `metadata.toml`'s `added`.
     pub added: String,
     pub attached: Attached,
     /// Ingest left it to be completed (`Item::incomplete`).
@@ -93,7 +94,8 @@ pub fn listing(item: &Item) -> Listing {
     let title = clean_title.unwrap_or_else(|| item.key.clone());
     let year = e.and_then(Entry::year).unwrap_or_default();
     let tags = item.tags.join(", ");
-    let added = item.added.as_deref().map_or_default(|a| a.split(['T', ' ']).next().unwrap_or(a).to_string());
+    // What isn't a date is shown as it is.
+    let added = Column::Added.date(item, None).map_or_else(|| item.added.clone().unwrap_or_default(), Date::text);
     // What `item.attachments()` would say, without building it: every file on disk is an
     // attachment, and without one the lock's entries outside `assets/` are the missing ones.
     let attached = if !item.files.is_empty() {

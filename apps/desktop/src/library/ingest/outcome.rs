@@ -1,12 +1,16 @@
 //! What came of each input: the item picked out, a notice, a question, or why it failed.
 
-use super::queue::{Done, Job};
+use super::queue::{Done, Job, into};
 use super::input::{add_files, ask, enqueue, enqueue_to, is_here, shown_root};
-use super::{Adds, Question, What};
-use crate::library::{Failed, Pick, name_of, notice, blank, exchange, selected, switch, trash, why};
+use super::{Adds, Question};
+use crate::library::reffile::lost_name;
+use crate::library::went::Went;
+use crate::library::{Failed, Pick, fields, name_of, notice, blank, exchange, selected, switch, trash, why};
 use crate::app::App;
 use reader_i18n::t;
-use lanti_library::ingest::{self, AddError, Input, NewVersion};
+use lanti_library::ingest::{self, AddError, Added, Input, NewVersion};
+use lanti_library::reffile::{Lost, by_kind};
+use lanti_library::transfer::What;
 use rune::{TextEdit, Tx};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -36,13 +40,114 @@ impl Failure {
 pub struct Away {
     pub(super) root: PathBuf,
     pub(super) added: Vec<PathBuf>,
-    /// An item added, and the one it may be the same work as.
-    pub(super) maybe: Vec<(String, String)>,
-    /// In that project already: the item's key and folder.
-    pub(super) there: Vec<(String, PathBuf)>,
+    pub(super) tally: Tally,
     /// Another arXiv version of an item there: asked when the person goes to that project.
     pub(super) versions: Vec<(String, Job)>,
     pub(super) failed: Vec<Failure>,
+}
+
+/// What came of a batch besides what was added and what failed, for one notice once it's over.
+#[derive(Default)]
+pub struct Tally {
+    /// An item added, and the one it may be the same work as.
+    maybe: Vec<(String, String)>,
+    /// In the project already: the item's key and folder.
+    there: Vec<(String, PathBuf)>,
+    /// What the records added had that the library has no place for, by the job that brought them.
+    lost: Vec<Lost>,
+    /// There was a folder of PDFs in it: how many came in is said too.
+    whole: bool,
+}
+
+impl Tally {
+    fn added(&mut self, job: &Job, added: &Added) {
+        self.maybe.extend(added.possible_duplicates.first().map(|other| (added.key.clone(), other.clone())));
+        self.lost.extend(job.req.lost.iter().map(|loss| Lost { record: usize::try_from(job.id).ok(), loss: loss.clone() }));
+        self.whole |= job.whole;
+    }
+
+    fn take_in(&mut self, other: Tally) {
+        self.maybe.extend(other.maybe);
+        self.there.extend(other.there);
+        self.lost.extend(other.lost);
+        self.whole |= other.whole;
+    }
+
+    fn went(&mut self, w: &Went) {
+        for (key, dir) in &mut self.there {
+            if let Some(now) = w.path(dir) {
+                (*key, *dir) = (name_of(&now), now);
+            }
+        }
+    }
+
+    /// In sentences; the project is called `name`.
+    fn words(&self, name: &str) -> Vec<String> {
+        let mut words = Vec::new();
+        // Half of a long file may be there: a few by their keys, and how many more.
+        let (added, others): (Vec<String>, Vec<String>) = self.maybe.iter().cloned().unzip();
+        if !added.is_empty() {
+            words.push(t::library_may_be_same(notice::some_of(&added), notice::some_of(&others)));
+        }
+        if !self.there.is_empty() {
+            let keys: Vec<String> = self.there.iter().map(|(key, _)| key.clone()).collect();
+            words.push(t::library_already_in(name, notice::some_of(&keys)));
+        }
+        if !self.lost.is_empty() {
+            let fields: Vec<String> = by_kind(&self.lost).into_iter().map(|(field, n)| if n > 1 { format!("{} ({n})", lost_name(field)) } else { lost_name(field) }).collect();
+            words.push(t::library_lost_fields(notice::some_of(&fields)));
+        }
+        words
+    }
+}
+
+impl Failure {
+    /// What it was to go into, in the project at `root`, is elsewhere now perhaps.
+    fn went(&mut self, root: &Path, w: &Went) {
+        match &mut self.tried {
+            Tried::Job(job) => {
+                job.went(w);
+            }
+            Tried::File(_, collection) => w.follow_name(root, collection),
+        }
+    }
+}
+
+impl ShowIn {
+    pub(in crate::library) fn went(&mut self, w: &Went) {
+        self.reveal.iter_mut().for_each(|dir| w.follow(dir));
+        for job in &mut self.again {
+            job.went(w);
+        }
+    }
+}
+
+impl Adds {
+    /// What was added, or couldn't be, is elsewhere now perhaps, or what it was to go into is.
+    /// `root`: the project shown.
+    pub(in crate::library) fn went(&mut self, root: Option<&Path>, w: &Went) {
+        self.added.iter_mut().for_each(|dir| w.follow(dir));
+        self.tally.went(w);
+        if let Some(root) = root {
+            self.failures.iter_mut().for_each(|f| f.went(root, w));
+        }
+        let named = |job: &mut Job, key: &mut String| {
+            if let Some((_, What::Item(now))) = w.what(&job.root, &What::Item(key.clone())) {
+                *key = now;
+            }
+            job.went(w);
+        };
+        self.questions.iter_mut().for_each(|q| named(&mut q.job, &mut q.key));
+        for u in &mut self.unsure {
+            into(w, &mut u.root, &mut u.collection);
+        }
+        for a in &mut self.away {
+            a.added.iter_mut().for_each(|dir| w.follow(dir));
+            a.tally.went(w);
+            a.versions.iter_mut().for_each(|(key, job)| named(job, key));
+            a.failed.iter_mut().for_each(|f| f.went(&a.root, w));
+        }
+    }
 }
 
 /// Things that couldn't be added, in one error pill; into the project named `to`, when it isn't
@@ -67,7 +172,7 @@ pub fn switched(s: &mut App) {
     let st = &mut s.library;
     let a = &mut st.ingest;
     let (added, failed) = (std::mem::take(&mut a.added), std::mem::take(&mut a.failures));
-    let questions = std::mem::take(&mut a.questions);
+    let (questions, tally) = (std::mem::take(&mut a.questions), std::mem::take(&mut a.tally));
     a.unsure.retain(|u| Some(&u.root) != st.current.as_ref());
     if !failed.is_empty() {
         st.failed = None;
@@ -75,6 +180,7 @@ pub fn switched(s: &mut App) {
     if let Some(root) = st.current.as_ref().filter(|root| st.back.ingest.borrow().has(root, st.me)) {
         let away = away(&mut st.ingest, root);
         away.added.extend(added);
+        away.tally.take_in(tally);
         away.failed.extend(failed);
         away.versions.extend(questions.into_iter().map(|q| (q.key, q.job)));
     }
@@ -86,8 +192,9 @@ pub fn arrived(s: &mut App) {
     let st = &mut s.library;
     let Some(root) = st.current.clone().filter(|root| st.back.ingest.borrow().has(root, st.me)) else { return };
     let Some(a) = st.ingest.away.iter_mut().find(|a| a.root == root) else { return };
-    let (added, failed) = (std::mem::take(&mut a.added), std::mem::take(&mut a.failed));
+    let (added, failed, tally) = (std::mem::take(&mut a.added), std::mem::take(&mut a.failed), std::mem::take(&mut a.tally));
     st.ingest.added = added;
+    st.ingest.tally = tally;
     st.ingest.failures = failed;
     say_failures(s);
 }
@@ -164,12 +271,10 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
         let a = away(&mut s.library.ingest, &job.root);
         match result {
             Ok(added) => {
-                if let Some(other) = added.possible_duplicates.first() {
-                    a.maybe.push((added.key.clone(), other.clone()));
-                }
+                a.tally.added(&job, &added);
                 a.added.push(added.dir);
             }
-            Err(AddError::Duplicate { key, dir, .. }) => a.there.push((key, dir)),
+            Err(AddError::Duplicate { key, dir, .. }) => a.tally.there.push((key, dir)),
             Err(AddError::OtherVersion { key, .. }) => a.versions.push((key, job)),
             Err(AddError::Failed(e)) => {
                 tracing::warn!("couldn't add {} to {}: {e}", job.label, job.root.display());
@@ -181,28 +286,31 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
     match result {
         Ok(a) => {
             s.library.ingest.added.push(a.dir.clone());
+            s.library.ingest.tally.added(&job, &a);
             if matches!(job.req.input, Input::Pdf(_)) {
                 exchange::added(s, &a.dir);
             }
             if ingest::is_blank(&job.req) {
                 s.library.blank.added(a.dir.clone());
             }
-            if let Some(other) = a.possible_duplicates.first() {
-                notice::show(s, t::library_possible_duplicate(&a.key, other), None);
-            }
+        }
+        Err(AddError::Duplicate { key, dir, .. }) if job.whole => {
+            let tally = &mut s.library.ingest.tally;
+            tally.there.push((key, dir));
+            tally.whole = true;
         }
         Err(AddError::Duplicate { key, dir, .. }) => {
-            reveal_when_read(s, &job.root, &dir, ready, tx);
+            reveal_added(s, &job.root, &dir, ready, tx);
             notice::show(s, t::library_duplicate(&key), Some(notice::Action::AddAnyway(Box::new(job))));
         }
         Err(AddError::OtherVersion { key, dir, have, new }) => {
-            reveal_when_read(s, &job.root, &dir, ready, tx);
+            reveal_added(s, &job.root, &dir, ready, tx);
             s.library.ingest.questions.push_back(Question { job, key, have, new });
         }
         // A web page, not a PDF: it may still be worth an item with its address.
         Err(AddError::Failed(e)) if e.code == "not_a_pdf" && matches!(job.req.input, Input::PdfUrl(_)) => {
             let Input::PdfUrl(url) = job.req.input else { return };
-            ask(s, What::Text(url, t::library_unsure_not_pdf()), job.root, job.opts.collection);
+            ask(s, super::What::Text(url, t::library_unsure_not_pdf()), job.root, job.opts.collection);
         }
         Err(AddError::Failed(e)) => {
             tracing::warn!("couldn't add {}: {e}", job.label);
@@ -220,7 +328,7 @@ pub(super) fn say_failures(s: &mut App) {
 }
 
 /// After what came in this frame ([`landed`]): a batch that is done says the rest. The one item
-/// it added, selected; adds into another project, in one notice.
+/// it added, selected if the person is still where they were ([`free`]); adds into another project, in one notice.
 pub(in crate::library) fn settle(s: &mut App, tx: &mut Tx) {
     let me = s.library.me;
     let current = s.library.current.clone();
@@ -228,6 +336,8 @@ pub(in crate::library) fn settle(s: &mut App, tx: &mut Tx) {
         let q = s.library.back.ingest.borrow();
         s.library.ingest.away.iter().filter(|a| !q.has(&a.root, me)).map(|a| a.root.clone()).collect()
     };
+    // What was just said of another batch is added to, not replaced.
+    let said = !over.is_empty();
     for root in over {
         report_away(s, &root);
     }
@@ -237,11 +347,41 @@ pub(in crate::library) fn settle(s: &mut App, tx: &mut Tx) {
     }
     // Taken, not looked at: this runs after every news there is, and a batch is over once. Left
     // there, whatever landed later (a Delete, a paste) selected its one item again.
-    if let [one] = std::mem::take(&mut s.library.ingest.added).as_slice() {
-        let ready = shown_root(s).as_ref() == Some(&root);
-        reveal_when_read(s, &root, one, ready, tx);
+    let added = std::mem::take(&mut s.library.ingest.added);
+    let tally = std::mem::take(&mut s.library.ingest.tally);
+    let name = s.library.back.name_of(&root);
+    let mut words = tally.words(&name);
+    if tally.whole && !added.is_empty() {
+        words.insert(0, t::library_added_to(added.len() as u64, &name));
     }
-    blank::begin(s, tx);
+    if !words.is_empty() {
+        let words = notice::sentences(&words);
+        if said || notice::of_paper(s) { notice::more(s, words) } else { notice::show(s, words, None) }
+    }
+    if let [one] = added.as_slice() {
+        let ready = shown_root(s).as_ref() == Some(&root);
+        reveal_added(s, &root, one, ready, tx);
+    }
+    let free = free(s, tx);
+    blank::begin(s, free, tx);
+}
+
+/// Whether what came of an add may take the selection, and with it the search and the keyboard:
+/// not from whoever has picked or looked for something else since they asked for it, nor from a
+/// field being typed in.
+fn free(s: &App, tx: &Tx) -> bool {
+    let st = &s.library;
+    let typing = fields::editing(s) || st.ingest.field.is_some() || st.collections.naming.is_some();
+    !st.ingest.went_on && !(typing && tx.text_focused())
+}
+
+/// Select the item in `dir` that an add came to, when that is still where the person is.
+fn reveal_added(s: &mut App, root: &Path, dir: &Path, ready: bool, tx: &mut Tx) {
+    if free(s, tx) {
+        reveal_when_read(s, root, dir, ready, tx);
+        // Our doing, not the person's.
+        s.library.ingest.went_on = false;
+    }
 }
 
 /// The tally of adds into another project at `root`, started when there's none.
@@ -271,12 +411,7 @@ fn report_away(s: &mut App, root: &Path) {
     if !a.added.is_empty() {
         words.push(t::library_added_to(a.added.len() as u64, &name));
     }
-    words.extend(a.maybe.iter().map(|(key, other)| t::library_may_be_same(key, other)));
-    if !a.there.is_empty() {
-        // Half of a long file may be there: a few by their keys, and how many more.
-        let keys: Vec<String> = a.there.iter().map(|(key, _)| key.clone()).collect();
-        words.push(t::library_already_in(&name, notice::some_of(&keys)));
-    }
+    words.extend(a.tally.words(&name));
     words.extend(a.versions.iter().map(|(key, _)| t::library_other_version_in(key, &name)));
     if words.is_empty() {
         return;
@@ -284,10 +419,10 @@ fn report_away(s: &mut App, root: &Path) {
     // What Show selects there: the one item added, else the first one that was there already.
     let reveal = match a.added.as_slice() {
         [one] => Some(one.clone()),
-        _ => a.there.first().map(|(_, dir)| dir.clone()),
+        _ => a.tally.there.first().map(|(_, dir)| dir.clone()),
     };
     let show = ShowIn { root: a.root, reveal, again: a.versions.into_iter().map(|(_, j)| j).collect() };
-    notice::show(s, words.join(" "), Some(notice::Action::Show(Box::new(show))));
+    notice::show(s, notice::sentences(&words), Some(notice::Action::Show(Box::new(show))));
 }
 
 /// A notice's Show: the project some adds went into, what to select there, and the adds that

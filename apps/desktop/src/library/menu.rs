@@ -33,13 +33,9 @@ pub fn open_blank(s: &mut App, at: At) {
         "import" => tx.read_clipboard(|s: &mut App, content, _tx| super::ingest::import(s, content)),
         "add" => super::ingest::open_field(s, tx),
         "all" => {
-            let st = &mut s.library;
-            let Some(d) = &st.data else { return };
-            st.table.reset_selection();
-            for &i in &st.visible {
-                st.table.select(d.ids[i].clone());
-            }
-            super::selected(s);
+            // As the keyboard does it: Rune's `TableState::select` leaves one row selected, the last.
+            tx.focus(super::TABLE, false);
+            tx.send_key(rune::KeyEvent { key: rune::Key::Command('a'), mods: rune::Mods { cmd: true, ..rune::Mods::default() } });
         }
         _ => {}
     });

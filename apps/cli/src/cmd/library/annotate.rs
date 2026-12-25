@@ -9,7 +9,7 @@ use crate::Global;
 use crate::input::Input;
 use crate::library_ref::{self, ItemRef};
 use super::schema;
-use crate::out::{BIN, Fail, line, note, print_json};
+use crate::out::{BIN, Fail, err_line, line, note, print_json};
 use clap::Args;
 use lanti_library::annotate::{self, KINDS, TextAnnotation};
 use lanti_library::ingest::{FirstLook, PdfReader, Relocated};
@@ -288,7 +288,7 @@ fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g:
         Ok(f) => (f, None),
         Err(e) => {
             let msg = crate::cmd::library_edit::unreadable_note(e);
-            note(&msg);
+            err_line(&msg);
             (lanti_library::AnnotationFile::new(), Some(msg))
         }
     };
@@ -476,7 +476,7 @@ pub fn relocate_cmd(a: &RelocateArgs, g: &Global) -> Result<(), Fail> {
         line(format!("{:<9} {} {} {at}", r.outcome, r.id, r.file))?;
     }
     for m in &doc.missing {
-        note(format!("{m} isn't on disk: its annotations weren't checked (`{BIN} lib fetch {}`)", doc.key));
+        err_line(&format!("{m} isn't on disk: its annotations weren't checked (`{BIN} lib fetch {}`)", doc.key));
     }
     let unlocated = doc.results.iter().filter(|r| r.outcome == "unlocated").count();
     line(format!("{} annotations checked, {} unlocated{}", doc.results.len(), unlocated, if doc.dry_run { " (dry run: nothing written)" } else { "" }))

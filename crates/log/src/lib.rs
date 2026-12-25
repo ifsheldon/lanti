@@ -80,7 +80,14 @@ static SINK: OnceLock<file::Sink> = OnceLock::new();
 static DEBUG: AtomicBool = AtomicBool::new(false);
 /// How many days lines are kept unless the person says otherwise.
 pub const KEEP_DAYS: u32 = 3;
+/// The most that can be set.
+pub const MOST_DAYS: u32 = 3650;
 static KEEP: AtomicU32 = AtomicU32::new(KEEP_DAYS);
+
+/// The days a settings file says; a number that makes no sense is the nearest that does.
+pub fn days(said: i64) -> u32 {
+    said.clamp(1, MOST_DAYS.into()) as u32
+}
 
 /// Starts logging for this process: once, first thing in `main`. A second call does nothing.
 pub fn init(cfg: Config) {

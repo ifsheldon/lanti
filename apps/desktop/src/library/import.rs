@@ -14,7 +14,7 @@
 
 use super::back::Back;
 use super::first_run::{shown_path, user_name};
-use super::jobs::Job;
+use super::jobs::{Job, guarded};
 use super::watch::Watch;
 use super::why::why;
 use super::{KEEP_SHOWN, ask, remember, trash};
@@ -166,9 +166,12 @@ static NEWS: News = News::new();
 /// may be on a drive that is slow to answer.
 pub(super) fn find() {
     let spawned = crate::background::spawn("library-zotero", || {
-        HERE.store(!zotero::found().is_empty(), Ordering::Relaxed);
-        NEWS.tell();
-        super::wake();
+        // A panic is in the log, and leaves it as not here.
+        if let Ok(found) = guarded(zotero::found) {
+            HERE.store(!found.is_empty(), Ordering::Relaxed);
+            NEWS.tell();
+            super::wake();
+        }
     });
     if let Err(e) = spawned {
         tracing::warn!("couldn't look for Zotero: {e}");

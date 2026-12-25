@@ -87,14 +87,19 @@ pub fn status(folders: &[PathBuf]) -> Result<Vec<Copy>> {
     folders.iter().map(|f| look(f)).collect()
 }
 
+/// What [`install`] finds in `folders`, or its refusal: nothing is written.
+pub fn could_install(folders: &[PathBuf], force: bool) -> Result<Vec<Copy>> {
+    let found = status(folders)?;
+    match found.iter().find(|c| !force && c.state == State::Theirs) {
+        Some(theirs) => Err(Error::new("skill_exists", "there is a skill of your own here, which was not replaced").at(&theirs.path)),
+        None => Ok(found),
+    }
+}
+
 /// Puts this version's skill in each of `folders`. The person's own file there is `skill_exists`,
 /// and then nothing is written, unless `force`.
 pub fn install(folders: &[PathBuf], force: bool) -> Result<Vec<Copy>> {
-    let found = status(folders)?;
-    if !force && let Some(theirs) = found.iter().find(|c| c.state == State::Theirs) {
-        return Err(Error::new("skill_exists", "there is a skill of your own here, which was not replaced").at(&theirs.path));
-    }
-    found.into_iter().map(|c| if c.state == State::Current { Ok(c) } else { write(c) }).collect()
+    could_install(folders, force)?.into_iter().map(|c| if c.state == State::Current { Ok(c) } else { write(c) }).collect()
 }
 
 /// Brings the copies installed before up to this version, and adds none.

@@ -7,7 +7,7 @@
 //! says so here whenever it's another ([`follow`]), and it's kept in the machine's state, for
 //! when no window is open.
 
-use super::{Pick, ingest, network, platform, projects, resident};
+use super::{ingest, network, platform, projects, resident};
 use crate::app::App;
 use crate::i18n::display_name;
 use lanti_connector::{Event, Host, Place, What};
@@ -75,10 +75,7 @@ pub fn follow(s: &App) {
     static STARTED: Once = Once::new();
     STARTED.call_once(|| start(resident::take_over));
     let Some(project) = &s.library.current else { return };
-    let collection = match &s.library.pick {
-        Pick::Collection(c) => c.as_str(),
-        _ => "",
-    };
+    let collection = s.library.pick.collection().unwrap_or_default();
     let mut n = now();
     if n.target.as_ref().is_some_and(|t| t.project == *project && t.collection == collection) {
         return;

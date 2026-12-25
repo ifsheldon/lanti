@@ -188,6 +188,10 @@ impl Explaining {
     pub(super) fn new(carry: Carry) -> Explaining {
         Explaining { carry, never: false }
     }
+
+    pub(super) fn went(&mut self, w: &super::went::Went) {
+        self.carry.went(w);
+    }
 }
 
 fn key_of(mode: Mode) -> Option<&'static str> {

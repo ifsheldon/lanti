@@ -5370,10 +5370,10 @@ library-quit-adding-title = { $count ->
 }
 # Library view: under it. $app is the app's name.
 library-quit-adding-about = { $app } quits by itself once everything is in. If you quit now, what’s left isn’t added.
-# Library view: the same question when nothing is being added, but items are still being moved, copied, renamed or put in the trash.
+# Library view: the same question when nothing is being added, but items are still being moved, copied, renamed, exported or put in the trash.
 library-quit-changing-title = Still making changes to your library
 # Library view: under it. $app is the app's name.
-library-quit-changing-about = { $app } quits by itself once everything is moved, copied, renamed or deleted. If you quit now, what’s left isn’t done.
+library-quit-changing-about = { $app } quits by itself once everything is moved, copied, renamed, deleted or exported. If you quit now, what’s left isn’t done.
 # Library view: either question's button: quits at once, what's left isn't added or done.
 library-quit-now = Quit now
 # Library view: why text pasted or typed can't be added.
@@ -5484,8 +5484,8 @@ library-exported-bib = { $count ->
 }
 # Library view: after “Exported N entries to FILE.” in a pill that stays until closed, when items were left out of the export: which (keys: the first few citation keys, or library-keys-and-more) and why. Details lists every one.
 library-bib-left-out = { $count ->
-    [one] Left out { $keys }: its ref.bib can’t be read. Select it to see why.
-   *[other] Left out { $count } items ({ $keys }): their ref.bib files can’t be read. Select one to see why.
+    [one] Left out { $keys }: it can’t be read. “Details” says why.
+   *[other] Left out { $count } items ({ $keys }): they can’t be read. “Details” says why.
 }
 # Library view: in library-bib-left-out, the first citation keys and how many more were left out.
 library-keys-and-more = { $keys } and { $count } more
@@ -5910,6 +5910,39 @@ library-shelf-empty-title = Nothing to read here yet
 library-shelf-empty = Papers you’re reading show here with the page you left off at, and new ones wait after them, a row for each project.
 # Library view: button under an empty library, File menu command and project menu item: copies a Zotero library into this project. Zotero is an app’s name.
 library-import-zotero = Import from Zotero…
+# Library view: File menu command and project menu item: copies every PDF of a folder into this project, its folders becoming collections. Not to be mixed up with library-add-project, which opens a folder where it is.
+library-import-folder = Import a folder of PDFs…
+# Import a folder of PDFs: the folder picker’s title.
+library-folder-picker = Choose a folder of PDFs
+# Import a folder of PDFs: the dialog’s title. $name is the folder’s name.
+library-folder-title = Import “{ $name }”
+# Import a folder of PDFs: while the folder is being looked through, when that takes a moment.
+library-folder-looking = Looking for PDFs…
+# Import a folder of PDFs: under the title: how many PDFs, and the project they go into.
+library-folder-about = { $count ->
+    [one] Copies { $count } PDF into “{ $project }”.
+   *[other] Copies { $count } PDFs into “{ $project }”.
+}
+# Import a folder of PDFs: a line after that, when the folder has folders with PDFs in them. Collections are the library’s own word (library-collections).
+library-folder-collections = The folders in it become collections.
+# Import a folder of PDFs: a line after that, when a collection is picked in the sidebar. $collection is its path.
+library-folder-into = They go into the collection { $collection }.
+# Import a folder of PDFs: the last line of that: nothing is moved.
+library-folder-stays = The folder itself stays as it is.
+# Import a folder of PDFs: a line: folders in it that are projects themselves. $names: the first few, or library-keys-and-more.
+library-folder-projects = Left out, as they are projects themselves: { $names }
+# Import a folder of PDFs: a line: folders in it that couldn’t be read. $names: the first few, or library-keys-and-more.
+library-folder-unread = Couldn’t be read: { $names }
+# Import a folder of PDFs: there is nothing to import in the folder chosen.
+library-folder-none = There are no PDFs in “{ $name }”.
+# Import a folder of PDFs: the folder chosen is a project of this app: the choice is to open it instead.
+library-folder-is-project = “{ $name }” is a project already. Open it, and its papers stay where they are.
+# Import a folder of PDFs: that choice’s button.
+library-folder-open-project = Open project
+# Import a folder of PDFs: the folder chosen is part of the project shown.
+library-folder-own = “{ $name }” is part of this library already.
+# Library view: a notice after records were added (from BibTeX, RIS…): fields they had that the library doesn’t keep. $fields: the first few, each with how many records had it when there are several, or library-keys-and-more.
+library-lost-fields = Not kept, as the library has no place for it: { $fields }
 # Import from Zotero: the dialog’s title.
 library-zotero-title = Import from Zotero
 # Import from Zotero: under the title. $project is the project’s name.

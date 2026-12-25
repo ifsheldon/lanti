@@ -36,6 +36,9 @@ pub fn app_config_dir(app_id: &str) -> Option<PathBuf> {
     app_dir(app_id, "config", ("APPDATA", "Roaming"), ("XDG_CONFIG_HOME", ".config"))
 }
 
+/// The settings file's name, in [`app_config_dir`]: the app writes it, and the CLI reads it too.
+pub const SETTINGS_FILE: &str = "settings.toml";
+
 /// Where the app keeps its state (local, not roaming: spec 8, it doesn't travel between machines).
 pub fn app_state_dir(app_id: &str) -> Option<PathBuf> {
     app_dir(app_id, "state", ("LOCALAPPDATA", "Local"), ("XDG_STATE_HOME", ".local/state"))

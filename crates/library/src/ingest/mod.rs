@@ -9,6 +9,7 @@
 mod complete;
 pub mod dup;
 pub mod fetch;
+pub mod folder;
 mod land;
 mod request;
 mod staged;
@@ -16,6 +17,7 @@ mod version;
 pub mod web;
 
 pub use complete::Completed;
+pub(crate) use request::comments_lost;
 pub use request::{Input, Request, as_is, blank, classify, entry_of, from_bib_text, from_text, is_blank, losses, named_in, not_references, unsure};
 pub use staged::{Hidden, Staged, copy_hashing, hidden, into_place, looks_like_pdf, refuse_symlinks};
 pub use version::{Relocated, Slot};
@@ -24,7 +26,7 @@ use crate::bibtex::{self, Entry};
 use crate::ids::{self, EntryIds, Identifier};
 use crate::item::Item;
 use crate::lock::{self, LockEntry};
-use crate::net::{Downloader, NetError, NetErrorKind, Recognized, Recognizer, RecognizerInput, Resolver};
+use crate::net::{Address, Downloader, NetError, NetErrorKind, Recognized, Recognizer, RecognizerInput, Resolver};
 use crate::scan::Library;
 use crate::{Error, Result, collection};
 use dup::Rule;
@@ -324,7 +326,7 @@ impl<'a> Ingest<'a> {
         match self.look_up(req, opts) {
             // Of an item that has moved or gone since the library was read. (A dry run's own
             // aren't on disk.)
-            Err(AddError::Duplicate { dir, .. } | AddError::OtherVersion { dir, .. }) if !opts.dry_run && !version::is_there(&dir) => {
+            Err(AddError::Duplicate { dir, .. } | AddError::OtherVersion { dir, .. }) if !opts.dry_run && !crate::transfer::is_item(&dir) => {
                 self.catch_up();
                 self.look_up(req, opts)
             }
@@ -410,7 +412,7 @@ impl<'a> Ingest<'a> {
     /// Download a PDF and add it as one of the person's own files is added.
     fn ready_pdf_url(&mut self, url: &str, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
         let stage = self.stage(opts)?;
-        let got = self.download(&ToDownload { url: url.to_string(), https_only: false }, stage.path())?;
+        let got = self.download(&ToDownload { url: url.to_string(), from: Address::Given }, stage.path())?;
         let file_name = got.file_name.unwrap_or_else(|| web::file_name(url));
         self.ready_pdf(got.pdf, Some(stage), file_name, opts)
     }
@@ -515,7 +517,7 @@ impl<'a> Ingest<'a> {
     fn ready_id(&mut self, id: &Identifier, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
         let given = ids_of(std::slice::from_ref(id));
         if let Some(dir) = self.version_target(&given, opts) {
-            let from = Source::Url(ToDownload { url: ids::arxiv_pdf_url(id.value()), https_only: true });
+            let from = Source::Url(ToDownload { url: ids::arxiv_pdf_url(id.value()), from: Address::Ours });
             return self.add_version(&dir, from, &given, opts).map(Ready::Done);
         }
         self.duplicate_by_ids(&given, opts)?;
@@ -538,7 +540,7 @@ impl<'a> Ingest<'a> {
         self.duplicate_by_ids(&new.ids, opts)?;
         // Only arXiv's PDFs are known to be free to fetch; for a DOI the item has no attachment.
         if let Identifier::Arxiv(a) = id {
-            let d = ToDownload { url: ids::arxiv_pdf_url(a), https_only: true };
+            let d = ToDownload { url: ids::arxiv_pdf_url(a), from: Address::Ours };
             if opts.dry_run {
                 new.pdf = Some(PdfFile::to_fetch(d.url));
             } else {

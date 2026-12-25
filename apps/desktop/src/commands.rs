@@ -763,6 +763,7 @@ fn table() -> Vec<Command> {
         new_item(7, |s, _| crate::library::blank::add(s, new_item_kind(7).0)),
         new_item(8, |s, _| crate::library::blank::add(s, new_item_kind(8).0)),
         plain("File", msg::LIBRARY_NEW_COLLECTION, crate::library::collections::new_command).id_("library-new-collection").when(crate::library::collections::can_create),
+        plain("File", msg::LIBRARY_IMPORT_FOLDER, crate::library::import_folder).id_("library-import-folder").when(|s| crate::library::ON_DISK && crate::library::can_add(s)),
         plain("File", msg::LIBRARY_IMPORT_ZOTERO, crate::library::import_zotero).id_("library-import-zotero").when(crate::library::can_add),
         plain("File", msg::LIBRARY_EXPORT_BIB, crate::library::export_bib).id_("library-export-bib").when(crate::library::can_add),
         plain("File", msg::SCAN_NEW, crate::scan::new_document).needs(Needs::Scanner),

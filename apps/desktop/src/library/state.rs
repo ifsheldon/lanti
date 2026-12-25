@@ -1,9 +1,9 @@
 //! What a window keeps of the library: which project, what narrows it, the rows that show, and
 //! what each part of the view has open.
 
-use super::{Data, TABLE, annotations, back, blank, collections, column_drag, columns, detail, detail_fields, drop_layer, exchange, export, fields, first_run, ingest, links, notice, prefs, reffile, remember, row_drag, shelf, tour, trace, trash};
+use super::{Data, TABLE, annotations, back, blank, collections, column_drag, columns, detail, detail_fields, drop_layer, exchange, fields, first_run, ingest, links, notice, prefs, reffile, remember, row_drag, shelf, tour, trace, trash};
 use crate::windows;
-use lanti_library::{Item, whereabouts};
+use lanti_library::Item;
 use lanti_library::columns::Column;
 use lanti_library::listing;
 use lanti_library::registry::KnownProject;
@@ -26,8 +26,13 @@ pub enum Pick {
 impl Pick {
     /// The collection picked, as its folders' names.
     pub fn parts(&self) -> Option<Vec<String>> {
+        self.collection().map(collections::parts)
+    }
+
+    /// The same, as the sidebar has it (`a/b`).
+    pub fn collection(&self) -> Option<&str> {
         match self {
-            Pick::Collection(c) => Some(collections::parts(c)),
+            Pick::Collection(c) => Some(c),
             _ => None,
         }
     }
@@ -102,6 +107,8 @@ pub struct State {
     pub copied: Option<&'static str>,
     /// Papers coming in: their rows "recognising…", what came of those added here.
     pub ingest: ingest::Adds,
+    /// A folder of PDFs being imported, until they are the queue's.
+    pub folder: Option<super::folder::Import>,
     /// Items made by hand, being filled in.
     pub blank: blank::Blank,
     /// The welcome's fields, and Settings' name field.
@@ -116,8 +123,6 @@ pub struct State {
     pub panes: prefs::Panes,
     /// This window's tabs on attachments, whose places are remembered, and its search.
     pub reading: remember::Reading,
-    /// Export BibTeX… writing the project's `.bib`.
-    pub(super) exporting: export::Exporting,
     /// Annotations going out to other programs or coming in.
     pub exchange: exchange::Exchange,
     /// Where files being dragged over the library would go: a collection's row or an item's.
@@ -144,8 +149,6 @@ pub struct State {
     /// The revision of the items shown: another whenever they change (a scan lands, items read
     /// again), for what's worked out from them once per change.
     pub(super) data_rev: u64,
-    /// The row [`State::picked`] last gave, and the revision it was of.
-    known: Option<(u64, Rc<Picked>)>,
     /// `Back::drawn` as last drawn.
     pub(super) drawn: u64,
     /// The selected item's assets, as the details pane lists them.
@@ -154,14 +157,6 @@ pub struct State {
 
 /// How long the project shown before stays in view while the next one is read.
 pub(crate) const KEEP_SHOWN: std::time::Duration = std::time::Duration::from_millis(150);
-
-/// The row the details pane shows ([`State::picked`]): its id, its item's folder, and the hash of
-/// each of its attachments with every place in the project that has those bytes.
-pub(super) struct Picked {
-    pub(super) id: String,
-    pub(super) dir: PathBuf,
-    pub(super) hashes: Vec<(String, Vec<PathBuf>)>,
-}
 
 impl State {
     /// The library as window `me` opens, its project's scan started. It shows while no document
@@ -205,6 +200,7 @@ impl State {
             failed: None,
             copied: None,
             ingest: ingest::Adds::default(),
+            folder: None,
             first: first_run::Form::default(),
             out: trash::Counts::default(),
             trash_seen: 0,
@@ -212,7 +208,6 @@ impl State {
             blank: blank::Blank::default(),
             panes: p.panes,
             reading: remember::Reading::default(),
-            exporting: export::Exporting::default(),
             exchange: exchange::Exchange::default(),
             drop_at: None,
             drop_named: None,
@@ -223,7 +218,6 @@ impl State {
             reveal_after: None,
             asked: None,
             data_rev: 0,
-            known: None,
             drawn: 0,
             assets: detail::Assets::default(),
         };
@@ -268,36 +262,22 @@ impl State {
         true
     }
 
-    /// The row the details pane shows, picked alone, and where its attachments' bytes are: if its
-    /// folder goes (renamed outside, `lib rename`), the one new place that has them is where it
-    /// went, as for a tab (`whereabouts`). Asked every frame: worked out when the row or the items
-    /// are others.
-    fn picked(&mut self) -> Option<Rc<Picked>> {
-        let d = self.data.as_ref()?;
-        let id = self.table.cursor().filter(|_| self.table.selected_len() <= 1)?;
-        if let Some((rev, p)) = &self.known
-            && *rev == self.data_rev
-            && p.id == id
-        {
-            return Some(Rc::clone(p));
-        }
-        let it = &d.lib.items[*d.by_id.get(id)?];
-        let hashes = it.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.as_ref()).map(|h| (h.clone(), whereabouts::copies(&d.lib, h))).collect();
-        let p = Rc::new(Picked { id: id.to_string(), dir: it.dir.clone(), hashes });
-        self.known = Some((self.data_rev, Rc::clone(&p)));
-        Some(p)
+    /// The person picked, or looked for, something: what they added before isn't selected as it
+    /// comes in, nor what waits for its project to be read.
+    pub(super) fn went_on(&mut self) {
+        self.ingest.went_on = true;
+        self.reveal_after = None;
     }
 
-    /// An item's folder `from` is `to` now: what is being typed in it goes on there.
-    pub(super) fn moved(&mut self, from: &Path, to: &Path) {
-        self.edits.moved(from, to);
-        self.blank.renamed(from, to);
+    /// The folder of the item the table's cursor is on, where that is now.
+    pub(super) fn cursor_at(&self) -> Option<PathBuf> {
+        Some(self.edits.now(&self.data.as_ref()?.lib.project.root.join(self.table.cursor()?)))
     }
 
-    /// The row selected was the item in `from`, `to` now: its new row is.
-    pub(super) fn follow_row(&mut self, from: &Path, to: &Path) {
-        let (Some(old), Some(new)) = (self.row_at(from), self.row_at(to)) else { return };
-        if self.table.selected_len() < 2 && self.table.cursor() == Some(old.as_str()) {
+    /// The row selected, when it is read where its item is now: that one is.
+    pub(super) fn follow_row(&mut self) {
+        let new = self.cursor_at().and_then(|dir| self.row_at(&dir));
+        if let Some(new) = new.filter(|id| self.table.selected_len() < 2 && self.table.cursor() != Some(id) && self.data.as_ref().is_some_and(|d| d.by_id.contains_key(id))) {
             self.table.reset_selection();
             self.table.select(new);
         }
@@ -311,12 +291,10 @@ impl State {
 
     /// Lets go of the items shown, so that a change to them is made in place when no other
     /// window shows them (a copy of 5,000 is a few ms); [`take_in`] takes them again.
-    pub(super) fn let_go(&mut self) -> Option<Rc<Picked>> {
-        let picked = self.picked();
+    pub(super) fn let_go(&mut self) {
         if self.current.as_ref().is_some_and(|root| self.back.rev_of(root) == Some(self.data_rev)) {
             self.data = None;
         }
-        picked
     }
 
     /// The project shown is the one being read's predecessor, kept in view for a moment: nothing

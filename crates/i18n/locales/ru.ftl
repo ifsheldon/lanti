@@ -691,7 +691,7 @@ recovery-changes-from = { $count ->
 }
 recovery-restore = Восстановить
 recovery-restore-anyway = Всё равно восстановить
-recovery-discard = Отменить
+recovery-discard = Удалить
 recovery-file-changed = С тех пор файл изменился. Некоторые изменения могут к нему не подойти.
 recovery-file-missing = Файл перемещён или удалён.
 recovery-partial-title = Не удалось восстановить некоторые изменения
@@ -2550,14 +2550,14 @@ show-fonts = Показать шрифты
 # Command palette: open Properties on the Attachments tab.
 show-attachments = Показать вложения
 # Command palette: open Properties on the Page boxes tab.
-show-page-boxes = Показать поля страницы
+show-page-boxes = Показать области страницы
 
 # Properties inspector tabs.
 props-tab-info = Сведения
 props-tab-security = Защита
 props-tab-fonts = Шрифты
 props-tab-attachments = Вложения
-props-tab-boxes = Поля страницы
+props-tab-boxes = Области страницы
 # Properties -> Info: checkbox to clear all Info fields and remove the XMP packet.
 props-strip-metadata = Удалить все метаданные, включая XMP
 # Helper text under props-strip-metadata.
@@ -3428,7 +3428,7 @@ library-items-of = { $shown } из { $count }
 library-col-title = Название
 library-col-authors = Авторы
 library-col-year = Год
-library-col-venue = Издание
+library-col-venue = Источник
 library-col-added = Добавлено
 library-empty-title = С какой статьи начнём?
 library-empty = Перетащите сюда PDF или вставьте DOI или идентификатор arXiv.
@@ -3438,7 +3438,7 @@ library-no-match-title = Ничего не найдено
 library-no-match = Нет записей, совпадающих с «{ $query }».
 library-no-match-here = Здесь нет записей, совпадающих с «{ $query }».
 library-no-project-title = Проекта пока нет
-library-no-project = Проект — это папка со ссылками. Выберите её или пустую папку, чтобы начать новый.
+library-no-project = Проект — это папка со статьями. Выберите её или пустую папку, чтобы начать новый.
 library-choose-folder = Выбрать папку…
 library-choose-folder-title = Выберите папку проекта
 library-couldnt-open-project = Не удалось открыть проект
@@ -3458,7 +3458,7 @@ library-couldnt-copy-bibtex = Не удалось скопировать BibTeX
 library-open = Открыть
 library-no-attachment = У этой записи нет вложения, которое можно открыть.
 library-attachment-missing = Вложения этой записи нет на этом компьютере.
-library-abstract = Аннотация
+library-abstract = Реферат
 library-files = Файлы
 library-no-files = Нет файлов
 library-not-on-disk = Нет на диске
@@ -3485,7 +3485,7 @@ library-couldnt-save-annotation = Не удалось сохранить анн�
 library-couldnt-read-annotations = Не удалось прочитать файл аннотаций: { $why }
 library-item-gone = Папки этой записи больше нет на месте: её переименовали, переместили или удалили вне приложения. Откройте её снова из библиотеки.
 library-save-edited-copy = Сохранить отредактированную копию
-library-welcome-about = Источники хранятся в вашей собственной папке: по подпапке на работу, только обычные файлы.
+library-welcome-about = Статьи хранятся в вашей собственной папке: у каждой своя подпапка, только обычные файлы.
 library-location = Где хранить библиотеку
 library-change = Изменить…
 library-location-about = Здесь будут созданы папка { $refs } и файл проекта.
@@ -3587,7 +3587,7 @@ library-kind-article = Статья в журнале
 library-kind-inproceedings = Доклад на конференции
 library-kind-book = Книга
 library-kind-incollection = Глава книги
-library-kind-phdthesis = Докторская диссертация
+library-kind-phdthesis = Диссертация (PhD)
 library-kind-mastersthesis = Магистерская диссертация
 library-kind-techreport = Отчёт
 library-kind-unpublished = Неопубликованная работа
@@ -3603,7 +3603,7 @@ library-quit-adding-title = { $count ->
 }
 library-quit-adding-about = { $app } завершит работу сам, когда всё будет добавлено. Если завершить сейчас, оставшееся не добавится.
 library-quit-changing-title = Библиотека ещё изменяется
-library-quit-changing-about = { $app } завершит работу сам, когда всё будет перемещено, скопировано, переименовано или удалено. Если завершить сейчас, оставшееся не выполнится.
+library-quit-changing-about = { $app } завершит работу сам, когда всё будет перемещено, скопировано, переименовано, удалено или экспортировано. Если завершить сейчас, оставшееся не выполнится.
 library-quit-now = Завершить сейчас
 library-nothing-to-add = Здесь нет DOI, идентификатора arXiv, URL или библиографических записей (BibTeX, RIS и других).
 library-bibtex-unreadable = Не удаётся прочитать этот BibTeX.
@@ -3674,9 +3674,9 @@ library-exported-bib = { $count ->
    *[other] { $count } записей экспортировано в { $file }.
 }
 library-bib-left-out = { $count ->
-    [one] Пропущена { $count } запись ({ $keys }): файл ref.bib не удаётся прочитать. Выберите запись, чтобы увидеть причину.
-    [few] Пропущены { $count } записи ({ $keys }): их файлы ref.bib не удаётся прочитать. Выберите любую, чтобы увидеть причину.
-   *[other] Пропущено { $count } записей ({ $keys }): их файлы ref.bib не удаётся прочитать. Выберите любую, чтобы увидеть причину.
+    [one] Пропущена { $count } запись ({ $keys }): её не удаётся прочитать. Причина — в разделе «Сведения».
+    [few] Пропущены { $count } записи ({ $keys }): их не удаётся прочитать. Причина — в разделе «Сведения».
+   *[other] Пропущено { $count } записей ({ $keys }): их не удаётся прочитать. Причина — в разделе «Сведения».
 }
 library-keys-and-more = { $keys } и ещё { $count }
 library-couldnt-export-bib = Не удалось экспортировать BibTeX
@@ -3866,7 +3866,7 @@ library-couldnt-paste = { $count ->
 }
 library-col-item-type = Тип записи
 library-col-date = Дата
-library-col-publisher = Издатель
+library-col-publisher = Издательство
 library-col-modified = Изменено
 library-col-last-read = Последнее чтение
 library-col-attachment = Вложение
@@ -3906,10 +3906,10 @@ library-no-match-filter = Нет записей за этот период.
 library-import-clipboard = Импортировать из буфера обмена
 library-unsure-title = Всё равно добавить?
 library-unsure-text-adds = Будет создана запись с этим текстом в качестве названия, остальное нужно заполнить вручную.
-library-unsure-file = «{ $name }» — не PDF и не читаемый файл со ссылками на литературу.
-library-unsure-files = Эти файлы — не PDF и не читаемые файлы со ссылками на литературу.
+library-unsure-file = «{ $name }» — не PDF и не библиографический файл.
+library-unsure-files = Эти файлы — не PDF и не библиографические файлы.
 library-unsure-file-adds = Для каждого файла будет создана запись с этим файлом во вложении, остальное нужно заполнить вручную.
-library-unsure-picture = В буфере обмена изображение, а не ссылка на литературу.
+library-unsure-picture = В буфере обмена изображение, а не библиографическая запись.
 library-clipboard-picture = Изображение из буфера обмена
 library-unsure-not-pdf = Этот адрес ведёт не на PDF.
 library-read = Прочитано
@@ -3918,12 +3918,12 @@ library-choose-fields = Выбрать поля
 library-hide-field = Скрыть «{ $name }»
 library-more-fields = Другие поля
 library-reset-fields = Сбросить поля
-library-edit = Правка
+library-edit = Править
 library-edit-pdf = Править PDF
 library-edit-note = Изменения сохраняются в копии. Исходный PDF не меняется.
 settings-reader = Просмотр
 appearance-theme = Тема
-tools-edit-row-note = Показываются кнопкой «Правка».
+tools-edit-row-note = Показываются кнопкой «Править».
 library-shelf-tab = Полка для чтения
 library-go-to-shelf = Перейти к полке для чтения
 library-shelf-pdfs = Недавние PDF
@@ -3934,6 +3934,25 @@ library-shelf-show = Показать в библиотеке
 library-shelf-empty-title = Здесь пока нечего читать
 library-shelf-empty = Здесь показаны статьи, которые вы читаете, и страница, на которой вы остановились. Новые идут следом, для каждого проекта — свой ряд.
 library-import-zotero = Импортировать из Zotero…
+library-import-folder = Импортировать папку с PDF…
+library-folder-picker = Выберите папку с PDF
+library-folder-title = Импорт «{ $name }»
+library-folder-looking = Поиск PDF…
+library-folder-about = { $count ->
+    [one] { $count } файл PDF будет скопирован в «{ $project }».
+    [few] { $count } файла PDF будут скопированы в «{ $project }».
+   *[other] { $count } файлов PDF будут скопированы в «{ $project }».
+}
+library-folder-collections = Папки внутри неё станут коллекциями.
+library-folder-into = Всё попадёт в коллекцию { $collection }.
+library-folder-stays = Сама папка останется как есть.
+library-folder-projects = Пропущены, потому что сами являются проектами: { $names }
+library-folder-unread = Не удалось прочитать: { $names }
+library-folder-none = В «{ $name }» нет PDF.
+library-folder-is-project = «{ $name }» уже является проектом. Откройте его, и статьи останутся на своих местах.
+library-folder-open-project = Открыть проект
+library-folder-own = «{ $name }» уже входит в эту библиотеку.
+library-lost-fields = Не сохранено, потому что в библиотеке для этого нет места: { $fields }
 library-zotero-title = Импорт из Zotero
 library-zotero-about = Записи, файлы, заметки и аннотации из Zotero копируются в «{ $project }». В самом Zotero ничего не меняется.
 library-zotero-places = Запись из нескольких коллекций попадает в одну из них. В остальные добавляется ссылка на неё.
@@ -4200,14 +4219,14 @@ synctex-choose-editor = Выбрать редактор
 synctex-confirm-title = Открыть { $name } в редакторе TeX?
 synctex-confirm-body = { $name } находится вне папки этого документа.
 synctex-confirm-open = Открыть в редакторе
-library-reference-files = Файлы ссылок
+library-reference-files = Библиографические файлы
 library-file-search = Поиск в этом файле
 library-file-convert = Преобразовать в
 library-file-more = Другие действия
 library-file-rekey = Изменить ключи цитирования…
 library-file-duplicates = Найти повторы…
-library-file-save = Сохранить файл ссылок
-library-file-save-as = Сохранить файл ссылок как…
+library-file-save = Сохранить библиографический файл
+library-file-save-as = Сохранить библиографический файл как…
 library-file-delete = Удалить записи
 library-file-couldnt-open = Не удалось открыть «{ $name }»
 library-file-couldnt-save = Не удалось сохранить «{ $name }»
@@ -4247,11 +4266,11 @@ library-file-twins-maybe = У них одинаковые название, пе
 library-file-twins-left = Осталось проверить: { $count }
 library-file-keep = Оставить эту
 library-file-keep-all = Оставить все
-library-files-default = Приложение по умолчанию для файлов ссылок
+library-files-default = Приложение по умолчанию для библиографических файлов
 library-files-default-about = Отмеченные типы открываются в { $app } двойным щелчком.
 library-files-default-about-windows = Отмеченные типы открываются в { $app } двойным щелчком. В Windows изменить это можете только вы: щелчок здесь откроет «Приложения по умолчанию».
 library-files-default-asking = macOS спрашивает, изменить ли это. Ответьте в её окне.
 library-files-default-failed = Не удалось сменить приложение для файлов .{ $ext }: { $reason }
 library-files-default-orphan = Неизвестно, какое приложение раньше открывало файлы .{ $ext }. Выберите его в свойствах файла, в разделе «Открывать в программе».
 library-welcome-files = Открывать файлы .bib и .ris в { $app }
-library-welcome-files-about = Файлы ссылок будут открываться здесь двойным щелчком.
+library-welcome-files-about = Библиографические файлы будут открываться здесь двойным щелчком.

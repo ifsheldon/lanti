@@ -5,7 +5,7 @@
 
 use super::super::detail::{LABEL_W, value_cell, with_error};
 use super::super::{FieldEdit, blank, detail_fields};
-use super::{Doc, TABLE, change, doc, doc_mut};
+use super::{Doc, TABLE, change, commit, doc, doc_mut, find};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use crate::tokens;
@@ -91,8 +91,8 @@ fn kind(e: &Entry, k: &Kit) -> El {
                 return;
             }
             crate::own_menu::open(s, t::library_col_item_type(), blank::kinds(Some(&now)).done(), At::Under(KIND.into()), |s, picked, _| {
-                let Some(at) = doc(s).and_then(Doc::selected) else { return };
-                if let Err(why) = change(s, |f| f.with_kind(at, picked)) {
+                let Some((id, at)) = doc(s).and_then(|d| Some((d.id, d.selected()?))) else { return };
+                if let Err(why) = change(s, id, |f| f.with_kind(at, picked)) {
                     super::failed(s, t::library_couldnt_save().to_string(), why);
                 }
             });
@@ -182,9 +182,9 @@ fn next(s: &mut App, back: bool, tx: &mut Tx) -> bool {
     true
 }
 
-/// What is being typed goes into the entry. False, with why under it, when it can't.
-pub fn commit(s: &mut App) -> bool {
-    let Some(d) = doc_mut(s) else { return true };
+/// What is being typed in tab `id` goes into the entry. False, with why under it, when it can't.
+pub fn commit_in(s: &mut App, id: u64) -> bool {
+    let Some(d) = find(s, id) else { return true };
     d.adding = None;
     let Some(f) = &d.field else { return true };
     let (field, typed) = (f.field.clone(), f.edit.text.trim().to_string());
@@ -197,12 +197,12 @@ pub fn commit(s: &mut App) -> bool {
     let done = match () {
         // Typed text is taken without the blanks around it: those the file has aren't a change.
         () if typed == was.trim() => Ok(()),
-        () if field == KEY => change(s, |f| f.rekeyed(&[(at, typed)])),
-        () if typed.is_empty() && has => change(s, |f| f.without_field(at, &field)),
+        () if field == KEY => change(s, id, |f| f.rekeyed(&[(at, typed)])),
+        () if typed.is_empty() && has => change(s, id, |f| f.without_field(at, &field)),
         () if typed.is_empty() => Ok(()),
-        () => change(s, |f| f.with_field(at, &field, &typed)),
+        () => change(s, id, |f| f.with_field(at, &field, &typed)),
     };
-    let Some(d) = doc_mut(s) else { return true };
+    let Some(d) = find(s, id) else { return true };
     match done {
         Ok(()) => {
             d.field = None;
@@ -223,8 +223,8 @@ fn field_menu(s: &mut App, field: String, at: At) {
     }
     let rows = Rows::new().item(MenuItem::new("remove", t::library_file_remove_field(field_label(&field))).icon(&ic::TRASH)).done();
     crate::own_menu::open(s, field_label(&field), rows, at, move |s, _, _| {
-        let Some(at) = doc(s).and_then(Doc::selected) else { return };
-        if let Err(why) = change(s, |f| f.without_field(at, &field)) {
+        let Some((id, at)) = doc(s).and_then(|d| Some((d.id, d.selected()?))) else { return };
+        if let Err(why) = change(s, id, |f| f.without_field(at, &field)) {
             super::failed(s, t::library_couldnt_save().to_string(), why);
         }
     });

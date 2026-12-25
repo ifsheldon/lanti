@@ -63,15 +63,7 @@ fn today() -> String {
 
 /// The Zotero type an entry is shown as in the popup (its icon).
 fn icon(kind: &str) -> &'static str {
-    match kind.to_ascii_lowercase().as_str() {
-        "article" => "journalArticle",
-        "inproceedings" | "conference" | "proceedings" => "conferencePaper",
-        "book" | "booklet" | "manual" => "book",
-        "incollection" | "inbook" => "bookSection",
-        "phdthesis" | "mastersthesis" => "thesis",
-        "techreport" => "report",
-        _ => "preprint",
-    }
+    lanti_library::bibtex_zotero_type(kind).unwrap_or("preprint")
 }
 
 impl Service {
@@ -314,7 +306,8 @@ impl Service {
             Takes::Version(v) => Slot::Version(v),
             Takes::Undecided | Takes::Nothing => return Ok(()),
         };
-        if self.host.dry_run() {
+        // The item this would have made isn't there to look at; one that is there is looked at.
+        if self.host.dry_run() && slot == Slot::Main {
             i.takes = Takes::Nothing;
             i.has_pdf = true;
             self.tell(What::Attached, &i.root, &i.key, &i.root, None);
@@ -524,8 +517,10 @@ impl Service {
                 problems.insert(i.key.clone(), e);
             }
         }
-        if let Some((key, e)) = problems.into_iter().next() {
-            self.tell(What::Failed, &to.root, &key, &to.root, Some(e.message.clone()));
+        for (key, e) in &problems {
+            self.tell(What::Failed, &to.root, key, &to.root, Some(e.message.clone()));
+        }
+        if let Some(e) = problems.into_values().next() {
             let r = of_error(&e);
             let mut v = self.report(&s);
             v["error"] = json!(e.code);

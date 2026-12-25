@@ -312,6 +312,41 @@ fn a_move_that_fails_leaves_the_link_there() {
     assert_eq!(snapshot(&a), before);
 }
 
+/// Each of these lost something, or said something else than was done.
+#[test]
+fn collections_moved_together_keep_their_links_and_go_into_no_item() {
+    let (a, root) = project("move-two");
+    paper(&a, "refs/a", "one2020a", "10.1234/1");
+    paper(&a, "refs/b", "two2020b", "10.1234/2");
+    ok(&a, &root, &["link", "one2020a", "--collection", "b"]);
+    // There already, so what is in it goes one by one, and the other whole.
+    put(&a, "refs/new/b", &[]);
+    ok(&a, &root, &["move", "a/", "b/", "--collection", "new"]);
+    assert_eq!(collections(&a, &root, "one2020a"), ("new/a".into(), serde_json::json!(["new/b"])));
+    // A collection called as an item that goes there first would be inside it, and in no list.
+    paper(&a, "refs", "x", "10.1234/3");
+    paper(&a, "refs/c/x", "four2020d", "10.1234/4");
+    let run = |args: &[&str]| serde_json::from_slice::<serde_json::Value>(&lib(&a, &root, args).stdout).unwrap();
+    let dry = run(&["move", "x", "c/x/", "--collection", "t", "--dry-run"]);
+    let done = run(&["move", "x", "c/x/", "--collection", "t"]);
+    assert_eq!((&done["results"], &done["failed"]), (&dry["results"], &serde_json::json!(1)));
+    assert!(a.join("refs/c/x/four2020d/ref.bib").is_file());
+    assert_eq!(ok(&a, &root, &["check", "--no-hash"])["problems"], serde_json::json!([]));
+}
+
+#[test]
+fn an_item_that_leaves_links_behind_gets_a_key_free_in_both_projects() {
+    let (a, root) = project("behind-a");
+    let (b, _) = project("behind-b");
+    paper(&a, "refs", "x", "10.1234/1");
+    put(&a, "refs/xa", &[("ref.bib", "@article{xa,\n  title = {Other},\n}\n")]);
+    put(&b, "refs/x", &[("ref.bib", "@article{x,\n  title = {Another},\n}\n")]);
+    ok(&a, &root, &["link", "x", "--collection", "read"]);
+    let doc = ok(&a, &root, &["move", "x", "--to-project", b.to_str().unwrap()]);
+    assert_eq!(doc["results"][0]["new_key"], "xb");
+    assert_eq!(ok(&a, &root, &["show", "xa"])["title"], "Other");
+}
+
 /// Deleted goes to the system's trash, here one of the test's own (Linux says where it is by a variable).
 #[cfg(target_os = "linux")]
 #[test]

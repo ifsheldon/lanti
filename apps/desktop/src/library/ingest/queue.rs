@@ -2,6 +2,7 @@
 //! own. It knows a window only by its number: `Back::pump_ingest` takes what came of it.
 
 use crate::library::jobs::{self, guarded};
+use crate::library::went::Went;
 use crate::library::{collections, name_of, network, platform, trash, wake, why};
 use crate::windows::Id;
 use reader_i18n::t;
@@ -28,6 +29,8 @@ pub struct Job {
     /// What it goes into was renamed or moved after the worker took it, or tried it: failed there,
     /// it is tried again ([`Queue::went`]).
     pub(super) followed: bool,
+    /// One of a folder's: what comes of them all is said together, once they're in.
+    pub(super) whole: bool,
 }
 
 /// A row "recognising…": an input waiting or under way.
@@ -97,7 +100,40 @@ pub struct Done {
     pub(super) moved: Option<String>,
 }
 
+impl Job {
+    /// What it goes into, an item or a collection, is elsewhere now perhaps: true when it is.
+    pub(in crate::library) fn went(&mut self, w: &Went) -> bool {
+        let Some(key) = &mut self.opts.to else { return into(w, &mut self.root, &mut self.opts.collection) };
+        let Some((root, What::Item(now))) = w.what(&self.root, &What::Item(key.clone())) else { return false };
+        (self.root, *key) = (root.to_path_buf(), now);
+        true
+    }
+}
+
+/// The collection of the project at `root` that something goes into, elsewhere now perhaps.
+pub(super) fn into(w: &Went, root: &mut PathBuf, collection: &mut String) -> bool {
+    let Some((there, What::Collection(now))) = w.what(root, &What::Collection(collections::parts(collection))) else { return false };
+    (*root, *collection) = (there.to_path_buf(), now.join("/"));
+    true
+}
+
+impl Left {
+    pub(in crate::library) fn went(&mut self, w: &Went) {
+        into(w, &mut self.root, &mut self.collection);
+    }
+}
+
 impl Done {
+    /// Its item, or the one it is the same as, is elsewhere now perhaps, or what it went into is.
+    pub(in crate::library) fn went(&mut self, w: &Went) {
+        self.job.went(w);
+        if let Ok(Added { key, dir, .. }) | Err(AddError::Duplicate { key, dir, .. } | AddError::OtherVersion { key, dir, .. }) = &mut self.result
+            && let Some(now) = w.path(dir)
+        {
+            (*key, *dir) = (name_of(&now), now);
+        }
+    }
+
     /// What it was to go into isn't there.
     pub(super) fn nowhere(&self) -> bool {
         matches!(&self.result, Err(AddError::Failed(e)) if matches!(e.code, "no_such_item" | "no_such_collection"))
@@ -127,14 +163,19 @@ impl Queue {
 
     /// Queue `reqs` for `project`.
     pub(super) fn add(&mut self, me: Id, project: &Path, reqs: Vec<Request>, opts: &AddOptions) {
-        self.add_at(self.rows.len(), me, project, reqs, opts);
+        self.add_at(self.rows.len(), me, project, reqs, opts, false);
+    }
+
+    /// Queue `reqs`, some of a folder's PDFs, for `project`.
+    pub(super) fn add_whole(&mut self, me: Id, project: &Path, reqs: Vec<Request>, opts: &AddOptions) {
+        self.add_at(self.rows.len(), me, project, reqs, opts, true);
     }
 
     /// Queue `reqs`, their rows from the one at `at` on.
-    fn add_at(&mut self, at: usize, me: Id, project: &Path, reqs: Vec<Request>, opts: &AddOptions) {
+    fn add_at(&mut self, at: usize, me: Id, project: &Path, reqs: Vec<Request>, opts: &AddOptions, whole: bool) {
         let labels: Vec<String> = reqs.iter().map(label).collect();
         let first = self.row(at, me, project, labels.clone());
-        let jobs = (first..).zip(reqs.into_iter().zip(labels)).map(|(id, (req, label))| Job { id, label, req, opts: opts.clone(), root: project.to_path_buf(), window: me, followed: false }).collect();
+        let jobs = (first..).zip(reqs.into_iter().zip(labels)).map(|(id, (req, label))| Job { id, label, req, opts: opts.clone(), root: project.to_path_buf(), window: me, followed: false, whole }).collect();
         self.push(jobs);
     }
 
@@ -166,7 +207,7 @@ impl Queue {
             let r = r.unwrap_or_else(|e| Sorted { reqs: Vec::new(), unsure: Vec::new(), unread: s.files.into_iter().map(|f| (f, why::why(&e))).collect() });
             let at = self.rows.iter().position(|r| s.rows.contains(&r.id)).unwrap_or(self.rows.len());
             self.drop_rows(&s.root, &s.rows);
-            self.add_at(at, s.window, &s.root, r.reqs, &AddOptions { collection: s.collection.clone(), ..AddOptions::default() });
+            self.add_at(at, s.window, &s.root, r.reqs, &AddOptions { collection: s.collection.clone(), ..AddOptions::default() }, false);
             self.settle();
             out.push((s.window, Left { root: s.root, collection: s.collection, unsure: r.unsure, unread: r.unread }));
         }
@@ -188,38 +229,26 @@ impl Queue {
         self.after_trash.push((dir, job));
     }
 
-    /// The item or collection `from` (its project and which) is `to` now: what is still coming in
-    /// for it goes there.
-    pub(in crate::library) fn went(&mut self, from: (&Path, &What), to: (&Path, &What)) {
-        if from == to {
+    /// Items and collections are elsewhere now: what is still coming in for one goes there.
+    pub(in crate::library) fn went(&mut self, w: &Went) {
+        if w.names.is_empty() {
             return;
         }
-        let into = |collection: &mut String| {
-            let (What::Collection(old), What::Collection(new)) = (from.1, to.1) else { return false };
-            let now = collections::moved_to(collection, &old.join("/"), &new.join("/"));
-            now.map(|now| *collection = now).is_some()
-        };
-        let mut elsewhere: Vec<u64> = Vec::new();
-        for s in self.sorting.iter_mut().filter(|s| s.root == from.0) {
-            if into(&mut s.collection) {
-                s.root = to.0.to_path_buf();
-                elsewhere.extend(&s.rows);
+        // The rows that are another project's now, and whose.
+        let mut elsewhere: Vec<(u64, PathBuf)> = Vec::new();
+        for s in &mut self.sorting {
+            let was = s.root.clone();
+            if into(w, &mut s.root, &mut s.collection) && s.root != was {
+                elsewhere.extend(s.rows.iter().map(|id| (*id, s.root.clone())));
             }
         }
         let mut follow = |j: &mut Job, taken: bool| {
-            let its = match (&mut j.opts.to, from.1, to.1) {
-                _ if j.root != from.0 => false,
-                (Some(key), What::Item(old), What::Item(new)) if key == old => {
-                    key.clone_from(new);
-                    true
-                }
-                (None, ..) => into(&mut j.opts.collection),
-                _ => false,
-            };
-            if its {
-                j.root = to.0.to_path_buf();
+            let was = j.root.clone();
+            if j.went(w) {
                 j.followed |= taken;
-                elsewhere.push(j.id);
+                if j.root != was {
+                    elsewhere.push((j.id, j.root.clone()));
+                }
             }
         };
         self.after_trash.iter_mut().for_each(|(_, j)| follow(j, false));
@@ -228,11 +257,12 @@ impl Queue {
         sh.going.iter_mut().for_each(|j| follow(j, true));
         sh.results.iter_mut().for_each(|d| follow(&mut d.job, true));
         drop(sh);
-        if from.0 != to.0 {
-            for r in self.rows.iter_mut().filter(|r| elsewhere.contains(&r.id)) {
-                Arc::make_mut(r).root = to.0.to_path_buf();
-                self.batches.entry(to.0.to_path_buf()).or_default().0 += 1;
-                if let Some(b) = self.batches.get_mut(from.0) {
+        if !elsewhere.is_empty() {
+            for r in &mut self.rows {
+                let Some((_, root)) = elsewhere.iter().find(|(id, _)| *id == r.id) else { continue };
+                let was = std::mem::replace(&mut Arc::make_mut(r).root, root.clone());
+                self.batches.entry(root.clone()).or_default().0 += 1;
+                if let Some(b) = self.batches.get_mut(&was) {
                     b.0 = b.0.saturating_sub(1);
                 }
             }

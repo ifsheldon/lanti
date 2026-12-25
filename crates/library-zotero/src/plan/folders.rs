@@ -36,6 +36,14 @@ impl Folders {
                 None => base.to_vec(),
             };
             f.tops.insert(l.id, top.clone());
+            // The top itself may not be there yet, and items in no collection go straight into it.
+            // A group's folder is made with those above it.
+            if l.group.is_none() {
+                for n in 1..=base.len() {
+                    let dir = f.dir(base.get(..n).unwrap_or_default());
+                    f.made.push((l.id, dir));
+                }
+            }
             // Parents before children, whatever order Zotero has them in.
             let mut left: Vec<_> = data.collections.iter().filter(|c| c.library == l.id).collect();
             while !left.is_empty() {

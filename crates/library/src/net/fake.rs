@@ -135,7 +135,7 @@ impl super::Downloader for Fake {
         self.offline()?;
         let rest = match (url.strip_prefix("https://"), url.strip_prefix("http://")) {
             (Some(r), _) => r,
-            (None, Some(_)) if opts.https_only => return Err(NetError::new(NetErrorKind::Rejected, format!("{url}: only https is allowed"))),
+            (None, Some(_)) if opts.from.https_only() => return Err(NetError::new(NetErrorKind::Rejected, format!("{url}: only https is allowed"))),
             (None, Some(r)) => r,
             _ => return Err(NetError::new(NetErrorKind::Rejected, format!("{url}: not an http(s) URL"))),
         };

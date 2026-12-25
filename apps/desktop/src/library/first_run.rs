@@ -8,6 +8,7 @@
 //! a drop on another project leaves the library and whether copies and links are explained before
 //! one is made (`links`), which only Settings has.
 
+use super::jobs::Job;
 use super::projects::Refused;
 use crate::app::App;
 use crate::tokens;
@@ -63,6 +64,8 @@ pub struct Form {
     pub folder: TextEdit,
     /// How many papers the folder picked has, when it's a library already.
     pub papers: Option<usize>,
+    /// They are being counted: a big folder on a slow disk takes its time.
+    pub counting: Option<Job<usize>>,
     pub name: TextEdit,
     /// Make this the app that opens PDFs. Off: the default app is the person's own business, not
     /// something a Return changes on its way.
@@ -84,7 +87,7 @@ impl Default for Form {
     fn default() -> Form {
         let name = TextEdit::new(user_name().unwrap_or_default());
         let folder = TextEdit::new(default_folder().map_or_default(|p| shown_path(&p)));
-        let mut f = Form { at: None, again: false, short: false, fresh: false, folder, papers: None, name: name.clone(), pdf: false, files: false, tools: true, stay: false, error: None, settings_name: name };
+        let mut f = Form { at: None, again: false, short: false, fresh: false, folder, papers: None, counting: None, name: name.clone(), pdf: false, files: false, tools: true, stay: false, error: None, settings_name: name };
         super::welcome::start(&mut f);
         f
     }
@@ -163,9 +166,19 @@ pub(super) fn change(_s: &mut App, tx: &mut Tx) {
             s.library.first.error = None;
             // Only a folder picked is looked into: macOS asks about reading one that was typed, and
             // that question waits for Continue.
-            s.library.first.papers = is_project(&dir).then(|| lanti_library::Project::open(&dir, crate::brand::PROJECT_FILE).map_or(0, |p| lanti_library::scan::count(&p)));
+            s.library.first.papers = None;
+            s.library.first.counting = is_project(&dir).then(|| Job::spawn("library-count", move || lanti_library::Project::open(&dir, crate::brand::PROJECT_FILE).map_or(0, |p| lanti_library::scan::count(&p))));
         }
     });
+}
+
+/// The folder's papers counted.
+pub(super) fn poll(s: &mut App) -> bool {
+    let f = &mut s.library.first;
+    let Some(n) = f.counting.as_ref().and_then(Job::poll) else { return false };
+    f.counting = None;
+    f.papers = Some(n.unwrap_or(0));
+    true
 }
 
 /// A field as the library's others: 28 high, the base fill, the control outline (the danger

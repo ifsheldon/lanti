@@ -67,12 +67,14 @@ pub fn select_tab(s: &mut App, id: &str) -> bool {
 
 fn tab_item<'a>(id: &'static str, name: &'static str, icon: &'static rune::Icon, on: bool, k: &'a rune_kit::Kit, vertical: bool, compact: bool) -> rune_kit::shell::TabItem<'a, App> {
     let item = rune_kit::shell::TabItem::new(id, if vertical { "" } else { name }).icon(icon).pinned(true).closable(false).allow_drop_onto(false);
-    if !vertical {
-        return item;
-    }
+    if vertical { named(item.help(name), name.to_string(), on, k, compact) } else { item }
+}
+
+/// A tab in the vertical rail: its name beside its icon, unless folded to icons.
+pub(super) fn named<'a>(item: rune_kit::shell::TabItem<'a, App>, name: String, on: bool, k: &'a rune_kit::Kit, compact: bool) -> rune_kit::shell::TabItem<'a, App> {
     let color = if on { k.c.text_strong } else { k.c.text_base };
-    item.help(name).decorate(move |e, _| {
-        let e = e.label(name);
+    item.decorate(move |e, _| {
+        let e = e.label(name.clone());
         if compact {
             return e;
         }

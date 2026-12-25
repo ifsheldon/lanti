@@ -201,6 +201,7 @@ fn offers_zotero(s: &App) -> bool {
 }
 
 /// Everything came over from Zotero, and its summary is read.
+#[cfg_attr(target_arch = "wasm32", expect(dead_code, reason = "nothing is imported in the browser"))]
 pub(super) fn imported(s: &mut App) {
     if up(s) == Some(Screen::Zotero) {
         go(s, Screen::System);
@@ -411,6 +412,7 @@ fn place(s: &App, k: &Kit, dark: bool) -> Vec<El> {
         .on_input_change(|s: &mut App, _tx: &mut Tx| {
             s.library.first.error = None;
             s.library.first.papers = None;
+            s.library.first.counting = None;
         })
         .on_submit(on);
     let change = Button::new(t::library_change()).variant(ButtonVariant::Neutral).on_press(first_run::change).build(k).key("first-run-change");
@@ -418,6 +420,7 @@ fn place(s: &App, k: &Kit, dark: bool) -> Vec<El> {
     place = match (&f.error, f.papers) {
         (Some(e), _) => place.child(crate::chrome::inline_error("first-run-error", e.words.clone(), k)).children(e.settings.then(|| row().child(privacy::button(Pane::Files, "library-system-settings", k)))),
         (None, Some(n)) => place.child(about(&t::welcome_existing(n as u64), k)),
+        (None, None) if f.counting.is_some() => place,
         (None, None) => place.child(about(&t::library_location_about(lanti_library::project::DEFAULT_REFS), k)),
     };
     let switch = super::network::Use::Recognize.switch("first-run-recognize", k);

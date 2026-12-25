@@ -1,7 +1,7 @@
 //! `lib delete`: items and collections to the system's trash, where they can be taken back from
 //! (`lanti_library::delete` says the rules; the app's Delete is the same without its Undo).
 
-use super::common::{BadLinkDoc, bad_links, ended, note_bad_links, rel};
+use super::common::{BadLinkDoc, bad_links, ended, rel, warn_of_links};
 use super::transfer::classify;
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
@@ -85,7 +85,7 @@ pub fn run(a: &DeleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     } else {
         print_doc(&doc)?;
     }
-    note_bad_links(&doc.bad_links);
+    warn_of_links(&doc.bad_links, &mut out.first_exit);
     ended(out.first_exit, "delete_failed")
 }
 

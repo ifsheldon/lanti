@@ -1,15 +1,15 @@
 //! `fetch`: the files `lock.toml` lists that aren't on disk, downloaded from their URL and
 //! checked against their hash (spec 4.6): how a project shared without its PDFs gets them back.
 //! A file whose bytes don't match is not kept. The URLs come from files other people write, so
-//! only `https://` is followed.
+//! only `https://` is followed, and nothing on this computer or its network.
 
 use super::Ingest;
-use super::staged::{hidden, home, into_place};
+use super::staged::{hidden, home, into_place, put_listed};
 use super::version::pinned;
 use crate::lock::LockEntry;
-use crate::net::DownloadOptions;
+use crate::net::{Address, DownloadOptions};
 use crate::{Error, Item, Result, item};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// The largest tracked asset fetched (a talk's video); an attachment, a PDF, is capped at
 /// [`super::MAX_PDF_BYTES`] as when it was downloaded at ingest.
@@ -61,7 +61,7 @@ impl Ingest<'_> {
         super::refuse_symlinks(&m.item.dir, name)?;
         let wait = hidden(&home(&self.lib.project, &m.item.dir).refs, &m.item.dir)?;
         let tmp = wait.join("fetch");
-        let got = self.services.downloader.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, https_only: true }, &tmp).map_err(|e| Error::new(e.kind.code(), e.message).at(&target))?;
+        let got = self.services.downloader.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, from: Address::Listed }, &tmp).map_err(|e| Error::new(e.kind.code(), e.message).at(&target))?;
         let hash = got.hash;
         // As the item is now, and where: the download took its time.
         let (pos, _held) = self.hold(m.item)?;
@@ -76,7 +76,7 @@ impl Ingest<'_> {
             Some(_) => {}
             // The first fetch of a file ingest couldn't download: from now on these bytes are it.
             // A page to sign in at, taken for the paper, would have the paper refused for ever.
-            None if Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case(super::PDF)) && !super::looks_like_pdf(&tmp) => {
+            None if item::is_pdf_name(name) && !super::looks_like_pdf(&tmp) => {
                 return Err(Error::new("not_a_pdf", format!("{url} didn't give a PDF")).at(&target));
             }
             None => {
@@ -95,10 +95,7 @@ impl Ingest<'_> {
         if !matches!((parent.canonicalize(), dir.canonicalize()), (Ok(p), Ok(d)) if p.starts_with(&d)) {
             return Err(Error::new("invalid_argument", format!("{name} isn't inside its item's folder (a symlink?)")).at(&target));
         }
-        into_place(&tmp, &target)?;
-        if hash_recorded {
-            item::write_lock(&dir, &l)?;
-        }
+        if hash_recorded { put_listed(&tmp, &target, &dir, &l) } else { into_place(&tmp, &target) }?;
         self.read_again(pos);
         Ok(Fetched { path: target, bytes: got.bytes, hash, hash_recorded })
     }

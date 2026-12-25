@@ -12,11 +12,13 @@
 //! All of it is on the UI thread, one change after another, so nothing here can race. Borrows
 //! are kept inside a function each: none is held while another part is asked.
 
-use super::jobs::Job;
-use super::{Failed, KnownProject, Load, clip, complete, import, ingest, moves, notice, projects, remember, shelf, trace, trash, watch, why};
+use super::jobs::{Asked, Job};
+use super::went::Went;
+use super::{Failed, KnownProject, Load, clip, complete, exchange, export, import, ingest, moves, notice, projects, remember, shelf, trace, trash, watch, why};
 use crate::windows::{Id, Windows};
 use lanti_library::index::{Index, ReadItem, read_items};
 use lanti_library::listing::Listing;
+use lanti_library::whereabouts::Elsewhere;
 use lanti_library::{Error, Project};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
@@ -38,10 +40,8 @@ pub enum News {
     Keyed(moves::NewKey, Result<PathBuf, Error>),
     /// The collection this window named is there; or why not.
     Named(moves::NewName, Result<(), Error>),
-    /// An item's key was renamed: its folder (from, to) and its files' names.
-    Renamed(PathBuf, PathBuf, Vec<(String, String)>),
-    /// Item folders moved to another place (from, to).
-    Moved(Vec<(PathBuf, PathBuf)>),
+    /// Items and collections are elsewhere now.
+    Went(Rc<Went>),
     /// Item folders gone to the trash.
     Trashed(Vec<PathBuf>),
 }
@@ -107,6 +107,10 @@ pub struct Back {
     /// Items being moved, copied or linked.
     pub moves: RefCell<moves::Moves>,
     pub shelf: RefCell<shelf::Shared>,
+    /// Projects' `.bib` files being written.
+    pub(super) exporting: RefCell<Asked<export::Outcome>>,
+    /// Annotations being written to files, or brought in.
+    pub(super) exchanging: RefCell<Asked<exchange::Done>>,
     /// The import from Zotero, or its dialog.
     pub import: RefCell<Option<import::Import>>,
 }
@@ -133,6 +137,8 @@ impl Back {
             clip: RefCell::default(),
             moves: RefCell::default(),
             shelf: RefCell::default(),
+            exporting: RefCell::default(),
+            exchanging: RefCell::default(),
             import: RefCell::default(),
         };
         b.read_registry();
@@ -163,7 +169,7 @@ impl Back {
     pub(super) fn tell(&self, to: Id, n: News) {
         let to = if self.windows.is_open(to) { to } else { self.windows.last_used().unwrap_or(to) };
         if matches!(n, News::Failed(_) | News::Keyed(_, Err(_)) | News::Named(_, Err(_))) {
-            self.refusals.set(self.refusals.get() + 1);
+            self.refuse();
         }
         self.news.borrow_mut().entry(to).or_default().push_back(n);
         self.redraw();
@@ -180,13 +186,24 @@ impl Back {
         self.news.borrow_mut().remove(&me).unwrap_or_default()
     }
 
-    /// Of the news for window `me`, that of folders that are elsewhere now.
-    pub(super) fn went(&self, me: Id) -> VecDeque<News> {
+    /// Of the news for window `me`, that of what is elsewhere now.
+    pub(super) fn elsewhere(&self, me: Id) -> Vec<Rc<Went>> {
         let mut news = self.news.borrow_mut();
-        let Some(all) = news.get_mut(&me) else { return VecDeque::new() };
-        let (went, rest): (VecDeque<News>, VecDeque<News>) = std::mem::take(all).into_iter().partition(|n| matches!(n, News::Renamed(..) | News::Moved(_)));
-        *all = rest;
-        went
+        let mut out = Vec::new();
+        if let Some(all) = news.get_mut(&me) {
+            all.retain(|n| if let News::Went(w) = n { out.push(Rc::clone(w)); false } else { true });
+        }
+        out
+    }
+
+    /// `f` of the news no window has heard yet.
+    pub(super) fn each_news(&self, f: impl FnMut(&mut News)) {
+        self.news.borrow_mut().values_mut().flatten().for_each(f);
+    }
+
+    /// Something asked for couldn't be done.
+    pub(super) fn refuse(&self) {
+        self.refusals.set(self.refusals.get() + 1);
     }
 
     pub(super) fn refusals(&self) -> u64 {
@@ -398,6 +415,7 @@ impl Back {
         };
         for (root, l, touched) in ready {
             let rev = self.next_rev();
+            let mut went = None;
             {
                 let mut open = self.open.borrow_mut();
                 let Some(o) = open.get_mut(&root) else { continue };
@@ -408,6 +426,8 @@ impl Back {
                             trace(format_args!("{:>7.1} ms library {}: {} items in {:.1} ms", crate::app::process_ms(), if o.data.is_some() { "read again" } else { "scanned" }, d.rows.len(), l.ms));
                         }
                         o.watch.start(&d);
+                        // What was renamed or moved since it was read before.
+                        went = o.data.as_ref().map(|was| Went::outside(&root, &d.lib.project.refs_dirs(), Elsewhere::between(was, &d)));
                         o.data = Some(Rc::new(d));
                         o.load = Load::Ready;
                     }
@@ -420,6 +440,9 @@ impl Back {
                         };
                     }
                 }
+            }
+            if let Some(w) = went {
+                self.went(w);
             }
             self.reload(&root, &touched);
             self.redraw();
@@ -444,7 +467,13 @@ impl Back {
             match act {
                 watch::Act::Nothing => {}
                 watch::Act::Wait(d) => due = Some(due.map_or(d, |x: Duration| x.min(d))),
-                watch::Act::Read(items) => self.apply(&root, items),
+                watch::Act::Read(items) => {
+                    // Renamed or moved from outside the app (`lib rename`, a file manager).
+                    if let Some(d) = self.data(&root) {
+                        self.went(Went::outside(&root, &d.lib.project.refs_dirs(), Elsewhere::read(&d, &items)));
+                    }
+                    self.apply(&root, items);
+                }
                 watch::Act::Rescan => self.rescan(&root),
                 watch::Act::Failed(why) => {
                     let to: Vec<Id> = self.viewing.borrow().iter().filter(|(_, r)| **r == root).map(|(w, _)| *w).collect();

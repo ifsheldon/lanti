@@ -8,8 +8,6 @@ use crate::brand;
 const DEBUG: &str = "logs.debug";
 /// How many days the log keeps a line, there.
 const KEEP: &str = "logs.keep-days";
-/// The most days that can be set.
-const MOST: u32 = 3650;
 
 /// The log file's name in the app's log folder (Rune's `AppDirs::logs`).
 pub const FILE: &str = "app.log";
@@ -80,13 +78,13 @@ pub fn set_debug(on: bool) {
     crate::config::set(DEBUG, Some(on));
 }
 
-/// The days the settings file says; a number that makes no sense is the nearest that does. From a
-/// file that doesn't read, the most: lines taken out by mistake don't come back.
+/// The days the settings file says. From a file that doesn't read, the most: lines taken out by
+/// mistake don't come back.
 fn kept_days() -> Option<u32> {
     if crate::config::broken() {
-        return Some(MOST);
+        return Some(reader_log::MOST_DAYS);
     }
-    crate::config::integer(KEEP).map(|n| n.clamp(1, MOST.into()) as u32)
+    crate::config::integer(KEEP).map(reader_log::days)
 }
 
 /// Settings' choice: older lines go at once.

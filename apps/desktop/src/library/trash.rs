@@ -34,6 +34,7 @@ use crate::app::App;
 use crate::windows::Id;
 use crate::chrome::Countdown;
 use lanti_library::delete::{self, Deleted, Plan};
+use lanti_library::transfer::What;
 use lanti_library::{Error, Item, listing};
 use reader_i18n::t;
 use rune::Tx;
@@ -358,6 +359,7 @@ pub(super) fn step_past(st: &mut super::State, going: &HashSet<PathBuf>) {
         let after = st.visible.get(last + 1).or_else(|| first.checked_sub(1).and_then(|p| st.visible.get(p)));
         after.map(|&i| d.ids[i].clone())
     });
+    st.went_on();
     st.table.reset_selection();
     if let Some(id) = next {
         st.table.select(id);
@@ -447,7 +449,8 @@ pub fn delete_selected(s: &mut App, tx: &mut Tx) {
     delete(s, &items, true, tx);
 }
 
-/// Undo (the pill's button, Ctrl/Cmd+Z in the library): the latest Delete's rows back, selected.
+/// Undo (the pill's button, Ctrl/Cmd+Z in the library): the latest Delete's rows back, the first of
+/// them selected.
 pub fn undo(s: &mut App, tx: &mut Tx) {
     let st = &mut s.library;
     let b = {
@@ -468,11 +471,10 @@ pub fn undo(s: &mut App, tx: &mut Tx) {
         return;
     }
     st.table.reset_selection();
+    // The first of them as the table shows them: Rune's `TableState` can't be given several rows.
     let back: HashSet<&Path> = b.plan.items.iter().map(|(d, _)| d.as_path()).collect();
-    for (i, it) in d.lib.items.iter().enumerate() {
-        if back.contains(it.dir.as_path()) {
-            st.table.select(d.ids[i].clone());
-        }
+    if let Some(&i) = st.visible.iter().find(|&&i| back.contains(d.lib.items[i].dir.as_path())) {
+        st.table.select(d.ids[i].clone());
     }
 }
 
@@ -600,9 +602,12 @@ impl Back {
         for (_, key, _) in done.iter().filter(|(_, _, r)| r.is_ok()) {
             remember::forget(self, &g.root, key);
         }
+        let named: Vec<What> = done.iter().filter(|(_, _, r)| r.is_ok()).map(|(_, key, _)| What::Item(key.clone())).collect();
+        self.clip.borrow_mut().trashed(&g.root, &named);
         // The tabs showing an item that went close with it; one still within its Undo stays open.
         let gone: Vec<PathBuf> = done.iter().filter(|(_, _, r)| r.is_ok()).map(|(d, _, _)| d.clone()).collect();
         if !gone.is_empty() {
+            self.completing.borrow_mut().trashed(&gone);
             self.tell_others(None, || News::Trashed(gone.clone()));
         }
         let refused: Vec<(String, String)> = done.into_iter().filter_map(|(_, key, r)| r.err().map(|e| (key, super::why::why(&e)))).collect();
@@ -625,6 +630,8 @@ impl Back {
             tracing::warn!("couldn't move a collection to the trash: {why}");
             let name = super::collections::name(path);
             self.tell(g.window, News::Failed(Failed { title: t::library_couldnt_trash(name), details: Some(why), shown: false }));
+        } else {
+            self.clip.borrow_mut().trashed(&g.root, &[What::Collection(super::collections::parts(path))]);
         }
         self.rescan(&g.root);
         self.redraw();

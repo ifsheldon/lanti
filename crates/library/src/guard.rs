@@ -7,12 +7,14 @@
 //!   scan: without the two, six `lib add` of one DOI at once made six items.
 //! - [`item`]: whatever reads, changes and writes one item's files.
 //! - [`beside`]: one file outside any project, by the folder it is in (the project registry).
+//! - [`bib`]: a `.bib` changed where it is, wherever that is (spec 7.6).
 //!
 //! In this order when more than one is held: projects, then an item; never two items. All are
 //! advisory: they order this crate's writers, not an editor saving a file by hand. A file system
 //! without locks (some network ones) refuses them, and then the write goes ahead unlocked rather
 //! than not at all.
 
+use crate::item::BIB_FILE;
 use crate::{Error, Result};
 use std::cell::{Cell, RefCell};
 use std::fs::{File, TryLockError};
@@ -113,6 +115,17 @@ pub fn beside(path: &Path) -> Result<Guard> {
     let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) else { return Ok(Guard { _file: None }) };
     std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
     Ok(Guard { _file: wait(open(dir, "f", 16), path, PATIENCE)? })
+}
+
+/// The `.bib` at `path`, changed where it is: by the app's reference file tabs and by commands, which
+/// have to ask for the same lock. By where it really is, for `path` may be a link; an item's own
+/// (`ref.bib`) by its item.
+pub fn bib(path: &Path) -> Result<Guard> {
+    let real = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    match real.parent() {
+        Some(dir) if real.file_name().is_some_and(|n| n == BIB_FILE) => item(dir),
+        _ => beside(&real),
+    }
 }
 
 /// The projects at `roots`, for making, moving, renaming or removing folders in them. In one

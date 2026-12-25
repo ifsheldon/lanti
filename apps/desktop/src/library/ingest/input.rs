@@ -1,9 +1,9 @@
 //! What a person drops, pastes or types, turned into what the queue adds.
 
-use super::outcome::{Failure, away, say_failures};
+use super::outcome::{Failure, Tally, away, say_failures};
 use super::queue::{Left, Queue};
 use super::{FIELD, Unsure, What};
-use crate::library::{Failed, Pick, TABLE, can_add, clip, exchange, first_run, notice, reffile, switch, why};
+use crate::library::{Failed, ON_DISK, TABLE, can_add, clip, exchange, first_run, folder, notice, reffile, switch, why};
 use crate::app::App;
 use crate::windows::Id;
 use reader_i18n::t;
@@ -37,8 +37,10 @@ pub(super) fn queue(s: &mut App, project: &Path, add: impl FnOnce(&mut Queue, Id
     if here && !st.back.ingest.borrow().has(project, st.me) {
         st.ingest.added.clear();
         st.ingest.failures.clear();
+        st.ingest.tally = Tally::default();
         st.failed = None;
     }
+    st.ingest.went_on = false;
     add(&mut st.back.ingest.borrow_mut(), st.me);
     st.back.redraw();
     st.take_rows();
@@ -46,10 +48,7 @@ pub(super) fn queue(s: &mut App, project: &Path, add: impl FnOnce(&mut Queue, Id
 
 /// Where dropped PDFs go when not dropped on a collection: the one picked, else the top.
 fn picked_collection(s: &App) -> String {
-    match &s.library.pick {
-        Pick::Collection(c) => c.clone(),
-        _ => String::new(),
-    }
+    s.library.pick.collection().unwrap_or_default().to_string()
 }
 
 /// Queue `reqs` for the shown project, into the collection picked.
@@ -83,6 +82,9 @@ pub fn drop_files(s: &mut App, files: &[PathBuf], collection: Option<String>) {
     }
     let Some(root) = shown_root(s) else { return };
     let collection = collection.unwrap_or_else(|| picked_collection(s));
+    if let Some(dir) = folder::only(files) {
+        return folder::look(s, dir.to_path_buf(), root, collection);
+    }
     add_files(s, files, root, collection);
 }
 
@@ -91,6 +93,16 @@ pub fn drop_files(s: &mut App, files: &[PathBuf], collection: Option<String>) {
 /// are.
 pub(super) fn add_files(s: &mut App, files: &[PathBuf], root: PathBuf, collection: String) {
     queue(s, &root, |q, me| q.sort(me, &root, files.to_vec(), collection));
+}
+
+/// The PDFs of a folder for the project at `root`, each with the collection it goes into.
+pub(in crate::library) fn add_folder(s: &mut App, root: &Path, files: Vec<(String, Vec<PathBuf>)>) {
+    queue(s, root, |q, me| {
+        for (collection, files) in files {
+            let reqs = files.into_iter().map(|f| Request { label: f.to_string_lossy().into_owned(), input: Input::Pdf(f), lost: Vec::new() }).collect();
+            q.add_whole(me, root, reqs, &AddOptions { collection, ..AddOptions::default() });
+        }
+    });
 }
 
 /// Annotations are some paper's: dropped beside one, there is nothing to add them to.
@@ -202,13 +214,16 @@ pub fn drop_on_project(s: &mut App, files: &[PathBuf], project: PathBuf) {
         // long it takes to read (`Job::root`), and switching clears the old one's errors.
         switch(s, project.clone());
     }
+    if let Some(dir) = folder::only(files) {
+        return folder::look(s, dir.to_path_buf(), project, String::new());
+    }
     add_files(s, files, project, String::new());
 }
 
 /// Whether a drag carries something the library takes: a PDF or a `.bib` (by name; a PDF without
-/// the extension is sniffed when it's dropped).
+/// the extension is sniffed when it's dropped), or one folder, whose PDFs are asked about.
 pub fn accepts(paths: &[PathBuf]) -> bool {
-    paths.iter().any(|p| p.is_file())
+    paths.iter().any(|p| p.is_file()) || (ON_DISK && folder::only(paths).is_some())
 }
 
 /// Text pasted or typed into Add…: references (BibTeX, RIS, EndNote tagged, CSL JSON: every

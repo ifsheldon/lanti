@@ -7,6 +7,7 @@
 //! when the item shows again. A new key waits for Return: a rename moves the folder.
 
 use super::moves::{self, NewKey, Todo};
+use super::went::Went;
 use super::{Failed, TABLE, detail, reload_items};
 use crate::app::App;
 use crate::edit::Closing;
@@ -55,43 +56,60 @@ impl Editing {
 
 /// The editors open: one, but for those whose words couldn't be written, and a key not decided on.
 #[derive(Default)]
-pub struct Edits(Vec<Editing>);
+pub struct Edits {
+    open: Vec<Editing>,
+    /// Folders the rows shown have where they were (from, to), until those are read again: an
+    /// item is asked for by its row's.
+    ahead: Vec<(PathBuf, PathBuf)>,
+}
 
 impl Edits {
     pub fn get(&self, item: &Path, what: &What) -> Option<&Editing> {
-        self.0.iter().find(|e| e.item == item && e.what == *what)
+        let item = self.now(item);
+        self.open.iter().find(|e| e.item == item && e.what == *what)
     }
 
     pub fn get_mut(&mut self, item: &Path, what: &What) -> Option<&mut Editing> {
-        self.0.iter_mut().find(|e| e.item == item && e.what == *what)
+        let item = self.now(item);
+        self.open.iter_mut().find(|e| e.item == item && e.what == *what)
     }
 
-    pub fn open(&mut self, e: Editing) {
+    pub fn open(&mut self, mut e: Editing) {
         self.close(&e.item, &e.what);
-        self.0.push(e);
+        e.item = self.now(&e.item);
+        self.open.push(e);
     }
 
     pub fn close(&mut self, item: &Path, what: &What) {
-        self.0.retain(|e| e.item != item || e.what != *what);
+        let item = self.now(item);
+        self.open.retain(|e| e.item != item || e.what != *what);
     }
 
     /// Something of the item in `item` is being typed.
     fn on(&self, item: &Path) -> bool {
-        self.0.iter().any(|e| e.item == item)
+        let item = self.now(item);
+        self.open.iter().any(|e| e.item == item)
     }
 
-    /// The folder `from`, an item's or a collection's, is `to` now.
-    pub fn moved(&mut self, from: &Path, to: &Path) {
-        for e in &mut self.0 {
-            if let Some(at) = moved_to(&e.item, from, to) {
-                e.item = at;
-            }
-        }
+    /// Items are elsewhere now perhaps: what is being typed in them goes on there.
+    pub(super) fn went(&mut self, w: &Went) {
+        self.open.iter_mut().map(|e| &mut e.item).chain(self.ahead.iter_mut().map(|(_, to)| to)).for_each(|dir| w.follow(dir));
+        self.ahead.extend(w.folders.iter().cloned());
+    }
+
+    /// Where the item a row has in `dir` is.
+    pub(super) fn now(&self, dir: &Path) -> PathBuf {
+        self.ahead.iter().find_map(|(from, to)| moved_to(dir, from, to)).unwrap_or_else(|| dir.to_path_buf())
+    }
+
+    /// The rows are as the disk is.
+    pub(super) fn caught_up(&mut self) {
+        self.ahead.clear();
     }
 
     /// The items in `dirs` went to the trash.
     pub fn trashed(&mut self, dirs: &[PathBuf]) {
-        self.0.retain(|e| !dirs.contains(&e.item));
+        self.open.retain(|e| !dirs.contains(&e.item));
     }
 }
 
@@ -110,17 +128,17 @@ fn in_view(s: &App) -> Option<&Item> {
 
 /// Something of the item in view is being typed: Delete, Cut and Copy are the text's then.
 pub(super) fn editing(s: &App) -> bool {
-    !s.library.edits.0.is_empty() && in_view(s).is_some_and(|i| s.library.edits.on(&i.dir))
+    !s.library.edits.open.is_empty() && in_view(s).is_some_and(|i| s.library.edits.on(&i.dir))
 }
 
 /// Once a frame: what was being typed in an item no longer in view is written.
 pub(super) fn settle_edits(s: &mut App) {
-    if s.library.edits.0.is_empty() {
+    if s.library.edits.open.is_empty() {
         return;
     }
-    let shown = in_view(s).map(|i| i.dir.clone());
+    let shown = in_view(s).map(|i| s.library.edits.now(&i.dir));
     // One that failed isn't tried again on every frame, only as it is left once more.
-    let out: Vec<(PathBuf, What)> = s.library.edits.0.iter().filter(|e| e.error.is_none() && Some(&e.item) != shown.as_ref()).map(|e| (e.item.clone(), e.what.clone())).collect();
+    let out: Vec<(PathBuf, What)> = s.library.edits.open.iter().filter(|e| e.error.is_none() && Some(&e.item) != shown.as_ref()).map(|e| (e.item.clone(), e.what.clone())).collect();
     for (item, what) in out {
         left(s, &item, &what);
     }
@@ -129,7 +147,7 @@ pub(super) fn settle_edits(s: &mut App) {
 /// The window is closing, or the app quitting: everything typed is written, but for a key not
 /// decided on.
 pub(super) fn settle_all(s: &mut App) {
-    let all: Vec<(PathBuf, What)> = s.library.edits.0.iter().map(|e| (e.item.clone(), e.what.clone())).collect();
+    let all: Vec<(PathBuf, What)> = s.library.edits.open.iter().map(|e| (e.item.clone(), e.what.clone())).collect();
     for (item, what) in all {
         left(s, &item, &what);
     }
@@ -140,7 +158,7 @@ pub(super) fn settle_all(s: &mut App) {
 pub(super) fn holds(s: &mut App, how: Closing) -> bool {
     settle_all(s);
     let mut item = None;
-    for e in s.library.edits.0.iter_mut().filter(|e| e.what != What::Key) {
+    for e in s.library.edits.open.iter_mut().filter(|e| e.what != What::Key) {
         if e.held.replace(e.edit.text.clone()).as_ref() != Some(&e.edit.text) {
             item.get_or_insert_with(|| e.item.clone());
         }
@@ -179,6 +197,7 @@ pub(super) fn left(s: &mut App, item: &Path, what: &What) {
 pub(super) fn write(s: &mut App, item: &Path, what: &What) -> bool {
     let Some(e) = s.library.edits.get(item, what) else { return true };
     let typed = e.typed().to_string();
+    let item = &e.item.clone();
     let done = match what {
         _ if !e.changed() => {
             s.library.edits.close(item, what);
@@ -190,7 +209,7 @@ pub(super) fn write(s: &mut App, item: &Path, what: &What) -> bool {
     };
     let Err(e) = done else {
         s.library.edits.close(item, what);
-        reload_items(s, &[item.to_path_buf()]);
+        reload_items(s, std::slice::from_ref(item));
         return true;
     };
     tracing::warn!("couldn't write {}: {e}", item.display());
@@ -235,10 +254,12 @@ pub(super) fn commit_key(s: &mut App, item: &Path, tx: &mut Tx) {
     if s.library.back.moves.borrow().renaming(item) {
         return;
     }
+    // Its row may be the one it had before its collection was renamed.
+    let item = &s.library.edits.now(item);
     let to = item.with_file_name(&new);
-    s.library.back.own([item.to_path_buf(), to]);
+    s.library.back.own([item.clone(), to]);
     let root = d.lib.project.root.clone();
-    moves::start(s, Todo::Key(NewKey { root, item: item.to_path_buf(), old, new }));
+    moves::start(s, Todo::Key(NewKey { root, item: item.clone(), old, new }));
 }
 
 /// The key is the item's, whose folder is `Ok`'s now; or why not.
@@ -252,12 +273,11 @@ pub(super) fn keyed(s: &mut App, k: &NewKey, r: Result<PathBuf, Error>, tx: &mut
             s.library.edits.close(&to, &What::Key);
             // It may have waited for a long copy: whoever is at another paper or field by now, or
             // typing, is left alone.
-            let row = s.library.row_at(&to);
-            if !super::shown(s) || tx.focused() != Some(detail::KEY_FIELD) || row.is_none() || s.library.table.cursor() != row.as_deref() {
+            if !super::shown(s) || tx.focused() != Some(detail::KEY_FIELD) || s.library.cursor_at().as_ref() != Some(&to) {
                 return;
             }
-            if s.library.selected_item().is_some_and(|i| i.dir == to) {
-                s.library.table.reveal(row.unwrap_or_default(), tx);
+            if let Some(row) = s.library.row_at(&to).filter(|_| s.library.selected_item().is_some_and(|i| i.dir == to)) {
+                s.library.table.reveal(row, tx);
             } else {
                 // Linked elsewhere: the whole project is being read again, and it's selected then.
                 s.library.reveal_after = Some((k.root.clone(), to));
@@ -292,8 +312,14 @@ pub(super) fn commit_tag(s: &mut App, item: &Path, tx: &mut Tx) {
 
 pub fn remove_tag(s: &mut App, tag: &str) {
     let Some(dir) = s.library.selected_item().map(|i| i.dir.clone()) else { return };
-    match lanti_library::edit::remove_tag(&dir, tag) {
-        Ok(()) => reload_items(s, &[dir]),
+    let done = lanti_library::edit::remove_tag(&dir, tag);
+    edited(s, &dir, done);
+}
+
+/// What a small change to the item in `dir`, with no field to say it under, came to.
+pub(super) fn edited(s: &mut App, dir: &Path, done: Result<(), Error>) {
+    match done {
+        Ok(()) => reload_items(s, &[dir.to_path_buf()]),
         Err(e) => s.library.failed = Some(Failed { title: t::library_couldnt_save().to_string(), details: Some(super::why::why_at(&e)), shown: false }),
     }
 }

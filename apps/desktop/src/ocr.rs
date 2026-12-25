@@ -197,6 +197,7 @@ impl Ocr {
     /// forgotten. (Only the view on screen cancelled work, so a closed tab's recognition kept
     /// running and starting pages: PP-OCR, 1.8 GB, on the Codex Gigas after its tab closed.)
     pub fn forget(&mut self, doc: u64) {
+        crate::library::ocr::forget(doc);
         let mut sh = self.shared.0.lock().unwrap();
         if let Some(w) = sh.wanted.get_mut(&self.window) {
             w.retain(|k| k.0 != doc);
@@ -404,6 +405,8 @@ fn worker(
         let params = OcrParams { force, ..OcrParams::default() };
         let event = match if force { Ok(true) } else { doc.ocr_regions(page).map(|r| !r.is_empty()) } {
             Ok(false) => Event::Nothing(key),
+            // A library attachment's, recognised before: no recogniser is needed.
+            Ok(true) if !force && let Some(words) = crate::library::ocr::known(&doc, page, |p, words| shared.0.lock().unwrap().tell(&Event::Finished((doc.id(), p), words, 0.0))) => Event::Finished(key, words, 0.0),
             Ok(true) => {
                 // Windows and Linux: PP-OCR's models come with the first scan that needs them.
                 #[cfg(any(windows, target_os = "linux"))]
@@ -436,7 +439,10 @@ fn worker(
                             eprintln!("trace: {:>7.1} ms OCR: Vision ready", crate::app::process_ms());
                         }
                         match result {
-                            Ok(o) => Event::Finished(key, o.word_count(), o.ms),
+                            Ok(o) => {
+                                crate::library::ocr::keep(&doc, page, &o);
+                                Event::Finished(key, o.word_count(), o.ms)
+                            }
                             Err(e) if e.kind == reader_core::ErrorKind::Cancelled => Event::Cancelled(key),
                             Err(e) if e.kind == reader_core::ErrorKind::Unsupported => Event::Unavailable(key, e.to_string(), generation),
                             Err(e) => Event::Failed(key, e.to_string()),
@@ -549,6 +555,7 @@ pub fn visible(s: &mut App, doc: &Document, vis: std::ops::Range<usize>) {
         s.ocr.seen_engine_gen = generation;
         s.ocr.state.retain(|_, st| !matches!(st, State::Unavailable | State::Failed));
     }
+    crate::library::ocr::shows(s, doc);
     let id = doc.id();
     let n = doc.page_count();
     let near: Vec<usize> = (vis.start.saturating_sub(2)..(vis.end + 2).min(n)).filter(|p| !vis.contains(p)).collect();

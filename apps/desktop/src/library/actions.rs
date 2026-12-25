@@ -151,6 +151,11 @@ pub fn import_zotero(s: &mut App, tx: &mut Tx) {
     import::start(s, tx);
 }
 
+/// Import a folder of PDFs…: every PDF in it copied into the project shown.
+pub fn import_folder(s: &mut App, tx: &mut Tx) {
+    folder::choose(s, tx);
+}
+
 /// Show in Finder: inside the item's folder with its paper selected, not the folder selected in
 /// its parent. An item with no attachment on disk shows its `ref.bib`, and one without that the
 /// folder itself.

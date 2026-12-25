@@ -7,15 +7,16 @@ use crate::cmd::library::common::{ended, rel};
 use crate::cmd::library::{ProjectArgs, ProjectDoc, fail, project, project_doc};
 use crate::Global;
 use super::schema;
-use crate::out::{BIN, Fail, err_line, line, note, print_json};
+use crate::out::{BIN, Fail, err_line, line, print_json};
 use clap::{Args, ValueEnum};
 use lanti_library::ingest::fetch;
 use lanti_library::ingest::{self, Action, AddError, AddOptions, Added, Ingest, NewVersion, Request, Services};
+use lanti_library::item::LOCK_FILE;
 use lanti_library::net::Net;
-use lanti_library::{Error, Library};
+use lanti_library::{Error, Library, Project};
 use schemars::JsonSchema;
 use serde::Serialize;
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::path::Path;
 
 #[derive(Args, Debug)]
@@ -82,13 +83,16 @@ pub struct FetchArgs {
 pub struct ErrorDoc {
     pub(crate) code: String,
     pub(crate) message: String,
+    /// The file or folder it is about.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     hint: Option<String>,
 }
 
 impl ErrorDoc {
     pub fn new(code: impl Into<String>, message: impl Into<String>, hint: Option<String>) -> Self {
-        ErrorDoc { code: code.into(), message: message.into(), hint }
+        ErrorDoc { code: code.into(), message: message.into(), file: None, hint }
     }
 
     /// What went wrong with one of several things; the command ends with the first one's exit
@@ -96,7 +100,7 @@ impl ErrorDoc {
     pub(crate) fn of(e: Error, first_exit: &mut Option<u8>) -> Self {
         let f = fail(e);
         first_exit.get_or_insert(f.exit);
-        ErrorDoc::new(f.code, f.message, f.hint)
+        ErrorDoc { file: f.file, ..ErrorDoc::new(f.code, f.message, f.hint) }
     }
 }
 
@@ -183,6 +187,9 @@ pub struct AddResultDoc {
     /// For `replaced`: the item's annotations found again in the new PDF (spec 5), unless a dry run.
     #[serde(skip_serializing_if = "Option::is_none")]
     relocated: Option<crate::cmd::library_annotate::RelocateSummary>,
+    /// They couldn't be found again (why): `lib relocate` tries again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    relocate_failed: Option<String>,
 }
 
 /// `lanti.lib-add/1`
@@ -199,7 +206,7 @@ pub struct LibAddDoc {
 }
 
 fn result_doc(label: &str, status: &str) -> AddResultDoc {
-    AddResultDoc { input: label.to_string(), status: status.into(), key: None, path: None, incomplete: None, resolved: None, attachment: None, download_failed: None, possible_duplicates: Vec::new(), lost: Vec::new(), existing: None, error: None, relocated: None }
+    AddResultDoc { input: label.to_string(), status: status.into(), key: None, path: None, incomplete: None, resolved: None, attachment: None, download_failed: None, possible_duplicates: Vec::new(), lost: Vec::new(), existing: None, error: None, relocated: None, relocate_failed: None }
 }
 
 fn entry_type(s: &str) -> Result<String, String> {
@@ -214,8 +221,6 @@ pub(super) fn services(net: &Net) -> Services<'_> {
 
 pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
-    let mut lib = super::read_to_add(&p);
-    let net = Net::from_env();
     let opts = AddOptions {
         collection: a.collection.clone().unwrap_or_default(),
         tags: a.tags.clone(),
@@ -228,8 +233,9 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         to: a.to.clone(),
     };
     // Each argument read first: one that isn't anything is its own failure, the rest go ahead.
-    let mut requests: Vec<Result<Request, (String, Fail)>> = Vec::new();
-    requests.extend(a.new.as_deref().map(|kind| Ok(ingest::blank(kind))));
+    let mut requests: Vec<Asked> = Vec::new();
+    let with = |r: Request| Ok((r, opts.clone()));
+    requests.extend(a.new.as_deref().map(|kind| with(ingest::blank(kind))));
     let mut stdin_read = false;
     for w in &a.what {
         let read = if w == "-" {
@@ -256,19 +262,30 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             }
         };
         match read {
-            Ok(rs) => requests.extend(rs.into_iter().map(Ok)),
-            Err(e) => requests.push(Err((w.clone(), fail(e)))),
+            Ok(rs) => requests.extend(rs.into_iter().map(with)),
+            Err(e) => requests.push(Err((w.clone(), e))),
         }
     }
+    ended(add_all(&p, requests, a.dry_run, false, g)?, "add_failed")
+}
+
+/// Something to add and how, or what was given and why nothing can be made of it.
+pub(super) type Asked = Result<(Request, AddOptions), (String, Error)>;
+
+/// Add `requests` to the project `p` and report what came of each: the exit status of the first
+/// that didn't go in, not counting what the project has already when it may have some (`again`).
+pub(super) fn add_all(p: &Project, requests: Vec<Asked>, dry_run: bool, again: bool, g: &Global) -> Result<Option<u8>, Fail> {
+    let mut lib = super::read_to_add(p);
+    let net = Net::from_env();
     let mut ing = Ingest::new(&mut lib, services(&net));
     // Together, for references go in many at a time; reported in the order they were given.
-    let readable: Vec<(&Request, &AddOptions)> = requests.iter().flatten().map(|r| (r, &opts)).collect();
+    let readable: Vec<(&Request, &AddOptions)> = requests.iter().flatten().map(|(r, opts)| (r, opts)).collect();
     let remember = crate::library_state::Remember::default();
     let mut outcomes = VecDeque::with_capacity(readable.len());
     ing.add_all(&readable, |outcome| {
         // The BibTeX as fetched, for the update check to come (spec 7.3, 8).
         if let Ok(Added { fetched: Some(bib), key, .. }) = &outcome
-            && !a.dry_run
+            && !dry_run
         {
             remember.fetched(&p.root, key, bib);
         }
@@ -277,10 +294,10 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let mut results = Vec::new();
     let mut first_exit = None;
     for r in requests {
-        let (label, lost, outcome) = match r {
-            Err((label, f)) => (label, Vec::new(), Err(AddError::Failed(lanti_library::Error::new(f.code, f.message.clone())))),
-            Ok(req) => match outcomes.pop_front() {
-                Some(outcome) => (req.label, req.lost, outcome),
+        let (label, lost, chosen, outcome) = match r {
+            Err((label, e)) => (label, Vec::new(), false, Err(AddError::Failed(e))),
+            Ok((req, opts)) => match outcomes.pop_front() {
+                Some(outcome) => (req.label, req.lost, opts.new_version.is_some(), outcome),
                 None => break,
             },
         };
@@ -302,27 +319,29 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
                 d.lost = lost.into_iter().map(|l| super::file::LostDoc::of(None, l)).collect();
                 match added.relocated {
                     Some(Ok(r)) => d.relocated = Some(r.into()),
-                    Some(Err(e)) => note(format!("{}: its annotations couldn't be found again: {} (`{BIN} lib relocate {}` tries again)", added.key, e.message, added.key)),
+                    Some(Err(e)) => d.relocate_failed = Some(e.message),
                     None => {}
                 }
                 d
             }
             Err(AddError::Duplicate { rule, key, dir }) => {
-                first_exit.get_or_insert(1);
                 let mut d = result_doc(&label, "duplicate");
-                d.error = Some(ErrorDoc { code: "duplicate".into(), message: format!("the project has it already: {key} ({})", rule.describe()), hint: Some("--force adds it anyway".into()) });
+                if !again {
+                    first_exit.get_or_insert(1);
+                }
+                d.error = (!again).then(|| ErrorDoc::new("duplicate", format!("the project has it already: {key} ({})", rule.describe()), Some("--force adds it anyway".into())));
                 d.existing = Some(ExistingDoc { key, path: rel(&p.root, &dir), rule: Some(rule.code().into()), have: None, new: None });
                 d
             }
             Err(AddError::OtherVersion { key, dir, have, new }) => {
                 first_exit.get_or_insert(1);
                 let mut d = result_doc(&label, "other_version");
-                d.error = Some(ErrorDoc {
-                    code: "other_version".into(),
-                    message: format!("the project has this arXiv paper as {key} in version {have}; this is version {new}"),
+                d.error = Some(ErrorDoc::new(
+                    "other_version",
+                    format!("the project has this arXiv paper as {key} in version {have}; this is version {new}"),
                     // Given already: what was added brought no PDF, only its data.
-                    hint: Some(if a.new_version.is_some() { "there's no PDF here to put into the item; --force adds this as an item of its own" } else { "--new-version replace puts this PDF in place of the item's; --new-version attach adds it beside it" }.into()),
-                });
+                    Some(if chosen { "there's no PDF here to put into the item; --force adds this as an item of its own" } else { "--new-version replace puts this PDF in place of the item's; --new-version attach adds it beside it" }.into()),
+                ));
                 d.existing = Some(ExistingDoc { key, path: rel(&p.root, &dir), rule: Some("arxiv".into()), have: Some(have), new: Some(new) });
                 d
             }
@@ -335,13 +354,13 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         results.push(doc);
     }
     let added = results.iter().filter(|r| matches!(r.status.as_str(), "added" | "replaced" | "attached")).count();
-    let doc = LibAddDoc { schema: schema("lib-add"), project: project_doc(&p), dry_run: a.dry_run, added, failed: results.len() - added, results };
+    let doc = LibAddDoc { schema: schema("lib-add"), project: project_doc(p), dry_run, added, failed: results.iter().filter(|r| r.error.is_some()).count(), results };
     if g.json {
         print_json(&doc)?;
     } else {
         print_add(&doc)?;
     }
-    ended(first_exit, "add_failed")
+    Ok(first_exit)
 }
 
 fn print_add(doc: &LibAddDoc) -> Result<(), Fail> {
@@ -371,11 +390,20 @@ fn print_add(doc: &LibAddDoc) -> Result<(), Fail> {
                 {
                     line(format!("  annotations: {} checked, {} moved, {} unlocated", x.checked, x.moved, x.unlocated))?;
                 }
+                if !r.lost.is_empty() {
+                    line(format!("  not kept: {}", r.lost.iter().map(|l| l.field.as_str()).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>().join(", ")))?;
+                }
+                if let Some(m) = &r.relocate_failed {
+                    err_line(&format!("  its annotations couldn't be found again: {m} (`{BIN} lib relocate {}` tries again)", r.key.as_deref().unwrap_or("")));
+                }
                 if !r.possible_duplicates.is_empty() {
                     line(format!("  possibly the same paper as {} (same title, first author and year)", r.possible_duplicates.join(", ")))?;
                 }
             }
             _ => {
+                if let (None, Some(x)) = (&r.error, &r.existing) {
+                    line(format!("already in: {}  {}  ({})", x.key, x.path, r.input))?;
+                }
                 if let Some(e) = &r.error {
                     err_line(&format!("error[{}]: {}: {}", e.code, r.input, e.message));
                     if let Some(h) = &e.hint {
@@ -478,7 +506,8 @@ pub struct LibFetchDoc {
     dry_run: bool,
     fetched: usize,
     failed: usize,
-    /// Every file lock.toml lists that wasn't on disk, by key then name.
+    /// Every file lock.toml lists that wasn't on disk, by key then name; before them each lock.toml
+    /// that doesn't read, as `failed`.
     files: Vec<FetchFileDoc>,
 }
 
@@ -496,6 +525,14 @@ pub fn fetch(a: &FetchArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let mut ing = Ingest::new(&mut lib, services(&net));
     let mut files = Vec::new();
     let mut first_exit = None;
+    // What one that doesn't read lists can't be told: not "nothing missing".
+    for i in &items {
+        for e in i.errors.iter().filter(|e| e.file == LOCK_FILE) {
+            let path = i.dir.join(LOCK_FILE);
+            let error = ErrorDoc::of(lanti_library::Error::new(if e.os_error.is_some() { "io" } else { "unparseable" }, e.message.clone()).at(&path), &mut first_exit);
+            files.push(FetchFileDoc { key: i.key.clone(), name: LOCK_FILE.into(), path: rel(&p.root, &path), url: None, status: "failed".into(), bytes: None, hash_recorded: false, error: Some(error) });
+        }
+    }
     for m in &missing {
         let mut d = FetchFileDoc { key: m.item.key.clone(), name: m.entry.name.clone(), path: rel(&p.root, &m.path()), url: m.entry.url.clone(), status: "would_fetch".into(), bytes: None, hash_recorded: false, error: None };
         if a.dry_run && m.entry.url.is_some() {

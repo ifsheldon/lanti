@@ -61,6 +61,49 @@ fn check_name(name: &str) -> std::result::Result<(), NameProblem> {
     Ok(())
 }
 
+/// The longest name written, in bytes: file systems stop at 255, but Windows counts the whole
+/// path (260), and a name this long says no more than its first part.
+pub const NAME_MAX: usize = 120;
+
+/// `s` as a name on every system: composed as one form, the characters none allows replaced or
+/// dropped, no dot or space at its ends, cut to `max` bytes. Empty when nothing is left.
+pub fn clean(s: &str, max: usize) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.nfc().peekable();
+    while let Some(c) = chars.next() {
+        let c = match c {
+            '/' | '\\' | '|' => '-',
+            ':' => {
+                // `Attention: a survey` reads best as `Attention - a survey`, `5:30` as `5-30`.
+                if !out.ends_with(' ') && chars.peek().is_some_and(|c| c.is_whitespace()) {
+                    out.push(' ');
+                }
+                '-'
+            }
+            '"' => '\'',
+            '<' | '>' | '*' | '?' => continue,
+            c if c.is_control() || c.is_whitespace() => ' ',
+            c => c,
+        };
+        if c != ' ' || !(out.ends_with(' ') || out.is_empty()) {
+            out.push(c);
+        }
+    }
+    let edge = |c: char| c == '.' || c == ' ';
+    let s = out.trim_matches(edge);
+    let s = s.get(..s.floor_char_boundary(max)).unwrap_or(s).trim_end_matches(edge);
+    s.to_string()
+}
+
+/// A folder's name for a collection called `name` elsewhere: in Zotero, or in a folder of PDFs.
+pub fn folder(name: &str) -> String {
+    let s = clean(name, NAME_MAX);
+    if s.is_empty() {
+        return "Untitled".to_string();
+    }
+    if key::is_reserved(&s) { format!("{s}_") } else { s }
+}
+
 /// `name` as macOS and Windows compare it: without case, an accent one character or two.
 pub(crate) fn folded(name: &str) -> String {
     name.nfd().flat_map(char::to_lowercase).collect()
@@ -99,6 +142,11 @@ impl Target {
     }
 }
 
+/// What is at `dir` is an item, or a link to one, where a collection was meant.
+pub(crate) fn not_one(dir: &Path) -> Error {
+    Error::new("invalid_argument", format!("{} is an item, not a collection", dir.display())).at(dir)
+}
+
 /// Whether there is a collection's folder at `dir` to put things in. Refused
 /// (`invalid_argument`) when a symbolic link, a file, an item or a link to one is there.
 pub(crate) fn enterable(dir: &Path) -> Result<bool> {
@@ -107,7 +155,7 @@ pub(crate) fn enterable(dir: &Path) -> Result<bool> {
         Err(_) => Ok(false),
         Ok(m) if m.is_symlink() => no("is a symlink: nothing is written through one"),
         Ok(m) if !m.is_dir() => no("isn't a folder"),
-        Ok(_) if link::is_leaf(dir) => no("is an item, not a collection"),
+        Ok(_) if link::is_leaf(dir) => Err(not_one(dir)),
         Ok(_) => Ok(true),
     }
 }
@@ -163,6 +211,15 @@ pub fn create(project: &Project, parent: &[String], name: &str) -> Result<PathBu
     Ok(new)
 }
 
+/// The collection `parts`, made with those above it where they aren't there yet: its path, spelled as
+/// it is on disk.
+pub fn ensure(project: &Project, parts: &[String]) -> Result<String> {
+    let _held = guard::projects([project.root.as_path()])?;
+    let t = target(project, parts)?;
+    std::fs::create_dir_all(&t.dir).map_err(|e| Error::io(&t.dir, e))?;
+    Ok(t.parts.join("/"))
+}
+
 /// There is no collection `parts` (`no_such_collection`).
 pub fn missing(project: &Project, parts: &[String]) -> Error {
     Error::new("no_such_collection", format!("no collection {} in the project at {}", parts.join("/"), project.root.display()))
@@ -194,6 +251,16 @@ pub fn check_rename(project: &Project, parts: &[String], name: &str) -> std::res
     if folders(project, parts).iter().any(|d| taken_beside(d, name)) { Err(NameProblem::Taken) } else { Ok(()) }
 }
 
+/// The folders of the collection `parts`, which can be renamed to `name`; or why it can't. All that
+/// [`rename`] looks at first, for a dry run too.
+pub fn renamable(project: &Project, parts: &[String], name: &str) -> Result<Vec<PathBuf>> {
+    if parts.last().is_some_and(|p| p == name) {
+        return Err(Error::new("invalid_argument", format!("the collection is called {name} already")));
+    }
+    check_rename(project, parts, name).map_err(|p| p.error(name))?;
+    Some(folders(project, parts)).filter(|f| !f.is_empty()).ok_or_else(|| missing(project, parts))
+}
+
 /// What [`rename`] did.
 #[derive(Debug, Default)]
 pub struct Renamed {
@@ -210,14 +277,7 @@ pub fn rename(project: &Project, parts: &[String], name: &str) -> Result<Renamed
     let _held = guard::projects([project.root.as_path()])?;
     // As they are now, not as the caller last read the project.
     let links = scan::folders(project).links;
-    if parts.last().is_some_and(|p| p == name) {
-        return Err(Error::new("invalid_argument", format!("the collection is called {name} already")));
-    }
-    check_rename(project, parts, name).map_err(|p| p.error(name))?;
-    let found = folders(project, parts);
-    if found.is_empty() {
-        return Err(missing(project, parts));
-    }
+    let found = renamable(project, parts, name)?;
     let mut done: Vec<(PathBuf, PathBuf)> = Vec::new();
     for from in found {
         let to = from.with_file_name(name);

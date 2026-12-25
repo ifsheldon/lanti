@@ -345,7 +345,7 @@ markup-polygon = Polígono
 markup-polyline = Líneas conectadas
 markup-caret = Marca de inserción
 markup-line-width = Grosor de línea
-markup-redact = Redactar
+markup-redact = Censurar
 markup-edit-text = Editar texto
 markup-text-size = Tamaño
 markup-text-font = Fuente
@@ -370,11 +370,11 @@ scope-range = Intervalo
 crop-apply-to = Aplicar a
 crop-misses-pages = El recuadro no cubre esas páginas
 crop-needs-box = Primero arrastra un recuadro en la página
-crop-note = Oculta lo que queda fuera del recuadro. Redactar elimina el contenido.
+crop-note = Oculta lo que queda fuera del recuadro. Censurar elimina el contenido.
 crop-fit-to-content = Ajustar al contenido
 crop-reset = Restablecer recorte
 crop-button = Recortar
-crop-button-help = Intro. Oculta lo que queda fuera del recuadro; Redactar elimina el contenido
+crop-button-help = Intro. Oculta lo que queda fuera del recuadro; Censurar elimina el contenido
 page-size-title = Tamaño de página
 page-size-about = Coloca las páginas en otro papel. Al escalar para ajustar, todo se conserva; al mantener el tamaño, se oculta lo que queda más allá del nuevo borde.
 page-size-size = Tamaño
@@ -432,9 +432,9 @@ not-saved-page-count = { $got ->
    *[other] No se guardó: el resultado tiene { $got } páginas en lugar de { $want }
 }
 not-saved-redactions = { $count ->
-    [one] No se guardó: queda { $count } carácter bajo las redacciones (“{ $sample }”)
-    [many] No se guardó: quedan { $count } de caracteres bajo las redacciones (“{ $sample }”)
-   *[other] No se guardó: quedan { $count } caracteres bajo las redacciones (“{ $sample }”)
+    [one] No se guardó: queda { $count } carácter bajo las censuras (“{ $sample }”)
+    [many] No se guardó: quedan { $count } de caracteres bajo las censuras (“{ $sample }”)
+   *[other] No se guardó: quedan { $count } caracteres bajo las censuras (“{ $sample }”)
 }
 not-saved-unchecked = No se guardó: no se pudo comprobar el resultado ({ $error })
 cant-read = No se puede leer { $name }: { $error }
@@ -623,14 +623,14 @@ redact-mark-hit = Marcar
 redact-mark-hit-help = Marcar la coincidencia actual
 redact-mark-all = Marcar todas ({ $count })
 redact-mark-all-help = Marcar todas las coincidencias
-redact-apply-ellipsis = Aplicar redacciones…
+redact-apply-ellipsis = Aplicar censuras…
 redact-confirm = { $count ->
-    [one] ¿Aplicar { $count } redacción?
-    [many] ¿Aplicar { $count } de redacciones?
-   *[other] ¿Aplicar { $count } redacciones?
+    [one] ¿Aplicar { $count } censura?
+    [many] ¿Aplicar { $count } de censuras?
+   *[other] ¿Aplicar { $count } censuras?
 }
 redact-about = El texto, los píxeles de las imágenes y las anotaciones que hay bajo las áreas marcadas se eliminan y se cubren de negro. Cuando guardes, desaparecerán del archivo; hasta entonces, Deshacer los recupera.
-redact-apply = Aplicar redacciones
+redact-apply = Aplicar censuras
 form-certified = Este documento está certificado: rellenar el formulario puede invalidar la certificación
 form-certified-locked = Este documento está certificado contra cualquier cambio: rellenar el formulario invalida la certificación
 redact-pictures = Donde algo no pueda eliminarse con exactitud, esa parte de la página se convierte en una imagen.
@@ -644,9 +644,9 @@ redact-not-applied = No se aplicó.
 redact-not-applied-because = No se aplicó: { $error }
 redact-unchecked = No se aplicó: no se pudo comprobar el resultado ({ $error }).
 redact-left = { $count ->
-    [one] No se aplicó: no se pudo eliminar { $count } carácter bajo las marcas (“{ $sample }”). Puede que el texto esté dibujado de una forma que la herramienta de redacción aún no puede reescribir.
-    [many] No se aplicó: no se pudieron eliminar { $count } de caracteres bajo las marcas (“{ $sample }”). Puede que el texto esté dibujado de una forma que la herramienta de redacción aún no puede reescribir.
-   *[other] No se aplicó: no se pudieron eliminar { $count } caracteres bajo las marcas (“{ $sample }”). Puede que el texto esté dibujado de una forma que la herramienta de redacción aún no puede reescribir.
+    [one] No se aplicó: no se pudo eliminar { $count } carácter bajo las marcas (“{ $sample }”). Puede que el texto esté dibujado de una forma que la herramienta de censura aún no puede reescribir.
+    [many] No se aplicó: no se pudieron eliminar { $count } de caracteres bajo las marcas (“{ $sample }”). Puede que el texto esté dibujado de una forma que la herramienta de censura aún no puede reescribir.
+   *[other] No se aplicó: no se pudieron eliminar { $count } caracteres bajo las marcas (“{ $sample }”). Puede que el texto esté dibujado de una forma que la herramienta de censura aún no puede reescribir.
 }
 text-cant-set = No se puede componer { $chars } ni con { $font } ni con las fuentes estándar
 text-box-cant-set = No se puede componer { $chars }: ninguna fuente de este ordenador lo tiene
@@ -757,7 +757,7 @@ language = Idioma
 language-about = Los menús, botones y mensajes de la app
 # Settings > General: saves edits to the file they came from once editing pauses (off by default).
 auto-save = Guardar cambios automáticamente
-auto-save-about = Unos segundos después de dejar de editar, los cambios se guardan en su archivo. Los documentos nuevos, los PDF firmados y las redacciones siguen esperando a Guardar.
+auto-save-about = Unos segundos después de dejar de editar, los cambios se guardan en su archivo. Los documentos nuevos, los PDF firmados y las censuras siguen esperando a Guardar.
 language-system = Predeterminado del sistema
 language-system-is = Predeterminado del sistema ({ $name })
 cut = Cortar
@@ -940,7 +940,7 @@ updates-source = Esta copia se compiló a partir del código fuente, por lo que 
 updates-disabled = Las actualizaciones están desactivadas en esta sesión.
 updates-managed = Tu organización gestiona las actualizaciones en este ordenador.
 updates-check-auto = Buscar actualizaciones automáticamente
-updates-check-auto-about = Una vez al día se pregunta a GitHub por la última versión. Si está desactivado, solo cuando elijas “Buscar actualizaciones”.
+updates-check-auto-about = Una vez al día se pregunta a GitHub por la última versión. Si está desactivado, solo cuando elijas «Buscar actualizaciones».
 updates-check-off = No se buscan versiones nuevas automáticamente.
 update-channel = Canal de actualizaciones
 update-channel-about = El canal Estable recibe versiones probadas. El canal Dev recibe cada cambio en cuanto se integra, varias veces al día.
@@ -1556,7 +1556,7 @@ agents-resume = Reanudar
 agents-undo-changes = Deshacer sus cambios
 agents-step-reading = Leyendo
 agents-step-marking = Marcando
-agents-step-redacting = Aplicando redacciones
+agents-step-redacting = Aplicando censuras
 agents-step-turning = Girando páginas
 agents-step-arranging = Organizando páginas
 agents-step-writing = Escribiendo
@@ -3332,7 +3332,7 @@ library-lookup = Buscar datos bibliográficos
 library-lookup-about = El DOI, el identificador de arXiv o el ISBN de un artículo se envía a doi.org, arXiv o catálogos de bibliotecas. Si está desactivado, los artículos añadidos así quedan por completar. Lo que busca la extensión del navegador no se ve afectado.
 library-download = Descargar los PDF de los artículos
 library-download-about = Un artículo añadido desde arXiv llega con su PDF. Si está desactivado, suelta tú el PDF sobre el artículo. Si pegas la dirección de un PDF, se descarga igualmente.
-library-switched-off = “{ $switch }” está desactivado en los ajustes, en “{ $section }”.
+library-switched-off = «{ $switch }» está desactivado en los ajustes, en «{ $section }».
 library-tools = Línea de comandos y agentes de IA
 library-tools-start = Instalar el comando { $command } y la skill para agentes de IA
 library-tools-start-skill = Instalar la skill para agentes de IA
@@ -3390,7 +3390,7 @@ welcome-existing = { $count ->
 library-open-existing = Abrir un proyecto existente…
 library-not-found = No se encuentra la biblioteca
 library-not-found-about = Su carpeta no está. Si está en una unidad, conéctala y vuelve a intentarlo.
-library-try-again = Reintentar
+library-try-again = Volver a intentarlo
 library-why-denied = { $app } no tiene permiso para usar «{ $name }».
 library-why-privacy = { $app } no tiene permiso para usar «{ $name }». Permite el acceso en Ajustes del Sistema.
 library-why-full = El disco está lleno.
@@ -3429,7 +3429,7 @@ library-quit-adding-title = { $count ->
 }
 library-quit-adding-about = { $app } se cerrará automáticamente cuando esté todo añadido. Si sales ahora, lo que falta no se añadirá.
 library-quit-changing-title = Aún se están haciendo cambios en la biblioteca
-library-quit-changing-about = { $app } se cerrará automáticamente cuando todo esté movido, copiado, renombrado o eliminado. Si sales ahora, lo que falta no se hará.
+library-quit-changing-about = { $app } se cerrará automáticamente cuando todo esté movido, copiado, renombrado, eliminado o exportado. Si sales ahora, lo que falta no se hará.
 library-quit-now = Salir ahora
 library-nothing-to-add = No hay ningún DOI, id de arXiv, URL ni referencia (BibTeX, RIS y otros).
 library-bibtex-unreadable = No se puede leer este BibTeX.
@@ -3494,8 +3494,8 @@ library-exported-bib = { $count ->
    *[other] { $count } entradas exportadas a { $file }.
 }
 library-bib-left-out = { $count ->
-    [one] Se omitió { $keys }: no se puede leer su ref.bib. Selecciónalo para ver el motivo.
-   *[other] Se omitieron { $count } elementos ({ $keys }): no se pueden leer sus archivos ref.bib. Selecciona uno para ver el motivo.
+    [one] Se omitió { $keys }: no se puede leer. El motivo está en «Detalles».
+   *[other] Se omitieron { $count } elementos ({ $keys }): no se pueden leer. El motivo está en «Detalles».
 }
 library-keys-and-more = { $keys } y { $count } más
 library-couldnt-export-bib = No se pudo exportar el BibTeX
@@ -3743,6 +3743,24 @@ library-shelf-show = Mostrar en la biblioteca
 library-shelf-empty-title = Aún no hay nada que leer
 library-shelf-empty = Los artículos que estás leyendo aparecen aquí con la página en la que te quedaste, y después los nuevos, con una fila por proyecto.
 library-import-zotero = Importar desde Zotero…
+library-import-folder = Importar una carpeta de PDF…
+library-folder-picker = Elige una carpeta de PDF
+library-folder-title = Importar «{ $name }»
+library-folder-looking = Buscando PDF…
+library-folder-about = { $count ->
+    [one] Copia { $count } PDF en «{ $project }».
+   *[other] Copia { $count } PDF en «{ $project }».
+}
+library-folder-collections = Las carpetas que contiene se convierten en colecciones.
+library-folder-into = Van a la colección { $collection }.
+library-folder-stays = La carpeta original no cambia.
+library-folder-projects = No se importan porque ya son proyectos: { $names }
+library-folder-unread = No se pudieron leer: { $names }
+library-folder-none = No hay ningún PDF en «{ $name }».
+library-folder-is-project = «{ $name }» ya es un proyecto. Ábrelo y los artículos se quedan donde están.
+library-folder-open-project = Abrir proyecto
+library-folder-own = «{ $name }» ya forma parte de esta biblioteca.
+library-lost-fields = No se conservó porque la biblioteca no tiene dónde ponerlo: { $fields }
 library-zotero-title = Importar desde Zotero
 library-zotero-about = Copia en «{ $project }» los elementos, archivos, notas y anotaciones que tienes en Zotero. En Zotero no cambia nada.
 library-zotero-places = Un elemento que está en varias colecciones va a una de ellas. En las demás se pone un enlace a él.

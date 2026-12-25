@@ -6,6 +6,7 @@
 //! cases a copy in a private temporary folder is read instead ([`open`]).
 
 use lanti_library::{Error, Result};
+use lanti_ref_formats::item::is_date_field;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
 use std::collections::{HashMap, HashSet};
@@ -472,8 +473,8 @@ fn fields(db: &Db) -> Result<HashMap<i64, Vec<(String, String)>>> {
     let q = "SELECT d.itemID, f.fieldName, v.value FROM itemData d JOIN fieldsCombined f ON f.fieldID = d.fieldID JOIN itemDataValues v ON v.valueID = d.valueID ORDER BY d.itemID, d.fieldID";
     for r in db.rows(q)? {
         let (name, value) = (r.text(1), r.text(2));
-        let dated = matches!(name.as_str(), "date" | "originalDate" | "filingDate" | "issueDate" | "priorityDate" | "dateDecided" | "dateEnacted");
-        let value = if dated { date_text(&value).to_string() } else { value };
+        // `accessDate` is a time, not a date with what was typed after it.
+        let value = if is_date_field(&name) && name != "accessDate" { date_text(&value).to_string() } else { value };
         fields.entry(r.int(0)).or_default().push((name, value));
     }
     Ok(fields)

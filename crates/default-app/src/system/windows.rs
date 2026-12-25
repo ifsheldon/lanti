@@ -8,23 +8,14 @@ pub fn installed(app: App) -> bool {
     CURRENT_USER.open(r"Software\RegisteredApplications").and_then(|k| k.get_string(app.name)).is_ok()
 }
 
-pub fn exists(_id: &str) -> bool {
-    false
-}
-
-/// It goes by the extension.
-pub fn types(kind: &Kind) -> &[&'static str] {
-    std::slice::from_ref(&kind.ext)
-}
-
-pub fn handler(kind: &Kind, _: &str) -> Option<String> {
+fn handler(kind: &Kind) -> Option<String> {
     // Windows 11 24H2 keeps the choice in UserChoiceLatest, earlier ones in UserChoice.
     let exts = format!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.{}", kind.ext);
     [format!(r"{exts}\UserChoiceLatest\ProgId"), format!(r"{exts}\UserChoice")].iter().find_map(|key| CURRENT_USER.open(key).and_then(|k| k.get_string("ProgId")).ok())
 }
 
 pub fn status(app: App, kind: &Kind) -> Status {
-    if handler(kind, kind.ext).is_some_and(|p| p == super::class(app.id, kind)) {
+    if handler(kind).is_some_and(|p| p == super::class(app.id, kind)) {
         return Status::Ours;
     }
     name(kind).map_or(Status::Nothing, |n| if n == app.name { Status::Ours } else { Status::Other(n) })
@@ -43,10 +34,6 @@ fn name(kind: &Kind) -> Option<String> {
     found.ok().ok()?;
     let (name, _) = said.split_once(|c| *c == 0)?;
     Some(String::from_utf16_lossy(name)).filter(|n| !n.is_empty())
-}
-
-pub fn set(_: &Kind, _: &str, _: &str) -> Result<(), String> {
-    Err("Windows lets only the person choose".into())
 }
 
 /// Default apps, on this app.

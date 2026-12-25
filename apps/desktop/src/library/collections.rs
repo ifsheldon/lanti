@@ -93,10 +93,7 @@ pub fn can_create(s: &App) -> bool {
 /// File ▸ New collection: inside the collection whose row has the keyboard, else the one
 /// picked, else at the top level.
 pub fn new_command(s: &mut App, tx: &mut Tx) {
-    let parent = s.library.collections.focused.clone().or_else(|| match &s.library.pick {
-        Pick::Collection(c) => Some(c.clone()),
-        _ => None,
-    });
+    let parent = s.library.collections.focused.clone().or_else(|| s.library.pick.collection().map(str::to_string));
     start_new(s, tx, parent.unwrap_or_default());
 }
 
@@ -174,7 +171,9 @@ pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx)
     // Esc closed the field meanwhile, or another project shows: what is done is done, but it isn't
     // gone to.
     let here = s.library.data.as_ref().is_some_and(|d| d.lib.project.root == n.root);
-    let open = here && s.library.collections.naming.as_ref().is_some_and(|x| parts(&x.parent) == n.parent && x.old.as_deref().map(parts) == n.old);
+    // The one renamed has its new name in the field too by now (`went`).
+    let old = n.old.as_ref().map(|old| if r.is_ok() { n.path() } else { old.clone() });
+    let open = here && s.library.collections.naming.as_ref().is_some_and(|x| parts(&x.parent) == n.parent && x.old.as_deref().map(parts) == old);
     if let Err(e) = r {
         let why = super::why::why(&e);
         match &mut s.library.collections.naming {
@@ -187,17 +186,7 @@ pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx)
         return;
     }
     let st = &mut s.library;
-    let new_path = n.parent.iter().chain([&n.name]).map(String::as_str).collect::<Vec<_>>().join("/");
-    if let Some(old) = n.old.as_ref().map(|o| o.join("/")) {
-        // What was folded under the old name stays folded under the new.
-        let under = |f: &str| moved_to(f, &old, &new_path);
-        st.folded = std::mem::take(&mut st.folded).into_iter().map(|f| under(&f).unwrap_or(f)).collect();
-        if let Pick::Collection(c) = &mut st.pick
-            && let Some(to) = under(c)
-        {
-            *c = to;
-        }
-    }
+    let new_path = n.path().join("/");
     if open {
         st.collections.naming = None;
         // It may have waited for a long copy: whoever went on elsewhere meanwhile stays there.
@@ -207,8 +196,10 @@ pub(super) fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx)
         }
     }
     // The project is being read again, which shows it (an empty collection is no item's, so only a
-    // scan knows of it).
-    st.refilter();
+    // scan knows of it). A new one has nothing in it until then; the one renamed, what it had.
+    if n.old.is_none() {
+        st.refilter();
+    }
 }
 
 /// The menu of the sidebar's collection `path`: New collection inside it, Rename, Cut, Copy,

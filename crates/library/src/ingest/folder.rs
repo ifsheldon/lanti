@@ -1,0 +1,79 @@
+//! A folder of PDFs, to be added whole: each folder in it that has PDFs is a collection (spec 7.1).
+//! Only looked through here; the PDFs are then added as any file is, copied, so the folder stays
+//! as it was. It is no project and doesn't become one: a project is opened where it is.
+
+use crate::project::Project;
+use crate::{Error, Result, collection};
+use std::path::{Path, PathBuf};
+
+/// What a folder has to add.
+#[derive(Clone, Debug, Default)]
+pub struct Found {
+    /// The PDFs, those of one folder together, and the collection each folder is: its name and
+    /// those above it below the folder looked through, as collections may be called.
+    pub pdfs: Vec<(Vec<String>, Vec<PathBuf>)>,
+    /// Folders that couldn't be read, and why.
+    pub unread: Vec<Error>,
+    /// Folders in it that are projects: passed over.
+    pub projects: Vec<PathBuf>,
+}
+
+impl Found {
+    pub fn count(&self) -> usize {
+        self.pdfs.iter().map(|(_, files)| files.len()).sum()
+    }
+}
+
+/// The PDFs in `dir` and the folders below it, by name (`.pdf`), to be added to `project`. What is
+/// hidden isn't looked at, nor folders that are links, projects (`marker` is in them) or `project`'s
+/// own reference directories. `is_project` when `dir` is a project, `invalid_argument` when it is
+/// in `project`'s library.
+pub fn look(dir: &Path, project: &Project, marker: &str) -> Result<Found> {
+    let real = dir.canonicalize().map_err(|e| Error::io(dir, e))?;
+    if !real.is_dir() {
+        return Err(Error::new("invalid_argument", format!("{} isn't a folder", dir.display())).at(dir));
+    }
+    if real.join(marker).is_file() {
+        return Err(Error::new("is_project", format!("{} is a project, not a folder of PDFs", dir.display())).at(dir));
+    }
+    let own: Vec<PathBuf> = project.refs_dirs().into_iter().filter_map(|(_, r)| r.canonicalize().ok()).collect();
+    if own.iter().any(|r| real.starts_with(r)) {
+        return Err(Error::new("invalid_argument", format!("{} is in this project's library already", dir.display())).at(dir));
+    }
+    let mut found = Found::default();
+    let mut todo = vec![(real, Vec::new())];
+    while let Some((dir, parts)) = todo.pop() {
+        let entries = match std::fs::read_dir(&dir).and_then(Iterator::collect::<std::io::Result<Vec<_>>>) {
+            Ok(entries) => entries,
+            Err(e) if parts.is_empty() => return Err(Error::io(&dir, e)),
+            Err(e) => {
+                found.unread.push(Error::io(&dir, e));
+                continue;
+            }
+        };
+        let (mut files, mut folders) = (Vec::new(), Vec::new());
+        for e in entries {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name.starts_with('.') {
+                continue;
+            }
+            let path = e.path();
+            if e.file_type().is_ok_and(|t| t.is_dir()) {
+                if path.join(marker).is_file() {
+                    found.projects.push(path);
+                } else if !own.contains(&path) {
+                    folders.push((path, [parts.as_slice(), &[collection::folder(&name)]].concat()));
+                }
+            } else if path.extension().is_some_and(|x| x.eq_ignore_ascii_case("pdf")) && path.is_file() {
+                files.push(path);
+            }
+        }
+        files.sort();
+        folders.sort();
+        if !files.is_empty() {
+            found.pdfs.push((parts, files));
+        }
+        todo.extend(folders.into_iter().rev());
+    }
+    Ok(found)
+}

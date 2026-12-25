@@ -9,7 +9,7 @@ use rune::Tx;
 use std::path::{Path, PathBuf};
 
 pub(super) fn registry_path() -> Option<PathBuf> {
-    lanti_library::dirs::app_config_dir(crate::brand::BUNDLE_ID).map(|d| d.join("projects.toml"))
+    Registry::path(crate::brand::BUNDLE_ID)
 }
 
 /// The registry as it is on disk: the projects, global first.
@@ -62,11 +62,13 @@ pub fn project_menu(s: &mut App, _tx: &mut Tx) {
         }
         rows = rows.item(it);
     }
-    let rows = rows.group().item(MenuItem::new("add", reader_i18n::t::library_add_project()).icon(&rune_theme_opencode::icons::FOLDER_ADD_LEFT)).item_if(super::ON_DISK && st.data.is_some(), MenuItem::new("zotero", reader_i18n::t::library_import_zotero()).icon(&rune_theme_opencode::icons::ARROW_DOWN_TO_LINE)).item_if(st.data.is_some(), MenuItem::new("export", reader_i18n::t::library_export_bib())).done();
+    let rows = rows.group().item(MenuItem::new("add", reader_i18n::t::library_add_project()).icon(&rune_theme_opencode::icons::FOLDER_ADD_LEFT)).item_if(super::ON_DISK && st.data.is_some(), MenuItem::new("folder", reader_i18n::t::library_import_folder()).icon(&rune_theme_opencode::icons::FOLDER)).item_if(super::ON_DISK && st.data.is_some(), MenuItem::new("zotero", reader_i18n::t::library_import_zotero()).icon(&rune_theme_opencode::icons::ARROW_DOWN_TO_LINE)).item_if(st.data.is_some(), MenuItem::new("export", reader_i18n::t::library_export_bib())).done();
     let paths: Vec<PathBuf> = st.projects.iter().map(|p| p.path.clone()).collect();
     crate::own_menu::open(s, reader_i18n::t::library_switch_project(), rows, At::Under("library-projects".into()), move |s, picked, tx| {
         if picked == "add" {
             choose_folder(s, tx, false);
+        } else if picked == "folder" {
+            super::import_folder(s, tx);
         } else if picked == "zotero" {
             super::import_zotero(s, tx);
         } else if picked == "export" {
@@ -93,16 +95,21 @@ pub fn switch_project(s: &mut App, tx: &mut Tx) {
 pub fn choose_folder(_s: &mut App, tx: &mut Tx, global: bool) {
     let options = rune::FileDialogOptions { title: reader_i18n::t::library_choose_folder_title().into(), ..Default::default() };
     tx.open_folder(options, move |s: &mut App, result, _tx| {
-        let Ok(Some(dir)) = result else { return };
-        if let Err(e) = use_folder(&dir, global) {
-            s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_add_project().to_string(), details: Some(Refused::new(&e, &dir).map_or_else(|| super::why::why_at(&e), |r| r.words)), shown: false });
-            return;
+        if let Ok(Some(dir)) = result {
+            add(s, &dir, global);
         }
-        s.library.back.read_registry();
-        s.library.take_projects();
-        let dir = std::path::absolute(&dir).unwrap_or(dir);
-        switch(s, dir);
     });
+}
+
+/// `dir` as a project, and the library shows it; why not when it can't be one.
+pub(super) fn add(s: &mut App, dir: &Path, global: bool) {
+    if let Err(e) = use_folder(dir, global) {
+        s.library.failed = Some(Failed { title: reader_i18n::t::library_couldnt_add_project().to_string(), details: Some(Refused::new(&e, dir).map_or_else(|| super::why::why_at(&e), |r| r.words)), shown: false });
+        return;
+    }
+    s.library.back.read_registry();
+    s.library.take_projects();
+    switch(s, std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf()));
 }
 
 /// The system doesn't let the app at a project's folder, in words that say what to do about it.

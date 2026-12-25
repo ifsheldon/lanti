@@ -1,7 +1,7 @@
 //! The files' tabs: opened, closed, moved, and kept for the next start.
 
 use super::doc::{Unreadable, read};
-use super::{AT_ONCE, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, ask, commit, doc, find, shown_id, view};
+use super::{AT_ONCE, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, ask, commit, commit_in, doc, find, shown_id, view};
 use crate::app::App;
 use crate::edit::Closing;
 use crate::library::jobs::guarded;
@@ -43,18 +43,7 @@ pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: boo
             };
             let name = d.name();
             let item = TabItem::new(d.tab(), if vertical { String::new() } else { name.clone() }).icon(&view::ICON).status(status).allow_drop_onto(false).help(d.path.display().to_string());
-            if !vertical {
-                return item;
-            }
-            let color = if on == Some(d.id) { k.c.text_strong } else { k.c.text_base };
-            item.decorate(move |e, _| {
-                let e = e.label(name.clone());
-                if compact {
-                    return e;
-                }
-                let label = rune::text(name).font(k.ty.ui_compact).color(color).truncate_middle().w_full().a11y_hidden();
-                e.child(rune::row().pin(Some(32.0), Some(0.0), Some(26.0), Some(0.0)).center_y().child(label))
-            })
+            if vertical { super::super::strip::named(item, name, on == Some(d.id), k, compact) } else { item }
         })
         .collect()
 }
@@ -70,6 +59,8 @@ pub fn select_tab(s: &mut App, id: &str) -> bool {
 pub(super) fn show(s: &mut App, id: u64) {
     if shown_id(s) != Some(id) {
         commit(s);
+        // A menu open is about the file that showed: a file opened from outside comes under it.
+        s.own_menu = None;
         crate::library::show(s);
         s.library.files.on = Some(id);
     }
@@ -106,19 +97,28 @@ pub fn move_tab(s: &mut App, from: usize, to: usize) {
 /// A tab's ×: true when it is one of these.
 pub fn close_tab(s: &mut App, id: &str) -> bool {
     let Some(id) = s.library.files.open.iter().find(|d| d.tab() == id).map(|d| d.id) else { return false };
-    if commit(s) {
-        close(s, id);
-    }
+    leave(s, id);
     true
 }
 
 /// Close tab, on the one showing: true when one is.
 pub fn close_shown(s: &mut App) -> bool {
     let Some(id) = shown_id(s) else { return false };
-    if commit(s) {
-        close(s, id);
-    }
+    leave(s, id);
     true
+}
+
+/// Tab `id` closed by the person, once what is asked now is answered. What is typed in it that
+/// can't be written keeps it open, and shows with why under it.
+fn leave(s: &mut App, id: u64) {
+    if s.library.files.ask.is_some() {
+        return;
+    }
+    if commit_in(s, id) {
+        close(s, id);
+    } else {
+        show(s, id);
+    }
 }
 
 pub(super) fn close(s: &mut App, id: u64) {
@@ -140,6 +140,8 @@ pub(super) fn drop_doc(s: &mut App, id: u64) {
     let st = &mut s.library.files;
     let Some(at) = st.open.iter().position(|d| d.id == id) else { return };
     let d = st.open.remove(at);
+    ask::gone(s, id);
+    let st = &mut s.library.files;
     if was {
         st.on = None;
         if let Some(next) = st.open.get(at).or_else(|| at.checked_sub(1).and_then(|i| st.open.get(i))).map(|d| d.id) {
@@ -260,7 +262,7 @@ pub(super) fn load(s: &mut App, id: u64) {
 pub(super) fn load_over(s: &mut App, id: u64, closing: Option<Closing>) {
     let tx = s.library.files.lane.tx.clone();
     let Some(d) = find(s, id) else { return };
-    d.busy = true;
+    d.busy += 1;
     let (path, of) = (d.path.clone(), d.version);
     run(tx, move || News::Again(id, of, closing, read(&path).map(Box::new)), move |why| Some(News::Again(id, of, closing, Err(Unreadable { why, other: false }))));
 }

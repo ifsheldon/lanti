@@ -170,13 +170,18 @@ impl Link {
 }
 
 /// `link.toml` in `dir` made to lead to the item folder `to`; what else is in it stays.
-fn write(dir: &Path, to: &Path) -> Result<()> {
+pub(crate) fn write(dir: &Path, to: &Path) -> Result<()> {
     let path = path_to(dir, to)?;
     let file = dir.join(LINK_FILE);
     let mut doc: DocumentMut = fsio::read_opt(&file)?.and_then(|t| t.parse().ok()).unwrap_or_default();
     doc["item"] = value(to.file_name().map_or_default(|n| n.to_string_lossy().into_owned()));
     doc["path"] = value(path);
     fsio::write_atomic(&file, doc.to_string().as_bytes())
+}
+
+/// Something is at `dir` already.
+pub(crate) fn taken(dir: &Path) -> Error {
+    Error::new("key_exists", format!("{} exists", dir.display())).at(dir)
 }
 
 /// Make the folder `dir` a link to the item folder `to`. Nothing may be at `dir`. For a caller that
@@ -186,7 +191,7 @@ pub fn create(dir: &Path, to: &Path) -> Result<()> {
         std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
     }
     #[expect(clippy::create_dir, reason = "one folder, made fresh: one already there must be an error")]
-    std::fs::create_dir(dir).map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { Error::new("key_exists", format!("{} exists", dir.display())).at(dir) } else { Error::io(dir, e) })?;
+    std::fs::create_dir(dir).map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { taken(dir) } else { Error::io(dir, e) })?;
     write(dir, to).inspect_err(|_| std::fs::remove_dir(dir).unwrap_or_default())
 }
 
@@ -195,11 +200,21 @@ pub fn create(dir: &Path, to: &Path) -> Result<()> {
 pub fn remove(dir: &Path) -> Result<()> {
     let file = dir.join(LINK_FILE);
     std::fs::remove_file(&file).map_err(|e| Error::io(&file, e))?;
-    // The macOS Finder leaves one in every folder it showed.
-    std::fs::remove_file(dir.join(".DS_Store")).unwrap_or_default();
     // A file the person put beside it keeps the folder.
-    std::fs::remove_dir(dir).unwrap_or_default();
+    remove_empty(dir);
     Ok(())
+}
+
+/// What the macOS Finder leaves in every folder it showed.
+pub(crate) const DS_STORE: &str = ".DS_Store";
+
+/// The folder `dir` removed when nothing is in it, or what the Finder left alone ([`DS_STORE`]).
+/// Whether it was.
+pub(crate) fn remove_empty(dir: &Path) -> bool {
+    if std::fs::read_dir(dir).is_ok_and(|mut d| d.all(|e| e.is_ok_and(|e| e.file_name() == DS_STORE))) {
+        std::fs::remove_file(dir.join(DS_STORE)).unwrap_or_default();
+    }
+    std::fs::remove_dir(dir).is_ok()
 }
 
 /// The links to each item, by its folder, in one pass over them: for work on many items.
@@ -343,6 +358,7 @@ fn take_one(lib: &Library, item: &Item, mine: &[&Link], parts: &[String], dry_ru
         Some(l) => l.dir.with_file_name(name),
         None => lib.project.refs_dirs().into_iter().find(|(n, _)| *n == item.refs).map(|(_, r)| r.join(name)).ok_or_else(not_there)?,
     };
+    check_free(&to, next.map(|l| l.dir.as_path()))?;
     if !dry_run {
         in_place_of(next.map(|l| l.dir.as_path()), || crate::transfer::move_item(&from, &to))?;
     }
@@ -350,6 +366,13 @@ fn take_one(lib: &Library, item: &Item, mine: &[&Link], parts: &[String], dry_ru
         Some(l) => Taken::ToLink { from, to, collection: l.collection.clone() },
         None => Taken::ToTop { from, to },
     })
+}
+
+/// Whether an item can be put at `to`: nothing is there, or only the link in `there`, which
+/// [`in_place_of`] takes away.
+pub(crate) fn check_free(to: &Path, there: Option<&Path>) -> Result<()> {
+    let goes = |l: &Path| same_dir(l, to) && std::fs::read_dir(l).is_ok_and(|mut d| d.all(|e| e.is_ok_and(|e| e.file_name() == LINK_FILE || e.file_name() == DS_STORE)));
+    if std::fs::symlink_metadata(to).is_err() || there.is_some_and(goes) { Ok(()) } else { Err(taken(to)) }
 }
 
 /// `f`, which puts an item where the link in `there` is, with that link out of the way. When `f`

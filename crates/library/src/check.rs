@@ -167,7 +167,7 @@ pub fn check(lib: &Library, opts: CheckOptions) -> Vec<Problem> {
     let mut out: Vec<Problem> = par_map(&lib.items, |i| if i.outside { Vec::new() } else { check_item(i, opts) }).into_iter().flatten().collect();
     let rel = |p: &std::path::Path| crate::project::rel(&lib.project.root, p);
     out.extend(lib.links.iter().filter_map(|l| check_link(l, &lib.project)));
-    out.extend(lib.left_half_way().iter().map(|p| Problem { code: "left_half_way", severity: Severity::Error, key: None, path: rel(p), message: "a move or a rename stopped half way left this, hidden: look at what is in it and give it its name back".into() }));
+    out.extend(lib.left_half_way().iter().map(|p| Problem { code: "left_half_way", severity: Severity::Error, key: None, path: rel(p), message: "a move or a rename stopped half way left this, hidden: look at what is in it, and give it its name back unless the project has it elsewhere".into() }));
     for p in &lib.problems {
         out.push(Problem { code: p.code, severity: if p.code == "unreadable" { Severity::Error } else { Severity::Warning }, key: None, path: rel(&p.path), message: p.message.clone() });
     }

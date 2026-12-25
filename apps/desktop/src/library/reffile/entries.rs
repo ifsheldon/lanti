@@ -1,6 +1,6 @@
 //! What is done to a file's entries: deleted, copied, added to the project, their keys renamed.
 
-use super::{Doc, ask, change, detail, doc, doc_mut, failed};
+use super::{Doc, ask, change, detail, doc, failed, find, shown_id};
 use crate::app::App;
 use crate::library::notice;
 use lanti_library::reffile::RefFile;
@@ -8,9 +8,10 @@ use reader_i18n::t;
 use rune::Tx;
 use std::path::Path;
 
-/// The field or key being edited is written, or the tab stays: false when it can't be.
+/// The field or key being edited in the file showing is written, or the tab stays: false when it
+/// can't be.
 pub(super) fn commit(s: &mut App) -> bool {
-    detail::commit(s)
+    shown_id(s).is_none_or(|id| detail::commit_in(s, id))
 }
 
 pub fn can_copy(s: &App) -> bool {
@@ -24,13 +25,13 @@ pub fn can_delete(s: &App) -> bool {
 /// Delete the entries selected; those another entry names are asked about.
 pub fn delete_command(s: &mut App, _tx: &mut Tx) {
     let Some(d) = doc(s) else { return };
-    let gone = d.targets();
+    let (id, gone) = (d.id, d.targets());
     let Some(file) = d.file() else { return };
     let named = named_by(file, &gone);
     if named.is_empty() {
-        delete(s, &gone);
+        delete(s, id, &gone);
     } else {
-        s.library.files.ask = Some(ask::Ask::Named(gone, named));
+        s.library.files.ask = Some(ask::Ask::Named(id, gone, named));
     }
 }
 
@@ -41,14 +42,14 @@ pub(super) fn named_by(file: &RefFile, gone: &[usize]) -> Vec<String> {
     by.into_iter().filter_map(|i| file.entries.get(i)).map(|e| e.key.clone()).collect()
 }
 
-pub(super) fn delete(s: &mut App, gone: &[usize]) {
-    let Some(d) = doc_mut(s) else { return };
+pub(super) fn delete(s: &mut App, id: u64, gone: &[usize]) {
+    let Some(d) = find(s, id) else { return };
     let at = d.visible.iter().position(|i| gone.contains(i)).unwrap_or(0);
-    if let Err(why) = change(s, |f| f.without(gone)) {
+    if let Err(why) = change(s, id, |f| f.without(gone)) {
         return failed(s, t::library_couldnt_save().to_string(), why);
     }
     // The one that took its place.
-    let Some(d) = doc_mut(s) else { return };
+    let Some(d) = find(s, id) else { return };
     d.table.reset_selection();
     if let Some(&i) = d.visible.get(at.min(d.visible.len().saturating_sub(1))) {
         d.table.select(Doc::row_id(i));
@@ -106,12 +107,12 @@ pub fn rekey_command(s: &mut App, _tx: &mut Tx) {
     if !commit(s) {
         return;
     }
-    let Some(f) = doc(s).and_then(Doc::file) else { return };
+    let Some((id, f)) = doc(s).and_then(|d| Some((d.id, d.file()?))) else { return };
     let rows: Vec<ask::Rename> = f.conventional_keys().into_iter().enumerate().filter_map(|(entry, new)| f.entries.get(entry).filter(|e| e.key != new).map(|e| ask::Rename { entry, old: e.key.clone(), new, on: true })).collect();
     if rows.is_empty() {
         return notice::show(s, t::library_file_keys_fine().to_string(), None);
     }
-    s.library.files.ask = Some(ask::Ask::Rekey(Box::new(ask::Rekey::new(rows))));
+    s.library.files.ask = Some(ask::Ask::Rekey(id, Box::new(ask::Rekey::new(rows))));
 }
 
 /// Find duplicates….
@@ -119,7 +120,8 @@ pub fn duplicates_command(s: &mut App, _tx: &mut Tx) {
     if !commit(s) {
         return;
     }
-    if !ask::next_twins(s, 0) {
+    let Some(id) = shown_id(s) else { return };
+    if !ask::next_twins(s, id, 0) {
         notice::show(s, t::library_file_no_duplicates().to_string(), None);
     }
 }

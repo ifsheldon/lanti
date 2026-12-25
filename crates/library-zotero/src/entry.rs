@@ -105,15 +105,19 @@ fn complete(e: &mut Entry, item: &Item) {
         if value.is_empty() || matches!(name.as_str(), "citationKey" | "extra") {
             continue;
         }
-        if name == "date" {
+        let base = base_field(&item.kind, name);
+        if base == "date" {
             let d = str_to_date(value);
-            if let Some(day) = d.day.filter(|_| d.month.is_some()) {
+            // Not all of it is in `year`, `month` and `day`. One without a year (`19--`) isn't in them at
+            // all, unless the export wrote its words as the year.
+            let more = if d.year.is_some() { !d.says_all(value) } else { e.get("year").is_none() };
+            if let Some(day) = d.day.filter(|_| d.month.is_some() && d.year.is_some()) {
                 e.set("day", day.to_string());
             }
             if let Some(year) = d.year.as_deref().filter(|_| value.starts_with('-')) {
                 // Before the common era: the export drops the sign.
                 e.set("year", format!("-{}", year.trim_start_matches('-')));
-            } else if d.year.is_some() && !d.says_all(value) {
+            } else if more {
                 e.set("datetext", escape(value));
             }
             continue;
@@ -122,7 +126,6 @@ fn complete(e: &mut Entry, item: &Item) {
             e.set("urldate", escape(value.split(['T', ' ']).next().unwrap_or(value)));
             continue;
         }
-        let base = base_field(&item.kind, name);
         if name == "archiveID"
             && let Some(id) = ids::parse_arxiv(value)
         {

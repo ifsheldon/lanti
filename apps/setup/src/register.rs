@@ -32,7 +32,7 @@ fn uninstall_key() -> String {
 }
 
 fn progid() -> String {
-    format!("{ID}.pdf")
+    lanti_default_app::class(ID, &lanti_default_app::PDF)
 }
 
 /// The class of the reference files, the same for every kind of them.
@@ -272,7 +272,12 @@ fn remove_from_path(dir: &Path) -> windows::core::Result<()> {
 
 fn edit_path(dir: &Path, add: bool) -> windows::core::Result<()> {
     let env = CURRENT_USER.create("Environment")?;
-    let current = env.get_hstring("Path").map(|h| h.to_string_lossy()).unwrap_or_default();
+    // Only a PATH that isn't there is an empty one: one that doesn't read would be written over.
+    let current = match env.get_hstring("Path") {
+        Ok(h) => h.to_string_lossy(),
+        Err(e) if e.code().0 as u32 == 0x8007_0002 => String::new(),
+        Err(e) => return Err(e),
+    };
     let dir = dir.display().to_string();
     let same = |p: &str| p.trim_end_matches('\\').eq_ignore_ascii_case(dir.trim_end_matches('\\'));
     let mut parts: Vec<&str> = current.split(';').filter(|p| !p.is_empty() && !same(p)).collect();

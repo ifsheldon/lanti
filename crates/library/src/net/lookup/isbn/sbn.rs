@@ -6,7 +6,7 @@
 //! version 3 or later.
 
 use super::super::{Lookup, encode_uri_component};
-use lanti_ref_formats::item::{Item, clean_isbn};
+use lanti_ref_formats::item::{Item, clean_isbn, decode_entities};
 use lanti_ref_formats::marc::{Record, SUBFIELD_DELIMITER};
 use regex::Regex;
 use serde_json::Value;
@@ -72,8 +72,7 @@ fn list_items(html: &str) -> Vec<String> {
     out
 }
 
-/// HTML's text: tags dropped, character references decoded (numbers, the common names and
-/// Latin-1's, which is what the catalogue writes: `criminalit&agrave;`).
+/// HTML's text: tags dropped, character references decoded (`criminalit&agrave;`).
 fn text(html: &str) -> String {
     let mut plain = String::with_capacity(html.len());
     let mut rest = html;
@@ -82,58 +81,7 @@ fn text(html: &str) -> String {
         rest = after.split_once('>').map_or("", |(_, n)| n);
     }
     plain.push_str(rest);
-    let mut out = String::with_capacity(plain.len());
-    let mut rest = plain.as_str();
-    while let Some((before, after)) = rest.split_once('&') {
-        out.push_str(before);
-        match after.split_once(';').filter(|(e, _)| e.len() <= 8).and_then(|(e, n)| entity(e).map(|c| (c, n))) {
-            Some((c, next)) => {
-                out.push(c);
-                rest = next;
-            }
-            None => {
-                out.push('&');
-                rest = after;
-            }
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
-/// Latin-1's named characters, U+00A0 to U+00FF in order.
-const LATIN1: [&str; 96] = [
-    "nbsp", "iexcl", "cent", "pound", "curren", "yen", "brvbar", "sect", "uml", "copy", "ordf", "laquo", "not", "shy", "reg", "macr", "deg", "plusmn", "sup2", "sup3", "acute", "micro", "para", "middot", "cedil", "sup1", "ordm", "raquo", "frac14", "frac12", "frac34", "iquest", "Agrave", "Aacute", "Acirc", "Atilde", "Auml", "Aring", "AElig", "Ccedil", "Egrave", "Eacute", "Ecirc", "Euml", "Igrave", "Iacute", "Icirc", "Iuml", "ETH", "Ntilde", "Ograve", "Oacute", "Ocirc", "Otilde", "Ouml", "times", "Oslash", "Ugrave", "Uacute", "Ucirc", "Uuml", "Yacute", "THORN", "szlig", "agrave", "aacute", "acirc", "atilde", "auml", "aring", "aelig", "ccedil", "egrave", "eacute", "ecirc", "euml", "igrave", "iacute", "icirc", "iuml", "eth", "ntilde", "ograve", "oacute", "ocirc", "otilde", "ouml", "divide", "oslash", "ugrave", "uacute", "ucirc", "uuml", "yacute", "thorn", "yuml",
-];
-
-fn entity(e: &str) -> Option<char> {
-    if let Some(n) = e.strip_prefix('#') {
-        let code = match n.strip_prefix(['x', 'X']) {
-            Some(hex) => u32::from_str_radix(hex, 16).ok()?,
-            None => n.parse().ok()?,
-        };
-        return char::from_u32(code);
-    }
-    let named = match e {
-        "amp" => '&',
-        "lt" => '<',
-        "gt" => '>',
-        "quot" => '"',
-        "apos" => '\'',
-        "ndash" => '\u{2013}',
-        "mdash" => '\u{2014}',
-        "lsquo" => '\u{2018}',
-        "rsquo" => '\u{2019}',
-        "ldquo" => '\u{201c}',
-        "rdquo" => '\u{201d}',
-        "hellip" => '\u{2026}',
-        "euro" => '\u{20ac}',
-        _ => {
-            let i = LATIN1.iter().position(|n| *n == e)?;
-            return char::from_u32(0xa0 + u32::try_from(i).ok()?);
-        }
-    };
-    Some(named)
+    decode_entities(&plain)
 }
 
 /// The text of each line for `tag`, from after its indicators: `$aTorino :$bEinaudi,$c2010`.

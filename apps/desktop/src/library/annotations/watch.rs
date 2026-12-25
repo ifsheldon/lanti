@@ -1,14 +1,13 @@
 //! Watching the annotation files and attachments that tabs show, for what other programs do to them.
 
+use crate::library::jobs::guarded;
+use crate::library::watch::{Stamp, stamp};
 use crate::windows;
 use lanti_library::item::ANNOTATION_FILE;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
-use std::time::{Duration, SystemTime};
-
-/// A file's size and modified time; `None` when there is none.
-type Stamp = Option<(u64, SystemTime)>;
+use std::time::Duration;
 
 /// The files open tabs show (each attachment and its item's annotation file), as last seen, and
 /// which of them each window shows.
@@ -29,10 +28,6 @@ pub(super) static CHANGED: windows::Post<PathBuf> = windows::Post::new();
 /// How often the watcher looks: a change an agent makes shows within this. A `stat` a file, a
 /// few microseconds, so polling costs nothing measurable and needs no platform watcher.
 const EVERY: Duration = Duration::from_millis(250);
-
-fn stamp(path: &Path) -> Stamp {
-    std::fs::metadata(path).ok().map(|m| (m.len(), m.modified().unwrap_or(SystemTime::UNIX_EPOCH)))
-}
 
 /// What a window's tabs were last looked at for.
 #[derive(Default)]
@@ -62,39 +57,11 @@ pub(super) fn shows(id: windows::Id, attachments: &[PathBuf]) {
         return;
     }
     drop(w);
-    // It runs as long as the app: stopping it would cost a check every 250 ms for nothing.
-    #[expect(clippy::infinite_loop, reason = "the watcher lives as long as the app does; the process ending stops it")]
+    // It runs as long as the app: stopping it would cost a check every 250 ms for nothing. A look
+    // that panicked ends it, and the next tab opened starts it again.
     let spawned = crate::background::spawn("annotation-watch", || {
-        loop {
-            std::thread::sleep(EVERY);
-            // The files are stat'ed with the lock let go: the UI takes it every frame, and a
-            // stat on a slow or network file system can take long.
-            let files: Vec<(PathBuf, Option<Stamp>)> = {
-                let w = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                let files = w.files.iter().map(|(f, seen)| (f.clone(), *seen)).collect();
-                drop(w);
-                files
-            };
-            let now: Vec<(PathBuf, Stamp)> = files.into_iter().filter_map(|(f, seen)| {
-                let now = stamp(&f);
-                (seen != Some(now)).then_some((f, now))
-            }).collect();
-            if now.is_empty() {
-                continue;
-            }
-            let mut w = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            for (file, stamp) in now {
-                // Still watched (the tab may have closed meanwhile).
-                let Some(seen) = w.files.get_mut(&file) else { continue };
-                *seen = Some(stamp);
-                if let Some(dir) = file.parent() {
-                    CHANGED.send(dir.to_path_buf());
-                }
-            }
-            // Woken with the lock let go: the UI takes it as soon as it wakes.
-            drop(w);
-            windows::wake();
-        }
+        while guarded(look).is_ok() {}
+        WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).running = false;
     });
     // No thread: changes made from outside show at the next open instead of live, and the next
     // open tries again. Nothing the person did failed, so it isn't put in front of them.
@@ -106,4 +73,36 @@ pub(super) fn shows(id: windows::Id, attachments: &[PathBuf]) {
 
 pub fn window_closed(id: windows::Id) {
     shows(id, &[]);
+}
+
+/// One look at the files watched, [`EVERY`] after the last.
+fn look() {
+    std::thread::sleep(EVERY);
+    // The files are stat'ed with the lock let go: the UI takes it every frame, and a stat on a
+    // slow or network file system can take long.
+    let files: Vec<(PathBuf, Option<Stamp>)> = {
+        let w = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let files = w.files.iter().map(|(f, seen)| (f.clone(), *seen)).collect();
+        drop(w);
+        files
+    };
+    let now: Vec<(PathBuf, Stamp)> = files.into_iter().filter_map(|(f, seen)| {
+        let now = stamp(&f);
+        (seen != Some(now)).then_some((f, now))
+    }).collect();
+    if now.is_empty() {
+        return;
+    }
+    let mut w = WATCHED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    for (file, stamp) in now {
+        // Still watched (the tab may have closed meanwhile).
+        let Some(seen) = w.files.get_mut(&file) else { continue };
+        *seen = Some(stamp);
+        if let Some(dir) = file.parent() {
+            CHANGED.send(dir.to_path_buf());
+        }
+    }
+    // Woken with the lock let go: the UI takes it as soon as it wakes.
+    drop(w);
+    windows::wake();
 }

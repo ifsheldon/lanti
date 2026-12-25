@@ -3,7 +3,7 @@
 
 use super::common::{global_project, path_str, project, registry_path};
 use super::{ProjectArgs, schema};
-use crate::out::{Fail, line, note, print_json};
+use crate::out::{Fail, err_line, line, print_json};
 use crate::{Global, brand};
 use clap::{Args, ValueEnum};
 use schemars::JsonSchema;
@@ -57,7 +57,7 @@ struct PathDoc {
 
 /// The settings file.
 pub(crate) fn settings() -> Option<PathBuf> {
-    lanti_library::dirs::app_config_dir(brand::BUNDLE_ID).map(|d| d.join("settings.toml"))
+    lanti_library::dirs::app_config_dir(brand::BUNDLE_ID).map(|d| d.join(lanti_library::dirs::SETTINGS_FILE))
 }
 
 fn find(name: Name, at: &ProjectArgs) -> Result<PathBuf, Fail> {
@@ -84,7 +84,7 @@ pub fn run(a: &PathsArgs, g: &Global) -> Result<(), Fail> {
             Ok(p) => Some((*n, p)),
             Err(e) => {
                 if !matches!(e.code, "not_a_project" | "no_global_project") {
-                    note(format!("warning: {}{}", e.file.map_or_default(|f| format!("{f}: ")), e.message));
+                    err_line(&format!("warning: {}{}", e.file.map_or_default(|f| format!("{f}: ")), e.message));
                 }
                 None
             }

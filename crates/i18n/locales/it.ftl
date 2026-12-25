@@ -417,7 +417,7 @@ images-filter = Immagini
 untitled = Senza titolo
 untitled-n = Senza titolo { $n }
 cant-edit = Impossibile modificare { $name }: { $error }
-undo-leaned = Impossibile annullare: una modifica successiva in un altro pannello o in un’altra finestra si basa su questa. Annulla prima quella.
+undo-leaned = Impossibile annullare: una modifica successiva in un’altra scheda o finestra si basa su questa. Annulla prima quella.
 redo-leaned = Impossibile ripetere: ciò che era stato modificato è cambiato nel frattempo.
 cant-show-edit = Impossibile mostrare la modifica: { $error }
 needs-a-page = Un documento deve avere almeno una pagina
@@ -3304,12 +3304,12 @@ library-col-year = Anno
 library-col-venue = Pubblicato in
 library-col-added = Aggiunto
 library-empty-title = Da quale articolo iniziamo?
-library-empty = Trascina qui dei PDF, oppure incolla un DOI o un id arXiv.
+library-empty = Trascina qui dei PDF, oppure incolla un DOI o un ID arXiv.
 library-nothing-here-title = Ancora niente qui
 library-nothing-here = Qui compaiono gli elementi che metti in questa raccolta.
 library-no-match-title = Nessun risultato
-library-no-match = Nessun elemento corrisponde a «{ $query }».
-library-no-match-here = Nessun elemento qui corrisponde a «{ $query }».
+library-no-match = Nessun elemento corrisponde a “{ $query }”.
+library-no-match-here = Nessun elemento qui corrisponde a “{ $query }”.
 library-no-project-title = Ancora nessun progetto
 library-no-project = Un progetto è una cartella di riferimenti. Scegline una, oppure una cartella vuota per crearne uno.
 library-choose-folder = Scegli una cartella…
@@ -3340,7 +3340,7 @@ library-annotations = { $count ->
    *[other] { $count } annotazioni
 }
 library-add-tag = Aggiungi tag
-library-remove-tag = Rimuovi il tag «{ $tag }»
+library-remove-tag = Rimuovi il tag “{ $tag }”
 library-couldnt-save = Impossibile salvare la modifica.
 library-braces = Ogni parentesi graffa aperta richiede quella di chiusura.
 library-couldnt-reveal = Impossibile mostrare la cartella
@@ -3414,16 +3414,16 @@ welcome-zotero-later = Potrai farlo anche più tardi, dal menu File.
 welcome-system = Collegala al tuo computer
 welcome-pdf = Apri i PDF con { $app }
 welcome-pdf-about = Con un doppio clic i PDF si apriranno qui.
-welcome-pdf-about-windows = «Continua» apre «App predefinite» nelle impostazioni di Windows, dove puoi sceglierla.
+welcome-pdf-about-windows = “Continua” apre “App predefinite” nelle impostazioni di Windows, dove puoi sceglierla.
 welcome-sample = Prova con un articolo di esempio
 welcome-command = Rivedi il benvenuto
 tour-command = Rivedi i suggerimenti
-tour-add = Trascina qui un PDF, oppure incolla qui un DOI o un id arXiv.
+tour-add = Trascina qui un PDF, oppure incolla qui un DOI o un ID arXiv.
 tour-open = Fai doppio clic per aprirlo.
 tour-mark = Seleziona una frase ed evidenziala. Le annotazioni stanno in un file accanto all’articolo; il PDF non cambia.
 tour-back = Torna alla libreria: ancora una cosa.
 tour-cite = Quando scrivi, cita da qui: questo copia il BibTeX dell’articolo.
-tour-cite-menu = Quando scrivi, cita da qui: clic destro sull’articolo, poi «Copia BibTeX».
+tour-cite-menu = Quando scrivi, cita da qui: clic destro sull’articolo, poi “Copia BibTeX”.
 tour-ok = Ho capito
 tour-next = Avanti
 tour-done = È tutto. Buona lettura.
@@ -3473,7 +3473,7 @@ library-quit-adding-title = { $count ->
 }
 library-quit-adding-about = { $app } si chiuderà automaticamente una volta aggiunto tutto. Se esci ora, il resto non verrà aggiunto.
 library-quit-changing-title = Modifica della libreria in corso
-library-quit-changing-about = { $app } si chiuderà automaticamente una volta spostato, copiato, rinominato o eliminato tutto. Se esci ora, il resto non verrà fatto.
+library-quit-changing-about = { $app } si chiuderà automaticamente una volta spostato, copiato, rinominato, eliminato o esportato tutto. Se esci ora, il resto non verrà fatto.
 library-quit-now = Esci ora
 library-nothing-to-add = Non contiene DOI, ID arXiv, URL o riferimenti (BibTeX, RIS e altri).
 library-bibtex-unreadable = Questo BibTeX non è leggibile.
@@ -3538,8 +3538,8 @@ library-exported-bib = { $count ->
    *[other] { $count } voci esportate in { $file }.
 }
 library-bib-left-out = { $count ->
-    [one] { $keys } è stato escluso: il suo ref.bib non si può leggere. Selezionalo per vedere il motivo.
-   *[other] { $count } elementi esclusi ({ $keys }): i loro file ref.bib non si possono leggere. Selezionane uno per vedere il motivo.
+    [one] { $keys } è stato escluso: non si può leggere. Il motivo è in “Dettagli”.
+   *[other] { $count } elementi esclusi ({ $keys }): non si possono leggere. Il motivo è in “Dettagli”.
 }
 library-keys-and-more = { $keys } e altri { $count }
 library-couldnt-export-bib = Impossibile esportare il BibTeX
@@ -3602,7 +3602,7 @@ library-added-to = { $count ->
     [one] Aggiunto a { $project }.
    *[other] { $count } elementi aggiunti a { $project }.
 }
-library-may-be-same = { $key } potrebbe essere la stessa opera di { $other }.
+library-may-be-same = { $key } potrebbe essere lo stesso lavoro di { $other }.
 library-already-in = Già in { $project } come { $key }.
 library-other-version-in = In { $project } c’è un’altra versione di { $key }.
 library-show-project = Mostra
@@ -3787,6 +3787,24 @@ library-shelf-show = Mostra nella libreria
 library-shelf-empty-title = Ancora niente da leggere
 library-shelf-empty = Qui compaiono gli articoli che stai leggendo, con la pagina a cui eri arrivato, seguiti da quelli nuovi, una riga per progetto.
 library-import-zotero = Importa da Zotero…
+library-import-folder = Importa una cartella di PDF…
+library-folder-picker = Scegli una cartella di PDF
+library-folder-title = Importa “{ $name }”
+library-folder-looking = Ricerca dei PDF…
+library-folder-about = { $count ->
+    [one] Copia { $count } PDF in “{ $project }”.
+   *[other] Copia { $count } PDF in “{ $project }”.
+}
+library-folder-collections = Le cartelle al suo interno diventano raccolte.
+library-folder-into = Vanno nella raccolta { $collection }.
+library-folder-stays = La cartella originale resta com’è.
+library-folder-projects = Escluse perché sono già progetti: { $names }
+library-folder-unread = Impossibile leggere: { $names }
+library-folder-none = In “{ $name }” non ci sono PDF.
+library-folder-is-project = “{ $name }” è già un progetto. Aprilo: gli articoli restano dove sono.
+library-folder-open-project = Apri progetto
+library-folder-own = “{ $name }” fa già parte di questa libreria.
+library-lost-fields = Non conservato perché la libreria non ha dove metterlo: { $fields }
 library-zotero-title = Importa da Zotero
 library-zotero-about = Copia in “{ $project }” gli elementi, i file, le note e le annotazioni che hai in Zotero. In Zotero non cambia nulla.
 library-zotero-places = Un elemento che sta in più raccolte va in una di esse. Nelle altre viene messo un collegamento all’elemento.
@@ -4028,10 +4046,10 @@ synctex-enabled-about = Consenti agli editor LaTeX di saltare alle righe in ques
 synctex-editor = Editor TeX
 synctex-editor-about = Apre la riga di sorgente dietro un punto della pagina.
 synctex-editor-args = Argomenti dell’editor
-synctex-editor-args-about = %file, %line e %column indicano la sorgente; %file deve essere un argomento a sé.
+synctex-editor-args-about = %file, %line e %column indicano il sorgente; %file deve essere un argomento a sé.
 synctex-jump-to-source = Vai al sorgente TeX
-synctex-no-editor = Impossibile aprire la sorgente: non è stato scelto alcun editor TeX.
-synctex-editor-failed = Impossibile aprire la sorgente nell’editor TeX.
+synctex-no-editor = Impossibile aprire il sorgente: non è stato scelto alcun editor TeX.
+synctex-editor-failed = Impossibile aprire il sorgente nell’editor TeX.
 synctex-no-match = Nessun sorgente TeX corrisponde a quel punto della pagina.
 synctex-editor-choose = Scegli…
 synctex-editor-other = Altro…
@@ -4090,9 +4108,9 @@ library-file-keep = Tieni questa
 library-file-keep-all = Tieni tutte
 library-files-default = App predefinita per i file di riferimenti
 library-files-default-about = I tipi selezionati si aprono in { $app } con un doppio clic.
-library-files-default-about-windows = I tipi selezionati si aprono in { $app } con un doppio clic. In Windows solo tu puoi cambiarlo: un clic qui apre «App predefinite».
+library-files-default-about-windows = I tipi selezionati si aprono in { $app } con un doppio clic. In Windows solo tu puoi cambiarlo: un clic qui apre “App predefinite”.
 library-files-default-asking = macOS chiede se cambiare questa impostazione. Rispondi nella sua finestra.
 library-files-default-failed = Impossibile cambiare l’app per i file .{ $ext }: { $reason }
-library-files-default-orphan = Non si sa quale app apriva prima i file .{ $ext }. Scegline una nelle informazioni o nelle proprietà del file, in «Apri con».
+library-files-default-orphan = Non si sa quale app apriva prima i file .{ $ext }. Scegline una nelle informazioni o nelle proprietà del file, in “Apri con”.
 library-welcome-files = Apri i file .bib e .ris con { $app }
 library-welcome-files-about = I file di riferimenti su cui fai doppio clic si apriranno qui.

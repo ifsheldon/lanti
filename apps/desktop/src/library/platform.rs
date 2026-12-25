@@ -4,7 +4,9 @@
 
 use lanti_library::ingest::PdfReader;
 use lanti_library::net::Net;
-use std::path::{Path, PathBuf};
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::Path;
+use std::path::PathBuf;
 
 /// The network ingest goes through: canned replies under `LANTI_NET_FAKE`, else the real one.
 pub fn net() -> Net {

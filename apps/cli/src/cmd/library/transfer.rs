@@ -5,7 +5,7 @@
 //! command; the target is `--to-project DIR` or `--to-global`, else the source itself.
 
 use super::store::tell_once;
-use super::common::{BadLinkDoc, bad_links, ended, global_project, note_bad_links, rel};
+use super::common::{BadLinkDoc, bad_links, ended, global_project, rel, warn_of_links};
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
 use crate::cmd::library_ingest::{ErrorDoc, ExistingDoc};
@@ -314,7 +314,7 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
     if !doc.now_outside.is_empty() {
         note(format!("warning: links here lead into {} now: {}", to_p.root.display(), doc.now_outside.join(", ")));
     }
-    note_bad_links(&doc.bad_links);
+    warn_of_links(&doc.bad_links, &mut first_exit);
     let code = match mode {
         Mode::Copy => "copy_failed",
         Mode::Move => "move_failed",
@@ -428,6 +428,6 @@ pub fn unlink(a: &UnlinkArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
             }
         }
     }
-    note_bad_links(&doc.bad_links);
+    warn_of_links(&doc.bad_links, &mut first_exit);
     ended(first_exit, "unlink_failed")
 }

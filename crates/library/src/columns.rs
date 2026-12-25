@@ -218,9 +218,10 @@ impl Column {
             Column::Year => item.bib.as_ref()?.year().and_then(|y| Date::parse(&y)),
             Column::Date => published(item.bib.as_ref()?),
             Column::Accessed => Date::parse(&item.bib.as_ref()?.clean("urldate")?),
-            Column::Added => Date::parse(item.added.as_deref()?),
-            Column::Modified => Date::parse(&time::format_utc(item.modified?)),
-            Column::LastRead => Date::parse(&time::format_utc(last_read?)),
+            // A date alone, written by hand, is that day everywhere.
+            Column::Added => item.added.as_deref().and_then(|a| time::parse_utc(a).map_or_else(|| Date::parse(a), Date::local)),
+            Column::Modified => Date::local(item.modified?),
+            Column::LastRead => Date::local(last_read?),
             _ => None,
         }
     }
@@ -269,6 +270,12 @@ impl Date {
         };
         let ok = (1..=9999).contains(&year) && month.is_none_or(|m| (1..=12).contains(&m)) && day.is_none_or(|d| month.is_some_and(|m| (1..=last(m)).contains(&d)));
         ok.then_some(Date { year, month, day })
+    }
+
+    /// The day it is on this computer at `secs` since 1970: by its time zone, as its clock shows.
+    pub fn local(secs: i64) -> Option<Date> {
+        let (year, month, day) = time::local_day(secs)?;
+        Date::new(year, Some(month), Some(day))
     }
 
     /// `2026`, `2026-12` or `2026-12-21` (or with `/` or `.`), a time after it dropped.

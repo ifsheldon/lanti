@@ -68,8 +68,9 @@ pub fn is_own_file(path: &Path, marker: &str) -> bool {
         let given = std::path::absolute(path).ok()?;
         Some(given.parent()?.canonicalize().ok()?.join(given.file_name()?))
     });
-    let Some((dir, name)) = real.as_deref().and_then(|r| Some((r.parent()?, r.file_name()?.to_string_lossy()))) else { return false };
-    if name == marker {
+    // Without case: on macOS and Windows `REF.BIB`, not there yet, would be that file.
+    let Some((dir, name)) = real.as_deref().and_then(|r| Some((r.parent()?, r.file_name()?.to_string_lossy().to_ascii_lowercase()))) else { return false };
+    if name == marker.to_ascii_lowercase() {
         return dir.join(marker).is_file();
     }
     let link = name == crate::link::LINK_FILE;
@@ -391,6 +392,11 @@ impl Item {
         attachments().filter(|n| is_pdf_name(n)).min()
     }
 
+    /// The attachments' content hashes, as `lock.toml` lists them.
+    pub fn hashes(&self) -> impl Iterator<Item = &str> {
+        self.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.as_deref())
+    }
+
     /// The main attachment's hash, as `lock.toml` has it: what the app's state is kept under
     /// (spec 8). `None` without a PDF, or with one `lock.toml` doesn't hash.
     pub fn main_hash(&self) -> Option<&str> {
@@ -400,7 +406,7 @@ impl Item {
 }
 
 /// Whether a file name ends in `.pdf`, in any case.
-fn is_pdf_name(name: &str) -> bool {
+pub(crate) fn is_pdf_name(name: &str) -> bool {
     Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
 }
 

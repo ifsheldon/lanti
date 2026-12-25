@@ -8,7 +8,7 @@
 //! (the product's name is spelled in one place, `brand.rs`).
 
 use crate::fsio::{is_safe_relative, read_opt, write_atomic};
-use crate::{Error, Result};
+use crate::{Error, Result, guard};
 use std::path::{Path, PathBuf};
 use toml_edit::{DocumentMut, Item, Value};
 
@@ -157,7 +157,7 @@ pub fn plan_init(root: &Path, marker: &str, opts: &InitOptions) -> Result<InitPl
     let root = absolute(root)?;
     let marker_path = root.join(marker);
     if marker_path.exists() {
-        return Err(Error::new("project_exists", format!("{} is a project already", root.display())).at(&marker_path));
+        return Err(already(&root, &marker_path));
     }
     if root.exists() && !root.is_dir() {
         return Err(Error::new("invalid_argument", format!("{} isn't a folder", root.display())).at(&root));
@@ -177,35 +177,47 @@ pub fn plan_init(root: &Path, marker: &str, opts: &InitOptions) -> Result<InitPl
     if !refs.is_dir() {
         create_dirs.push(refs);
     }
-    let gitignore = if opts.gitignore {
-        let path = root.join(".gitignore");
-        let rule = gitignore_rule(DEFAULT_REFS);
-        let old = read_opt(&path)?.unwrap_or_default();
-        let present = old.lines().any(|l| l.trim() == rule);
-        let mut new_text = old;
-        if !present {
-            if !new_text.is_empty() && !new_text.ends_with('\n') {
-                new_text.push('\n');
-            }
-            new_text.push_str(&rule);
-            new_text.push('\n');
-        }
-        Some(GitignoreChange { path, rule, present, new_text })
-    } else {
-        None
-    };
+    let gitignore = opts.gitignore.then(|| ignoring(&root)).transpose()?;
     Ok(InitPlan { marker_path, marker_text: config.to_toml(), create_dirs, gitignore, root })
 }
 
+/// The `.gitignore` of `root` with the rule for the PDFs in it.
+fn ignoring(root: &Path) -> Result<GitignoreChange> {
+    let path = root.join(".gitignore");
+    let rule = gitignore_rule(DEFAULT_REFS);
+    let mut new_text = read_opt(&path)?.unwrap_or_default();
+    let present = new_text.lines().any(|l| l.trim() == rule);
+    if !present {
+        if !new_text.is_empty() && !new_text.ends_with('\n') {
+            new_text.push('\n');
+        }
+        new_text.push_str(&rule);
+        new_text.push('\n');
+    }
+    Ok(GitignoreChange { path, rule, present, new_text })
+}
+
+fn already(root: &Path, marker: &Path) -> Error {
+    Error::new("project_exists", format!("{} is a project already", root.display())).at(marker)
+}
+
 impl InitPlan {
+    /// Makes it. Under the project's lock, and looked at again there: another may have made it since
+    /// the plan was, and this would write over its name.
     pub fn apply(&self) -> Result<()> {
+        std::fs::create_dir_all(&self.root).map_err(|e| Error::io(&self.root, e))?;
+        let _held = guard::projects([self.root.as_path()])?;
+        if self.marker_path.exists() {
+            return Err(already(&self.root, &self.marker_path));
+        }
         for d in &self.create_dirs {
             std::fs::create_dir_all(d).map_err(|e| Error::io(d, e))?;
         }
-        if let Some(g) = &self.gitignore
-            && !g.present
-        {
-            write_atomic(&g.path, g.new_text.as_bytes())?;
+        if self.gitignore.is_some() {
+            let g = ignoring(&self.root)?;
+            if !g.present {
+                write_atomic(&g.path, g.new_text.as_bytes())?;
+            }
         }
         // The marker last: a project that is there is whole.
         write_atomic(&self.marker_path, self.marker_text.as_bytes())

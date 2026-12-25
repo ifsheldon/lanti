@@ -64,20 +64,19 @@ pub(crate) fn listed(path: &Path) -> bool {
 /// and back again when the second step fails: `from` is there still after any error, or the error
 /// says where it is.
 pub(crate) fn rename_fresh(from: &Path, to: &Path) -> Result<()> {
-    let exists = |p: &Path| Error::new("key_exists", format!("{} exists", p.display())).at(p);
     let name = |p: &Path| p.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
     if from.parent() != to.parent() || folded(&name(from)) != folded(&name(to)) {
         if std::fs::symlink_metadata(to).is_ok() {
-            return Err(exists(to));
+            return Err(link::taken(to));
         }
         return std::fs::rename(from, to).map_err(|e| Error::io(from, e));
     }
     if listed(to) {
-        return Err(exists(to));
+        return Err(link::taken(to));
     }
     let via = to.with_file_name(format!(".{}{RENAMING}", name(to)));
     if std::fs::symlink_metadata(&via).is_ok() {
-        return Err(exists(&via));
+        return Err(link::taken(&via));
     }
     std::fs::rename(from, &via).map_err(|e| Error::io(from, e))?;
     std::fs::rename(&via, to).map_err(|e| {
@@ -106,8 +105,8 @@ pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
     let bib = entry.replace_key_in(&src, new).ok_or_else(|| Error::new("unparseable", "its key couldn't be found in it to replace").at(dir.join(BIB_FILE)))?;
     let mut writes = vec![(BIB_FILE.to_string(), bib)];
     let mut moves = Vec::new();
-    let rd = std::fs::read_dir(dir).map_err(|e| Error::io(dir, e))?;
-    let mut names: Vec<String> = rd.flatten().filter(|e| e.file_type().is_ok_and(|t| !t.is_dir())).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let entries = transfer::entries_of(dir)?;
+    let mut names: Vec<String> = entries.iter().filter(|e| e.file_type().is_ok_and(|t| !t.is_dir())).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
     names.sort();
     for n in &names {
         if let Some(r) = renamed(n, old, new) {
@@ -165,7 +164,7 @@ fn taken(new: &str) -> Error {
 /// Something at `to` already is an error.
 fn changes(from: &Path, to: &Path, old: &str, new: &str) -> Result<Rewrites> {
     if if key::same(old, new) { listed(to) } else { to.exists() } {
-        return Err(Error::new("key_exists", format!("{} exists", to.display())).at(to));
+        return Err(link::taken(to));
     }
     let (moves, mut writes) = rewrites(from, old, new)?;
     if from.join(METADATA_FILE).is_file() {

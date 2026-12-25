@@ -53,6 +53,11 @@ impl ScanProblem {
     pub fn hides_items(&self) -> bool {
         self.code != "refs_nested"
     }
+
+    /// For what can't be told without the items it hides.
+    fn error(&self) -> crate::Error {
+        crate::Error { os_error: self.os_error, ..crate::Error::new("io", self.message.clone()).at(&self.path) }
+    }
 }
 
 /// `f` over `items` on up to `threads` threads, results in order.
@@ -107,7 +112,9 @@ enum Child {
 /// 25 ms, their names alone 3 ms.
 fn list_dir(dir: &Path, known: &HashSet<&Path>) -> std::io::Result<Vec<Child>> {
     let mut out = Vec::new();
-    for e in std::fs::read_dir(dir)?.flatten() {
+    for e in std::fs::read_dir(dir)? {
+        // Cut short (a network disk), the list isn't the folder's: what is missing would seem gone.
+        let e = e?;
         let name = e.file_name();
         if name.as_encoded_bytes().starts_with(b".") || !e.file_type().is_ok_and(|t| t.is_dir()) {
             continue;
@@ -254,22 +261,34 @@ fn tell_links(items: &mut [Item], links: &[Link]) {
 /// The item `k` of `project`, found by walking the reference directories' folders without
 /// reading any other item, comparing without case as every lookup by key does ([`key::same`]),
 /// and read as a scan reads it; another project's that a link here leads to is found too.
-/// `no_such_item` when there is none; `duplicate_key`, naming every folder, when more than one
+/// `no_such_item` when there is none (`io` when a folder couldn't be read, as it may be in there);
+/// `duplicate_key`, naming every folder, when more than one
 /// holds the key without case (`lib check`'s duplicates), so a command never picks one of them
 /// silently.
 pub fn find_item(project: &Project, k: &str) -> crate::Result<Item> {
-    let found = find_all(project, &mut Vec::new(), &HashSet::new());
+    let mut problems = Vec::new();
+    let found = find_all(project, &mut problems, &HashSet::new());
     let named = |d: &Path| d.file_name().is_some_and(|n| key::same(&n.to_string_lossy(), k));
     let links = found.read_links(project);
     let mut items: Vec<Item> = found.items.iter().filter(|(_, _, d)| named(d)).map(|(refs, coll, d)| Item::load(d, refs, coll.clone())).collect();
     items.extend(outside_items(&links).into_iter().filter(|i| named(&i.dir)));
+    tell_links(&mut items, &links);
+    only(project, k, items, &problems)
+}
+
+/// The one of `items`, all those of `project` with the key `k` that a scan with these `problems`
+/// found; else the error [`find_item`] gives.
+pub(crate) fn only<I: std::borrow::Borrow<Item>>(project: &Project, k: &str, mut items: Vec<I>, problems: &[ScanProblem]) -> crate::Result<I> {
     if items.len() > 1 {
-        let mut rel: Vec<String> = items.iter().map(Item::rel_dir).collect();
+        let mut rel: Vec<String> = items.iter().map(|i| i.borrow().rel_dir()).collect();
         rel.sort();
         return Err(crate::Error::new("duplicate_key", format!("the key {k} is held by {} folders: {}; `lib check` lists them", items.len(), rel.join(", "))));
     }
-    tell_links(&mut items, &links);
-    items.pop().ok_or_else(|| crate::Error::new("no_such_item", format!("no item {k} in the project at {}", project.root.display())))
+    items.pop().ok_or_else(|| match problems.iter().find(|p| p.hides_items() && !p.made_by_adding) {
+        // It may be in there.
+        Some(p) => p.error(),
+        None => crate::Error::new("no_such_item", format!("no item {k} in the project at {}", project.root.display())),
+    })
 }
 
 /// A project's item folders and links as they are now, no item read: what a writer that holds
@@ -330,6 +349,24 @@ fn read(project: &Project, found: Found, links: Vec<Link>, problems: Vec<ScanPro
     }
     items.sort_by(|a, b| a.key.cmp(&b.key).then_with(|| a.dir.cmp(&b.dir)));
     Library { project: project.clone(), items, problems, collections, links }
+}
+
+/// What [`Library::export_bib`] gives.
+#[derive(Debug, Default)]
+pub struct Exported {
+    pub text: String,
+    pub entries: usize,
+    /// The papers of the project that aren't in it, by their keys.
+    pub left: Vec<(String, LeftOut)>,
+}
+
+/// Why a paper isn't in the exported `.bib`.
+#[derive(Debug)]
+pub enum LeftOut {
+    /// Its `ref.bib` doesn't read: which, and what is wrong.
+    Unread(String),
+    /// Another project's, linked here, and it isn't there.
+    Elsewhere,
 }
 
 impl Library {
@@ -403,7 +440,7 @@ impl Library {
     /// Keys missing from the project's `.bib` because the other project that had the item isn't
     /// there (or no longer has it): links out of this one that lead nowhere. A broken link
     /// within the project loses nothing: its item is listed where it is, or was deleted.
-    pub fn lost_outside(&self) -> Vec<&str> {
+    fn lost_outside(&self) -> Vec<&str> {
         let mut keys: Vec<&str> = self.broken_links().filter(|l| l.leads_out(&self.project) && !self.is_taken(&l.item)).map(|l| l.item.as_str()).collect();
         keys.sort_unstable();
         keys.dedup();
@@ -440,34 +477,15 @@ impl Library {
         d
     }
 
-    /// The project's `.bib` (spec 4.4: an export): each item's entry in the canonical form, by
-    /// key, a blank line between, under the folder's name (the key's one source); and the items
-    /// left out because their `ref.bib` doesn't read.
-    fn to_bib(&self) -> (String, Vec<&Item>) {
-        let mut s = String::new();
-        let mut skipped = Vec::new();
-        for i in &self.items {
-            match &i.bib {
-                Some(e) => {
-                    if !s.is_empty() {
-                        s.push('\n');
-                    }
-                    s.push_str(&e.to_canonical_as(&i.key));
-                }
-                None => skipped.push(i),
-            }
-        }
-        (s, skipped)
-    }
-
-    /// The project's `.bib` as `lib bib` gives it ([`Library::to_bib`]), refused when two
+    /// The project's `.bib` (spec 4.4: an export): each item's entry in the canonical form, by key,
+    /// a blank line between, under the folder's name (the key's one source). Refused when two
     /// folders hold one key (`duplicate_key`: the file can't have it twice) or a folder's name
     /// isn't a valid key (`invalid_key`: a space or a character BibTeX can't take in a key would
     /// break the file), naming the folders. Refused too when a folder couldn't be read or isn't
     /// there (`io`): a file written before may have the items in it, and would lose them.
-    pub fn export_bib(&self) -> crate::Result<(String, Vec<&Item>)> {
+    pub fn export_bib(&self) -> crate::Result<Exported> {
         if let Some(p) = self.problems.iter().find(|p| p.hides_items()) {
-            return Err(crate::Error { os_error: p.os_error, ..crate::Error::new("io", p.message.clone()).at(&p.path) });
+            return Err(p.error());
         }
         if let Some(d) = self.duplicates().first() {
             return Err(crate::Error::new("duplicate_key", format!("the key {} is held by {} folders; the .bib can't have it twice", d[0].key, d.len())));
@@ -476,7 +494,21 @@ impl Library {
         if !invalid.is_empty() {
             return Err(crate::Error::new("invalid_key", format!("{} isn't a valid citation key, which the .bib needs; `lib rename` gives it one", invalid.join(", "))));
         }
-        Ok(self.to_bib())
+        let mut out = Exported::default();
+        for i in &self.items {
+            if let Some(e) = &i.bib {
+                if !out.text.is_empty() {
+                    out.text.push('\n');
+                }
+                out.text.push_str(&e.to_canonical_as(&i.key));
+                out.entries += 1;
+            } else {
+                let why = i.errors.iter().find(|e| e.file == BIB_FILE).map_or("it doesn't read", |e| e.message.as_str());
+                out.left.push((i.key.clone(), LeftOut::Unread(format!("{}/{BIB_FILE}: {why}", i.rel_dir()))));
+            }
+        }
+        out.left.extend(self.lost_outside().into_iter().map(|k| (k.to_string(), LeftOut::Elsewhere)));
+        Ok(out)
     }
 }
 

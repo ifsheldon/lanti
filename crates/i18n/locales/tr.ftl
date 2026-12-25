@@ -447,7 +447,7 @@ reduce-cant = Sıkıştırılamıyor: { $error }
 reduce-no-smaller = Şu an { $size }; sıkıştırmak dosyayı daha küçük yapmaz.
 reduce-smaller = { $before } → { $after }, %{ $percent } daha küçük
 reduce-target = Hedef boyut
-reduce-target-about = Seçilen boyutun altına sığan en ince kopya: görüntüler yalnızca gerektiği kadar küçültülüp JPEG olarak kaydedilir, asla 72 dpi’nin altına inmez.
+reduce-target-about = Seçilen boyutun altına sığan en yüksek kaliteli kopya: görüntüler yalnızca gerektiği kadar küçültülüp JPEG olarak kaydedilir, asla 72 dpi’nin altına inmez.
 reduce-target-sizes = En büyük boyut
 reduce-target-other = Başka boyut
 reduce-target-invalid = 2 MB veya 500 KB gibi bir boyut girin
@@ -732,7 +732,7 @@ start-dictation = Dikteyi Başlat…
 emoji-and-symbols = Emoji ve Semboller
 about-app = { $app } Hakkında
 services = Servisler
-hide-app = { $app }’i Gizle
+hide-app = { $app }’yi Gizle
 hide-others = Diğerlerini Gizle
 show-all = Tümünü Göster
 quit-app = { $app }’den Çık
@@ -1826,7 +1826,7 @@ shortcuts-or = veya
 shortcuts-altgr = Ctrl+Alt birçok klavyede karakter yazar (AltGr): Ctrl+Shift ya da tek başına Alt kullanın.
 shortcuts-option-types = Tek başına ⌥ bir karakter yazar: ⌘ veya ⌃ ekleyin.
 shortcuts-set-by-windows = Windows tarafından belirlenir
-swap-shortcuts = Kısayolları değiştir
+swap-shortcuts = Kısayolların yerini değiştir
 selection-menu = Seçimin menüsünü göster
 
 suggested-outline = Önerilen anahat
@@ -2014,7 +2014,7 @@ mobile-reduce-cant = Sıkıştırılamıyor: { $error }
 mobile-reduce-no-smaller = Şu an { $size }; sıkıştırmak dosyayı daha küçük yapmaz.
 mobile-reduce-smaller = { $before } → { $after }, %{ $percent } daha küçük
 mobile-reduce-target = Hedef boyut
-mobile-reduce-target-about = Seçilen boyutun altına sığan en ince kopya: görüntüler yalnızca gerektiği kadar küçültülüp JPEG olarak kaydedilir, asla 72 dpi’nin altına inmez.
+mobile-reduce-target-about = Seçilen boyutun altına sığan en yüksek kaliteli kopya: görüntüler yalnızca gerektiği kadar küçültülüp JPEG olarak kaydedilir, asla 72 dpi’nin altına inmez.
 mobile-reduce-target-sizes = En büyük boyut
 mobile-reduce-target-other = Başka boyut
 mobile-reduce-target-invalid = 2 MB veya 500 KB gibi bir boyut girin
@@ -2794,13 +2794,13 @@ margin-content = İçerik
 margin-keep = Yerinde tut
 margin-centre = Sayfada ortala
 margin-foot-same = { $count ->
-    [one] 1 sayfa { $from } konumundan { $to } konumuna gider.
-   *[other] { $count } sayfa { $from } konumundan { $to } konumuna gider.
+    [one] 1 sayfanın boyutu { $from } yerine { $to } olur.
+   *[other] { $count } sayfanın boyutu { $from } yerine { $to } olur.
 }
 margin-foot-mixed = { $count } sayfaya kenar boşluğu ekler.
 margin-btn = Kenar boşluğu ekle
 margin-err-number = Her kenar için 0 veya daha büyük bir sayı yazın.
-margin-err-too-large = Sayfalar 5,080 × 5,080 mm’den büyük olamaz.
+margin-err-too-large = Sayfalar 5.080 × 5.080 mm’den büyük olamaz.
 margin-err-zero = En az bir kenar için boşluk yazın.
 margin-done = { $count ->
     [one] { $count } sayfaya kenar boşluğu eklendi
@@ -2928,8 +2928,8 @@ pdfa-fonts-ok = { $count ->
 }
 pdfa-fonts-none = Gömülecek yazı tipi yok
 pdfa-fonts-missing = { $count ->
-    [one] “{ $font }” gömülü değil ya da bu bilgisayarda yok. Yükleyin, sonra yeniden denetleyin.
-   *[other] { $count } yazı tipi gömülü değil ya da bu bilgisayarda yok ({ $font }). Bunları yükleyin, sonra yeniden denetleyin.
+    [one] “{ $font }” ne gömülü ne de bu bilgisayarda var. Yükleyin, sonra yeniden denetleyin.
+   *[other] { $count } yazı tipi ne gömülü ne de bu bilgisayarda var ({ $font }). Bunları yükleyin, sonra yeniden denetleyin.
 }
 pdfa-check-again = Yeniden denetle
 pdfa-colour = sRGB çıktı niyeti ekler
@@ -2986,21 +2986,21 @@ a11y-sec-claims = Beyanlar
 a11y-sec-doc = Belge ve meta veriler
 a11y-sec-fonts = Yazı tipleri ve metin
 a11y-sec-structure = Yapı
-a11y-sec-person = Kişi gerekli
+a11y-sec-person = İnceleme gerekli
 # Section summary: how many checks failed in this section.
 a11y-sec-fails = { $total } denetimden { $fail } tanesi başarısız
 a11y-sec-all-pass = { $total } denetimin tümü geçti
 # Head strip states.
 a11y-checking-pages = { $pages } sayfa denetleniyor…
 a11y-head-fails = { $fail ->
-    [one] 1 denetim başarısız · { $review } tanesi için kişi gerekli
-   *[other] { $fail } denetim başarısız · { $review } tanesi için kişi gerekli
+    [one] 1 denetim başarısız · { $review } tanesi için inceleme gerekli
+   *[other] { $fail } denetim başarısız · { $review } tanesi için inceleme gerekli
 }
 a11y-head-claim-fails = { $fail ->
     [one] { $claim } beyan ediliyor, ancak 1 denetim başarısız
    *[other] { $claim } beyan ediliyor, ancak { $fail } denetim başarısız
 }
-a11y-head-all-pass = { $pass } denetimin tümü geçti · { $review } tanesi için kişi gerekli
+a11y-head-all-pass = { $pass } denetimin tümü geçti · { $review } tanesi için inceleme gerekli
 a11y-head-repaired = { $before } başarısız denetimden { $fixed } tanesi düzeltildi. { $remaining } tanesi hâlâ başarısız.
 a11y-head-repaired-all = Başarısız { $fixed } denetimin tümü düzeltildi.
 a11y-head-undone = Onarım geri alındı.
@@ -3263,7 +3263,7 @@ library-incomplete-about = Bu öğe eklenirken tüm ayrıntıları bulunamadı. 
 library-annotation-list = Ek Açıklamalar
 library-annotation-list-empty = Eklediğiniz vurgular ve notlar burada görünür.
 library-annotation-everyone = Herkes
-library-annotation-from-pdf = PDF’ten
+library-annotation-from-pdf = PDF’den
 library-annotation-unlocated = Konumu Bulunamadı
 library-attachment-read-only = Kitaplık eki hiçbir zaman değişmez: değiştirmek için düzenlenmiş bir kopya kaydedin.
 library-attachment-changed-about = Kaydedilmemiş değişiklikleriniz hâlâ burada. İki sürümü de saklamak için bir kopyasını kaydedin.
@@ -3281,20 +3281,20 @@ library-refused = { $app } uygulamasının bu klasörü kullanma izni yok. Başk
 library-refused-privacy = { $app } uygulamasının bu klasörü kullanma izni yok. Başka bir klasör seçin veya Sistem Ayarları’nda izin verin.
 privacy-open-settings = Sistem Ayarları’nı aç
 library-your-name-short = Adınız
-library-your-name-about = Eklediğiniz notlara yazılır; böylece bir ajanın eklediklerinden ayrılırlar.
+library-your-name-about = Eklediğiniz ek açıklamalara yazılır; böylece bir yapay zekâ aracısının eklediklerinden ayrılırlar.
 library-recognize = Bırakılan PDF’leri otomatik tanı
 library-recognize-about = Bir PDF’yi tanımak için ilk 5 sayfasının metni Zotero’nun sunucusuna gönderilir; künye bilgileri için doi.org, arXiv ve kütüphane kataloglarına bağlanılır.
 library-network = Ağ
 library-recognize-sends = Bir PDF’nin ilk 5 sayfasının metni, dosya adı ve içine gömülü bilgiler Zotero’nun sunucusuna gönderilir. Kapalıyken, bu bilgisayarda tanınamayan bir PDF künye bilgileri olmadan eklenir.
 library-lookup = Künye bilgilerini ara
-library-lookup-about = Bir makalenin DOI’si, arXiv numarası veya ISBN’si doi.org’a, arXiv’e veya kütüphane kataloglarına gönderilir. Kapalıyken, bunlarla eklenen makaleler tamamlanmayı bekler. Tarayıcı uzantısının kendi aramaları etkilenmez.
+library-lookup-about = Bir makalenin DOI’si, arXiv kimliği veya ISBN’si doi.org’a, arXiv’e veya kütüphane kataloglarına gönderilir. Kapalıyken, bunlarla eklenen makaleler tamamlanmayı bekler. Tarayıcı uzantısının kendi aramaları etkilenmez.
 library-download = Makalelerin PDF’lerini indir
 library-download-about = arXiv’den eklenen bir makale PDF’siyle birlikte gelir. Kapalıyken PDF’yi makalenin üzerine kendiniz bırakın. Bir PDF’nin adresini yapıştırırsanız yine de indirilir.
 library-switched-off = “{ $switch }”, Ayarlar’daki “{ $section }” bölümünde kapalı.
-library-tools = Komut satırı ve yapay zekâ ajanları
-library-tools-start = { $command } komutunu ve yapay zekâ ajanları için skill’i yükle
-library-tools-start-skill = Yapay zekâ ajanları için skill’i yükle
-library-tools-start-about = Claude Code ve Codex gibi yapay zekâ ajanları kitaplığınızda arama yapabilir, makale ekleyebilir ve bölümleri vurgulayabilir. Ayarlar’dan kaldırabilirsiniz.
+library-tools = Komut satırı ve yapay zekâ aracıları
+library-tools-start = { $command } komutunu ve yapay zekâ aracıları için skill’i yükle
+library-tools-start-skill = Yapay zekâ aracıları için skill’i yükle
+library-tools-start-about = Claude Code ve Codex gibi yapay zekâ aracıları kitaplığınızda arama yapabilir, makale ekleyebilir ve bölümleri vurgulayabilir. Ayarlar’dan kaldırabilirsiniz.
 library-tools-command = { $command } komutu
 library-tools-command-about = Kitaplığınızı terminalden kullanın. { $folder } içine bir bağlantı ekler ve uygulamayla birlikte güncellenir.
 library-tools-command-ready = Terminalde kullanıma hazır. Uygulamayla birlikte güncellenir.
@@ -3302,8 +3302,8 @@ library-tools-command-path = Yüklendi, ancak { $folder } PATH’inizde değil. 
 library-tools-command-other = Yüklendi, ancak terminal önce başka bir kopyayı buluyor: { $path } ({ $version }).
 library-tools-command-taken = { $path } konumunda başka bir dosya var. Onu taşıyıp yeniden deneyin.
 library-tools-command-move = Komutu yüklemek için { $app } uygulamasını Uygulamalar klasörüne taşıyıp oradan açın.
-library-tools-skill = Yapay zekâ ajanları için skill
-library-tools-skill-about = Claude Code, Codex ve diğer ajanlara kitaplığınızı nasıl kullanacaklarını anlatır. { $first } ve { $second } içinde durur.
+library-tools-skill = Yapay zekâ aracıları için skill
+library-tools-skill-about = Claude Code, Codex ve diğer yapay zekâ aracılarına kitaplığınızı nasıl kullanacaklarını anlatır. { $first } ve { $second } içinde durur.
 library-tools-skill-theirs = { $path } konumunda size ait bir skill var. Değiştirilmedi.
 library-tools-install = Yükle
 library-tools-remove = Kaldır
@@ -3315,7 +3315,7 @@ welcome-hello = Merhaba, { $app } uygulamasına hoş geldiniz.
 welcome-story = 353 yılının ilkbaharında kırk kadar dost, birlikte şiir yazmak için { $place } adlı bir köşkte buluştu.
 welcome-wish = Burası makalelerinizin yeri. Burada iki kez okumaya değer yazılar bulmanızı dileriz.
 welcome-name = Size nasıl hitap edelim?
-welcome-name-about = Eklediğiniz notlara yazılır ve bu bilgisayarda kalır. Boş bırakabilirsiniz.
+welcome-name-about = Eklediğiniz ek açıklamalara yazılır ve bu bilgisayarda kalır. Boş bırakabilirsiniz.
 welcome-begin = Başla
 welcome-continue = Devam
 welcome-skip = Atla
@@ -3334,10 +3334,10 @@ welcome-command = Karşılamayı yeniden göster
 tour-command = İpuçlarını yeniden göster
 tour-add = Bir PDF sürükleyin ya da buraya bir DOI veya arXiv kimliği yapıştırın.
 tour-open = Açmak için çift tıklayın.
-tour-mark = Bir cümle seçip vurgulayın. Notlar makalenin yanındaki bir dosyada durur; PDF değişmez.
+tour-mark = Bir cümle seçip vurgulayın. Ek açıklamalar makalenin yanındaki bir dosyada durur; PDF değişmez.
 tour-back = Kitaplığa dönün: bir şey daha var.
-tour-cite = Yazarken buradan alıntılayın: bu, makalenin BibTeX’ini kopyalar.
-tour-cite-menu = Yazarken buradan alıntılayın: makaleye sağ tıklayın, sonra “BibTeX’i kopyala”.
+tour-cite = Yazarken buradan atıf yapın: bu, makalenin BibTeX’ini kopyalar.
+tour-cite-menu = Yazarken buradan atıf yapın: makaleye sağ tıklayın, sonra “BibTeX’i kopyala”.
 tour-ok = Anladım
 tour-next = İleri
 tour-done = Hepsi bu. İyi okumalar.
@@ -3387,7 +3387,7 @@ library-quit-adding-title = { $count ->
 }
 library-quit-adding-about = Hepsi eklendiğinde { $app } kendiliğinden kapanır. Şimdi çıkarsanız kalanlar eklenmez.
 library-quit-changing-title = Kitaplıkta hâlâ değişiklik yapılıyor
-library-quit-changing-about = Her şey taşındığında, kopyalandığında, yeniden adlandırıldığında veya silindiğinde { $app } kendiliğinden kapanır. Şimdi çıkarsanız kalanlar yapılmaz.
+library-quit-changing-about = Her şey taşındığında, kopyalandığında, yeniden adlandırıldığında, silindiğinde veya dışa aktarıldığında { $app } kendiliğinden kapanır. Şimdi çıkarsanız kalanlar yapılmaz.
 library-quit-now = Şimdi çık
 library-nothing-to-add = Burada DOI, arXiv kimliği, URL veya kaynakça kaydı (BibTeX, RIS ve diğerleri) yok.
 library-bibtex-unreadable = Bu BibTeX okunamıyor.
@@ -3408,7 +3408,7 @@ library-moved-to-trash = { $key } Çöp Sepetine taşındı.
 library-moved-many-to-trash = { $count } öğe Çöp Sepetine taşındı.
 library-couldnt-trash = { $key } Çöp Sepetine taşınamadı
 library-couldnt-watch = Kitaplığın klasörleri izlenemedi: uygulamanın dışında yapılan değişiklikler projeyi yeniden açınca görünür
-library-couldnt-relocate = { $key } öğesinin ek açıklamaları yeni PDF’e yerleştirilemedi
+library-couldnt-relocate = { $key } öğesinin ek açıklamaları yeni PDF’ye yerleştirilemedi
 library-rename-key = Atıf anahtarını yeniden adlandır
 library-key-invalid = Atıf anahtarı harf, rakam, _ - ve . içerir ve bir harf ya da rakamla başlar.
 library-key-taken = Kitaplıkta zaten { $key } öğesi var.
@@ -3434,8 +3434,8 @@ library-selected-count = { $count } öğe seçildi
 library-export-bib = BibTeX’i dışa aktar…
 library-exported-bib = { $count } kayıt { $file } dosyasına aktarıldı.
 library-bib-left-out = { $count ->
-    [one] { $keys } dışarıda bırakıldı: ref.bib dosyası okunamıyor. Nedenini görmek için öğeyi seçin.
-   *[other] { $count } öğe dışarıda bırakıldı ({ $keys }): ref.bib dosyaları okunamıyor. Nedenini görmek için birini seçin.
+    [one] { $keys } dışarıda bırakıldı: okunamıyor. Nedeni “Ayrıntılar” altında.
+   *[other] { $count } öğe dışarıda bırakıldı ({ $keys }): okunamıyorlar. Nedeni “Ayrıntılar” altında.
 }
 library-keys-and-more = { $keys } ve { $count } tane daha
 library-couldnt-export-bib = BibTeX dışa aktarılamadı
@@ -3486,7 +3486,7 @@ library-other-version-in = { $key } için başka bir sürüm { $project } projes
 library-show-project = Göster
 library-couldnt-add-to = { $name }, { $project } projesine eklenemedi
 library-couldnt-add-n-to = { $count } öğe { $project } projesine eklenemedi
-library-follow-drop = Dosyaları bıraktığın projeye geç
+library-follow-drop = Dosyaları bıraktığınız projeye geç
 library-follow-drop-about = Kenar çubuğunda başka bir projeye bırakılan dosyalar oraya eklenir. Kapalıyken kitaplık olduğu yerde kalır ve eklendiklerinde bir bildirim çıkar.
 library-stay = Arka planda kal
 library-stay-about = Tarayıcıda Kaydet’i tıklayın; makale, önce { $app } uygulamasını açmanız gerekmeden doğrudan kitaplığınıza gider. { $app } oturum açtığınızda başlar ve her zaman biraz bellek kullanır.
@@ -3513,7 +3513,7 @@ library-copied-collection = { $name } kopyalandı.
 library-pasted-moved = { $count } öğe { $place } konumuna taşındı.
 library-pasted-copied = { $count } öğe { $place } konumuna kopyalandı.
 library-paste-link = Bağlantı olarak yapıştır
-library-add-link-to = Bağlantı ekle:
+library-add-link-to = Şuraya bağlantı ekle
 library-take-out = “{ $place }” koleksiyonundan çıkar
 library-linked = { $count } öğe { $place } içine bağlandı.
 library-linked-already = Zaten { $place } içinde.
@@ -3537,9 +3537,9 @@ library-link-outside = Başka bir projeye bağlantı: { $path }
 library-drop-move = “{ $place }” içine taşı
 library-drop-link = “{ $place }” içine bağla
 library-copy-title = Kopya oluşturulsun mu?
-library-copy-about = Kopya, kendi dosyaları, notları ve açıklamaları olan ayrı bir öğedir. Birini değiştirmek ötekini değiştirmez. Aynı öğenin birkaç koleksiyonda olması için bağlantı ekleyin.
+library-copy-about = Kopya, kendi dosyaları, notları ve ek açıklamaları olan ayrı bir öğedir. Birini değiştirmek ötekini değiştirmez. Aynı öğenin birkaç koleksiyonda olması için bağlantı ekleyin.
 library-link-title = Bağlantı eklensin mi?
-library-link-about = Aynı öğe iki koleksiyonda da görünür: birinde yaptığınız değişiklik, açıklama ya da not ötekinde de görünür. Bağlantıyı silmek öğeyi yerinde bırakır; öğeyi silmek bağlantılarını da kaldırır.
+library-link-about = Aynı öğe iki koleksiyonda da görünür: birinde yaptığınız değişiklik, ek açıklama ya da not ötekinde de görünür. Bağlantıyı silmek öğeyi yerinde bırakır; öğeyi silmek bağlantılarını da kaldırır.
 library-link-about-outside = Öğe { $other } projesinde kalır. { $project } tek başına paylaşılırsa onu içermez.
 library-add-link = Bağlantı ekle
 library-dont-show-again = Bir daha gösterme
@@ -3556,7 +3556,7 @@ library-col-publisher = Yayıncı
 library-col-modified = Değiştirildi
 library-col-last-read = Son okuma
 library-col-attachment = Ek
-library-col-annotations = Açıklamalar
+library-col-annotations = Ek açıklamalar
 library-col-extra = Ek bilgi
 library-col-journal-abbreviation = Dergi kısaltması
 library-col-volume = Cilt
@@ -3620,6 +3620,24 @@ library-shelf-show = Kitaplıkta göster
 library-shelf-empty-title = Henüz okunacak bir şey yok
 library-shelf-empty = Okuduğunuz makaleler kaldığınız sayfayla burada görünür, yeniler de ardından gelir; her proje bir satırdır.
 library-import-zotero = Zotero’dan içe aktar…
+library-import-folder = PDF klasörünü içe aktar…
+library-folder-picker = PDF klasörünü seçin
+library-folder-title = “{ $name }” klasörünü içe aktar
+library-folder-looking = PDF’ler aranıyor…
+library-folder-about = { $count ->
+    [one] { $count } PDF’yi “{ $project }” içine kopyalar.
+   *[other] { $count } PDF’yi “{ $project }” içine kopyalar.
+}
+library-folder-collections = İçindeki klasörler koleksiyon olur.
+library-folder-into = { $collection } koleksiyonuna eklenirler.
+library-folder-stays = Klasörün kendisi olduğu gibi kalır.
+library-folder-projects = Kendileri proje olduğu için alınmadı: { $names }
+library-folder-unread = Okunamadı: { $names }
+library-folder-none = “{ $name }” içinde PDF yok.
+library-folder-is-project = “{ $name }” zaten bir proje. Açarsanız makaleleri olduğu yerde kalır.
+library-folder-open-project = Projeyi aç
+library-folder-own = “{ $name }” zaten bu kitaplığın bir parçası.
+library-lost-fields = Kitaplıkta yeri olmadığı için saklanmadı: { $fields }
 library-zotero-title = Zotero’dan içe aktar
 library-zotero-about = Zotero’daki öğeleri, dosyaları, notları ve ek açıklamaları “{ $project }” içine kopyalar. Zotero’da hiçbir şey değişmez.
 library-zotero-places = Birkaç koleksiyonda olan öğe bunlardan birine girer. Diğerlerine ona giden bir bağlantı konur.
@@ -3670,10 +3688,10 @@ cert-token-hint = Sertifikalarının kilidini açmak için bir belirteç seçin.
 cert-pin-needed = Belirtecin PIN kodunu girin.
 cert-bad-url = Kullanıcı adı veya parola içermeyen bir HTTP veya HTTPS adresi girin.
 cert-open-failed = İmza sertifikası açılamadı. Dosyayı ve parolayı kontrol edin.
-cert-module = Kart veya anahtar sağlayıcınızın güvenilir bir PKCS#11 kitaplığını seçin. Kitaplık bu bilgisayarda çalıştırılacak.
+cert-module = Kart veya belirteç sağlayıcınızın güvenilir bir PKCS#11 kitaplığını seçin. Kitaplık bu bilgisayarda çalıştırılacak.
 cert-pick = Sertifika
 cert-issuer = Veren: { $issuer } · Son geçerlilik tarihi: { $date }
-cert-pin = Anahtar PIN’i
+cert-pin = Belirteç PIN’i
 cert-field = İmza alanı
 cert-new = Yeni alan oluştur
 cert-root = Zaman damgası için güvenilir kök sertifika seç…
@@ -3859,7 +3877,7 @@ library-file-empty-about = Bu dosyada kaynak yok.
 library-file-unread = Okunamayan kayıtlar: { $count }
 library-file-line = Satır { $line }
 library-file-record = Kayıt { $record }
-library-file-becomes = { $format } dosyaları yerinde değiştirilmez. Değişikliklerin yeni bir .bib dosyasına kaydedilir.
+library-file-becomes = { $format } dosyaları yerinde değiştirilmez. Değişiklikleriniz yeni bir .bib dosyasına kaydedilir.
 library-file-here = Zaten kitaplıkta
 library-file-show-there = Kitaplıkta göster
 library-file-add-field = Alan ekle
@@ -3873,14 +3891,14 @@ library-file-lost-comments = Yorumlar
 library-file-lost-people = Kişiler
 library-file-lost-became = Şöyle kaydedilir: { $value }
 library-file-rekey-title = Atıf anahtarlarını değiştir
-library-file-rekey-about = Düzenlemek için yeni bir anahtara tıkla. Kayıtlar arasındaki göndermeler de güncellenir.
+library-file-rekey-about = Düzenlemek için yeni bir anahtarı tıklayın. Kayıtlar arasındaki göndermeler de güncellenir.
 library-file-rekey-papers = Eski anahtarlara atıf yapan makaleler değişmez.
 library-file-rekey-go = Değiştir
 library-file-named-title = Başka kayıtlar bunlara gönderme yapıyor
 library-file-named-about = { $keys } artık var olmayan kayıtları gösterecek.
 library-file-delete-anyway = Yine de sil
 library-file-twins-title = Yinelenen kayıtlar
-library-file-twins-about = DOI, arXiv kimliği veya ISBN aynı. Kalacak olanı seç.
+library-file-twins-about = DOI, arXiv kimliği veya ISBN aynı. Kalacak olanı seçin.
 library-file-twins-maybe = Başlık, ilk yazar ve yıl aynı. Aynı makale olabilir.
 library-file-twins-left = İncelenecek: { $count }
 library-file-keep = Bunu tut

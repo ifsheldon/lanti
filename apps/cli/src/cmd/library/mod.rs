@@ -167,7 +167,7 @@ pub enum LibCommand {
     Delete(delete::DeleteArgs),
     /// Rename a collection, with everything in it.
     Collection(collection::CollectionArgs),
-    /// Bring another reference manager's library into the project.
+    /// Bring a Zotero library, or a folder of PDFs, into the project.
     Import(import::ImportArgs),
     /// Reference files (.bib, .ris and the rest) as files: look into one, convert it, change its keys and fields. Needs no project, and adds nothing to one.
     File(file::FileArgs),

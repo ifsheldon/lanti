@@ -264,7 +264,7 @@ fn read_marks(a: &ImportArgs, to: &ItemRef, password: Option<&str>) -> Result<Ma
         return Ok((b.marks, source_name(b.source), b.skipped));
     }
     crate::confine::read(&a.file)?;
-    let bytes = std::fs::read(&a.file).map_err(|e| Fail::io(format!("{}: {e}", a.file)).file(&a.file))?;
+    let bytes = std::fs::read(&a.file).map_err(|e| Fail::io(e.to_string()).file(&a.file))?;
     // The header may follow a few bytes of something else.
     if bytes.get(..bytes.len().min(1024)).is_some_and(|b| b.windows(5).any(|w| w == b"%PDF-")) {
         let b = bring(&*Input::open(&a.file, password)?, password, &[], a.which)?;

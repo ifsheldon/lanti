@@ -30,6 +30,7 @@ pub fn sort_by(s: &mut App, column: &str, dir: SortDir, tx: &mut Tx) {
 pub fn pick(s: &mut App, p: Pick, tx: &mut Tx) {
     if s.library.pick != p {
         s.library.pick = p;
+        s.library.went_on();
         s.library.refilter();
         to_top(s, tx);
     }
@@ -43,6 +44,7 @@ pub fn search_changed(s: &mut App, tx: &mut Tx) {
 /// The search or a range of dates changed: the list starts at the top of what is found. With
 /// neither left it is at the item that is selected, which was found that way, if there is one.
 pub(super) fn narrowed(s: &mut App, tx: &mut Tx) {
+    s.library.went_on();
     s.library.refilter();
     let st = &s.library;
     let all = st.search.text.trim().is_empty() && st.ranges.iter().all(|r| r.filter().is_none());
@@ -56,8 +58,9 @@ pub(super) fn narrowed(s: &mut App, tx: &mut Tx) {
 /// before is written as it goes out of view, `fields::settle_edits`.)
 pub fn selected(s: &mut App) {
     let st = &mut s.library;
-    let cursor = st.table.cursor();
     st.copied = None;
+    st.went_on();
+    let cursor = st.table.cursor();
     // An item picked from what the search found: the search was used.
     if cursor.is_some() && !st.search.text.trim().is_empty() {
         remember::record_search(s);

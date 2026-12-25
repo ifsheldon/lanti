@@ -3,13 +3,13 @@
 //! changed once two looks agree, so one being written isn't read halfway. The folders aren't
 //! watched: a file someone else made may be in a huge one, or on a network drive.
 
+use crate::library::jobs::guarded;
+use crate::library::watch::{Stamp, stamp};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 const EVERY: Duration = Duration::from_secs(1);
-
-type Stamp = Option<(u64, SystemTime)>;
 
 struct File {
     id: u64,
@@ -28,11 +28,6 @@ struct Shared {
 #[derive(Default)]
 pub struct Watch(Arc<Mutex<Shared>>);
 
-fn stamp(path: &Path) -> Stamp {
-    let m = std::fs::metadata(path).ok()?;
-    Some((m.len(), m.modified().ok()?))
-}
-
 impl Watch {
     /// Look after these files, by their tabs' ids.
     pub fn follow(&mut self, files: Vec<(u64, PathBuf)>) {
@@ -50,7 +45,14 @@ impl Watch {
             return;
         }
         let shared = Arc::downgrade(&self.0);
-        match crate::background::spawn("watch-reference-files", move || run(&shared)) {
+        match crate::background::spawn("watch-reference-files", move || {
+            // It panicked: the next file opened starts it again.
+            if guarded(|| run(&shared)).is_err()
+                && let Some(sh) = shared.upgrade()
+            {
+                sh.lock().unwrap_or_else(PoisonError::into_inner).running = false;
+            }
+        }) {
             Ok(_) => sh.running = true,
             Err(e) => tracing::warn!("can't watch the open reference files: {e}"),
         }

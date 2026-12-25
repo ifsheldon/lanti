@@ -39,7 +39,7 @@ use toml_edit::{DocumentMut, Item, Table, Value};
 
 mod every;
 
-pub const FILE: &str = "settings.toml";
+pub use lanti_library::dirs::SETTINGS_FILE as FILE;
 const VERSION: i64 = 1;
 
 /// What each known setting holds (`problems`). `shortcuts` is checked by the keymap.
@@ -149,6 +149,8 @@ fn parse(text: &str) -> Result<DocumentMut, String> {
 
 fn read() -> Config {
     let t0 = rune::time::now();
+    // Before the text: one written in between is read again, not written over.
+    let stamp = crate::store::config_stamp();
     let (doc, broken) = match crate::store::config_read() {
         crate::store::ConfigRead::Ok(text) => match parse(&text) {
             Ok(doc) => {
@@ -183,7 +185,8 @@ fn read() -> Config {
     if std::env::var_os(crate::brand::env_var("TRACE")).is_some() {
         eprintln!("trace: {FILE} read in {} µs", t0.elapsed().as_micros());
     }
-    Config { doc, broken, stamp: crate::store::config_stamp() }
+    // The browser's store changes under no one's feet, but may just have been cleared above.
+    Config { doc, broken, stamp: if crate::store::CONFIG_KEEP_BROKEN { stamp } else { crate::store::config_stamp() } }
 }
 
 fn config() -> &'static RwLock<Config> {

@@ -103,7 +103,7 @@ pub fn field_source(e: &Entry, field: &str) -> String {
 /// it out when `text` is blank. The entry is written in the canonical form.
 pub fn set_field(dir: &Path, field: &str, text: &str) -> Result<()> {
     let field = field.to_ascii_lowercase();
-    if field.is_empty() || !field.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
+    if !kind::is_field_name(&field) {
         return Err(Error::new("invalid_argument", format!("{field:?} isn't a BibTeX field name")));
     }
     let text = text.trim();

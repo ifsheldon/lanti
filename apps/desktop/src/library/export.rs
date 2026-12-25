@@ -12,18 +12,14 @@ use super::jobs::Job;
 use super::{Failed, notice};
 use crate::app::App;
 use reader_i18n::t;
-use lanti_library::{Project, fsio, item, scan};
+use lanti_library::scan::{Exported, LeftOut};
+use lanti_library::{Project, fsio, scan};
 use rune::Tx;
 use std::path::PathBuf;
 
 /// The file written, its entry count and the items left out (key, what's wrong where), or why
 /// not.
-type Outcome = Result<(PathBuf, usize, Vec<(String, String)>), String>;
-
-#[derive(Default)]
-pub struct Exporting {
-    job: Option<Job<Outcome>>,
-}
+pub(super) type Outcome = Result<(PathBuf, usize, Vec<(String, String)>), String>;
 
 /// The command: a save dialog in the project's folder, named after it.
 pub fn start(s: &mut App, tx: &mut Tx) {
@@ -37,31 +33,30 @@ pub fn start(s: &mut App, tx: &mut Tx) {
 }
 
 fn write(s: &mut App, root: PathBuf, target: PathBuf) {
-    s.library.exporting.job = Some(Job::spawn("library-export-bib", move || {
+    let job = Job::spawn("library-export-bib", move || {
         // Never over a library attachment (spec 4.6), as every save the app makes.
         super::annotations::guard(&target).map_err(|e| e.to_string())?;
         let p = Project::open(&root, crate::brand::PROJECT_FILE).map_err(|e| super::why::why(&e))?;
-        let lib = scan::scan(&p);
-        let (text, skipped) = lib.export_bib().map_err(|e| super::why::why(&e))?;
-        let n = lib.items.len() - skipped.len();
-        let mut left: Vec<(String, String)> = skipped
-            .iter()
-            .map(|i| {
-                let why = i.errors.iter().find(|e| e.file == item::BIB_FILE).map_or("it doesn't read", |e| e.message.as_str());
-                (i.key.clone(), format!("{}/{}: {why}", i.rel_dir(), item::BIB_FILE))
-            })
-            .collect();
-        // Papers another project had, which isn't here: their links lead nowhere.
-        left.extend(lib.lost_outside().into_iter().map(|k| (k.to_string(), format!("{k}: {}", t::library_broken_links_about()))));
+        let Exported { text, entries, left } = scan::scan(&p).export_bib().map_err(|e| super::why::why(&e))?;
+        let left = left.into_iter().map(|(key, why)| {
+            let why = match why {
+                LeftOut::Unread(why) => why,
+                // Their links lead nowhere.
+                LeftOut::Elsewhere => format!("{key}: {}", t::library_broken_links_about()),
+            };
+            (key, why)
+        });
+        let left = left.collect();
         fsio::save(&target, text.as_bytes()).map_err(|e| super::why::why(&e))?;
-        Ok((target, n, left))
-    }));
+        Ok((target, entries, left))
+    });
+    s.library.back.exporting.borrow_mut().add(s.library.me, t::library_couldnt_export_bib(), job);
 }
 
 /// The answer: the confirmation, or the error pill.
 pub fn poll(s: &mut App) -> bool {
-    let Some(r) = s.library.exporting.job.as_ref().and_then(Job::poll) else { return false };
-    s.library.exporting.job = None;
+    let back = &s.library.back;
+    let Some((title, r)) = back.exporting.borrow_mut().poll(s.library.me, &back.windows) else { return false };
     match r.unwrap_or_else(|e| Err(super::why::why(&e))) {
         Ok((path, n, left)) => {
             let file = super::name_of(&path);
@@ -79,7 +74,8 @@ pub fn poll(s: &mut App) -> bool {
         }
         Err(why) => {
             tracing::warn!("couldn't export the BibTeX: {why}");
-            s.library.failed = Some(Failed { title: t::library_couldnt_export_bib().to_string(), details: Some(why), shown: false });
+            s.library.back.refuse();
+            s.library.failed = Some(Failed { title: title.to_string(), details: Some(why), shown: false });
         }
     }
     true

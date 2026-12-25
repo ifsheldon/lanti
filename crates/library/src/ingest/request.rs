@@ -2,7 +2,7 @@
 //! reference files.
 
 use super::staged::looks_like_pdf;
-use crate::bibtex::{self, Entry};
+use crate::bibtex::{self, Comment, Entry};
 use crate::ids::{self, Identifier};
 use crate::{Error, Result};
 use lanti_ref_formats::audit::{self, Loss};
@@ -187,6 +187,12 @@ pub fn losses(item: &lanti_ref_formats::Item) -> Vec<Loss> {
     lost
 }
 
+/// The comments that adding the record `n` of the `of` in a `.bib` leaves out: those before it, and
+/// for the last one those after it.
+pub(crate) fn comments_lost(comments: &[Comment], n: usize, of: usize) -> Vec<Loss> {
+    comments.iter().filter(|c| c.entry.min(of.saturating_sub(1)) == n).map(|c| Loss { field: "comment".into(), value: c.text.clone(), became: None }).collect()
+}
+
 /// Every entry of a `.bib` text (`@string` macros written into the fields that use them; a
 /// `ref.bib` can't hold them). `label` names the source in reports.
 pub fn from_bib_text(text: &str, label: &str) -> Result<Vec<Request>> {
@@ -197,12 +203,12 @@ pub fn from_bib_text(text: &str, label: &str) -> Result<Vec<Request>> {
     let mut out = Vec::new();
     // `ref.bib` holds the entry alone.
     let comments = bibtex::parse_loose(text).comments;
-    let last = f.entries.len() - 1;
+    let of = f.entries.len();
     // Added alone or into a file sorted by key, an entry can't lean on another.
     let entries = bibtex::inherit(&f.entries).unwrap_or(f.entries);
     for (n, mut e) in entries.into_iter().enumerate() {
         e.expand(&f.strings);
-        out.push(Request { label: format!("{label}#{}", e.key), input: Input::Bib(e), lost: comments.iter().filter(|c| c.entry.min(last) == n).map(|c| Loss { field: "comment".into(), value: c.text.clone(), became: None }).collect() });
+        out.push(Request { label: format!("{label}#{}", e.key), input: Input::Bib(e), lost: comments_lost(&comments, n, of) });
     }
     Ok(out)
 }

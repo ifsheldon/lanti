@@ -8,6 +8,8 @@
 //! A note may also be someone else's: whatever is in it, reading takes time in line with its
 //! length, so nothing here looks through the rest of the note more than once in vain.
 
+use lanti_ref_formats::item::{decode_entities, percent_decode};
+
 /// Deeper than any note a person writes; past it a tag is passed over and its contents stay, so
 /// that a hostile note can't exhaust the stack.
 const MAX_DEPTH: usize = 100;
@@ -36,56 +38,6 @@ impl Element {
     fn class(&self, name: &str) -> bool {
         self.attr("class").is_some_and(|c| c.split_whitespace().any(|x| x == name))
     }
-}
-
-/// HTML's character references: the numeric ones and the names the editor and old notes use.
-fn unescape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    while let Some((before, after)) = rest.split_once('&') {
-        out.push_str(before);
-        // The longest name read has 8 characters.
-        let known = after.bytes().take(11).position(|b| b == b';').and_then(|i| Some((after.get(..i)?, after.get(i + 1..)?))).and_then(|(name, next)| {
-            let c = match name {
-                "amp" => '&',
-                "lt" => '<',
-                "gt" => '>',
-                "quot" => '"',
-                "apos" => '\'',
-                "nbsp" => '\u{a0}',
-                "ndash" => '–',
-                "mdash" => '—',
-                "hellip" => '…',
-                "lsquo" => '‘',
-                "rsquo" => '’',
-                "ldquo" => '“',
-                "rdquo" => '”',
-                "copy" => '©',
-                "times" => '×',
-                _ => {
-                    let n = name.strip_prefix('#')?;
-                    let code = match n.strip_prefix(['x', 'X']) {
-                        Some(h) => u32::from_str_radix(h, 16).ok()?,
-                        None => n.parse().ok()?,
-                    };
-                    char::from_u32(code)?
-                }
-            };
-            Some((c, next))
-        });
-        match known {
-            Some((c, next)) => {
-                out.push(c);
-                rest = next;
-            }
-            None => {
-                out.push('&');
-                rest = after;
-            }
-        }
-    }
-    out.push_str(rest);
-    out
 }
 
 /// What's between `<` and its `>`, quotes respected, and what follows.
@@ -127,7 +79,7 @@ fn attributes(mut s: &str) -> Vec<(String, String)> {
             s = s.strip_prefix('=').unwrap_or("");
             continue;
         }
-        out.push((name.to_ascii_lowercase(), unescape(value)));
+        out.push((name.to_ascii_lowercase(), decode_entities(value)));
         s = next;
     }
 }
@@ -153,11 +105,11 @@ fn parse(html: &str) -> Vec<Node> {
     let mut tags = true;
     while !rest.is_empty() {
         let Some((text, after)) = rest.split_once('<').filter(|_| tags) else {
-            add(&mut open, Node::Text(unescape(rest)));
+            add(&mut open, Node::Text(decode_entities(rest)));
             break;
         };
         if !text.is_empty() {
-            add(&mut open, Node::Text(unescape(text)));
+            add(&mut open, Node::Text(decode_entities(text)));
         }
         if let Some(c) = after.strip_prefix("!--") {
             rest = c.split_once("-->").map_or("", |(_, n)| n);
@@ -315,23 +267,6 @@ fn indent(s: &str, first: &str, rest: &str) -> String {
     out
 }
 
-fn percent_decode(s: &str) -> String {
-    let mut out = Vec::with_capacity(s.len());
-    let mut it = s.bytes();
-    while let Some(b) = it.next() {
-        let mut ahead = it.clone();
-        let hex = |b: Option<u8>| b.and_then(|b| char::from(b).to_digit(16)).and_then(|d| u8::try_from(d).ok());
-        match (b == b'%').then(|| Some(hex(ahead.next())? * 16 + hex(ahead.next())?)).flatten() {
-            Some(v) => {
-                out.push(v);
-                it = ahead;
-            }
-            None => out.push(b),
-        }
-    }
-    String::from_utf8_lossy_owned(out)
-}
-
 impl Writer<'_> {
     fn inline(&self, nodes: &[Node]) -> String {
         let mut out = String::new();
@@ -397,7 +332,8 @@ impl Writer<'_> {
     /// The keys of the items a citation names, as Pandoc writes them (` [@smith2020deep]`);
     /// nothing when none of them came in.
     fn citation(&self, data: &str) -> String {
-        let Ok(v) = serde_json::from_str::<serde_json::Value>(&percent_decode(data)) else { return String::new() };
+        let json = percent_decode(data).unwrap_or_else(|| data.to_string());
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) else { return String::new() };
         let mut keys: Vec<String> = Vec::new();
         for item in v.get("citationItems").and_then(|i| i.as_array()).into_iter().flatten() {
             let uris = item.get("uris").and_then(|u| u.as_array()).into_iter().flatten().filter_map(|u| u.as_str());
@@ -579,7 +515,7 @@ pub fn to_markdown(html: &str, names: &dyn Names) -> String {
     let mut out = Vec::new();
     // A note of plain text (an import's, a plugin's) keeps its lines.
     if !html.contains('<') {
-        let t = unescape(html);
+        let t = decode_entities(html);
         return if t.trim().is_empty() { String::new() } else { format!("{}\n", t.trim_end()) };
     }
     w.blocks(&parse(html), &mut out);

@@ -230,6 +230,20 @@ fn an_identifier_given_twice_loses_nothing() {
 /// A database can come from someone else (a shared folder, a copy sent along): a name in it with a
 /// path must neither read a file outside its attachment's folder nor write one outside the item's.
 #[test]
+fn every_date_comes_into_a_new_collection() {
+    let (dir, root) = project("zotero-dates");
+    let z = Zotero::new(&tmp("zotero-dates-src"));
+    z.item(1, "patent", &[("title", "Lamp"), ("issueDate", "2010-03-04 2010-03-04")], Some(("Ada", "Smith")));
+    z.item(2, "book", &[("title", "Uncertain"), ("date", "0000-00-00 19--")], Some(("Ada", "Smith")));
+    // In no collection, so straight into the one asked for, which isn't there yet.
+    let doc = import(&dir, &root, &z, &["--collection", "from/zotero"]);
+    assert_eq!((&doc["imported"], &doc["failed"]), (&2.into(), &0.into()), "{doc}");
+    let bib = |key: &str| std::fs::read_to_string(dir.join("refs/from/zotero").join(key).join("ref.bib")).unwrap();
+    assert!(bib("smith2010lamp").contains("year = {2010}"));
+    assert!(bib("smithuncertain").contains("datetext = {19--}"));
+}
+
+#[test]
 fn a_name_with_a_path_stays_inside() {
     let (dir, root) = project("zotero-paths");
     let src = tmp("zotero-paths-src");
@@ -267,4 +281,22 @@ fn a_hostile_note_and_field_come_in() {
     assert_eq!((&doc["imported"], &doc["notes"]), (&1.into(), &4.into()), "{doc}");
     let check = Command::new(bin()).args(["lib", "check"]).current_dir(&dir).env("RUNE_DIRS_ROOT", &root).output().unwrap();
     assert!(check.status.success(), "{}", String::from_utf8_lossy(&check.stdout));
+}
+
+/// An import that couldn't write says why in its report, on stdout with `--json` like the rest: it
+/// said `stopped` and nothing more.
+#[test]
+fn an_import_that_fails_says_why() {
+    let (dir, root) = project("zotero-fails");
+    let z = Zotero::new(&tmp("zotero-fails-src"));
+    z.item(1, "note", &[], None);
+    z.sql("INSERT INTO itemNotes VALUES (1, NULL, '<p>x</p>', 'Loose')");
+    z.sql("INSERT INTO collections VALUES (1, 'ML', NULL, 1); INSERT INTO collectionItems VALUES (1, 1)");
+    // A file where the references' folder goes.
+    std::fs::remove_dir(dir.join("refs")).unwrap();
+    std::fs::write(dir.join("refs"), "").unwrap();
+    let o = Command::new(bin()).args(["lib", "import", "zotero", "--json", "--from"]).arg(&z.dir).current_dir(&dir).env("RUNE_DIRS_ROOT", &root).env("HOME", &root).output().unwrap();
+    let doc: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(o.status.code(), Some(3), "{doc}");
+    assert!(doc["stopped"] == true && doc["error"]["message"].is_string(), "{doc}");
 }

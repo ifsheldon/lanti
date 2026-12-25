@@ -149,7 +149,7 @@ page-moved = स्थान बदला
 page-changed = पृष्ठ बदला
 page-only-in-new = पृष्ठ केवल नए में
 page-not-in-new = पृष्ठ नए में नहीं
-drawing-changed = ड्रॉइंग बदला
+drawing-changed = ड्रॉइंग बदली
 field-changed = { $name }: “{ $old }” → “{ $new }”
 comment-changed = { $name } बदला
 words-replaced = “{ $old }” → “{ $new }”
@@ -891,9 +891,9 @@ updates-try-again = फिर से कोशिश करें
 updates-source = यह कॉपी सोर्स कोड से बनाई गई है, इसलिए यह अपडेट की जाँच नहीं करती।
 updates-disabled = इस लॉन्च के लिए अपडेट बंद किए गए हैं।
 updates-managed = इस कंप्यूटर पर अपडेट आपका संगठन प्रबंधित करता है।
-updates-check-auto = अपडेट की अपने-आप जाँच करें
+updates-check-auto = अपडेट की अपने आप जाँच करें
 updates-check-auto-about = दिन में एक बार GitHub से सबसे नए संस्करण के बारे में पूछा जाता है। बंद होने पर, सिर्फ़ तब जब आप “अपडेट की जाँच करें” चुनते हैं।
-updates-check-off = नए संस्करणों की अपने-आप जाँच नहीं होती।
+updates-check-off = नए संस्करणों की अपने आप जाँच नहीं होती।
 update-channel = अपडेट चैनल
 update-channel-about = स्थिर चैनल को परखी हुई रिलीज़ मिलती हैं। Dev चैनल को हर बदलाव जुड़ते ही मिलता है, दिन में कई बार।
 update-channel-stable = स्थिर
@@ -1228,10 +1228,10 @@ mobile-dark-pages = गहरे रंग के पेज
 mobile-dark-pages-about = फ़ाइल बदले बिना गहरे रंग के कागज़ पर हल्के रंग का टेक्स्ट दिखाएँ।
 use-dark-pages = गहरे रंग के पेज इस्तेमाल करें
 dark-pages-default = डिफ़ॉल्ट रूप से गहरे रंग के पेज
-page-layout-and-colour = पेज का लेआउट और रंग
-page-colour = पेज का रंग
-page-colour-about = PDF पढ़ते समय काग़ज़ और टेक्स्ट के रंग। फ़ाइलें नहीं बदलतीं।
-page-colour-named = पेज का रंग: { $colour }
+page-layout-and-colour = पृष्ठ का लेआउट और रंग
+page-colour = पृष्ठ का रंग
+page-colour-about = PDF पढ़ते समय कागज़ और टेक्स्ट के रंग। फ़ाइलें नहीं बदलतीं।
+page-colour-named = पृष्ठ का रंग: { $colour }
 page-colour-original = मूल
 page-colour-black = काला
 page-colour-snow = बर्फ़
@@ -1239,7 +1239,7 @@ page-colour-custom = अपना { $n }
 page-colour-add = जोड़ें
 page-colour-change = रंग बदलें
 page-colour-delete = रंग हटाएँ
-page-colour-paper = काग़ज़
+page-colour-paper = कागज़
 page-colour-text = टेक्स्ट
 page-colour-shade = संतृप्ति और चमक
 page-colour-hue = रंगत
@@ -3112,8 +3112,8 @@ toolbar-position = टूलबार की स्थिति
 toolbar-at-top = टूलबार ऊपर
 toolbar-at-bottom = टूलबार नीचे
 tab-name = टैब के नाम
-tab-name-about = आपकी लाइब्रेरी के शोधपत्रों के लिए। बाकी PDF अपने फ़ाइल नाम से दिखती हैं।
-tab-name-title = शोधपत्र का शीर्षक
+tab-name-about = आपकी लाइब्रेरी के पेपरों के लिए। बाकी PDF अपने फ़ाइल नाम से दिखती हैं।
+tab-name-title = पेपर का शीर्षक
 tab-name-file = फ़ाइल का नाम
 search-tabs = टैब खोजें
 no-tabs = कोई टैब मेल नहीं खाता
@@ -3227,7 +3227,7 @@ library-col-year = वर्ष
 library-col-venue = प्रकाशन
 library-col-added = जोड़ा गया
 library-empty-title = किस पेपर से शुरू करें?
-library-empty = PDF यहाँ खींचें, या कोई DOI या arXiv id चिपकाएँ।
+library-empty = PDF यहाँ खींचें, या कोई DOI या arXiv id पेस्ट करें।
 library-nothing-here-title = अभी यहाँ कुछ नहीं
 library-nothing-here = इस संग्रह में रखे आइटम यहाँ दिखते हैं।
 library-no-match-title = कोई मेल नहीं
@@ -3278,7 +3278,7 @@ library-attachment-read-only = लाइब्रेरी का अटैच�
 library-attachment-changed-about = आपके बिना सहेजे बदलाव अभी भी यहाँ हैं। दोनों संस्करण रखने के लिए प्रति सहेजें।
 library-couldnt-save-annotation = एनोटेशन सहेजा नहीं जा सका: { $why }
 library-couldnt-read-annotations = एनोटेशन फ़ाइल पढ़ी नहीं जा सकी: { $why }
-library-item-gone = इस आइटम का फ़ोल्डर अपनी जगह पर नहीं है: इसे ऐप के बाहर नाम बदला, हटाया या मिटाया गया। इसे लाइब्रेरी से फिर खोलें।
+library-item-gone = इस आइटम का फ़ोल्डर अपनी जगह पर नहीं है: ऐप के बाहर इसका नाम बदला गया, या इसे कहीं और ले जाया गया या मिटाया गया। इसे लाइब्रेरी से फिर खोलें।
 library-save-edited-copy = संपादित प्रति सहेजें
 library-welcome-about = आपके संदर्भ आपके अपने फ़ोल्डर में रहते हैं: हर पेपर का एक सब-फ़ोल्डर, सब साधारण फ़ाइलें।
 library-location = लाइब्रेरी कहाँ रखें
@@ -3290,16 +3290,16 @@ library-refused = { $app } को यह फ़ोल्डर इस्ते�
 library-refused-privacy = { $app } को यह फ़ोल्डर इस्तेमाल करने की अनुमति नहीं है। कोई दूसरा चुनें, या सिस्टम सेटिंग में अनुमति दें।
 privacy-open-settings = सिस्टम सेटिंग खोलें
 library-your-name-short = आपका नाम
-library-your-name-about = आपकी जोड़ी गई टिप्पणियों पर लिखा जाता है, ताकि वे किसी एजेंट की टिप्पणियों से अलग दिखें।
-library-recognize = छोड़ी गई PDF अपने-आप पहचानें
-library-recognize-about = पहचानने के लिए PDF के पहले 5 पन्नों का टेक्स्ट Zotero के सर्वर पर भेजा जाता है; ग्रंथसूची जानकारी के लिए doi.org, arXiv और लाइब्रेरी कैटलॉग देखे जाते हैं।
+library-your-name-about = आपके जोड़े एनोटेशन पर लिखा जाता है, ताकि वे किसी एजेंट के एनोटेशन से अलग दिखें।
+library-recognize = छोड़ी गई PDF अपने आप पहचानें
+library-recognize-about = पहचानने के लिए PDF के पहले 5 पृष्ठों का टेक्स्ट Zotero के सर्वर पर भेजा जाता है; ग्रंथसूची जानकारी के लिए doi.org, arXiv और लाइब्रेरी कैटलॉग देखे जाते हैं।
 library-network = नेटवर्क
-library-recognize-sends = PDF के पहले 5 पन्नों का टेक्स्ट, फ़ाइल का नाम और उसमें मौजूद जानकारी Zotero के सर्वर पर भेजी जाती है। बंद होने पर, जो PDF इस कंप्यूटर पर पहचानी न जा सके, वह बिना विवरण के जोड़ी जाती है।
+library-recognize-sends = PDF के पहले 5 पृष्ठों का टेक्स्ट, फ़ाइल का नाम और उसमें मौजूद जानकारी Zotero के सर्वर पर भेजी जाती है। बंद होने पर, जो PDF इस कंप्यूटर पर पहचानी न जा सके, वह बिना विवरण के जोड़ी जाती है।
 library-lookup = ग्रंथसूची जानकारी खोजें
 library-lookup-about = पेपर का DOI, arXiv ID या ISBN doi.org, arXiv या लाइब्रेरी कैटलॉग को भेजा जाता है। बंद होने पर, इनसे जोड़े गए पेपर को पूरा करना बाकी रहता है। ब्राउज़र एक्सटेंशन की अपनी खोज पर इसका असर नहीं पड़ता।
 library-download = पेपर की PDF डाउनलोड करें
-library-download-about = arXiv से जोड़े गए पेपर के साथ उसकी PDF भी आती है। बंद होने पर, PDF को ख़ुद पेपर पर छोड़ें। PDF का पता चिपकाने पर वह फिर भी डाउनलोड होती है।
-library-switched-off = सेटिंग में “{ $section }” के अंदर “{ $switch }” बंद है।
+library-download-about = arXiv से जोड़े गए पेपर के साथ उसकी PDF भी आती है। बंद होने पर, PDF को खुद पेपर पर छोड़ें। PDF का पता पेस्ट करने पर वह फिर भी डाउनलोड होती है।
+library-switched-off = सेटिंग्स में “{ $section }” के अंदर “{ $switch }” बंद है।
 library-tools = कमांड लाइन और AI एजेंट
 library-tools-start = { $command } कमांड और AI एजेंट के लिए स्किल इंस्टॉल करें
 library-tools-start-skill = AI एजेंट के लिए स्किल इंस्टॉल करें
@@ -3328,7 +3328,7 @@ welcome-name-about = आपके जोड़े एनोटेशन पर �
 welcome-begin = शुरू करें
 welcome-continue = जारी रखें
 welcome-skip = छोड़ें
-welcome-later = यह सब बाद में सेटिंग में बदला जा सकता है।
+welcome-later = यह सब बाद में सेटिंग्स में बदला जा सकता है।
 welcome-step = चरण { $step } / { $count }
 welcome-meet = आपसे मिलकर खुशी हुई, { $name }।
 welcome-look = पहले अपनी पसंद का रूप चुनें।
@@ -3336,14 +3336,14 @@ welcome-zotero-here = इस कंप्यूटर पर एक Zotero ल�
 welcome-zotero-later = यह बाद में “फ़ाइल” मेन्यू से भी किया जा सकता है।
 welcome-system = अपने कंप्यूटर से जोड़ें
 welcome-pdf = PDF को { $app } में खोलें
-welcome-pdf-about = तब डबल-क्लिक करने पर PDF यहीं खुलेंगे।
+welcome-pdf-about = तब डबल-क्लिक करने पर PDF यहीं खुलेंगी।
 welcome-pdf-about-windows = “जारी रखें” Windows की सेटिंग में “डिफ़ॉल्ट ऐप्स” खोलता है, जहाँ आप इसे चुन सकते हैं।
 welcome-sample = एक नमूना पेपर के साथ आज़माएँ
 welcome-command = स्वागत फिर से दिखाएँ
 tour-command = सुझाव फिर से दिखाएँ
-tour-add = PDF यहाँ खींचें, या यहाँ कोई DOI या arXiv id चिपकाएँ।
+tour-add = PDF यहाँ खींचें, या यहाँ कोई DOI या arXiv id पेस्ट करें।
 tour-open = खोलने के लिए डबल-क्लिक करें।
-tour-mark = कोई वाक्य चुनें और उसे हाइलाइट करें। एनोटेशन पेपर के पास की फ़ाइल में रहते हैं; PDF नहीं बदलता।
+tour-mark = कोई वाक्य चुनें और उसे हाइलाइट करें। एनोटेशन पेपर के पास की फ़ाइल में रहते हैं; PDF नहीं बदलती।
 tour-back = लाइब्रेरी में लौटें: एक बात और।
 tour-cite = लिखते समय यहाँ से उद्धृत करें: यह पेपर का BibTeX कॉपी करता है।
 tour-cite-menu = लिखते समय यहाँ से उद्धृत करें: पेपर पर राइट-क्लिक करें, फिर “BibTeX कॉपी करें”।
@@ -3356,8 +3356,8 @@ welcome-existing = { $count ->
 }
 library-open-existing = मौजूदा प्रोजेक्ट खोलें…
 library-not-found = लाइब्रेरी नहीं मिली
-library-not-found-about = इसका फ़ोल्डर मौजूद नहीं है। अगर यह किसी ड्राइव पर है, तो ड्राइव जोड़कर फिर कोशिश करें।
-library-try-again = फिर कोशिश करें
+library-not-found-about = इसका फ़ोल्डर मौजूद नहीं है। अगर यह किसी ड्राइव पर है, तो ड्राइव जोड़कर फिर से कोशिश करें।
+library-try-again = फिर से कोशिश करें
 library-why-denied = { $app } को “{ $name }” इस्तेमाल करने की अनुमति नहीं है।
 library-why-privacy = { $app } को “{ $name }” इस्तेमाल करने की अनुमति नहीं है। सिस्टम सेटिंग में अनुमति दें।
 library-why-full = डिस्क भर गई है।
@@ -3365,10 +3365,10 @@ library-why-read-only = डिस्क केवल पढ़ने के ल�
 library-why-read-only-file = “{ $name }” केवल पढ़ने के लिए है।
 library-why-gone = “{ $name }” अब मौजूद नहीं है।
 library-why-broke = { $app } में कोई गड़बड़ी हुई।
-library-why-busy = कोई दूसरा प्रोग्राम इस प्रोजेक्ट को बदल रहा है। थोड़ी देर में फिर कोशिश करें।
+library-why-busy = कोई दूसरा प्रोग्राम इस प्रोजेक्ट को बदल रहा है। थोड़ी देर में फिर से कोशिश करें।
 library-unread-folders = { $names } पढ़ा नहीं जा सका
 library-unread-folders-about = इसमें मौजूद पेपर नहीं दिखाए गए हैं। { $why }
-library-unread-missing = फ़ोल्डर मौजूद नहीं है। अगर यह किसी ड्राइव पर है, तो ड्राइव जोड़कर फिर कोशिश करें।
+library-unread-missing = फ़ोल्डर मौजूद नहीं है। अगर यह किसी ड्राइव पर है, तो ड्राइव जोड़कर फिर से कोशिश करें।
 library-no-refs = { $name } फ़ोल्डर नहीं है
 library-no-refs-about = कोई पेपर जोड़ने पर यह बन जाएगा। { $how }
 library-choose-location = दूसरी जगह चुनें…
@@ -3396,19 +3396,19 @@ library-quit-adding-title = { $count ->
 }
 library-quit-adding-about = सब कुछ जुड़ जाने पर { $app } अपने आप बंद हो जाएगा। अभी बाहर निकलने पर बाकी आइटम नहीं जोड़े जाएँगे।
 library-quit-changing-title = लाइब्रेरी में अभी बदलाव हो रहे हैं
-library-quit-changing-about = सब कुछ ले जाने, कॉपी करने, नाम बदलने या मिटाने के बाद { $app } अपने आप बंद हो जाएगा। अभी बाहर निकलने पर बाकी बदलाव नहीं होंगे।
+library-quit-changing-about = सब कुछ ले जाने, कॉपी करने, नाम बदलने, मिटाने या निर्यात करने के बाद { $app } अपने आप बंद हो जाएगा। अभी बाहर निकलने पर बाकी बदलाव नहीं होंगे।
 library-quit-now = अभी बाहर निकलें
 library-nothing-to-add = इसमें कोई DOI, arXiv id, URL या संदर्भ (BibTeX, RIS आदि) नहीं है।
 library-bibtex-unreadable = यह BibTeX पढ़ा नहीं जा सका।
 library-references-unreadable = ये संदर्भ पढ़े नहीं जा सके।
-library-couldnt-add-pasted = चिपकाई गई चीज़ जोड़ी नहीं जा सकी
+library-couldnt-add-pasted = पेस्ट की गई चीज़ जोड़ी नहीं जा सकी
 library-couldnt-add = { $name } जोड़ा नहीं जा सका
 library-couldnt-add-n = { $count } आइटम जोड़े नहीं जा सके
 library-duplicate = लाइब्रेरी में पहले से { $key } के रूप में है।
 library-add-anyway = फिर भी जोड़ें
 library-possible-duplicate = { $key } जोड़ा गया। यह शायद { $other } जैसा ही काम है।
 library-other-version-title = { $key } का दूसरा संस्करण
-library-other-version-about = लाइब्रेरी में इस पेपर का संस्करण { $have } है; यह संस्करण { $new } है। PDF को नए से बदलें, या दोनों रखें?
+library-other-version-about = लाइब्रेरी में इस पेपर का संस्करण { $have } है; यह संस्करण { $new } है। PDF को नई से बदलें, या दोनों रखें?
 library-replace-pdf = PDF बदलें
 library-keep-both = दोनों रखें
 library-move-to-trash = ट्रैश में डालें
@@ -3446,42 +3446,42 @@ library-copied-bibtex = { $count ->
    *[other] { $count } आइटम का BibTeX कॉपी हो गया।
 }
 library-selected-count = { $count } आइटम चुने गए
-library-export-bib = BibTeX एक्सपोर्ट करें…
-library-exported-bib = { $count } प्रविष्टियाँ { $file } में एक्सपोर्ट हुईं।
+library-export-bib = BibTeX निर्यात करें…
+library-exported-bib = { $count } प्रविष्टियाँ { $file } में निर्यात हुईं।
 library-bib-left-out = { $count ->
-    [one] { $keys } छोड़ दिया गया: इसकी ref.bib पढ़ी नहीं जा सकती। कारण देखने के लिए इसे चुनें।
-   *[other] { $count } आइटम छोड़ दिए गए ({ $keys }): इनकी ref.bib फ़ाइलें पढ़ी नहीं जा सकतीं। कारण देखने के लिए किसी एक को चुनें।
+    [one] { $keys } छोड़ दिया गया: इसे पढ़ा नहीं जा सकता। कारण “विवरण” में है।
+   *[other] { $count } आइटम छोड़ दिए गए ({ $keys }): इन्हें पढ़ा नहीं जा सकता। कारण “विवरण” में है।
 }
 library-keys-and-more = { $keys } और { $count } अन्य
-library-couldnt-export-bib = BibTeX एक्सपोर्ट नहीं हो सका
+library-couldnt-export-bib = BibTeX निर्यात नहीं हो सका
 library-export-marked = एनोटेशन वाली PDF…
-library-export-marked-menu = एनोटेशन वाली PDF एक्सपोर्ट करें…
-library-export-marked-long = एनोटेशन वाली PDF एक्सपोर्ट करें
-library-export-marked-about = पेपर की एक कॉपी, जिसके पेजों पर आपके हाइलाइट, नोट और ड्रॉइंग हैं, टिप्पणियों सहित। कोई भी PDF रीडर इन्हें दिखाता है।
+library-export-marked-menu = एनोटेशन वाली PDF निर्यात करें…
+library-export-marked-long = एनोटेशन वाली PDF निर्यात करें
+library-export-marked-about = पेपर की एक कॉपी, जिसके पृष्ठों पर आपके हाइलाइट, नोट और ड्रॉइंग हैं, टिप्पणियों सहित। कोई भी PDF रीडर इन्हें दिखाता है।
 library-export-embed = एनोटेशन XFDF के रूप में जोड़ें
 library-export-embed-about = इससे { $app } इन्हें ठीक वैसे ही वापस ला सकता है।
 library-export-xfdf = एनोटेशन (XFDF)…
-library-export-xfdf-menu = XFDF के रूप में एक्सपोर्ट करें…
-library-export-xfdf-long = एनोटेशन XFDF के रूप में एक्सपोर्ट करें
-library-import-annotations = एनोटेशन इंपोर्ट करें…
+library-export-xfdf-menu = XFDF के रूप में निर्यात करें…
+library-export-xfdf-long = एनोटेशन XFDF के रूप में निर्यात करें
+library-import-annotations = एनोटेशन आयात करें…
 library-own-annotations = PDF के अपने एनोटेशन लाइब्रेरी में कॉपी करें
-library-exported-annotations = { $count } एनोटेशन { $file } में एक्सपोर्ट हुए।
-library-annotations-not-exported = { $count } एक्सपोर्ट नहीं हो सके।
+library-exported-annotations = { $count } एनोटेशन { $file } में निर्यात हुए।
+library-annotations-not-exported = { $count } निर्यात नहीं हो सके।
 library-imported-annotations = { $key } में { $count } एनोटेशन जोड़े गए।
 library-no-new-annotations = { $key } में ये सभी एनोटेशन पहले से हैं।
 library-annotations-differ-kept = { $count } यहाँ वाले से अलग हैं; यहाँ वाले रखे गए।
 library-annotations-not-added = { $count } जोड़े नहीं जा सके।
-library-couldnt-export-annotations = एनोटेशन एक्सपोर्ट नहीं हो सके
-library-couldnt-import-annotations = एनोटेशन इंपोर्ट नहीं हो सके
+library-couldnt-export-annotations = एनोटेशन निर्यात नहीं हो सके
+library-couldnt-import-annotations = एनोटेशन आयात नहीं हो सके
 library-came-with-annotations = { $count ->
     [one] { $count } PDF में ऐसे एनोटेशन हैं जिन्हें लाइब्रेरी में जोड़ा जा सकता है।
    *[other] { $count } PDF में ऐसे एनोटेशन हैं जिन्हें लाइब्रेरी में जोड़ा जा सकता है।
 }
 library-bring-in = जोड़ें
 library-annotations-differ = कौन-से एनोटेशन जोड़ें?
-library-annotations-differ-about = यह PDF एक्सपोर्ट होने के बाद पेजों पर { $count } एनोटेशन बदले गए।
-library-take-exported = एक्सपोर्ट के समय वाले
-library-take-pages = पेजों पर मौजूद
+library-annotations-differ-about = यह PDF निर्यात होने के बाद पृष्ठों पर { $count } एनोटेशन बदले गए।
+library-take-exported = निर्यात के समय वाले
+library-take-pages = पृष्ठों पर मौजूद
 library-drop-annotations = { $key } में एनोटेशन जोड़ें
 library-drop-annotations-where = ये एनोटेशन जोड़ने के लिए किसी पेपर पर छोड़ें
 library-keep-key = मौजूदा कुंजी रखें
@@ -3504,7 +3504,7 @@ library-couldnt-add-n-to = { $count } आइटम { $project } में जो
 library-follow-drop = जिस प्रोजेक्ट पर फ़ाइलें छोड़ें, उस पर जाएँ
 library-follow-drop-about = साइडबार में किसी दूसरे प्रोजेक्ट पर छोड़ी गई फ़ाइलें वहीं जोड़ी जाती हैं। यह बंद हो तो लाइब्रेरी जहाँ है वहीं रहती है और जुड़ जाने पर एक सूचना बताती है।
 library-stay = बैकग्राउंड में बने रहें
-library-stay-about = ब्राउज़र में ‘सहेजें’ पर क्लिक करें और पेपर सीधे आपकी लाइब्रेरी में आ जाएगा, पहले { $app } खोलने की ज़रूरत नहीं। { $app } लॉग इन करने पर शुरू होगा और हमेशा थोड़ी मेमोरी इस्तेमाल करेगा।
+library-stay-about = ब्राउज़र में “सहेजें” पर क्लिक करें और पेपर सीधे आपकी लाइब्रेरी में आ जाएगा, पहले { $app } खोलने की ज़रूरत नहीं। { $app } लॉग इन करने पर शुरू होगा और हमेशा थोड़ी मेमोरी इस्तेमाल करेगा।
 library-stay-login-off = सिस्टम की सेटिंग { $app } को लॉग इन करने पर शुरू होने से रोक रही हैं।
 library-stay-login-failed = { $app } को लॉग इन करने पर शुरू होने के लिए सेट नहीं किया जा सका: { $error }
 library-stay-login-settings = सिस्टम सेटिंग खोलें
@@ -3586,7 +3586,7 @@ library-stay-elsewhere = { $count ->
    *[other] { $count } आइटम किसी दूसरे संग्रह में भी हैं और वहीं रहेंगे।
 }
 library-link-in = एक लिंक। आइटम { $place } में है।
-library-link-in-top = एक लिंक। आइटम ख़ुद किसी संग्रह में नहीं है।
+library-link-in-top = एक लिंक। आइटम खुद किसी संग्रह में नहीं है।
 library-link-outside = किसी दूसरे प्रोजेक्ट का लिंक: { $path }
 library-drop-move = “{ $place }” में ले जाएँ
 library-drop-link = “{ $place }” में लिंक करें
@@ -3646,7 +3646,7 @@ library-range-from = से
 library-range-to = तक
 library-range-help = साल, महीना या दिन: 2026, 2026-12 या 2026-12-21
 library-no-match-filter = इस अवधि में कोई आइटम नहीं है।
-library-import-clipboard = क्लिपबोर्ड से इंपोर्ट करें
+library-import-clipboard = क्लिपबोर्ड से आयात करें
 library-unsure-title = फिर भी जोड़ें?
 library-unsure-text-adds = जोड़ने पर इस टेक्स्ट को शीर्षक बनाकर एक आइटम बनेगा, बाकी जानकारी आपको भरनी होगी।
 library-unsure-file = “{ $name }” न तो PDF है और न ही पढ़ी जा सकने वाली संदर्भ फ़ाइल।
@@ -3676,44 +3676,62 @@ library-shelf-last-read = पिछली बार पढ़ा: { $date }
 library-shelf-show = लाइब्रेरी में दिखाएँ
 library-shelf-empty-title = अभी पढ़ने के लिए कुछ नहीं है
 library-shelf-empty = जो पेपर आप पढ़ रहे हैं वे पिछले पृष्ठ के साथ यहाँ दिखते हैं, और नए उनके बाद, हर प्रोजेक्ट की एक पंक्ति में।
-library-import-zotero = Zotero से इंपोर्ट करें…
-library-zotero-title = Zotero से इंपोर्ट करें
+library-import-zotero = Zotero से आयात करें…
+library-import-folder = PDF का फ़ोल्डर आयात करें…
+library-folder-picker = PDF का फ़ोल्डर चुनें
+library-folder-title = “{ $name }” आयात करें
+library-folder-looking = PDF खोजी जा रही हैं…
+library-folder-about = { $count ->
+    [one] { $count } PDF “{ $project }” में कॉपी होगी।
+   *[other] { $count } PDF “{ $project }” में कॉपी होंगी।
+}
+library-folder-collections = इसके अंदर के फ़ोल्डर संग्रह बन जाते हैं।
+library-folder-into = ये संग्रह { $collection } में जाएँगे।
+library-folder-stays = मूल फ़ोल्डर जैसा है वैसा ही रहता है।
+library-folder-projects = ये खुद प्रोजेक्ट हैं, इसलिए छोड़ दिए गए: { $names }
+library-folder-unread = पढ़े नहीं जा सके: { $names }
+library-folder-none = “{ $name }” में कोई PDF नहीं है।
+library-folder-is-project = “{ $name }” पहले से एक प्रोजेक्ट है। इसे खोलें, इसके पेपर अपनी जगह पर ही रहेंगे।
+library-folder-open-project = प्रोजेक्ट खोलें
+library-folder-own = “{ $name }” पहले से इसी लाइब्रेरी का हिस्सा है।
+library-lost-fields = लाइब्रेरी में इनकी जगह नहीं है, इसलिए नहीं रखे गए: { $fields }
+library-zotero-title = Zotero से आयात करें
 library-zotero-about = Zotero में मौजूद आपके आइटम, फ़ाइलें, नोट और एनोटेशन “{ $project }” में कॉपी होते हैं। Zotero में कुछ नहीं बदलता।
 library-zotero-places = कई संग्रहों में मौजूद आइटम उनमें से एक में जाता है। बाकी संग्रहों में उसका लिंक रखा जाता है।
 library-zotero-mine = मेरी लाइब्रेरी
-library-zotero-go = इंपोर्ट करें
-library-zotero-pick = इंपोर्ट करने के लिए कोई लाइब्रेरी चुनें।
+library-zotero-go = आयात करें
+library-zotero-pick = आयात करने के लिए कोई लाइब्रेरी चुनें।
 library-zotero-other-folder = कोई दूसरा फ़ोल्डर चुनें…
 library-zotero-folder = Zotero का फ़ोल्डर चुनें…
 library-zotero-folder-title = Zotero का डेटा फ़ोल्डर चुनें
 library-zotero-looking = आपकी Zotero लाइब्रेरी खोजी जा रही है…
 library-zotero-none = इस कंप्यूटर पर कोई Zotero लाइब्रेरी नहीं मिली। अगर वह कहीं और है, तो वह फ़ोल्डर चुनें।
 library-zotero-not-here = “{ $name }” में कोई Zotero लाइब्रेरी नहीं है। वह फ़ोल्डर चुनें जिसमें zotero.sqlite है।
-library-zotero-busy = Zotero अभी सेव कर रहा है। थोड़ी देर में फिर कोशिश करें, या पहले Zotero बंद करें।
-library-zotero-old = यह लाइब्रेरी Zotero के पुराने वर्शन की है। इसे एक बार मौजूदा Zotero में खोलें, फिर कोशिश करें।
+library-zotero-busy = Zotero अभी सहेज रहा है। थोड़ी देर में फिर से कोशिश करें, या पहले Zotero बंद करें।
+library-zotero-old = यह लाइब्रेरी Zotero के पुराने संस्करण की है। इसे एक बार मौजूदा Zotero में खोलें, फिर कोशिश करें।
 library-zotero-damaged = Zotero की लाइब्रेरी फ़ाइल खराब है और पढ़ी नहीं जा सकती।
 library-zotero-unreadable = Zotero लाइब्रेरी पढ़ी नहीं जा सकी: { $why }
 library-zotero-progress = { $total } में से { $done }
-library-zotero-importing = इंपोर्ट हो रहा है…
+library-zotero-importing = आयात हो रहा है…
 library-zotero-stop = रोकें
 library-zotero-done = { $count ->
-    [one] { $count } आइटम इंपोर्ट हुआ
-   *[other] { $count } आइटम इंपोर्ट हुए
+    [one] { $count } आइटम आयात हुआ
+   *[other] { $count } आइटम आयात हुए
 }
-library-zotero-completed = { $count } आइटम में पिछले इंपोर्ट में छूटी चीज़ें जोड़ी गईं
+library-zotero-completed = { $count } आइटम में पिछले आयात में छूटी चीज़ें जोड़ी गईं
 library-zotero-already = { $count ->
-    [one] { $count } आइटम पहले ही इंपोर्ट हो चुका था
-   *[other] { $count } आइटम पहले ही इंपोर्ट हो चुके थे
+    [one] { $count } आइटम पहले ही आयात हो चुका था
+   *[other] { $count } आइटम पहले ही आयात हो चुके थे
 }
 library-zotero-duplicates = { $count ->
     [one] { $count } आइटम लाइब्रेरी में पहले से था
    *[other] { $count } आइटम लाइब्रेरी में पहले से थे
 }
 library-zotero-failed = { $count ->
-    [one] { $count } आइटम इंपोर्ट नहीं हो सका
-   *[other] { $count } आइटम इंपोर्ट नहीं हो सके
+    [one] { $count } आइटम आयात नहीं हो सका
+   *[other] { $count } आइटम आयात नहीं हो सके
 }
-library-zotero-stopped = पूरा होने से पहले रुक गया। बाकी लाने के लिए फिर इंपोर्ट करें।
+library-zotero-stopped = पूरा होने से पहले रुक गया। बाकी लाने के लिए फिर आयात करें।
 library-zotero-missing = { $count ->
     [one] { $count } फ़ाइल इस कंप्यूटर पर नहीं थी
    *[other] { $count } फ़ाइलें इस कंप्यूटर पर नहीं थीं
@@ -3735,8 +3753,8 @@ library-zotero-unlinked = { $count ->
    *[other] { $count } लिंक नहीं बनाए जा सके
 }
 library-zotero-notes-failed = { $count ->
-    [one] { $count } नोट इंपोर्ट नहीं हो सका
-   *[other] { $count } नोट इंपोर्ट नहीं हो सके
+    [one] { $count } नोट आयात नहीं हो सका
+   *[other] { $count } नोट आयात नहीं हो सके
 }
 library-zotero-key-now = { $old } अब { $key } है
 library-zotero-there = लाइब्रेरी में { $key } के रूप में
@@ -3911,7 +3929,7 @@ synctex-enabled = SyncTeX एकीकरण
 synctex-enabled-about = LaTeX संपादकों को इस PDF की पंक्तियों पर जाने और स्रोत पर लौटने की अनुमति दें।
 synctex-editor = TeX संपादक
 synctex-editor-about = पेज पर किसी जगह के पीछे की सोर्स लाइन खोलता है।
-synctex-editor-args = संपादक तर्क
+synctex-editor-args = संपादक के आर्ग्युमेंट
 synctex-editor-args-about = %file, %line और %column सोर्स को दर्शाते हैं; %file अपना अलग आर्ग्युमेंट होना चाहिए।
 synctex-jump-to-source = TeX स्रोत पर जाएँ
 synctex-no-editor = सोर्स नहीं खोला जा सका: कोई TeX एडिटर नहीं चुना गया है।
@@ -3930,7 +3948,7 @@ library-file-search = इस फ़ाइल में खोजें
 library-file-convert = इसमें बदलें
 library-file-more = और कार्रवाइयाँ
 library-file-rekey = उद्धरण कुंजियाँ बदलें…
-library-file-duplicates = डुप्लिकेट ढूँढें…
+library-file-duplicates = डुप्लिकेट ढूंढें…
 library-file-save = संदर्भ फ़ाइल सहेजें
 library-file-save-as = संदर्भ फ़ाइल को इस रूप में सहेजें…
 library-file-delete = प्रविष्टियाँ मिटाएँ

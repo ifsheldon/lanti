@@ -10,7 +10,7 @@ use crate::tokens;
 use lanti_library::columns::Column;
 use lanti_library::convert::Target;
 use reader_i18n::t;
-use rune::{El, Icon, ScrollSpec, Tx, col, el, icon, row, text, text_input};
+use rune::{El, Icon, ScrollSpec, Tx, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar, Table};
 use rune_theme_opencode::icons as ic;
 
@@ -54,17 +54,7 @@ pub fn body(s: &App, k: &Kit, dark: bool, width: f32) -> El {
 
 fn toolbar(s: &App, d: &Doc, k: &Kit, detail: bool) -> El {
     let c = &k.c;
-    let field = text_input(&d.search, k.ty.ui)
-        .key(SEARCH)
-        .single_line()
-        .label(t::library_file_search())
-        .placeholder(t::library_file_search().to_string(), c.text_faint)
-        .grow(1.0)
-        .shrink()
-        .min_w(64.0)
-        .h(20.0)
-        .color(c.text_base)
-        .caret(c.text_base, k.selection())
+    let field = library::search_field(&d.search, SEARCH, t::library_file_search(), k)
         .on_edit(|s: &mut App| {
             // Its field goes with its tab: the library's stands in for the frame between.
             match super::shown_id(s).and_then(|id| s.library.files.open.iter().position(|d| d.id == id)) {
@@ -93,23 +83,10 @@ fn toolbar(s: &App, d: &Doc, k: &Kit, detail: bool) -> El {
                 _ => false,
             }
         });
-    let search = row()
-        .key("file-search-box")
-        .w(320.0)
-        .shrink()
-        .min_w(120.0)
-        .h(28.0)
-        .px(8.0)
-        .gap(6.0)
-        .center_y()
-        .radius(k.radius.md)
-        .fill(c.bg_base)
-        .border(1.0, c.border_base)
-        .child(icon(&ic::MAGNIFYING_GLASS, 14.0).color(c.icon_muted))
-        .child(field);
+    let search = library::search_box("file-search-box", field, k);
     let entries = d.content.as_ref().map(|c| c.now.rows.len()).filter(|n| *n > 0);
     let count = entries.map(|n| if d.visible.len() == n { t::library_items(n as u64) } else { t::library_items_of(d.visible.len() as u64, n as u64) });
-    let busy = d.busy.then(|| rune_kit::Spinner::new().size(12.0).color(c.icon_muted).build(k));
+    let busy = (d.busy > 0).then(|| rune_kit::Spinner::new().size(12.0).color(c.icon_muted).build(k));
     let convert = entries.map(|_| {
         Button::new(t::library_file_convert())
             .variant(ButtonVariant::GhostMuted)
@@ -167,10 +144,7 @@ fn toolbar(s: &App, d: &Doc, k: &Kit, detail: bool) -> El {
 /// Where Add puts them: the project shown, and the collection picked there.
 fn place(s: &App) -> String {
     let project = super::super::shown_project(s).unwrap_or_default();
-    match &s.library.pick {
-        super::super::Pick::Collection(c) => t::library_drop_add_in(&project, c.replace('/', " › ")),
-        _ => t::library_drop_add(&project),
-    }
+    super::super::drop_layer::add_to(&project, s.library.pick.collection().unwrap_or_default())
 }
 
 fn convert_menu(s: &mut App) {

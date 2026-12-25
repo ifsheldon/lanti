@@ -1,7 +1,7 @@
 //! `lib collection`: a collection as a whole. Making one is making a folder, and `lib move` puts
 //! one into another; what is here changes files elsewhere too (the links into it and out of it).
 
-use super::common::{BadLinkDoc, bad_links, fail, note_bad_links, project, project_doc, read_all};
+use super::common::{BadLinkDoc, bad_links, ended, fail, warn_of_links, project, project_doc, read_all};
 use super::{ProjectArgs, ProjectDoc, schema};
 use crate::Global;
 use crate::out::{BIN, Fail, line, print_json};
@@ -68,7 +68,7 @@ fn rename(a: &CollectionRenameArgs, at: &ProjectArgs, g: &Global) -> Result<(), 
     if a.name.contains('/') {
         return Err(Fail::usage(format!("{:?} is a path: give the new name alone", a.name)).hint(format!("`{BIN} lib move {}/ --collection PATH` puts it into another collection", parts.join("/"))));
     }
-    collection::check_rename(&p, &parts, &a.name).map_err(|why| fail(why.error(&a.name)))?;
+    collection::renamable(&p, &parts, &a.name).map_err(fail)?;
     let bad = if a.dry_run { Vec::new() } else { collection::rename(&p, &parts, &a.name).map_err(fail)?.unlinked };
     let to = above.iter().map(String::as_str).chain([a.name.as_str()]).collect::<Vec<_>>().join("/");
     let doc = LibCollectionRenameDoc { schema: schema("lib-collection-rename"), project: project_doc(&p), from: parts.join("/"), to, dry_run: a.dry_run, bad_links: bad_links(&p.root, &bad) };
@@ -77,6 +77,7 @@ fn rename(a: &CollectionRenameArgs, at: &ProjectArgs, g: &Global) -> Result<(), 
     } else {
         line(format!("{} {} -> {}", if a.dry_run { "would rename" } else { "renamed" }, doc.from, doc.to))?;
     }
-    note_bad_links(&doc.bad_links);
-    Ok(())
+    let mut exit = None;
+    warn_of_links(&doc.bad_links, &mut exit);
+    ended(exit, "bad_links")
 }

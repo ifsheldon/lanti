@@ -171,8 +171,10 @@ pub struct Doc {
     pub(super) field: Option<FieldEdit>,
     /// The name of a field being added.
     pub(super) adding: Option<FieldEdit>,
-    /// It is converted, or read again, on a thread.
-    pub(super) busy: bool,
+    /// How many threads are converting it, or reading it again.
+    pub(super) busy: usize,
+    /// The closing that waits for them.
+    pub(super) waits: Option<Closing>,
     pub(super) saving: Option<Saving>,
 }
 
@@ -180,7 +182,7 @@ impl Doc {
     pub(super) fn new(id: u64, path: PathBuf) -> Doc {
         let mut table = TableState::new().key(TABLE).multi_select(true);
         view::put_columns(&mut table);
-        Doc { id, guess: !super::named(&path), path, content: None, broken: None, origin: None, ahead: None, undo: Vec::new(), redo: Vec::new(), version: 0, look: false, saved: Some(0), here: Vec::new(), stale: true, search: TextEdit::new(""), table, sort: None, visible: Vec::new(), field: None, adding: None, busy: false, saving: None }
+        Doc { id, guess: !super::named(&path), path, content: None, broken: None, origin: None, ahead: None, undo: Vec::new(), redo: Vec::new(), version: 0, look: false, saved: Some(0), here: Vec::new(), stale: true, search: TextEdit::new(""), table, sort: None, visible: Vec::new(), field: None, adding: None, busy: 0, waits: None, saving: None }
     }
 
     /// The tab's id in the strip (a document's is a number alone).
@@ -255,7 +257,8 @@ impl Doc {
     }
 
     /// Whether someone is in the middle of something with what it holds: a field's text being
-    /// typed, or a question about its entries (`asked`: [`ask::of_entries`](super::ask::of_entries)).
+    /// typed, or a question about its entries (`asked`:
+    /// [`ask::of_entries`](super::ask::of_entries) is this one).
     pub(super) fn in_use(&self, asked: bool) -> bool {
         self.content.is_some() && (asked || self.field.is_some() || self.adding.is_some())
     }
@@ -266,9 +269,21 @@ impl Doc {
         self.in_use(asked) || self.saving.is_some()
     }
 
-    /// `how` goes on once what is being written is: false when nothing is.
+    /// `how` goes on once what is being converted or written is: false when nothing is.
     pub(super) fn wait(&mut self, how: Closing) -> bool {
-        self.saving.as_mut().map(|w| w.closing = Some(how)).is_some()
+        match &mut self.saving {
+            Some(w) => w.closing = Some(how),
+            None if self.busy > 0 => self.waits = Some(how),
+            None => return false,
+        }
+        true
+    }
+
+    /// One of the threads it was busy on is done, begun for `closing` perhaps: the closing that
+    /// waits for it now.
+    pub(super) fn idle(&mut self, closing: Option<Closing>) -> Option<Closing> {
+        self.busy = self.busy.saturating_sub(1);
+        self.waits.take().or(closing)
     }
 
     /// Read again or for the first time: the entry selected stays, by its key.
