@@ -1501,11 +1501,10 @@ XFDF（ISO 19444-1）是把 PDF 标注单独存成一个 XML 文件的标准格�
 - `lib import zotero`：规则在 7.4。
   - `--from 目录` 指定 Zotero 的数据文件夹；`--linked-files 目录` 指定链接文件的根目录；`--library 名字` 选文库，可以给多个；`--collection 路径` 全部放进一个集合；`--by 名字`；`--force`；`--dry-run`。
   - 输出是 `lanti.lib-import/1`，每个条目一个结果（`imported`、`completed` 是补上了以前缺的、`already`、`duplicate`、`failed`），带上没能带过来的东西。
-  - 有条目失败才算失败；重复的、缺文件的只在报告里。没有 Zotero 的库（`no_zotero`）、没有这个文库（`no_such_library`）退出码 2，Zotero 一直在写（`zotero_busy`）3，库太老（`unsupported_zotero`）4。
+  - 有条目失败才算失败；重复的、缺文件的只在报告里。没写成的独立笔记也算失败，列在 `failed_notes` 里。中途停下的，`error` 写明原因，退出码也是它的。没有 Zotero 的库（`no_zotero`）、没有这个文库（`no_such_library`）退出码 2，Zotero 一直在写（`zotero_busy`）3，库太老（`unsupported_zotero`）4。
 - `lib import folder`：规则在 7.1。
   - `--collection 路径` 放进一个集合，里面的文件夹在它下面；`--tag 标签` 可以给多个；`--dry-run`。
   - 输出和 `lib add` 一样（`lanti.lib-add/1`）。文件夹是项目（`is_project`）退出码 2。
-  - 中途停下的，`error` 写明原因；没写成的独立笔记列在 `failed_notes` 里。退出码都是 3。
 - `ocr @键` 把认出来的文字存在条目的 PDF 旁边；`--dry-run` 只输出，不存。
 - `lib connector`：`--port` 换端口（0 是随便一个空的），`--collection` 换默认的集合。`--json` 每件事一行，第一行是在听哪个地址。`--dry-run` 只报告会存什么。
 - 事情做成了，只有指向它的链接改不对（`lib rename`、`lib collection rename`、`lib move`、`lib unlink`、`lib delete`）：不退回去，改不对的列在 `bad_links` 里，标准错误上逐个警告，再说一句“别的都做完了”，退出码 1。有别的失败时，退出码取那个失败的。理由：只看退出码的脚本也能知道有链接断了；又和没做成（3）分得开，不会再做一遍。

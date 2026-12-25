@@ -216,7 +216,8 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         warn("some files are linked from a folder this Zotero library doesn't name: `--linked-files DIR` names it, now or when importing again");
     }
     let report = if a.dry_run { zotero::dry_run(&plan) } else { carry_out(&plan, &data, &mut lib, a.by.as_deref()) };
-    let doc = document(&p, &place, &data, &plan, &report, a.dry_run);
+    let mut first_exit = None;
+    let doc = document(&p, &place, &data, &plan, &report, a.dry_run, &mut first_exit);
     if g.json {
         print_json(&doc)?;
     } else {
@@ -225,10 +226,7 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     if let Some(e) = report.error {
         return Err(Fail { reported: g.json, ..fail(e) });
     }
-    if doc.failed > 0 || !doc.failed_notes.is_empty() {
-        return ended(Some(3), "import_failed");
-    }
-    Ok(())
+    ended(first_exit, "import_failed")
 }
 
 /// The import itself, with a count on a terminal, and where each file was last read at kept in the
@@ -256,7 +254,7 @@ fn is_zero(n: &usize) -> bool {
     *n == 0
 }
 
-fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero::Data, plan: &zotero::Plan, report: &zotero::Report, dry_run: bool) -> LibImportDoc {
+fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero::Data, plan: &zotero::Plan, report: &zotero::Report, dry_run: bool, first_exit: &mut Option<u8>) -> LibImportDoc {
     let libraries = data
         .libraries
         .iter()
@@ -281,7 +279,7 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
             zotero::Status::Completed => ("completed", None),
             zotero::Status::Already => ("already", None),
             zotero::Status::Duplicate(rule) => ("duplicate", Some(ErrorDoc::of(Fail::of("duplicate", format!("the project has it: {} ({})", i.key, rule.describe())), &mut None))),
-            zotero::Status::Failed(e) => ("failed", Some(ErrorDoc::of(fail(e.clone()), &mut None))),
+            zotero::Status::Failed(e) => ("failed", Some(ErrorDoc::of(fail(e.clone()), first_exit))),
         };
         results.push(ImportResultDoc {
             zotero: i.link.clone(),
@@ -316,7 +314,7 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
         notes: report.items.iter().map(|i| i.notes).sum(),
         loose_notes: report.notes.iter().map(|n| rel(&p.root, n)).collect(),
         note_problems: report.note_problems.iter().map(|(_, x)| problem(x)).collect(),
-        failed_notes: report.failed_notes.iter().map(|(title, e)| ImportFailedNoteDoc { title: title.clone(), error: ErrorDoc::of(fail(e.clone()), &mut None) }).collect(),
+        failed_notes: report.failed_notes.iter().map(|(title, e)| ImportFailedNoteDoc { title: title.clone(), error: ErrorDoc::of(fail(e.clone()), first_exit) }).collect(),
         problems,
         stopped: report.stopped,
         error: report.error.clone().map(|e| ErrorDoc::of(fail(e), &mut None)),
