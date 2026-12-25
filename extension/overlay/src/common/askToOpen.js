@@ -14,9 +14,9 @@
 let asking = false;
 
 /**
- * Whether the app is there to take a paper. When it isn't, the person is asked to open it, and this
- * goes on by itself once it answers. Asked in the page, or in a window of our own where a page takes
- * nothing of ours (saveWindow/).
+ * Whether the app is there to take a paper. When it isn't, the person is asked to open it, or told
+ * what else is in the way, and this goes on by itself once it answers. Asked in the page, or in a
+ * window of our own where a page takes nothing of ours (saveWindow/).
  *
  * @param {Function} ask - shows a question ({title, message, button1Text, button2Text}), and gives a
  *     promise of the button that was pressed: 1, or anything else for no
@@ -40,22 +40,40 @@ Zotero.askToOpen = async function (how) {
 	}
 };
 
+/**
+ * What there is to say when the app isn't ready.
+ *
+ * @param {String} state - as Zotero.Lanti.status() has it, or `silent` when the app was to open and
+ *     didn't
+ * @returns {{title: String, message: String}}
+ */
+Zotero.askToOpen.words = function (state) {
+	const name = ZOTERO_CONFIG.CLIENT_NAME;
+	const title = Zotero.getString(`lanti_${state}_title`, name);
+	if (state != 'blocked') return { title, message: Zotero.getString(`lanti_${state}_text`, name) };
+	// Safari's settings aren't Chrome's; Firefox gives this access when an extension is installed
+	return {
+		title,
+		message: Zotero.isSafari
+			? Zotero.getString('lanti_blocked_text', Zotero.getString('lanti_extensionName'))
+			: Zotero.getString('permissions_siteAccess_message')
+	};
+};
+
 async function untilOpen({ ask, dismiss, open }) {
 	const name = ZOTERO_CONFIG.CLIENT_NAME;
 	let { state } = await Zotero.Lanti.status();
 	while (state != 'ready') {
+		// Opening the app wouldn't change it
+		const elsewhere = state == 'other' || state == 'blocked';
 		const button = await ask({
-			title: Zotero.getString({
-				offline: 'lanti_notOpen_title', other: 'lanti_other_title', empty: 'lanti_empty_title', silent: 'lanti_silent_title'
-			}[state], name),
-			message: Zotero.getString({
-				offline: 'lanti_notOpen_text', other: 'lanti_other_text', empty: 'lanti_empty_text', silent: 'lanti_silent_text'
-			}[state], name),
-			button1Text: state == 'other' ? Zotero.getString('general_tryAgain') : Zotero.getString('lanti_open', name),
+			...Zotero.askToOpen.words(state),
+			button1Text: elsewhere ? Zotero.getString('general_tryAgain') : Zotero.getString('lanti_open', name),
 			button2Text: Zotero.getString('general_cancel')
 		});
 		if (button !== 1) return false;
-		if (state == 'other') {
+		if (elsewhere) {
+			if (state == 'blocked') await Zotero.Lanti.askForAccess();
 			({ state } = await Zotero.Lanti.status());
 			continue;
 		}
