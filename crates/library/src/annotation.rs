@@ -281,6 +281,10 @@ struct P<'a> {
 /// stack, aborting the process. Deeper is an error.
 const MAX_DEPTH: usize = 64;
 
+/// How many keys an object may have. A record has some twenty; each is compared with all before
+/// it, and with 100,000 in one, a file of a megabyte, reading it took half a minute.
+const MAX_KEYS: usize = 1_000;
+
 impl<'a> P<'a> {
     /// The text from `i` on. `i` only ever moves by whole characters (a byte the parser matched
     /// is ASCII, a string's characters are stepped over by their length), so it is a boundary;
@@ -425,6 +429,17 @@ impl<'a> P<'a> {
         v
     }
 
+    /// `key` may follow those `before` it in its object.
+    fn new_key<'k>(&self, key: &str, mut before: impl ExactSizeIterator<Item = &'k String>) -> Result<(), String> {
+        if before.len() >= MAX_KEYS {
+            return self.err(&format!("an object has more than {MAX_KEYS} keys"));
+        }
+        if before.any(|k| k == key) {
+            return self.err(&format!("key {key:?} appears twice"));
+        }
+        Ok(())
+    }
+
     fn value_inner(&mut self) -> Result<Json, String> {
         let mut drop = Vec::new();
         self.skip(&mut drop)?;
@@ -439,9 +454,7 @@ impl<'a> P<'a> {
                         return Ok(Json::Obj(o));
                     }
                     let k = self.string()?;
-                    if o.iter().any(|(e, _)| *e == k) {
-                        return self.err(&format!("key {k:?} appears twice"));
-                    }
+                    self.new_key(&k, o.iter().map(|(e, _)| e))?;
                     self.skip(&mut drop)?;
                     self.expect(b':', ":")?;
                     let v = self.value()?;
@@ -583,8 +596,9 @@ impl<'a> P<'a> {
                     f.list_comments = comments;
                     self.list(&mut f)?;
                 }
-                _ if key == "version" || key == "annotations" || f.others.iter().any(|m| m.key == key) => return self.err(&format!("key {key:?} appears twice")),
+                "version" | "annotations" => return self.err(&format!("key {key:?} appears twice")),
                 _ => {
+                    self.new_key(&key, f.others.iter().map(|m| &m.key))?;
                     let value = self.value()?;
                     f.others.push(Member { key, value, comments });
                 }
