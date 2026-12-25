@@ -163,7 +163,11 @@ pub fn from_csl(c: &Value) -> Item {
 /// The first item of a CSL-JSON reply (an object or an array of them); one without a type is
 /// read as an article, as the translator does for agencies that leave it out.
 pub fn import(text: &str) -> Option<Item> {
-    let mut first = items(text)?.try_remove(0)?;
+    let mut first = match serde_json::from_str(text).ok()? {
+        Value::Array(a) => a.into_iter().next()?,
+        one @ Value::Object(_) => one,
+        _ => return None,
+    };
     if let Some(obj) = first.as_object_mut()
         && obj.get("type").is_none_or(|t| t.is_null() || t.as_str() == Some(""))
     {
@@ -179,32 +183,28 @@ const DETECT_TYPES: &[&str] = &[
 ];
 
 /// CSL JSON files: an array of items or one item.
-pub const FORMAT: crate::Format = crate::Format { id: "csl-json", name: "CSL JSON", extensions: &["json"], detect, reader: crate::Reader::Text(read) };
+pub const FORMAT: crate::Format = crate::Format { id: "csl-json", name: "CSL JSON", extensions: &["json"], detect, reader: crate::Reader::Json(read) };
 
 fn has_csl_type(v: &Value) -> bool {
     v.get("type").and_then(Value::as_str).is_some_and(|t| DETECT_TYPES.contains(&t) || CSL_TYPES.iter().any(|(c, _)| *c == t))
 }
 
-/// The items of a JSON text; `None` when it isn't JSON of [`one_or_many`].
-fn items(text: &str) -> Option<Vec<Value>> {
-    one_or_many(serde_json::from_str(text).ok()?)
-}
-
-/// The records of a JSON file: an array's, or the one object; `None` for anything else.
-pub(crate) fn one_or_many(v: Value) -> Option<Vec<Value>> {
-    match v {
-        Value::Array(a) => Some(a),
-        o @ Value::Object(_) => Some(vec![o]),
-        _ => None,
-    }
+/// The records of a JSON file: an array's, or the one object.
+pub(crate) fn one_or_many(v: &Value) -> &[Value] {
+    v.as_array().map_or_else(|| std::slice::from_ref(v), Vec::as_slice)
 }
 
 /// How sure a JSON format is of a file: `sure` when every record is one of its own, less when only
 /// some are (the others are then records that can't be read), 0 when none is.
-pub(crate) fn claim(all: &[Value], is: fn(&Value) -> bool, sure: u8) -> u8 {
-    match all.iter().filter(|v| is(v)).count() {
+pub(crate) fn claim<'a>(all: impl IntoIterator<Item = &'a Value>, is: fn(&Value) -> bool, sure: u8) -> u8 {
+    let (mut own, mut count) = (0, 0);
+    for v in all {
+        own += usize::from(is(v));
+        count += 1;
+    }
+    match own {
         0 => 0,
-        n if n == all.len() => sure,
+        n if n == count => sure,
         _ => 60,
     }
 }
@@ -213,22 +213,13 @@ pub(crate) fn claim(all: &[Value], is: fn(&Value) -> bool, sure: u8) -> u8 {
 /// surely, JSON where only some are: those others are then records that can't be read, instead
 /// of the whole file being refused.
 fn detect(src: &crate::Source) -> u8 {
-    let Some(text) = src.text else { return 0 };
-    // Not JSON's start: not worth parsing.
-    if !text.trim_start().starts_with(['[', '{']) {
-        return 0;
-    }
-    items(text).map_or(0, |all| claim(&all, has_csl_type, 95))
+    src.json().map_or(0, |v| claim(one_or_many(v), has_csl_type, 95))
 }
 
 /// Every item of a CSL JSON file (`doImport`: `itemFromCSLJSON` on each). An item that isn't an
 /// object with a CSL type is a record that can't be read; the translator would refuse the file.
-pub fn read(text: &str) -> Vec<Result<Item, String>> {
-    items(text)
-        .unwrap_or_default()
-        .iter()
-        .map(|v| if has_csl_type(v) { Ok(from_file(v)) } else { Err("it isn't an object with a CSL type".to_string()) })
-        .collect()
+pub(crate) fn read(v: &Value) -> Vec<Result<Item, String>> {
+    one_or_many(v).iter().map(|v| if has_csl_type(v) { Ok(from_file(v)) } else { Err("it isn't an object with a CSL type".to_string()) }).collect()
 }
 
 /// A date as CSL has it: its parts, or its text when it has no year.

@@ -67,15 +67,30 @@ mod openalex;
 mod bookmarks;
 
 pub use item::{Attachment, Creator, Item};
+use serde_json::Value;
 use std::borrow::Cow;
+use std::cell::OnceCell;
 
 /// What a format's detector and reader are given: the file's bytes, its text when it is text
 /// (see [`decode`]), and the extension it came with, lowercase and without the dot.
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub struct Source<'a> {
     pub bytes: &'a [u8],
     pub text: Option<&'a str>,
     pub extension: Option<&'a str>,
+    json: OnceCell<Option<Value>>,
+}
+
+impl<'a> Source<'a> {
+    pub fn new(bytes: &'a [u8], text: Option<&'a str>, extension: Option<&'a str>) -> Self {
+        Source { bytes, text, extension, json: OnceCell::new() }
+    }
+
+    /// The text as JSON, when it is an array or an object: parsed once for all who ask, the
+    /// detectors of the JSON formats and then a reader.
+    pub fn json(&self) -> Option<&Value> {
+        self.json.get_or_init(|| self.text.filter(|t| t.trim_start().starts_with(['[', '{'])).and_then(|t| serde_json::from_str(t).ok())).as_ref()
+    }
 }
 
 /// How a format's records are read.
@@ -88,11 +103,27 @@ pub enum Reader {
     /// `record` names the elements that are a record each, for what stands between them
     /// ([`xml::comments`]).
     Xml { record: &'static [&'static str], read: fn(&roxmltree::Document) -> Vec<Result<Item, String>> },
+    /// From the text as JSON ([`Source::json`]).
+    Json(fn(&Value) -> Vec<Result<Item, String>>),
     /// From the bytes, for a binary format.
     Bytes(fn(&[u8]) -> Vec<Result<Item, String>>),
     /// BibTeX: the text is given back ([`Records::Bibtex`]) for [`bibtex::parse_file`], which
     /// keeps every field as written instead of going through an item.
     Bibtex,
+}
+
+impl Reader {
+    /// The records of `src`; `None` when it isn't text and has to be, and for BibTeX, whose are
+    /// entries.
+    fn items(self, src: &Source) -> Option<Vec<Result<Item, String>>> {
+        Some(match self {
+            Reader::Text(read) => read(src.text?),
+            Reader::Xml { read, .. } => xml::parse_file(src.text?).map_or_else(|e| vec![Err(e)], |doc| read(&doc)),
+            Reader::Json(read) => read(src.json()?),
+            Reader::Bytes(read) => read(src.bytes),
+            Reader::Bibtex => return None,
+        })
+    }
 }
 
 /// One format this crate reads.
@@ -221,7 +252,7 @@ pub fn detect_source(src: &Source) -> Option<&'static Format> {
 pub fn detect(bytes: &[u8], extension: Option<&str>) -> Option<&'static Format> {
     let ext = extension.map(normal_extension);
     let text = decode(bytes);
-    detect_source(&Source { bytes, text: text.as_deref(), extension: ext.as_deref() })
+    detect_source(&Source::new(bytes, text.as_deref(), ext.as_deref()))
 }
 
 fn normal_extension(e: &str) -> String {
@@ -274,24 +305,22 @@ impl std::error::Error for ReadError {}
 pub fn read(bytes: &[u8], extension: Option<&str>) -> Result<Parsed, ReadError> {
     let ext = extension.map(normal_extension);
     let text = decode(bytes);
-    let src = Source { bytes, text: text.as_deref(), extension: ext.as_deref() };
+    let src = Source::new(bytes, text.as_deref(), ext.as_deref());
     let expected = || ext.as_deref().map_or_default(|e| FORMATS.iter().filter(|f| f.extensions.contains(&e)).map(|f| f.name).collect());
     let Some(format) = detect_source(&src) else {
         if text.is_none() {
             let lossy = String::from_utf8_lossy(bytes);
-            let guess = detect_source(&Source { bytes, text: Some(&lossy), extension: ext.as_deref() });
+            let guess = detect_source(&Source::new(bytes, Some(&lossy), ext.as_deref()));
             return Err(ReadError::NotUtf8 { looks_like: guess.map(|f| f.name), expected: expected() });
         }
         return Err(ReadError::NotRecognised { expected: expected() });
     };
-    let records = match (format.reader, text) {
-        (Reader::Bytes(read), _) => Records::Items(checked(read(bytes))),
-        (Reader::Text(read), Some(t)) => Records::Items(checked(read(&t))),
-        (Reader::Xml { read, .. }, Some(t)) => Records::Items(checked(xml::parse_file(&t).map_or_else(|e| vec![Err(e)], |doc| read(&doc)))),
-        (Reader::Bibtex, Some(t)) => Records::Bibtex(t.into_owned()),
-        // A text format's detector claimed bytes that aren't text: it can't, by its own rule.
-        (_, None) => return Err(ReadError::NotUtf8 { looks_like: Some(format.name), expected: expected() }),
+    let records = match format.reader {
+        Reader::Bibtex => text.map(|t| Records::Bibtex(t.into_owned())),
+        reader => reader.items(&src).map(|r| Records::Items(checked(r))),
     };
+    // A text format's detector claimed bytes that aren't text: it can't, by its own rule.
+    let records = records.ok_or_else(|| ReadError::NotUtf8 { looks_like: Some(format.name), expected: expected() })?;
     Ok(Parsed { format, records })
 }
 
