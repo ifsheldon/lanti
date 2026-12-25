@@ -77,7 +77,12 @@ Zotero.Lanti = new function() {
 	 * computer (https://developer.chrome.com/docs/webstore/program-policies/user-data-faq). Firefox
 	 * says it itself when an extension is installed. Safari's comes with the app, for no store.
 	 */
-	this.mayRead = async () => !Zotero.isChromium || Zotero.Prefs.get('lanti.agreed');
+	this.mayRead = async function () {
+		if (!Zotero.isChromium) return true;
+		// A page can wake the background, which has no preferences yet
+		await Zotero.initDeferred.promise;
+		return Zotero.Prefs.get('lanti.agreed');
+	};
 
 	/** The pages that were open when the yes came, being looked at, by their tab */
 	const looks = new Map();
@@ -91,7 +96,18 @@ Zotero.Lanti = new function() {
 	/** In each of its frames, for the paper may be in one. */
 	const look = async (tabId) => {
 		const frames = await browser.webNavigation.getAllFrames({ tabId }) || [];
-		await Promise.all(frames.map(({ frameId }) => Zotero.Messaging.sendMessage('mayRead', null, { id: tabId }, frameId)));
+		const answers = await Promise.all(frames.map(({ frameId }) => Zotero.Messaging.sendMessage('mayRead', null, { id: tabId }, frameId)));
+		// Nor has what the site's headers said of them when they loaded. A script of the page's own
+		// world tells its type, and runs nowhere where the page forbids scripts.
+		const types = await Promise.all(frames.map(async ({ frameId }) => {
+			const target = { tabId, frameIds: [frameId] };
+			const run = await browser.scripting.executeScript({ target, world: 'MAIN', func: () => document.contentType }).catch(() => null);
+			return run?.[0] && { type: run[0].result };
+		}));
+		// The first is the page itself
+		if (types[0] && !types[0].type) Zotero.Connector_Browser.getTabInfo(tabId).uninjectable = true;
+		const pdf = frames.findIndex(({ frameId }, i) => frameId && types[i]?.type == 'application/pdf');
+		if (pdf != -1) await Zotero.Connector_Browser.onPDFFrame(frames[pdf].url, frames[pdf].frameId, tabId, answers[pdf]);
 	};
 
 	let asking = false;

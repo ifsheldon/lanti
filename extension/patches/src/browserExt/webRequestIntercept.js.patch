@@ -1,0 +1,14 @@
+--- a/src/browserExt/webRequestIntercept.js
++++ b/src/browserExt/webRequestIntercept.js
+@@ -82,7 +82,10 @@
+ 		// If no translators are found for the top frame or the first child frame, and some frame
+ 		// contains a pdf, saving that PDF will be offered.
+ 		if (contentType == 'application/pdf') {
+-			setTimeout(() => Zotero.Connector_Browser.onPDFFrame(details.url, details.frameId, details.tabId));
++			setTimeout(async () => {
++				if (!await Zotero.Lanti.mayRead()) return;
++				Zotero.Connector_Browser.onPDFFrame(details.url, details.frameId, details.tabId);
++			});
+ 		}
+ 	},
+ 	
