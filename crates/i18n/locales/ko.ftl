@@ -3473,6 +3473,7 @@ library-folder-own = “{ $name }”은(는) 이미 이 라이브러리에 속�
 library-lost-fields = 라이브러리에 넣을 곳이 없어 남기지 않음: { $fields }
 library-zotero-title = Zotero에서 가져오기
 library-zotero-about = Zotero에 있는 항목, 파일, 메모, 주석을 “{ $project }”에 복사합니다. Zotero의 내용은 바뀌지 않습니다.
+library-zotero-about-app = Zotero에 있는 항목, 파일, 메모, 주석을 { $app }에 복사합니다. Zotero의 내용은 바뀌지 않습니다.
 library-zotero-places = 여러 컬렉션에 있는 항목은 그중 하나에 들어갑니다. 나머지 컬렉션에는 그 항목으로 가는 링크가 들어갑니다.
 library-zotero-mine = 내 라이브러리
 library-zotero-go = 가져오기

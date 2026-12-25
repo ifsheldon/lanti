@@ -4002,6 +4002,7 @@ library-folder-own = «{ $name }» уже входит в эту библиот�
 library-lost-fields = Не сохранено, потому что в библиотеке для этого нет места: { $fields }
 library-zotero-title = Импорт из Zotero
 library-zotero-about = Записи, файлы, заметки и аннотации из Zotero копируются в «{ $project }». В самом Zotero ничего не меняется.
+library-zotero-about-app = Записи, файлы, заметки и аннотации из Zotero копируются в { $app }. В самом Zotero ничего не меняется.
 library-zotero-places = Запись из нескольких коллекций попадает в одну из них. В остальные добавляется ссылка на неё.
 library-zotero-mine = Моя библиотека
 library-zotero-go = Импортировать

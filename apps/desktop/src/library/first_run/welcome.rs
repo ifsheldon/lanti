@@ -303,7 +303,7 @@ pub fn screen(s: &App, at: Screen, k: &Kit, dark: bool) -> El {
         Screen::Hello => hello(s, k, dark),
         Screen::Look => look(s, k, dark),
         Screen::Folder => place(s, k, dark),
-        Screen::Zotero => zotero(s, k, dark),
+        Screen::Zotero => zotero(k, dark),
         Screen::System => system(s, k, dark),
     };
     let head = (at != Screen::Hello).then(|| dots(s, at, k));
@@ -448,10 +448,9 @@ fn place(s: &App, k: &Kit, dark: bool) -> Vec<El> {
 }
 
 /// The import itself is the menu's own dialog, over this.
-fn zotero(s: &App, k: &Kit, dark: bool) -> Vec<El> {
-    let into = s.library.global.as_ref().map_or_else(|| crate::brand::NAME.to_string(), |root| s.library.backend.name_of(root));
+fn zotero(k: &Kit, dark: bool) -> Vec<El> {
     let line = |words: String| text(words).font(k.ty.ui).color(k.c.text_muted).wrap().w_full();
-    vec![col().w_full().gap(8.0).child(title(t::library_zotero_title().to_string(), dark)).child(line(t::welcome_zotero_here().to_string())).child(line(t::library_zotero_about(into)))]
+    vec![col().w_full().gap(8.0).child(title(t::library_zotero_title().to_string(), dark)).child(line(t::welcome_zotero_here().to_string())).child(line(t::library_zotero_about_app(crate::i18n::display_name())))]
 }
 
 /// Checkboxes: what's here waits for Continue.

@@ -3471,6 +3471,7 @@ library-folder-own = 「{ $name }」已經在這個文獻庫裡了。
 library-lost-fields = 文獻庫裡沒有地方放，沒有保留：{ $fields }
 library-zotero-title = 從 Zotero 匯入
 library-zotero-about = 把 Zotero 裡的條目、檔案、筆記和標注複製到「{ $project }」。Zotero 裡的內容不會改變。
+library-zotero-about-app = 把 Zotero 裡的條目、檔案、筆記和標注複製到{ $app }。Zotero 裡的內容不會改變。
 library-zotero-places = 在幾個集合裡的條目會放進其中一個，其餘的集合裡放一個指向它的連結。
 library-zotero-mine = 我的文獻庫
 library-zotero-go = 匯入

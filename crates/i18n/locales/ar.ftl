@@ -4199,6 +4199,7 @@ library-folder-own = «{ $name }» جزء من هذه المكتبة بالفع�
 library-lost-fields = لم يُحتفظ به لعدم وجود مكان له في المكتبة: { $fields }
 library-zotero-title = استيراد من Zotero
 library-zotero-about = تُنسخ العناصر والملفات والملاحظات والتعليقات التوضيحية الموجودة لديك في Zotero إلى «{ $project }». لا يتغيّر شيء في Zotero.
+library-zotero-about-app = تُنسخ العناصر والملفات والملاحظات والتعليقات التوضيحية الموجودة لديك في Zotero إلى { $app }. لا يتغيّر شيء في Zotero.
 library-zotero-places = العنصر الموجود في عدة مجموعات يوضع في واحدة منها، ويوضع في المجموعات الأخرى رابط إليه.
 library-zotero-mine = مكتبتي
 library-zotero-go = استيراد

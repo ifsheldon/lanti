@@ -137,6 +137,12 @@ pub fn start(s: &mut App, _tx: &mut Tx) {
     open(s, root);
 }
 
+/// What it does, and where to. The welcome says the app: its library is the only one there, and is
+/// named after the folder suggested for it, which is the app's name in Latin letters.
+fn goes_into(s: &App, root: &Path) -> String {
+    if s.library.first.at.is_some() { t::library_zotero_about_app(crate::i18n::display_name()) } else { t::library_zotero_about(s.library.backend.name_of(root)) }
+}
+
 /// The welcome's: into the library it just made or shows over (`State::stale`).
 pub fn from_welcome(s: &mut App) {
     if let Some(root) = s.library.global.clone() {
@@ -483,7 +489,7 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             let places = text(t::library_zotero_places()).font(k.ty.small).color(k.c.text_muted).wrap().w_full();
             let buttons = foot().child(cancel()).child(ask::submit("library-zotero-go", t::library_zotero_go(), go, k));
             dialog(t::library_zotero_title())
-                .description(t::library_zotero_about(s.library.backend.name_of(&i.root)))
+                .description(goes_into(s, &i.root))
                 .child(body().child(place).child(libraries(f, k)).child(places).children(f.error.clone().map(|e| chrome::inline_error("library-zotero-error", e, k).w_full())))
                 .child(buttons)
                 .build(k, layer);
@@ -498,7 +504,7 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             let bar = Progress::new(Some(part)).value_text(far).height(4.0).color(k.c.bg_accent).track_color(k.c.text_strong.alpha(0.08)).build(k).label(t::library_zotero_importing());
             let stop = chrome::busy_button(t::library_zotero_stop(), stopping, ButtonVariant::Neutral, k).on_press(stop).build(k).key("library-zotero-stop");
             // It stays until it's over: Stop is what ends it.
-            dialog(t::library_zotero_title()).close_disabled(true).description(t::library_zotero_about(s.library.backend.name_of(&i.root))).child(body().child(head).child(bar)).child(foot().child(stop)).build(k, layer);
+            dialog(t::library_zotero_title()).close_disabled(true).description(goes_into(s, &i.root)).child(body().child(head).child(bar)).child(foot().child(stop)).build(k, layer);
         }
         View::Done(d) => {
             // Beside a line with a mark, those without start where its words do.

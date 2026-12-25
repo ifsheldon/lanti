@@ -3476,6 +3476,7 @@ library-folder-own = “{ $name }” sudah menjadi bagian dari pustaka ini.
 library-lost-fields = Tidak disimpan karena pustaka tidak punya tempat untuknya: { $fields }
 library-zotero-title = Impor dari Zotero
 library-zotero-about = Menyalin item, file, catatan, dan anotasi Anda di Zotero ke “{ $project }”. Tidak ada yang berubah di Zotero.
+library-zotero-about-app = Menyalin item, file, catatan, dan anotasi Anda di Zotero ke { $app }. Tidak ada yang berubah di Zotero.
 library-zotero-places = Item yang ada di beberapa koleksi masuk ke salah satunya. Koleksi lainnya berisi tautan ke item itu.
 library-zotero-mine = Pustaka Saya
 library-zotero-go = Impor

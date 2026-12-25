@@ -6024,6 +6024,8 @@ library-lost-fields = Not kept, as the library has no place for it: { $fields }
 library-zotero-title = Import from Zotero
 # Import from Zotero: under the title. $project is the project’s name.
 library-zotero-about = Copies the items, files, notes and annotations you have in Zotero into “{ $project }”. Nothing in Zotero changes.
+# Import from Zotero: the same in the welcome, where there is only the one library. $app is the app’s name.
+library-zotero-about-app = Copies the items, files, notes and annotations you have in Zotero into { $app }. Nothing in Zotero changes.
 # Import from Zotero: a line under the libraries to choose from. Collections and links are the library’s own words (library-collections, library-link-in).
 library-zotero-places = An item in several collections goes into one of them. The others get a link to it.
 # Import from Zotero: a checkbox: the person’s own library, as Zotero itself names it in this language (the others are groups, by their names).

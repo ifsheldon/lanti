@@ -3738,6 +3738,7 @@ library-folder-own = “{ $name }” पहले से इसी लाइब�
 library-lost-fields = लाइब्रेरी में इनकी जगह नहीं है, इसलिए नहीं रखे गए: { $fields }
 library-zotero-title = Zotero से आयात करें
 library-zotero-about = Zotero में मौजूद आपके आइटम, फ़ाइलें, नोट और एनोटेशन “{ $project }” में कॉपी होते हैं। Zotero में कुछ नहीं बदलता।
+library-zotero-about-app = Zotero में मौजूद आपके आइटम, फ़ाइलें, नोट और एनोटेशन { $app } में कॉपी होते हैं। Zotero में कुछ नहीं बदलता।
 library-zotero-places = कई संग्रहों में मौजूद आइटम उनमें से एक में जाता है। बाकी संग्रहों में उसका लिंक रखा जाता है।
 library-zotero-mine = मेरी लाइब्रेरी
 library-zotero-go = आयात करें

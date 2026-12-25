@@ -3854,6 +3854,7 @@ library-folder-own = “{ $name }” fa già parte di questa libreria.
 library-lost-fields = Non conservato perché la libreria non ha dove metterlo: { $fields }
 library-zotero-title = Importa da Zotero
 library-zotero-about = Copia in “{ $project }” gli elementi, i file, le note e le annotazioni che hai in Zotero. In Zotero non cambia nulla.
+library-zotero-about-app = Copia in { $app } gli elementi, i file, le note e le annotazioni che hai in Zotero. In Zotero non cambia nulla.
 library-zotero-places = Un elemento che sta in più raccolte va in una di esse. Nelle altre viene messo un collegamento all’elemento.
 library-zotero-mine = La mia biblioteca
 library-zotero-go = Importa

@@ -3675,6 +3675,7 @@ library-folder-own = “{ $name }” zaten bu kitaplığın bir parçası.
 library-lost-fields = Kitaplıkta yeri olmadığı için saklanmadı: { $fields }
 library-zotero-title = Zotero’dan içe aktar
 library-zotero-about = Zotero’daki öğeleri, dosyaları, notları ve ek açıklamaları “{ $project }” içine kopyalar. Zotero’da hiçbir şey değişmez.
+library-zotero-about-app = Zotero’daki öğeleri, dosyaları, notları ve ek açıklamaları { $app } içine kopyalar. Zotero’da hiçbir şey değişmez.
 library-zotero-places = Birkaç koleksiyonda olan öğe bunlardan birine girer. Diğerlerine ona giden bir bağlantı konur.
 library-zotero-mine = Kitaplığım
 library-zotero-go = İçe aktar

@@ -3482,6 +3482,7 @@ library-folder-own = 「{ $name }」はすでにこのライブラリの一部�
 library-lost-fields = ライブラリに入れる場所がなく、残らなかったもの：{ $fields }
 library-zotero-title = Zotero から読み込む
 library-zotero-about = Zotero にある項目、ファイル、メモ、注釈を「{ $project }」にコピーします。Zotero の内容は変わりません。
+library-zotero-about-app = Zotero にある項目、ファイル、メモ、注釈を{ $app }にコピーします。Zotero の内容は変わりません。
 library-zotero-places = 複数のコレクションにある項目は、そのうちの 1 つに入ります。残りのコレクションには、その項目へのリンクが入ります。
 library-zotero-mine = マイ・ライブラリー
 library-zotero-go = 読み込む
