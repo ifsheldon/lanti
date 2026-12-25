@@ -2,6 +2,7 @@
 //! brings its PDF (assets/web/try.js) under the name [`PDF`]; until it's in, and if it never comes,
 //! the paper shows as one whose attachment isn't here.
 
+use crate::app::App;
 use crate::library::{Data, Load, State};
 use lanti_library::{Entry, Item, Library, LockEntry, Project};
 use std::cell::Cell;
