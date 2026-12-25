@@ -470,13 +470,13 @@ pub fn poll(s: &mut App) -> bool {
             changed = true;
         }
     }
-    if !s.library.shown {
+    if !super::home(s) {
         if mode(s, s.active).is_some_and(|m| m.any_own.is_none()) {
             own::look_for_own(s, s.active);
         }
         own::take_any(s, s.active);
     }
-    if s.edit.nt.open && !s.library.shown {
+    if s.edit.nt.open && !super::home(s) {
         if mode(s, s.active).is_some_and(|m| m.reading_own.is_none()) {
             own::read_own(s, s.active);
         }

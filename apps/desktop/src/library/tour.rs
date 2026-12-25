@@ -93,7 +93,7 @@ fn added(s: &mut App) -> bool {
 pub(super) fn poll(s: &mut App) -> bool {
     let next = match STEP.load(Relaxed) {
         ADD if added(s) => OPEN,
-        OPEN if !s.library.shown && annotations::mode(s, s.active).is_some() => MARK,
+        OPEN if !super::home(s) && annotations::mode(s, s.active).is_some() => MARK,
         _ => return false,
     };
     go(next);

@@ -1,7 +1,7 @@
 //! What a window keeps of the library: which project, what narrows it, the rows that show, and
 //! what each part of the view has open.
 
-use super::{Data, TABLE, annotations, back, blank, collections, column_drag, columns, detail, detail_fields, drop_layer, exchange, fields, first_run, ingest, links, notice, prefs, reffile, remember, row_drag, shelf, tour, trace, trash};
+use super::{Data, TABLE, annotations, back, blank, collections, column_drag, columns, detail, detail_fields, drop_layer, exchange, fields, first_run, ingest, links, notice, prefs, reffile, remember, row_drag, shelf, strip, tour, trace, trash};
 use crate::windows;
 use lanti_library::Item;
 use lanti_library::columns::Column;
@@ -64,8 +64,8 @@ pub struct State {
     pub back: Rc<back::Back>,
     /// This window.
     pub me: windows::Id,
-    /// The library tab picked over the documents' (with none open it shows anyway: `shown`).
-    pub shown: bool,
+    /// Which of our tabs shows.
+    pub(super) strip: strip::Strip,
     /// The projects the registry knows, the global one first (`Back::known`, at `known_rev`).
     pub projects: Vec<KnownProject>,
     pub global: Option<PathBuf>,
@@ -165,7 +165,7 @@ pub(crate) const KEEP_SHOWN: std::time::Duration = std::time::Duration::from_mil
 
 impl State {
     /// The library as window `me` opens, its project's scan started. It shows while no document
-    /// is open (`shown`), so a launch with files to open goes straight to them.
+    /// is open (`strip::front`), so a launch with files to open goes straight to them.
     pub fn new(back: Rc<back::Back>, me: windows::Id) -> State {
         let p = prefs::load();
         let mut table = TableState::new().key(TABLE).multi_select(true);
@@ -179,7 +179,7 @@ impl State {
         let mut s = State {
             back,
             me,
-            shown: false,
+            strip: strip::Strip::default(),
             projects: Vec::new(),
             global: None,
             known_rev: 0,

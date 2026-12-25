@@ -29,6 +29,7 @@ pub use tabs::*;
 pub use view::body;
 
 use super::FieldEdit;
+use super::strip::{self, Front};
 use crate::app::App;
 use crate::edit::Closing;
 use ask::Writing;
@@ -66,8 +67,6 @@ const SEARCH: &str = "file-search";
 #[derive(Default)]
 pub struct State {
     open: Vec<Doc>,
-    /// The one showing, when it isn't the library or the shelf.
-    pub on: Option<u64>,
     /// How many there have been, for their ids ([`FIRST`]).
     opened: u64,
     /// The question over the window, and those that came up while it was.
@@ -122,8 +121,10 @@ enum News {
 }
 
 fn shown_id(s: &App) -> Option<u64> {
-    let st = &s.library.files;
-    st.on.filter(|_| super::home(s) && !s.library.shelf.on)
+    match strip::front(s)? {
+        Front::File(id) => Some(id),
+        _ => None,
+    }
 }
 
 /// The files' tabs, by the reader's own reckoning of a closing: "Don't save" was said to it.

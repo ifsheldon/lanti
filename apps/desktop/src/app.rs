@@ -1150,10 +1150,10 @@ impl App {
 
     /// The document tab showing: none while the library does.
     pub fn tab(&self) -> Option<&Tab> {
-        if self.library.shown { None } else { self.tabs.get(self.active) }
+        if crate::library::home(self) { None } else { self.tabs.get(self.active) }
     }
     pub fn tab_mut(&mut self) -> Option<&mut Tab> {
-        if self.library.shown { None } else { self.tabs.get_mut(self.active) }
+        if crate::library::home(self) { None } else { self.tabs.get_mut(self.active) }
     }
 
     pub fn dark_pages(&self) -> bool {

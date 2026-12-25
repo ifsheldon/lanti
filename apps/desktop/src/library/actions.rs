@@ -55,7 +55,7 @@ pub fn open_selected(s: &mut App, tx: &mut Tx) {
 }
 
 pub fn has_selection(s: &App) -> bool {
-    s.library.shown && !s.library.shelf.on && s.library.files.on.is_none() && welcome::up(s).is_none() && s.library.selected().is_some() && s.library.explaining.is_none()
+    shown(s) && welcome::up(s).is_none() && s.library.selected().is_some() && s.library.explaining.is_none()
 }
 
 /// Move to Trash can run: the library shows with rows selected, or the keyboard on a sidebar

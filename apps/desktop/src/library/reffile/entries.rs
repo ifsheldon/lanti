@@ -10,7 +10,7 @@ use std::path::Path;
 
 /// The field or key being edited in the file showing is written, or the tab stays: false when it
 /// can't be.
-pub(super) fn commit(s: &mut App) -> bool {
+pub(in crate::library) fn commit(s: &mut App) -> bool {
     shown_id(s).is_none_or(|id| detail::commit_in(s, id))
 }
 

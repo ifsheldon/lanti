@@ -40,12 +40,20 @@ pub fn move_tab(s: &mut App, from: usize, to: usize) {
 
 /// The id of the one showing, when no document is.
 pub fn tab_shown(s: &App) -> Option<String> {
-    home(s).then(|| reffile::tab_shown(s).unwrap_or_else(|| if s.library.shelf.on { shelf::TAB } else { TAB }.to_string()))
+    match front(s)? {
+        Front::Library => Some(TAB.to_string()),
+        Front::Shelf => Some(shelf::TAB.to_string()),
+        Front::File(_) => reffile::tab_shown(s),
+    }
 }
 
 /// The name of the one showing, or that would with no document open.
 pub fn tab_name(s: &App) -> String {
-    reffile::tab_name(s).unwrap_or_else(|| if s.library.shelf.on { reader_i18n::t::library_shelf_tab() } else { reader_i18n::t::library_tab() }.to_string())
+    match s.library.strip.front {
+        Front::Library => reader_i18n::t::library_tab().to_string(),
+        Front::Shelf => reader_i18n::t::library_shelf_tab().to_string(),
+        Front::File(_) => reffile::tab_name(s).unwrap_or_default(),
+    }
 }
 
 /// The name of the project it shows.
@@ -83,22 +91,50 @@ pub(super) fn named<'a>(item: rune_kit::shell::TabItem<'a, App>, name: String, o
     })
 }
 
-/// Whether the library or the shelf is the tab showing: picked, or no document is open.
+/// One of our tabs, the last of them picked.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Front {
+    #[default]
+    Library,
+    Shelf,
+    /// A reference file's, by its tab's id.
+    File(u64),
+}
+
+/// Which tab shows, as far as it is ours to say: asked of [`front`], changed by [`go`] and [`leave`].
+#[derive(Default)]
+pub struct Strip {
+    front: Front,
+    /// It was picked over the documents'. With none open it shows anyway.
+    over: bool,
+}
+
+/// Which of our tabs shows: picked, or no document is open.
+pub(super) fn front(s: &App) -> Option<Front> {
+    (s.library.strip.over || s.tabs.is_empty()).then_some(s.library.strip.front)
+}
+
+/// Whether one of our tabs shows, not a document's.
 pub fn home(s: &App) -> bool {
-    s.library.shown || s.tabs.is_empty()
+    front(s).is_some()
 }
 
 /// Whether the library is the tab showing.
 pub fn shown(s: &App) -> bool {
-    home(s) && !s.library.shelf.on && s.library.files.on.is_none()
+    front(s) == Some(Front::Library)
 }
 
 /// To the library tab.
 pub fn show(s: &mut App) {
-    reffile::put_away(s);
-    s.library.shelf.on = false;
-    if !s.library.shown {
-        s.library.shown = true;
+    go(s, Front::Library);
+}
+
+/// To one of our tabs. What is being typed in a reference file is written, as on leaving a field.
+pub(super) fn go(s: &mut App, to: Front) {
+    reffile::commit(s);
+    s.library.strip.front = to;
+    if !s.library.strip.over {
+        s.library.strip.over = true;
         s.search_open = false;
         s.goto_open = false;
         // As behind another tab: a page flung on a touchpad stops where it is.
@@ -108,14 +144,18 @@ pub fn show(s: &mut App) {
     }
 }
 
-/// Away from the library, to the document tab `App::activate` or an open goes to: true when
-/// the library was showing.
+/// Away from our tabs, to the document tab `App::activate` or an open goes to: true when
+/// one of them was showing over it.
 pub fn leave(s: &mut App) -> bool {
-    if !s.library.shown {
+    if !s.library.strip.over {
         return false;
     }
-    reffile::put_away(s);
-    s.library.shown = false;
+    reffile::commit(s);
+    // Closing the last document goes back to the library or the shelf, not to a file.
+    if matches!(s.library.strip.front, Front::File(_)) {
+        s.library.strip.front = Front::Library;
+    }
+    s.library.strip.over = false;
     s.reveal_tab = true;
     crate::tiles::sync(s);
     true
@@ -126,9 +166,10 @@ pub fn leave(s: &mut App) -> bool {
 pub fn step_tab(s: &mut App, forward: bool) -> bool {
     let ours = before_documents(s);
     let all = ours + s.tabs.len();
-    let at = match reffile::shown_at(s) {
-        Some(i) => PINNED + i,
-        None if home(s) => usize::from(s.library.shelf.on),
+    let at = match front(s) {
+        Some(Front::Library) => 0,
+        Some(Front::Shelf) => 1,
+        Some(Front::File(id)) => PINNED + reffile::place(s, id).unwrap_or_default(),
         None => ours + s.active,
     };
     let to = if forward { (at + 1) % all } else { (at + all - 1) % all };
