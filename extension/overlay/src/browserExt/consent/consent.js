@@ -15,22 +15,16 @@
  */
 const $ = (id) => document.getElementById(id);
 
-/** The folder of the site in `language` (`pt-BR`, `zh-Hant-TW`); null for English and what it doesn't have. */
-function privacyIn(language) {
-	const { language: tongue, script } = new Intl.Locale(language).maximize();
-	if (tongue == 'zh') return script == 'Hant' ? 'zh-hant' : 'zh';
-	if (tongue == 'pt') return 'pt-br';
-	return ['ar', 'de', 'es', 'fr', 'hi', 'id', 'it', 'ja', 'ko', 'ru', 'tr'].includes(tongue) ? tongue : null;
-}
-
 async function load() {
 	Zotero.Messaging.init();
 	await Zotero.i18n.init();
 	Zotero.i18n.translateFragment(document);
 	const say = (id, name) => $(id).textContent = Zotero.getString(`lanti_consent_${name}`, ZOTERO_CONFIG.CLIENT_NAME);
 	for (const id of ['title', 'check', 'save', 'cookies', 'rest', 'more', 'yes', 'no']) say(id, id);
-	const page = privacyIn(browser.i18n.getUILanguage());
-	if (page) $('more').href = `https://lanti.reify.ing/${page}/docs/privacy/#extension`;
+	const language = document.documentElement.lang = Zotero.getString('lanti_language');
+	// The site has a folder for each language but English
+	const folder = { en: '', 'zh-Hans': 'zh/' }[language] ?? `${language.toLowerCase()}/`;
+	$('more').href = `https://lanti.reify.ing/${folder}docs/privacy/#extension`;
 
 	const close = async () => browser.windows.remove((await browser.windows.getCurrent()).id);
 	$('no').addEventListener('click', close);

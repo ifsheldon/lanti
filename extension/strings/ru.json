@@ -1,4 +1,5 @@
 {
+	"lanti_language": "ru",
 	"lanti_name": "Lanti",
 	"lanti_extensionName": "Коннектор Lanti",
 	"extension_description": "Сохраняет статьи и библиографические записи из браузера в Lanti — менеджер литературы на вашем компьютере",

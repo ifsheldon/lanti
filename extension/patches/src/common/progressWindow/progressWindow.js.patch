@@ -1,10 +1,13 @@
 --- a/src/common/progressWindow/progressWindow.js
 +++ b/src/common/progressWindow/progressWindow.js
-@@ -25,6 +25,7 @@
+@@ -25,8 +25,10 @@
  
  window.onload = async function () {
  	var div = document.getElementById('progress-window');
 +	document.body.classList.toggle('in-window', window.location.search == '?window');
  	Zotero.Messaging.init();
  	await Zotero.i18n.init();
++	document.documentElement.lang = Zotero.getString('lanti_language');
  	ReactDOM.render(
+ 		React.createElement(Zotero.UI.ProgressWindow),
+ 		div

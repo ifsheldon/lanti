@@ -20,7 +20,7 @@
  			deferred.resolve({
  				button: event ? parseInt(event.target.name || 0) : 0,
  				checkboxChecked: state.checkboxChecked,
-@@ -42,8 +46,11 @@
+@@ -42,13 +46,18 @@
  		}
  		ReactDOM.render(prompt, div);
  		document.body.appendChild(div);
@@ -32,3 +32,10 @@
  
  	// To enable testing with mocha
  	Zotero.isInject = true;
+ 	Zotero.initDeferred.resolve();
+ 	
+ 	await Zotero.Messaging.init();
++	await Zotero.i18n.init();
++	document.documentElement.lang = Zotero.getString('lanti_language');
+ 	Zotero.Messaging.sendMessage('modalPrompt.init', null);
+ };
