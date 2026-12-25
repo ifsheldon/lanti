@@ -7,7 +7,7 @@
 //! The words are kept to the hundredth of a point and the confidence to a thousandth.
 
 use lanti_library::item::OCR_SUFFIX;
-use lanti_library::{Result, fsio, guard};
+use lanti_library::{Error, Result, fsio, guard};
 use reader_core::{Document, OcrLine, OcrPage, OcrRegion, OcrWord, Point, Quad, Rect};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -107,18 +107,10 @@ pub fn beside(dir: &Path, name: &str) -> PathBuf {
     dir.join(format!("{name}{OCR_SUFFIX}"))
 }
 
-/// What an OCR file has: its records by their pages, and the lines that aren't one (cut short, a
-/// merge's marks), as they are: they stay in the file, for whoever can put them right.
-fn lines(path: &Path) -> Result<(BTreeMap<u64, Value>, Vec<String>)> {
-    let text = fsio::read_opt(path)?.unwrap_or_default();
-    let (mut pages, mut unread) = (BTreeMap::new(), Vec::new());
-    for l in text.lines().filter(|l| !l.trim().is_empty()) {
-        match serde_json::from_str::<Value>(l).ok().and_then(|v| Some((v["page"].as_u64()?, v))) {
-            Some((page, v)) => drop(pages.insert(page, v)),
-            None => unread.push(l.to_string()),
-        }
-    }
-    Ok((pages, unread))
+/// The page a line of an OCR file is of (from 1), and its record.
+fn record(line: &str) -> Option<(u64, Value)> {
+    let v: Value = serde_json::from_str(line).ok()?;
+    Some((v["page"].as_u64()?, v))
 }
 
 /// Keep `records` in the OCR file of the attachment `name` of the item in `dir`, replacing what it
@@ -127,15 +119,24 @@ pub fn save(dir: &Path, name: &str, records: Vec<PageOcr>) -> Result<()> {
     let path = beside(dir, name);
     // Another program may be adding other pages to the file.
     let _held = guard::item(dir)?;
-    let (mut pages, unread) = lines(&path)?;
+    let old = fsio::read_opt(&path)?.unwrap_or_default();
+    // The lines that aren't a record (cut short, a merge's marks) stay, for whoever can put them right.
+    let (mut pages, mut unread) = (BTreeMap::new(), Vec::new());
+    for l in old.lines().filter(|l| !l.trim().is_empty()) {
+        match record(l) {
+            Some((page, _)) => drop(pages.insert(page, l.to_string())),
+            None => unread.push(l.to_string()),
+        }
+    }
     for r in records.into_iter().filter(|r| !r.regions.is_empty()) {
         let page = r.page as u64;
-        pages.insert(page, serde_json::to_value(PageOcr { file: name.to_string(), ..r }).unwrap_or_default());
+        // As text at once: by way of a `Value`, 72.1 becomes 72.0999984741211.
+        pages.insert(page, serde_json::to_string(&PageOcr { file: name.to_string(), ..r }).map_err(|e| Error::new("io", e.to_string()).at(&path))?);
     }
     if pages.is_empty() {
         return Ok(());
     }
-    let out: String = pages.values().map(Value::to_string).chain(unread).flat_map(|l| [l, "\n".into()]).collect();
+    let out: String = pages.into_values().chain(unread).flat_map(|l| [l, "\n".into()]).collect();
     fsio::write_atomic(&path, out.as_bytes())
 }
 
@@ -151,15 +152,19 @@ pub struct Applied {
 /// The words of the OCR file of the attachment `name` joined to `doc`'s pages. Records that name a
 /// page the document doesn't have are passed over.
 pub fn apply(doc: &Document, dir: &Path, name: &str) -> Result<Applied> {
-    let (pages, unread) = lines(&beside(dir, name))?;
-    let mut done = Applied { pages: Vec::new(), unread: unread.len() };
-    for (page, v) in pages {
+    let text = fsio::read_opt(&beside(dir, name))?.unwrap_or_default();
+    let (mut pages, mut done) = (BTreeMap::new(), Applied::default());
+    for l in text.lines().filter(|l| !l.trim().is_empty()) {
+        match record(l).and_then(|(page, v)| Some((page, page_of(&v)?))) {
+            Some((page, o)) => drop(pages.insert(page, o)),
+            None => done.unread += 1,
+        }
+    }
+    for (page, o) in pages {
         let Some(p) = usize::try_from(page).ok().and_then(|p| p.checked_sub(1)).filter(|p| *p < doc.page_count()) else { continue };
-        if let Some(o) = page_of(&v) {
-            let words = o.word_count();
-            if doc.set_ocr(p, o).is_ok() {
-                done.pages.push((p, words));
-            }
+        let words = o.word_count();
+        if doc.set_ocr(p, o).is_ok() {
+            done.pages.push((p, words));
         }
     }
     Ok(done)
