@@ -730,7 +730,7 @@ Os comandos que você executar nessa pasta, ou em qualquer pasta dentro dela, pa
 | Comando | O que faz |
 |---|---|
 | `lanti lib add ITEM…` | Adiciona artigos: PDFs, DOIs, IDs do arXiv, ISBNs, endereços, arquivos de referências |
-| `lanti lib list` | Lista os artigos; se quiser, por coleção, etiqueta, autor, ano ou data |
+| `lanti lib list` | Lista os artigos; se quiser, por coleção, etiqueta, autor, periódico ou evento, data, status de leitura e mais |
 | `lanti lib search PALAVRAS…` | Busca em títulos, autores, anos, periódicos e eventos, etiquetas e chaves de citação |
 | `lanti lib show KEY` | Tudo sobre um artigo |
 | `lanti lib shelf` | A estante de leitura: o que você está lendo e o que há de novo |

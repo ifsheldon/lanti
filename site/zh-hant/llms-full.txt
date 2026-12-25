@@ -730,7 +730,7 @@ lanti lib init --gitignore
 | 指令 | 做什麼 |
 |---|---|
 | `lanti lib add 內容…` | 加入論文：PDF、DOI、arXiv 編號、ISBN、網址、文獻檔案 |
-| `lanti lib list` | 列出論文，可以依集合、標籤、作者、年份或日期篩選 |
+| `lanti lib list` | 列出論文，可以依集合、標籤、作者、期刊或會議、日期、閱讀狀態等篩選 |
 | `lanti lib search 詞…` | 搜尋標題、作者、年份、期刊或會議、標籤和引用鍵 |
 | `lanti lib show KEY` | 一篇論文的全部資訊 |
 | `lanti lib shelf` | 閱讀架：正在讀的和新加入的 |

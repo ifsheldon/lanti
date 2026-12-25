@@ -730,7 +730,7 @@ Commands you run in this folder, or anywhere below it, now use this project, muc
 | Command | What it does |
 |---|---|
 | `lanti lib add WHAT…` | Add papers: PDFs, DOIs, arXiv IDs, ISBNs, addresses, reference files |
-| `lanti lib list` | List papers, by collection, tag, author, year or date if you like |
+| `lanti lib list` | List papers, by collection, tag, author, venue, date, reading status and more if you like |
 | `lanti lib search WORDS…` | Search titles, authors, years, venues, tags and citation keys |
 | `lanti lib show KEY` | Everything about one paper |
 | `lanti lib shelf` | The reading shelf: what you’re reading and what’s new |

@@ -18,7 +18,7 @@ lanti lib init --gitignore
 | コマンド | できること |
 |---|---|
 | `lanti lib add WHAT…` | 論文を追加する。PDF、DOI、arXiv ID、ISBN、アドレス、文献ファイルを指定できます |
-| `lanti lib list` | 論文を一覧する。コレクション、タグ、著者、年、日付で絞り込めます |
+| `lanti lib list` | 論文を一覧する。コレクション、タグ、著者、掲載誌、日付、読書状況などで絞り込めます |
 | `lanti lib search WORDS…` | タイトル、著者、年、掲載誌、タグ、引用キーを検索する |
 | `lanti lib show KEY` | 1本の論文の情報をすべて表示する |
 | `lanti lib shelf` | リーディングリストを表示する。読んでいる途中の論文と新しい論文です |
