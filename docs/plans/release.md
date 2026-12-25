@@ -68,7 +68,7 @@
 
 签名用 Apple 芯片的 Mac，GitHub 的或者自己的（第 1 节），不用 Intel 的：Apple 明年就弃用 Intel 了。
 
-**Windows：** 第一版不签。发布后向 [SignPath](https://signpath.org/terms) 申请给开源项目的免费签名，要先确认带着的 `dxcompiler.dll` 符合它的条件。
+**Windows：** 第一版不签。发布后向 [SignPath](https://signpath.org/terms) 申请给开源项目的免费签名，带着的 `dxcompiler.dll` 用的是 LLVM 的许可（第 4 节）。
 
 ## 4. 发布之前
 
@@ -84,4 +84,6 @@
 - [x] 设置好 GitHub 上的模板：issue、PR、Discussions 的“提问”和“想法”（2026-12-25，在 `.github/` 里）。Discussions 用 GitHub 自带的分类。
 - [ ] 问 Zotero 是否允许我们用它的识别服务。
 - [x] Windows 应用带着微软的 `dxcompiler.dll`，它的许可证文本在 `THIRD-PARTY-NOTICES.txt` 里（2026-12-25）。
-- [ ] 所有者决定要不要换一份 `dxcompiler.dll`。现在这份来自 Windows SDK：允许分发，但条款是专有的，还不许把它放到要求公开源码的许可下，和 AGPL、SignPath 都可能有冲突。微软在 [GitHub](https://github.com/microsoft/DirectXShaderCompiler/releases) 上发布的同一个库用的是开源许可，换成它更稳妥。换的话要下载约 32 MB 的 `dxc_2026_11_26.zip`（v1.10.2611），在有显卡的 Windows 上试一遍。
+- [x] Windows 应用带的 `dxcompiler.dll` 换成微软在 GitHub 上发布的那一份（所有者 2026-12-25）。Windows SDK 里的那份条款是专有的，不许放到要求公开源码的许可下。版本和校验和写在 `scripts/fetch-dxc.sh` 里。
+  - 发布包里也放着一份专有条款（`LICENSE-MS.txt`），但同一版本的发布说明（`docs/ReleaseNotes.md` 的 “Licenses”）写明，除 `d3d12shader.h` 以外的文件都用 LLVM 的许可。换版本时再看一遍那张表。
+- [ ] 换过的 `dxcompiler.dll` 在有显卡的 Windows 上看一眼。
