@@ -123,7 +123,7 @@ pub(crate) fn prepare(db: &Db, version: i64) -> Result<()> {
     if version == VERSION {
         // Looked for first: a read, where making it unconditionally would be a write every open.
         // Asked again inside the write lock: another process may be making it at the same time.
-        let missing = |db: &Db| Ok(db.row("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'project'", vec![])?.is_none());
+        let missing = |db: &Db| db.row("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'project'", vec![]).map(|r| r.is_none());
         if missing(db)? {
             db.tx(|db| if missing(db)? { db.batch(PROJECT) } else { Ok(()) })?;
         }

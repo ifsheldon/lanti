@@ -18,57 +18,21 @@ mod schema;
 pub use schema::VERSION as SCHEMA_VERSION;
 
 pub use lanti_library::dirs::app_state_dir;
+
+/// The store's own codes, beside `io` and `invalid_argument`: `corrupt` (not a database, or not this
+/// store's, or a page that doesn't read: move it aside and start again); `locked` (another process
+/// kept it busy writing for longer than a statement waits, about two seconds); `newer_schema` (a
+/// newer build wrote it: leave it alone); `no_such_task`; `engine` (any other failure inside the
+/// database engine).
+pub use lanti_library::{Error, Result};
+
 pub use lanti_library::reading::{RECENT_SEARCHES, ReadingStatus, reading_status};
 
 use engine::{Db, Val};
 use lanti_library::reading::read_elsewhere;
 use lanti_library::time::now;
-use std::fmt;
 use std::fs::File;
 use std::path::{Path, PathBuf};
-
-/// A failed store operation: a stable plain-word `code`, a message for people, and the file.
-#[derive(Debug, Clone)]
-pub struct Error {
-    /// `io`; `corrupt` (not a database, or not this store's, or a page that doesn't read: move it
-    /// aside and start again); `locked` (another process kept it busy writing for longer than a
-    /// statement waits, about two seconds); `newer_schema` (a newer build wrote it: leave it
-    /// alone); `invalid_argument`; `no_such_task`; `engine` (any other failure inside the
-    /// database engine).
-    pub code: &'static str,
-    pub message: String,
-    pub path: Option<PathBuf>,
-}
-
-pub type Result<T> = std::result::Result<T, Error>;
-
-impl Error {
-    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
-        Self { code, message: message.into(), path: None }
-    }
-
-    pub fn at(mut self, path: impl AsRef<Path>) -> Self {
-        if self.path.is_none() {
-            self.path = Some(path.as_ref().to_path_buf());
-        }
-        self
-    }
-
-    fn io(path: &Path, e: std::io::Error) -> Self {
-        Self::new("io", e.to_string()).at(path)
-    }
-}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.path {
-            Some(p) => write!(f, "{}: {}", p.display(), self.message),
-            None => f.write_str(&self.message),
-        }
-    }
-}
-
-impl std::error::Error for Error {}
 
 /// The hash must be the library's form (`blake3:` and 64 lowercase hex digits): one attachment,
 /// one row, however its hash was spelled.
