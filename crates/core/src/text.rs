@@ -90,14 +90,14 @@ fn is_arabic(c: char) -> bool {
     matches!(c as u32, 0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF)
 }
 
-fn is_rtl(c: char) -> bool {
+pub(crate) fn is_rtl(c: char) -> bool {
     !is_bidi_digit(c)
         && matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
 }
 
 /// Digits the bidi algorithm reads left to right inside a right-to-left line: ASCII's, and the
 /// Arabic-Indic ones (AN, not right-to-left letters).
-fn is_bidi_digit(c: char) -> bool {
+pub(crate) fn is_bidi_digit(c: char) -> bool {
     c.is_ascii_digit() || matches!(c as u32, 0x0660..=0x0669 | 0x06F0..=0x06F9)
 }
 
@@ -206,7 +206,7 @@ pub fn is_cjk(c: char) -> bool {
         && !matches!(u, 0x3130..=0x318F)
 }
 
-fn is_strong_ltr(c: char) -> bool {
+pub(crate) fn is_strong_ltr(c: char) -> bool {
     c.is_alphabetic() && !is_rtl(c)
 }
 
@@ -451,7 +451,7 @@ fn fullwidth_punctuation(u: u32) -> bool {
 
 /// Expand compatibility forms (ligatures, Arabic presentation forms, full-width letters, the
 /// radicals some CJK fonts map their ideographs to) so copy and search see plain letters.
-fn normalize(text: &str) -> Vec<char> {
+pub(crate) fn normalize(text: &str) -> Vec<char> {
     let mut out = Vec::with_capacity(text.len());
     for c in text.chars() {
         let u = c as u32;

@@ -350,6 +350,27 @@ fn a_quote_over_a_line_end_is_found_where_the_lines_break_elsewhere() {
     assert_eq!((v["results"][0]["outcome"].as_str(), v["results"][0]["new_page"].as_u64()), (Some("moved"), Some(2)), "{v}");
 }
 
+/// Hindi as Typst writes it: the glyphs' own text is another cluster's, and an /ActualText says what
+/// they are. Search missed the words, and a mark's quote was stored wrong.
+#[test]
+fn a_word_said_in_an_actual_text_is_found_and_quoted() {
+    let (p, root, dir) = item("actual-text");
+    let path = dir.join("k.pdf");
+    utf16_pdf(&path, &[&["कदी SECRET"]]);
+    let hex = |s: &str| s.encode_utf16().map(|u| format!("{u:04X}")).collect::<String>();
+    let said = |drawn: &str, text: &str| format!("/Span <</ActualText <FEFF{}>>> BDC <{}> Tj EMC\n", hex(text), hex(drawn));
+    // दादी, then Latin letters another text is given for: those stay as drawn.
+    let s = format!("BT /F1 12 Tf 72 700 Td\n{}{}<0020> Tj\n{}ET", said("दक", "दा"), said("दी", "दी"), said("SECRET", "PUBLIC"));
+    let mut doc = Document::load(&path).unwrap();
+    let page = doc.page_iter().next().unwrap();
+    doc.change_page_content(page, s.into_bytes()).unwrap();
+    doc.save(&path).unwrap();
+    let hits = |q: &str| json_in(&p, &root, &["search", "@k", q])["hit_count"].as_u64().unwrap();
+    assert_eq!(["दादी", "SECRET", "PUBLIC"].map(hits), [1, 1, 0]);
+    let v = json_in(&p, &root, &["annotate", "@k", "--quote", "दादी"]);
+    assert_eq!(v["annotation"]["quote"], "दादी", "{v}");
+}
+
 fn sha(path: &Path) -> Vec<u8> {
     std::fs::read(path).unwrap()
 }

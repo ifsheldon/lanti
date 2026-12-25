@@ -10,7 +10,7 @@ use hayro_interpret::{
     BlendMode, ClipPath, Context, Device, DrawMode, DrawProps, FillRule, Image, ImageDrawProps, Paint, SoftMask,
     interpret_page,
 };
-use hayro_interpret::hayro_syntax::object::{Array, Dict, Name, Object};
+use hayro_interpret::hayro_syntax::object::{Array, Dict, Name, Object, String as PdfString};
 use kurbo::{Affine, BezPath, PathEl, Rect as KRect};
 use rustc_hash::FxHashMap;
 
@@ -57,6 +57,10 @@ struct Collect {
     styled: bool,
     /// Marked-content ids, innermost last (`None` for a sequence without one).
     marked: Vec<Option<i32>>,
+    /// The same sequences' `/ActualText`, with the glyphs collected before each; and the glyphs that
+    /// take no room (marks over a letter), in order (`actual`).
+    actual: Vec<Option<(String, usize)>>,
+    thin: Vec<usize>,
     /// Fonts read so far (styled): the font dictionary's identity, its `RawGlyph::font` key and
     /// weight. A page uses a handful, so a list.
     fonts: Vec<(u64, u32, u16)>,
@@ -336,12 +340,59 @@ impl Collect {
         }
     }
 
+    /// Files a glyph by the cells its box touches (styled).
+    fn file(&mut self, id: usize) {
+        for at in cells_of(&self.out.glyphs[id].quad) {
+            self.cells.entry(at).or_default().push(id);
+        }
+    }
+
+    fn is_thin(&self, id: usize) -> bool {
+        self.thin.binary_search(&id).is_ok()
+    }
+
+    /// A marked sequence that says its text has ended: the glyphs from `start` on that say it
+    /// together become one.
+    fn apply_actual(&mut self, text: &str, start: usize) {
+        let Some((range, text, quad)) = super::actual::cluster(&self.out.glyphs[start..], text, |i| self.is_thin(start + i)) else { return };
+        let (a, z) = (start + range.start, start + range.end);
+        if self.styled {
+            for id in a..self.out.glyphs.len() {
+                for at in cells_of(&self.out.glyphs[id].quad) {
+                    if let Some(ids) = self.cells.get_mut(&at) {
+                        ids.retain(|&i| i < a);
+                    }
+                }
+            }
+            self.painted.drain(a + 1..z);
+            self.stamp.drain(a + 1..z);
+        }
+        self.out.glyphs.drain(a + 1..z);
+        let room = (a..z).any(|id| !self.is_thin(id));
+        let tail = self.thin.split_off(self.thin.partition_point(|&id| id < a));
+        self.thin.extend(tail.into_iter().filter(|&id| id == a && !room || id >= z).map(|id| if id >= z { id - (z - a - 1) } else { id }));
+        let g = &mut self.out.glyphs[a];
+        (g.text, g.quad) = (text, quad);
+        if self.styled {
+            (a..self.out.glyphs.len()).for_each(|id| self.file(id));
+        }
+    }
+
     fn charge(&mut self) {
         self.calls += 1;
         if self.calls > MAX_TEXT_CALLS {
             std::panic::resume_unwind(Box::new(super::render::StopRender));
         }
     }
+}
+
+/// The cells a glyph's box touches.
+fn cells_of(q: &Quad) -> impl Iterator<Item = (i32, i32)> + use<> {
+    let g = q.bbox();
+    let cell = |v: f32| (v as f64 / COVER_CELL).floor() as i32;
+    let (x0, y0) = (cell(g.x0), cell(g.y0));
+    let (x1, y1) = (cell(g.x1).min(x0.saturating_add(4)), cell(g.y1).min(y0.saturating_add(4)));
+    (x0..=x1).flat_map(move |cx| (y0..=y1).map(move |cy| (cx, cy)))
 }
 
 fn quad(t: Affine, x0: f64, y0: f64, x1: f64, y1: f64) -> Quad {
@@ -424,8 +475,9 @@ impl<'a> Device<'a> for Collect {
                 Glyph::Outline(o) => o.advance_width(),
                 Glyph::Type3(t3) => t3.advance_width(),
             }
-            .filter(|a| a.is_finite() && *a > 0.0)
-            .unwrap_or(if vertical { 1000.0 } else { 500.0 }) as f64;
+            .filter(|a| a.is_finite() && *a > 0.0);
+            let takes_room = advance.is_some();
+            let advance = advance.unwrap_or(if vertical { 1000.0 } else { 500.0 }) as f64;
             let em = if matches!(&**g, Glyph::Type3(_)) { em } else { 1.0 };
             let q = if vertical { column_quad(t, column.map_or(kurbo::Vec2::new(500.0, 880.0), |c| c.0), advance) } else { quad(t, 0.0, DESCENT * em, advance, ASCENT * em) };
             // Form appearances can place text outside their /BBox. Such text is clipped
@@ -450,25 +502,27 @@ impl<'a> Device<'a> for Collect {
                 }
                 _ => 0.0,
             };
+            if !takes_room {
+                self.thin.push(self.out.glyphs.len());
+            }
+            self.out.glyphs.push(RawGlyph { text, quad: q, size, invisible, covered: false, mcid, font, weight, ink });
             if self.styled {
-                let g = q.bbox();
-                let cell = |v: f32| (v as f64 / COVER_CELL).floor() as i32;
-                for cx in cell(g.x0)..=cell(g.x1).min(cell(g.x0) + 4) {
-                    for cy in cell(g.y0)..=cell(g.y1).min(cell(g.y0) + 4) {
-                        self.cells.entry((cx, cy)).or_default().push(self.out.glyphs.len());
-                    }
-                }
+                self.file(self.out.glyphs.len() - 1);
                 self.painted.push(0.0);
                 self.stamp.push(0);
             }
-            self.out.glyphs.push(RawGlyph { text, quad: q, size, invisible, covered: false, mcid, font, weight, ink });
         }
     }
     fn begin_marked_content(&mut self, _tag: &[u8], properties: Option<&hayro_interpret::hayro_syntax::object::Dict<'_>>) {
         self.marked.push(properties.and_then(|p| p.get::<i32>(b"MCID")));
+        let text = properties.and_then(|p| p.get::<PdfString<'_>>(b"ActualText")).filter(|t| t.as_bytes().len() <= super::actual::MAX_BYTES);
+        self.actual.push(text.map(|t| (super::strings::decode_text_string(t.as_bytes()), self.out.glyphs.len())));
     }
     fn end_marked_content(&mut self) {
         self.marked.pop();
+        if let Some((text, start)) = self.actual.pop().flatten() {
+            self.apply_actual(&text, start);
+        }
     }
     fn draw_image(&mut self, image: Image<'a, '_>, props: ImageDrawProps<'a>) {
         self.charge();
@@ -493,7 +547,7 @@ pub(crate) fn content_styled(b: &HayroBackend, index: usize) -> PageContent {
 }
 
 fn collect(b: &HayroBackend, index: usize, styled: bool) -> PageContent {
-    let mut dev = Collect { areas: Default::default(), cells: Default::default(), painted: Vec::new(), clips: Vec::new(), groups: Vec::new(), stamp: Vec::new(), fills: 0, out: PageContent::default(), calls: 0, styled, marked: Vec::new(), fonts: Vec::new(), seen: Vec::new(), type3: Vec::new() };
+    let mut dev = Collect { areas: Default::default(), cells: Default::default(), painted: Vec::new(), clips: Vec::new(), groups: Vec::new(), stamp: Vec::new(), fills: 0, out: PageContent::default(), calls: 0, styled, marked: Vec::new(), actual: Vec::new(), thin: Vec::new(), fonts: Vec::new(), seen: Vec::new(), type3: Vec::new() };
     // The thread's render cache holds the document's parsed fonts: a fresh cache per page spent
     // 37% of extraction parsing them again. A stop at the call cap keeps what was collected.
     super::raster::guarded(b, || {
@@ -520,5 +574,13 @@ fn collect(b: &HayroBackend, index: usize, styled: bool) -> PageContent {
             cache.glyph_areas.replace(std::mem::take(&mut dev.areas));
         })
     });
+    let twice: Vec<usize> = dev.thin.iter().copied().filter(|&i| super::actual::repeats(&dev.out.glyphs, i, |k| dev.is_thin(k))).collect();
+    if !twice.is_empty() {
+        let mut i = 0;
+        dev.out.glyphs.retain(|_| {
+            i += 1;
+            twice.binary_search(&(i - 1)).is_err()
+        });
+    }
     dev.out
 }
