@@ -8,7 +8,7 @@
 //! verified setup directly, with no PowerShell, no script interpreter and no job breakaway, passing
 //! `--silent --dir <root> --log <log> --wait-pid <pid> --notify-error --language <tag>`, plus
 //! `--relaunch` on Restart to update, or `--stay` after the last window closed when a process is to
-//! stay in the background (`library/resident.rs`). Setups without `SetupProtocol = "2"` (none of
+//! stay in the background (`library/backend/resident.rs`). Setups without `SetupProtocol = "2"` (none of
 //! ours) run on quit with `--silent` and their own close grace, and on Restart to update they open
 //! their native one-click setup window. Protocol-2 setups show why if setup fails.
 //! Administrators turn checks off with the `DisableUpdates` policy value.
@@ -173,7 +173,7 @@ fn install_command(staged: &Staged, relaunch: bool, stay: bool, pid: u32, langua
             c.arg("--relaunch");
         }
         if stay {
-            c.arg(crate::library::resident::ARG);
+            c.arg(crate::library::hooks::STAY);
         }
     } else {
         // Older setups ignore `--wait-pid` and `--relaunch`: on quit `--silent` replaces the
@@ -199,11 +199,11 @@ fn install_command(staged: &Staged, relaunch: bool, stay: bool, pid: u32, langua
 /// working in it would hold (the Start menu's shortcut starts the app there).
 pub fn install(staged: &Staged, relaunch: bool) -> Result<(), String> {
     let title = reader_i18n::t::setup_title(crate::brand::NAME);
-    let stay = staged.native_update && crate::library::resident::takes_over(relaunch);
+    let stay = staged.native_update && crate::library::hooks::stays(relaunch);
     let mut c = install_command(staged, relaunch, stay, std::process::id(), reader_i18n::Language::current().tag());
     let started = c.spawn();
     if started.is_ok() && stay {
-        crate::library::resident::left_to_updater();
+        crate::library::hooks::stays_after_update();
     }
     started.map(drop).map_err(|e| {
         use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW};

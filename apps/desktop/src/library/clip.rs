@@ -22,10 +22,12 @@
 //! another, as the clipboard is every window's. A cut pastes once; a copy can be pasted
 //! again (the second time the paper is in that project already, and says so).
 
-use super::jobs::Job;
-use super::moves::{self, Carry, Todo};
-use super::went::Went;
-use super::{Failed, notice};
+use super::backend::jobs::Job;
+use super::backend::moved::Moved;
+use super::backend::moves::{self, Carry, Todo};
+use super::first_run::tour;
+use super::sidebar::collections;
+use super::{Failed, actions, errors, notice};
 use crate::app::App;
 use crate::windows::Id;
 use lanti_library::{Collection, Item};
@@ -82,7 +84,7 @@ pub struct Clip {
 
 /// Cut and Copy can run: the library shows a project and nothing is being typed in.
 pub fn can_take(s: &App) -> bool {
-    super::can_add(s) && !super::actions::typing(s)
+    super::can_add(s) && !actions::typing(s)
 }
 
 pub fn cut(s: &mut App, tx: &mut Tx) {
@@ -118,10 +120,10 @@ fn take(s: &mut App, tx: &mut Tx, mode: Mode, coll: Option<String>) {
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
     let (what, from, items, words) = match coll {
         Some(path) => {
-            let items = super::collections::items_under(s, &path);
-            let name = super::collections::name(&path);
+            let items = collections::items_under(s, &path);
+            let name = collections::name(&path);
             let words = if mode == Mode::Move { t::library_cut_collection(name) } else { t::library_copied_collection(name) };
-            let parts = super::collections::parts(&path);
+            let parts = collections::parts(&path);
             (vec![What::Collection(parts.clone())], Some(parts), items, words)
         }
         None => {
@@ -142,8 +144,8 @@ fn take(s: &mut App, tx: &mut Tx, mode: Mode, coll: Option<String>) {
     };
     let dirs: HashSet<PathBuf> = items.iter().map(|i| i.dir.clone()).collect();
     let texts = texts(&items);
-    s.library.back.clip.borrow_mut().held = Some(Held { mode, root, what, from, dirs, text: None });
-    s.library.back.redraw();
+    s.library.backend.clip.borrow_mut().held = Some(Held { mode, root, what, from, dirs, text: None });
+    s.library.backend.redraw();
     read(s, texts, Then::Held { words, empty }, tx);
 }
 
@@ -173,13 +175,13 @@ fn texts(items: &[&Item]) -> Vec<Text> {
 fn read(s: &mut App, texts: Vec<Text>, then: Then, tx: &mut Tx) {
     if matches!(then, Then::Bib) {
         // What was being copied before never reaches the clipboard, to be pasted from there.
-        s.library.back.clip.borrow_mut().held.take_if(|h| h.text.is_none());
+        s.library.backend.clip.borrow_mut().held.take_if(|h| h.text.is_none());
     }
     let few = texts.len() <= AT_ONCE || !super::ON_DISK;
     let work = move || {
         let one = |(key, from): (String, Result<PathBuf, String>)| {
             let text = match from {
-                Ok(dir) => lanti_library::item::read_bib(&dir).map_err(|e| format!("{key}: {}", super::why::why_at(&e)))?.0,
+                Ok(dir) => lanti_library::item::read_bib(&dir).map_err(|e| format!("{key}: {}", errors::why_at(&e)))?.0,
                 Err(text) => text,
             };
             Ok(text.trim_end().to_string())
@@ -187,25 +189,25 @@ fn read(s: &mut App, texts: Vec<Text>, then: Then, tx: &mut Tx) {
         texts.into_iter().map(one).collect::<Read>()
     };
     if few {
-        s.library.back.clip.borrow_mut().reading = None;
+        s.library.backend.clip.borrow_mut().reading = None;
         landed(s, work(), then, tx);
     } else {
         let reading = Reading { window: s.library.me, job: Job::spawn("library-copy", work), then };
-        s.library.back.clip.borrow_mut().reading = Some(reading);
+        s.library.backend.clip.borrow_mut().reading = Some(reading);
     }
 }
 
 /// Once a frame: the text read on a thread, onto the clipboard.
 pub(super) fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let done = {
-        let back = &s.library.back;
-        let mut c = back.clip.borrow_mut();
+        let backend = &s.library.backend;
+        let mut c = backend.clip.borrow_mut();
         // The window that asked says so, or any when it has closed.
-        let Some(r) = c.reading.as_ref().filter(|r| r.window == s.library.me || !back.windows.is_open(r.window)).and_then(|r| r.job.poll()) else { return false };
+        let Some(r) = c.reading.as_ref().filter(|r| r.window == s.library.me || !backend.windows.is_open(r.window)).and_then(|r| r.job.poll()) else { return false };
         c.reading.take().map(|x| (r, x.then))
     };
     if let Some((r, then)) = done {
-        landed(s, r.unwrap_or_else(|e| Err(super::why::why(&e))), then, tx);
+        landed(s, r.unwrap_or_else(|e| Err(errors::why(&e))), then, tx);
     }
     true
 }
@@ -215,8 +217,8 @@ fn landed(s: &mut App, r: Read, then: Then, tx: &mut Tx) {
         Ok(texts) => texts,
         Err(e) => {
             // Nothing is on the clipboard, so nothing is there to paste.
-            s.library.back.clip.borrow_mut().held.take_if(|h| h.text.is_none());
-            s.library.back.redraw();
+            s.library.backend.clip.borrow_mut().held.take_if(|h| h.text.is_none());
+            s.library.backend.redraw();
             s.library.failed = Some(Failed { title: t::library_couldnt_copy_bibtex().to_string(), details: Some(e), shown: false });
             return;
         }
@@ -231,7 +233,7 @@ fn landed(s: &mut App, r: Read, then: Then, tx: &mut Tx) {
             if text.is_empty() {
                 text = empty;
             }
-            if let Some(h) = &mut s.library.back.clip.borrow_mut().held {
+            if let Some(h) = &mut s.library.backend.clip.borrow_mut().held {
                 h.text = Some(text.clone());
             }
             words
@@ -239,7 +241,7 @@ fn landed(s: &mut App, r: Read, then: Then, tx: &mut Tx) {
         Then::Bib => {
             s.library.copied = Some("bib");
             let words = t::library_copied_bibtex(n);
-            match super::tour::copied() {
+            match tour::copied() {
                 // No space after Chinese's and Japanese's full stop, which is as wide as one.
                 Some(last) => format!("{words}{}{last}", if words.ends_with('。') { "" } else { " " }),
                 None => words,
@@ -253,7 +255,7 @@ fn landed(s: &mut App, r: Read, then: Then, tx: &mut Tx) {
 /// Whether `item` is cut and waiting to be pasted: the table shows it dimmed. One whose link was
 /// cut stays as it is elsewhere.
 pub fn dims(s: &App, item: &Item) -> bool {
-    s.library.back.clip.borrow().held.as_ref().is_some_and(|h| {
+    s.library.backend.clip.borrow().held.as_ref().is_some_and(|h| {
         let linked = || h.from.as_ref().is_some_and(|f| item.is_linked_in(f));
         let there = || s.library.pick.parts().zip(h.from.as_ref()).is_some_and(|(p, f)| p.starts_with(f));
         h.mode == Mode::Move && h.dirs.contains(&item.dir) && (!linked() || there())
@@ -262,10 +264,10 @@ pub fn dims(s: &App, item: &Item) -> bool {
 
 impl Clip {
     /// What Copy or Cut took is elsewhere now perhaps: it is pasted from there.
-    pub(super) fn went(&mut self, w: &Went) {
+    pub(super) fn follow(&mut self, moved: &Moved) {
         let Some(h) = &mut self.held else { return };
-        w.follow_taken(&mut h.root, &mut h.what, &mut h.from);
-        h.dirs = std::mem::take(&mut h.dirs).into_iter().map(|dir| w.path(&dir).unwrap_or(dir)).collect();
+        moved.follow_taken(&mut h.root, &mut h.what, &mut h.from);
+        h.dirs = std::mem::take(&mut h.dirs).into_iter().map(|dir| moved.path(&dir).unwrap_or(dir)).collect();
     }
 
     /// `gone` of the project at `root` are in the trash: another by the same name isn't what was
@@ -289,12 +291,12 @@ impl Clip {
 
 /// What was cut is on its way already.
 fn pasting(s: &App) -> bool {
-    s.library.back.clip.borrow().held.as_ref().is_some_and(|h| h.mode == Mode::Move && s.library.back.moves.borrow().pasting_cut(&h.root, &h.what))
+    s.library.backend.clip.borrow().held.as_ref().is_some_and(|h| h.mode == Mode::Move && s.library.backend.moves.borrow().pasting_cut(&h.root, &h.what))
 }
 
 /// Paste in a menu can run: something Copy or Cut took waits.
 pub fn can_paste(s: &App) -> bool {
-    super::can_add(s) && s.library.back.clip.borrow().held.is_some() && !pasting(s)
+    super::can_add(s) && s.library.backend.clip.borrow().held.is_some() && !pasting(s)
 }
 
 /// Paste as link can run, into the collection picked: items were copied (not cut, and not a
@@ -306,18 +308,18 @@ pub fn can_paste_link(s: &App) -> bool {
 
 /// The same for the collection a menu is for (`in_collection`), or the top.
 pub(super) fn can_paste_link_in(s: &App, in_collection: bool) -> bool {
-    can_paste(s) && s.library.back.clip.borrow().held.as_ref().is_some_and(|h| h.mode == Mode::Copy && h.what.iter().all(|w| matches!(w, What::Item(_))) && (in_collection || s.library.data.as_ref().is_some_and(|d| d.lib.project.root != h.root)))
+    can_paste(s) && s.library.backend.clip.borrow().held.as_ref().is_some_and(|h| h.mode == Mode::Copy && h.what.iter().all(|w| matches!(w, What::Item(_))) && (in_collection || s.library.data.as_ref().is_some_and(|d| d.lib.project.root != h.root)))
 }
 
 /// Something is cut (Escape drops it).
 pub fn has_cut(s: &App) -> bool {
-    super::shown(s) && s.library.back.clip.borrow().held.as_ref().is_some_and(|h| h.mode == Mode::Move)
+    super::shown(s) && s.library.backend.clip.borrow().held.as_ref().is_some_and(|h| h.mode == Mode::Move)
 }
 
 /// Escape: the cut dropped, its rows no longer dimmed. The clipboard keeps the text.
 pub fn drop_cut(s: &mut App, _tx: &mut Tx) {
-    s.library.back.clip.borrow_mut().held.take_if(|h| h.mode == Mode::Move);
-    s.library.back.redraw();
+    s.library.backend.clip.borrow_mut().held.take_if(|h| h.mode == Mode::Move);
+    s.library.backend.redraw();
 }
 
 /// Edit ▸ Paste: the clipboard read, as Ctrl/Cmd+V does (`paste`).
@@ -337,14 +339,14 @@ pub fn paste_link_command(_s: &mut App, tx: &mut Tx) {
 /// Whether the clipboard holds what Copy or Cut put there. When it doesn't, what they took is
 /// dropped: the person copied something else since.
 fn ours(s: &App, content: &rune::ClipboardContent) -> bool {
-    let mut c = s.library.back.clip.borrow_mut();
+    let mut c = s.library.backend.clip.borrow_mut();
     let Some(h) = &c.held else { return false };
     if h.text.as_deref().is_none_or(|t| content.files().is_empty() && content.text() == t) {
         return true;
     }
     c.held = None;
     drop(c);
-    s.library.back.redraw();
+    s.library.backend.redraw();
     false
 }
 
@@ -354,7 +356,7 @@ pub fn paste(s: &mut App, content: &rune::ClipboardContent) -> bool {
     if !ours(s, content) {
         return false;
     }
-    let mode = s.library.back.clip.borrow().held.as_ref().map(|h| h.mode);
+    let mode = s.library.backend.clip.borrow().held.as_ref().map(|h| h.mode);
     // A second Paste of what was cut is the same one.
     if let Some(mode) = mode.filter(|_| !pasting(s)) {
         start(s, mode);
@@ -366,7 +368,7 @@ pub fn paste(s: &mut App, content: &rune::ClipboardContent) -> bool {
 fn start(s: &mut App, mode: Mode) {
     let Some(to) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
     let collection = s.library.pick.parts().unwrap_or_default();
-    let carry = s.library.back.clip.borrow().held.as_ref().map(|h| Carry { mode, from: h.root.clone(), to, what: h.what.clone(), out_of: h.from.clone(), collection, paste: true });
+    let carry = s.library.backend.clip.borrow().held.as_ref().map(|h| Carry { mode, from: h.root.clone(), to, what: h.what.clone(), out_of: h.from.clone(), collection, paste: true });
     if let Some(c) = carry {
         moves::run(s, Todo::Carry(c));
     }

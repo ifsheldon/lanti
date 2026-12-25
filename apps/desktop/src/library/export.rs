@@ -8,8 +8,8 @@
 //! pill too (it stays until closed), with the count written, the first keys left out and, under
 //! Details, every one with why; the details pane shows an item's parse error when it's selected.
 
-use super::jobs::Job;
-use super::{Failed, notice};
+use super::backend::jobs::Job;
+use super::{Failed, annotations, errors, notice};
 use crate::app::App;
 use crate::files;
 use reader_i18n::t;
@@ -33,9 +33,9 @@ pub fn start(s: &mut App, tx: &mut Tx) {
 fn write(s: &mut App, root: PathBuf, target: PathBuf) {
     let job = Job::spawn("library-export-bib", move || {
         // Never over a library attachment (spec 4.6), as every save the app makes.
-        super::annotations::guard(&target).map_err(|e| e.to_string())?;
-        let p = Project::open(&root, crate::brand::PROJECT_FILE).map_err(|e| super::why::why(&e))?;
-        let Exported { text, entries, left } = scan::scan(&p).export_bib().map_err(|e| super::why::why(&e))?;
+        annotations::guard(&target).map_err(|e| e.to_string())?;
+        let p = Project::open(&root, crate::brand::PROJECT_FILE).map_err(|e| errors::why(&e))?;
+        let Exported { text, entries, left } = scan::scan(&p).export_bib().map_err(|e| errors::why(&e))?;
         let left = left.into_iter().map(|(key, why)| {
             let why = match why {
                 LeftOut::Unread(why) => why,
@@ -45,17 +45,17 @@ fn write(s: &mut App, root: PathBuf, target: PathBuf) {
             (key, why)
         });
         let left = left.collect();
-        fsio::save(&target, text.as_bytes()).map_err(|e| super::why::why(&e))?;
+        fsio::save(&target, text.as_bytes()).map_err(|e| errors::why(&e))?;
         Ok((target, entries, left))
     });
-    s.library.back.exporting.borrow_mut().add(s.library.me, t::library_couldnt_export_bib(), job);
+    s.library.backend.exporting.borrow_mut().add(s.library.me, t::library_couldnt_export_bib(), job);
 }
 
 /// The answer: the confirmation, or the error pill.
 pub fn poll(s: &mut App) -> bool {
-    let back = &s.library.back;
-    let Some((title, r)) = back.exporting.borrow_mut().poll(s.library.me, &back.windows) else { return false };
-    match r.unwrap_or_else(|e| Err(super::why::why(&e))) {
+    let backend = &s.library.backend;
+    let Some((title, r)) = backend.exporting.borrow_mut().poll(s.library.me, &backend.windows) else { return false };
+    match r.unwrap_or_else(|e| Err(errors::why(&e))) {
         Ok((path, n, left)) => {
             let file = super::name_of(&path);
             let done = t::library_exported_bib(n as u64, &file);
@@ -72,7 +72,7 @@ pub fn poll(s: &mut App) -> bool {
         }
         Err(why) => {
             tracing::warn!("couldn't export the BibTeX: {why}");
-            s.library.back.refuse();
+            s.library.backend.refuse();
             s.library.failed = Some(Failed { title: title.to_string(), details: Some(why), shown: false });
         }
     }

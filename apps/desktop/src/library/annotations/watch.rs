@@ -1,6 +1,6 @@
 //! The annotation files and attachments that tabs show, watched.
 
-use crate::library::watched_files::WatchedFiles;
+use crate::library::backend::watched_files::WatchedFiles;
 use crate::windows;
 use lanti_library::item::ANNOTATION_FILE;
 use std::path::PathBuf;
@@ -16,7 +16,7 @@ pub(super) static FILES: WatchedFiles = WatchedFiles::new("annotation-watch", EV
 pub struct Followed {
     /// The attachments they show.
     pub(super) attachments: Vec<PathBuf>,
-    /// The revision of the open projects' items (`Back::revision`) at the last `check_moved`.
+    /// The revision of the open projects' items (`Backend::revision`) at the last `check_moved`.
     pub(super) rev: Option<u64>,
 }
 

@@ -68,7 +68,7 @@ struct Moving {
     searching: bool,
     saved: Option<u64>,
     lines: Option<Vec<crate::edit::text_edit::Manual>>,
-    place: Option<crate::library::remember::Open>,
+    place: Option<crate::library::hooks::TabPlace>,
 }
 
 /// Once a frame: what the others sent here is taken in, the window's name kept, and the
@@ -134,8 +134,8 @@ thread_local! {
 }
 
 fn name_of(s: &App) -> String {
-    if crate::library::home(s) {
-        return crate::library::reffile::tab_name(s).or_else(|| crate::library::shown_project(s)).unwrap_or_else(|| crate::library::tab_name(s));
+    if crate::library::hooks::home(s) {
+        return crate::library::hooks::window_title(s);
     }
     s.tab().map(|t| t.name().to_string()).unwrap_or_default()
 }
@@ -163,8 +163,8 @@ fn beside(s: &App) -> App {
     // The system's, the same for every window: a tab that moves there is zoomed for it already.
     w.text_scale = s.text_scale;
     w.observed_text_scale.set(s.text_scale);
-    if let Some(p) = s.library.current.clone().filter(|p| w.library.current.as_ref() != Some(p)) {
-        w.library.open(p);
+    if let Some(p) = crate::library::hooks::project(s) {
+        crate::library::hooks::open_project(&mut w, p);
     }
     w
 }
@@ -177,7 +177,7 @@ pub fn movable(s: &App, i: usize) -> bool {
 
 /// The tab shown can go to another window.
 pub fn can_move(s: &App) -> bool {
-    !crate::library::home(s) && movable(s, s.active)
+    !crate::library::hooks::home(s) && movable(s, s.active)
 }
 
 /// Tab `id` to a window of its own, at `place`, else beside this one. This one stays, with the
@@ -204,7 +204,7 @@ pub fn follow(s: &mut App, id: u64, place: WindowPlacement) -> Option<(Id, u64, 
     let copy = s.copy_of(id)?;
     let mut w = beside(s);
     (w.viewport, w.canvas) = (s.viewport, s.canvas);
-    crate::library::leave(&mut w);
+    crate::library::hooks::tab_switched(&mut w);
     let (to, view) = (w.id, w.add_copy(copy));
     let handle = launch_as(w, Some(place), |spec| spec.inactive());
     // The person is still in this one.
@@ -230,7 +230,7 @@ pub fn to_window(s: &mut App, id: u64, to: Id, tx: &mut Tx) {
     if to == s.id || !s.shared.windows.is_open(to) {
         return;
     }
-    let shown = !crate::library::home(s);
+    let shown = !crate::library::hooks::home(s);
     let Some(m) = take_out(s, id, to) else { return };
     s.shared.exchange.moving.borrow_mut().push(m);
     if shown && s.tabs.is_empty() {
@@ -287,7 +287,7 @@ fn take_out(s: &mut App, id: u64, to: Id) -> Option<Moving> {
     }
     let i = s.tabs.iter().position(|t| t.id == id).filter(|i| movable(s, *i))?;
     let searching = s.search_open && s.active == i;
-    let place = crate::library::remember::leaving(s, i);
+    let place = crate::library::hooks::tab_leaving(s, i);
     let saved = s.recovery.saved_at(id);
     let lines = s.edit.te.manual.remove(&id);
     let mut tab = s.remove_tab(i, true);
@@ -301,7 +301,7 @@ fn take_out(s: &mut App, id: u64, to: Id) -> Option<Moving> {
 /// A tab arrives from another window, and is the one shown.
 fn take_in(s: &mut App, m: Moving) {
     crate::settings::close(s);
-    crate::library::leave(s);
+    crate::library::hooks::tab_switched(s);
     let id = m.tab.id;
     let at = super::drag::slot(s).unwrap_or(s.tabs.len());
     s.incoming = None;
@@ -321,7 +321,7 @@ fn take_in(s: &mut App, m: Moving) {
         s.edit.te.manual.insert(id, l);
     }
     if let Some(p) = m.place {
-        crate::library::remember::arrived(s, id, p);
+        crate::library::hooks::tab_arrived(s, id, p);
     }
     #[cfg(feature = "fs")]
     if s.tabs[at].inbox.take().is_some() {
@@ -456,7 +456,7 @@ pub fn open_files(s: &mut App, files: Vec<PathBuf>, raise: bool) {
 /// The window that has the file at `path` open, the last used first.
 fn with_file(s: &App, path: &Path) -> Option<Id> {
     let has = s.shared.docs.windows_at(path);
-    s.shared.windows.all().into_iter().find(|w| has.contains(w)).or_else(|| crate::library::reffile::window_with(s, path))
+    s.shared.windows.all().into_iter().find(|w| has.contains(w)).or_else(|| crate::library::hooks::window_with(s, path))
 }
 
 // ---- The session ----
@@ -466,8 +466,8 @@ fn with_file(s: &App, path: &Path) -> Option<Id> {
 pub fn session(s: &App) -> Session {
     let x = &s.shared.exchange;
     let mut mine = s.session();
-    mine.project.clone_from(&s.library.current);
-    (mine.reference_files, mine.reference_file) = crate::library::reffile::saved(s);
+    mine.project = crate::library::hooks::project(s);
+    (mine.reference_files, mine.reference_file) = crate::library::hooks::session_saving(s);
     let mut parts = x.parts.borrow_mut();
     if !x.gone.borrow().contains(&s.id) {
         match parts.iter_mut().find(|(w, _)| *w == s.id) {
@@ -507,8 +507,8 @@ fn open_rest(s: &mut App, tx: &mut Tx) {
         // What its part leaves out, all windows share.
         crate::together::begin(&mut w, s);
         w.last_view = s.current_last_view();
-        if let Some(p) = part.project.filter(|p| w.library.current.as_ref() != Some(p) && w.library.projects.iter().any(|k| &k.path == p)) {
-            w.library.open(p);
+        if let Some(p) = part.project.filter(|p| crate::library::hooks::knows_project(&w, p)) {
+            crate::library::hooks::open_project(&mut w, p);
         }
         launch(w, part.window.filter(SavedWindow::valid).map(|w| w.placement()));
     }

@@ -18,7 +18,8 @@
 //! Tab. Their outcomes are reachable without dragging: Add… (the open project), switching project
 //! then Add…, and File ▸ Open (a PDF in a tab, not added).
 
-use super::ingest;
+use super::annotations::exchange;
+use super::{ingest, links, sidebar};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -76,7 +77,7 @@ pub fn begin(s: &mut App, tx: &Tx) {
     }
     let pdfs = paths.iter().all(|p| crate::files::has_pdf_extension(&p.to_string_lossy()));
     let opens = paths.iter().all(|p| crate::files::has_pdf_extension(&p.to_string_lossy()) || super::reffile::named(p));
-    s.library.drag = Some(Drag { pdfs, opens, xfdf: super::exchange::all_xfdf(paths), count: paths.len(), over: [false; 3] });
+    s.library.drag = Some(Drag { pdfs, opens, xfdf: exchange::all_xfdf(paths), count: paths.len(), over: [false; 3] });
     s.library.drop_named = None;
 }
 
@@ -155,7 +156,7 @@ fn outline(key: &'static str, k: &Kit) -> El {
 pub fn floating_sidebar(s: &App, k: &Kit) -> Option<El> {
     drag(s)?;
     let inset = crate::chrome::INSET;
-    let side = super::sidebar::sidebar(s, k);
+    let side = sidebar::sidebar(s, k);
     let side = sidebar(side, s, k);
     // Raised: an item row raised over the table's veil (`row_raised`) stays under it.
     let layer = col().key("library-drop-sidebar").pin(Some(0.0), Some(inset), None, Some(inset)).w(s.library.panes.side).fill(k.c.bg_deep).child(side).raise();
@@ -270,7 +271,7 @@ pub(super) fn add_to(project: &str, collection: &lanti_library::Collection) -> S
     if collection.is_empty() {
         return t::library_drop_add(project);
     }
-    t::library_drop_add_in(project, super::links::shown(collection))
+    t::library_drop_add_in(project, links::shown(collection))
 }
 
 /// Whether a drop on `item`'s row makes the file its attachment: one PDF, on an item that has

@@ -93,7 +93,7 @@ fn general(s: &App, k: &Kit) -> El {
     #[cfg(feature = "fs")]
     rows.extend(default_app(k));
     #[cfg(feature = "fs")]
-    rows.extend(crate::library::default_files::setting(k));
+    rows.extend(crate::library::hooks::default_files_setting(k));
     // The browser reopens no tabs (session::load_web): the switch is where a launch does.
     #[cfg(feature = "fs")]
     rows.push(reopen(k));
@@ -103,8 +103,8 @@ fn general(s: &App, k: &Kit) -> El {
         .w_full()
         .gap(24.0)
         .child(section(k, "general", None, rows))
-        .children(crate::library::ON_DISK.then(|| crate::library::settings(s, k)))
-        .children(crate::library::ON_DISK.then(|| crate::updater::view::settings(s, k)).flatten())
+        .children(crate::library::hooks::ON_DISK.then(|| crate::library::hooks::settings(s, k)))
+        .children(crate::library::hooks::ON_DISK.then(|| crate::updater::view::settings(s, k)).flatten())
 }
 
 /// Whether a launch brings back the tabs left open (session.rs).
@@ -148,7 +148,7 @@ fn tab_position(s: &App, k: &Kit) -> El {
 
 /// What a paper's tab is called (`library::titles`).
 fn tab_name(k: &Kit) -> El {
-    use crate::library::titles::By;
+    use crate::library::hooks::TabNamedBy as By;
     let labels = [t::tab_name_title(), t::library_citation_key(), t::tab_name_file()];
     let now = By::configured();
     let control = SegmentedControl::new(&labels, By::ALL.iter().position(|b| *b == now))

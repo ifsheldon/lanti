@@ -63,6 +63,8 @@ and the work a release waits for are GitHub issues. Each thing is written down i
 - **Keep upstream's files small to change.** New code goes in new crates, modules and files where
   it can; an edit to an upstream file is as small as the feature allows. Upstream is merged in
   regularly, and every changed line there is a possible conflict.
+  In the desktop app upstream's files reach the library through `apps/desktop/src/library/hooks.rs`
+  alone, whose functions are named after upstream's moment; everything else in that folder is private.
 - **Toolchain:** `rust-toolchain.toml` pins Rust, never older than Rune's version and newer when
   the library gains from it (`docs/dev/rust.md`); build with rustup's `cargo`
   (`~/.cargo/bin/cargo`), not a system one that ignores the pin.

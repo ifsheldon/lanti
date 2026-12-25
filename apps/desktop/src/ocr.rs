@@ -197,7 +197,7 @@ impl Ocr {
     /// forgotten. (Only the view on screen cancelled work, so a closed tab's recognition kept
     /// running and starting pages: PP-OCR, 1.8 GB, on the Codex Gigas after its tab closed.)
     pub fn forget(&mut self, doc: u64) {
-        crate::library::ocr::forget(doc);
+        crate::library::hooks::recognition_forgotten(doc);
         let mut sh = self.shared.0.lock().unwrap();
         if let Some(w) = sh.wanted.get_mut(&self.window) {
             w.retain(|k| k.0 != doc);
@@ -406,7 +406,7 @@ fn worker(
         let event = match if force { Ok(true) } else { doc.ocr_regions(page).map(|r| !r.is_empty()) } {
             Ok(false) => Event::Nothing(key),
             // A library attachment's, recognised before: no recogniser is needed.
-            Ok(true) if !force && let Some(words) = crate::library::ocr::known(&doc, page, |p, words| shared.0.lock().unwrap().tell(&Event::Finished((doc.id(), p), words, 0.0))) => Event::Finished(key, words, 0.0),
+            Ok(true) if !force && let Some(words) = crate::library::hooks::page_known(&doc, page, |p, words| shared.0.lock().unwrap().tell(&Event::Finished((doc.id(), p), words, 0.0))) => Event::Finished(key, words, 0.0),
             Ok(true) => {
                 // Windows and Linux: PP-OCR's models come with the first scan that needs them.
                 #[cfg(any(windows, target_os = "linux"))]
@@ -440,7 +440,7 @@ fn worker(
                         }
                         match result {
                             Ok(o) => {
-                                crate::library::ocr::keep(&doc, page, &o);
+                                crate::library::hooks::page_recognized(&doc, page, &o);
                                 Event::Finished(key, o.word_count(), o.ms)
                             }
                             Err(e) if e.kind == reader_core::ErrorKind::Cancelled => Event::Cancelled(key),
@@ -555,7 +555,7 @@ pub fn visible(s: &mut App, doc: &Document, vis: std::ops::Range<usize>) {
         s.ocr.seen_engine_gen = generation;
         s.ocr.state.retain(|_, st| !matches!(st, State::Unavailable | State::Failed));
     }
-    crate::library::ocr::shows(s, doc);
+    crate::library::hooks::recognition_shows(s, doc);
     let id = doc.id();
     let n = doc.page_count();
     let near: Vec<usize> = (vis.start.saturating_sub(2)..(vis.end + 2).min(n)).filter(|p| !vis.contains(p)).collect();

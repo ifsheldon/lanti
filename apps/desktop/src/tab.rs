@@ -41,7 +41,7 @@ pub struct Tab {
     pub group: Option<u64>,
     pub title: String,
     /// What it is called in the window (`library::titles`).
-    pub name: crate::library::titles::Name,
+    pub name: crate::library::hooks::TabName,
     pub doc: Option<Document>,
     #[cfg(feature = "fs")]
     pub(crate) inbox: Option<std::sync::Arc<crate::files::watch::Inbox>>,

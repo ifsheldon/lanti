@@ -400,7 +400,7 @@ mod system {
         if handler.is_some_and(|h| h.to_string().eq_ignore_ascii_case(BUNDLE_ID)) { Status::Default } else { Status::Other }
     }
 
-    pub use crate::library::default_files::take_pdf as set;
+    pub use crate::library::hooks::take_pdf as set;
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -433,5 +433,5 @@ mod system {
         }
     }
 
-    pub use crate::library::default_files::take_pdf as set;
+    pub use crate::library::hooks::take_pdf as set;
 }

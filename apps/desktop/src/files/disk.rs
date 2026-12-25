@@ -70,7 +70,7 @@ pub fn probe(path: &Path) -> super::Probe {
 
 /// `EditDoc::save`: written beside `path`, read back, renamed over it.
 pub fn save_doc(doc: &EditDoc, path: &Path, in_place: bool, o: &SaveOptions) -> Result<SaveReport> {
-    crate::library::annotations::guard(path).map_err(|e| reader_core::Error::new(reader_core::ErrorKind::Io, e.to_string()))?;
+    crate::library::hooks::writing(path).map_err(|e| reader_core::Error::new(reader_core::ErrorKind::Io, e.to_string()))?;
     doc.save(path, in_place, o)
 }
 
@@ -99,7 +99,7 @@ pub fn temp_beside(path: &Path, tag: &str) -> PathBuf {
 }
 
 pub fn replace(from: &Path, to: &Path) -> std::io::Result<()> {
-    crate::library::annotations::guard(to)?;
+    crate::library::hooks::writing(to)?;
     reader_ops::pdf::durable::replace(from, to)
 }
 
@@ -113,7 +113,7 @@ pub fn release(_path: &Path) {}
 /// `bytes` as the file at `target`: a new file beside it (never through anything planted
 /// there), renamed over it.
 pub fn write(target: &Target, bytes: &[u8]) -> std::result::Result<(), String> {
-    crate::library::annotations::guard(target).map_err(|e| e.to_string())?;
+    crate::library::hooks::writing(target).map_err(|e| e.to_string())?;
     let (temp, mut f) = reader_ops::pdf::durable::create_beside(target, "export").map_err(|e| e.to_string())?;
     std::io::Write::write_all(&mut f, bytes)
         .and_then(|_| reader_ops::pdf::durable::sync_file(&f))
@@ -150,7 +150,7 @@ thread_local! {
 /// copied beside it first and renamed from there, so `target` is never half written. The path
 /// that stands for it.
 pub fn put(from: &Path, target: &Target) -> std::io::Result<PathBuf> {
-    crate::library::annotations::guard(target)?;
+    crate::library::hooks::writing(target)?;
     reader_ops::pdf::durable::replace(from, target).or_else(|_| {
         let (near, mut f) = reader_ops::pdf::durable::create_beside(target, "copy")?;
         let r = std::fs::File::open(from).and_then(|mut from| std::io::copy(&mut from, &mut f)).and_then(|_| reader_ops::pdf::durable::sync_file(&f)).and_then(|_| {
@@ -183,7 +183,7 @@ pub fn file_name(target: &Target) -> String {
 /// A file on disk is somewhere saves can go, unless it's a library attachment, which never
 /// changes: Save asks where, starting in the item's `assets/` (library/annotations).
 pub fn has_place(path: &Path) -> bool {
-    crate::library::annotations::attachment_of(path).is_none()
+    crate::library::hooks::attachment_of(path).is_none()
 }
 
 /// How many of `names` already exist in `dir`.

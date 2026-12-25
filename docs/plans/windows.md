@@ -1,7 +1,7 @@
 # 多窗口：剩下的事
 
 做完了（2026-12-22），放进 0.1.0，行为写在[规格](../specs.md)第 10 节。这里留着没试过的和没定的。
-什么归后台、什么归窗口、怎么保证同步，写在代码里：`apps/desktop/src/windows.rs`、`documents.rs`、`library/back.rs`。
+什么归后台、什么归窗口、怎么保证同步，写在代码里：`apps/desktop/src/windows.rs`、`documents.rs`、`library/backend/mod.rs`。
 
 ## 等所有者试
 

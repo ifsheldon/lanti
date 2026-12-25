@@ -17,23 +17,32 @@
 //! (`ask_save`), and the tab goes on as that copy (`leaving`). Every write the app makes goes
 //! through `files`, which refuses an attachment (`guard`).
 
-mod follow;
+pub mod areas;
+pub mod edit_mode;
+pub mod exchange;
+pub mod list;
+#[cfg(feature = "ocr-native")]
+pub mod ocr;
+
+mod retarget;
 mod ops;
-mod own;
+mod embedded;
 mod save_copy;
 mod watch;
 
-pub use follow::trashed;
-pub(super) use follow::went;
+pub use retarget::trashed;
+pub(super) use retarget::follow_moved;
 pub(super) use ops::give_back;
 pub use ops::{Routed, can_redo, can_undo, intercept, redo, remove, set_comment, undo};
-pub use own::{has_own, own, own_at, read_only};
+pub use embedded::{has_own, own, own_at, read_only};
 #[cfg(feature = "fs")]
 pub use save_copy::ask_copy;
 pub use save_copy::{ask_save, leaving};
 pub use watch::{Followed, window_closed};
 
-use super::jobs::Job;
+use super::backend::jobs::Job;
+use super::backend::remember;
+use super::errors;
 use crate::app::App;
 use reader_i18n::t;
 use lanti_library::item::ANNOTATION_FILE;
@@ -51,12 +60,12 @@ use std::sync::Arc;
 /// A tab showing a library attachment.
 pub struct Mode {
     /// The attachment, as the tab opened it: the tab is in library mode while its path is this.
-    pub path: PathBuf,
+    pub(in crate::library) path: PathBuf,
     /// The item's folder, its key and the attachment's name in it.
-    pub dir: PathBuf,
-    pub key: String,
-    pub file: String,
-    pub shown: Drawn,
+    pub(in crate::library) dir: PathBuf,
+    pub(in crate::library) key: String,
+    pub(in crate::library) file: String,
+    pub(in crate::library) shown: Drawn,
     /// The root of the project it is in, and the paths from there of the files with its bytes
     /// while it was in place, once that project was read: how it is found again (`check_moved`).
     root: Option<PathBuf>,
@@ -73,12 +82,12 @@ pub struct Mode {
     has_own: bool,
     any_own: Option<Job<bool>>,
     /// The list's comment being typed, and the name it's filtered by.
-    pub typing: Option<super::annotation_list::Typing>,
-    pub filter: Option<String>,
+    pub(in crate::library) typing: Option<list::Typing>,
+    pub(in crate::library) filter: Option<String>,
     /// The tools that change the PDF are out (`edit_mode`).
-    pub tools: bool,
+    pub(in crate::library) tools: bool,
     /// What its boxes are drawn around, for the list.
-    pub areas: super::areas::Areas,
+    pub(in crate::library) areas: areas::Areas,
 }
 
 /// What a tab shows of its annotations, for another view of the document to show the same
@@ -88,17 +97,17 @@ pub struct Mode {
 pub struct Drawn {
     /// This attachment's annotations as the file has them now (the file's order: by page, then
     /// top to bottom), and the file's text they were read from.
-    pub list: Rc<[Annotation]>,
+    pub(in crate::library) list: Rc<[Annotation]>,
     text: Option<Rc<str>>,
     /// The PDF's own annotations that aren't shown, by the names the file has for them: they were
     /// brought into it (`AnnotationFile::hidden`).
     hidden: Rc<[String]>,
     /// Why the file can't be read (it doesn't parse, or is a newer version), or that the item's
     /// folder is gone: nothing is written to it then, and the list says so.
-    pub error: Option<String>,
+    pub(in crate::library) error: Option<String>,
     /// The attachment isn't where the tab opened it (its folder renamed, moved or deleted from
     /// outside): looked for again, by its content hash, each time the library reads items.
-    pub gone: bool,
+    pub(in crate::library) gone: bool,
     /// The layer's annotations.
     refs: Rc<[Known]>,
     /// Where the attachment's pages are in the edited document when the layer was last drawn,
@@ -193,7 +202,7 @@ pub fn opened(s: &mut App, id: u64) {
         typing: None,
         filter: None,
         tools: false,
-        areas: super::areas::Areas::default(),
+        areas: areas::Areas::default(),
     });
     reload(s, i, true);
     // What the project has now, should it move (`poll`).
@@ -218,7 +227,7 @@ pub fn reloaded(s: &mut App, i: usize) {
         step.at = 0;
     }
     let id = s.tabs[i].id;
-    super::remember::reloaded(s, id);
+    remember::reloaded(s, id);
     reload(s, i, true);
 }
 
@@ -267,7 +276,7 @@ pub fn take(s: &mut App, i: usize, drawn: Option<Drawn>) {
 /// Tab `i`'s document is at `path` now: its item moved, or it was saved as a copy.
 pub fn renamed(s: &mut App, i: usize, path: &Path) {
     if mode(s, i).is_some() && attachment_of(path).is_some() {
-        follow::retarget(s, i, path.to_path_buf());
+        retarget::retarget(s, i, path.to_path_buf());
     } else {
         s.tabs[i].path = path.to_path_buf();
         s.tabs[i].edit.library = None;
@@ -303,7 +312,7 @@ fn read(s: &mut App, i: usize, own: Option<&str>) -> bool {
         Ok(t) => Some(t),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => {
-            let e = super::why::why_io(&path, e);
+            let e = errors::why_io(&path, e);
             if m.shown.error.replace(e.clone()).is_none() {
                 s.edit.error = Some(t::library_couldnt_read_annotations(e));
             }
@@ -449,8 +458,8 @@ pub fn drawn_all(s: &App, i: usize) -> HashMap<Rc<str>, (usize, Ref)> {
 /// Once a frame: tabs that left library mode (saved as a copy) or lost their layer (the editor
 /// opened again) are put right, and files that changed are read again.
 pub fn poll(s: &mut App) -> bool {
-    super::edit_mode::poll(s);
-    let mut changed = super::annotation_list::poll(s);
+    edit_mode::poll(s);
+    let mut changed = list::poll(s);
     for i in 0..s.tabs.len() {
         let tab = &mut s.tabs[i];
         if tab.edit.library.as_ref().is_some_and(|m| m.path != tab.path) {
@@ -467,15 +476,15 @@ pub fn poll(s: &mut App) -> bool {
     }
     if !super::home(s) {
         if mode(s, s.active).is_some_and(|m| m.any_own.is_none()) {
-            own::look_for_own(s, s.active);
+            embedded::look_for_own(s, s.active);
         }
-        own::take_any(s, s.active);
+        embedded::take_any(s, s.active);
     }
     if s.edit.nt.open && !super::home(s) {
         if mode(s, s.active).is_some_and(|m| m.reading_own.is_none()) {
-            own::read_own(s, s.active);
+            embedded::read_own(s, s.active);
         }
-        changed |= own::take_own(s, s.active) | follow_areas(s);
+        changed |= embedded::take_own(s, s.active) | follow_areas(s);
     }
     let shown = || s.tabs.iter().filter_map(|t| t.edit.library.as_ref()).map(|m| &m.path);
     if !shown().map(|p| p.as_os_str()).eq(s.library.tabs.attachments.iter().map(|p| p.as_os_str())) {
@@ -484,9 +493,9 @@ pub fn poll(s: &mut App) -> bool {
         s.library.tabs.attachments = now;
     }
     let news = watch::FILES.changed();
-    let rev = Some(s.library.back.revision());
+    let rev = Some(s.library.backend.revision());
     if !news.is_empty() || s.library.tabs.rev != rev {
-        follow::check_moved(s);
+        retarget::check_moved(s);
         s.library.tabs.rev = rev;
     }
     for dir in news.iter().filter_map(|(file, _)| file.parent()) {

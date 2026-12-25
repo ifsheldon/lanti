@@ -25,10 +25,13 @@ pub use doc::Doc;
 pub use entries::*;
 pub use save::*;
 pub use tabs::*;
-pub use view::body;
+pub use view::{body, offers, save_columns, usual_columns, widest};
 
-use super::strip::{self, Front};
-use super::watched_files::WatchedFiles;
+use super::backend::moved;
+use super::backend::watched_files::WatchedFiles;
+use super::errors;
+use super::table::columns;
+use super::tabs::Front;
 use crate::app::App;
 use crate::edit::Closing;
 use ask::Writing;
@@ -39,7 +42,7 @@ use lanti_library::ingest::dup;
 use lanti_library::reffile::RefFile;
 use reader_i18n::t;
 use rune::Tx;
-use rune_kit::SortDir;
+use rune_kit::{SortDir, TableState};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -84,6 +87,17 @@ pub struct State {
 }
 
 impl State {
+    /// The table of the file `id`, while it is open.
+    pub fn table(&self, id: u64) -> Option<&TableState> {
+        self.open.iter().find(|d| d.id == id).map(|d| &d.table)
+    }
+
+    pub fn table_mut(&mut self, id: u64) -> Option<&mut TableState> {
+        self.open.iter_mut().find(|d| d.id == id).map(|d| &mut d.table)
+    }
+}
+
+impl State {
     pub(super) fn composing(&self) -> bool {
         matches!(&self.ask, Some(ask::Ask::Rekey(_, r)) if r.composing())
             || self.open.iter().any(|d| d.search.is_composing() || d.field.iter().map(|f| &f.typed).chain(&d.adding).any(|t| t.edit.is_composing()))
@@ -122,7 +136,7 @@ enum News {
 }
 
 fn shown_id(s: &App) -> Option<u64> {
-    match strip::front(s)? {
+    match super::tabs::front(s)? {
         Front::File(id) => Some(id),
         _ => None,
     }
@@ -154,10 +168,10 @@ fn find(s: &mut App, id: u64) -> Option<&mut Doc> {
 
 /// An item's `ref.bib` open as a file is elsewhere now perhaps: where it was, there is no folder
 /// left to save it in.
-pub(super) fn went(s: &mut App, w: &super::went::Went) {
+pub(super) fn follow_moved(s: &mut App, moved: &moved::Moved) {
     let mut any = false;
     for d in &mut s.library.files.open {
-        if let Some(now) = w.path(&d.path) {
+        if let Some(now) = moved.path(&d.path) {
             d.path = now;
             any = true;
         }
@@ -281,9 +295,9 @@ fn prepare(s: &mut App, id: u64) {
 fn mark(s: &mut App) -> bool {
     let Some(id) = shown_id(s) else { return false };
     let st = &mut s.library;
-    let Some(data) = st.data.as_ref().filter(|_| !matches!(st.load, super::Load::Loading(_))) else { return false };
+    let Some(data) = st.data.as_ref().filter(|_| !matches!(st.load, super::Load::Loading)) else { return false };
     let root = &data.lib.project.root;
-    if st.back.ingest.borrow().has(root, st.me) {
+    if st.backend.ingest.borrow().has(root, st.me) {
         return false;
     }
     let files = &mut st.files;
@@ -321,7 +335,7 @@ fn change(s: &mut App, id: u64, make: impl FnOnce(&RefFile) -> lanti_library::Re
         match e.code {
             "key_exists" => t::library_file_key_taken().to_string(),
             _ if e.message.contains("brace") => t::library_braces().to_string(),
-            _ => super::why::why(&e),
+            _ => errors::why(&e),
         }
     })
 }
@@ -371,14 +385,16 @@ fn search_changed(s: &mut App, tx: &mut Tx) {
     to_top(s, tx);
 }
 
-/// A header pressed: up, down, then the file's own order again.
-fn sort_by(s: &mut App, column: &str, dir: SortDir, tx: &mut Tx) {
+/// A header pressed: one way, the other, then the file's own order again.
+pub(super) fn sort_by(s: &mut App, column: &str, dir: SortDir, tx: &mut Tx) {
     let Some(c) = Column::from_id(column) else { return };
     let Some(d) = doc_mut(s) else { return };
-    if d.sort == Some((c, true)) {
+    // The other way is up for a column of dates, which starts with the latest.
+    if d.sort == Some((c, !c.is_date())) {
         d.sort = None;
         d.table.clear_sort();
     } else {
+        let dir = columns::sort_dir(&mut d.table, d.sort.map(|(c, _)| c), c, dir);
         d.sort = Some((c, dir == SortDir::Descending));
     }
     d.refilter();

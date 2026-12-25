@@ -217,7 +217,7 @@ fn resize(s: &App, window: (f32, f32), sidebar: bool, right_width: f32) -> Optio
     if (canvas[0] - s.canvas[0]).abs() <= 0.5 && (canvas[1] - s.canvas[1]).abs() <= 0.5 {
         return None;
     }
-    if canvas[0] <= 0.0 || canvas[1] <= 0.0 || s.edit.cr.on || crate::scan::shown(s) || crate::library::edit_mode::shown(s) || crate::ocr::web_prompt(s).is_some() {
+    if canvas[0] <= 0.0 || canvas[1] <= 0.0 || s.edit.cr.on || crate::scan::shown(s) || crate::library::hooks::edit_mode::shown(s) || crate::ocr::web_prompt(s).is_some() {
         return None;
     }
     Some(el().key("canvas-resize").absolute(0.0, 0.0).size(0.0, 0.0).on_mount(move |s: &mut App, tx: &mut Tx| {
@@ -333,7 +333,7 @@ pub fn tab_bar(s: &App, k: &Kit, insets: rune::ChromeInsets, strip_w: Option<f32
     let (lead, trail) = crate::rail::ends(s, k, menu);
     let bar = trail.into_iter().fold(bar.leading(lead), WindowTitlebar::trailing);
     let bar = if s.tab_layout.vertical || s.tab_layout.bottom {
-        bar.center(text(s.tab().map_or_else(|| crate::library::tab_name(s), |tab| tab.name().to_string())).font(k.ty.ui_medium).color(c.text_base).truncate_middle())
+        bar.center(text(s.tab().map_or_else(|| crate::library::hooks::tab_name(s), |tab| tab.name().to_string())).font(k.ty.ui_medium).color(c.text_base).truncate_middle())
     } else {
         bar.tabs(strip(s, k, strip_w, false, false))
     };
@@ -360,7 +360,7 @@ fn distinct_title<'a>(title: &'a str, tabs: &[Tab], vertical: bool, width: f32) 
 pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, compact: bool) -> El {
     let c = &k.c;
     let ids: Vec<String> = s.tabs.iter().map(|t| t.id.to_string()).collect();
-    let active = crate::library::tab_shown(s).or_else(|| s.tabs.get(s.active).map(|t| t.id.to_string()));
+    let active = crate::library::hooks::tab_shown(s).or_else(|| s.tabs.get(s.active).map(|t| t.id.to_string()));
     // A split's other pane: its tab drawn as hovered, next to the focused one (one group).
     let paired = crate::split::other(s).map(|(i, _)| s.tabs[i].id).filter(|id| Some(*id) != s.tab().map(|t| t.id));
     let hover = c.hover;
@@ -431,9 +431,9 @@ pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, comp
         })
         .on_group_reorder(|s: &mut App, r, _| {
             // Past the library's tabs, the strip's first.
-            if let Ok(id) = r.id.parse() { crate::groups::move_group(s, id, r.to.saturating_sub(crate::library::before_documents(s))); }
+            if let Ok(id) = r.id.parse() { crate::groups::move_group(s, id, r.to.saturating_sub(crate::library::hooks::before_documents(s))); }
         })
-        .tabs(crate::library::tab_items(s, k, vertical, compact).into_iter().chain(items))
+        .tabs(crate::library::hooks::tab_items(s, k, vertical, compact).into_iter().chain(items))
         .active(active.as_deref())
         .viewport_width(strip_w)
         .fill(c.bg_deep)
@@ -456,7 +456,7 @@ pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, comp
             }
         })
         .on_select(|s: &mut App, id, _| {
-            if crate::library::select_tab(s, id) {
+            if crate::library::hooks::select_tab(s, id) {
             } else if let Some(i) = s.tabs.iter().position(|t| t.id.to_string() == id) {
                 // A tab picked from Settings: back to the documents, that one.
                 crate::settings::close(s);
@@ -467,10 +467,10 @@ pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, comp
             if let Ok(id) = id.parse() {
                 s.close_tab_id(id);
             } else {
-                crate::library::reffile::close_tab(s, id);
+                crate::library::hooks::close_tab(s, id);
             }
         })
-        .on_reorder(|s: &mut App, r, _| crate::library::move_tab(s, r.from, r.to));
+        .on_reorder(|s: &mut App, r, _| crate::library::hooks::move_tab(s, r.from, r.to));
     let strip = if vertical { strip.row_height(crate::rail::row_height()) } else { strip };
     strip.build(k)
 }
@@ -973,7 +973,7 @@ fn open_page_menu(s: &mut App, at: crate::own_menu::At, edit_at: Option<(usize, 
             for id in group {
                 let Some(c) = crate::commands::by_id(id).filter(|c| c.is_enabled(s)) else { continue };
                 // A paper's changes to the PDF itself are under Edit.
-                if matches!(*id, "redact" | "edit-text") && crate::library::edit_mode::reading(s) {
+                if matches!(*id, "redact" | "edit-text") && crate::library::hooks::edit_mode::reading(s) {
                     continue;
                 }
                 let icon = match *id {
@@ -1006,7 +1006,7 @@ fn open_page_menu(s: &mut App, at: crate::own_menu::At, edit_at: Option<(usize, 
                 .item(Item::new("save-image", t::image_save()).icon(&ic::DOWNLOAD));
         }
         // Changing the page's own text, from where people look for it: on the text itself.
-        let editable = edit_at.is_some() && !crate::library::edit_mode::reading(s) && crate::commands::by_id("edit-text").is_some_and(|c| c.is_enabled(s));
+        let editable = edit_at.is_some() && !crate::library::hooks::edit_mode::reading(s) && crate::commands::by_id("edit-text").is_some_and(|c| c.is_enabled(s));
         // An image copied here goes where the page was pressed (edit/picture.rs).
         let paste = edit_at.is_some() && s.edit.pi.clip.is_some() && crate::edit::picture::pastes(s);
         let has_synctex = edit_at.is_some() && crate::synctex::has_index(tab);
@@ -1234,7 +1234,7 @@ pub fn inline_error(key: &str, words: String, k: &Kit) -> El {
 /// and Close; it stays until the next edit works or it's closed.
 pub fn panel_error(s: &App, k: &Kit) -> Option<El> {
     // A library paper's shows over the page.
-    let e = s.edit.error.clone().filter(|_| crate::library::annotations::mode(s, s.active).is_none())?;
+    let e = s.edit.error.clone().filter(|_| crate::library::hooks::attachment_in(s, s.active).is_none())?;
     Some(
         row()
             .key("edit-error")
@@ -1829,7 +1829,7 @@ pub fn frame(s: &App, k: &Kit, sidebar: bool, notes: bool, content: El) -> El {
     // them. On a box of its own, since `clip_rounded` on the frame would clip its shadows too.
     // With no tab, or one that couldn't open (or is locked), there's nothing for the toolbar
     // to say. A mode's row is on the toolbar's side of the pages, next to them.
-    let rows = [crate::edit::crop::row_el(s, k), crate::scan::row_el(s, k), crate::library::edit_mode::row_el(s, k)].into_iter().flatten();
+    let rows = [crate::edit::crop::row_el(s, k), crate::scan::row_el(s, k), crate::library::hooks::edit_mode::row_el(s, k)].into_iter().flatten();
     let bar = s.tab().is_some_and(|t| t.error.is_none()).then(|| toolbar(s, k));
     let (over, under): (Vec<El>, Vec<El>) = if s.toolbar_bottom { (Vec::new(), rows.chain(bar).collect()) } else { (bar.into_iter().chain(rows).collect(), Vec::new()) };
     let inside = col()
@@ -1882,8 +1882,8 @@ pub fn frame(s: &App, k: &Kit, sidebar: bool, notes: bool, content: El) -> El {
 /// lay them out again, on every frame of the slide.
 pub fn body(s: &App, k: &Kit, dark: bool, window: (f32, f32), body_y: f32, content: El) -> El {
     // The library tab's own sidebar, table and details, beside the tab rail when there is one.
-    if crate::library::home(s) {
-        return crate::library::view::body(s, k, dark, window.0);
+    if crate::library::hooks::home(s) {
+        return crate::library::hooks::body(s, k, dark, window.0);
     }
     let side = sidebar(s, k, dark);
     let shown = side.is_some();
@@ -1970,7 +1970,7 @@ pub fn failed(tab: &crate::tab::Tab, error: &str, k: &Kit) -> El {
     let id = tab.id;
     let failure = tab.failure.unwrap_or(Failure::Unreadable);
     // A `.json` that holds no references comes here too.
-    let why = if failure == Failure::NotPdf && crate::library::ON_DISK { t::library_unsure_file(&tab.title) } else { failure.words().to_string() };
+    let why = if failure == Failure::NotPdf && crate::library::hooks::ON_DISK { t::library_unsure_file(&tab.title) } else { failure.words().to_string() };
     let details = Button::new(if tab.details { t::open_hide_details() } else { t::open_details() })
         .variant(ButtonVariant::GhostMuted)
         .expanded(tab.details)

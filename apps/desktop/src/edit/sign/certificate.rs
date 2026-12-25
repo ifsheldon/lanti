@@ -575,7 +575,7 @@ fn save(s: &mut App, tx: &mut Tx) {
     let stem = tab.path.file_stem().unwrap_or_default().to_string_lossy();
     let options = FileDialogOptions { title: t::cert_title().into(), file_name: Some(t::cert_filename(stem)), ..Default::default() }
         .filter("PDF", &["pdf"]);
-    crate::library::annotations::ask_copy(s, s.active, tx, options, move |s, path, _| {
+    crate::library::hooks::asking_where_copied(s, s.active, tx, options, move |s, path, _| {
         let Some(tab) = s.tab().filter(|t| t.id == id) else { return };
         if tab.edit.rev() != revision {
             s.edit.sg.cert.error = Some(t::cert_changed().to_string());

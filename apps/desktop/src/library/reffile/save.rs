@@ -1,12 +1,12 @@
 //! Writing the files: Save, Save As, Convert.
 
-use super::ask::Writing;
+use crate::library::errors::why;
+use crate::library::{annotations, name_of, notice};
+use super::ask::{self, Writing};
 use super::doc::{Content, Saving, read};
-use super::{Doc, News, ask, close, commit, doc, drop_doc, failed, find, follow, prepare, run, shown_id, window_with};
+use super::{Doc, News, close, commit, doc, drop_doc, failed, find, follow, prepare, run, shown_id, window_with};
 use crate::app::App;
 use crate::edit::Closing;
-use crate::library::why::why;
-use crate::library::{name_of, notice};
 use lanti_library::export::Target;
 use lanti_library::guard;
 use lanti_library::reffile as files;
@@ -140,7 +140,7 @@ fn after(s: &mut App, id: u64, tx: &mut Tx) {
 
 /// Never over a library attachment (spec 4.6), as every save the app makes.
 fn may_write(path: &Path) -> Result<(), String> {
-    crate::library::annotations::guard(path).map_err(|e| e.to_string())
+    annotations::guard(path).map_err(|e| e.to_string())
 }
 
 fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
