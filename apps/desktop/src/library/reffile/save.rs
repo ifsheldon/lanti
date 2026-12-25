@@ -7,7 +7,7 @@ use crate::app::App;
 use crate::edit::Closing;
 use crate::library::why::why;
 use crate::library::{name_of, notice};
-use lanti_library::convert::Target;
+use lanti_library::export::Target;
 use lanti_library::guard;
 use lanti_library::reffile as files;
 use reader_i18n::t;

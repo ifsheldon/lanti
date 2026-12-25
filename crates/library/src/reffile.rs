@@ -13,7 +13,7 @@ use crate::ingest::dup::{self, Same};
 use crate::ingest::{self, Input, Request};
 use crate::{Error, Result, key};
 use lanti_ref_formats::audit::{self, Loss};
-use lanti_ref_formats::convert::{self, Target};
+use lanti_ref_formats::export::{self, Target};
 use lanti_ref_formats::{Coding, Format, Item, ReadError, Records, bibtex_edit, bibtex_item, decode_as_is};
 use std::path::{Path, PathBuf};
 
@@ -121,7 +121,7 @@ impl RefFile {
             }
             place.push(items.len());
         }
-        let mut comments = lanti_ref_formats::decode(bytes).filter(|t| t.trim_start().starts_with('<')).map_or_default(|t| convert::xml_comments(&t, place.len() - 1));
+        let mut comments = lanti_ref_formats::decode(bytes).filter(|t| t.trim_start().starts_with('<')).map_or_default(|t| export::xml_comments(&t, place.len() - 1));
         for c in &mut comments {
             c.entry = place.get(c.entry).copied().unwrap_or(items.len());
         }
@@ -227,7 +227,7 @@ impl RefFile {
         let (mut items, mut keys, mut lost, mut places) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for (i, mut item) in self.items().into_iter().enumerate().filter(|(i, _)| chosen(*i)) {
             let mut losses = audit::read(&item);
-            losses.extend(convert::loses(&item, target));
+            losses.extend(export::loses(&item, target));
             // Only a `.bib` is held to what a folder can be called.
             let own = item.get("citationKey").map(str::to_string);
             let new = made.get(i).cloned().unwrap_or_default();
@@ -259,7 +259,7 @@ impl RefFile {
             });
             bib_text(entries, &comments)
         } else {
-            convert::write(&items, &comments, target)
+            export::write(&items, &comments, target)
         };
         Converted { text, keys, lost }
     }
