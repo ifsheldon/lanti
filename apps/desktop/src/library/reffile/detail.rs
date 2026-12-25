@@ -141,7 +141,7 @@ fn value(d: &Doc, field: &str, label: String, shown: String, k: &Kit) -> El {
 
 fn editor(input: El, wrong: bool, k: &Kit) -> El {
     let c = &k.c;
-    input.w_full().px(6.0).py(3.0).radius(k.radius.md).fill(c.bg_base).border(1.0, if wrong { c.danger.fg } else { c.border_focus }).color(c.text_base).caret(c.text_base, k.selection())
+    input.wrap_anywhere().w_full().px(6.0).py(3.0).radius(k.radius.md).fill(c.bg_base).border(1.0, if wrong { c.danger.fg } else { c.border_focus }).color(c.text_base).caret(c.text_base, k.selection())
 }
 
 /// The editor's text; the library's search field stands in for the frame after it has gone.

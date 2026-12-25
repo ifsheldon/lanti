@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 pub const KEY_FIELD: &str = "library-key-field";
 pub const TAG_FIELD: &str = "library-tag-field";
 /// The labels' column: wide enough for the longest label in most languages, which wrap past it.
-pub(super) const LABEL_W: f32 = 88.0;
+pub(super) const LABEL_W: f32 = 96.0;
 
 /// The selected item's files under `assets/`, listed once per selection and per change to the
 /// items (the watcher's re-read of its folder bumps the revision), not on every build of the
@@ -82,7 +82,7 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
     let title_style = rune::TextStyle::new(17.0, 600.0).lh(24.0);
     out = out.child(match entry {
         Some(_) => editable(s, item, "title", t::library_col_title(), title, title_style, tk.text_strong, k),
-        None => text(title).font(title_style).color(tk.text_strong).wrap().w_full(),
+        None => text(title).font(title_style).color(tk.text_strong).wrap_anywhere().w_full(),
     });
     if item.incomplete {
         out = out.child(row().gap(6.0).items_start().child(icon(&ic::PENCIL_LINE, 14.0).color(tk.text_muted).mt(3.0)).child(text(t::library_incomplete_about().to_string()).font(k.ty.ui).color(tk.text_muted).wrap().shrink().min_w(0.0)));
@@ -160,7 +160,7 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
             } else if at != TYPE && f.shows(at, false) {
                 let value = column.text(item, super::remember::store(s).last_read(item));
                 // Inset as an editable value is, border and all (`editable`), so its first line meets the label's.
-                let value = text(value).font(k.ty.ui.features(crate::chrome::TNUM)).color(tk.text).wrap().w_full().selectable(true);
+                let value = text(value).font(k.ty.ui.features(crate::chrome::TNUM)).color(tk.text).wrap_anywhere().w_full().selectable(true);
                 grid = grid.child(pair(at, &detail_fields::name(at), col().w_full().min_h(28.0).py(4.0).child(value), k));
             }
         }
@@ -168,7 +168,7 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         if f.shows(ABSTRACT, true)
             && let Some(a) = e.clean(ABSTRACT).filter(|a| !a.trim().is_empty())
         {
-            out = out.child(section(ABSTRACT, text(a).font(k.ty.ui).color(tk.text_muted).wrap().w_full().selectable(true), k));
+            out = out.child(section(ABSTRACT, text(a).font(k.ty.ui).color(tk.text_muted).wrap_anywhere().w_full().selectable(true), k));
         }
     }
     let f = &s.library.fields;
@@ -347,6 +347,7 @@ fn editor(input: El, e: &Editing, k: &Kit) -> El {
     let of: Of = std::rc::Rc::new((e.item.clone(), e.what.clone()));
     let (typed, changed, key, focus) = (Of::clone(&of), Of::clone(&of), Of::clone(&of), of);
     input
+        .wrap_anywhere()
         .px(6.0)
         .fill(c.bg_base)
         .border(1.0, if e.error.is_some() { c.danger.fg } else { c.border_focus })
@@ -406,9 +407,8 @@ fn editable(s: &App, item: &Item, field: &str, label: &str, shown: String, font:
     let spoken = if shown.is_empty() { t::library_field_empty().to_string() } else { shown.clone() };
     let value = match () {
         _ if shown.is_empty() => el().grow(1.0),
-        // A DOI or URL has no spaces to wrap at.
-        _ if font.family == rune::Family::Mono => text(shown).font(font).color(ink).wrap_anywhere().grow(1.0).shrink().min_w(0.0),
-        _ => text(shown).font(font).color(ink).wrap().grow(1.0).shrink().min_w(0.0),
+        // Between words where there are any; a DOI, a URL or one endless word has none.
+        _ => text(shown).font(font).color(ink).wrap_anywhere().grow(1.0).shrink().min_w(0.0),
     };
     if !super::ON_DISK {
         return row().w_full().min_h(28.0).py(4.0).items_start().child(value.selectable(true));
