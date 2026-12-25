@@ -322,8 +322,9 @@ pub fn install(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Removes the install at `root`: its registrations, then its files. Settings stay. When this is
-/// the install's own `uninstall.exe` it stays until it exits; `remove_later` takes it and the folder.
+/// Removes the install at `root`: its registrations, its files, then its Apps & features entry.
+/// Settings stay. When this is the install's own `uninstall.exe` it stays until it exits;
+/// `remove_later` takes it and the folder.
 pub fn uninstall(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
     let roots = [root.to_path_buf()];
     if !crate::running::under(&roots).is_empty() {
@@ -342,6 +343,9 @@ pub fn uninstall(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
         match remove_all_but(root, me.as_deref()) {
             Ok(()) => {
                 log(&format!("removed {}", root.display()));
+                if let Err(e) = crate::register::unlist() {
+                    log(&e);
+                }
                 return Ok(());
             }
             Err(e) => last = Some(e),

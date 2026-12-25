@@ -229,7 +229,13 @@ pub fn register(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Everything `register` made, as far as it can; what it couldn't, as lines for the log.
+/// Not there any more is as good as removed.
+fn gone(r: windows::core::Result<()>) -> Result<(), String> {
+    r.or_else(|e| if e.code().0 as u32 == 0x8007_0002 { Ok(()) } else { Err(e.message()) })
+}
+
+/// Everything `register` made but the Apps & features entry (`unlist`), as far as it can; what it
+/// couldn't, as lines for the log.
 pub fn unregister(root: &Path) -> Vec<String> {
     let mut errors = Vec::new();
     let mut note = |what: &str, r: Result<(), String>| {
@@ -237,11 +243,9 @@ pub fn unregister(root: &Path) -> Vec<String> {
             errors.push(format!("{what}: {e}"));
         }
     };
-    let gone = |r: windows::core::Result<()>| r.or_else(|e| if e.code().0 as u32 == 0x8007_0002 { Ok(()) } else { Err(e.message()) });
     for e in remove_shortcuts_in(&start_menu_dirs(false)) {
         note("Start menu", Err(e));
     }
-    note("Apps & features", gone(CURRENT_USER.remove_tree(uninstall_key())));
     note("PATH", remove_from_path(&root.join("bin")).map_err(|e| e.message()));
     note("PDF files", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{}", progid()))));
     note("Reference files", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{}", references()))));
@@ -258,6 +262,12 @@ pub fn unregister(root: &Path) -> Vec<String> {
     // SAFETY: as in `register`.
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
     errors
+}
+
+/// The Apps & features entry, once the files are gone: while some are left, uninstalling can be
+/// tried again from there.
+pub fn unlist() -> Result<(), String> {
+    gone(CURRENT_USER.remove_tree(uninstall_key())).map_err(|e| format!("Apps & features: {e}"))
 }
 
 /// The user's PATH (`HKCU\Environment`), with `dir` added or removed; every open program learns
