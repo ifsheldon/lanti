@@ -41,6 +41,7 @@ pub mod lock;
 pub mod look;
 pub mod metadata;
 pub mod net;
+pub mod parallel;
 pub mod private_dir;
 pub mod project;
 pub mod reading;

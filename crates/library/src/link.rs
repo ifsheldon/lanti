@@ -253,7 +253,7 @@ pub fn relink<'a>(links: impl IntoIterator<Item = &'a Link>, moved: &[(PathBuf, 
     let links: Vec<&Link> = links.into_iter().collect();
     let moved: Moved<'_> = moved.iter().map(|(from, to)| (from.as_path(), to.as_path())).collect();
     // Several at a time: each is one small file synced, 4 s for 1000 links one after another.
-    crate::scan::par_map(&links, |l| relink_one(l, &moved).err()).into_iter().flatten().collect()
+    crate::parallel::par_map(&links, |l| relink_one(l, &moved).err()).into_iter().flatten().collect()
 }
 
 fn relink_one(l: &Link, moved: &Moved<'_>) -> std::result::Result<(), Unlinked> {

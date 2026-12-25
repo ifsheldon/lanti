@@ -12,11 +12,11 @@
 use crate::item::{BIB_FILE, Item, is_item};
 use crate::key;
 use crate::link::{self, LINK_FILE, Link, State};
+use crate::parallel::par_map;
 use crate::project::Project;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[derive(Clone, Debug)]
 pub struct Library {
@@ -58,48 +58,6 @@ impl ScanProblem {
     fn error(&self) -> crate::Error {
         crate::Error { os_error: self.os_error, ..crate::Error::new("io", self.message.clone()).at(&self.path) }
     }
-}
-
-/// `f` over `items` on up to `threads` threads, results in order.
-pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let threads = std::thread::available_parallelism().map_or(4, std::num::NonZero::get).min(16).min(items.len().div_ceil(32));
-    // Small batches: cheap to hand out, and the last thread isn't left with a long tail.
-    spread(items, threads, 16, f)
-}
-
-/// `f` over `items` on `threads` threads, each taking `batch` of them at a time; results in order.
-pub(crate) fn spread<T: Sync, R: Send>(items: &[T], threads: usize, batch: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    if threads <= 1 {
-        return items.iter().map(f).collect();
-    }
-    let next = AtomicUsize::new(0);
-    let mut out: Vec<Option<R>> = Vec::from_fn(items.len(), |_| None);
-    let chunks: Vec<Vec<(usize, R)>> = std::thread::scope(|s| {
-        let handles: Vec<_> = (0..threads)
-            .map(|_| {
-                s.spawn(|| {
-                    let mut got = Vec::new();
-                    loop {
-                        let start = next.fetch_add(batch, Ordering::Relaxed);
-                        if start >= items.len() {
-                            break;
-                        }
-                        for (i, it) in items.iter().enumerate().skip(start).take(batch) {
-                            got.push((i, f(it)));
-                        }
-                    }
-                    got
-                })
-            })
-            .collect();
-        // A worker's panic goes on here: its results missing, the list would be out of step.
-        handles.into_iter().map(|h| h.join().unwrap_or_else(|p| std::panic::resume_unwind(p))).collect()
-    });
-    for (i, r) in chunks.into_iter().flatten() {
-        out[i] = Some(r);
-    }
-    // Every index was handed to a worker, and every worker finished: none is left `None`.
-    out.into_iter().flatten().collect()
 }
 
 enum Child {

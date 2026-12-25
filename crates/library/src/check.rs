@@ -28,7 +28,8 @@ use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE};
 use crate::key;
 use crate::link::{LINK_FILE, Link, State};
 use crate::lock::hash_file;
-use crate::scan::{Library, par_map};
+use crate::parallel::par_map;
+use crate::scan::Library;
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

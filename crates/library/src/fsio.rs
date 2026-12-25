@@ -213,17 +213,6 @@ fn sweep(path: &Path) {
     }
 }
 
-/// How many files are written at once. A write is a wait for the disk to say it has it, not work
-/// for a core, so more of them than there are cores: 3,000 small files took 10 s one after
-/// another and 1.2 s sixteen at a time (NVMe).
-const AT_ONCE: usize = 16;
-
-/// `f` over `items`, up to [`AT_ONCE`] at a time, results in order: for work that waits for the
-/// disk (each writes and syncs files of its own). For work that computes, `scan::par_map`.
-pub fn at_once<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    crate::scan::spread(items, AT_ONCE.min(items.len()), 1, f)
-}
-
 /// `File::sync_all`, which on Apple's systems asks the drive to empty its cache too (`F_FULLFSYNC`).
 /// Network shares (SMB, NFS, WebDAV) can't do that and fail with "not supported", so every save there
 /// would: they get the plain `fsync`, as `reader_core::private::sync_file` does, which this crate
