@@ -148,7 +148,7 @@ impl super::Downloader for Fake {
         if bytes.len() as u64 > opts.max_bytes {
             return Err(NetError::new(NetErrorKind::TooLarge, format!("{url} is over {} MiB", opts.max_bytes >> 20)));
         }
-        std::fs::write(to, &bytes).map_err(|e| NetError::new(NetErrorKind::Network, format!("{}: {e}", to.display())))?;
+        std::fs::write(to, &bytes).map_err(NetError::disk)?;
         let mut name_file = path.into_os_string();
         name_file.push(".filename");
         let file_name = std::fs::read_to_string(PathBuf::from(name_file)).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());

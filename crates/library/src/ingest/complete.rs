@@ -4,7 +4,7 @@
 //! is cleared. The citation key never changes here (spec 4.1: it may be cited already): the key
 //! the new data would give is reported, for the caller to offer as a rename.
 
-use super::{AddError, FirstLook, Ingest, dup, add_id_fields, fill_from_recognized, ids_of, merge_ids, net_failed};
+use super::{AddError, FirstLook, Ingest, dup, add_id_fields, fill_from_recognized, ids_of, merge_ids};
 use crate::bibtex::Entry;
 use crate::ids::{self, Identifier};
 use crate::item;
@@ -76,7 +76,7 @@ impl Ingest<'_> {
             match self.look(&dir.join(&name), &name).map_err(|why| Error::new(why.reason, why.message).at(dir.join(&name)))? {
                 FirstLook::Stamp(stamp) => list = vec![Identifier::Arxiv(stamp.versioned())],
                 FirstLook::Input(input) => {
-                    let r = self.services.recognizer.recognize(&input).map_err(net_failed)?.ok_or_else(|| Error::new("unrecognized", "the recogniser didn't recognise it"))?;
+                    let r = self.services.recognizer.recognize(&input)?.ok_or_else(|| Error::new("unrecognized", "the recogniser didn't recognise it"))?;
                     list = r.identifiers();
                     recognized = Some(r);
                 }
@@ -95,7 +95,7 @@ impl Ingest<'_> {
                 Some(r) => (r.to_entry(), None, None),
                 None => return Err(Error::new("unrecognized", "nothing to look up").into()),
             },
-            Err(last) => return Err(net_failed(last.unwrap_or_else(|| NetError::new(NetErrorKind::NotFound, "no source knows it")))),
+            Err(last) => return Err(last.unwrap_or_else(|| NetError::new(NetErrorKind::NotFound, "no source knows it")).into()),
         };
         if let Some(r) = &recognized
             && resolved.is_none()

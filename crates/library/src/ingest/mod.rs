@@ -163,8 +163,10 @@ impl From<Error> for AddError {
     }
 }
 
-fn net_failed(e: NetError) -> AddError {
-    AddError::Failed(Error::new(e.kind.code(), e.message))
+impl From<NetError> for AddError {
+    fn from(e: NetError) -> Self {
+        AddError::Failed(e.into())
+    }
 }
 
 /// Adds inputs to one project; each sees the items the ones before it added, and what other programs
@@ -524,7 +526,7 @@ impl<'a> Ingest<'a> {
         let mut new = NewItem::of(Entry::new("misc", "new"));
         match self.services.resolver.resolve(id) {
             Ok(res) => {
-                new.entry = parse_resolved(&res.bibtex).map_err(net_failed)?;
+                new.entry = parse_resolved(&res.bibtex)?;
                 new.fetched = Some(res.bibtex);
                 new.resolved = Some(id.clone());
             }
@@ -534,7 +536,7 @@ impl<'a> Ingest<'a> {
                 add_id_fields(&mut new.entry, std::slice::from_ref(id));
                 new.incomplete = Some(Incomplete { reason: e.kind.code(), message: e.message });
             }
-            Err(e) => return Err(net_failed(e)),
+            Err(e) => return Err(e.into()),
         }
         new.ids = merge_ids(given, &dup::entry_ids(&new.entry));
         self.duplicate_by_ids(&new.ids, opts)?;

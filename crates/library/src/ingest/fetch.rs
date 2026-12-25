@@ -61,7 +61,7 @@ impl Ingest<'_> {
         super::refuse_symlinks(&m.item.dir, name)?;
         let wait = hidden(&home(&self.lib.project, &m.item.dir).refs, &m.item.dir)?;
         let tmp = wait.join("fetch");
-        let got = self.services.downloader.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, from: Address::Listed }, &tmp).map_err(|e| Error::new(e.kind.code(), e.message).at(&target))?;
+        let got = self.services.downloader.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, from: Address::Listed }, &tmp).map_err(|e| Error::from(e).at(&target))?;
         let hash = got.hash;
         // As the item is now, and where: the download took its time.
         let (pos, _held) = self.hold(m.item)?;

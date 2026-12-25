@@ -143,7 +143,7 @@ impl Ingest<'_> {
     pub(super) fn download(&self, d: &ToDownload, dir: &Path) -> Result<Got> {
         let to = hidden_file(dir);
         reserve(&to).map_err(|e| Error::io(&*to, e))?;
-        let got = self.services.downloader.download(&d.url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, from: d.from }, &to).map_err(|e| Error::new(e.kind.code(), e.message))?;
+        let got = self.services.downloader.download(&d.url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, from: d.from }, &to)?;
         if !looks_like_pdf(&to) {
             return Err(Error::new("not_a_pdf", format!("{} didn't give a PDF", d.url)));
         }
