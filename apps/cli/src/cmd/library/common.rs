@@ -7,6 +7,7 @@ use crate::meta::exit_of;
 use crate::out::{BIN, Fail, about, err_line, note};
 use lanti_library::columns::{Column, Date};
 pub(super) use lanti_library::project::rel;
+use lanti_library::item::is_own_file;
 use lanti_library::link::Unlinked;
 use lanti_library::listing::short_people;
 use lanti_library::{Entry, Item, Library, Person, Project, Registry, scan};
@@ -27,7 +28,9 @@ pub(crate) fn fail(e: lanti_library::Error) -> Fail {
     let hint = match e.code {
         "not_a_project" => Some(format!("`{BIN} lib init` makes one here; --project DIR or --global picks another")),
         "no_such_item" => Some(format!("`{BIN} lib list` lists the keys")),
-        "duplicate_key" | "unparseable" => Some(format!("`{BIN} lib check` lists the problems")),
+        "duplicate_key" => Some(format!("`{BIN} lib check` lists the problems")),
+        // Of the project's own files: `lib check` doesn't read one that was given.
+        "unparseable" if e.path.as_deref().is_some_and(|p| is_own_file(p, brand::PROJECT_FILE)) => Some(format!("`{BIN} lib check` lists the problems")),
         "encrypted" => Some("give its password with --password-file PATH or --password-stdin".to_string()),
         "network" | "unavailable" => Some("the network or the service failed: try again later".to_string()),
         _ => None,

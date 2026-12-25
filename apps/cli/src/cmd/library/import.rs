@@ -206,7 +206,6 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let data = zotero::read(&place).map_err(|e| {
         let damaged = e.code == "unparseable";
         let f = fail(e);
-        // The usual hint is for this project's own files.
         if damaged { f.hint("this file is damaged or isn't Zotero's: a Zotero that opens it offers to repair it") } else { f }
     })?;
     let mut lib = super::read_to_add(&p);

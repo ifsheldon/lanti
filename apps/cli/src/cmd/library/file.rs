@@ -277,16 +277,9 @@ pub fn run(a: &FileArgs, g: &Global) -> Result<(), Fail> {
     }
 }
 
-/// `lib check`, the hint for a file that doesn't read, is about a project's own.
-fn unhinted(e: Error) -> Fail {
-    let mut f = fail(e);
-    f.hint = None;
-    f
-}
-
 /// The file, read.
 fn open(path: &Path) -> Result<RefFile, Fail> {
-    RefFile::open(path).map_err(unhinted)
+    RefFile::open(path).map_err(fail)
 }
 
 /// A `.bib` that is being changed.
@@ -301,7 +294,7 @@ struct Changing {
 
 /// The `.bib` at `path`, to be changed: where it is, or into another file.
 fn open_bib(path: &Path, in_place: bool) -> Result<Changing, Fail> {
-    let read = || std::fs::read(path).map_err(|e| unhinted(Error::io(path, e)));
+    let read = || std::fs::read(path).map_err(|e| fail(Error::io(path, e)));
     let mut disk = read()?;
     let held = if in_place {
         let held = guard::bib(path).map_err(fail)?;
@@ -310,7 +303,7 @@ fn open_bib(path: &Path, in_place: bool) -> Result<Changing, Fail> {
     } else {
         None
     };
-    let file = RefFile::read(&disk, path.extension().map(|e| e.to_string_lossy()).as_deref()).map_err(|e| unhinted(e.at(path)))?;
+    let file = RefFile::read(&disk, path.extension().map(|e| e.to_string_lossy()).as_deref()).map_err(|e| fail(e.at(path)))?;
     if !file.is_bib() {
         return Err(fail(Error::new("invalid_argument", format!("it is {}, and only .bib files are changed where they are", file.format.name)).at(path)).hint(format!("`{BIN} lib file convert` makes a .bib of it")));
     }
