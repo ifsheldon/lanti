@@ -39,6 +39,12 @@ pub fn open_document(path: &Path, password: Option<&str>) -> Result<Document> {
 /// so large PDFs do not consume their full file size in private RAM or pay a full-file copy on open.
 pub(crate) const TAB_COPY_MAX: u64 = 64 << 20;
 
+/// The largest `path` that is copied. Windows renames, moves and deletes no folder that has an open
+/// file in it, and an attachment's folder has the citation key for its name: it is always copied there.
+fn copy_max(path: &Path) -> u64 {
+    if cfg!(windows) && crate::library::hooks::attachment_of(path).is_some() { u64::MAX } else { TAB_COPY_MAX }
+}
+
 /// Trailing bytes inspected to verify `%%EOF` on a large mapped file without reading the whole file
 /// (matching the last-1024-byte trailer window in PDF 1.7 Appendix H and `hayro`).
 const EOF_TAIL_LEN: u64 = 1024;
@@ -55,13 +61,13 @@ fn read_exact_file(file: std::fs::File, len: u64) -> std::io::Result<Vec<u8>> {
 }
 
 pub(crate) fn open_tab(path: &Path, password: Option<&str>) -> Result<Document> {
-    open_tab_with_limit(path, password, false, TAB_COPY_MAX)
+    open_tab_with_limit(path, password, false, copy_max(path))
 }
 
 /// Like `open_tab`, but requires a trailing `%%EOF` marker so an interrupted rewrite is rejected
 /// with `InvalidPdf` instead of opening via repair during live reload.
 pub(crate) fn open_tab_complete(path: &Path, password: Option<&str>) -> Result<Document> {
-    open_tab_with_limit(path, password, true, TAB_COPY_MAX)
+    open_tab_with_limit(path, password, true, copy_max(path))
 }
 
 pub(crate) fn open_tab_with_limit(path: &Path, password: Option<&str>, require_eof: bool, copy_max: u64) -> Result<Document> {
