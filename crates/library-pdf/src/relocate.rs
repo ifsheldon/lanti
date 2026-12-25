@@ -84,7 +84,7 @@ fn on_its_quote(doc: &Document, a: &Annotation, quote: &str) -> bool {
         let page = usize::try_from(a.page()?.checked_sub(1)?).ok().filter(|p| *p < doc.page_count())?;
         text_at(&*doc.text_page(page).ok()?, &PageSpace::of(doc, page), &look::areas(a))
     };
-    under().is_some_and(|(text, _, _)| folded(&text) == folded(quote))
+    under().is_some_and(|p| folded(&p.quote) == folded(quote))
 }
 
 /// Check and re-anchor every annotation in `file` on `attachment` (its file name in the item)
@@ -109,7 +109,7 @@ pub fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> 
         let id = a.id().unwrap_or("").to_string();
         let was_unlocated = a.unlocated();
         let (before, after) = (folded(a.get("before").and_then(Json::as_str).unwrap_or("")), folded(a.get("after").and_then(Json::as_str).unwrap_or("")));
-        let in_context: Vec<&QuoteMatch> = found.iter().filter(|m| folded(&m.before).ends_with(&before) && folded(&m.after).starts_with(&after)).collect();
+        let in_context: Vec<&QuoteMatch> = found.iter().filter(|m| folded(&m.passage.before).ends_with(&before) && folded(&m.passage.after).starts_with(&after)).collect();
         let mut r = Relocation { id, outcome: Outcome::Kept, page, new_page: page, matches: found.len(), context_matches: in_context.len(), changed: false };
         if found.iter().any(|m| same_place(a, m)) || on_its_quote(doc, a, &q) {
             r.outcome = if was_unlocated { Outcome::Found } else { Outcome::Kept };
@@ -123,7 +123,7 @@ pub fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> 
                 Some(m) => {
                     a.set("page", Json::num(m.page + 1));
                     set_place(a, &m.quads);
-                    look::set_quote(a, (m.text.clone(), m.before.clone(), m.after.clone()));
+                    look::set_quote(a, m.passage.clone());
                     r.outcome = Outcome::Moved;
                     r.new_page = m.page as u64 + 1;
                     r.changed = true;

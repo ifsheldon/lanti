@@ -11,6 +11,7 @@
 use reader_core::text::is_cjk;
 use reader_core::{CancelToken, Document, FindEvent, FindRequest, Query, SearchOptions, TextPage};
 use lanti_library::annotate::CONTEXT_CHARS;
+use lanti_library::look::Passage;
 
 /// One place a quote matched.
 #[derive(Clone, Debug, PartialEq)]
@@ -20,11 +21,8 @@ pub struct QuoteMatch {
     /// PDF user space (points, origin bottom-left), one per line, each
     /// `[x0, y0, x1, y0, x0, y1, x1, y1]`.
     pub quads: Vec<[f64; 8]>,
-    /// The passage as the page's text has it (lines joined by a space, a hyphenated word whole).
-    pub text: String,
-    /// Up to [`CONTEXT_CHARS`] characters of the page's text before and after it, on its page.
-    pub before: String,
-    pub after: String,
+    /// As the page's text has it (lines joined by a space, a hyphenated word whole).
+    pub passage: Passage,
 }
 
 fn query(quote: &str) -> Result<Query, String> {
@@ -61,19 +59,18 @@ pub fn find(doc: &Document, quote: &str, pages: Option<Vec<usize>>) -> Result<Ve
         let tp = doc.text_page(pm.page).map_err(|e| e.message)?;
         let space = PageSpace::of(doc, pm.page);
         for h in doc.resolve_matches(pm.page, &pm.matches).map_err(|e| e.message)? {
-            let (text, before, after) = context(&tp, h.start..h.end);
-            out.push(QuoteMatch { page: pm.page, quads: h.rects.iter().map(|r| space.quad([r.x0, r.y0, r.x1, r.y1].map(f64::from))).collect(), text, before, after });
+            out.push(QuoteMatch { page: pm.page, quads: h.rects.iter().map(|r| space.quad([r.x0, r.y0, r.x1, r.y1].map(f64::from))).collect(), passage: passage(&tp, h.start..h.end) });
         }
     }
     Ok(out)
 }
 
-/// The characters `range` of a page's text, and up to [`CONTEXT_CHARS`] of the page's text either
-/// side of them, line breaks as spaces (spec 5.1): an annotation's `quote`, `before` and `after`,
-/// whether a command found the passage or a person selected it.
-pub fn context(tp: &TextPage, range: std::ops::Range<usize>) -> (String, String, String) {
+/// The characters `range` of a page's text and those around them, line breaks as spaces, whether a
+/// command found the passage or a person selected it.
+pub fn passage(tp: &TextPage, range: std::ops::Range<usize>) -> Passage {
     let (start, end) = (range.start, range.end.min(tp.chars.len()));
-    (as_searched(&tp.text_range(start..end)), as_searched(&tp.text_range(start.saturating_sub(CONTEXT_CHARS)..start)), as_searched(&tp.text_range(end..(end + CONTEXT_CHARS).min(tp.chars.len()))))
+    let text = |r| as_searched(&tp.text_range(r));
+    Passage { quote: text(start..end), before: text(start.saturating_sub(CONTEXT_CHARS)..start), after: text(end..(end + CONTEXT_CHARS).min(tp.chars.len())) }
 }
 
 /// Characters the document search passes over (`reader_core::search`'s `expand`): the soft

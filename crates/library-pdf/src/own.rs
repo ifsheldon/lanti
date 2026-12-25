@@ -269,8 +269,8 @@ pub fn fill_quotes(doc: &Document, marks: &mut Vec<Annotation>) -> usize {
     for a in marks.iter_mut().filter(|a| a.get("quote").is_none() && a.get("quads").is_some()) {
         let Some(page) = a.page().and_then(|p| usize::try_from(p).ok()).and_then(|p| p.checked_sub(1)) else { continue };
         let Some(tp) = pages.entry(page).or_insert_with(|| doc.text_page(page).ok()) else { continue };
-        if let Some(words) = text_at(tp, &PageSpace::of(doc, page), &look::lists(a, "quads")) {
-            look::set_quote(a, words);
+        if let Some(p) = text_at(tp, &PageSpace::of(doc, page), &look::lists(a, "quads")) {
+            look::set_quote(a, p);
         }
     }
     before - marks.len()

@@ -8,9 +8,9 @@
 //! number it has in the attachment, and a document whose pages were deleted, inserted,
 //! duplicated or moved shows it on wherever that page is now ([`PageMap`]).
 
-use crate::quote::{PageSpace, context, searchable};
+use crate::quote::{PageSpace, passage, searchable};
 use lanti_library::annotate::{num, quads_json, rect_json};
-use lanti_library::look::{self, ENDS, TEXT_SIZE, WIDTH, has_line, lists, nums, usual_opacity};
+use lanti_library::look::{self, ENDS, Passage, TEXT_SIZE, WIDTH, has_line, lists, nums, usual_opacity};
 use lanti_library::{Annotation, Json, color};
 use reader_core::TextPage;
 use reader_ops::edit::annots::{self, LineEnding, Markup, Shape};
@@ -269,7 +269,7 @@ fn near(a: &(&str, Json), b: &(&str, Json)) -> bool {
 /// `before` and `after` when it was placed by its geometry rather than found from a quote.
 /// Characters count when their box's centre is inside a rectangle (half a point of slack);
 /// `None` when none is.
-pub fn text_under(tp: &TextPage, rects: &[[f64; 4]]) -> Option<(String, String, String)> {
+pub fn text_under(tp: &TextPage, rects: &[[f64; 4]]) -> Option<Passage> {
     let inside = |x: f64, y: f64| rects.iter().any(|r| x >= r[0].min(r[2]) - 0.5 && x <= r[0].max(r[2]) + 0.5 && y >= r[1].min(r[3]) - 0.5 && y <= r[1].max(r[3]) + 0.5);
     // Runs of characters under the rectangles; characters between two runs that aren't under
     // any (the rest of a line the rectangles skip) split them, and the quote joins them by a
@@ -292,16 +292,15 @@ pub fn text_under(tp: &TextPage, rects: &[[f64; 4]]) -> Option<(String, String, 
         }
     }
     let (s, e) = (runs.first()?.0, runs.last()?.1);
-    let (_, before, after) = context(tp, s..e);
-    let quote = runs.iter().map(|r| context(tp, r.0..r.1).0).collect::<Vec<_>>().join(" ");
-    (!quote.trim().is_empty()).then_some((quote, before, after))
+    let quote = runs.iter().map(|r| passage(tp, r.0..r.1).quote).collect::<Vec<_>>().join(" ");
+    (!quote.trim().is_empty()).then(|| Passage { quote, ..passage(tp, s..e) })
 }
 
 /// The same under places in user space (`look::areas`) on the page `space` is of: what a mark that
 /// came without its text gets. `None` for text no search could find again.
-pub fn text_at(tp: &TextPage, space: &PageSpace, places: &[Vec<f64>]) -> Option<(String, String, String)> {
+pub fn text_at(tp: &TextPage, space: &PageSpace, places: &[Vec<f64>]) -> Option<Passage> {
     let on_page: Vec<[f64; 4]> = places.iter().map(|p| space.rect(p)).collect();
-    text_under(tp, &on_page).filter(|(q, _, _)| searchable(q))
+    text_under(tp, &on_page).filter(|p| searchable(&p.quote))
 }
 
 /// Where each of the attachment's pages is in an edited document: the edited document's pages
@@ -395,12 +394,12 @@ pub fn add_op(page: usize, markup: Markup, id: &str, date: String) -> Op {
 }
 
 /// A new record for a mark on page `page` of the attachment (1-based in the file): its look, its
-/// words and who made it from the markup, its place from `space`; `quote` is the text under a mark
+/// words and who made it from the markup, its place from `space`; `passage` is the text under a mark
 /// on text, when there is any. `id` and `created` are the caller's (the file gives the id when it
 /// is added). A quote the search has nothing to look for in (a box over a line-end soft hyphen
 /// alone) isn't stored, nor its context: the record is a mark by its place only, which relocation
 /// passes over, as it does ink. The app's marks and `annotate add` both come through here.
-pub fn record(file: &str, page: usize, m: &Markup, space: &PageSpace, quote: Option<(String, String, String)>, created: &str) -> Annotation {
+pub fn record(file: &str, page: usize, m: &Markup, space: &PageSpace, passage: Option<Passage>, created: &str) -> Annotation {
     let mut a = Annotation::default();
     a.set("file", Json::Str(file.to_string()));
     a.set("page", Json::num(page as u64 + 1));
@@ -412,8 +411,8 @@ pub fn record(file: &str, page: usize, m: &Markup, space: &PageSpace, quote: Opt
     }
     let (key, place) = place_of(&m.shape, space);
     a.set(key, place);
-    if let Some(q) = quote.filter(|(q, _, _)| searchable(q)) {
-        look::set_quote(&mut a, q);
+    if let Some(p) = passage.filter(|p| searchable(&p.quote)) {
+        look::set_quote(&mut a, p);
     }
     if let Some(c) = m.contents.as_ref().filter(|c| !c.trim().is_empty()) {
         a.set("comment", Json::Str(c.clone()));

@@ -3,9 +3,10 @@
 
 use super::{Known, Step, draw, drawn_as, mode, mode_mut, read, refused, reload};
 use crate::app::App;
+use lanti_library::look::Passage;
 use lanti_library::{Json, annotate};
 use lanti_library_pdf::markup::{self as records, PageMap, space_of};
-use lanti_library_pdf::quote::context;
+use lanti_library_pdf::quote::passage;
 use reader_i18n::t;
 use reader_ops::edit::annots::{Markup, Shape};
 use reader_ops::edit::{EditDoc, Op, OpResult};
@@ -162,7 +163,7 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
 }
 
 /// The selected text on `page` of tab `i`, with its context: what a mark made from it quotes.
-fn selected_text(s: &App, i: usize, page: usize) -> Option<(String, String, String)> {
+fn selected_text(s: &App, i: usize, page: usize) -> Option<Passage> {
     let tab = s.tabs.get(i)?;
     let sel = tab.view.selection?;
     let tp = tab.doc.as_ref()?.text_page(page).ok()?;
@@ -175,7 +176,7 @@ fn selected_text(s: &App, i: usize, page: usize) -> Option<(String, String, Stri
     while range.end > range.start && blank(range.end - 1) {
         range.end -= 1;
     }
-    Some(context(&tp, range))
+    Some(passage(&tp, range))
 }
 
 fn id_of(s: &App, i: usize, r: Ref) -> Option<Rc<str>> {

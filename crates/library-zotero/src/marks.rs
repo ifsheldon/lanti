@@ -5,6 +5,7 @@
 use crate::note::plain;
 use crate::source::Annotation as Mark;
 use lanti_library::annotate::{self, num, quads_json, rect_json};
+use lanti_library::look::Passage;
 use lanti_library::{Annotation, AnnotationFile, Json, look};
 use lanti_library_pdf::markup::text_at;
 use lanti_library_pdf::quote::PageSpace;
@@ -58,7 +59,7 @@ pub fn has_words(m: &Mark) -> bool {
 }
 
 /// The words of `doc` under user-space places on `page` (0-based), with those around them.
-fn words_at(doc: &Document, page: u64, places: &[Vec<f64>]) -> Option<(String, String, String)> {
+fn words_at(doc: &Document, page: u64, places: &[Vec<f64>]) -> Option<Passage> {
     let page = usize::try_from(page).ok().filter(|p| *p < doc.page_count())?;
     text_at(&*doc.text_page(page).ok()?, &PageSpace::of(doc, page), places)
 }
@@ -66,8 +67,8 @@ fn words_at(doc: &Document, page: u64, places: &[Vec<f64>]) -> Option<(String, S
 /// Give a mark the words under it. `text`: what Zotero has for them, kept when it says something
 /// else and is of this mark alone (`whole`), for the person can correct a mark's text there (a
 /// scan's bad reading).
-fn quote(a: &mut Annotation, words: (String, String, String), text: &str, whole: bool) {
-    if whole && !text.is_empty() && letters(text) != letters(&words.0) {
+fn quote(a: &mut Annotation, words: Passage, text: &str, whole: bool) {
+    if whole && !text.is_empty() && letters(text) != letters(&words.quote) {
         a.set("original_text", Json::Str(text.to_string()));
     }
     look::set_quote(a, words);
@@ -124,7 +125,7 @@ impl Writer<'_> {
     }
 
     /// The words under `rects` on `page` as the PDF has them, with those around them.
-    fn words(&self, page: u64, rects: &[[f64; 4]]) -> Option<(String, String, String)> {
+    fn words(&self, page: u64, rects: &[[f64; 4]]) -> Option<Passage> {
         words_at(self.doc?, page, &rects.iter().map(|r| r.to_vec()).collect::<Vec<_>>())
     }
 
