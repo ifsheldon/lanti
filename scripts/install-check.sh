@@ -161,6 +161,8 @@ if [ "$os" = linux ]; then
   mkdir -p "$T/home$n/.config/autostart" "$T/home$n/.local/state/$ID"
   echo "Exec=$T/i$n/bin/$APP --stay" > "$T/home$n/.config/autostart/$ID.desktop"
   echo 1 > "$T/home$n/.local/state/$ID/staying"
+  again READER_INSTALL="$T/elsewhere" -- uninstall && rc=0 || rc=$?
+  check "Linux: uninstalling from the wrong folder names the right one, and removes nothing" '[ $rc != 0 ] && grep -Fq "is in $T/i$n/bin," "$T/out" && [ -f "$T/i$n/bin/$APP" ] && [ -f "$T/i$n/share/applications/$ID.desktop" ]'
   again -- uninstall && rc=0 || rc=$?
   check "Linux: uninstalling removes the programs, the launcher entry and the start at login" '[ $rc = 0 ] && [ -z "$(find "$T/i$n" "$T/home$n" -type f ! -name mimeinfo.cache)" ]'
 
@@ -183,6 +185,8 @@ if [ "$os" = linux ]; then
   mkdir -p "$T/i$n/a b"
   (cd "$T/i$n/a b" && again READER_INSTALL=bin) && rc=0 || rc=$?
   check "Linux: a folder with a space is quoted in the launcher" '[ $rc = 0 ] && grep -Fxq "Exec=\"$T/i$n/a b/bin/$APP\" %F" "$T/i$n/share/applications/$ID.desktop"'
+  again -- uninstall && rc=0 || rc=$?
+  check "Linux: which uninstalling from the wrong folder names too" '[ $rc != 0 ] && grep -Fq "is in $T/i$n/a b/bin," "$T/out" && [ -f "$T/i$n/a b/bin/$APP" ]'
 fi
 
 # alone [VAR=value...] [-- <argument>]: install-cli.sh, into the place `run` last used.
