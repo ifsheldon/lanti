@@ -15,6 +15,7 @@
 # RELEASE_KEYCHAIN) or, on the owner's Mac, RELEASE_NOTARY_PROFILE: the name of what
 # `xcrun notarytool store-credentials` saved.
 . "$(dirname "$0")/lib.sh"
+. "$(dirname "$0")/check-entitlements.sh"
 
 build=$(cd "$1" && pwd)
 mkdir -p "$2"
@@ -37,16 +38,6 @@ sign() { codesign "${signing[@]}" --options runtime "$@"; }
 # own signing token comes with. For the app and the CLI; the Safari extension has its own.
 entitlements="$(cd "$(dirname "$0")" && pwd)/macos-entitlements.plist"
 { [ -f "$entitlements" ] && [ ! -L "$entitlements" ]; } || die "Missing $entitlements."
-check_entitlements() {
-  local target=$1
-  shift
-  local xml="$work/entitlements.plist"
-  rm -f "$xml"
-  codesign -d --entitlements - --xml "$@" "$target" 2>/dev/null > "$xml" ||
-    die "Could not read entitlements from $target${*:+ ($*)}."
-  [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.cs.disable-library-validation' "$xml" 2>/dev/null || true)" = "true" ] ||
-    die "$target${*:+ ($*)} is missing com.apple.security.cs.disable-library-validation."
-}
 notarize() {
   local result="$work/notary.json" id
   xcrun notarytool submit "$1" "${notary[@]}" --wait --timeout 45m --output-format json > "$result" || true

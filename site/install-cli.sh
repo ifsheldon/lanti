@@ -62,7 +62,8 @@ if [ "$os" = darwin ] && [ "$arch" = x64 ]; then
 fi
 
 # glibc_at_least_2_34: whether this system's glibc can run the build with the app
-# (`ldd --version` prints "ldd (GNU libc) 2.36" or similar).
+# (`ldd --version` prints "ldd (GNU libc) 2.36" or similar; musl's prints no such line). Whether musl
+# is there says nothing: Debian's musl-tools puts its loader beside a glibc.
 glibc_at_least_2_34() {
   version="$(ldd --version 2>/dev/null | head -n 1 | sed -n 's/.* \([0-9][0-9]*\)\.\([0-9][0-9]*\)$/\1 \2/p')"
   [ -n "$version" ] || return 1
@@ -76,11 +77,7 @@ if [ "$os" = linux ]; then
   case "${READER_LIBC:-}" in
     gnu) ;;
     musl) libc="-musl" ;;
-    "")
-      if ls /lib/ld-musl-* >/dev/null 2>&1 || ldd --version 2>&1 | grep -qi musl || ! glibc_at_least_2_34; then
-        libc="-musl"
-      fi
-      ;;
+    "") glibc_at_least_2_34 || libc="-musl" ;;
     *) fail "READER_LIBC must be gnu or musl, not $READER_LIBC" ;;
   esac
   [ -z "$cli_only" ] || libc="-musl"
@@ -112,7 +109,7 @@ marker="X-Reader-Installer=install.sh"
 # Linux: the receipt the app's updater reads (updater/linux.rs): the app here came from the GitHub
 # releases, so it may replace itself in this folder.
 receipt="$data/$id/install.json"
-# Linux: the licence texts, where the app's About finds them.
+# Linux: the licence texts, where the app's About finds them (scripts/brand.sh has the same list).
 texts="LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt"
 shared="$(dirname "$dir")/share/$id"
 
@@ -178,6 +175,9 @@ uninstall_cli() {
 }
 
 uninstall() {
+  if [ ! -e "$dir/$cli" ] && [ ! -L "$dir/$cli" ] && [ ! -e "$dir/$app" ] && [ ! -e "$bundle" ] && [ ! -e "$desktop" ]; then
+    echo "$name isn't in $dir. If it was installed in another folder, name that in READER_INSTALL (on macOS, READER_APPLICATIONS)."
+  fi
   if [ "$os" = darwin ] && our_link "$dir/$cli"; then
     rm -f "${dir:?}/${cli:?}"
     echo "Removed $dir/$cli"
@@ -213,7 +213,11 @@ uninstall() {
 }
 
 action=install
-allow_unverified="${READER_ALLOW_UNVERIFIED:-}"
+# The same words as install.ps1: READER_ALLOW_UNVERIFIED=0 is a no.
+case "${READER_ALLOW_UNVERIFIED:-}" in
+  1 | true | yes) allow_unverified=1 ;;
+  *) allow_unverified="" ;;
+esac
 for arg in "$@"; do
   case "$arg" in
     install | uninstall) action="$arg" ;;
@@ -368,7 +372,8 @@ else
   for text in $texts; do
     [ ! -f "$tmp/unpacked/$text" ] || cp "$tmp/unpacked/$text" "$shared/$text"
   done
-  echo "Installed $("$dir/$cli" --version) to $dir/$cli"
+  installed="$("$dir/$cli" --version)" || fail "$dir/$cli is there now, but doesn't run on this system"
+  echo "Installed $installed to $dir/$cli"
 fi
 
 # The app's launcher entry and icons, pointing at the app just installed.
@@ -385,6 +390,7 @@ if [ -f "$dir/$app" ] && [ -f "$tmp/unpacked/$id.desktop" ]; then
     exec_path="$(printf '%s' "$dir/$app" | sed 's/[\\&|]/\\&/g')"
     # Quoted only where the entry's format asks for it: with no desktop environment it knows,
     # xdg-open takes the quotes for part of the program's name, and opens nothing.
+    # The app's updater reads the path back, in both forms (updater/launcher.rs, `program`).
     case "$dir/$app" in
       *[[:space:]\"\'\\\<\>~\|\&\;\$\*\?\#\(\)\`]*) exec_path="\"$exec_path\"" ;;
     esac

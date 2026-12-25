@@ -28,6 +28,7 @@ dir=$1
 v=$2
 dmg="$dir/$NAME-$v-macos-arm64.dmg"
 zip="$dir/$NAME-$v-macos-arm64.zip"
+. "$ROOT/.github/release/check-entitlements.sh"
 check=$(mktemp -d)
 trap 'hdiutil detach -quiet "$check/dmg" 2>/dev/null || true; rm -rf "$check"' EXIT
 
@@ -35,17 +36,6 @@ trap 'hdiutil detach -quiet "$check/dmg" 2>/dev/null || true; rm -rf "$check"' E
 # codesign's broken pipe for a no.
 developer_id() {
   codesign -dv --verbose=2 "$1" 2>&1 | grep '^Authority=Developer ID Application:' > /dev/null
-}
-
-check_entitlements() {
-  local target=$1
-  shift
-  local xml="$check/entitlements.plist"
-  rm -f "$xml"
-  codesign -d --entitlements - --xml "$@" "$target" 2>/dev/null > "$xml" ||
-    die "Could not read entitlements from $target${*:+ ($*)}."
-  [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.cs.disable-library-validation' "$xml" 2>/dev/null || true)" = "true" ] ||
-    die "$target${*:+ ($*)} is missing com.apple.security.cs.disable-library-validation."
 }
 
 check_app() {
@@ -62,7 +52,7 @@ check_app() {
   done
   "$app/Contents/Helpers/$CLI" --version | grep -xF "$CLI $v" > /dev/null || die "$app's $CLI is not version $v."
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/$shell/Contents/Info.plist")" = "$ID.safari" ] || die "$app's Safari extension has the wrong identifier."
-  [ "$(plutil -extract version raw "$app/$shell/Contents/Resources/manifest.json")" = "${v%%-*}" ] || die "$app's Safari extension is not version ${v%%-*}."
+  [ "$(plutil -extract version raw "$app/$shell/Contents/Resources/manifest.json")" = "$(cat "$ROOT/extension/version.txt")" ] || die "$app's Safari extension is not the one here."
   codesign -d --entitlements - "$app/$shell" 2> /dev/null | grep com.apple.security.app-sandbox > /dev/null || die "$app's Safari extension has no sandbox: the system won't start it."
   [ -s "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt" ] || die "$app has no licence texts."
   codesign --verify --deep --strict --verbose=2 "$app"
@@ -102,7 +92,7 @@ diff -qr "$check/dmg/$NAME.app" "$check/zip/$NAME.app"
 
 mkdir "$check/cli"
 tar -xzf "$dir/$CLI-$v-darwin-arm64.tar.gz" -C "$check/cli"
-for file in "$CLI" LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt; do
+for file in "$CLI" $LICENCES; do
   [ -s "$check/cli/$file" ] || die "The CLI's tarball has no $file."
 done
 [ "$(find "$check/cli" -type f | wc -l | tr -d ' ')" = 6 ] || die "The CLI's tarball holds more than $CLI and the licence texts."

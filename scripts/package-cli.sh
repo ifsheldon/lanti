@@ -26,11 +26,8 @@ case "$platform" in
   linux-x64 | linux-arm64)
     [ -f "$bin/$APP" ] || { echo "$bin/$APP is missing." >&2; exit 1; }
     install -m755 "$bin/$APP" "$stage/$APP"
-    for size in 16 32 64 128 256 512; do
-      install -Dm644 "$ROOT/apps/desktop/assets/icon/png/icon-$size.png" "$stage/icons/hicolor/${size}x${size}/apps/$ID.png"
-    done
-    install -Dm644 "$ROOT/apps/desktop/assets/icon/icon.svg" "$stage/icons/hicolor/scalable/apps/$ID.svg"
     . "$ROOT/scripts/linux-desktop-entry.sh"
+    icons "$stage/icons"
     desktop_entry "$APP" > "$stage/$ID.desktop"
     link_entry "$APP" > "$stage/$ID.link.desktop"
     install -m644 "$ROOT/packaging/linux/mime.xml" "$stage/$ID.mime.xml"
@@ -51,7 +48,7 @@ case "$platform" in
   linux-*-musl) licences "$stage" "$triple-musl" "$LOWER-cli" ;;
   darwin-*) licences "$stage" "$triple" "$LOWER-cli" ;;
 esac
-files="$files LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt"
+files="$files $LICENCES"
 
 mkdir -p "$out"
 tarball="$out/$CLI-$version-$platform.tar.gz"

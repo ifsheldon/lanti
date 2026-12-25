@@ -41,7 +41,7 @@ DESKTOP, CLI, SETUP = (tomllib.loads((ROOT / d / "Cargo.toml").read_text())["pac
 
 # Third-party material that isn't a crate of its own, by the package it ships in: fonts the apps
 # draw with and the OCR models they fetch (or a package bundles). vendor/'s assets come with
-# their crates.
+# their crates. A fourth word names the one system whose package has it.
 MATERIAL = [
     (DESKTOP, "Dancing Script (typed signatures)", "apps/desktop/assets/DancingScript-OFL.txt"),
     ("reader-ops", "Caladea (fonts for edited text)", "crates/ops/fonts/LICENSE-Caladea.txt"),
@@ -49,6 +49,7 @@ MATERIAL = [
     ("reader-ops", "Liberation (fonts for edited text)", "crates/ops/fonts/LICENSE-Liberation.txt"),
     (DESKTOP, "PP-OCR models (text recognition)", "models/ocr/NOTICE.txt"),
     (SETUP, "Inter (the Windows setup)", "apps/setup/assets/Inter-LICENSE.txt"),
+    (DESKTOP, "dxcompiler.dll (shaders on Windows)", "apps/desktop/assets/dxcompiler-LICENSE.txt", "windows"),
     # The handwritten signature hands: pen paths drawn from these fonts, built into reader-ink
     # and the bundled handwriting plugin.
     ("reader-ink", "Mr Dafoe (handwritten signatures)", "crates/plugins/examples/handwriting/rush-OFL.txt"),
@@ -253,8 +254,8 @@ def main():
         "Other material",
         rule,
     ]
-    for package, what, path in MATERIAL:
-        if package in present:
+    for package, what, path, *system in MATERIAL:
+        if package in present and all(s in target for s in system):
             parts += ["", what, "-" * len(what), "", normal((ROOT / path).read_text())]
     parts += ["", "", "Licence texts", rule]
     for text in order:

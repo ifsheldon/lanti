@@ -46,15 +46,18 @@ pub fn renew(unpacked: &Path, root: &Path, data: &Path) {
     }
 }
 
-/// The program an entry of the script's starts, as its `Exec` line quotes it; `None` when the entry
-/// isn't the script's.
+/// The program an entry of the script's starts, as its `Exec` line has it: quoted only where the
+/// path asks for it (`install.sh`, by `exec_path`), always by the first alphas' script. `None` when
+/// the entry isn't the script's.
 fn program(entry: &str) -> Option<&str> {
     if !entry.lines().any(|l| l == MARKER) {
         return None;
     }
     let exec = entry.lines().find_map(|l| l.strip_prefix("Exec="))?;
-    let end = exec.strip_prefix('"')?.find('"')? + 2;
-    exec.get(..end)
+    match exec.strip_prefix('"') {
+        Some(quoted) => exec.get(..quoted.find('"')? + 2),
+        None => exec.split(' ').next().filter(|p| !p.is_empty()),
+    }
 }
 
 /// The tarball's entry at `to`, starting `program` with the arguments it says.

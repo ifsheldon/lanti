@@ -124,6 +124,9 @@ fi
 run "$T/nocheck" "$rel" && rc=0 || rc=$?
 check "without a tool that checks signatures, nothing is installed" '[ $rc != 0 ] && [ ! -e "$T/i$n/bin/$CLI" ]'
 
+run "$T/nocheck" "$rel" READER_ALLOW_UNVERIFIED=0 && rc=0 || rc=$?
+check "nor with READER_ALLOW_UNVERIFIED=0" '[ $rc != 0 ] && [ ! -e "$T/i$n/bin/$CLI" ]'
+
 run "$T/nocheck" "$rel" READER_ALLOW_UNVERIFIED=1 && rc=0 || rc=$?
 check "READER_ALLOW_UNVERIFIED=1 installs it, saying it wasn't verified" '[ $rc = 0 ] && grep -qi "not verified" "$T/out"'
 n=$((n + 1))

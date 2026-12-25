@@ -30,6 +30,10 @@ VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/apps/desktop/Cargo.toml" | 
   exit 1
 }
 
+# The licence texts a package carries, by name: all copied but the last, which is made. install.sh
+# has the same list.
+LICENCES="LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt"
+
 # licences <dir> [<target triple> [<package>...]]: the licence texts every package carries, into
 # <dir>: LICENSE (the apps' own, AGPL-3.0), upstream's LICENSE-MIT and LICENSE-APACHE, NOTICE,
 # and THIRD-PARTY-NOTICES.txt (scripts/third-party-notices.py) for that target's build of those
@@ -38,7 +42,7 @@ licences() {
   licences_dir=$1
   shift
   mkdir -p "$licences_dir"
-  for f in LICENSE LICENSE-MIT LICENSE-APACHE NOTICE; do cp "$ROOT/$f" "$licences_dir/$f"; done
+  for f in ${LICENCES% *}; do cp "$ROOT/$f" "$licences_dir/$f"; done
   "${PYTHON:-python3}" "$ROOT/scripts/third-party-notices.py" "$licences_dir/THIRD-PARTY-NOTICES.txt" "$@" >&2
 }
 

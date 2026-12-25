@@ -1,5 +1,14 @@
 # shellcheck shell=sh
 # Sourced after brand.sh by both the Linux packages and the release tarball.
+
+# icons DIR: the app's hicolor icons (apps/desktop/assets/icon) under DIR, named BUNDLE_ID.
+icons() {
+  for size in 16 24 32 36 48 64 128 256 512; do
+    install -Dm644 "$ROOT/apps/desktop/assets/icon/png/icon-$size.png" "$1/hicolor/${size}x${size}/apps/$ID.png"
+  done
+  install -Dm644 "$ROOT/apps/desktop/assets/icon/icon.svg" "$1/hicolor/scalable/apps/$ID.svg"
+}
+
 # word KEY LOCALE: a message of crates/i18n/locales/LOCALE.ftl (a one-line one).
 word() {
   sed -n "s/^$1 = //p" "$ROOT/crates/i18n/locales/$2.ftl"

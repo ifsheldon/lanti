@@ -80,7 +80,7 @@ licences "$payload" "$triple" "$APP" "$LOWER-cli" "$LOWER-setup"
 # The portable app and the CLI are single files: their texts are beside them in the release. Both
 # architectures link the same crates.
 if [ "$label" = x64 ]; then
-  for f in LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt; do
+  for f in $LICENCES; do
     printf '===== %s =====\n\n' "$f"
     cat "$payload/$f"
     echo

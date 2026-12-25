@@ -46,14 +46,6 @@ fetch() {
 
 . scripts/linux-desktop-entry.sh
 
-# icons DIR: the app's hicolor icons (apps/desktop/assets/icon) under DIR, named BUNDLE_ID.
-icons() {
-  for size in 16 24 32 36 48 64 128 256 512; do
-    install -Dm644 "apps/desktop/assets/icon/png/icon-$size.png" "$1/hicolor/${size}x${size}/apps/$ID.png"
-  done
-  install -Dm644 apps/desktop/assets/icon/icon.svg "$1/hicolor/scalable/apps/$ID.svg"
-}
-
 # stage ROOT PREFIX EXEC: binaries, desktop entry, icon, licence texts (share/<BUNDLE_ID>, where
 # About finds THIRD-PARTY-NOTICES.txt) and (optionally) OCR models under ROOT/PREFIX.
 stage() {
@@ -76,14 +68,17 @@ stage() {
 # package FORMAT: the .deb or .rpm, with nfpm (Hex's packaging/linux/nfpm.yaml, written here
 # so the names come from brand.rs).
 package() {
+  # Its version in the folder's name: a newer one isn't taken for the one fetched before.
+  NFPM=2.48.0
+  TOOL=target/tools/nfpm-$NFPM
   case "$(uname -m)" in
-    x86_64) fetch https://github.com/goreleaser/nfpm/releases/download/v2.48.0/nfpm_2.48.0_Linux_x86_64.tar.gz \
-      6d7f9a28b2f397934403950fcbba83f598b08d02edbe79a0815b3b4897341750 target/tools/nfpm/nfpm.tar.gz ;;
-    aarch64) fetch https://github.com/goreleaser/nfpm/releases/download/v2.48.0/nfpm_2.48.0_Linux_arm64.tar.gz \
-      a9a75213763783b7669719e505474c748c5ad7dc66591a195619deb50f85c2f4 target/tools/nfpm/nfpm.tar.gz ;;
+    x86_64) fetch https://github.com/goreleaser/nfpm/releases/download/v$NFPM/nfpm_${NFPM}_Linux_x86_64.tar.gz \
+      6d7f9a28b2f397934403950fcbba83f598b08d02edbe79a0815b3b4897341750 "$TOOL/nfpm.tar.gz" ;;
+    aarch64) fetch https://github.com/goreleaser/nfpm/releases/download/v$NFPM/nfpm_${NFPM}_Linux_arm64.tar.gz \
+      a9a75213763783b7669719e505474c748c5ad7dc66591a195619deb50f85c2f4 "$TOOL/nfpm.tar.gz" ;;
     *) echo "No nfpm for $(uname -m)." >&2; exit 1 ;;
   esac
-  [ -x target/tools/nfpm/nfpm ] || tar -xzf target/tools/nfpm/nfpm.tar.gz -C target/tools/nfpm nfpm
+  [ -x "$TOOL/nfpm" ] || tar -xzf "$TOOL/nfpm.tar.gz" -C "$TOOL" nfpm
   D=target/release/$1/$LOWER
   rm -rf "$D" && mkdir -p "$D"
   stage "$D/root" /usr "$APP"
@@ -173,7 +168,7 @@ EOF
   } > "$D/nfpm.yaml"
   OUTFILE="$OUT/$CLI-$VERSION-linux-$LABEL.$1"
   rm -f "$OUTFILE"
-  (cd "$D" && "$ROOT/target/tools/nfpm/nfpm" package --config nfpm.yaml --packager "$1" --target "$OUTFILE.part" >&2)
+  (cd "$D" && "$ROOT/$TOOL/nfpm" package --config nfpm.yaml --packager "$1" --target "$OUTFILE.part" >&2)
   mv "$OUTFILE.part" "$OUTFILE"
   echo "$OUTFILE"
 }
@@ -194,7 +189,7 @@ uninstall)
   rm -f "$PREFIX/share/mime/packages/$ID.xml"
   rm -f "$PREFIX/share/icons/hicolor/"*"/apps/$ID.png" "$PREFIX/share/icons/hicolor/scalable/apps/$ID.svg"
   rm -rf "$PREFIX/share/$ID/ocr-models"
-  for f in LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt; do rm -f "$PREFIX/share/$ID/$f"; done
+  for f in $LICENCES; do rm -f "$PREFIX/share/$ID/$f"; done
   rmdir "$PREFIX/share/$ID" 2>/dev/null || true
   update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
   update-mime-database "$PREFIX/share/mime" 2>/dev/null || true
