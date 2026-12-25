@@ -5,6 +5,7 @@ use super::ask::Writing;
 use super::{TABLE, view};
 use crate::edit::Closing;
 use crate::library::field_editor::Typed;
+use crate::library::watched_files::{Stamp, stamp};
 use lanti_library::columns::Column;
 use lanti_library::listing::{self, Listing};
 use lanti_library::reffile::{Lost, RefFile};
@@ -92,6 +93,8 @@ pub(super) struct Content {
     pub(super) now: Shown,
     /// The file's bytes as last read or written: another app's change is seen by them.
     pub(super) disk: Arc<[u8]>,
+    /// What the file was before it was read: the watcher's first look needs no reading again.
+    pub(super) stamp: Stamp,
 }
 
 /// Why a file doesn't show.
@@ -102,10 +105,11 @@ pub(super) struct Unreadable {
 }
 
 pub(super) fn read(path: &Path) -> Result<Content, Unreadable> {
+    let stamp = stamp(path);
     let disk = std::fs::read(path).map_err(|e| Unreadable { why: crate::library::why::why_io(path, e), other: false })?;
     let ext = path.extension().map(|e| e.to_string_lossy());
     let file = RefFile::read(&disk, ext.as_deref()).map_err(|e| Unreadable { why: crate::library::why::why(&e), other: true })?;
-    Ok(Content { now: Shown::of(file), disk: disk.into() })
+    Ok(Content { now: Shown::of(file), disk: disk.into(), stamp })
 }
 
 /// A file of a format that isn't changed where it is has two forms: as it was opened, and the

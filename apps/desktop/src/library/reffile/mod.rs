@@ -18,7 +18,6 @@ mod entries;
 mod save;
 mod tabs;
 mod view;
-mod watch;
 
 pub(super) use ask::lost_name;
 pub use ask::{dialogs, holds};
@@ -29,6 +28,7 @@ pub use tabs::*;
 pub use view::body;
 
 use super::strip::{self, Front};
+use super::watched_files::WatchedFiles;
 use crate::app::App;
 use crate::edit::Closing;
 use ask::Writing;
@@ -43,6 +43,7 @@ use rune_kit::SortDir;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::Duration;
 
 /// The extensions that are only ever reference files.
 pub const EXTENSIONS: [&str; 5] = ["bib", "ris", "nbib", "enw", "ciw"];
@@ -63,6 +64,9 @@ const FIRST: u64 = 1 << 40;
 const TABLE: &str = "file-table";
 const SEARCH: &str = "file-search";
 
+/// The open files, for another editor's save, a `git checkout`, an agent's `lib file rekey`.
+static WATCHED: WatchedFiles = WatchedFiles::new("watch-reference-files", Duration::from_secs(1), true);
+
 #[derive(Default)]
 pub struct State {
     open: Vec<Doc>,
@@ -77,7 +81,6 @@ pub struct State {
     /// The shown project's items by what makes two the same paper, and which project's as of when.
     index: Option<(PathBuf, u64, dup::Index)>,
     lane: Lane,
-    watch: watch::Watch,
 }
 
 impl State {
@@ -190,8 +193,13 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         }
     }
     changed |= ask::next(s, tx);
-    for id in s.library.files.watch.changed() {
-        if let Some(d) = find(s, id) {
+    for (path, now) in WATCHED.changed() {
+        // One that is gone may be on its way back, as some programs write a file: what was read
+        // stays till then.
+        if let Some(d) = s.library.files.open.iter_mut().find(|d| d.path == path)
+            && now.is_some()
+            && d.content.as_ref().is_none_or(|c| c.stamp != now)
+        {
             d.look = true;
         }
     }

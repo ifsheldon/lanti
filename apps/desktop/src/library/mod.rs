@@ -133,6 +133,7 @@ mod undo;
 mod unread;
 pub mod view;
 mod watch;
+mod watched_files;
 pub mod welcome;
 mod went;
 mod why;

@@ -489,14 +489,14 @@ pub fn poll(s: &mut App) -> bool {
         watch::shows(s.id, &now);
         s.library.tabs.attachments = now;
     }
-    let news = watch::CHANGED.take();
+    let news = watch::FILES.changed();
     let rev = Some(s.library.back.revision());
     if !news.is_empty() || s.library.tabs.rev != rev {
         follow::check_moved(s);
         s.library.tabs.rev = rev;
     }
-    for dir in news {
-        changed |= written(s, &dir);
+    for dir in news.iter().filter_map(|(file, _)| file.parent()) {
+        changed |= written(s, dir);
     }
     if changed {
         s.mark_dirty();

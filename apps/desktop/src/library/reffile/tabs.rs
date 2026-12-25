@@ -1,7 +1,7 @@
 //! The files' tabs: opened, closed, moved, and kept for the next start.
 
 use super::doc::{Unreadable, read};
-use super::{AT_ONCE, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, ask, doc, find, settled, shown_id, view};
+use super::{AT_ONCE, WATCHED, Doc, EXTENSIONS, FIRST, MAYBE, News, SNIFF, ask, doc, find, settled, shown_id, view};
 use crate::app::App;
 use crate::edit::Closing;
 use crate::library::jobs::guarded;
@@ -153,6 +153,7 @@ pub(in crate::library) fn window_closed(s: &mut App) {
     for d in std::mem::take(&mut s.library.files.open).into_iter().rev() {
         recent(s, d);
     }
+    follow(s);
 }
 
 /// A file closed goes first among the recent ones, unless it couldn't be read.
@@ -173,7 +174,7 @@ thread_local! {
 pub(super) fn follow(s: &mut App) {
     let me = s.id;
     let st = &mut s.library.files;
-    st.watch.follow(st.open.iter().map(|d| (d.id, d.path.clone())).collect());
+    WATCHED.show(me, st.open.iter().map(|d| d.path.clone()).collect());
     OPEN.with_borrow_mut(|all| {
         all.retain(|(w, _)| *w != me);
         all.extend(st.open.iter().map(|d| (me, d.path.clone())));
