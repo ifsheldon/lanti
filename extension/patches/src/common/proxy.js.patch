@@ -1,0 +1,11 @@
+--- a/src/common/proxy.js
++++ b/src/common/proxy.js
+@@ -152,7 +152,7 @@
+ 	 */
+ 	this.onHeadersReceived = (details) => {
+ 		if (Zotero.Proxies.autoRecognize) {
+-			Zotero.Proxies._recognizeProxy(details);
++			Zotero.Lanti.mayRead().then(may => may && Zotero.Proxies._recognizeProxy(details)).catch(Zotero.logError);
+ 		}
+ 	}
+ 
