@@ -41,6 +41,9 @@ pub struct LibConnectorDoc {
     /// For `listening`: the address the browser extension is given.
     #[serde(skip_serializing_if = "Option::is_none")]
     address: Option<String>,
+    /// For `listening`: the collection what is saved goes into, unless the browser picks another; empty for the top.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    collection: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     key: Option<String>,
     /// The item's folder, relative to the project's root.
@@ -104,6 +107,7 @@ impl Host for Cli {
                 project: e.root.to_string_lossy().into_owned(),
                 dry_run: self.dry_run,
                 address: None,
+                collection: None,
                 key: (!e.key.is_empty()).then(|| e.key.clone()),
                 path,
                 message: e.message.clone(),
@@ -116,8 +120,8 @@ impl Host for Cli {
                 What::Added => line(format!("{would}added {key}  {}", path.unwrap_or_default())),
                 What::Attached => line(format!("{would}attached {key}.pdf")),
                 What::Replaced => line(format!("{would}replaced the PDF of {key}")),
-                What::Moved => line(format!("moved {key}  {}", path.unwrap_or_default())),
-                What::Tagged => line(format!("tagged {key}")),
+                What::Moved => line(format!("{would}moved {key}  {}", path.unwrap_or_default())),
+                What::Tagged => line(format!("{would}tagged {key}")),
                 What::Duplicate => line(format!("{key} is there already: nothing changed")),
                 What::Failed | What::Warning => {
                     let said = format!("{}: {why}", if key.is_empty() { e.what.code() } else { key });
@@ -136,7 +140,7 @@ pub fn run(a: &ConnectorArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
     let collection = transfer::parse_collection(a.collection.as_deref().unwrap_or_default()).map_err(super::fail)?;
     // Before it listens: one that can't be made would fail every save. Spelled as its folders are.
     let collection = collection::target(&project, &collection).map_err(super::fail)?.parts;
-    let root = project.root.to_string_lossy().into_owned();
+    let (root, into) = (project.root.to_string_lossy().into_owned(), collection.join("/"));
     let host = Cli { project, collection, dry_run: a.dry_run, json: g.json, net: Net::from_env(), remember: Mutex::default() };
     let running = lanti_connector::serve(a.port, Arc::new(host)).map_err(|e| {
         if e.kind() == std::io::ErrorKind::AddrInUse {
@@ -147,9 +151,10 @@ pub fn run(a: &ConnectorArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
     })?;
     let address = format!("http://127.0.0.1:{}/", running.port());
     if g.json {
-        print_json(&LibConnectorDoc { schema: schema("lib-connector"), event: "listening".into(), project: root, dry_run: a.dry_run, address: Some(address), key: None, path: None, message: None })?;
+        print_json(&LibConnectorDoc { schema: schema("lib-connector"), event: "listening".into(), project: root, dry_run: a.dry_run, address: Some(address), collection: Some(into), key: None, path: None, message: None })?;
     } else {
-        line(format!("saving into {root} what the browser sends to {address} (Ctrl-C stops it)"))?;
+        let into = if into.is_empty() { into } else { format!(", collection {into},") };
+        line(format!("saving into {root}{into} what the browser sends to {address} (Ctrl-C stops it)"))?;
     }
     running.wait();
     Ok(())
