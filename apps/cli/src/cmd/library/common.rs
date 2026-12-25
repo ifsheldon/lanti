@@ -206,14 +206,18 @@ pub(super) fn bad_links(root: &Path, bad: &[Unlinked]) -> Vec<BadLinkDoc> {
 /// Warns of the links that couldn't be made right after what was asked for, which is done. That is
 /// the command's exit status when nothing worse is (`bad_links`, 1): a script that looks at nothing
 /// else hears of them, and doesn't take it for not done (3) and do it again.
-pub(super) fn warn_of_links(bad: &[BadLinkDoc], first_exit: &mut Option<u8>) {
+pub(super) fn warn_of_links(bad: &[BadLinkDoc], dry_run: bool, first_exit: &mut Option<u8>) {
     for b in bad {
-        err_line(&format!("warning: the link {} isn't right: {}", b.path, b.message));
+        err_line(&format!("warning: the link {} {}: {}", b.path, if dry_run { "wouldn't be right" } else { "isn't right" }, b.message));
     }
-    if !bad.is_empty() {
+    if !bad.is_empty() && first_exit.is_none() {
         let links = if bad.len() == 1 { "1 link".to_string() } else { format!("{} links", bad.len()) };
-        err_line(&format!("warning: the rest is done, but {links} couldn't be put right (exit status 1); `{} lib check` lists the links that lead nowhere", crate::out::BIN));
-        first_exit.get_or_insert(exit_for("bad_links"));
+        err_line(&if dry_run {
+            format!("warning: the rest would be done, but {links} couldn't be put right (exit status 1)")
+        } else {
+            format!("warning: the rest is done, but {links} couldn't be put right (exit status 1); `{BIN} lib check` lists the links that lead nowhere")
+        });
+        *first_exit = Some(exit_for("bad_links"));
     }
 }
 

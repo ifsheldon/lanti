@@ -90,9 +90,9 @@ pub fn run(a: &OcrArgs, g: &Global) -> Result<(), Fail> {
         let mode = if a.force { OcrMode::Force } else { OcrMode::Auto };
         let doc = input.doc_for_ocr(mode)?;
         let pages = a.common.pages(input)?;
-        let results = prepare(&doc, &pages, mode, &a.opts)?;
         // A library attachment's result is kept beside it (`library_ocr`), the PDF never changed.
-        let keep = if a.dry_run { None } else { crate::cmd::library_ocr::attachment(&input.name) };
+        let keep = if a.dry_run { None } else { crate::cmd::library_ocr::Keep::of(&input.name, &doc) };
+        let results = prepare(&doc, &pages, mode, &a.opts)?;
         let mut kept = Vec::new();
         for (i, (&p, o)) in pages.iter().zip(results).enumerate() {
             let o = o.expect("auto or force");
@@ -113,8 +113,8 @@ pub fn run(a: &OcrArgs, g: &Global) -> Result<(), Fail> {
             s.push('\n');
             emit(s.as_bytes())?;
         }
-        if let Some((dir, file)) = keep {
-            crate::cmd::library_ocr::save(&dir, &file, kept)?;
+        if let Some(keep) = keep {
+            keep.save(kept)?;
         }
         Ok(())
     })

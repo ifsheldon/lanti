@@ -4,7 +4,7 @@
 use crate::input::Input;
 use crate::Global;
 use crate::out::{Fail, par_map};
-use lanti_library_pdf::preview::Previews;
+use lanti_library_pdf::preview::{MOST_PLACES, Previews};
 use reader_core::CancelToken;
 use reader_ops::inspect::Link;
 use schemars::JsonSchema;
@@ -16,7 +16,7 @@ pub struct Previewed {
     #[serde(flatten)]
     link: Link,
     /// With `--preview`: absent for a link that leaves the document, leads to a page as a whole, or
-    /// whose place can't be told for certain.
+    /// whose place can't be told for certain (none is, on a page more than 500 places are on).
     #[serde(skip_serializing_if = "Option::is_none")]
     preview: Option<Shown>,
 }
@@ -48,7 +48,7 @@ pub fn with(input: &Input, links: Vec<Link>, preview: bool, g: &Global) -> Resul
     let key = |d: &reader_ops::inspect::Dest| (d.page, d.name.clone(), d.x.map(f32::to_bits), d.y.map(f32::to_bits));
     places.sort_by_key(|d| key(d));
     places.dedup_by_key(|d| key(d));
-    let pages: Vec<_> = places.chunk_by(|a, b| a.page == b.page).collect();
+    let pages: Vec<_> = places.chunk_by(|a, b| a.page == b.page).filter(|p| p.len() <= MOST_PLACES).collect();
     let cancel = CancelToken::new();
     let round = |v: f32| (v * 100.0).round() / 100.0;
     let found: std::collections::HashMap<_, _> = par_map(&pages, g.threads, |dests| {

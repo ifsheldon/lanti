@@ -211,9 +211,9 @@ impl Ingest<'_> {
         let attachment = LockEntry { name, hash: pdf.hash.clone(), url: pdf.url.clone() };
         if let Some(from) = pdf.path().filter(|_| !opts.dry_run) {
             lock.upsert(&attachment);
-            put_listed(from, &target, &dir, &lock)?;
             if replaced {
                 // What was recognised on the pages of the one before: other words may be there now.
+                // First, so that a file that can't be taken away leaves everything as it was.
                 let ocr = dir.join(format!("{}{}", attachment.name, item::OCR_SUFFIX));
                 if let Err(e) = std::fs::remove_file(&ocr)
                     && e.kind() != std::io::ErrorKind::NotFound
@@ -221,6 +221,7 @@ impl Ingest<'_> {
                     return Err(Error::io(ocr, e).into());
                 }
             }
+            put_listed(from, &target, &dir, &lock)?;
             self.read_again(pos);
         }
         drop(held);

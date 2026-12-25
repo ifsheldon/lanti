@@ -39,7 +39,7 @@
 
 use crate::fsio::{is_safe_relative, write_atomic};
 use crate::ingest::dup::{self, Rule};
-use crate::ingest::{Hidden, copy_hashing, hidden, into_place, refuse_symlinks, temp_in};
+use crate::ingest::{Hidden, hidden, into_place, refuse_symlinks, temp_in};
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
 use crate::link::{self, Link, State, Unlinked};
 use crate::rename;
@@ -385,9 +385,12 @@ fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
         Err(e) if e.kind() == ErrorKind::CrossesDevices => {}
         r => return r,
     }
-    let copy = copy_hashing(from, to)?;
-    let same = lock::hash_file(from).and_then(|h| (h == copy).ok_or_else(|| std::io::Error::other("its copy on the other disk doesn't have its bytes")));
-    same.and_then(|()| std::fs::remove_file(from)).inspect_err(|_| std::fs::remove_file(to).unwrap_or_default())
+    // Leaves nothing when it fails; what is at `to` after it is ours to take away.
+    crate::clone::copy_file(from, to)?;
+    crate::fsio::sync(to)
+        .and_then(|()| (lock::hash_file(from)? == lock::hash_file(to)?).ok_or_else(|| std::io::Error::other("its copy on the other disk doesn't have its bytes")))
+        .and_then(|()| std::fs::remove_file(from))
+        .inspect_err(|_| std::fs::remove_file(to).unwrap_or_default())
 }
 
 /// How the hidden name an item has on its way starts.
