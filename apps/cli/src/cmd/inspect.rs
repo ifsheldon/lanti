@@ -111,7 +111,7 @@ pub struct LinksArgs {
     pub no_text: bool,
     /// With `--json`: what each link inside the document leads to, as the app shows it beside the
     /// link: the whole reference, the figure with its caption, the equation, the section's start.
-    #[arg(long)]
+    #[arg(long, requires = "json")]
     pub preview: bool,
 }
 
