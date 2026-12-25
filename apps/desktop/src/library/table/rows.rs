@@ -1,12 +1,13 @@
 //! Which rows show, in what order, and which is picked.
 
 use crate::library::backend::remember;
-use crate::library::{Pick, SEARCH, TABLE, prefs, reffile, shown, view};
+use crate::library::{Pick, SEARCH, TABLE, ingest, prefs, reffile, shown};
 use super::columns;
 use crate::app::App;
 use lanti_library::columns::Column;
 use rune::Tx;
 use rune_kit::SortDir;
+use std::borrow::Cow;
 
 /// The list starts at its top again: sorted another way, another collection's or tag's, or what a
 /// search found. Kept on
@@ -15,7 +16,7 @@ use rune_kit::SortDir;
 fn to_top(s: &App, tx: &mut Tx) {
     if !s.library.visible.is_empty() {
         // Not `TableState::reveal`, which selects the row too.
-        tx.scroll_into_view_in(TABLE, view::row_id(s, 0).into_owned());
+        tx.scroll_into_view_in(TABLE, row_id(s, 0).into_owned());
     }
 }
 
@@ -95,4 +96,37 @@ pub fn focus_search(s: &mut App, tx: &mut Tx) {
     }
     tx.focus(SEARCH, true);
     tx.select_all_text(SEARCH);
+}
+
+/// The rows "recognising…" the table shows: none while the project shown is the one before a
+/// switch, kept in view for a moment (`State::stale`), as they're the next one's.
+pub fn pending(s: &App) -> &[std::sync::Arc<ingest::Row>] {
+    if s.library.stale() { &[] } else { &s.library.ingest.rows }
+}
+
+/// The item a table row shows: the rows "recognising…" come first.
+pub fn item_at(s: &App, i: usize) -> Option<usize> {
+    s.library.visible.get(i.checked_sub(pending(s).len())?).copied()
+}
+
+/// The key of row `i`.
+pub fn row_id(s: &App, i: usize) -> Cow<'_, str> {
+    let st = &s.library;
+    if let Some(p) = pending(s).get(i) {
+        return Cow::Owned(format!("pending-{}", p.id));
+    }
+    match (&st.data, item_at(s, i)) {
+        (Some(d), Some(r)) => Cow::Borrowed(d.ids[r].as_str()),
+        _ => Cow::Owned(format!("missing-{i}")),
+    }
+}
+
+/// Move the selection `by` rows from the search field.
+pub fn step(s: &mut App, by: isize, tx: &mut Tx) {
+    let st = &mut s.library;
+    let Some(d) = &st.data else { return };
+    let at = st.table.cursor().and_then(|id| d.by_id.get(id)).and_then(|i| st.visible.iter().position(|v| v == i));
+    let Some(next) = super::beside(at, by, st.visible.len()) else { return };
+    super::go_to(&mut st.table, d.ids[st.visible[next]].clone(), tx);
+    selected(s);
 }

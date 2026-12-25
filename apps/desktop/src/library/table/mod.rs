@@ -3,6 +3,7 @@
 
 pub mod column_drag;
 pub mod columns;
+pub mod items;
 pub mod row_drag;
 pub mod row_menu;
 pub mod rows;

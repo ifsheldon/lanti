@@ -4,7 +4,7 @@
 //! are filtered by, in a strip over the table where each can be changed or cleared.
 
 use crate::library::ingest::by_hand;
-use crate::library::view::{UNREAD_MARK_W, tag_chips_width};
+use super::items::{UNREAD_MARK_W, tag_chips_width};
 use crate::library::{Data, State, TABLE, links};
 use super::{CELL_PAD, title_font};
 use crate::app::App;
