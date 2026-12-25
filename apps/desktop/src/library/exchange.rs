@@ -1,7 +1,7 @@
 //! Annotations to and from other PDF programs (spec 5.2, 15): a copy of a paper with its
 //! annotations drawn on it, the annotations alone as XFDF, and either brought into an item: a file
 //! picked, one dropped on a paper, what a PDF just added came with, or the ones a paper's own PDF
-//! has, which can be changed once they are in the annotation file. `lanti_library_pdf::own` does it, as it
+//! has, which can be changed once they are in the annotation file. `lanti_library_pdf::exchange` does it, as it
 //! does for the command line's `annotate export`, `annotate import` and `lib export`; the files are
 //! read and written on a thread, and what came of it is said in the library's notice (or its error
 //! pill), over the paper too when it was asked for there.
