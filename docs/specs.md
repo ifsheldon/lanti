@@ -1462,6 +1462,7 @@ XFDF（ISO 19444-1）是把 PDF 标注单独存成一个 XML 文件的标准格�
   - 打印的人名：中文名写全名，别的只写姓，带 von、de 这类前缀；两位写成 `A and B`，再多写成 `A et al.`；没有作者时写编者。`lib shelf`、`lib search`、`lib file show` 也这样写。
   - 日期的选项和界面上能按范围筛的列一样：`--year`、`--date`、`--added`、`--modified`、`--accessed`、`--last-read`。写法是一个日期（`2017`、`2017-06`、`2017-06-12`）或一段（`2017-06..2018`，任一头可以空着）；`--year` 还是用连字符（`2015-2018`）。
   - `--last-read` 要用状态库，没有时报错。
+  - 标注的条数叫 `annotation_count`，`lib shelf`、`lib search` 里也是。
   - 每个条目带阅读状态 `status`（`unread`、`reading`、`read`），和应用里显示的一样，规则见第 8 节。状态从应用的状态库里读，只读不写。
   - `--unread` 只列没读的。
   - 状态库不存在时（应用还没运行过），不带 `status`；这时用 `--unread` 报错并说明原因。

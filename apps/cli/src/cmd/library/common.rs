@@ -186,7 +186,7 @@ pub struct ItemSummary {
     pub(super) status: Option<&'static str>,
     /// Attachments on disk.
     pub(super) attachments: usize,
-    pub(super) annotations: usize,
+    pub(super) annotation_count: usize,
     /// The item's files that don't read (`lib check` says why).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) unreadable: Vec<String>,
@@ -222,7 +222,7 @@ pub(super) fn summary(i: &Item) -> ItemSummary {
         incomplete: i.incomplete,
         status: None,
         attachments: i.attachments().iter().filter(|a| a.on_disk).count(),
-        annotations: i.annotation_count,
+        annotation_count: i.annotation_count,
         unreadable: i.errors.iter().map(|e| e.file.clone()).collect(),
     }
 }
