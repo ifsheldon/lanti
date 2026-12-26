@@ -3,8 +3,9 @@
 //!
 //! Errors (the project's files contradict each other or don't read):
 //! `unparseable`, `key_mismatch`, `invalid_key`, `duplicate_key`, `hash_mismatch`,
-//! `annotation_invalid`, `annotation_unknown_file`; `left_half_way`: a hidden folder or file that a
-//! move or rename stopped half way left, which may be all there is of an item or a collection.
+//! `annotation_invalid`, `annotation_unknown_file`; `unreadable`: a folder or an item's file can't be
+//! read; `left_half_way`: a hidden folder or file that a move or rename stopped half way left, which
+//! may be all there is of an item or a collection.
 //! Warnings (the state is legitimate but wants a look):
 //! - `file_missing`: `lock.toml` lists a file that isn't on disk. Attachments may be left out of
 //!   version control and fetched later by their URL and hash (spec 4.6), so a clone without its
@@ -12,7 +13,7 @@
 //! - `annotation_unlocated`: waits for a person to place it again (spec 5);
 //! - `asset_not_locked`: `metadata.toml` tracks an asset `lock.toml` doesn't list yet;
 //! - `attachment_not_locked`: a file beside `ref.bib` that `lock.toml` doesn't list;
-//! - `refs_missing`, `unreadable`: a reference directory isn't there, a folder doesn't read;
+//! - `refs_missing`: a reference directory isn't there;
 //! - `refs_nested`: a reference directory is inside another, so it adds nothing;
 //! - `reserved_key`: the key is a name Windows reserves (`aux`, `con`, `com1`...): the folder
 //!   reads here but can't exist on Windows;

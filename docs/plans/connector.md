@@ -1,7 +1,7 @@
 # 浏览器采集：剩下的事
 
 服务、桌面端、Chrome、Firefox 和 Safari 的扩展都做完了，行为写在[规格](../specs/browser.md) 7.5。
-这里留着：对标的上游怎么跟，没试过的，Safari，发布，以及更靠后的两件事。
+这里留着：对标的上游怎么跟，没试过的，发布，以及更靠后的两件事。
 
 ## 对标的上游
 
@@ -10,7 +10,7 @@
 | 子模块 | 固定在 | 用来做什么 |
 |---|---|---|
 | `zotero-pins/zotero-connectors` | 5.0.219 | 扩展本身，也是协议和行为的对照 |
-| `zotero-pins/zotero` | 11.0（`05bb1422`，见下） | 桌面端。写服务端时对照它怎样应答扩展（`xpcom/server/server_connector.js`、`saveSession.js`），文献库的 PDF 识别也是照它写的（`xpcom/recognizeDocument.js`） |
+| `zotero-pins/zotero` | 11.0（`05bb1422`） | 桌面端。写服务端时对照它怎样应答扩展（`xpcom/server/server_connector.js`、`saveSession.js`），文献库的 PDF 识别也是照它写的（`xpcom/recognizeDocument.js`） |
 | `zotero-pins/translators` | 2026-12-21 的 `3c096d46` | 755 个网站的抓取脚本，约 13 MB。扩展的仓库没有带 |
 
 扩展自己还有五个子模块，由它的提交固定。上游是拿这一套一起测、一起发布的。构建我们的扩展时，`translate`、`utilities`、`zotero-schema` 用这一套；`zotero` 用上面单独固定的 11.0；`zotero-google-docs-integration` 用一个空的代替。
@@ -27,11 +27,11 @@
 - 服务端收条目时，类型和字段以桌面端那份（`zotero-pins/zotero/resource/schema/global`）为准。
 - `zotero-schema` 太旧是上游的一个 bug。扩展用它把 CSL JSON 转成条目，Zenodo 这类 InvenioRDM 网站和少数 DOI 注册机构走这条路。存 arXiv 不走。
   - 2026-12-22 用固定的代码试过：预印本、数据集、软件和标准都变成 `document`，版本号、标准号、预印本的 DOI、PMID 和会议名直接丢掉。在 Safari 里用扩展 5.0.216 也证实了：存 `ultraviolet.library.nyu.edu/records/p4gvb-msg85`，类型是数据集，版本号 `v1.0` 没了。
-  - 上游知道要换，没有写明后果：[#390](https://github.com/zotero/zotero-connectors/issues/390)（2022 年）、[#427](https://github.com/zotero/zotero-connectors/issues/427)（2023 年），都还开着。
+  - 上游知道要换，没有写明后果：[#390](https://github.com/zotero/zotero-connectors/issues/390)（2022 年，2026-12-22 关了）、[#427](https://github.com/zotero/zotero-connectors/issues/427)（2023 年，还开着）。
   - 上游 2026-12-22 修了，已经进了扩展的测试版。等下一个正式版出来，把固定的位置挪过去，再按上面几类试一遍。
   - 我们试过的修法：把 `zotero-schema` 和 `utilities` **一起**换成新的，试过上面几类都对。只换前者会报错，因为 `utilities` 里的字段清单也旧。
-- Zenodo 的记录现在都存成期刊论文。Zenodo 把页面上的类型标签从 `<span>` 换成了 `<a>`，`InvenioRDM.js` 的 `detectWeb()` 只找 `span[aria-label="Resource type"]`，找不到就当成期刊论文（2026-12-22 查了 7 条记录，都是这样）。修法：选择器里去掉 `span`。
-- 这两个 bug 只记在这里，我们不打补丁，等上游修（所有者 2026-12-22：都不是常遇到的）。已由所有者反映到 Zotero 论坛：[类型表](https://forums.zotero.org/discussion/135297)有了答复并修好，[Zenodo](https://forums.zotero.org/discussion/135296) 还没有回复。
+- Zenodo 的记录现在都存成期刊论文。Zenodo 把页面上的类型标签从 `<span>` 换成了 `<a>`，`InvenioRDM.js` 的 `detectWeb()` 只找 `span[aria-label="Resource type"]`，找不到就当成期刊论文（2026-12-22 查了 7 条记录，都是这样）。上游 2026-12-22 修了（`f9d28aee`），在我们固定的提交之后。把 `zotero-pins/translators` 挪过去就有，挪完按上面几类各存一条试试。
+- 这两个 bug 只记在这里，我们不打补丁，等上游修（所有者 2026-12-22：都不是常遇到的）。已由所有者反映到 Zotero 论坛：[类型表](https://forums.zotero.org/discussion/135297)和 [Zenodo](https://forums.zotero.org/discussion/135296) 都修好了。
 
 平时克隆本仓库不会取这些（设了 `update = none`），构建应用也用不到。要用时：
 
@@ -51,7 +51,7 @@ git -C zotero-pins/zotero submodule update --init --depth 1 resource/schema/glob
 
 - 在子模块里检出新的版本，看完两个版本之间的差别，再提交新的位置。提交说明里写从哪个版本到哪个版本、和我们有关的改动。
 - 扩展和桌面端都只跟发布的版本，不跟 `main`。两个各跟各的，不要求同一天发布。
-- 2026-12-22，桌面端从 10.0.10 到 11.0（2026-12-21 发布）。11.0 的标签还没推到 GitHub，固定的是 `11.0` 分支在发布当天的最后一个提交；标签出来以后核对一下。和我们有关的：
+- 2026-12-22，桌面端从 10.0.10 到 11.0（2026-12-21 发布）。固定的提交就是标签 `11.0.0`（2026-12-26 核对过）。和我们有关的：
   - 扩展导入一段文献记录时（`/connector/import`），记录里的附件路径一律当网址处理，不是 http(s) 的不存。网页给的内容不能指着本机的文件让应用去拿。我们不收这个请求，扩展里也去掉了，不受影响。
   - 存到哪里，在开始存的那一刻定下来：之后切换窗口或标签页，后来的更新仍然落在原来那里。我们已经照做（规格 7.5）。
   - PDF 识别的规则没有变。类型表的类型和字段没有变，只把 `originalDate` 算成日期。

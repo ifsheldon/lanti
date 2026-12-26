@@ -61,7 +61,7 @@
 
 - **`std::mem::DropGuard`（1.100）。** 把一个值和一个闭包包在一起，离开作用域时不管走哪条路（正常返回、`?`、panic）都会运行闭包；事情做成了就 `DropGuard::dismiss(guard)`，闭包不再运行。原来每个这样的地方都要自己写一个结构体和一个 `Drop`。最早的两处：
 
-  - 添加条目（`ingest`）：下载到临时文件、在暂存文件夹里把条目拼好，中间任何一步失败都要把它们删掉。原来的 `Cleanup` 结构体（带一个 `keep()`）没有了，现在是 `ingest/staged.rs` 的 `hidden_file()` 和 `hidden()`，返回 `Hidden`（`DropGuard<PathBuf, fn(PathBuf)>`），离开作用域就删掉。
+  - 添加条目（`ingest`）：下载到临时文件、在暂存文件夹里把条目拼好，中间任何一步失败都要把它们删掉。原来的 `Cleanup` 结构体（带一个 `keep()`）没有了，现在是 `hidden.rs` 的 `file()` 和 `folder()`，返回 `Hidden`（`DropGuard<PathBuf, fn(PathBuf)>`），离开作用域就删掉。
   - 状态库的事务（`engine.rs` 的 `tx`）：
 
     ```rust
@@ -120,7 +120,7 @@
 - **`Path::is_empty`（1.98）。** 代替 `p.as_os_str().is_empty()`。`Path::parent()` 对 `a.pdf` 返回的是空路径而不是 `None`，所以“父目录为空就用当前目录”这种判断有好几处。
 - **`String::from_utf16le`、`from_utf16be`（1.98）。** 直接从字节读 UTF-16，不用自己两个两个拼。用在读 UTF-16 的文献文件（`crates/ref-formats`）。
 - **`bool::toggle`（1.100）。** `x.toggle()` 代替 `x = !x`，路径长的时候不用写两遍。
-- **`LazyLock`（1.80）。** 第一次用到时才初始化的静态量。标注文件监视器的共享状态原来是 `Mutex<Option<Watched>>`，每个用到的地方都要处理“还没初始化”，一共四个永远走不到的 `None` 分支；现在是 `LazyLock<Mutex<Watched>>`，一开始就是空的监视表，行为一样。正则仍然用 `pattern::re(&CELL, "…")`（`OnceLock`）：模式写在用它的那一行，比挪到文件顶上的 `LazyLock` 好读，不值得为了统一去改。
+- **`LazyLock`（1.80）。** 第一次用到时才初始化的静态量。能在编译时建好的不用它：监视打开着的文件的那张表（`WatchedFiles`）就是普通的 `static`，一开始是空的，不必到处处理“还没初始化”。`ref-formats` 的正则用 `pattern::re(&CELL, "…")`（`OnceLock`）：模式写在用它的那一行，比挪到文件顶上的 `LazyLock` 好读。`library-pdf` 的 `preview.rs` 有几个，放在文件顶上，用 `LazyLock`。
 - **`LocalKey::set`、`with_borrow`（1.73）。** 线程局部的 `RefCell` 直接 `KEY.set(v)`、`KEY.with_borrow(f)`，不用 `with(|c| *c.borrow_mut() = v)`。
 
 ### let 链（1.88，2024 版）
@@ -186,7 +186,7 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 ### 在哪里配置
 
-- `crates/library`、`crates/library-pdf`、`crates/library-zotero`、`crates/state`、`crates/connector`、`crates/ref-formats`、`crates/default-app`、`crates/trash` 八个 crate：各自 `Cargo.toml` 的 `[lints.rust]`（`unsafe_code = "forbid"`，`default-app` 是 `deny`，见下）、`[lints.clippy]` 和 `[lints.cargo]`（`unused_dependencies = "deny"`）。
+- `crates/library`、`crates/library-pdf`、`crates/library-zotero`、`crates/state`、`crates/connector`、`crates/ref-formats`、`crates/default-app`、`crates/trash` 八个 crate：各自 `Cargo.toml` 的 `[lints.rust]`（`unsafe_code = "forbid"`，`library` 和 `default-app` 是 `deny`，见下）、`[lints.clippy]` 和 `[lints.cargo]`（`unused_dependencies = "deny"`）。
 - 桌面应用和 CLI 是和上游共用的 crate，不能整个 crate 开，否则上游的模块也会被管到，每次合并上游都要改它们的代码。所以只在我们自己模块的根上用内部属性开同一张表：`apps/desktop/src/library/mod.rs` 和 `apps/cli/src/cmd/library/mod.rs` 开头的 `#![forbid(unsafe_code)]` 和 `#![warn(clippy::…)]`。子模块继承这个级别。
 - 十处的列表要一致（八个 crate 和两个应用里的 `library` 模块）。差别只有两处：CLI 那张不开 `print_stdout`（CLI 的输出就是写 stdout）；应用那张多开 `print_stderr`（应用里写 stderr 的只有 `READER_TRACE` 的那一个函数）。`[lints.cargo]` 管的是整个 crate 的依赖表，只能写在我们自己的八个 crate 里。
 - 加一条或去一条，十处一起改，再在这里写一句为什么。漏改一处，`scripts/guardrails.sh` 会指出来。
@@ -230,7 +230,7 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 **属性。** `allow_attributes`、`allow_attributes_without_reason`。见下一节。
 
-**`unsafe_code = "forbid"`。** 文献库不需要 `unsafe`。原生库按 `AGENTS.md` 的规则放在后端 trait 后面，不在这几个 crate 里。唯一的例外是 `crates/default-app`：读和改系统的默认程序要直接调 macOS 和 Windows 的接口，没有安全的封装。它设成 `deny`，在调用的地方用 `#[expect(unsafe_code, reason = "…")]` 单独放行。
+**`unsafe_code = "forbid"`。** 文献库不需要 `unsafe`。原生库按 `AGENTS.md` 的规则放在后端 trait 后面，不在这几个 crate 里。例外有两个，都是要直接调系统的接口，没有安全的封装：`crates/default-app` 读和改系统的默认程序，`crates/library` 在 Windows 上按系统的时区算日期（`time.rs`，只有一处）。它们设成 `deny`，在调用的地方用 `#[expect(unsafe_code, reason = "…")]` 单独放行。
 
 ### 怎么正确地关掉一条
 
@@ -238,7 +238,7 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 能用 `expect` 的只有这几类情况：
 
-- 不变量是真的，而且就在眼前。例如 `pattern::compile` 编译的正则是本 crate 源码里的常量，不是输入，编译不过是 bug，测试第一次跑到就会发现。所有正则都走这一个函数，所以整个 crate 只有这一个 `expect_used`。
+- 不变量是真的，而且就在眼前。例如 `pattern::compile` 编译的正则是本 crate 源码里的常量，不是输入，编译不过是 bug，测试第一次跑到就会发现。`ref-formats` 的正则都走这一个函数，所以整个 crate 只有这一个 `expect_used`；`library-pdf` 的 `preview.rs` 也有这样一个 `compile`。
 - 截断就是本意。例如 OCR 层和状态库存的是 `f32`，从 `f64` 取最近的那个值正是想要的。
 - 行为就是要这样。例如 Zotero 识别器的锁要横跨整个请求，因为正是这把锁让请求一个接一个地发。
 

@@ -1,9 +1,9 @@
 //! The person's preferences, in one file they can read, edit, back up and copy to another
 //! computer: `settings.toml` in the config folder (`AppDirs::config`: `~/Library/Application
 //! Support/<id>`, `%APPDATA%\<id>`, `$XDG_CONFIG_HOME/<id>`). Every setting is in it, at its
-//! default until it's changed, with a comment on what it takes (`every.rs`): the file is written
-//! once the first launch is over, and what it lacks is added with the next change. What Settings
-//! shows is here, and what it leaves out. Machine state (offers shown, scanners, the session) isn't:
+//! default until it's changed, with a comment on what it takes (`every.rs`): what the file lacks is
+//! added at each launch, once a window shows (`complete_once`). What Settings shows is here, and what
+//! it leaves out. Machine state (offers shown, scanners, the session) isn't:
 //! `state`.
 //!
 //! Read once, the first time a setting is asked for (a few hundred bytes: microseconds, written
