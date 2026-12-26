@@ -160,4 +160,5 @@ characters and bullets at 140.
 
 The app shows those notes under "What's new". GitHub's release page shows them too, unless the version
 has an announcement, `docs/releases/announcements/<version>.md`: a first release or a big one is told in
-prose there. `@REPO@`, `@VERSION@` and `@COMMIT@` in it are filled in, and how to install follows it.
+prose there, and its `# title` is the release's. `@REPO@`, `@VERSION@` and `@COMMIT@` in it are filled in,
+and how to install follows it.

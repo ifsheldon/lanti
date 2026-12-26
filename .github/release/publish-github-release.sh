@@ -15,12 +15,18 @@ tag="v$v"
 temporary=$(mktemp -d)
 trap 'rm -rf "${temporary:?}"' EXIT
 
-# The version's announcement when it has one, else its notes (the app's own, under "What's new")
-# without their "# " title, which the release has; then how to install.
-notes="$release_root/docs/releases/${v%%-*}.md"
-announcement="$release_root/docs/releases/announcements/${v%%-*}.md"
+# The version's announcement when it has one, whose "# " title is the release's; else its notes (the
+# app's own, under "What's new"), whose title only the app shows. Then how to install.
+text="$release_root/docs/releases/announcements/${v%%-*}.md"
+title="$NAME $v"
+if [ -f "$text" ]; then
+  title=$(sed -n '1s/^# //p' "$text")
+  [ -n "$title" ] || die "$text must start with a # title."
+else
+  text="$release_root/docs/releases/${v%%-*}.md"
+fi
 {
-  if [ -f "$announcement" ]; then cat "$announcement"; else sed 1d "$notes"; fi
+  sed 1d "$text"
   echo
   cat "$here/notes.md"
 } | sed -e "s|@NAME@|$NAME|g" -e "s|@CLI@|$CLI|g" -e "s|@REPO@|$repo|g" -e "s|@VERSION@|$v|g" -e "s|@COMMIT@|$RELEASE_COMMIT|g" > "$temporary/notes.md"
@@ -33,7 +39,7 @@ elif ! grep -qi 'release not found' "$temporary/error"; then
   cat "$temporary/error" >&2
   die "Can't tell whether $tag has a draft already."
 fi
-gh release create "$tag" -R "$repo" --draft --target "$RELEASE_COMMIT" --title "$NAME $v" --notes-file "$temporary/notes.md" "$dist"/*
+gh release create "$tag" -R "$repo" --draft --target "$RELEASE_COMMIT" --title "$title" --notes-file "$temporary/notes.md" "$dist"/*
 mkdir "$temporary/mirror"
 gh release download "$tag" -R "$repo" --dir "$temporary/mirror"
 diff -r "$dist" "$temporary/mirror" || die "GitHub's files differ from the release's."
