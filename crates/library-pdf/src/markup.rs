@@ -308,7 +308,7 @@ pub fn text_at(tp: &TextPage, space: &PageSpace, places: &[Vec<f64>]) -> Option<
 /// that are the attachment's page (none when it was deleted, several when duplicated), found by
 /// the page object, which deleting, inserting and moving pages leave as it is. An attachment may
 /// list one object as several of its pages: they are told apart by their order.
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct PageMap {
     /// For each page of the edited document, the attachment's page it is (0-based), if any.
     original: Vec<Option<usize>>,
@@ -342,10 +342,20 @@ impl PageMap {
     pub fn identity(&self) -> bool {
         self.original.iter().enumerate().all(|(i, o)| *o == Some(i))
     }
+}
 
-    /// The same pages in the same places as `other`.
-    pub fn same(&self, other: &PageMap) -> bool {
-        self.original == other.original
+/// What places a layer's marks: which of the attachment's pages each page is, and how it is shown.
+/// The marks are placed by the pages as they were when it was made, so a page moved, turned or
+/// cropped since needs another.
+#[derive(Clone, PartialEq)]
+pub struct Placing {
+    map: PageMap,
+    spaces: Vec<Option<PageSpace>>,
+}
+
+impl Placing {
+    pub fn of(doc: &EditDoc) -> Placing {
+        Placing { map: PageMap::of(doc), spaces: (0..doc.page_count()).map(|i| PageSpace::edited(doc, i)).collect() }
     }
 }
 

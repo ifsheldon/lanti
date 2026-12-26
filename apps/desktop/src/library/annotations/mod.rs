@@ -47,7 +47,7 @@ use crate::app::App;
 use reader_i18n::t;
 use lanti_library::item::ANNOTATION_FILE;
 use lanti_library::{Annotation, AnnotationFile};
-use lanti_library_pdf::markup::{Layer, PageMap};
+use lanti_library_pdf::markup::{Layer, Placing};
 use reader_ops::edit::EditDoc;
 use reader_ops::pdf::Ref;
 use rune::El;
@@ -110,9 +110,10 @@ pub struct Drawn {
     pub(in crate::library) gone: bool,
     /// The layer's annotations.
     refs: Rc<[Known]>,
-    /// Where the attachment's pages are in the edited document when the layer was last drawn,
-    /// and the editor's revision then: deleting, inserting or moving pages draws it again.
-    pages: Option<(u64, PageMap)>,
+    /// Where the attachment's pages were in the edited document, and how each was shown, when the
+    /// layer was last drawn, and the editor's revision then: deleting, inserting, moving, turning
+    /// or cropping pages draws it again.
+    pages: Option<(u64, Placing)>,
     /// There is a layer (one lost with its editor is drawn again).
     layer: bool,
 }
@@ -377,7 +378,7 @@ fn draw(s: &mut App, i: usize) {
     let Some(ed) = crate::edit::editor_at(s, i) else { return };
     let layer = Layer::of(&ed.doc, &list, &file, &hidden.iter().map(String::as_str).collect::<Vec<_>>());
     let drawn = layer.lay(&mut ed.doc);
-    let (map, n) = ((ed.doc.revision(), PageMap::of(&ed.doc)), ed.doc.layer().len());
+    let (map, n) = ((ed.doc.revision(), Placing::of(&ed.doc)), ed.doc.layer().len());
     let refs: Rc<[Known]> = drawn.into_iter().map(|(id, page, r)| (r, id.into(), page)).collect();
     let Some(m) = mode_mut(s, i) else { return };
     let old = std::mem::replace(&mut m.shown.refs, refs);
@@ -416,18 +417,18 @@ fn renumbered(s: &mut App, i: usize, old: &[Known]) {
     }
 }
 
-/// The pages moved since the layer was drawn (an edit or an undo deleted, inserted or moved
-/// some): the layer is drawn again on the pages they are now. The map is worked out only when
-/// the editor's revision changed.
+/// The pages moved, turned or were cropped since the layer was drawn (an edit or an undo): the
+/// layer is drawn again on the pages as they are now. That is worked out only when the editor's
+/// revision changed.
 fn pages_moved(s: &mut App, i: usize) -> bool {
     let Some(rev) = s.tabs[i].edit.editor.as_ref().map(|e| e.doc.revision()) else { return false };
     let Some(m) = mode(s, i) else { return false };
-    let Some((seen, map)) = &m.shown.pages else { return false };
+    let Some((seen, placing)) = &m.shown.pages else { return false };
     if *seen == rev {
         return false;
     }
-    let now = s.tabs[i].edit.editor.as_ref().map(|e| PageMap::of(&e.doc));
-    let moved = now.as_ref().is_some_and(|now| !now.same(map));
+    let now = s.tabs[i].edit.editor.as_ref().map(|e| Placing::of(&e.doc));
+    let moved = now.as_ref().is_some_and(|now| now != placing);
     if let (Some(m), Some(now)) = (mode_mut(s, i), now) {
         m.shown.pages = Some((rev, now));
     }

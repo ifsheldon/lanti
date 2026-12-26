@@ -9,7 +9,7 @@ use reader_ops::edit::{EditDoc, PageGeom};
 /// file keeps places). The engine's render transform (`/Rotate` and the crop box's offset
 /// included) and its inverse; without it (a backend that doesn't say) the page is taken as
 /// unrotated with its box at the origin.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PageSpace {
     to_user: [f64; 6],
     to_page: [f64; 6],

@@ -639,4 +639,41 @@ mod tests {
         assert_eq!(comments(&path), ["3", "four"], "{:?}", b.edit.error);
         let _ = std::fs::remove_dir_all(&root);
     }
+
+    /// A page turned or taken back, in this window or another, keeps its marks where they were on it.
+    #[test]
+    fn marks_turn_with_their_page() {
+        let (root, [path, _]) = project("marks-turn");
+        let mut a = crate::app::init_headless();
+        a.tabs.clear();
+        a.open_path(path.clone());
+        let markup = Markup { shape: Shape::Square([20.0, 30.0, 80.0, 50.0]), color: [1.0, 0.9, 0.2], opacity: 1.0, ..Default::default() };
+        apply(&mut a, Op::AddMarkup { page: 0, markup, id: "box".into(), date: "2026-12-22T00:00:00Z".into() }).unwrap();
+        let mut b = crate::app::beside(&a);
+        b.open_path(path);
+        // The middle of the mark, as shares of the page's width and height.
+        let at = |s: &App| {
+            let doc = s.tabs[0].doc.as_ref().unwrap();
+            let (size, r) = (doc.page_sizes()[0], doc.annots(0)[0].rect);
+            [f32::midpoint(r[0], r[2]) / size.w, f32::midpoint(r[1], r[3]) / size.h]
+        };
+        let is = |s: &App, want: [f32; 2]| assert!(at(s).iter().zip(want).all(|(a, b)| (a - b).abs() < 0.01), "{:?} {want:?}", at(s));
+        let settle = |s: &mut App, other: &mut App| {
+            annotations::poll(s);
+            crate::documents::poll(s);
+            crate::documents::poll(other);
+            annotations::poll(other);
+        };
+        let [x, y] = at(&a);
+        let turned = [1.0 - y, x];
+        apply(&mut b, Op::Rotate { pages: vec![0], degrees: 90, absolute: false }).unwrap();
+        settle(&mut b, &mut a);
+        is(&a, turned);
+        is(&b, turned);
+        crate::edit::undo(&mut b);
+        settle(&mut b, &mut a);
+        is(&a, [x, y]);
+        is(&b, [x, y]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
