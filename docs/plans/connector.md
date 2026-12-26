@@ -165,7 +165,13 @@ extension/build.sh
 提交之前（要填的内容在 [connector-stores.md](connector-stores.md)）：
 
 - [x] Mozilla、Chrome 和 Edge 的开发者账号，由所有者来开（2026-12-24）。
-- [ ] 先公开发布应用、更新官网。没有应用，审核员试不了扩展；隐私页的新文字也要在官网上。
+- [x] 先公开发布应用、更新官网（2026-12-27）。没有应用，审核员试不了扩展；隐私页的新文字也要在官网上。
+
+提交：
+
+- [x] Chrome，0.1.0，2026-12-27 送审，通过后自动公开。商店给的 ID 是 `pkdhcijnhhodenmgnanemjpajgjnceip`，网址是 `https://chromewebstore.google.com/detail/<ID>`。因为要访问所有网站，商店说会做更深入的审核。
+- [ ] Firefox。提交前要所有者重新登录，做两步验证，同意分发协议。
+- [ ] Edge，和 Chrome 用同一个包。
 
 上架之后：
 

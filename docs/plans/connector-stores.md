@@ -77,6 +77,17 @@ The extension needs the Lanti app running on the same computer.
 No account or password is needed. The extension talks to the app at http://127.0.0.1:20353.
 ```
 
+Chrome 只收 500 个字符，用这一份：
+
+```text
+Needs the Lanti app on the same computer; no account.
+1. Install it from https://lanti.reify.ing/download/ and open it. Create a library when it asks.
+2. Open https://arxiv.org/abs/1706.03762 and click the extension's button.
+3. The first click opens a small window saying what the extension reads. Choose Agree; the save goes on by itself.
+4. Choose Save in the panel at the top right. The paper and its PDF appear in Lanti.
+The extension talks to the app at http://127.0.0.1:20353.
+```
+
 ## Chrome：隐私那一页
 
 **Single purpose**
