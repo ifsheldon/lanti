@@ -45,10 +45,11 @@
  		}
  	],
  	"web_accessible_resources": [
-@@ -54,13 +37,12 @@
+@@ -53,14 +36,12 @@
+ 		"progressWindow/progressWindow.html",
  		"modalPrompt/modalPrompt.html",
  		"browserAttachmentMonitor/browserAttachmentMonitor.html",
- 		"test/data/journalArticle-single.html",
+-		"test/data/journalArticle-single.html",
 -		"lib/SingleFile/single-file-hooks-frames.js",
  		"inject/pageSaving.js",
  		"translateWeb.js",
@@ -61,7 +62,7 @@
  	"icons": {
  		"16": "Icon-16.png",
  		"32": "Icon-32.png",
-@@ -79,11 +61,13 @@
+@@ -79,11 +60,13 @@
  		}
  	},
  	"minimum_chrome_version": "55",

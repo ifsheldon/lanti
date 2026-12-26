@@ -51,18 +51,18 @@
  		}
  	],
  	"sandbox": {
-@@ -58,10 +34,8 @@
+@@ -58,10 +34,7 @@
  			"images/*",
  			"progressWindow/progressWindow.html",
  			"modalPrompt/modalPrompt.html",
 -			"confirm/confirm.html",
- 			"test/data/journalArticle-single.html",
+-			"test/data/journalArticle-single.html",
  			"browserAttachmentMonitor/browserAttachmentMonitor.html",
 -			"lib/SingleFile/single-file-hooks-frames.js",
  			"inject/pageSaving.js",
  			"translateWeb.js",
  			"itemSaver.js"
-@@ -71,7 +45,7 @@
+@@ -71,7 +44,7 @@
  	"content_security_policy": {
  		"extension_pages": "script-src 'self'; object-src 'self'"
  	},
@@ -71,7 +71,7 @@
  	"icons": {
  		"16": "Icon-16.png",
  		"32": "Icon-32.png",
-@@ -89,5 +63,5 @@
+@@ -89,5 +62,5 @@
  			}
  		}
  	},
