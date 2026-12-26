@@ -1907,7 +1907,7 @@ pub fn frame(s: &App, k: &Kit, sidebar: bool, notes: bool, col_h: f32, content: 
     // them. On a box of its own, since `clip_rounded` on the frame would clip its shadows too.
     // With no tab, or one that couldn't open (or is locked), there's nothing for the toolbar
     // to say. A mode's row is on the toolbar's side of the pages, next to them.
-    let rows = [crate::edit::crop::row_el(s, k), crate::scan::row_el(s, k), crate::library::hooks::edit_mode::row_el(s, k)].into_iter().flatten();
+    let rows = [crate::edit::crop::row_el(s, k), crate::scan::row_el(s, k), crate::overlay::row_el(s, k), crate::library::hooks::edit_mode::row_el(s, k)].into_iter().flatten();
     let bar = s.tab().is_some_and(|t| t.error.is_none()).then(|| toolbar(s, k));
     let (over, under): (Vec<El>, Vec<El>) = if s.toolbar_bottom { (Vec::new(), rows.chain(bar).collect()) } else { (bar.into_iter().chain(rows).collect(), Vec::new()) };
     let inside = col()
