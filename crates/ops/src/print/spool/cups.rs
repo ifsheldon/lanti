@@ -395,7 +395,9 @@ mod exec {
 
     fn command(bin: &Path) -> Command {
         let mut c = Command::new(bin);
-        c.env("LC_ALL", "C").env("LANG", "C").stdin(Stdio::null());
+        // On macOS CUPS speaks the system's language whatever `LANG` says, unless `SOFTWARE` is set
+        // (as for a CGI): what's read here is its English.
+        c.env("LC_ALL", "C").env("LANG", "C").env("SOFTWARE", "CUPS").stdin(Stdio::null());
         c
     }
 
