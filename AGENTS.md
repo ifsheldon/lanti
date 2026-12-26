@@ -26,6 +26,8 @@ The documents live in `docs/`, written in Chinese but for `interaction.md` and t
 - `dev/review.md`: the kinds of bug that keep coming back, the rule against each and how to look for
   it. Read it before a code review, and before changing what writes files, waits or runs on a thread.
 - `perf/`: the performance comparison with Zotero: scripts and how to run them.
+- `sample-stories/`: the short stories the website's trial shows, one for each language, and what sets them.
+  `scripts/site-stories.sh` puts them on the site.
 
 When something is decided, write it into `specs.md`. When something is deliberately left for
 later, add a line to `plan.md`'s deferred section and remove it when it's done. Bugs people report

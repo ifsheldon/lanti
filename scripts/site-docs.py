@@ -14,7 +14,11 @@ What is written by hand:
   it says of a page is that page's description.
 - docs/*.md beside it: the documentation, served as it is too.
 
-From these come index.html, download/index.html, docs/<page>/index.html (start.md is docs/index.html)
+- story/story.pdf, .bib and cover.jpg of each language: the short story in the trial's library
+  (scripts/site-stories.sh). Its page, scripts/site/story.html, is the address to share it by: it opens
+  the trial on the story, and says what the story is where the link is shown.
+
+From these come index.html, download/index.html, story/index.html, docs/<page>/index.html (start.md is docs/index.html)
 and llms-full.txt, which are committed, so the site is still plain files. The version on the download
 page is the desktop app's. Every language has the same pages, sections, commands and links as English.
 Every link inside the site has to lead somewhere, and every page has to say what is shown where its
@@ -202,6 +206,16 @@ def frame(tag, words, path, title, about, more=""):
     }
 
 
+def story(tag, words):
+    """The page a story is shared by: what it says is from the story's entry."""
+    _, _, locale, root = next(l for l in LANGUAGES if l[0] == tag)
+    bib = read(f"{root}story/story.bib")
+    field = lambda name: re.sub(r"[{}]", "", re.search(rf"^\s*{name} = \{{(.*)\}},?$", bib, re.M)[1])
+    trial = json.loads((PARTS / "try.json").read_text(encoding="utf-8"))[tag]
+    around = {"tag": tag, "dir": ' dir="rtl"' if tag == "ar" else "", "locale": locale, "root": f"/{root}", "base": BASE}
+    return fill("story", around | {"name": words["name"], "title": field("title"), "abstract": field("abstract"), "pdf": trial["pdf"]})
+
+
 def words_of(tag, root):
     read_words = lambda t: json.loads((PARTS / f"{t}.json").read_text(encoding="utf-8"))
     words, english = read_words(tag), read_words("en")
@@ -233,6 +247,7 @@ def build(tag, root):
     made = {
         f"{root}index.html": fill("home", frame(tag, words, "", words["title"], words["about"])),
         f"{root}download/index.html": fill("download", frame(tag, words, "download/", words["download_title"], words["download_about"])),
+        f"{root}story/index.html": story(tag, words),
     }
     groups = contents(root)
     pages = [p for _, ps in groups for p in ps]

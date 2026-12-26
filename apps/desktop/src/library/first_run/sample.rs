@@ -1,23 +1,48 @@
-//! The library of the browser build: one paper, in memory, to look at (`crate::library::ON_DISK`). The page
-//! brings its PDF (assets/web/try.js) under the name [`PDF`]; until it's in, and if it never comes,
-//! the paper shows as one whose attachment isn't here.
+//! The library of the browser build, in memory, to look at (`crate::library::ON_DISK`): a paper, and
+//! the short story in the app's language. The page (assets/web/try.js) knows the stories and brings
+//! the PDFs, each under the name of its attachment; until one is in, and if it never comes, it shows
+//! as an item whose attachment isn't here.
 
 use crate::app::App;
 use crate::library::{Data, Load, State};
-use lanti_library::{Entry, Item, Library, LockEntry, Project};
-use std::cell::Cell;
+use js_sys::Array;
+use lanti_library::{Collection, Entry, Item, Library, LockEntry, Project};
+use reader_i18n::Language;
+use std::cell::{Cell, OnceCell, RefCell};
 use std::path::{Path, PathBuf};
+use wasm_bindgen::JsCast;
 
-thread_local! {
-    /// The paper was opened before its PDF was in: it opens when it comes.
-    static WANTED: Cell<bool> = const { Cell::new(false) };
+/// Something the library can have: its entry, and its PDF's name.
+struct Text {
+    bib: Entry,
+    pdf: String,
+    tags: Vec<String>,
+    /// The language it is written in, for a story: it's in the library while the app speaks that.
+    language: Option<String>,
 }
 
-/// The name the page gives the paper's file, and the attachment's.
-pub const PDF: &str = "Attention Is All You Need.pdf";
+impl Text {
+    fn dir(&self) -> PathBuf {
+        Path::new(ROOT).join(REFS).join(&self.bib.key)
+    }
+
+    /// The path that stands for its PDF, where the item has its attachment.
+    fn path(&self) -> PathBuf {
+        self.dir().join(&self.pdf)
+    }
+}
+
+thread_local! {
+    static TEXTS: OnceCell<Vec<Text>> = const { OnceCell::new() };
+    /// The PDFs that are in.
+    static HERE: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
+    /// The language the library's story was last chosen by.
+    static SHOWN: Cell<Option<Language>> = const { Cell::new(None) };
+}
+
+const PDF: &str = "Attention Is All You Need.pdf";
 const ROOT: &str = "/library";
 const REFS: &str = "refs";
-const KEY: &str = "vaswani2017attention";
 
 /// The abstract is arXiv's (its metadata is public domain, CC0).
 const BIB: &str = r"@inproceedings{vaswani2017attention,
@@ -32,50 +57,84 @@ const BIB: &str = r"@inproceedings{vaswani2017attention,
 }
 ";
 
-/// The path that stands for the paper's PDF, where the item has its attachment.
-pub fn pdf_path() -> PathBuf {
-    dir().join(PDF)
+fn texts<T>(f: impl FnOnce(&[Text]) -> T) -> T {
+    TEXTS.with(|t| f(t.get_or_init(read)))
 }
 
-/// The paper is opened and its PDF isn't here: true while the page is still fetching it (and says
+/// The paper, after every language's story as the page has them: its language, its PDF's name, its BibTeX.
+fn read() -> Vec<Text> {
+    let text = |bib: &str, pdf: String, tags: Vec<String>, language: Option<String>| {
+        Entry::parse_one(bib).inspect_err(|e| tracing::warn!("the entry of {pdf}: {e}")).ok().map(|bib| Text { bib, pdf, tags, language })
+    };
+    let stories = crate::pwa::call("stories", &[]).and_then(|l| l.dyn_into::<Array>().ok()).unwrap_or_default();
+    let stories = stories.iter().filter_map(|s| {
+        let s = s.dyn_into::<Array>().ok()?;
+        text(&s.get(2).as_string()?, s.get(1).as_string()?, Vec::new(), Some(s.get(0).as_string()?))
+    });
+    stories.chain(text(BIB, PDF.to_string(), vec!["transformer".to_string()], None)).collect()
+}
+
+/// Where the library has the PDF the page calls `name`, if it's one of its own.
+pub fn path_of(name: &str) -> Option<PathBuf> {
+    texts(|t| t.iter().find(|t| t.pdf == name).map(Text::path))
+}
+
+/// The PDFs that are in: each opens again from there, so its bytes stay.
+pub fn paths() -> Vec<PathBuf> {
+    HERE.with_borrow(Clone::clone)
+}
+
+/// An item is opened and its PDF isn't here: true while the page is still fetching it (and says
 /// so), and then it opens once it's in.
-pub fn wait() -> bool {
-    let coming = crate::pwa::call("paperWanted", &[]).is_some_and(|v| v.is_truthy());
-    WANTED.set(coming);
-    coming
+pub fn wait(item: &Item) -> bool {
+    item.main_attachment().is_some_and(|name| crate::pwa::call("paperWanted", &[name.into()]).is_some_and(|v| v.is_truthy()))
 }
 
-/// Its PDF is in: the paper has it. True when it was opened meanwhile, and is to open now.
-pub fn came(s: &mut App) -> bool {
-    s.library.show_sample(true);
-    WANTED.take()
+/// The PDF at `path` is in: its item has it. True when it's to open now: it was opened meanwhile, or
+/// the page's address asked for it.
+pub fn came(s: &mut App, path: PathBuf) -> bool {
+    let open = path.file_name().and_then(|n| n.to_str()).and_then(|name| crate::pwa::call("paperCame", &[name.into()]));
+    HERE.with_borrow_mut(|h| h.push(path));
+    s.library.show_sample();
+    open.is_some_and(|v| v.is_truthy())
 }
 
-fn dir() -> PathBuf {
-    Path::new(ROOT).join(REFS).join(KEY)
-}
-
-fn data(here: bool) -> Option<Data> {
-    let bib = Entry::parse_one(BIB).inspect_err(|e| tracing::warn!("the sample's entry: {e}")).ok()?;
-    // Named, with no hash: nothing here compares it.
-    let lock = vec![LockEntry { name: PDF.to_string(), hash: None, url: None }];
-    let tags = vec!["transformer".to_string()];
-    let mut item = Item::in_memory(dir(), REFS, lanti_library::Collection::default(), bib, lock, tags);
-    // As if added today (std's clock panics in a page; Rune's asks the browser).
-    let now = rune::time::SystemTime::now().duration_since(rune::time::UNIX_EPOCH).ok().and_then(|d| i64::try_from(d.as_secs()).ok());
-    item.added = now.map(lanti_library::time::format_utc);
-    if here {
-        item.files.push(PDF.to_string());
+/// The app speaks another language: the story is that one's. True when it was changed.
+pub(in crate::library) fn follow(s: &mut App) -> bool {
+    let other = SHOWN.get() != Some(Language::current());
+    if other {
+        s.library.show_sample();
     }
+    other
+}
+
+fn data() -> Data {
+    // As if added today (std's clock panics in a page; Rune's asks the browser), the story last: the list
+    // starts with what was.
+    let now = rune::time::SystemTime::now().duration_since(rune::time::UNIX_EPOCH).ok().and_then(|d| i64::try_from(d.as_secs()).ok());
+    let added = |before: i64| now.map(|t| lanti_library::time::format_utc(t - before));
+    let tag = Language::current().tag();
+    let item = |t: &Text| {
+        // Named, with no hash: nothing here compares it.
+        let lock = vec![LockEntry { name: t.pdf.clone(), hash: None, url: None }];
+        let mut item = Item::in_memory(t.dir(), REFS, Collection::default(), t.bib.clone(), lock, t.tags.clone());
+        item.added = added(i64::from(t.language.is_none()));
+        if HERE.with_borrow(|h| h.contains(&t.path())) {
+            item.files.push(t.pdf.clone());
+        }
+        item
+    };
+    let items = texts(|all| all.iter().filter(|t| t.language.as_deref().is_none_or(|l| l == tag)).map(item).collect());
     let config = lanti_library::project::ProjectConfig { name: None, refs: vec![REFS.to_string()] };
     let project = Project { root: PathBuf::from(ROOT), marker: crate::brand::PROJECT_FILE.to_string(), config };
-    Some(Data::new(Library { project, items: vec![item], problems: Vec::new(), collections: Vec::new(), links: Vec::new() }))
+    Data::new(Library { project, items, problems: Vec::new(), collections: Vec::new(), links: Vec::new() })
 }
 
 impl State {
-    /// The paper shown, picked so that its details do too; `here`, once its PDF is in.
-    pub(in crate::library) fn show_sample(&mut self, here: bool) {
-        self.data = data(here).map(std::rc::Rc::new);
+    /// What there is, with one picked so that its details show too.
+    pub(in crate::library) fn show_sample(&mut self) {
+        SHOWN.set(Some(Language::current()));
+        self.data = Some(std::rc::Rc::new(data()));
         self.data_rev += 1;
         self.current = Some(PathBuf::from(ROOT));
         self.load = Load::Ready;

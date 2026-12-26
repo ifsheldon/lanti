@@ -233,7 +233,7 @@ pub use super::annotations::ask_copy as asking_where_copied;
 /// them in it.
 pub use super::reffile::{is as is_reference_file, named as named_as_references, none_unsaved, openable, window_with};
 #[cfg(target_arch = "wasm32")]
-pub use super::first_run::sample::{PDF as SAMPLE, came as sample_came, pdf_path as sample_path};
+pub use super::first_run::sample::{came as sample_came, path_of as sample_path, paths as sample_paths};
 
 // ---- Changing a document ----
 

@@ -236,7 +236,7 @@ impl State {
             assets: details::Assets::default(),
         };
         #[cfg(target_arch = "wasm32")]
-        s.show_sample(false);
+        s.show_sample();
         s.take_projects();
         let start = p.project.filter(|p| s.projects.iter().any(|k| &k.path == p)).or_else(|| s.global.clone()).or_else(|| s.projects.first().map(|k| k.path.clone()));
         if let Some(path) = start {

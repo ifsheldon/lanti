@@ -32,6 +32,9 @@
 #no h1 { margin: 0 0 8px; font-size: 20px; line-height: 28px; font-weight: 600; text-wrap: balance }
 #no p { margin: 0 0 24px; color: var(--dim); text-wrap: balance; word-break: keep-all }
 #no a { display: inline-block; padding: 8px 18px; border-radius: 8px; background: var(--accent); color: var(--on); font-weight: 600; text-decoration: none }
+#no a[hidden] { display: none }
+#no .pdf:not([hidden]) { margin-bottom: 8px }
+#no .pdf:not([hidden]) + a { background: none; color: var(--accent) }
 #no a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 /* A double-click that misses the app picks no words here. */
 #boot, #try, #home { -webkit-user-select: none; user-select: none }

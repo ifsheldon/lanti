@@ -61,6 +61,10 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         connector::follow(s);
         changed |= connector::show(s, tx);
     }
+    #[cfg(target_arch = "wasm32")]
+    {
+        changed |= super::first_run::sample::follow(s);
+    }
     changed
 }
 

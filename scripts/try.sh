@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The page on the site where the reader can be tried, served at /try/ beside site/: the browser
-# build (scripts/web.sh) with a library of one paper, that paper open, and none of what only an app of its own needs (the
-# first visit's notice, installing, offline use, Google Drive, text recognition).
+# build (scripts/web.sh) with a library of a paper and a short story (scripts/site-stories.sh), and
+# none of what only an app of its own needs (the first visit's notice, installing, offline use,
+# Google Drive, text recognition).
 #   scripts/try.sh                 # into target/try
 #   scripts/try.sh --out D
 #   scripts/try.sh --from B        # from a browser build already in B, which is left as it is
@@ -47,7 +48,12 @@ pages = set(re.findall(r'<a href="[^"]*" lang="([^"]+)" hreflang=', pathlib.Path
 if not words.keys() == app == pages:
     sys.exit(f"the languages differ: try.json {sorted(words)}, the app {sorted(app)}, the site {sorted(pages)}")
 for tag, w in words.items():
-    w |= {"get": html.unescape(json.loads((site / f"{tag}.json").read_text(encoding="utf-8"))["get"]), "home": folder(tag)}
+    bib = pathlib.Path(f"site{folder(tag)}story/story.bib").read_text(encoding="utf-8")
+    title = re.sub(r"[{}]", "", re.search(r"^\s*title = \{(.*)\},?$", bib, re.M)[1])
+    w |= {"get": html.unescape(json.loads((site / f"{tag}.json").read_text(encoding="utf-8"))["get"]), "home": folder(tag), "story": f"{title}.pdf", "bib": bib}
+# The library tells them apart by the name.
+if len({w["story"] for w in words.values()}) != len(words) or any("/" in w["story"] for w in words.values()):
+    sys.exit(f"the stories need titles of their own, without a slash: {[w['story'] for w in words.values()]}")
 script = (web / "try.js").read_text(encoding="utf-8")
 if script.count("const WORDS = {};") != 1:
     sys.exit("try.js: the place for its words isn't there")
