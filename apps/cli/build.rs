@@ -1,4 +1,4 @@
-//! Windows: the executable's DLL search order. It is shipped standalone and runs from the
+//! Windows: the executable's stack, and its DLL search order. It is shipped standalone and runs from the
 //! Downloads folder, where a planted DLL named as one it imports (dnsapi, dwrite, oleaut32,
 //! combase, ws2_32: not KnownDLLs) would load before System32's (tests/load_flags.rs).
 //!
@@ -14,5 +14,8 @@ fn main() {
     }
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+        // The main thread's stack, 1 MB unless said, as Linux and macOS have it: setting up every
+        // command takes over 1 MB in a debug build (under 0.2 MB in a release one).
+        println!("cargo:rustc-link-arg-bins=/STACK:8388608");
     }
 }
