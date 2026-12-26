@@ -11,7 +11,7 @@
 |---|---|---|
 | `zotero-pins/zotero-connectors` | 5.0.219 | 扩展本身，也是协议和行为的对照 |
 | `zotero-pins/zotero` | 11.0（`05bb1422`） | 桌面端。写服务端时对照它怎样应答扩展（`xpcom/server/server_connector.js`、`saveSession.js`），文献库的 PDF 识别也是照它写的（`xpcom/recognizeDocument.js`） |
-| `zotero-pins/translators` | 2026-12-21 的 `3c096d46` | 755 个网站的抓取脚本，约 13 MB。扩展的仓库没有带 |
+| `zotero-pins/translators` | 2026-12-25 的 `7c0e2633` | 756 个网站的抓取脚本，约 13 MB。扩展的仓库没有带 |
 
 扩展自己还有五个子模块，由它的提交固定。上游是拿这一套一起测、一起发布的。构建我们的扩展时，`translate`、`utilities`、`zotero-schema` 用这一套；`zotero` 用上面单独固定的 11.0；`zotero-google-docs-integration` 用一个空的代替。
 新旧差得很多（2026-12-22 查的）：
@@ -29,9 +29,11 @@
   - 2026-12-22 用固定的代码试过：预印本、数据集、软件和标准都变成 `document`，版本号、标准号、预印本的 DOI、PMID 和会议名直接丢掉。在 Safari 里用扩展 5.0.216 也证实了：存 `ultraviolet.library.nyu.edu/records/p4gvb-msg85`，类型是数据集，版本号 `v1.0` 没了。
   - 上游知道要换，没有写明后果：[#390](https://github.com/zotero/zotero-connectors/issues/390)（2022 年，2026-12-22 关了）、[#427](https://github.com/zotero/zotero-connectors/issues/427)（2023 年，还开着）。
   - 上游 2026-12-22 修了，已经进了扩展的测试版。等下一个正式版出来，把固定的位置挪过去，再按上面几类试一遍。
+  - 视频的作者受同一个旧表影响：旧表里视频的第一种角色是导演，扩展就把作者当导演交来；第 48 版里第一种是创作者，导演没有对应的 BibTeX 字段。兰亭收的时候把没有创作者的视频的导演当创作者（2026-12-26，用 Zenodo 的视频试过），上游换了新表也不用拿掉。
   - 我们试过的修法：把 `zotero-schema` 和 `utilities` **一起**换成新的，试过上面几类都对。只换前者会报错，因为 `utilities` 里的字段清单也旧。
-- Zenodo 的记录现在都存成期刊论文。Zenodo 把页面上的类型标签从 `<span>` 换成了 `<a>`，`InvenioRDM.js` 的 `detectWeb()` 只找 `span[aria-label="Resource type"]`，找不到就当成期刊论文（2026-12-22 查了 7 条记录，都是这样）。上游 2026-12-22 修了（`f9d28aee`），在我们固定的提交之后。把 `zotero-pins/translators` 挪过去就有，挪完按上面几类各存一条试试。
-- 这两个 bug 只记在这里，我们不打补丁，等上游修（所有者 2026-12-22：都不是常遇到的）。已由所有者反映到 Zotero 论坛：[类型表](https://forums.zotero.org/discussion/135297)和 [Zenodo](https://forums.zotero.org/discussion/135296) 都修好了。
+- Zenodo 的记录曾经都存成期刊论文：Zenodo 把页面上的类型标签从 `<span>` 换成了 `<a>`，抓取脚本找不到。上游 2026-12-22 修好了，固定的位置 2026-12-26 挪了过去，用真的扩展各存了一条：数据集、软件、预印本、期刊论文、报告、学位论文、演示、视频，类型都对。版本号还是丢，那是上一条的缘故。
+  - Zenodo 把文件的预览嵌在页面里，文件大的时候，页面要十几秒甚至更久才算加载完。扩展等页面加载完才认，这之前按钮上写的是“网页”，点了就存成网页记录。上游也是这样，没有去改。
+- 类型表和 Zenodo 这两个 bug 只记在这里，我们不打补丁，等上游修（所有者 2026-12-22：都不是常遇到的）。已由所有者反映到 Zotero 论坛：[类型表](https://forums.zotero.org/discussion/135297)和 [Zenodo](https://forums.zotero.org/discussion/135296) 都修好了。
 
 平时克隆本仓库不会取这些（设了 `update = none`），构建应用也用不到。要用时：
 
@@ -56,11 +58,12 @@ git -C zotero-pins/zotero submodule update --init --depth 1 resource/schema/glob
   - 存到哪里，在开始存的那一刻定下来：之后切换窗口或标签页，后来的更新仍然落在原来那里。我们已经照做（规格 7.5）。
   - PDF 识别的规则没有变。类型表的类型和字段没有变，只把 `originalDate` 算成日期。
   - 扩展（5.0.219）和抓取脚本（`3c096d46`，11.0 自带的也是这个提交）没有新的。
+- 2026-12-26，抓取脚本从 `3c096d46` 到 `7c0e2633`，比桌面端 11.0 自带的新四个提交：InvenioRDM（Zenodo 的类型，见上）、LingBuzz、纽约公共图书馆，新加了 DergiPark。不等桌面端，因为扩展上架以后，改正要再过一次商店的审核才到用户手里。
 - 抓取脚本坏了，修好提给上游，再把固定的位置往前挪，不在这里改。
 
 ### 抓取脚本的许可
 
-755 个脚本里，643 个写明 AGPL，36 个写明 GPL，1 个是 Apache 2.0（`Intellixir.js`），**75 个没写许可**（2026-12-22 数的）。兰亭的应用是 AGPL-3.0，写明的这几种都能一起分发。
+756 个脚本里，644 个写明 AGPL，36 个写明 GPL，1 个是 Apache 2.0（`Intellixir.js`），**75 个没写许可**（2026-12-26 数的）。兰亭的应用是 AGPL-3.0，写明的这几种都能一起分发。
 
 - 没写的多是老脚本，比上游要求写许可更早。上游的检查只看改动过的脚本，缺许可也只是警告，所以 `ScienceDirect.js`、`Amazon.js` 今年改过，仍然没有。
 - 上游的说法：
