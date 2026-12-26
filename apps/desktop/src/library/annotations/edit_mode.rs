@@ -16,7 +16,10 @@ use rune_theme_opencode::icons as ic;
 /// The row's tools; those below that the person has in their own toolbar follow them.
 const ROW: [&str; 8] = ["edit-text", "image", "sign", "stamps", "redact", "crop", "rotate-left", "rotate-right"];
 /// The others that change the PDF.
-const REST: [&str; 9] = ["stamp", "insert", "scan", "split", "header-footer", "number", "flatten", "encrypt", "reduce"];
+const REST: [&str; 21] = [
+    "stamp", "insert", "scan", "split", "header-footer", "number", "flatten", "encrypt", "reduce", "replace-pages", "reverse-pages", "page-size", "trim-margins", "add-margins", "arrange-on-sheets", "make-booklet",
+    "convert-to-greyscale", "remove-watermarks", "remove-metadata", "repair-accessibility", "restrict-permissions",
+];
 
 fn edits(id: &str) -> bool {
     ROW.contains(&id) || REST.contains(&id)

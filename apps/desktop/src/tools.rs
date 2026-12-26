@@ -433,7 +433,9 @@ pub fn more(s: &App, k: &Kit, rest: &[&'static Command]) -> Menu {
         return m;
     }
     // Every tool by what it's for, first: the panel it opens is under this button (toolbox.rs).
-    if let Some(e) = crate::commands::by_id(crate::toolbox::ID).filter(|e| e.is_enabled(s)) {
+    // Not on a paper being read: most of them change the PDF (library/annotations/edit_mode.rs).
+    let changes = !edit_mode::reading(s);
+    if let Some(e) = crate::commands::by_id(crate::toolbox::ID).filter(|e| changes && e.is_enabled(s)) {
         m = m.item(MenuItem::new(e.title()).key("more-all-tools").icon(&crate::toolbox::TOOLBOX).on_select_tx(move |s: &mut App, tx: &mut Tx| {
             s.custom.menu = None;
             e.run(s, tx);
@@ -477,7 +479,6 @@ pub fn more(s: &App, k: &Kit, rest: &[&'static Command]) -> Menu {
     }
     // The inserts under where they go, and the page dialogs (`page_commands`: Extract, which acts
     // on selected pages, is the strip's).
-    let changes = !edit_mode::reading(s);
     if changes && s.tab().is_some_and(|t| t.doc.is_some()) {
         use crate::edit::page_commands::{self, Scope};
         let close = |s: &mut App| s.custom.menu = None;
@@ -486,12 +487,8 @@ pub fn more(s: &App, k: &Kit, rest: &[&'static Command]) -> Menu {
     }
     let groups: [(&str, &[&str]); 2] = [(t::more_add(), &["image", "measure"]), (t::more_document(), &["reduce", "encrypt", "flatten-forms-and-markup", "replace-pages", "print"])];
     for (title, ids) in groups {
-        let ids = if changes { ids } else { ids.strip_prefix(&["reduce", "encrypt", "flatten-forms-and-markup"]).unwrap_or(&[]) };
-        if ids.is_empty() {
-            continue;
-        }
         m = m.group_label(title);
-        for e in ids.iter().filter_map(|id| crate::commands::by_id(id)) {
+        for e in ids.iter().filter_map(|id| crate::commands::by_id(id)).filter(|e| changes || !e.tool.is_some_and(|(id, _)| edit_mode::takes(s, id))) {
             m = m.item(item(e));
         }
         m = m.separator();
