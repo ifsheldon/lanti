@@ -67,6 +67,7 @@
   "windows_line": "The installer isn’t signed yet, so Windows shows a warning: click “More info”, then “Run anyway”.",
   "windows_get": "Download for Windows",
   "windows_arm": "For Arm computers",
+  "windows_x64": "For Intel and AMD computers",
   "linux_line": "For Ubuntu 22.04, Debian 12, Fedora 35 or later. One command installs it, and it updates itself from then on:",
   "linux_package": "Or download a package:",
   "appimage": "Runs without installing",

@@ -67,6 +67,7 @@
   "windows_line": "安装程序还没有签名，Windows 会弹出警告：点“更多信息”，再点“仍要运行”。",
   "windows_get": "下载 Windows 版",
   "windows_arm": "Arm 电脑用这个",
+  "windows_x64": "Intel 和 AMD 电脑用这个",
   "linux_line": "需要 Ubuntu 22.04、Debian 12、Fedora 35 或更新。一条命令就能装好，以后自动更新：",
   "linux_package": "也可以下载安装包：",
   "appimage": "不用安装，直接运行",

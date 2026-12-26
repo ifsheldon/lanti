@@ -67,6 +67,7 @@
   "windows_line": "설치 프로그램에 아직 서명이 없어 Windows에서 경고가 표시됩니다. “추가 정보”를 클릭한 다음 “실행”을 클릭하세요.",
   "windows_get": "Windows용 다운로드",
   "windows_arm": "Arm 컴퓨터용",
+  "windows_x64": "Intel 및 AMD 컴퓨터용",
   "linux_line": "Ubuntu 22.04, Debian 12, Fedora 35 이상이 필요합니다. 명령 하나로 설치되고, 그 뒤로는 자동으로 업데이트됩니다.",
   "linux_package": "패키지를 다운로드해도 됩니다.",
   "appimage": "설치 없이 실행",

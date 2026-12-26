@@ -67,6 +67,7 @@
   "windows_line": "安裝程式還沒有簽章，Windows 會跳出警告：按「其他資訊」，再按「仍要執行」。",
   "windows_get": "下載 Windows 版",
   "windows_arm": "Arm 電腦用這個",
+  "windows_x64": "Intel 和 AMD 電腦用這個",
   "linux_line": "需要 Ubuntu 22.04、Debian 12、Fedora 35 或以上版本。一行指令就能裝好，之後會自動更新：",
   "linux_package": "也可以下載套件：",
   "appimage": "不用安裝，直接執行",

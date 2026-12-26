@@ -13,7 +13,7 @@
 
 <h2>Windows</h2>
 <p>{{windows_line}}</p>
-<p><a class="button" href="https://github.com/ifsheldon/lanti/releases/download/v{{version}}/lanti-setup-{{version}}-windows-x64.exe">{{windows_get}}</a> <a class="other" href="https://github.com/ifsheldon/lanti/releases/download/v{{version}}/lanti-setup-{{version}}-windows-arm64.exe">{{windows_arm}}</a></p>
+<p><a class="button" href="https://github.com/ifsheldon/lanti/releases/download/v{{version}}/lanti-setup-{{version}}-windows-x64.exe">{{windows_get}}</a> <a class="other" data-x64="{{windows_x64|attr}}" href="https://github.com/ifsheldon/lanti/releases/download/v{{version}}/lanti-setup-{{version}}-windows-arm64.exe">{{windows_arm}}</a></p>
 
 <h2>Linux</h2>
 <p>{{linux_line}}</p>
@@ -29,5 +29,6 @@
 
 <p class="more"><a href="{{root}}docs/#install">{{to_install}}</a> <a href="https://github.com/ifsheldon/lanti/releases/tag/v{{version}}">{{to_files}}</a> <a href="/try/">{{to_try}}</a></p>
 </div></main>
+<script src="/arm.js"></script>
 {{>foot}}</body>
 </html>

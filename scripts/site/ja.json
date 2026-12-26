@@ -67,6 +67,7 @@
   "windows_line": "インストーラにはまだ署名がないため、Windowsの警告が表示されます。「詳細情報」をクリックし、「実行」をクリックしてください。",
   "windows_get": "Windows版をダウンロード",
   "windows_arm": "Arm搭載パソコン用",
+  "windows_x64": "Intel・AMD搭載パソコン用",
   "linux_line": "Ubuntu 22.04、Debian 12、Fedora 35以降に対応しています。次のコマンドひとつでインストールでき、その後は自動でアップデートされます：",
   "linux_package": "パッケージをダウンロードすることもできます：",
   "appimage": "インストールせずに実行",

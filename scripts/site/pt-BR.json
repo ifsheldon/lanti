@@ -67,6 +67,7 @@
   "windows_line": "O instalador ainda não é assinado, por isso o Windows mostra um aviso: clique em “Mais informações” e depois em “Executar assim mesmo”.",
   "windows_get": "Baixar para Windows",
   "windows_arm": "Para computadores Arm",
+  "windows_x64": "Para computadores Intel e AMD",
   "linux_line": "Para Ubuntu 22.04, Debian 12, Fedora 35 ou posterior. Um comando instala o Lanti, que depois se atualiza sozinho:",
   "linux_package": "Ou baixe um pacote:",
   "appimage": "Roda sem instalar",

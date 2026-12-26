@@ -67,6 +67,7 @@
   "windows_line": "El instalador aún no está firmado, así que Windows muestra una advertencia: haz clic en «Más información» y luego en «Ejecutar de todas formas».",
   "windows_get": "Descargar para Windows",
   "windows_arm": "Para ordenadores Arm",
+  "windows_x64": "Para ordenadores Intel y AMD",
   "linux_line": "Para Ubuntu 22.04, Debian 12, Fedora 35 o posterior. Se instala con un solo comando y, a partir de ahí, se actualiza solo:",
   "linux_package": "O descarga un paquete:",
   "appimage": "Funciona sin instalar nada",

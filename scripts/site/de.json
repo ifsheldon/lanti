@@ -67,6 +67,7 @@
   "windows_line": "Das Installationsprogramm ist noch nicht signiert, deshalb zeigt Windows eine Warnung: Klicke auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.",
   "windows_get": "Für Windows laden",
   "windows_arm": "Für Arm-Computer",
+  "windows_x64": "Für Intel- und AMD-Computer",
   "linux_line": "Ab Ubuntu 22.04, Debian 12 oder Fedora 35. Ein Befehl installiert Lanti, danach aktualisiert es sich selbst:",
   "linux_package": "Oder lade ein Paket herunter:",
   "appimage": "Läuft ohne Installation",

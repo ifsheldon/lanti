@@ -67,6 +67,7 @@
   "windows_line": "برنامج التثبيت غير موقّع بعد، لذا يعرض Windows تحذيرًا: انقر «مزيد من المعلومات»، ثم «تشغيل على أي حال».",
   "windows_get": "تنزيل لنظام Windows",
   "windows_arm": "لأجهزة Arm",
+  "windows_x64": "لأجهزة Intel وAMD",
   "linux_line": "لأنظمة Ubuntu 22.04 وDebian 12 وFedora 35 أو أحدث. يكفي أمر واحد لتثبيته، ثم يحدّث نفسه بنفسه:",
   "linux_package": "أو نزّل حزمة:",
   "appimage": "يعمل دون تثبيت",
