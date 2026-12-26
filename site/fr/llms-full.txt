@@ -22,6 +22,12 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 Sous macOS, sous Windows et avec cette commande, Lanti se met à jour tout seul. Avec un paquet Linux, il vous signale les nouvelles versions et c’est à vous de les télécharger.
 
+Sous Windows, vous pouvez aussi l’installer en exécutant ceci dans PowerShell :
+
+```powershell
+irm https://github.com/ifsheldon/lanti/releases/latest/download/install.ps1 | iex
+```
+
 Pour vous faire une idée, [essayez-le dans votre navigateur](https://lanti.reify.ing/try/), sans rien installer. Cette version d’essai contient une nouvelle et un article, vous ne pouvez pas y ajouter les vôtres, et le navigateur doit prendre en charge WebGPU.
 
 ### La ligne de commande seule

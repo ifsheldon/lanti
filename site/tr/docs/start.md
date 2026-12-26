@@ -16,6 +16,12 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 macOS’ta, Windows’ta ve bu komutla yüklediğinizde Lanti kendini günceller. Linux paketi kullanıyorsanız yeni sürüm çıktığında haber verir, indirmek size kalır.
 
+Windows’ta PowerShell’de şunu çalıştırarak da yükleyebilirsiniz:
+
+```powershell
+irm https://github.com/ifsheldon/lanti/releases/latest/download/install.ps1 | iex
+```
+
 Önce bir göz atmak isterseniz hiçbir şey yüklemeden [tarayıcınızda deneyin](/try/). Deneme sürümünde bir öykü ve bir makale vardır, kendi makalenizi ekleyemezsiniz ve tarayıcınızın WebGPU’yu desteklemesi gerekir.
 
 ## Yalnızca komut satırı {#cli-only}

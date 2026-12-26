@@ -16,6 +16,12 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 يحدّث Lanti نفسه بنفسه على macOS وعلى Windows وعند تثبيته بهذا الأمر. أما إذا ثبّتّه من حزمة Linux، فإنه يخبرك بصدور إصدار جديد وتنزّله أنت.
 
+وعلى Windows، يمكنك أيضًا تثبيته بتشغيل هذا في PowerShell:
+
+```powershell
+irm https://github.com/ifsheldon/lanti/releases/latest/download/install.ps1 | iex
+```
+
 إن أردت إلقاء نظرة أولًا، [فجرّبه في متصفحك](/try/) دون تثبيت أي شيء. في النسخة التجريبية قصة قصيرة وورقة واحدة، ولا يمكنك إضافة أوراقك إليها، ويجب أن يدعم متصفحك WebGPU.
 
 ## سطر الأوامر وحده {#cli-only}

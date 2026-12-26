@@ -16,6 +16,12 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 Di macOS, di Windows, dan jika diinstal dengan perintah ini, Lanti memperbarui dirinya sendiri. Jika Anda memakai paket Linux, Lanti memberi tahu saat ada versi baru dan Anda mengunduhnya sendiri.
 
+Di Windows, Anda juga dapat menginstalnya dengan menjalankan ini di PowerShell:
+
+```powershell
+irm https://github.com/ifsheldon/lanti/releases/latest/download/install.ps1 | iex
+```
+
 Ingin melihat-lihat dulu? [Coba di browser](/try/), tanpa menginstal apa pun. Versi percobaan ini berisi satu cerita pendek dan satu makalah, Anda tidak dapat menambahkan makalah sendiri, dan browser Anda harus mendukung WebGPU.
 
 ## Baris perintah saja {#cli-only}

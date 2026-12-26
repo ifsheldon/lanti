@@ -68,6 +68,7 @@
   "windows_get": "Baixar para Windows",
   "windows_arm": "Para computadores Arm",
   "windows_x64": "Para computadores Intel e AMD",
+  "windows_run": "Ou execute isto no PowerShell:",
   "linux_line": "Para Ubuntu 22.04, Debian 12, Fedora 35 ou posterior. Um comando instala o Lanti, que depois se atualiza sozinho:",
   "linux_package": "Ou baixe um pacote:",
   "appimage": "Roda sem instalar",

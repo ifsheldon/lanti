@@ -16,6 +16,12 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 macOS 版、Windows 版，以及用這行指令裝的，都會自動更新。用 Linux 套件裝的，有新版本時蘭亭會通知你，由你自己下載。
 
+Windows 版也可以在 PowerShell 裡用一行指令裝：
+
+```powershell
+irm https://github.com/ifsheldon/lanti/releases/latest/download/install.ps1 | iex
+```
+
 想先看看的話，可以[在瀏覽器裡試用](/try/)，什麼都不用裝。試用版裡有一篇小說和一篇論文，不能加入自己的論文，瀏覽器也要支援 WebGPU。
 
 ## 只裝命令列 {#cli-only}

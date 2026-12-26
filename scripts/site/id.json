@@ -68,6 +68,7 @@
   "windows_get": "Unduh untuk Windows",
   "windows_arm": "Untuk komputer Arm",
   "windows_x64": "Untuk komputer Intel dan AMD",
+  "windows_run": "Atau jalankan ini di PowerShell:",
   "linux_line": "Untuk Ubuntu 22.04, Debian 12, Fedora 35, atau yang lebih baru. Cukup satu perintah untuk menginstal, dan selanjutnya Lanti memperbarui dirinya sendiri:",
   "linux_package": "Atau unduh paketnya:",
   "appimage": "Langsung jalan tanpa diinstal",

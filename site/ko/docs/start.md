@@ -16,6 +16,12 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 macOS와 Windows에서, 그리고 Linux에서 이 명령으로 설치했다면 Lanti가 자동으로 업데이트됩니다. Linux 패키지로 설치했다면 새 버전이 나왔을 때 알려 주며, 다운로드는 직접 해야 합니다.
 
+Windows에서는 PowerShell에서 다음 명령을 실행해 설치할 수도 있습니다.
+
+```powershell
+irm https://github.com/ifsheldon/lanti/releases/latest/download/install.ps1 | iex
+```
+
 먼저 둘러보고 싶다면 설치 없이 [브라우저에서 체험](/try/)할 수 있습니다. 체험판에는 짧은 소설과 논문이 한 편씩 들어 있고, 내 논문은 추가할 수 없습니다. 브라우저가 WebGPU를 지원해야 합니다.
 
 ## 명령줄만 설치하기 {#cli-only}

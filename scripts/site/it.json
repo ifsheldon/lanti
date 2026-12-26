@@ -68,6 +68,7 @@
   "windows_get": "Scarica per Windows",
   "windows_arm": "Per computer Arm",
   "windows_x64": "Per computer Intel e AMD",
+  "windows_run": "Oppure esegui questo in PowerShell:",
   "linux_line": "Per Ubuntu 22.04, Debian 12, Fedora 35 o versioni successive. Si installa con un solo comando e da lì in poi si aggiorna da solo:",
   "linux_package": "Oppure scarica un pacchetto:",
   "appimage": "Funziona senza installazione",

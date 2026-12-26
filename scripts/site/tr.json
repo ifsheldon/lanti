@@ -68,6 +68,7 @@
   "windows_get": "Windows için indir",
   "windows_arm": "Arm işlemcili bilgisayarlar için",
   "windows_x64": "Intel veya AMD işlemcili bilgisayarlar için",
+  "windows_run": "Ya da PowerShell’de şunu çalıştırın:",
   "linux_line": "Ubuntu 22.04, Debian 12, Fedora 35 veya sonrası için. Tek komutla yüklenir, sonrasında kendini günceller:",
   "linux_package": "Ya da bir paket indirin:",
   "appimage": "Yüklemeden çalışır",

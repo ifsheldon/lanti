@@ -68,6 +68,7 @@
   "windows_get": "Windows版をダウンロード",
   "windows_arm": "Arm搭載パソコン用",
   "windows_x64": "Intel・AMD搭載パソコン用",
+  "windows_run": "PowerShellで次を実行してインストールすることもできます：",
   "linux_line": "Ubuntu 22.04、Debian 12、Fedora 35以降に対応しています。次のコマンドひとつでインストールでき、その後は自動でアップデートされます：",
   "linux_package": "パッケージをダウンロードすることもできます：",
   "appimage": "インストールせずに実行",
