@@ -16,7 +16,8 @@
 #      leads to absolute paths; and as root, what's installed is root's, whoever packed the release
 #      (1001 is the first account after the usual one: it could change a program root runs);
 #   7. install-cli.sh, the same script for the command alone: installs that and no app, refuses what
-#      6 and 2 refuse, leaves the app's own command alone, and uninstalling takes the command away.
+#      6 and 2 refuse, leaves the app's own command alone, does nothing when the script itself was cut
+#      short, and uninstalling takes the command away.
 # Nothing outside a temporary directory is touched.
 #   scripts/install-check.sh
 set -eu
@@ -209,6 +210,11 @@ check "the command alone: installs it and no app" '[ $rc = 0 ] && grep -qi "veri
 echo older >> "$T/i$n/bin/$CLI"
 alone && rc=0 || rc=$?
 check "the command alone: installing again replaces it" '[ $rc = 0 ] && cmp -s "$T/alone/$CLI" "$T/i$n/bin/$CLI"'
+cp "$T/install-cli.sh" "$T/whole.sh"
+head -c "$(($(wc -c < "$T/whole.sh") - 40))" "$T/whole.sh" > "$T/install-cli.sh"
+alone -- uninstall && rc=0 || rc=$?
+check "the command alone: a script cut short does nothing" '[ $rc != 0 ] && [ -e "$T/i$n/bin/$CLI" ]'
+cp "$T/whole.sh" "$T/install-cli.sh"
 alone -- uninstall && rc=0 || rc=$?
 check "the command alone: uninstalling removes it" '[ $rc = 0 ] && [ ! -e "$T/i$n/bin/$CLI" ]'
 echo mine > "$T/i$n/bin/$CLI"

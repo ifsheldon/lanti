@@ -32,6 +32,7 @@
 - GitHub 发布页的说明，平时就是应用里“新功能”那一份（`docs/releases/<版本>.md`），后面接怎么安装。有公告的版本改用公告（`docs/releases/announcements/<版本>.md`），发布页的标题也用公告的第一行（`# 标题`），应用里的不变。没有公告时，标题是名字和版本号。
   - 理由：应用里的一条条，合适已经在用的人看改了什么；第一次发布，看的人还不知道兰亭是什么。
 - 除了应用，每次发布还有单独的命令行程序、`install.sh`（macOS 和 Linux）和 `install.ps1`（Windows）。安装脚本从最新发布的地址下载，先验证签名。
+  - `install.sh` 整个读完才开始执行，下载断在半路时什么都不做。
   - 文件名里 Mac 一律写 `macos`。只含命令行的包叫 `lanti-cli-…`，从名字就看得出里面没有应用。
   - 只装命令行的 `install-cli.sh` 和 `install-cli.ps1` 放在官网的根目录，从 GitHub 下载程序。它们和上面两个是同一份源文件，由 `scripts/site-docs.py` 生成，所以验证签名的代码只有一份。
     - 装到 `~/.local/bin`，Windows 上是 `%LOCALAPPDATA%\Programs\Lanti CLI`，并加进用户的 PATH。应用已经带来命令的，不重复装；同名的是别人的程序，不覆盖。Linux 上装静态的那份。

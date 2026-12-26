@@ -30,6 +30,10 @@
 # Windows: install.ps1, from the same place.
 set -eu
 
+# In braces, so that sh reads the whole script before it runs any of it: a download cut short does
+# nothing, and curl isn't left writing to a sh that is gone ("Failed writing body") where this ends early.
+{
+
 name="@NAME@"
 id="@ID@"
 cli="@CLI@"
@@ -460,3 +464,5 @@ case ":$PATH:" in
   *) echo "Add $dir to your PATH to run $cli, for example:"
      echo "  export PATH=\"$dir:\$PATH\"" ;;
 esac
+
+}
