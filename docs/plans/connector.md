@@ -171,7 +171,7 @@ extension/build.sh
 
 - [x] Chrome，0.1.0，2026-12-27 送审，通过后自动公开。商店给的 ID 是 `pkdhcijnhhodenmgnanemjpajgjnceip`，网址是 `https://chromewebstore.google.com/detail/<ID>`。因为要访问所有网站，商店说会做更深入的审核。
 - [x] Firefox，0.1.0，2026-12-27 送审，只有桌面版，通过后自动公开。网址是 `https://addons.mozilla.org/firefox/addon/lanti-connector/`。自动检查 0 个错误、36 个警告，都是已知的：`unsafe-eval`、`innerHTML`，和安卓上没有的接口。送审前改了网站脚本的打包写法（`extension/prepare.mjs`），改完在 Chromium 里存过几篇，没有再在 Firefox 里跑。Chrome 送审的是改之前的包，行为一样，不用重交。
-- [ ] Edge，和 Chrome 用同一个包。
+- [x] Edge，0.1.0，2026-12-27 送审，通过后自动公开，说是 7 个工作日内回复。Store ID 是 `0RDCKDHFR54D`，扩展的 ID 是 `hnekpjkakbhkcjnhmjhgbgokmoeednok`，上架后才给网址。它不收清单里写着、包里却没有的文件，所以从清单里去掉了上游的一个测试页，Chrome 和 Firefox 送审的包里还有那一行，不影响使用。
 
 上架之后：
 

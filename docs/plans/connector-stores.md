@@ -116,6 +116,15 @@ Save papers and their references from the page you are viewing to the Lanti app 
 
 **Data usage**：勾 Web history（存下来的那一页的网址和标题）和 Website content（论文信息和 PDF）。别的不勾。下面三条声明都勾，内容属实：不出售，不用于无关用途，不用于判断信用。
 
+## Edge
+
+隐私那一页和 Chrome 的一样填。不同的地方：
+
+- 传包要等页面写着“verified”，中间刷新就断了，还会显示上一次的结果。
+- 商品页每种语言各要一份说明和图标（300×300，从 `icon-1024.png` 缩），现在只有英文、中文和中文（中国），其余的先移除了。移除以后要再存一次商品页，“Publish”才能点。
+- 搜索词：reference manager、citation manager、research papers、BibTeX、arXiv；文献管理、参考文献、论文、BibTeX、arXiv。
+- 最后一步选 Yes，填“给审核员的说明”，再加上改自 Zotero Connector、源码的网址，和网站脚本都在包里、在沙盒页面里从文字运行。
+
 ## Firefox
 
 - 顺序是上传安装包、填说明、交源码（选 Yes）。截图、图标、主页和中文说明在交完以后的“Manage Listing”里补；图标不会自己从包里读。
