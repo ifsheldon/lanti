@@ -79,7 +79,7 @@ impl Filter {
                 column.date(item, read).is_some_and(|d| range.contains(d))
             })
             && self.picked.iter().all(|p| Some(p.facet) == but || p.passes(item, &row, &status))
-            && (self.author.is_empty() || item.bib.as_ref().is_some_and(|e| e.authors().iter().chain(&e.editors()).any(|p| Hay::of_person(p).matches_any(&self.author))))
+            && (self.author.is_empty() || item.bib.as_ref().map(crate::Entry::authors_and_others).is_some_and(|(a, o)| a.iter().chain(&o).any(|p| Hay::of_person(p).matches_any(&self.author))))
             && (self.venue.is_empty() || Hay::of_text(&row().venue).matches_any(&self.venue))
             && (self.publisher.is_empty() || Hay::of_text(&row().publisher).matches_any(&self.publisher))
             && (self.without.is_empty() || self.without.iter().any(|name| lacks(item, &row, name)))
@@ -140,7 +140,7 @@ impl Hay {
 pub(crate) fn haystack(item: &Item) -> Hay {
     let e = item.bib.as_ref();
     let title = e.and_then(super::bibtex::Entry::title);
-    let (authors, editors) = e.map_or_default(|e| (e.authors(), e.editors()));
+    let (authors, editors) = e.map_or_default(super::bibtex::Entry::authors_and_others);
     let fields = e.map_or_default(hay_fields);
     haystack_of(item, title.as_deref(), &fields, &authors, &editors)
 }

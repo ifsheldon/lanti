@@ -164,6 +164,23 @@ fn a_programs_authors_are_its_authors() {
     assert!(e.read("refs/jocher2022yolov5/ref.bib").contains("  author = {Jocher, Glenn},\n"));
 }
 
+/// A bug found: a work with no author nor editor had nobody in the list and no name in its key,
+/// though the page named its director or who took part. A video's director comes from a schema
+/// older than Zotero 11's, where it stood for the author.
+#[test]
+fn a_work_without_authors_is_known_by_who_made_it() {
+    let e = env("makers", &[]);
+    let who = |last: &str, kind: &str| json!({ "firstName": "Ana", "lastName": last, "creatorType": kind });
+    let v = e.save("s1", &json!({ "id": "item1", "itemType": "videoRecording", "title": "Deepfake Challenge", "date": "2021", "creators": [who("Delgado", "director")], "url": "https://zenodo.org/records/4835108" }));
+    assert_eq!(v["key"], "delgado2021deepfake", "{v}");
+    assert!(e.read("refs/delgado2021deepfake/ref.bib").contains("  author = {Delgado, Ana},\n"));
+    let v = e.save("s2", &json!({ "id": "item2", "itemType": "manuscript", "title": "Letters Home", "date": "1901", "creators": [who("Okafor", "contributor")], "url": "https://example.org/ms/1" }));
+    assert_eq!(v["key"], "okafor1901letters", "{v}");
+    let o = Command::new(crate::common::bin()).args(["lib", "list", "--author", "okafor"]).current_dir(&e.p).env("RUNE_DIRS_ROOT", &e.root).output().unwrap();
+    let list = String::from_utf8(o.stdout).unwrap();
+    assert!(list.contains("okafor1901letters") && list.contains("Okafor "), "{list}");
+}
+
 #[test]
 fn a_paper_that_is_there_already_changes_only_as_asked() {
     let e = env("again", &[]);

@@ -778,10 +778,28 @@ impl Entry {
         self.get("editor").map_or_default(|v| names::parse(&v.latex()))
     }
 
-    /// Whose work it is: its authors, else its editors.
+    /// Whose work it is, and the field that says so: its authors, else its editors, its director
+    /// or those who took part, as Zotero names a work (`firstCreator`).
+    fn who(&self) -> Option<(&'static str, Vec<Person>)> {
+        ["author", "editor", "director", "collaborator", "contributor"].into_iter().find_map(|f| {
+            let people = names::parse(&self.get(f)?.latex());
+            (!people.is_empty()).then_some((f, people))
+        })
+    }
+
     pub fn people(&self) -> Vec<Person> {
-        let authors = self.authors();
-        if authors.is_empty() { self.editors() } else { authors }
+        self.who().map_or_default(|w| w.1)
+    }
+
+    pub fn people_field(&self) -> Option<&'static str> {
+        self.who().map(|w| w.0)
+    }
+
+    /// Its authors, and who else it is found by: its editors, or with neither [`Entry::people`].
+    pub fn authors_and_others(&self) -> (Vec<Person>, Vec<Person>) {
+        let (authors, editors) = (self.authors(), self.editors());
+        let others = if authors.is_empty() && editors.is_empty() { self.people() } else { editors };
+        (authors, others)
     }
 
     /// Where it appeared ([`VENUES`]).

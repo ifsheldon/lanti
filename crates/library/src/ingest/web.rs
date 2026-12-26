@@ -88,6 +88,13 @@ pub fn entry(record: &Value, today: &str) -> Result<Record> {
     }
     let list = |k: &str| o.get(k).and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
     item.creators = list("creators").iter().filter_map(creator).collect();
+    // The extension's schema (2021) has no creator for a video, and the director first; it gives
+    // whoever made one so. Zotero 11's has, and the director beside it, whom BibTeX has no field for.
+    if kind == "videoRecording" && item.creators.iter().all(|c| c.kind != "creator") {
+        for c in item.creators.iter_mut().filter(|c| c.kind == "director") {
+            c.kind = "creator".to_string();
+        }
+    }
     for t in list("tags") {
         let t = t.get("tag").and_then(text).or_else(|| text(t)).map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
         if let Some(t) = t.filter(|t| !item.tags.contains(t)) {

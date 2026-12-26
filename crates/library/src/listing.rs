@@ -87,7 +87,7 @@ pub fn short_people(e: &Entry) -> String {
 pub fn listing(item: &Item) -> Listing {
     let e = item.bib.as_ref();
     // Each name list parsed and the title cleaned once, for the columns and the haystack alike.
-    let (authors_all, editors) = e.map_or_default(|e| (e.authors(), e.editors()));
+    let (authors_all, editors) = e.map_or_default(Entry::authors_and_others);
     let people = if authors_all.is_empty() { &editors } else { &authors_all };
     let clean_title = e.and_then(Entry::title);
     let mut fields = e.map_or_default(search::hay_fields);
