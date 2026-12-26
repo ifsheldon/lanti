@@ -5263,7 +5263,7 @@ welcome-name-about = Written on the annotations you add, and kept on this comput
 welcome-begin = Begin
 # The welcome: the button that goes on to the next screen.
 welcome-continue = Continue
-# The welcome, and the tips: the button that leaves out the rest.
+# The welcome: the button that leaves out the rest.
 welcome-skip = Skip
 # The welcome: at the foot of each screen of settings.
 welcome-later = You can change all of this later in Settings.
@@ -5295,8 +5295,12 @@ tour-command = Show the tips again
 tour-add = Drag a PDF in, or paste a DOI or arXiv id here.
 # The second tip, beside a paper in the library's table.
 tour-open = Double-click to open it.
+# The second tip where there is no paper yet, over the empty table.
+tour-open-none = Papers are listed here. Double-click one to open it.
 # The third tip, beside the highlight tool while a paper is open.
 tour-mark = Select a sentence and highlight it. Annotations are kept in a file beside the paper; the PDF isn’t changed.
+# The third tip while no paper is open, in the library.
+tour-mark-library = In an open paper, select a sentence and highlight it. Annotations are kept in a file beside the paper; the PDF isn’t changed.
 # The last tip while a paper is open, beside the library's tab.
 tour-back = Back to the library: one more thing.
 # The last tip, beside the Copy BibTeX button.
@@ -5305,7 +5309,7 @@ tour-cite = When you write, cite from here: this copies the paper’s BibTeX.
 tour-cite-menu = When you write, cite from here: right-click the paper, then Copy BibTeX.
 # The last tip's button: closes it.
 tour-ok = Got it
-# A tip's button when the tips are shown again: goes to the next one.
+# A tip's button: goes to the next one, whether or not what this one says was done.
 tour-next = Next
 # After the last tip: a goodbye, in a friendly voice, with no exclamation marks.
 tour-done = That’s all. Happy reading.

@@ -1,8 +1,9 @@
 //! The tips (spec 10.1): four, one at a time, each beside what it's about, for someone whose
-//! library was just made, or asked for again. Each waits until the person has done it: a paper is
-//! in, it's open, something in it is marked, its BibTeX is copied. They stand in nothing's way: no
-//! veil, no focus taken, and what they point at missing from the window (a pane put away, another
-//! tab) they aren't there until it's back. Skip ends them for good.
+//! library was just made, or asked for again. Each goes on when the person has done it (a paper is
+//! in, it's open, something in it is marked, its BibTeX is copied) or by Next, so someone with no
+//! paper to add yet can read them all: with none to point at, they stand over the table's place.
+//! They're in nothing's way: no veil, no focus taken, and in another tab they aren't there until
+//! the person is back. Close ends them for good.
 //!
 //! The step is the app's, not a window's; the window used last shows it.
 
@@ -22,7 +23,7 @@ const CITE: u8 = 4;
 
 /// The step it's at; 0, none.
 static STEP: AtomicU8 = AtomicU8::new(0);
-/// Asked for again: every tip has Next, since what it asks may be done long since.
+/// Asked for again: the papers there already aren't the one the first tip asks for.
 static AGAIN: AtomicBool = AtomicBool::new(false);
 /// Which showing of them this is, for each window to count its papers once from its start.
 static SHOWING: AtomicU64 = AtomicU64::new(0);
@@ -132,7 +133,11 @@ fn next(s: &mut App) {
     }
 }
 
-/// What the step points at now, and what it says there; none, when it isn't in the window.
+/// The table's place in the library, full or empty.
+const LIST: &str = "library-list";
+
+/// What the step points at now ([`LIST`]: nothing, it stands there), and what it says; none, when
+/// it isn't in the window.
 fn tip(s: &App) -> Option<(String, &'static str)> {
     let there = |key: &str| rune::memo::layout_size(key).is_some();
     let library = crate::library::shown(s);
@@ -145,17 +150,18 @@ fn tip(s: &App) -> Option<(String, &'static str)> {
     };
     Some(match STEP.load(Relaxed) {
         ADD if library && s.library.ingest.field.is_none() => ("library-add".to_string(), t::tour_add()),
-        OPEN if library => (row()?, t::tour_open()),
+        OPEN if library => row().map_or_else(|| (LIST.to_string(), t::tour_open_none()), |r| (r, t::tour_open())),
         MARK if annotations::mode(s, s.active).is_some() && !crate::library::home(s) => ("tool-highlight".to_string(), t::tour_mark()),
+        MARK if library => (row().unwrap_or_else(|| LIST.to_string()), t::tour_mark_library()),
         CITE if !library => ("t-library".to_string(), t::tour_back()),
         CITE if there("library-copy-bib") => ("library-copy-bib".to_string(), t::tour_cite()),
         // The details put away, or no room for them.
-        CITE => (row()?, t::tour_cite_menu()),
+        CITE => (row().unwrap_or_else(|| LIST.to_string()), t::tour_cite_menu()),
         _ => return None,
     })
 }
 
-/// Esc, with nothing over the tip to close: Skip.
+/// Esc, with nothing over the tip to close: Close.
 pub fn escape(s: &App) -> bool {
     let up = showing(s) && DRAWN.load(Relaxed);
     if up {
@@ -178,13 +184,16 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let found = tip(s).and_then(|t| rune::memo::layout_size(&t.0).map(|size| (t, size)));
     DRAWN.store(found.is_some(), Relaxed);
     let Some(((key, words), [w, h])) = found else { return };
-    layer.push(el().key("tour-ring").size(w + 6.0, h + 6.0).radius(8.0).border(2.0, k.c.border_focus).a11y_hidden().anchored(key.clone(), Side::Bottom, Align::Center, -(h + 3.0)).anchored_flip(false).anchored_margin(0.0));
+    let pointed = key != LIST;
+    // At nothing: near the top of the table's place, over where the first papers go.
+    let gap = if pointed { 10.0 } else { 16.0 - h };
+    layer.extend(pointed.then(|| el().key("tour-ring").size(w + 6.0, h + 6.0).radius(8.0).border(2.0, k.c.border_focus).a11y_hidden().anchored(key.clone(), Side::Bottom, Align::Center, -(h + 3.0)).anchored_flip(false).anchored_margin(0.0)));
     let small = |words: &str, v: ButtonVariant, key: &str, f: fn(&mut App)| Button::new(words.to_string()).variant(v).control_size(ControlSize::Small).on_press(f).build(k).key(key.to_string());
     let last = step == CITE && crate::library::shown(s);
     let on = if last {
         Some(small(t::tour_ok(), ButtonVariant::Neutral, "tour-ok", next))
     } else {
-        (step != CITE && AGAIN.load(Relaxed)).then(|| small(t::tour_next(), ButtonVariant::Neutral, "tour-next", next))
+        (step != CITE).then(|| small(t::tour_next(), ButtonVariant::Neutral, "tour-next", next))
     };
     let foot = row()
         .w_full()
@@ -192,7 +201,7 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .center_y()
         .child(text(format!("{step} / {CITE}")).font(k.ty.small.features(crate::chrome::TNUM)).color(k.c.text_faint))
         .child(el().grow(1.0))
-        .children((!last).then(|| small(t::welcome_skip(), ButtonVariant::Ghost, "tour-skip", |_| go(0))))
+        .children((!last).then(|| small(t::close(), ButtonVariant::Ghost, "tour-close", |_| go(0))))
         .children(on);
     let bubble = col()
         .key("tour-tip")
@@ -207,5 +216,5 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .fill(k.c.bg_base)
         .child(text(words).font(k.ty.ui).color(k.c.text_base).wrap().w_full().pr(6.0))
         .child(foot);
-    layer.push(k.elevate(bubble, &k.elevation.floating).anchored(key, Side::Bottom, Align::Center, 10.0));
+    layer.push(k.elevate(bubble, &k.elevation.floating).anchored(key, Side::Bottom, Align::Center, gap).anchored_flip(pointed));
 }
