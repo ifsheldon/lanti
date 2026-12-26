@@ -294,6 +294,13 @@ struct Source<'a> {
     held: Option<guard::Guard>,
 }
 
+/// Whether the result goes over `file` itself: no output is named, or the same file is. Then nothing
+/// may change it between the read and the write: with `-o` naming it, eight commands at once lost
+/// changes in 40 rounds of 40, and each said `changed`.
+fn over_itself(file: &Path, output: Option<&str>) -> bool {
+    output.is_none_or(|o| matches!((fsio::real(file), fsio::real(Path::new(o))), (Ok(a), Ok(b)) if a == b))
+}
+
 /// The `.bib` at `path`, to be changed: where it is, or into another file.
 fn open_bib(path: &Path, in_place: bool) -> Result<(RefFile, Source<'_>), Fail> {
     let read = || std::fs::read(path).map_err(|e| fail(Error::io(path, e)));
@@ -395,6 +402,7 @@ fn convert(a: &FileConvertArgs, g: &Global) -> Result<(), Fail> {
         (None, Some(e)) => Target::from_extension(&e.to_string_lossy()).ok_or_else(|| Fail::usage(format!("no format is written as .{}: say which with --to", e.to_string_lossy())))?,
         (None, None) => Target::Bibtex,
     };
+    let _held = to.filter(|p| over_itself(&a.file, p.to_str())).map(guard::bib).transpose().map_err(fail)?;
     let f = open(&a.file)?;
     let c = f.convert(target, None);
     note_unread(&a.file, &f, if f.is_bib() && target == Target::Bibtex { "kept as it is" } else { "left out" });
@@ -457,7 +465,7 @@ fn put(source: &Source, f: &mut RefFile, new: String, output: Option<&str>, forc
 }
 
 fn rekey(a: &FileRekeyArgs, g: &Global) -> Result<(), Fail> {
-    let (mut f, source) = open_bib(&a.file, a.output.is_none() && !a.dry_run)?;
+    let (mut f, source) = open_bib(&a.file, over_itself(&a.file, a.output.as_deref()) && !a.dry_run)?;
     let changes: Vec<(usize, String)> = if a.keys.is_empty() {
         f.conventional_keys().into_iter().enumerate().filter(|(i, k)| f.entries.get(*i).is_some_and(|e| e.key != *k)).collect()
     } else {
@@ -488,7 +496,7 @@ fn edit(a: &FileEditArgs, g: &Global) -> Result<(), Fail> {
     if a.set.is_empty() && a.unset.is_empty() && a.delete.is_empty() {
         return Err(Fail::usage("say what to change: --set FIELD=VALUE, --unset FIELD or --delete KEY"));
     }
-    let (mut f, source) = open_bib(&a.file, a.output.is_none() && !a.dry_run)?;
+    let (mut f, source) = open_bib(&a.file, over_itself(&a.file, a.output.as_deref()) && !a.dry_run)?;
     let before = f.text().unwrap_or_default().to_string();
     let coding = f.bytes().unwrap_or_default();
     if let Some(k) = &a.key {

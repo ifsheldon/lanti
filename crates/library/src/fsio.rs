@@ -173,18 +173,25 @@ fn drop_beside(new: &Path, e: Error) -> Error {
 
 /// The real path of the file at `path`, links followed. On Windows a file replaced by another
 /// program after it was opened to be asked answers with where deleted ones wait
-/// (`C:\$Extend\$Deleted\…`): asked again, for the new one has the name by then. Eight commands
-/// changing one `.bib` met it once in 400 changes, and couldn't lock it.
+/// (`C:\$Extend\$Deleted\…`), or with an error though a file has the name: asked again, for the new
+/// one is there by then. Eight commands changing one `.bib` met the first once in 400 changes, and
+/// couldn't lock it. An error taken for an answer also makes an item's PDF look like any other.
 pub fn real(path: &Path) -> std::io::Result<PathBuf> {
-    let deleted = |p: &Path| cfg!(windows) && p.components().any(|c| c.as_os_str() == "$Extend");
-    let mut real = std::fs::canonicalize(path)?;
+    let passing = |r: &std::io::Result<PathBuf>| {
+        cfg!(windows)
+            && match r {
+                Ok(p) => p.components().any(|c| c.as_os_str() == "$Extend"),
+                Err(_) => std::fs::symlink_metadata(path).is_ok(),
+            }
+    };
+    let mut real = std::fs::canonicalize(path);
     for _ in 0..100 {
-        if !deleted(&real) {
+        if !passing(&real) {
             break;
         }
-        real = std::fs::canonicalize(path)?;
+        real = std::fs::canonicalize(path);
     }
-    Ok(real)
+    real
 }
 
 /// The file to write for `path`, links followed, and its permissions when it is there.

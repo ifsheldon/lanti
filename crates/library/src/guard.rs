@@ -121,7 +121,10 @@ pub fn beside(path: &Path) -> Result<Guard> {
 /// have to ask for the same lock. By where it really is, for `path` may be a link; an item's own
 /// (`ref.bib`) by its item.
 pub fn bib(path: &Path) -> Result<Guard> {
-    let real = crate::fsio::real(path).unwrap_or_else(|_| path.to_path_buf());
+    // Where that can't be said (Windows, while another command replaces the file), by the path given
+    // made whole: a bare `a.bib` names no folder, and went unlocked. Eight commands at once on one
+    // lost a change in 5 rounds of 2267, without a word.
+    let real = crate::fsio::real(path).or_else(|_| std::path::absolute(path)).unwrap_or_else(|_| path.to_path_buf());
     match real.parent() {
         Some(dir) if real.file_name().is_some_and(|n| n == BIB_FILE) => item(dir),
         _ => beside(&real),

@@ -72,18 +72,21 @@ fn rekey_and_edit_change_only_what_they_name() {
 }
 
 /// Several at once on one file: each read it, changed its own entry and wrote the whole, and all but
-/// one's change was gone though each said `changed`.
+/// one's change was gone though each said `changed`. The same with `-o` naming the file itself.
 #[test]
 fn edits_at_once_all_stay() {
     let text: String = (0..8).map(|i| format!("@article{{k{i}, title = {{T}}}}\n")).collect();
-    let (d, ..) = folder("at-once", &[("a.bib", &text)]);
+    let (d, ..) = folder("at-once", &[("a.bib", &text), ("b.bib", &text)]);
     std::thread::scope(|s| {
         for i in 0..8 {
             let d = &d;
             s.spawn(move || assert!(run(d, &["edit", "a.bib", &format!("k{i}"), "--set", "year=2020"]).status.success()));
+            s.spawn(move || assert!(run(d, &["edit", "b.bib", &format!("k{i}"), "--set", "year=2020", "-o", "./b.bib", "--force"]).status.success()));
         }
     });
-    assert_eq!(read(&d, "a.bib").matches("2020").count(), 8, "{}", read(&d, "a.bib"));
+    for f in ["a.bib", "b.bib"] {
+        assert_eq!(read(&d, f).matches("2020").count(), 8, "{}", read(&d, f));
+    }
 }
 
 /// An item's `ref.bib` is changed as any `.bib`; another `.bib` in its folder is an attachment.
