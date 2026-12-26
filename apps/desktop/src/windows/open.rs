@@ -170,9 +170,9 @@ fn beside(s: &App) -> App {
 }
 
 /// Whether tab `i` can go to another window as it is: not a Start tab, nor one being scanned
-/// into, nor while a question about unsaved changes is open.
+/// into or whose pages are all being recognised, nor while a question about unsaved changes is open.
 pub fn movable(s: &App, i: usize) -> bool {
-    s.tabs.get(i).is_some_and(|t| !t.start && !crate::scan::running_in(s, t.id)) && s.edit.closing.is_none()
+    s.tabs.get(i).is_some_and(|t| !t.start && !crate::scan::running_in(s, t.id) && !crate::ocr::batch_in(s, t)) && s.edit.closing.is_none()
 }
 
 /// The tab shown can go to another window.

@@ -67,6 +67,9 @@ pub fn web_prompt(_s: &App) -> Option<WebOcrPrompt> {
 }
 
 pub fn cancel_download(_s: &mut App) {}
+pub fn batch_in(_s: &App, _tab: &crate::tab::Tab) -> bool {
+    false
+}
 pub fn cancel_batch(_s: &mut App) {}
 pub fn retry_error(_s: &mut App) {}
 pub fn dismiss_error(_s: &mut App) {}
@@ -83,5 +86,24 @@ pub fn recognize_for_search(_s: &mut App) {}
 pub fn save_searchable_pdf(_s: &mut App, _tx: &mut rune::Tx) {}
 
 pub fn has_unread_scans(_s: &App) -> bool {
+    false
+}
+
+pub use crate::ocr_types::{AUTO_SETTING, auto_enabled};
+
+pub fn set_auto_enabled(s: &mut App, on: bool) {
+    crate::config::set(AUTO_SETTING, (!on).then_some(false));
+    reread(s);
+}
+
+pub fn reread(_s: &mut App) {}
+
+pub fn done_toast(_s: &App) -> Option<(&str, &crate::chrome::Countdown)> {
+    None
+}
+
+pub fn hover_done(_s: &mut App, _over: bool, _tx: &mut rune::Tx) {}
+
+pub fn tick(_s: &mut App, _tx: &mut rune::Tx) -> bool {
     false
 }

@@ -104,6 +104,9 @@ struct AnnotationFormat {
     /// The corners of a `polygon` or a `polyline`, `[x, y, x, y, ...]`, as `rect`.
     #[serde(default)]
     points: Option<Vec<f64>>,
+    /// What a `line`, `polyline`, `polygon` or `circle` measures; the value shown is its `comment`.
+    #[serde(default)]
+    measure: Option<MeasureFormat>,
     /// The marked text as the PDF has it (lines joined by a space, hyphenated words whole).
     #[serde(default)]
     quote: Option<String>,
@@ -115,6 +118,12 @@ struct AnnotationFormat {
     after: Option<String>,
     #[serde(default)]
     comment: Option<String>,
+    /// What it is about, by which measurements are counted together.
+    #[serde(default)]
+    subject: Option<String>,
+    /// Its state in a review: `accepted`, `rejected`, `completed` or `cancelled`.
+    #[serde(default)]
+    status: Option<String>,
     /// Who added it: a person's or an agent's name. Left out when not given.
     #[serde(default)]
     by: Option<String>,
@@ -127,6 +136,39 @@ struct AnnotationFormat {
     /// file: its place is the old one, for a person to confirm. `lib relocate KEY` retries.
     #[serde(default)]
     unlocated: Option<bool>,
+}
+
+/// A measurement on a drawing.
+#[derive(JsonSchema)]
+#[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
+struct MeasureFormat {
+    /// `length`, `perimeter`, `area` or `count`.
+    kind: String,
+    /// `pt`, `in`, `ft`, `ft-in`, `mm`, `cm`, `m` or `yd`.
+    unit: String,
+    /// The drawing's scale; left out, what is measured is the paper.
+    #[serde(default)]
+    scale: Option<ScaleFormat>,
+    /// An area's depth in `unit`, for its volume.
+    #[serde(default)]
+    depth: Option<f64>,
+    #[serde(default)]
+    label: Option<String>,
+    /// A count's number among those of its `subject`.
+    #[serde(default)]
+    number: Option<u32>,
+}
+
+/// A drawing's scale.
+#[derive(JsonSchema)]
+#[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
+struct ScaleFormat {
+    /// How many of `unit` a point on the paper is.
+    per_point: f64,
+    unit: String,
+    /// As people write it: `1:100`.
+    #[serde(default)]
+    ratio: Option<String>,
 }
 
 /// `ref.bib`: the item's one BibTeX entry, the truth of its bibliographic data; its key is the

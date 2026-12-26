@@ -18,9 +18,11 @@ const OFFERED: &[&str] = &[
     // Text
     "text", "words", "export", "chars", "search", "find", "grep", "ocr",
     // Render
-    "render", "print", "diff", "textdiff",
+    "render", "print", "printers", "diff", "textdiff", "overlay",
+    // Measurements
+    "takeoff", "scale", "measure",
     // Transform
-    "split", "merge", "pages", "rotate", "crop", "resize", "nup", "booklet", "margins", "watermarks", "header-footer", "greyscale", "pdfa", "compress", "optimize", "decrypt", "repair", "encrypt", "metadata", "layer", "attach", "dest", "page-labels", "viewer", "transition", "stamp", "link", "annotate", "number", "images-to-pdf", "create", "draw", "add-text", "add-image", "edit-image", "edit-text", "replace", "accessibility-repair", "scan", "redact", "sign", "certs",
+    "split", "merge", "pages", "rotate", "crop", "resize", "nup", "booklet", "margins", "watermarks", "header-footer", "greyscale", "pdfa", "compress", "optimize", "decrypt", "repair", "encrypt", "metadata", "layer", "attach", "dest", "page-labels", "viewer", "transition", "stamp", "link", "annotate", "number", "images-to-pdf", "create", "draw", "add-text", "add-image", "edit-image", "edit-text", "move-text", "edit-table", "replace", "replace-pages", "accessibility-repair", "scan", "redact", "sign", "certs",
     // Upstream's plugins, which the app has too (local packages of confined JavaScript and
     // shaders; they reach no network and call no model)
     "plugin",
@@ -44,7 +46,7 @@ const NOT_OFFERED: &[&str] = &[
 /// and a box, a run's number, an image's place, a match to replace): the same arguments on another
 /// document point at something else, so they take one file. The rest keep upstream's many files.
 /// `annotate`'s actions each take one; its bare `annotate @KEY --quote` form takes one already.
-const ONE_FILE: &[&str] = &["annotate", "draw", "add-text", "add-image", "edit-image", "edit-text", "replace", "crop"];
+const ONE_FILE: &[&str] = &["annotate", "draw", "add-text", "add-image", "edit-image", "edit-text", "move-text", "edit-table", "measure", "replace", "crop"];
 
 /// The positional the one-file commands share (upstream's `EditFiles`).
 const FILES: &str = "files";

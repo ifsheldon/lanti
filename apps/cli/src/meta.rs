@@ -90,16 +90,24 @@ pub const META: &[CmdMeta] = &[
     m("certs", "transform", true, false, &["certificates", "certificate"]),
     m("sign", "transform", true, false, &["write", "certificates", "pkcs11-tokens"]),
     m("annotate", "transform", true, false, &["write", "lib-annotate", "lib-annotate-export", "lib-annotate-import"]),
+    m("takeoff", "inspect", true, false, &["takeoff"]),
+    m("overlay", "transform", true, false, &["overlay"]),
+    m("replace-pages", "transform", true, false, &["replace-pages"]),
+    m("scale", "transform", true, false, &["scale", "write"]),
+    m("measure", "transform", true, false, &["write"]),
     m("images-to-pdf", "transform", true, false, &["write"]),
     m("create", "transform", true, false, &["write"]),
     m("draw", "transform", true, false, &["write"]),
     m("add-text", "transform", true, false, &["write"]),
     m("add-image", "transform", true, false, &["write"]),
     m("edit-image", "transform", true, false, &["write"]),
+    m("move-text", "transform", true, false, &["write"]),
     m("edit-text", "transform", true, false, &["write"]),
+    m("edit-table", "transform", true, false, &["write"]),
     m("replace", "transform", true, false, &["write"]),
     m("accessibility-repair", "transform", true, false, &["write"]),
-    m("print", "render", true, false, &["write"]),
+    m("print", "render", true, false, &["write", "print-job"]),
+    m("printers", "render", false, false, &["printers"]),
     m("scan", "transform", true, true, &["scan-event", "scan-devices", "scan-status"]),
     CmdMeta { name: "redact", category: "transform", writes: true, streams: false, experimental: true, outputs: &["write"] },
     m("lib", "library", true, false, &["lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-relocate", "lib-export", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-delete", "lib-collection-rename", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates"]),
@@ -119,7 +127,7 @@ pub fn meta(name: &str) -> Option<&'static CmdMeta> {
 }
 
 /// The flags through which a command writes files.
-const WRITING_ARGS: &[&str] = &["output", "in_place", "extract", "images_dir"];
+const WRITING_ARGS: &[&str] = &["output", "in_place", "extract", "images_dir", "printer", "default_printer", "csv", "summary_pdf"];
 
 /// Whether command `c` can write files: its table entry says so, or it takes a flag that does.
 /// What MCP's tool hints are made from, so a command missing from [`META`] is never offered as
@@ -209,7 +217,13 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "scan-event" => schema_for!(cmd::scan::ScanEvent),
         "scan-devices" => schema_for!(cmd::scan::DevicesDoc),
         "scan-status" => schema_for!(cmd::scan::StatusDoc),
+        "print-job" => schema_for!(cmd::print::PrintJobDoc),
+        "printers" => schema_for!(cmd::print::PrintersDoc),
         "update" => schema_for!(cmd::update::UpdateDoc),
+        "takeoff" => schema_for!(cmd::takeoff::TakeoffDoc),
+        "overlay" => schema_for!(cmd::overlay::OverlayDoc),
+        "replace-pages" => schema_for!(cmd::overlay::ReplacePagesDoc),
+        "scale" => schema_for!(cmd::takeoff::ScaleDoc),
         "lib-init" => schema_for!(cmd::library::init::LibInitDoc),
         "lib-list" => schema_for!(cmd::library::list::LibListDoc),
         "lib-shelf" => schema_for!(cmd::library::list::LibShelfDoc),
@@ -249,7 +263,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
 /// Every schema name the CLI emits.
 pub const SCHEMAS: &[&str] = &[
     "info", "standards", "synctex", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "words", "chars", "search", "find", "grep", "ocr", "render", "diff",
-    "textdiff", "write", "certificate", "certificates", "pkcs11-tokens", "signatures", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "plugin", "lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-delete", "lib-collection-rename", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates", "lib-annotate", "lib-annotate-export", "lib-annotate-import", "lib-annotations", "lib-relocate", "lib-export", "lib-skill", "lib-default-app", "lib-paths", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-link", "lib-file-project", "lib-file-registry", "batch", "commands", "update", "error",
+    "textdiff", "write", "certificate", "certificates", "pkcs11-tokens", "signatures", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "print-job", "printers", "takeoff", "scale", "overlay", "replace-pages", "plugin", "lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-delete", "lib-collection-rename", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates", "lib-annotate", "lib-annotate-export", "lib-annotate-import", "lib-annotations", "lib-relocate", "lib-export", "lib-skill", "lib-default-app", "lib-paths", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-link", "lib-file-project", "lib-file-registry", "batch", "commands", "update", "error",
 ];
 
 /// `reader.error/1`, on stderr.
@@ -418,7 +432,7 @@ fn exit_codes() -> Vec<ExitDoc> {
         ExitDoc { exit: 3, codes: vec!["io", "read_only_file", "trash", "changed", "locked", "project_busy", "port_in_use", "zotero_busy"], meaning: "reading or writing a file failed, or it changed meanwhile; the system's trash didn't take it; another program kept changing the project past the wait; lib connector's port is taken; the app-state store was kept busy by another process past the wait; Zotero kept writing to its library" },
         ExitDoc { exit: 4, codes: vec!["invalid_pdf", "truncated", "unparseable", "invalid_project", "invalid_registry", "duplicate_key", "not_a_pdf", "unreadable", "corrupt", "newer_schema", "invalid_xfdf", "unsupported_zotero"], meaning: "not a PDF the engine can read, or one cut short before any of its pages; a library file that doesn't read, or a key two items hold; an app-state store that doesn't read or is a newer version's; an XFDF file that doesn't read; a Zotero library of a version this can't read" },
         ExitDoc { exit: 5, codes: vec!["encrypted"], meaning: "PDF password missing or wrong, or signing an encrypted PDF" },
-        ExitDoc { exit: 6, codes: vec!["render_failed", "unsupported", "cancelled", "write_failed", "output_too_large", "busy", "link_broken", "link_failed", "engine", "internal", "limit", "redaction_incomplete", "plugin_denied", "plugin_limit", "plugin_script", "plugin_shader", "plugin_protocol", "plugin_unavailable", "plugin_proposal", "no_proposal", "no_texture", "untrusted_release", "not_replaceable", "update_failed"], meaning: "the operation failed" },
+        ExitDoc { exit: 6, codes: vec!["render_failed", "unsupported", "cancelled", "write_failed", "output_too_large", "busy", "link_broken", "link_failed", "engine", "internal", "limit", "redaction_incomplete", "plugin_denied", "plugin_limit", "plugin_script", "plugin_shader", "plugin_protocol", "plugin_unavailable", "plugin_proposal", "no_proposal", "no_texture", "untrusted_release", "not_replaceable", "update_failed", "printer_not_found", "no_default_printer", "print_unavailable", "print_failed"], meaning: "the operation failed" },
         ExitDoc { exit: 7, codes: vec!["scanner_not_found", "scanner_busy", "scanner_offline", "no_paper", "paper_jam", "double_feed", "cover_open", "scanner_error", "no_pages"], meaning: "the scanner isn't there, is in use, or needs the person at it" },
         ExitDoc { exit: 8, codes: vec!["network", "unavailable", "rejected", "too_large"], meaning: "the network or an online service failed, refused the request, or sent more than the limit (lib add, complete, fetch; update): try again later" },
     ]

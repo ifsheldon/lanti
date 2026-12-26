@@ -268,6 +268,10 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
     if files.len() > 1 && output.as_ref().is_some_and(|o| o != "-" && !o.contains("{stem}")) {
         return Err(Fail::usage("several files need `{stem}` in --output"));
     }
+    let inputs = crate::write::InputPaths::new(&files);
+    if let Some(path) = &a.sheet {
+        inputs.check_export(path)?;
+    }
     let fmt_for = |path: &str| {
         a.format.unwrap_or_else(|| {
             let l = path.to_ascii_lowercase();
@@ -277,7 +281,7 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
     let mut outputs = Vec::new();
     let mut thumbs: Vec<(String, usize, Bitmap)> = Vec::new();
     let thumb_px = a.thumbnail.unwrap_or(256);
-    common.each(g.json, |input: &Input| {
+    crate::input::each_input(&files, common.password.get()?, g.json, |input: &Input| {
         // A library item's: its annotation file's annotations drawn, as the app shows them.
         let library = if a.no_library_annotations || a.no_annotations { None } else { crate::cmd::library::annotations::draw::drawn(input, common.password.get()?)? };
         let doc = match library.as_ref().and_then(|l| l.doc.as_ref()) {
@@ -286,6 +290,8 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
         };
         let pages = common.pages(input)?;
         let (on_ids, off_ids) = resolve_layers(doc, &a.layer_on, &a.layer_off, &input.name)?;
+        let stem = stem(&input.name);
+        let page_path = |o: &str, p: usize| o.replace("{page}", &(p + 1).to_string()).replace("{stem}", &stem);
         if let Some(o) = &output {
             if o == "-" && (pages.len() != 1 || files.len() != 1) {
                 return Err(Fail::usage("`-o -` writes a single image; select one page with --pages"));
@@ -297,6 +303,10 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
                     _ => format!("{o}-{{page}}"),
                 };
                 return Err(Fail::usage(format!("several pages need `{{page}}` in --output, as in `{eg}`")));
+            }
+            // Check the whole selection before any worker can write a page.
+            for &p in &pages {
+                inputs.check_export(&page_path(o, p))?;
             }
         }
         // Many pages: one page per worker. One page: the rasteriser's own threads.
@@ -323,7 +333,7 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
             let (bm, ms) = render_page(doc, &req, &on_ids, &off_ids, a.preserve_rb)?;
             let mut path = String::new();
             if let Some(o) = &output {
-                path = o.replace("{page}", &(p + 1).to_string()).replace("{stem}", &stem(&input.name));
+                path = page_path(o, p);
                 let mut buf = Vec::new();
                 encode(bm.width, bm.height, &bm.data, fmt_for(&path), a.quality, &mut buf)?;
                 crate::write::write_file(&path, &buf)?;

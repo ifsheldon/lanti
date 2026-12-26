@@ -68,7 +68,7 @@ impl Reach {
         let mut on = |pages: &mut dyn Iterator<Item = usize>| self.pages.extend(pages.filter_map(|p| d.page(p).ok()));
         match op {
             Op::Reserve { .. } | Op::AddMarkup { .. } | Op::AddLink { .. } | Op::AddStamp { .. } | Op::AddSignature { .. } | Op::AddSound { .. } | Op::AddScreenMedia { .. } => {}
-            Op::EditMarkup { annot, .. } | Op::EditLink { annot, .. } | Op::RepeatStamp { annot, .. } | Op::TurnStamp { annot, .. } | Op::StampOpacity { annot, .. } | Op::SetAnnotRect { annot, .. } => {
+            Op::EditMarkup { annot, .. } | Op::SetAnnotMeta { annot, .. } | Op::EditLink { annot, .. } | Op::RepeatStamp { annot, .. } | Op::TurnStamp { annot, .. } | Op::StampOpacity { annot, .. } | Op::SetAnnotRect { annot, .. } => {
                 self.objects.insert(*annot);
             }
             Op::DeleteAnnots { items } | Op::DeleteLinks { items } => self.objects.extend(items.iter().map(|i| i.1)),
@@ -87,7 +87,12 @@ impl Reach {
             | Op::AddTextLayer { page, .. }
             | Op::EditText { page, .. }
             | Op::EditBlock { page, .. }
-            | Op::CloseUp { page, .. } => on(&mut std::iter::once(*page)),
+            | Op::CloseUp { page, .. }
+            | Op::MoveText { page, .. }
+            | Op::DeleteText { page, .. }
+            | Op::ReflowText { page, .. }
+            | Op::EditCell { page, .. }
+            | Op::EditTable { page, .. } => on(&mut std::iter::once(*page)),
             Op::Stamp { items, .. } => on(&mut items.iter().map(|i| i.0)),
             Op::Crop { boxes } => on(&mut boxes.iter().map(|b| b.0)),
             Op::Rotate { pages, .. } | Op::Uncrop { pages } | Op::Resize { pages, .. } => on(&mut pages.iter().copied()),

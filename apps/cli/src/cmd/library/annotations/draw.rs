@@ -8,6 +8,7 @@ use lanti_library::annotate;
 use lanti_library::item::ANNOTATION_FILE;
 use lanti_library_pdf::markup::Layer;
 use reader_core::Document;
+use reader_ops::edit::EditDoc;
 
 /// What `render` draws of a library attachment's annotation file.
 pub struct Drawn {
@@ -39,6 +40,36 @@ pub(crate) fn unreadable_note(e: lanti_library::Error) -> String {
 /// the file has none to draw: the PDF renders as it is. A file that doesn't read is a note on
 /// stderr and `error`, and the PDF renders as it is.
 pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fail> {
+    let laid = match laid(input, || crate::cmd::edit::open(input, password)) {
+        Ok(l) => l,
+        Err(Unread::Command(e)) => return Err(e),
+        Err(Unread::Annotations(msg)) => return Ok(Some(Drawn { doc: None, per_page: Vec::new(), error: Some(msg) })),
+    };
+    let Some((ed, per_page)) = laid else { return Ok(None) };
+    let o = ed.overlay().map_err(Fail::from)?;
+    let doc = input.doc()?.with_overlay(o).map_err(Fail::from)?;
+    Ok(Some(Drawn { doc: Some(doc), per_page, error: None }))
+}
+
+/// The same laid over `ed`, the attachment opened to be read: its measurements and marks are
+/// among the document's then. A file that doesn't read is a note on stderr.
+pub fn lay(input: &Input, ed: &mut EditDoc) -> Result<(), Fail> {
+    match laid(input, || Ok(ed.clone())) {
+        Ok(Some((with, _))) => *ed = with,
+        Ok(None) | Err(Unread::Annotations(_)) => {}
+        Err(Unread::Command(e)) => return Err(e),
+    }
+    Ok(())
+}
+
+/// Why nothing was laid.
+enum Unread {
+    /// The annotation file doesn't read (said on stderr).
+    Annotations(String),
+    Command(Fail),
+}
+
+fn laid(input: &Input, open: impl FnOnce() -> Result<EditDoc, Fail>) -> Result<Option<(EditDoc, Vec<usize>)>, Unread> {
     if input.name == "-" {
         return Ok(None);
     }
@@ -48,19 +79,17 @@ pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fai
         Err(e) => {
             let msg = unreadable_note(e);
             warn(&msg);
-            return Ok(Some(Drawn { doc: None, per_page: Vec::new(), error: Some(msg) }));
+            return Err(Unread::Annotations(msg));
         }
     };
     let hidden = found.hidden(&file);
     if hidden.is_empty() && !found.annotations.iter().any(|a| a.file() == Some(file.as_str())) {
         return Ok(None);
     }
-    let mut ed = crate::cmd::edit::open(input, password)?;
+    let mut ed = open().map_err(Unread::Command)?;
     let mut per_page = vec![0; ed.page_count()];
     for (_, page, _) in Layer::of(&ed, &found.annotations, &file, &hidden).lay(&mut ed) {
         per_page[page] += 1;
     }
-    let o = ed.overlay().map_err(Fail::from)?;
-    let doc = input.doc()?.with_overlay(o).map_err(Fail::from)?;
-    Ok(Some(Drawn { doc: Some(doc), per_page, error: None }))
+    Ok(Some((ed, per_page)))
 }

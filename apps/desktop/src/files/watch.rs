@@ -157,7 +157,7 @@ fn tab_blocked(s: &App, i: usize) -> bool {
         && (edit::markup::dragging(s)
             || edit::sign::grabbing(s)
             || edit::stamping::turning(s)
-            || edit::picture::grabbing(s));
+            || edit::elements::grabbing(s));
     tab.edit.untitled
         || !tab.edit.redact.is_empty()
         || (i == s.active && s.edit.cr.on)

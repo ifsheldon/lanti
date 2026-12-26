@@ -22,7 +22,88 @@ use windows::Win32::UI::WindowsAndMessaging::{HWND_BROADCAST, SMTO_ABORTIFHUNG, 
 use windows::core::{GUID, HSTRING, Interface, w};
 use windows_registry::CURRENT_USER;
 
-use crate::install::{ID, MAKER, NAME, SCHEME, VERSION, WEBSITE, app_exe};
+use reader_win_shell::registry::{
+    RegistryStore, ShellRegistration, default_icon_value, register_shell_handlers, unregister_shell_handlers,
+};
+
+use crate::install::{ID, MAKER, NAME, SCHEME, VERSION, WEBSITE, app_exe, shell_dll};
+
+/// `HKCU` adapter for `reader_win_shell::registry`.
+struct HkcuStore;
+
+fn is_not_found(e: &windows::core::Error) -> bool {
+    matches!(e.code().0 as u32, 0x8007_0002 | 0x8007_0003)
+}
+
+impl RegistryStore for HkcuStore {
+    fn get_string(&self, key: &str, name: &str) -> Result<Option<String>, String> {
+        let k = match CURRENT_USER.open(key) {
+            Ok(k) => k,
+            Err(e) if is_not_found(&e) => return Ok(None),
+            Err(e) => return Err(e.message()),
+        };
+        match k.get_string(name) {
+            Ok(v) => Ok(Some(v)),
+            Err(e) if is_not_found(&e) => Ok(None),
+            Err(e) => Err(e.message()),
+        }
+    }
+
+    fn set_string(&mut self, key: &str, name: &str, value: &str) -> Result<(), String> {
+        CURRENT_USER.create(key).and_then(|k| k.set_string(name, value)).map_err(|e| e.message())
+    }
+
+    fn set_u32(&mut self, key: &str, name: &str, value: u32) -> Result<(), String> {
+        CURRENT_USER.create(key).and_then(|k| k.set_u32(name, value)).map_err(|e| e.message())
+    }
+
+    fn remove_value(&mut self, key: &str, name: &str) -> Result<(), String> {
+        let k = match CURRENT_USER.options().read().write().open(key) {
+            Ok(k) => k,
+            Err(e) if is_not_found(&e) => return Ok(()),
+            Err(e) => return Err(e.message()),
+        };
+        match k.remove_value(name) {
+            Ok(()) => Ok(()),
+            Err(e) if is_not_found(&e) => Ok(()),
+            Err(e) => Err(e.message()),
+        }
+    }
+
+    fn remove_tree(&mut self, key: &str) -> Result<(), String> {
+        match CURRENT_USER.remove_tree(key) {
+            Ok(()) => Ok(()),
+            Err(e) if is_not_found(&e) => Ok(()),
+            Err(e) => Err(e.message()),
+        }
+    }
+
+    fn remove_key_if_empty(&mut self, key: &str) -> Result<(), String> {
+        let empty = {
+            let k = match CURRENT_USER.open(key) {
+                Ok(k) => k,
+                Err(e) if is_not_found(&e) => return Ok(()),
+                Err(e) => return Err(e.message()),
+            };
+            let has_values = k.values().map_err(|e| e.message())?.next().is_some();
+            let has_keys = k.keys().map_err(|e| e.message())?.next().is_some();
+            !has_values && !has_keys
+        };
+        if empty {
+            // Non-recursive RegDeleteKeyW so a subkey created concurrently between the check and
+            // the delete is never wiped out (unlike remove_tree / RegDeleteTreeW).
+            use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_SUCCESS};
+            use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RegDeleteKeyW};
+            let wide = HSTRING::from(key);
+            // SAFETY: `wide` is a valid NUL-terminated UTF-16 subkey path under HKEY_CURRENT_USER.
+            let status = unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, &wide) };
+            if !matches!(status, ERROR_SUCCESS | ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND | ERROR_ACCESS_DENIED) {
+                return Err(windows::core::Error::from_hresult(status.to_hresult()).message());
+            }
+        }
+        Ok(())
+    }
+}
 
 /// The app looks for its entry here to know its folder (`updater/windows.rs`), and install.ps1 to
 /// uninstall.
@@ -42,11 +123,11 @@ fn references() -> String {
     lanti_default_app::class(ID, &lanti_default_app::REFERENCES[0])
 }
 
-/// A class of files opened with the app: its name, the app's icon, its open command.
-fn register_class(class: &str, name: &str, exe: &Path) -> windows::core::Result<()> {
+/// A class of files opened with the app: its name, its icon, its open command.
+fn register_class(class: &str, name: &str, icon: &str, exe: &Path) -> windows::core::Result<()> {
     let key = format!(r"Software\Classes\{class}");
     CURRENT_USER.create(&key)?.set_string("", name)?;
-    CURRENT_USER.create(format!(r"{key}\DefaultIcon"))?.set_string("", format!("\"{}\",0", exe.display()))?;
+    CURRENT_USER.create(format!(r"{key}\DefaultIcon"))?.set_string("", icon)?;
     CURRENT_USER.create(format!(r"{key}\shell\open\command"))?.set_string("", open_command(exe))
 }
 
@@ -205,9 +286,10 @@ pub fn register(root: &Path) -> Result<(), String> {
     }
     add_to_path(&root.join("bin")).map_err(r)?;
     // PDF files: "Open with", and a capable handler Default apps lists.
-    register_class(&progid(), "PDF document", &exe).map_err(r)?;
+    let path = exe.display().to_string();
+    register_class(&progid(), "PDF document", &default_icon_value(&path), &exe).map_err(r)?;
     CURRENT_USER.create(r"Software\Classes\.pdf\OpenWithProgids").and_then(|k| k.set_string(progid(), "")).map_err(r)?;
-    register_class(&references(), "Reference file", &exe).map_err(r)?;
+    register_class(&references(), "Reference file", &format!("\"{path}\",0"), &exe).map_err(r)?;
     for kind in &lanti_default_app::REFERENCES {
         CURRENT_USER.create(format!(r"Software\Classes\.{}\OpenWithProgids", kind.ext)).and_then(|k| k.set_string(references(), "")).map_err(r)?;
     }
@@ -226,6 +308,19 @@ pub fn register(root: &Path) -> Result<(), String> {
         files.set_string(format!(".{}", kind.ext), references()).map_err(r)?;
     }
     CURRENT_USER.create(r"Software\RegisteredApplications").and_then(|k| k.set_string(NAME, &caps)).map_err(r)?;
+    // Explorer PDF thumbnail provider and preview handler (per-user HKCU, isolated in
+    // dllhost.exe / prevhost.exe). Only registered when the DLL is present in the install.
+    let dll = root.join(shell_dll());
+    if dll.is_file() {
+        let pid = progid();
+        let dll_str = dll.display().to_string();
+        let cfg = ShellRegistration { app_name: NAME, bundle_id: ID, progid: &pid, dll_path: &dll_str };
+        // Like the Start menu shortcut, a locked-down PreviewHandlers key or malformed existing
+        // registry value must not abort an otherwise complete install or skip SHChangeNotify.
+        if let Err(e) = register_shell_handlers(&mut HkcuStore, &cfg) {
+            crate::install::log(&format!("Shell handler registration skipped: {e}"));
+        }
+    }
     // SAFETY: tells the shell file associations changed; no pointers.
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
     Ok(())
@@ -254,6 +349,16 @@ pub fn unregister(root: &Path) -> Vec<String> {
         note("Start menu", Err(e));
     }
     note("PATH", remove_from_path(&root.join("bin")).map_err(|e| e.message()));
+    // Unregister shell handlers before removing Software\{ID} so ShellExBackup can restore any
+    // prior HKCU handler, and before removing the ProgID tree.
+    {
+        let pid = progid();
+        let dll_str = root.join(shell_dll()).display().to_string();
+        let cfg = ShellRegistration { app_name: NAME, bundle_id: ID, progid: &pid, dll_path: &dll_str };
+        for e in unregister_shell_handlers(&mut HkcuStore, &cfg) {
+            note("Shell handlers", Err(e));
+        }
+    }
     note("PDF files", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{}", progid()))));
     note("Reference files", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{}", references()))));
     note("Links", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{SCHEME}"))));

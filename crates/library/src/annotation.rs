@@ -29,7 +29,7 @@ use crate::look::nums;
 pub(crate) const FORMAT_VERSION: u64 = 1;
 
 /// The keys an annotation line starts with, in this order.
-pub const KNOWN: &[&str] = &["id", "name", "file", "page", "kind", "color", "opacity", "width", "dash", "fill", "border", "size", "font", "align", "fit", "rect", "quads", "ink", "pressure", "line", "ends", "points", "quote", "before", "after", "comment", "by", "created", "modified", "unlocated"];
+pub const KNOWN: &[&str] = &["id", "name", "file", "page", "kind", "color", "opacity", "width", "dash", "fill", "border", "size", "font", "align", "fit", "rect", "quads", "ink", "pressure", "line", "ends", "points", "measure", "quote", "before", "after", "comment", "subject", "status", "by", "created", "modified", "unlocated"];
 
 /// The file's key for the PDFs' own annotations that aren't shown ([`AnnotationFile::hide`]).
 const HIDDEN: &str = "hidden";

@@ -96,7 +96,13 @@ fn dot(a: &Annotation, k: &Kit) -> Option<El> {
 fn word(a: &Annotation) -> &'static str {
     let head = |v: &Json| v.as_str().is_some_and(|e| e.ends_with("arrow"));
     let arrow = a.kind() == "line" && a.get("ends").and_then(Json::as_array).is_some_and(|e| e.iter().any(head));
-    kind(if arrow { "arrow" } else { a.kind() })
+    match a.get("measure").and_then(|m| m.get("kind")).and_then(Json::as_str) {
+        Some("length") => t::measure_length(),
+        Some("perimeter") => t::measure_perimeter(),
+        Some("area") => t::measure_area(),
+        Some("count") => t::measure_count(),
+        _ => kind(if arrow { "arrow" } else { a.kind() }),
+    }
 }
 
 /// A line of the list: a page's name above its annotations, or one of them by its place in the

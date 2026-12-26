@@ -55,7 +55,7 @@ impl Default for Areas {
 
 /// Where a box is, for the kinds that have a picture.
 fn place(a: &Annotation) -> Option<(Place, [f64; 4])> {
-    if !matches!(a.kind(), "square" | "circle") || a.unlocated() {
+    if !matches!(a.kind(), "square" | "circle") || a.get("measure").is_some() || a.unlocated() {
         return None;
     }
     let page = usize::try_from(a.page()?.checked_sub(1)?).ok()?;
