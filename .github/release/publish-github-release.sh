@@ -15,12 +15,15 @@ tag="v$v"
 temporary=$(mktemp -d)
 trap 'rm -rf "${temporary:?}"' EXIT
 
-# The notes without their "# " title (the release has one), then how to install.
+# The version's announcement when it has one, else its notes (the app's own, under "What's new")
+# without their "# " title, which the release has; then how to install.
+notes="$release_root/docs/releases/${v%%-*}.md"
+announcement="$release_root/docs/releases/announcements/${v%%-*}.md"
 {
-  sed 1d "$release_root/docs/releases/${v%%-*}.md"
+  if [ -f "$announcement" ]; then cat "$announcement"; else sed 1d "$notes"; fi
   echo
-  sed -e "s|@NAME@|$NAME|g" -e "s|@CLI@|$CLI|g" -e "s|@REPO@|$repo|g" -e "s|@VERSION@|$v|g" "$here/notes.md"
-} > "$temporary/notes.md"
+  cat "$here/notes.md"
+} | sed -e "s|@NAME@|$NAME|g" -e "s|@CLI@|$CLI|g" -e "s|@REPO@|$repo|g" -e "s|@VERSION@|$v|g" -e "s|@COMMIT@|$RELEASE_COMMIT|g" > "$temporary/notes.md"
 
 if gh release view "$tag" -R "$repo" --json isDraft > "$temporary/release.json" 2> "$temporary/error"; then
   [ "$(jq -r .isDraft "$temporary/release.json")" = true ] || die "$tag is published already."

@@ -157,3 +157,7 @@ of the version it leads to. For each version write `docs/releases/<version>.md`:
 one `# title`, then up to four `##` sections of one to four `- ` bullets each. Use plain language
 for people using the app, no commit dumps or emoji. `scripts/guardrails.sh` caps headings at 60
 characters and bullets at 140.
+
+The app shows those notes under "What's new". GitHub's release page shows them too, unless the version
+has an announcement, `docs/releases/announcements/<version>.md`: a first release or a big one is told in
+prose there. `@REPO@`, `@VERSION@` and `@COMMIT@` in it are filled in, and how to install follows it.
