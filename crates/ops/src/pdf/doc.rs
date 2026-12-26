@@ -37,6 +37,9 @@ pub struct State {
     pub copied: HashMap<usize, Vec<Ref>>,
     /// The page each copy shows (the first, for a copy of a copy).
     pub copy_of: HashMap<Ref, Ref>,
+    /// Each page put in another's place (`Op::ReplacePages`): that one, and what takes its user
+    /// space to this one's.
+    pub replaced: HashMap<Ref, (Ref, kurbo::Affine)>,
     pub assemble: crate::edit::AssembleOptions,
     /// The trailer's /Info, when an edit replaced it.
     pub info: Option<Ref>,
@@ -788,6 +791,16 @@ impl EditDoc {
             None => self.own_pages().get(i).copied(),
         };
         r.ok_or_else(|| Error::page(i, self.page_count()))
+    }
+
+    /// The page that was in `page`'s place before pages were replaced (`Op::ReplacePages`; itself
+    /// when it wasn't), and what takes that one's user space to `page`'s.
+    pub fn stands_for(&self, page: Ref) -> (Ref, kurbo::Affine) {
+        let (mut r, mut to) = (page, kurbo::Affine::IDENTITY);
+        while let Some((was, x)) = self.st.replaced.get(&r) {
+            (r, to) = (*was, to * *x);
+        }
+        (r, to)
     }
 
     /// One entry of a dictionary object (overlay first), without converting the rest.

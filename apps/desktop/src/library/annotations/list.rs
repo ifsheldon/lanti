@@ -689,4 +689,23 @@ mod tests {
         is(&b, [x, y]);
         let _ = std::fs::remove_dir_all(&root);
     }
+
+    /// A page replaced by another file's shows the marks of the one it stands for, in place.
+    #[test]
+    fn a_replaced_page_keeps_its_marks() {
+        let (root, [path, other]) = project("marks-replaced");
+        let mut s = crate::app::init_headless();
+        s.tabs.clear();
+        s.open_path(path);
+        note(&mut s, 50.0, "here");
+        let place = |s: &App| s.tabs[0].doc.as_ref().unwrap().annots(0).iter().map(|a| a.rect).collect::<Vec<_>>();
+        let was = place(&s);
+        assert_eq!(was.len(), 1);
+        let source = std::sync::Arc::new(reader_ops::edit::source(crate::files::bytes(&other).unwrap().into(), None, None, 1).unwrap());
+        let source = s.tabs[0].edit.editor.as_mut().unwrap().doc.add_source(source);
+        apply(&mut s, Op::ReplacePages { source, mappings: vec![(0, 0)], append_unmatched: false, id: "r".into(), date: "2026-12-26T00:00:00Z".into() }).unwrap();
+        annotations::poll(&mut s);
+        assert_eq!(place(&s), was);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

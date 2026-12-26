@@ -41,7 +41,9 @@ impl PageSpace {
     /// Page `i` of an edited document as it is now, its crop and rotation included, for turning a
     /// record's place into the page space the editor draws in and back.
     pub fn edited(doc: &EditDoc, i: usize) -> Option<PageSpace> {
-        let to_page = PageGeom::of(doc, doc.page(i).ok()?).to_page().as_coeffs();
+        let page = doc.page(i).ok()?;
+        // A page put in another's place keeps the marks of that one where they were.
+        let to_page = (PageGeom::of(doc, page).to_page() * doc.stands_for(page).1).as_coeffs();
         Some(PageSpace { to_user: invert(to_page).unwrap_or(to_page), to_page })
     }
 

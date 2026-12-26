@@ -482,6 +482,7 @@ pub fn apply_replace_pages_at(doc: &mut EditDoc, source: usize, mappings: &[(usi
         let xform = g_new.to_page().inverse() * g_old.to_page();
         new_picks[base_idx] = Pick { source, page: copied_idx, rotate: 0 };
         old_to_new.insert(old_ref, new_ref);
+        doc.st.replaced.insert(new_ref, (old_ref, xform));
         base_replace.insert(base_idx, new_ref);
         copied.push(CopiedPage { base_idx, old_ref, new_ref, xform, g_old, g_new });
     }

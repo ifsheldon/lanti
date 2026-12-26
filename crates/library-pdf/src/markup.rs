@@ -377,11 +377,11 @@ impl PageMap {
         for (i, r) in doc.source(0).page_refs().iter().enumerate().rev() {
             places.entry(*r).or_default().push(i);
         }
-        let place = |r| places.get_mut(r).and_then(|p| if p.len() > 1 { p.pop() } else { p.first().copied() });
+        let place = |r: &Ref| places.get_mut(&doc.stands_for(*r).0).and_then(|p| if p.len() > 1 { p.pop() } else { p.first().copied() });
         PageMap { original: doc.pages().iter().map(place).collect() }
     }
 
-    /// The attachment's page shown as page `i` of the edited document.
+    /// The attachment's page shown as page `i` of the edited document, or whose place that took.
     pub fn original(&self, i: usize) -> Option<usize> {
         self.original.get(i).copied().flatten()
     }
