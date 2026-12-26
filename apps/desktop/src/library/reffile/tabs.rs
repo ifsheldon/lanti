@@ -223,7 +223,7 @@ pub fn open(s: &mut App, path: &Path) -> bool {
     if s.library.files.refused.take_if(|p| p == path).is_some() || !is(path) {
         return false;
     }
-    let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let path = lanti_library::fsio::real(path).unwrap_or_else(|_| path.to_path_buf());
     in_its_tab(s, path, |_, _| {});
     true
 }

@@ -121,7 +121,7 @@ pub fn beside(path: &Path) -> Result<Guard> {
 /// have to ask for the same lock. By where it really is, for `path` may be a link; an item's own
 /// (`ref.bib`) by its item.
 pub fn bib(path: &Path) -> Result<Guard> {
-    let real = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let real = crate::fsio::real(path).unwrap_or_else(|_| path.to_path_buf());
     match real.parent() {
         Some(dir) if real.file_name().is_some_and(|n| n == BIB_FILE) => item(dir),
         _ => beside(&real),

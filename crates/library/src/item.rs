@@ -46,7 +46,7 @@ pub fn is_item_file(name: &str) -> bool {
 /// (tens of bytes) and one `canonicalize` per reference directory, on top of the `stat`s up the
 /// path that finding the marker already took; any other file costs what it did.
 pub fn attachment_of(path: &Path, marker: &str) -> Option<(PathBuf, String)> {
-    let real = path.canonicalize().ok()?;
+    let real = crate::fsio::real(path).ok()?;
     if !real.is_file() {
         return None;
     }
@@ -64,7 +64,7 @@ pub fn attachment_of(path: &Path, marker: &str) -> Option<(PathBuf, String)> {
 /// folder: it would make an item or a link of that, and all in it would be gone from the
 /// library. What a command's `-o` never writes.
 pub fn is_own_file(path: &Path, marker: &str) -> bool {
-    let real = path.canonicalize().ok().or_else(|| {
+    let real = crate::fsio::real(path).ok().or_else(|| {
         let given = std::path::absolute(path).ok()?;
         Some(given.parent()?.canonicalize().ok()?.join(given.file_name()?))
     });

@@ -171,25 +171,41 @@ fn drop_beside(new: &Path, e: Error) -> Error {
     }
 }
 
+/// The real path of the file at `path`, links followed. On Windows a file replaced by another
+/// program after it was opened to be asked answers with where deleted ones wait
+/// (`C:\$Extend\$Deleted\…`): asked again, for the new one has the name by then. Eight commands
+/// changing one `.bib` met it once in 400 changes, and couldn't lock it.
+pub fn real(path: &Path) -> std::io::Result<PathBuf> {
+    let deleted = |p: &Path| cfg!(windows) && p.components().any(|c| c.as_os_str() == "$Extend");
+    let mut real = std::fs::canonicalize(path)?;
+    for _ in 0..100 {
+        if !deleted(&real) {
+            break;
+        }
+        real = std::fs::canonicalize(path)?;
+    }
+    Ok(real)
+}
+
 /// The file to write for `path`, links followed, and its permissions when it is there.
 fn target(path: &Path, any_link: bool) -> Result<(PathBuf, Option<Permissions>)> {
     // Not there, or not to be looked at: making the temporary file says what is wrong. The same
     // goes for a link that leads nowhere, which is replaced.
     let Ok(mut meta) = std::fs::symlink_metadata(path) else { return Ok((path.to_path_buf(), None)) };
-    let mut real = path.to_path_buf();
+    let mut to = path.to_path_buf();
     if meta.is_symlink() {
-        let (Ok(led), Ok(there)) = (std::fs::canonicalize(path), std::fs::metadata(path)) else {
-            return Ok((if any_link { led_to(path) } else { real }, None));
+        let (Ok(led), Ok(there)) = (real(path), std::fs::metadata(path)) else {
+            return Ok((if any_link { led_to(path) } else { to }, None));
         };
         if !any_link && led.file_name() != path.file_name() {
             return Err(Error::new("io", format!("is a link to a file of another name ({}), and isn't written through", led.display())).at(path));
         }
-        (real, meta) = (led, there);
+        (to, meta) = (led, there);
     }
     if meta.permissions().readonly() {
         return Err(Error::new("read_only_file", "the file is read-only").at(path));
     }
-    Ok((real, Some(meta.permissions())))
+    Ok((to, Some(meta.permissions())))
 }
 
 fn write(path: &Path, bytes: &[u8], any_link: bool) -> Result<()> {

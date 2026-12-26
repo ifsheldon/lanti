@@ -182,7 +182,7 @@ pub(super) fn ask_where(s: &mut App, id: u64, target: Option<Target>, closing: O
 /// Whether the file at `to` is open, here or in another window, in a tab other than `id`: two
 /// tabs of one file would each save over the other.
 fn in_another_tab(s: &mut App, id: u64, to: &Path) -> bool {
-    let Ok(to) = std::fs::canonicalize(to) else { return false };
+    let Ok(to) = lanti_library::fsio::real(to) else { return false };
     window_with(s, &to).is_some() && find(s, id).is_none_or(|d| d.path != to)
 }
 
@@ -254,7 +254,7 @@ fn write_to(s: &mut App, w: Box<Writing>, to: PathBuf) {
         if let Err(why) = write(&to, w.made.text.as_bytes()) {
             return News::Unwritten(id, to, why);
         }
-        let path = std::fs::canonicalize(&to).unwrap_or(to);
+        let path = lanti_library::fsio::real(&to).unwrap_or(to);
         let content = if w.stays_itself() { None } else { read(&path).ok() };
         News::Written(w, path, content.map(Box::new))
     }, move |why| Some(News::Unwritten(id, place.clone(), why)));
