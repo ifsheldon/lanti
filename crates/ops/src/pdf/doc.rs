@@ -19,6 +19,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 pub mod apart;
+mod layer;
 
 /// The edits so far, as an overlay over the sources.
 #[derive(Clone, Default)]
@@ -52,11 +53,91 @@ pub struct State {
     pub images_changed: bool,
 }
 
+/// What taking back an edit restores: what it replaced, not a copy of the state (a highlight on a
+/// document already redacted throughout holds a few objects, not the redaction's thousands).
+#[derive(Clone)]
+struct Before {
+    /// The objects it changed or removed as they were, and the ones it made (`None`).
+    objs: Vec<(Ref, Option<Obj>)>,
+    /// The page lists, when it changed them: an entry a page, too many to keep with every edit.
+    pages: Option<Option<Vec<crate::edit::Pick>>>,
+    base_pages: Option<Option<Vec<Ref>>>,
+    copied: Option<HashMap<usize, Vec<Ref>>>,
+    copy_of: Option<HashMap<Ref, Ref>>,
+    /// The rest of the state, small; the fields above are empty in it.
+    rest: State,
+}
+
+impl Before {
+    /// What `new` changed of `old`.
+    fn of(old: State, new: &State) -> Before {
+        fn changed<T: PartialEq + Default>(old: &mut T, new: &T) -> Option<T> {
+            let old = std::mem::take(old);
+            (old != *new).then_some(old)
+        }
+        let mut rest = old;
+        let was = std::mem::take(&mut rest.objs);
+        let made: Vec<Ref> = new.objs.keys().filter(|r| !was.contains_key(r)).copied().collect();
+        let mut objs: Vec<(Ref, Option<Obj>)> = was.into_iter().filter(|(r, o)| new.objs.get(r) != Some(o)).map(|(r, o)| (r, Some(o))).collect();
+        objs.extend(made.into_iter().map(|r| (r, None)));
+        objs.shrink_to_fit();
+        Before {
+            objs,
+            pages: changed(&mut rest.pages, &new.pages),
+            base_pages: changed(&mut rest.base_pages, &new.base_pages),
+            copied: changed(&mut rest.copied, &new.copied),
+            copy_of: changed(&mut rest.copy_of, &new.copy_of),
+            rest,
+        }
+    }
+
+    /// Put `st` back as it was.
+    fn restore(&self, st: &mut State) {
+        let now = std::mem::replace(st, self.rest.clone());
+        st.objs = now.objs;
+        for (r, o) in &self.objs {
+            match o {
+                Some(o) => st.objs.insert(*r, o.clone()),
+                None => st.objs.remove(r),
+            };
+        }
+        st.pages = self.pages.clone().unwrap_or(now.pages);
+        st.base_pages = self.base_pages.clone().unwrap_or(now.base_pages);
+        st.copied = self.copied.clone().unwrap_or(now.copied);
+        st.copy_of = self.copy_of.clone().unwrap_or(now.copy_of);
+    }
+
+    /// The two as one: `self`, then `next` applied after it.
+    fn then(mut self, next: Before) -> Before {
+        let mine: HashSet<Ref> = self.objs.iter().map(|(r, _)| *r).collect();
+        self.objs.extend(next.objs.into_iter().filter(|(r, _)| !mine.contains(r)));
+        self.pages = self.pages.or(next.pages);
+        self.base_pages = self.base_pages.or(next.base_pages);
+        self.copied = self.copied.or(next.copied);
+        self.copy_of = self.copy_of.or(next.copy_of);
+        self
+    }
+}
+
+/// Edits applied together, taken back together: the last `ops` of the history up to here.
+#[derive(Clone)]
+struct Step {
+    ops: usize,
+    before: Arc<Before>,
+    /// An unrecorded write (`apply_unrecorded`) was folded into this step and stays in `st`
+    /// until this step is undone.
+    unrecorded: bool,
+}
+
 /// Cloning is cheap: sources are shared, the overlay holds only what changed.
 #[derive(Clone)]
 pub struct EditDoc {
     pub(crate) sources: Vec<Arc<Source>>,
     history: Vec<Op>,
+    /// How to take the history back, newest last; their `ops` add up to its length. Undo doesn't
+    /// apply the operations before again: undoing a highlight after redacting every page of a
+    /// 5,364-page file took 13 s, on the interface's thread.
+    steps: Vec<Step>,
     redo: Vec<(Op, u64)>,
     /// One mark per history entry, from `next_mark`: a state's name. A new operation always gets
     /// a fresh mark, so a state that comes back (undo, then redo) is recognised by its own mark,
@@ -65,27 +146,20 @@ pub struct EditDoc {
     marks: Vec<u64>,
     next_mark: u64,
     pub(crate) st: State,
-    /// Baseline state for documents created from scratch (no source file), so undo replays from
-    /// the generated catalog and pages instead of wiping them out.
-    initial: Option<State>,
     /// Counts changes to the history (apply, undo, redo), so a journal knows when to write.
     rev: u64,
     /// A change was applied without a history entry (a script's timer tick), so the overlay is
     /// not empty even though the history is: what previews draw over the source.
     unrecorded: bool,
+    /// What those changes replaced since the last recorded edit: undoing takes them back too.
+    ticks: Option<Arc<Before>>,
     /// The document's fonts by face, for text edits (shared by its copies: `crate::edit::faces`).
     pub(crate) faces: Arc<std::sync::Mutex<crate::edit::faces::Index>>,
-    /// Operations drawn over the history's state but not part of it (`set_layer`), and the
-    /// number the next object they make takes.
-    layer: Vec<Op>,
-    layer_next: u32,
+    /// Operations drawn over the history's state but not part of it (`set_layer`).
+    layer: layer::Layer,
     /// Whose each operation is, where the document is open in several views (`apart`).
     apart: apart::Apart,
 }
-
-/// Objects a layer operation makes are numbered from here, apart from the history's: an
-/// operation's references are the same whether a layer was there when it was applied or not.
-pub const LAYER_FIRST: u32 = 1 << 30;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum SaveMode {
@@ -265,23 +339,12 @@ struct Signatures {
 
 impl EditDoc {
     pub fn open(source: Arc<Source>) -> EditDoc {
-        let mut d = EditDoc { sources: vec![source], history: vec![], redo: vec![], marks: vec![], next_mark: 0, st: State::default(), initial: None, rev: 0, unrecorded: false, faces: Default::default(), layer: Vec::new(), layer_next: LAYER_FIRST, apart: Default::default() };
-        d.st = d.fresh_state();
-        d
+        EditDoc { sources: vec![source], st: State { next: 1, ..Default::default() }, ..Self::blank() }
     }
 
     /// A document with no source (built from new objects only).
     pub fn blank() -> EditDoc {
-        EditDoc { sources: vec![], history: vec![], redo: vec![], marks: vec![], next_mark: 0, st: State::default(), initial: None, rev: 0, unrecorded: false, faces: Default::default(), layer: Vec::new(), layer_next: LAYER_FIRST, apart: Default::default() }
-    }
-
-    /// Record the current state as the replay baseline for undo on a generated document.
-    pub(crate) fn freeze_initial(&mut self) {
-        self.initial = Some(self.st.clone());
-    }
-
-    fn fresh_state(&self) -> State {
-        self.initial.clone().unwrap_or_else(|| State { next: 1, ..Default::default() })
+        EditDoc { sources: vec![], history: vec![], steps: vec![], redo: vec![], marks: vec![], next_mark: 0, st: State::default(), rev: 0, unrecorded: false, ticks: None, faces: Default::default(), layer: Default::default(), apart: Default::default() }
     }
 
     /// Add another document pages can come from; returns its index for `Pick::source`.
@@ -354,11 +417,12 @@ impl EditDoc {
 
     // ---- Operations, undo, redo ----
 
-    pub fn apply(&mut self, op: Op) -> Result<crate::edit::OpResult> {
+    fn apply_under(&mut self, op: Op) -> Result<crate::edit::OpResult> {
         let saved = self.st.clone();
         let saved_sources = self.sources.len();
         match op.apply(self) {
             Ok(r) => {
+                self.record(saved, 1);
                 self.history.push(op);
                 self.next_mark += 1;
                 self.marks.push(self.next_mark);
@@ -376,7 +440,7 @@ impl EditDoc {
 
     /// Apply a sequence of operations atomically with a single state snapshot, avoiding O(N^2)
     /// state cloning when adding many per-page operations (such as scan OCR text layers).
-    pub fn apply_batch(&mut self, ops: Vec<Op>) -> Result<()> {
+    fn apply_batch_under(&mut self, ops: Vec<Op>) -> Result<()> {
         if ops.is_empty() {
             return Ok(());
         }
@@ -389,6 +453,7 @@ impl EditDoc {
                 return Err(e);
             }
         }
+        self.record(saved, ops.len());
         for op in ops {
             self.history.push(op);
             self.next_mark += 1;
@@ -402,11 +467,13 @@ impl EditDoc {
     /// Apply `op` to the live document without pushing an undo step, advancing the clean-state
     /// mark, or clearing redo (for document script timer ticks updating live fields such as
     /// clocks).
-    pub fn apply_unrecorded(&mut self, op: Op) -> Result<crate::edit::OpResult> {
+    fn apply_unrecorded_under(&mut self, op: Op) -> Result<crate::edit::OpResult> {
         let saved = self.st.clone();
         let saved_sources = self.sources.len();
         match op.apply(self) {
             Ok(r) => {
+                let before = Before::of(saved, &self.st);
+                self.ticks = Some(Arc::new(self.take_ticks(before)));
                 self.rev += 1;
                 self.unrecorded = true;
                 Ok(r)
@@ -426,86 +493,99 @@ impl EditDoc {
     /// Whether showing the document needs its overlay: recorded operations, an unrecorded write
     /// (a timer tick's), or pages from another document.
     pub fn has_overlay(&self) -> bool {
-        !self.history.is_empty() || self.unrecorded || self.sources.len() > 1 || !self.layer.is_empty()
+        !self.history.is_empty() || self.unrecorded || self.sources.len() > 1 || !self.layer().is_empty()
     }
     pub fn can_redo(&self) -> bool {
         !self.redo.is_empty()
     }
 
-    /// Replay `ops` into a state of their own: a failure leaves the document as it was.
-    fn replay(&self, ops: &[Op]) -> Result<(State, Vec<Arc<Source>>)> {
-        self.replay_from(self.fresh_state(), ops)
+    /// `before`, with the unrecorded changes made ahead of it.
+    fn take_ticks(&mut self, before: Before) -> Before {
+        match self.ticks.take() {
+            Some(t) => Arc::unwrap_or_clone(t).then(before),
+            None => before,
+        }
     }
 
-    fn replay_from(&self, st: State, ops: &[Op]) -> Result<(State, Vec<Arc<Source>>)> {
-        let mut tmp = EditDoc {
-            sources: self.sources.clone(),
-            history: Vec::new(),
-            redo: Vec::new(),
-            marks: Vec::new(),
-            next_mark: 0,
-            st,
-            initial: self.initial.clone(),
-            rev: 0,
-            unrecorded: false,
-            faces: self.faces.clone(),
-            layer: Vec::new(),
-            layer_next: LAYER_FIRST,
-            apart: Default::default(),
+    /// Keep how to take back the `ops` operations just applied to `saved`.
+    fn record(&mut self, saved: State, ops: usize) {
+        let before = Before::of(saved, &self.st);
+        let (before, unrecorded) = match self.ticks.take() {
+            Some(t) => match self.steps.pop() {
+                Some(mut prev) => {
+                    // Pending unrecorded writes happened after `prev`, so attach them to `prev`:
+                    // undoing this edit keeps them, and undoing `prev` takes them back too.
+                    prev.before = Arc::new(Arc::unwrap_or_clone(prev.before).then(Arc::unwrap_or_clone(t)));
+                    prev.unrecorded = true;
+                    self.steps.push(prev);
+                    (before, false)
+                }
+                None => (Arc::unwrap_or_clone(t).then(before), true),
+            },
+            None => (before, false),
         };
-        for op in ops {
-            op.apply(&mut tmp)?;
-        }
-        Ok((tmp.st, tmp.sources))
+        self.steps.push(Step { ops, before: Arc::new(before), unrecorded });
     }
 
-    /// Take back the last operation (the state is rebuilt from the remaining ones).
+    /// Take back the last operation.
     pub fn undo(&mut self) -> Result<()> {
-        if self.history.is_empty() {
-            return Ok(());
-        }
-        let keep = self.history.len() - 1;
-        let (st, sources) = self.replay(&self.history[..keep])?;
-        if let Some(op) = self.history.pop() {
-            self.redo.push((op, self.marks.pop().unwrap_or(0)));
-        }
-        self.st = st;
-        self.sources = sources;
-        self.apply_layer();
-        self.rev += 1;
-        // The state was replayed from the history: the unrecorded writes are gone.
-        self.unrecorded = false;
-        Ok(())
+        self.undo_many(1)
     }
 
-    /// Take back the last `n` operations at once (the state rebuilt once, not `n` times): one
-    /// step the app made of several, as a scan run's pages.
-    pub fn undo_many(&mut self, n: usize) -> Result<()> {
+    /// Take back the last `n` operations at once: one step the app made of several, as a scan
+    /// run's pages.
+    fn undo_many_under(&mut self, n: usize) -> Result<()> {
         let n = n.min(self.history.len());
         if n == 0 {
             return Ok(());
         }
         let keep = self.history.len() - n;
-        let (st, sources) = self.replay(&self.history[..keep])?;
+        // The steps to take back, and where the first of them starts: before `keep` when that's
+        // inside a batch (`apply_batch`).
+        let (mut at, mut left) = (self.history.len(), self.steps.len());
+        while at > keep && left > 0 {
+            left -= 1;
+            at -= self.steps[left].ops;
+        }
+        let whole = (at < keep).then(|| (self.st.clone(), self.sources.len(), self.steps.clone(), self.ticks.clone()));
+        if let Some(t) = self.ticks.take() {
+            t.restore(&mut self.st);
+        }
+        for step in self.steps.drain(left..).rev() {
+            step.before.restore(&mut self.st);
+        }
+        // What stays of the batch is applied again.
+        if let Some((st, sources, steps, ticks)) = whole {
+            let saved = self.st.clone();
+            let stay = self.history[at..keep].to_vec();
+            for op in &stay {
+                if let Err(e) = op.apply(self) {
+                    (self.st, self.steps, self.ticks) = (st, steps, ticks);
+                    self.sources.truncate(sources);
+                    return Err(e);
+                }
+            }
+            self.record(saved, keep - at);
+        }
         let taken: Vec<(Op, u64)> = self.history.drain(keep..).zip(self.marks.drain(keep..)).rev().collect();
         self.redo.extend(taken);
-        self.st = st;
-        self.sources = sources;
-        self.apply_layer();
         self.rev += 1;
-        // The state was replayed from the history: the unrecorded writes are gone.
-        self.unrecorded = false;
+        self.unrecorded = self.steps.iter().any(|s| s.unrecorded);
         Ok(())
     }
 
-    pub fn redo(&mut self) -> Result<()> {
+    fn redo_under(&mut self) -> Result<()> {
         let Some((op, mark)) = self.redo.last().cloned() else { return Ok(()) };
-        let (st, sources) = self.replay_from(self.st.clone(), std::slice::from_ref(&op))?;
+        let (saved, sources) = (self.st.clone(), self.sources.len());
+        if let Err(e) = op.apply(self) {
+            self.st = saved;
+            self.sources.truncate(sources);
+            return Err(e);
+        }
+        self.record(saved, 1);
         self.redo.pop();
         self.history.push(op);
         self.marks.push(mark);
-        self.st = st;
-        self.sources = sources;
         self.rev += 1;
         Ok(())
     }
@@ -519,48 +599,6 @@ impl EditDoc {
 
     pub fn history(&self) -> &[Op] {
         &self.history
-    }
-
-    /// Draw `ops` over the history's state without making them part of it: undo and redo leave
-    /// them, they're no change to save or journal, and the next `set_layer` replaces them (the
-    /// reference library's annotations, which live in a file of their own). Each is applied on
-    /// its own and one that fails is left out; what each gave, in order.
-    pub fn set_layer(&mut self, ops: Vec<Op>) -> Result<Vec<Result<crate::edit::OpResult>>> {
-        let (st, sources) = self.replay(&self.history)?;
-        (self.st, self.sources, self.unrecorded) = (st, sources, false);
-        self.layer = ops;
-        self.rev += 1;
-        Ok(self.apply_layer())
-    }
-
-    /// One more operation on the layer, applied over what's there (`set_layer`).
-    pub fn push_layer(&mut self, op: Op) -> Result<crate::edit::OpResult> {
-        let next = std::mem::replace(&mut self.st.next, self.layer_next);
-        let r = op.apply(self);
-        self.layer_next = std::mem::replace(&mut self.st.next, next);
-        self.rev += 1;
-        if r.is_ok() {
-            self.layer.push(op);
-        }
-        r
-    }
-
-    pub fn layer(&self) -> &[Op] {
-        &self.layer
-    }
-
-    /// Whether `r` is an object a layer operation made.
-    pub fn in_layer(r: Ref) -> bool {
-        r.is_new() && r.num >= LAYER_FIRST
-    }
-
-    fn apply_layer(&mut self) -> Vec<Result<crate::edit::OpResult>> {
-        let next = std::mem::replace(&mut self.st.next, LAYER_FIRST);
-        let layer = std::mem::take(&mut self.layer);
-        let out = layer.iter().map(|op| op.apply(self)).collect();
-        self.layer = layer;
-        self.layer_next = std::mem::replace(&mut self.st.next, next);
-        out
     }
 
     /// Names the history's state: 0 as the document was opened, else the mark of the operation
@@ -593,6 +631,11 @@ impl EditDoc {
             return None;
         }
         self.sources.get(r.src as usize)?.get(r.num, r.gn)
+    }
+
+    /// An object changed or created in the edit overlay, without touching the sources.
+    pub(crate) fn edited_obj(&self, r: Ref) -> Option<&Obj> {
+        self.st.objs.get(&r)
     }
 
     /// Follow references to a direct value.

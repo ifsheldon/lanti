@@ -398,13 +398,13 @@ impl Layer {
 
     /// Lay it over `doc` in place of the layer it has (`EditDoc::set_layer`): the id, the page and
     /// the object of each mark that could be drawn.
-    pub fn lay(self, doc: &mut EditDoc) -> reader_core::Result<Vec<(String, usize, Ref)>> {
+    pub fn lay(self, doc: &mut EditDoc) -> Vec<(String, usize, Ref)> {
         let Layer { hide, marks } = self;
         let first = usize::from(hide.is_some());
         let (at, ops): (Vec<_>, Vec<_>) = marks.into_iter().map(|m| ((m.id, m.page), m.op)).unzip();
-        let results = doc.set_layer(hide.into_iter().chain(ops).collect())?;
+        let results = doc.set_layer(hide.into_iter().chain(ops).collect());
         let drawn = results.into_iter().skip(first).zip(at);
-        Ok(drawn.filter_map(|(r, (id, page))| if let Ok(OpResult::Annot(r)) = r { Some((id, page, r)) } else { None }).collect())
+        drawn.filter_map(|(r, (id, page))| if let Ok(OpResult::Annot(r)) = r { Some((id, page, r)) } else { None }).collect()
     }
 }
 

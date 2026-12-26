@@ -3,7 +3,6 @@
 //! hayro because it's pure Rust (the core builds for iOS and Android as it is) and close to PDFium:
 //! SSIM 0.954-0.997 against PDFium at 2x on our corpus pages.
 
-mod actual;
 mod layers;
 pub(crate) mod media;
 pub(crate) mod pdf3d;

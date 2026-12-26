@@ -351,22 +351,23 @@ fn a_quote_over_a_line_end_is_found_where_the_lines_break_elsewhere() {
 }
 
 /// Hindi as Typst writes it: the glyphs' own text is another cluster's, and an /ActualText says what
-/// they are. Search missed the words, and a mark's quote was stored wrong.
+/// they are. Search missed the words, and a mark's quote was stored wrong. A word drawn with the space
+/// after it in one piece keeps that space: "the fox" was read "thefox".
 #[test]
 fn a_word_said_in_an_actual_text_is_found_and_quoted() {
     let (p, root, dir) = item("actual-text");
     let path = dir.join("k.pdf");
-    utf16_pdf(&path, &[&["कदी SECRET"]]);
+    utf16_pdf(&path, &[&["कदी SECRET the fox"]]);
     let hex = |s: &str| s.encode_utf16().map(|u| format!("{u:04X}")).collect::<String>();
     let said = |drawn: &str, text: &str| format!("/Span <</ActualText <FEFF{}>>> BDC <{}> Tj EMC\n", hex(text), hex(drawn));
     // दादी, then Latin letters another text is given for: those stay as drawn.
-    let s = format!("BT /F1 12 Tf 72 700 Td\n{}{}<0020> Tj\n{}ET", said("दक", "दा"), said("दी", "दी"), said("SECRET", "PUBLIC"));
+    let s = format!("BT /F1 12 Tf 72 700 Td\n{}{}<0020> Tj\n{}0 -20 Td {}{}ET", said("दक", "दा"), said("दी", "दी"), said("SECRET", "PUBLIC"), said("the ", "the "), said("fox", "fox"));
     let mut doc = Document::load(&path).unwrap();
     let page = doc.page_iter().next().unwrap();
     doc.change_page_content(page, s.into_bytes()).unwrap();
     doc.save(&path).unwrap();
     let hits = |q: &str| json_in(&p, &root, &["search", "@k", q])["hit_count"].as_u64().unwrap();
-    assert_eq!(["दादी", "SECRET", "PUBLIC"].map(hits), [1, 1, 0]);
+    assert_eq!(["दादी", "SECRET", "PUBLIC", "the fox"].map(hits), [1, 1, 0, 1]);
     let v = json_in(&p, &root, &["annotate", "@k", "--quote", "दादी"]);
     assert_eq!(v["annotation"]["quote"], "दादी", "{v}");
 }

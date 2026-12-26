@@ -4,7 +4,7 @@
 //!
 //! The file's annotations are drawn as the editor's own marks, so they look, pick, hover and
 //! open as upstream's do: each becomes the markup operation the tools would make, laid over the
-//! document as the editor's layer (`EditDoc::set_layer`), which undo replays around and saving
+//! document as the editor's layer (`EditDoc::set_layer`), which undo leaves as it is and saving
 //! and the recovery journal leave out, since it isn't in the history. A markup operation the tools
 //! make on such a tab comes here instead of into the history (`intercept`, from `edit::apply`):
 //! it is written to the file, then drawn by pushing the same operation onto the layer. Undo and
@@ -376,13 +376,7 @@ fn draw(s: &mut App, i: usize) {
     let (file, list, hidden) = (m.file.clone(), Rc::clone(&m.shown.list), Rc::clone(&m.shown.hidden));
     let Some(ed) = crate::edit::editor_at(s, i) else { return };
     let layer = Layer::of(&ed.doc, &list, &file, &hidden.iter().map(String::as_str).collect::<Vec<_>>());
-    let drawn = match layer.lay(&mut ed.doc) {
-        Ok(r) => r,
-        Err(e) => {
-            s.edit.error = Some(t::library_couldnt_save_annotation(e));
-            return;
-        }
-    };
+    let drawn = layer.lay(&mut ed.doc);
     let (map, n) = ((ed.doc.revision(), PageMap::of(&ed.doc)), ed.doc.layer().len());
     let refs: Rc<[Known]> = drawn.into_iter().map(|(id, page, r)| (r, id.into(), page)).collect();
     let Some(m) = mode_mut(s, i) else { return };

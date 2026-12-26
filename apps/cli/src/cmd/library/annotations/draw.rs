@@ -57,7 +57,7 @@ pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fai
     }
     let mut ed = crate::cmd::edit::open(input, password)?;
     let mut per_page = vec![0; ed.page_count()];
-    for (_, page, _) in Layer::of(&ed, &found.annotations, &file, &hidden).lay(&mut ed).map_err(Fail::from)? {
+    for (_, page, _) in Layer::of(&ed, &found.annotations, &file, &hidden).lay(&mut ed) {
         per_page[page] += 1;
     }
     let o = ed.overlay().map_err(Fail::from)?;

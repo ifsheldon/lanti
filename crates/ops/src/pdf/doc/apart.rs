@@ -1,8 +1,7 @@
 //! One document edited in several views, each with an undo of its own: taking back a view's last
 //! operation from among the others' later ones, and putting it back.
 //!
-//! Undo rebuilds the state by applying the history again, so an operation comes out of the middle
-//! by applying the rest without it. Later operations name objects by number (`Ref::NEW`), so the
+//! An operation comes out of the middle by applying the rest again without it. Later operations name objects by number (`Ref::NEW`), so the
 //! one taken out leaves an operation in its place that uses up the numbers it used
 //! (`Op::Reserve`): every later one keeps its number, and the one taken out goes back where it
 //! was. When a later operation rests on it (it writes on the page this one added, or changes the
@@ -12,11 +11,12 @@
 //! With one view and nothing taken out this way, undo is `EditDoc::undo` as ever.
 
 use super::super::obj::Ref;
-use super::{EditDoc, State};
+use super::{Before, EditDoc, State};
 use crate::edit::ops::Op;
 use reader_core::Result;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
+use std::sync::Arc;
 
 /// Whose each operation is, and those taken out.
 #[derive(Clone, Default)]
@@ -242,15 +242,19 @@ impl EditDoc {
         let Some(&first) = which.first() else { return Ok(Step::Nothing) };
         let nothing = |op: &Op| matches!(op, Op::Reserve { .. });
         // As it is now: what each entry reaches, and the numbers its objects got.
-        let mut now = self.beside(self.fresh_state(), self.sources.clone());
+        let mut now = self.beside(self.opened_state(), self.sources.clone());
         let mut steps: Vec<(Reach, Range<u32>)> = Vec::with_capacity(self.history.len());
+        // How each entry is taken back in the history as it will be.
+        let mut backs = Vec::with_capacity(self.history.len());
         let mut then = None;
         for (i, op) in self.history.iter().enumerate() {
             if i == first {
                 then = Some(now.clone());
             }
             let (reach, from) = (Reach::of(&now, op), now.st.next);
+            let saved = (i < first).then(|| now.st.clone());
             op.apply(&mut now)?;
+            backs.extend(saved.map(|st| Before::of(st, &now.st)));
             steps.push((reach, from..now.st.next));
         }
         // And as it will be, from the first changed entry on.
@@ -284,9 +288,11 @@ impl EditDoc {
                 rested.push(rests(&steps[i].0, &|j| !nothing(&self.history[j])));
                 Op::Reserve { objects: made.end - made.start }
             };
+            let saved = then.st.clone();
             if op.apply(&mut then).is_err() {
                 return Ok(Step::Leaned);
             }
+            backs.push(Before::of(saved, &then.st));
             ops.push(op);
         }
         if then.st.next != now.st.next {
@@ -304,19 +310,31 @@ impl EditDoc {
             }
         }
         self.rename(first);
+        self.lift();
         (self.st, self.sources) = (then.st, then.sources);
-        self.apply_layer();
+        self.steps = backs.into_iter().map(|b| super::Step { ops: 1, before: Arc::new(b), unrecorded: false }).collect();
+        // Rebuilt from the history: the unrecorded writes are gone.
+        (self.ticks, self.unrecorded) = (None, false);
+        self.lay();
         self.rev += 1;
-        // Rebuilt from the history: the unrecorded writes are gone, as after any undo.
-        self.unrecorded = false;
         Ok(Step::Done)
     }
 
     /// The same document in state `st`, with no history: to work a state out in.
-    fn beside(&self, st: State, sources: Vec<std::sync::Arc<super::Source>>) -> EditDoc {
+    fn beside(&self, st: State, sources: Vec<Arc<super::Source>>) -> EditDoc {
         let mut d = EditDoc::blank();
-        (d.sources, d.st, d.initial, d.faces) = (sources, st, self.initial.clone(), self.faces.clone());
+        (d.sources, d.st, d.faces) = (sources, st, self.faces.clone());
         d
+    }
+
+    /// The document's state before its first operation.
+    fn opened_state(&self) -> State {
+        let mut d = self.clone();
+        d.lift();
+        for b in d.ticks.iter().chain(d.steps.iter().rev().map(|s| &s.before)) {
+            b.restore(&mut d.st);
+        }
+        d.st
     }
 
     /// Entries from `first` on named again by what's under each now.
