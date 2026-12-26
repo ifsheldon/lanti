@@ -7,7 +7,7 @@ use super::{Known, Step, draw, drawn_as, mode, mode_mut, read, refused, reload};
 use crate::app::App;
 use lanti_library::look::Passage;
 use lanti_library::{Annotation, Json, annotate};
-use lanti_library_pdf::markup::{self as records, PageMap};
+use lanti_library_pdf::markup::{self as records, PageMap, Placing};
 use lanti_library_pdf::quote::passage;
 use lanti_library_pdf::space::PageSpace;
 use reader_core::measure::Scale;
@@ -159,11 +159,16 @@ fn rearranged(s: &App, i: usize) -> bool {
 /// again. `known` puts right which object is which annotation, before the other views of the
 /// document are handed it (`edit::show`).
 fn push(s: &mut App, i: usize, op: Op, known: impl FnOnce(&mut Vec<Known>, &OpResult)) -> Option<OpResult> {
-    let r = crate::edit::editor_at(s, i)?.doc.push_layer(op);
+    let first = mode(s, i).is_some_and(|m| m.shown.pages.is_none());
+    let ed = crate::edit::editor_at(s, i)?;
+    let r = ed.doc.push_layer(op);
+    // The first mark of a file that had none, so `draw` never said how the pages stood.
+    let placed = first.then(|| (ed.doc.revision(), Placing::of(&ed.doc)));
     if let (Ok(r), Some(m)) = (&r, mode_mut(s, i)) {
         let mut refs = m.shown.refs.to_vec();
         known(&mut refs, r);
         (m.shown.refs, m.shown.layer) = (refs.into(), true);
+        m.shown.pages = placed.or_else(|| m.shown.pages.take());
     }
     crate::edit::show(s, i);
     r.inspect_err(|e| s.edit.error = Some(t::cant_show_edit(e))).ok()
