@@ -7,7 +7,7 @@
 //!
 //! The step is the app's, not a window's; the window used last shows it.
 
-use crate::library::{annotations, notice};
+use crate::library::{annotations, kit, notice};
 use super::welcome;
 use crate::app::App;
 use reader_i18n::t;
@@ -216,5 +216,5 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .fill(k.c.bg_base)
         .child(text(words).font(k.ty.ui).color(k.c.text_base).wrap().w_full().pr(6.0))
         .child(foot);
-    layer.push(k.elevate(bubble, &k.elevation.floating).anchored(key, Side::Bottom, Align::Center, gap).anchored_flip(pointed));
+    layer.push(kit::floating(bubble, k).anchored(key, Side::Bottom, Align::Center, gap).anchored_flip(pointed));
 }

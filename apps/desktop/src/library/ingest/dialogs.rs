@@ -2,10 +2,10 @@
 
 use super::{Unsure, What};
 use crate::app::App;
-use crate::library::{TABLE, ask, field_editor, ingest, name_of};
+use crate::library::{TABLE, ask, field_editor, ingest, kit, name_of};
 use lanti_library::ingest::NewVersion;
 use reader_i18n::t;
-use rune::{El, Tx, col, el, row, text, text_input};
+use rune::{Cursor, El, Tx, col, el, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, ScrollBar};
 
 /// Add…'s field: under the bar at its end, a raised card with a box for a DOI, an arXiv id, a
@@ -52,17 +52,21 @@ pub fn add_field(s: &App, k: &Kit) -> Option<El> {
     // max height on the input itself let a long paste draw past it, over the buttons.
     let viewport = col().key("library-add-scroll").w_full().shrink().min_h(56.0 - 12.0).max_h(160.0 - 12.0).scroll(rune::ScrollSpec::default()).child(input);
     let field = col()
-        .key("library-add-field")
+        .key("library-add-box")
         .w_full()
         .px(8.0)
         .py(6.0)
         .radius(k.radius.md)
         .fill(c.bg_base)
         .border(1.0, if typed.error().is_some() { c.danger.fg } else { c.border_base })
+        // The rim round the text is the field's too.
+        .cursor(Cursor::Text)
+        .on_press(|_: &mut App, tx: &mut Tx| tx.focus(ingest::FIELD, false))
+        .role("group")
         .child(viewport.scroll_bar(k));
     let field = field_editor::with_error(field, "library-add-error", typed, k).gap(8.0);
     let card = col().key("library-add-card").role("dialog").label(t::library_add()).w(380.0).padding(12.0).gap(8.0).radius(8.0).fill(c.bg_base).child(field).child(row().w_full().gap(8.0).child(el().grow(1.0)).child(cancel).child(add));
-    let card = k.elevate(card, &k.elevation.floating);
+    let card = kit::floating(card, k);
     Some(row().key("library-add-pop").pin(None, Some(crate::chrome::TOOLBAR_H + 4.0), Some(8.0), None).child(card))
 }
 
@@ -129,4 +133,44 @@ pub fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
         n => (t::library_quit_adding_title(n as u64), t::library_quit_adding_about(app)),
     };
     ask::dialog("library-quit", title, ingest::stay).description(about).child(buttons).build(k, layer);
+}
+
+#[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "a test stops where something fails")]
+mod tests {
+    use super::*;
+
+    /// A press on what lies over the page stays there, and the text being typed keeps the keyboard:
+    /// one beside Add…'s text went through to the title of the item underneath, which took what was
+    /// typed.
+    #[test]
+    fn a_press_on_what_is_over_the_page_goes_no_further() {
+        /// Under it all, what a press closes the field with.
+        fn view(s: &App, _: &mut rune::Cx<App>) -> El {
+            let k = crate::chrome::kit(false);
+            let under = el().key("under").size(800.0, 400.0).on_press(|s: &mut App| s.library.ingest.field = None);
+            let pills = crate::library::notice::pill(s, k).into_iter().chain(kit::failed_pill(s, k)).collect();
+            col().size(800.0, 400.0).child(under).children(add_field(s, k)).children(crate::chrome::pills(&[], pills, 16.0, k))
+        }
+        let mut s = crate::app::init_headless();
+        s.library.ingest.field = Some(field_editor::Typed::default());
+        s.library.failed = Some(crate::library::Failed { title: "It couldn't be done".into(), details: None, shown: false });
+        crate::library::notice::show(&mut s, "It was done".into(), None);
+        let mut rt = rune::Runtime::new(s, view, (800.0, 400.0), rune::Env::new(false, 1.0));
+        rt.frame(0.0);
+        let mut typed = String::new();
+        // The rim of the text's box, which takes the focus; then what leaves it there: the card's own
+        // rim, above and beside its buttons, and a pill's words.
+        for (key, x, y) in [("library-add-box", 100.0, 3.0), ("library-add-card", 100.0, 5.0), ("library-add-card", 40.0, -20.0), ("library-notice", 14.0, 14.0), ("library-error", 14.0, 14.0)] {
+            let [left, top, _, h] = rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).map(|e| e.rect).unwrap();
+            let (x, y) = (left + x, if y < 0.0 { top + h + y } else { top + y });
+            rt.pointer_down(x, y);
+            rt.pointer_up(x, y);
+            rt.frame(0.1);
+            rt.key(rune::KeyEvent { key: rune::Key::Text("a".into()), mods: rune::Mods::default() });
+            rt.frame(0.2);
+            typed.push('a');
+            assert_eq!(rt.state.library.ingest.field.as_ref().map(|t| t.edit.text.as_str()), Some(&*typed), "a press on {key}");
+        }
+    }
 }

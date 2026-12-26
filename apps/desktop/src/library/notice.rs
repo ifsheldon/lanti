@@ -154,7 +154,7 @@ pub(super) fn hint(key: &'static str, words: &str, button: Option<(&str, impl Fn
         .children(button)
         .child(countdown.line(&format!("{key}-time"), w, 14.0, k))
         .on_hover_change(hover);
-    chrome::lifted(p, k)
+    chrome::lifted(super::kit::over_page(p), k)
 }
 
 /// How many names a line of words has before "and n more".

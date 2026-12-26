@@ -30,6 +30,18 @@ pub fn frame(content: El, k: &Kit, sidebar: bool) -> El {
     if sidebar { f } else { row().key("body").w_full().grow(1.0).min_h(0.0).pt(crate::chrome::INSET).pb(crate::chrome::INSET).child(f) }
 }
 
+/// `e`, over the page while the page stays in use (Add…, a tip, a pill): a press on it stops at it,
+/// and the keyboard's focus stays where it is. A fill alone takes no press: one beside Add…'s text
+/// landed in the title of the item under the card, which then took what was typed.
+pub fn over_page(e: El) -> El {
+    e.on_press(|_: &mut App| {}).preserve_focus_on_press(true)
+}
+
+/// A card [`over_page`].
+pub fn floating(card: El, k: &Kit) -> El {
+    k.elevate(over_page(card), &k.elevation.floating)
+}
+
 /// A pane's resizing edge: the pointer drags it 1:1 (interaction.md), within visual.md 7's range,
 /// and past its narrowest puts the pane away. `detail`: the details pane's (its leading edge).
 pub fn handle(key: &'static str, detail: bool) -> El {
@@ -125,6 +137,6 @@ pub fn failed_pill(s: &App, k: &Kit) -> Option<El> {
             },
         });
         let fix = ingest::can_retry(s).then(|| crate::chrome::fix("library-retry-add", t::library_try_again(), ingest::retry, k));
-        crate::chrome::error_pill(crate::chrome::Failed { key: "library-error", title: f.title.clone(), about: None, fix, details, close: |s: &mut App| s.library.failed = None }, k)
+        over_page(crate::chrome::error_pill(crate::chrome::Failed { key: "library-error", title: f.title.clone(), about: None, fix, details, close: |s: &mut App| s.library.failed = None }, k))
     })
 }
