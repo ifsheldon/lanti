@@ -538,7 +538,7 @@ pub fn count(s: &App) -> Option<usize> {
 #[cfg(all(test, feature = "fs"))]
 #[expect(clippy::unwrap_used, clippy::let_underscore_must_use, reason = "a test stops where something fails, and may leave its folder")]
 mod tests {
-    use crate::library::annotations::{drawn_as, mode};
+    use crate::library::annotations::{drawn_as, mode, ops};
     use super::*;
     use crate::edit::apply;
     use lanti_library::AnnotationFile;
@@ -706,6 +706,45 @@ mod tests {
         apply(&mut s, Op::ReplacePages { source, mappings: vec![(0, 0)], append_unmatched: false, id: "r".into(), date: "2026-12-26T00:00:00Z".into() }).unwrap();
         annotations::poll(&mut s);
         assert_eq!(place(&s), was);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Every measurement on a page follows a scale set on it, whatever their order in the file, as
+    /// one step to undo; undoing a later measurement leaves the scale; one that can't be written
+    /// isn't set.
+    #[test]
+    fn a_page_follows_its_scale() {
+        use reader_core::measure::{MeasureData, MeasureKind, Scale, Unit};
+        let (root, [path, _]) = project("marks-scale");
+        let file = path.with_file_name(ANNOTATION_FILE);
+        let lines: Vec<String> = [40, 90, 60, 80]
+            .iter()
+            .map(|y| format!(r#"{{ "id": "m{y}", "file": "a.pdf", "page": 1, "kind": "line", "line": [20, {y}, 92, {y}], "measure": {{ "kind": "length", "unit": "in" }}, "comment": "1.00 in" }}"#))
+            .collect();
+        std::fs::write(&file, format!("{{ \"version\": 1, \"annotations\": [{}] }}", lines.join(","))).unwrap();
+        let mut s = crate::app::init_headless();
+        s.tabs.clear();
+        s.open_path(path.clone());
+        annotations::poll(&mut s);
+        let scale = |per_point| Scale { units_per_pt: per_point, unit: Unit::M, ratio_label: String::new() };
+        let set = |s: &mut App, per_point| apply(s, Op::SetPageScale { pages: vec![0], scale: Some(scale(per_point)), date: "2026-12-26T00:00:00Z".into() });
+        let was = comments(&path);
+        set(&mut s, 0.5).unwrap();
+        let scaled = comments(&path);
+        assert!(scaled.iter().all(|c| c.starts_with("36")), "{scaled:?}");
+        assert!(ops::undo(&mut s));
+        assert_eq!((comments(&path), ops::can_undo(&s)), (was, false));
+        assert!(ops::redo(&mut s));
+        assert_eq!(comments(&path), scaled);
+        let line = Shape::Line { from: [20.0, 20.0], to: [92.0, 20.0], start_end: Default::default(), end_end: Default::default() };
+        let measure = MeasureData { kind: MeasureKind::Length, unit: Unit::M, scale: Some(scale(0.5)), depth: None, label: None, count_index: None };
+        let markup = Markup { shape: line, opacity: 1.0, measure: Some(measure), ..Default::default() };
+        apply(&mut s, Op::AddMarkup { page: 0, markup, id: "n".into(), date: "2026-12-26T00:00:00Z".into() }).unwrap();
+        assert!(ops::undo(&mut s));
+        assert_eq!(ops::page_scale(&s, 0), Some(Some(scale(0.5))));
+        std::fs::write(&file, "{").unwrap();
+        assert!(set(&mut s, 2.0).is_none());
+        assert_eq!(ops::page_scale(&s, 0), Some(Some(scale(0.5))));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

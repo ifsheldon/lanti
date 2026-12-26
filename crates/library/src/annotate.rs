@@ -290,6 +290,20 @@ pub fn merge(item_dir: &Path, id: &str, before: &Annotation, after: &Annotation,
     modify(item_dir, id, now, |a| carry(a, before, after))
 }
 
+/// [`merge`] for many annotations, each as it was and as it is to be, in one read and one write.
+/// One that is no longer in the file is passed over.
+pub fn merge_many(item_dir: &Path, changes: &[(Annotation, Annotation)], now: &str) -> Result<()> {
+    locked(item_dir, |file| {
+        for (before, after) in changes {
+            if let Some(a) = before.id().and_then(|id| file.get_mut(id)) {
+                carry(a, before, after);
+                a.set("modified", Json::Str(now.to_string()));
+            }
+        }
+        Ok(())
+    })
+}
+
 /// What differs between `from` and `to`, put onto `now`.
 fn carry(now: &mut Annotation, from: &Annotation, to: &Annotation) {
     for (k, _) in from.fields.iter().chain(&to.fields) {
@@ -306,22 +320,28 @@ fn carry(now: &mut Annotation, from: &Annotation, to: &Annotation) {
     }
 }
 
-/// Take the annotation `id` from `from` back to `to` (an undo, or a redo: `None` for not there),
-/// under the item's lock and from the file as it is now, changing only what differs between the
-/// two: a field another process changed meanwhile, which the step didn't touch, stays as it is
+/// One annotation of an undo or a redo: its id, what the step takes it from and what to (`None`
+/// for not there).
+pub type Put<'a> = (&'a str, Option<&'a Annotation>, Option<&'a Annotation>);
+
+/// Take each annotation from what the step left back to what it was (an undo, or a redo), in one
+/// write, under the item's lock and from the file as it is now, changing only what differs between
+/// the two: a field another process changed meanwhile, which the step didn't touch, stays as it is
 /// now. When the record is gone (or the step made or removed it) it is put whole, or removed.
-/// Nothing is written when it already is as `to` says.
-pub fn put(item_dir: &Path, id: &str, from: Option<&Annotation>, to: Option<&Annotation>) -> Result<()> {
+/// Nothing is written when all already is as the step says.
+pub fn put(item_dir: &Path, step: &[Put]) -> Result<()> {
     locked(item_dir, |file| {
-        let Some(to) = to else {
-            file.remove(id);
-            return Ok(());
-        };
-        match (file.get_mut(id), from) {
-            (Some(now), Some(from)) => carry(now, from, to),
-            _ => {
+        for (id, from, to) in step {
+            let Some(to) = to else {
                 file.remove(id);
-                file.insert(to.clone());
+                continue;
+            };
+            match (file.get_mut(id), from) {
+                (Some(now), Some(from)) => carry(now, from, to),
+                _ => {
+                    file.remove(id);
+                    file.insert((*to).clone());
+                }
             }
         }
         Ok(())

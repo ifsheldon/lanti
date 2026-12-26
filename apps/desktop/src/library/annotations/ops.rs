@@ -15,6 +15,7 @@ use reader_i18n::t;
 use reader_ops::edit::annots::{Markup, Shape};
 use reader_ops::edit::{EditDoc, Op, OpResult};
 use reader_ops::pdf::Ref;
+use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -67,20 +68,9 @@ pub fn intercept(s: &mut App, i: usize, op: Op) -> Routed {
         // A scale is the page's, in the PDF, which an attachment's never goes into: its measurements
         // keep the one they were made by, and those on these pages follow this one.
         Op::SetPageScale { pages, scale, date } => {
-            let refs = mode(s, i).map(|m| m.shown.refs.to_vec()).unwrap_or_default();
-            let first = mode(s, i).map_or(0, |m| m.undo.len());
-            let mut changed = 0;
-            for (annot, _, page) in refs.into_iter().filter(|(_, _, p)| pages.contains(p)) {
-                if let Some(mut markup) = shown_as(s, i, page, annot)
-                    && reader_ops::edit::measure::rescale(&mut markup, scale.as_ref())
-                    && edit(s, i, page, annot, markup, date.clone()).is_some()
-                {
-                    changed += 1;
-                }
-            }
             let (ours, rest): (Vec<_>, Vec<_>) = pages.into_iter().map(|p| (p, original_page(s, i, p))).partition(|(_, at)| at.is_some());
+            let Some(changed) = rescale(s, i, &ours.iter().map(|(p, _)| *p).collect::<Vec<_>>(), scale.as_ref()) else { return Routed::Done(None) };
             if let Some(m) = mode_mut(s, i) {
-                m.undo.iter_mut().skip(first + 1).for_each(|st| st.joined = true);
                 m.scales.extend(ours.into_iter().filter_map(|(_, at)| Some((at?, scale.clone()))));
             }
             if rest.is_empty() { Routed::Done(Some(OpResult::Count(changed))) } else { pass(s, i, Op::SetPageScale { pages: rest.into_iter().map(|(p, _)| p).collect(), scale, date }) }
@@ -113,10 +103,11 @@ fn pass(s: &mut App, i: usize, op: Op) -> Routed {
     Routed::Pass(op)
 }
 
-/// Writes a change to annotation `id` to tab `i`'s file and takes in the file as that left it: every
-/// change this tab makes to it comes through here. It can be undone from here, and ends what could
-/// be redone (here and in the history). `None` when it wasn't written, with why said.
-fn change<T>(s: &mut App, i: usize, write: impl FnOnce(&Path) -> lanti_library::Result<T>, step: impl FnOnce(T) -> Step) -> Option<Redraw> {
+/// Writes a change to tab `i`'s file and takes in the file as that left it: every change this tab
+/// makes to it comes through here. `steps` are the annotations it changed, undone together. It can
+/// be undone from here, and ends what could be redone (here and in the history). `None` when it
+/// wasn't written, with why said.
+fn change<T>(s: &mut App, i: usize, write: impl FnOnce(&Path) -> lanti_library::Result<T>, steps: impl FnOnce(T) -> Vec<Step>) -> Option<Redraw> {
     if refused(s, i) {
         return None;
     }
@@ -132,11 +123,12 @@ fn change<T>(s: &mut App, i: usize, write: impl FnOnce(&Path) -> lanti_library::
         e.doc.forget_redo();
         e.doc.history().len()
     });
-    let step = Step { at, ..step(done) };
-    let others = read(s, i, Some(&step.id));
+    let steps = steps(done);
+    let own = if let [one] = steps.as_slice() { Some(one.id.as_str()) } else { None };
+    let others = read(s, i, own);
     let m = mode_mut(s, i)?;
     m.redo.clear();
-    m.undo.push(step);
+    m.undo.extend(steps.into_iter().enumerate().map(|(n, step)| Step { at, joined: n > 0, ..step }));
     Some(if others || rearranged(s, i) { Redraw::All } else { Redraw::One })
 }
 
@@ -200,7 +192,7 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     let mut id = String::new();
     let redraw = change(s, i, |dir| annotate::insert(dir, a, false), |a| {
         id = a.id().unwrap_or_default().to_string();
-        Step::of(&id, None, Some(a))
+        vec![Step::of(&id, None, Some(a))]
     })?;
     if s.trace {
         super::super::trace(format_args!("{:>7.1} ms library annotation {id} written in {:.1} ms", crate::app::process_ms(), t0.elapsed().as_secs_f32() * 1000.0));
@@ -271,7 +263,7 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     }
     // The list may be up to a watcher's poll (250 ms) behind another key's change, which stays.
     let write = |dir: &Path| annotate::merge(dir, &id, &before, &after, &lanti_library::time::now_utc());
-    let Some(redraw) = change(s, i, write, |_| Step::of(&id, Some(before.clone()), Some(after.clone()))) else {
+    let Some(redraw) = change(s, i, write, |_| vec![Step::of(&id, Some(before.clone()), Some(after.clone()))]) else {
         // A note's bubble is closed by now: the words typed in it are given back with why. (A text
         // box stays open.)
         if let Some(words) = markup.contents.filter(|_| before.get("comment") != after.get("comment") && !matches!(markup.shape, Shape::FreeText { .. })) {
@@ -285,6 +277,43 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
         push(s, i, Op::EditMarkup { page, annot, markup, date }, |_, _| {})?;
     }
     Some(drawn_as(s, i, &id).map_or(OpResult::None, |(_, r)| OpResult::Annot(r)))
+}
+
+/// The measurements on `pages` of tab `i` follow `scale`: one write, and one step to undo. How many
+/// changed; `None` when they couldn't be written, with why said.
+fn rescale(s: &mut App, i: usize, pages: &[usize], scale: Option<&Scale>) -> Option<usize> {
+    if refused(s, i) {
+        return None;
+    }
+    crate::documents::adopt(s, i);
+    let refs = Rc::clone(&mode(s, i)?.shown.refs);
+    let doc = &crate::edit::editor_at(s, i)?.doc;
+    let spaces: HashMap<usize, PageSpace> = pages.iter().filter_map(|&p| Some((p, PageSpace::edited(doc, p)?))).collect();
+    // By id: a page of the attachment may show more than once.
+    let on: HashMap<&str, &PageSpace> = refs.iter().filter_map(|(_, id, page)| Some((&**id, spaces.get(page)?))).collect();
+    let changes: Vec<(Annotation, Annotation)> = mode(s, i)?
+        .shown
+        .list
+        .iter()
+        .filter_map(|before| {
+            let space = on.get(before.id()?)?;
+            let mut markup = records::markup_of(before, space)?;
+            if !reader_ops::edit::measure::rescale(&mut markup, scale) {
+                return None;
+            }
+            let mut after = before.clone();
+            records::update(&mut after, &markup, space);
+            (after != *before).then(|| (before.clone(), after))
+        })
+        .collect();
+    let n = changes.len();
+    if n > 0 {
+        change(s, i, |dir| annotate::merge_many(dir, &changes, &lanti_library::time::now_utc()), |()| {
+            changes.iter().map(|(b, a)| Step::of(a.id().unwrap_or_default(), Some(b.clone()), Some(a.clone()))).collect()
+        })?;
+        draw(s, i);
+    }
+    Some(n)
 }
 
 // ---- From the list ----
@@ -304,7 +333,7 @@ pub fn set_comment(s: &mut App, i: usize, id: &str, comment: &str) -> bool {
         })?;
         Ok((before, after))
     };
-    let done = change(s, i, write, |(before, after)| Step::of(id, before, Some(after)));
+    let done = change(s, i, write, |(before, after)| vec![Step::of(id, before, Some(after))]);
     if done.is_some() {
         // The words show on the page too (its marker, its card).
         draw(s, i);
@@ -316,7 +345,7 @@ pub fn set_comment(s: &mut App, i: usize, id: &str, comment: &str) -> bool {
 pub fn remove(s: &mut App, i: usize, id: &str) {
     crate::documents::adopt(s, i);
     let at = drawn_as(s, i, id);
-    let Some(redraw) = change(s, i, |dir| annotate::remove(dir, id, false), |a| Step::of(id, Some(a), None)) else { return };
+    let Some(redraw) = change(s, i, |dir| annotate::remove(dir, id, false), |a| vec![Step::of(id, Some(a), None)]) else { return };
     if i == s.active && at.is_some() && s.edit.mk.picked == at {
         s.edit.mk.picked = None;
     }
@@ -361,32 +390,41 @@ fn step(s: &mut App, back: bool) -> bool {
         return true;
     }
     let Some(m) = mode_mut(s, i) else { return false };
-    let mut failed = None;
-    let mut done = false;
+    // Those made together, in one write.
+    let mut together = Vec::new();
     while let Some(st) = if back { m.undo.pop() } else { m.redo.pop() } {
-        let (from, to) = if back { (st.after.as_ref(), st.before.as_ref()) } else { (st.before.as_ref(), st.after.as_ref()) };
-        if let Err(e) = annotate::put(&m.dir, &st.id, from, to) {
-            if back { m.undo.push(st) } else { m.redo.push(st) }
-            failed = Some(e);
-            break;
-        }
-        done = true;
-        // Its measurements say what its scale is again.
-        if let Some(page) = [&st.before, &st.after].into_iter().flatten().find(|a| records::scale_of(a).is_some()).and_then(Annotation::page) {
-            m.scales.retain(|at, _| *at as u64 + 1 != page);
-        }
         let more = if back { st.joined } else { m.redo.last().is_some_and(|next| next.joined) };
-        if back { m.redo.push(st) } else { m.undo.push(st) }
+        together.push(st);
         if !more {
             break;
         }
     }
-    if done {
-        s.edit.mk.picked = None;
-        reload(s, i, true);
-    }
-    if let Some(e) = failed {
+    let ways: Vec<annotate::Put> = together
+        .iter()
+        .map(|st| if back { (st.id.as_str(), st.after.as_ref(), st.before.as_ref()) } else { (st.id.as_str(), st.before.as_ref(), st.after.as_ref()) })
+        .collect();
+    let written = annotate::put(&m.dir, &ways);
+    if let Err(e) = written {
+        let from = if back { &mut m.undo } else { &mut m.redo };
+        from.extend(together.into_iter().rev());
         s.edit.error = Some(t::library_couldnt_save_annotation(errors::why(&e)));
+        return true;
     }
+    for (_, from, to) in ways {
+        // A step that changed a page's scale takes the page's with it; one that only made, moved or
+        // removed a measurement leaves it.
+        if let (Some(from), Some(to)) = (from, to)
+            && let (was, now) = (records::scale_of(from), records::scale_of(to))
+            && was != now
+            && let Some(page) = to.page().and_then(|p| usize::try_from(p.checked_sub(1)?).ok())
+        {
+            // Without one before it was set, the page goes by the PDF again.
+            if back && now.is_none() { m.scales.remove(&page) } else { m.scales.insert(page, now) };
+        }
+    }
+    let to = if back { &mut m.redo } else { &mut m.undo };
+    to.extend(together);
+    s.edit.mk.picked = None;
+    reload(s, i, true);
     true
 }
