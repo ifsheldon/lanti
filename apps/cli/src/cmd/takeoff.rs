@@ -118,6 +118,9 @@ pub struct TakeoffDoc {
     pub file: String,
     pub count: usize,
     pub rows: Vec<TakeoffRow>,
+    /// Why the measurements in a library item's annotation file aren't among the rows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub annotation_error: Option<String>,
 }
 
 pub fn takeoff(a: &TakeoffArgs, g: &Global) -> Result<(), Fail> {
@@ -135,7 +138,7 @@ pub fn takeoff(a: &TakeoffArgs, g: &Global) -> Result<(), Fail> {
     let input = Input::open(&a.file, a.password.get()?)?;
     let mut doc = open(&input, a.password.get()?)?;
     // A library item's: those in its annotation file too, as the app lists them.
-    crate::cmd::library::annotations::draw::lay(&input, &mut doc)?;
+    let annotation_error = crate::cmd::library::annotations::draw::lay(&input, &mut doc)?;
     let rows = measure::extract_takeoff(&doc).map_err(Fail::from)?;
     let all_markups = if a.all_markups || a.summary_pdf.is_some() {
         Some(markup_summary::extract_all_markups(&doc).map_err(Fail::from)?)
@@ -155,7 +158,7 @@ pub fn takeoff(a: &TakeoffArgs, g: &Global) -> Result<(), Fail> {
         crate::write::write_file(out, &bytes)?;
     }
     if g.json {
-        let doc = TakeoffDoc { schema: schema("takeoff"), file: input.name.clone(), count: rows.len(), rows };
+        let doc = TakeoffDoc { schema: schema("takeoff"), file: input.name.clone(), count: rows.len(), rows, annotation_error };
         print_json(&doc)
     } else if a.csv.is_none() && a.summary_pdf.as_deref() != Some("-") {
         emit(csv_text.as_bytes())

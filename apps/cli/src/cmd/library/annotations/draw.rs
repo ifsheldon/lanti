@@ -52,14 +52,15 @@ pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fai
 }
 
 /// The same laid over `ed`, the attachment opened to be read: its measurements and marks are
-/// among the document's then. A file that doesn't read is a note on stderr.
-pub fn lay(input: &Input, ed: &mut EditDoc) -> Result<(), Fail> {
+/// among the document's then. A file that doesn't read is a note on stderr, and why is given.
+pub fn lay(input: &Input, ed: &mut EditDoc) -> Result<Option<String>, Fail> {
     match laid(input, || Ok(ed.clone())) {
         Ok(Some((with, _))) => *ed = with,
-        Ok(None) | Err(Unread::Annotations(_)) => {}
+        Ok(None) => {}
+        Err(Unread::Annotations(why)) => return Ok(Some(why)),
         Err(Unread::Command(e)) => return Err(e),
     }
-    Ok(())
+    Ok(None)
 }
 
 /// Why nothing was laid.

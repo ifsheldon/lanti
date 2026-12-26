@@ -631,6 +631,8 @@ fn several_items_are_each_listed_and_an_unusable_annotation_file_is_said() {
     let v = &docs(&["annotations", "@k"])[0];
     assert_eq!(sources(v), ["pdf"], "{v}");
     assert!(v["annotation_error"].as_str().unwrap().contains("newer"), "{v}");
+    let v = &docs(&["takeoff", "@k"])[0];
+    assert!(v["annotation_error"].as_str().unwrap().contains("newer"), "{v}");
     let out = p.parent().unwrap().join("unusable.png");
     let r = &docs(&["render", "@k", "--pages", "1", "-o", out.to_str().unwrap()])[0];
     assert_eq!(r["outputs"][0]["library_annotations"], 0, "{r}");
