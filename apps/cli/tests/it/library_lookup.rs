@@ -94,6 +94,19 @@ fn a_doi_through_datacite() {
     );
 }
 
+/// A bug found: a program's "creators" were written as `collaborator`, a program having
+/// programmers, and its key had no name in it.
+#[test]
+fn a_program_s_doi_names_its_authors() {
+    let e = env("program");
+    e.reply(
+        "doi.org/10.9999%2Fyolo",
+        r#"{"id":"https://doi.org/10.9999/yolo","doi":"10.9999/yolo","types":{"resourceTypeGeneral":"Software","schemaOrg":"SoftwareSourceCode"},"creators":[{"nameType":"Personal","givenName":"Glenn","familyName":"Jocher"}],"titles":[{"title":"YOLOv5"}],"publisher":"Zenodo","dates":[{"date":"2022","dateType":"Issued"}],"providerId": "x"}"#,
+    );
+    let bib = e.bib("10.9999/yolo");
+    assert!(bib.starts_with("@software{jocher2022yolov5,\n  author = {Jocher, Glenn},\n"), "{bib}");
+}
+
 #[test]
 fn an_arxiv_preprint_dated_by_its_first_version() {
     let e = env("arxiv");

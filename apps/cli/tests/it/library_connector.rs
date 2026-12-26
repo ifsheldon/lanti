@@ -153,6 +153,17 @@ fn a_paper_its_pdf_a_collection_and_tags() {
     e.checks();
 }
 
+/// A bug found: Zenodo's page and DataCite give a program "authors", a role Zotero's programs
+/// haven't. They were written as `collaborator`, and the key had no name in it.
+#[test]
+fn a_programs_authors_are_its_authors() {
+    let e = env("program", &[]);
+    let who = json!([{ "firstName": "Glenn", "lastName": "Jocher", "creatorType": "author" }]);
+    let v = e.save("s1", &json!({ "id": "item1", "itemType": "computerProgram", "title": "YOLOv5", "date": "2022-11-22", "creators": who, "url": "https://zenodo.org/records/7347926" }));
+    assert_eq!(v["key"], "jocher2022yolov5", "{v}");
+    assert!(e.read("refs/jocher2022yolov5/ref.bib").contains("  author = {Jocher, Glenn},\n"));
+}
+
 #[test]
 fn a_paper_that_is_there_already_changes_only_as_asked() {
     let e = env("again", &[]);

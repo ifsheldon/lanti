@@ -129,6 +129,7 @@ pub fn resolve(fetch: &dyn Fetch, id: &Identifier) -> Result<Resolved, NetError>
         return Err(NetError::new(NetErrorKind::Rejected, format!("the record for {} {} has no title", id.kind(), id.value())));
     }
     let mut item = found.to_api();
+    item.settle_roles();
     if let Identifier::Arxiv(a) = id
         && item.item_type == "preprint"
         && let Some(first) = arxiv_first_version(a)

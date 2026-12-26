@@ -26,6 +26,7 @@
 
 - 库里对“凭标识符取书目信息”只定义一个接口，后面是库自己的 Rust 实现，不起别的进程。
 - 做法照搬 Zotero 这几个翻译器的行为，输出和它逐字节一致（拿 27 个标识符对过；下面写明不同的几处除外）：
+  - 类型没有的角色算作它的第一种：DataCite 和很多网站说软件有“作者”，Zotero 里软件的是“程序员”，写成 BibTeX 就是 `author`。从网页存的、从文件导入的也一样。
   - DOI：向 doi.org 要数据，按回来的格式分别读。Crossref 和 mEDRA 给的是 UNIXREF，DataCite 给的是 DataCite JSON，JaLC 只给 CSL JSON，三种都要读。
   - arXiv：查 arXiv 的接口；论文有正式发表的 DOI 时，再查那个 DOI，结果是发表的那一篇。
   - ISBN：按 Zotero 的顺序一个个目录查，查到就停。每个目录只查它收的那些 ISBN。

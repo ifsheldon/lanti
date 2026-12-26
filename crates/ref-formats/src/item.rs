@@ -155,7 +155,19 @@ impl Item {
     /// it replaces it (a book section's `publicationTitle` after its `bookTitle`), and a creator
     /// given an empty first name keeps its two fields.
     pub fn to_saved(&self) -> Item {
-        self.api(true)
+        let mut out = self.api(true);
+        out.settle_roles();
+        out
+    }
+
+    /// A role the type hasn't is its first one (`Item.setCreator`, which every way into Zotero
+    /// goes through): DataCite and many a site give a program "authors".
+    pub fn settle_roles(&mut self) {
+        for c in &mut self.creators {
+            if !creator_valid_for(&c.kind, &self.item_type) {
+                c.kind = primary_creator(&self.item_type).to_string();
+            }
+        }
     }
 
     fn api(&self, base_replaces: bool) -> Item {
@@ -237,8 +249,8 @@ impl Item {
     }
 
     /// The item for a writer: fields under the names its type has for them, as [`Item::to_saved`],
-    /// but those its type hasn't are kept, since the other format may have a place for them (a
-    /// BibTeX `misc` with pages).
+    /// but those its type hasn't are kept, and the roles, since the other format may have a place
+    /// for them (a BibTeX `misc` with pages).
     pub fn to_write(&self) -> Item {
         let mut item = self.clone();
         item.base_done();
@@ -249,7 +261,7 @@ impl Item {
                 c.kind = primary.to_string();
             }
         }
-        let mut out = item.to_saved();
+        let mut out = item.api(true);
         for (field, v) in item.fields() {
             if !field_or_base_valid(field, &out.item_type) {
                 out.set(field, Some(v));
