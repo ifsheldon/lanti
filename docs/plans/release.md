@@ -79,7 +79,7 @@
 - [x] README、官网的下载页、开始使用、常见问题和 `llms.txt` 写上安装包和 Safari 的扩展，中英文都有。
 - [ ] 扩展在 Chrome 和 Firefox 上架后，README 和官网的“从浏览器保存”换成商店的链接。
 - [ ] 用真正的发布演练更新：发布 0.1.0，再发布下一个版本，macOS 和 Linux 的应用、单独装的命令行各更新一遍；Windows 在 ARM 的虚拟机上试。
-- [ ] 下载页换成核对过的链接后，手动发布官网。
+- [x] 下载页换成核对过的链接后，手动发布官网（2026-12-27，0.1.0 公开之后；每个文件和链接都在线上核对过）。
 - [x] 所有者把 `site/pics/share-en.png` 传到 GitHub 仓库设置的 Social preview（2026-12-25 核对过）。
 - [x] 所有者在 GitHub 的仓库设置里打开“Private vulnerability reporting”，`SECURITY.md` 让人从那里报安全问题（2026-12-23）。
 - [x] 设置好 GitHub 上的模板：issue、PR、Discussions 的“提问”和“想法”（2026-12-25，在 `.github/` 里）。Discussions 用 GitHub 自带的分类。
