@@ -118,12 +118,15 @@ Save papers and their references from the page you are viewing to the Lanti app 
 
 ## Firefox
 
+- 顺序是上传安装包、填说明、交源码（选 Yes）。截图、图标、主页和中文说明在交完以后的“Manage Listing”里补；图标不会自己从包里读。
+- 每次提交都要重新登录并做两步验证，由所有者来做。
+- 隐私政策要贴全文：用[隐私页](https://lanti.reify.ing/docs/privacy/#extension)里浏览器扩展那一节，去掉说 Chrome 的句子，末尾附上网址。
 - 只勾桌面版 Firefox，不勾 Android：手机上没有兰亭。
 - 清单里写了收集 `browsingActivity` 和 `websiteContent`，安装时会给用户看。
   - 理由：Mozilla 把交给浏览器以外的程序也算传输，没有给同一台电脑上的程序开例外。写“不收集”有被拒的风险。
 - 最低版本 140：从这一版起由 Firefox 自己显示这份说明，扩展不用另做同意的界面。
 
-**Notes to reviewer**（接在上面“给审核员的说明”后面）
+**Notes to reviewer**（接在上面“给审核员的说明”后面；那里的第 3 步说的是 Chrome 的同意窗口，去掉）
 
 ```text
 This is a modified Zotero Connector 5.0.219. The source archive holds Zotero's unmodified sources (zotero-pins/) and our changes (extension/); README.md in it has the build steps. Building it gives the same files as the package.
