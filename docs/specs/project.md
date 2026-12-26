@@ -166,7 +166,7 @@ vaswani2017attention/
 - 整个项目的 `.bib` 是导出物，把各条目的 `ref.bib` 拼起来。
 - 写法只有一种，这样同样的内容总是写出同样的字节：
   - 用传统 BibTeX 的字段名（`year`、`journal`），不用 BibLaTeX 的（`date`、`journaltitle`）。
-  - 网页、软件、数据集写成 `@online`、`@software`、`@dataset`，版本写在 `version`（所有者 2026-12-25）。这些是 BibLaTeX 的：BibTeX 的样式不认识，给一条警告，照 `@misc` 排；写成 `@misc` 就看不出它是什么了。
+  - 网页、软件、数据集写成 `@online`、`@software`、`@dataset`，版本写在 `version`（所有者 2026-12-25）。这些是 BibLaTeX 的：BibTeX 的样式不认识，给一条警告，照 `@misc` 排；写成 `@misc` 就看不出它是什么了。手工新建时的菜单里没有这三种，都归在“预印本、网页及其他”（`misc`）里。
   - 中文和带重音的字母直接写 UTF-8，不写成 LaTeX 转义。
   - 摘要放在 `abstract` 字段里。
   - 出版方给的关键词留在 `keywords` 字段，和用户的标签分开。
@@ -223,7 +223,7 @@ name = "assets/notes.md"
 hash = "blake3:…"
 ```
 
-- `name` 是条目文件夹里的相对路径：直接在条目文件夹下的是附件，在 `assets/` 下的是跟踪的资产。`url` 可以没有。
+- `name` 是条目文件夹里的相对路径：直接在条目文件夹下的是附件，在 `assets/` 下的是跟踪的资产。`url` 可以没有；`hash` 也可以没有，文件还没下载时就是这样。
 - 顺序固定：先附件后资产，各自按名字排。
 - 条目文件夹下不属于上面那几种的文件，都算附件。
 
