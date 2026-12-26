@@ -53,6 +53,8 @@ fn ask_in_assets(s: &App, i: usize, tx: &mut rune::Tx, o: rune::FileDialogOption
     let Some((_, dir)) = copy_place(s, i) else {
         return crate::files::ask_save_or(tx, o, then, cancelled);
     };
+    // As the dialog answers, for `inside` below.
+    let dir = crate::files::plain(dir);
     let made = !dir.exists() && std::fs::create_dir_all(&dir).is_ok();
     let o = rune::FileDialogOptions { directory: Some(dir.clone()), ..o };
     let tidy = {

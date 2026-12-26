@@ -283,7 +283,17 @@ pub fn path_of(target: &Target) -> PathBuf {
 /// the app keeps none itself (recents.rs). Elsewhere the flag does nothing.
 fn recents(mut options: FileDialogOptions) -> FileDialogOptions {
     options.add_to_recent &= crate::recents::enabled();
+    options.directory = options.directory.map(plain);
     options
+}
+
+/// `path` without the prefix (`\\?\`) that `canonicalize` adds on Windows, where a dialog given a
+/// folder with it opens in the last one used instead, and never answers with it.
+pub fn plain(path: PathBuf) -> PathBuf {
+    match path.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        Some(rest) if cfg!(windows) => rest.strip_prefix(r"UNC\").map_or_else(|| rest.into(), |share| format!(r"\\{share}").into()),
+        _ => path,
+    }
 }
 
 /// The system showed no dialog: said in one, for the button pressed did nothing else. A Linux
