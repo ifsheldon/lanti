@@ -10,7 +10,7 @@
 - 升版本时要重新过一遍的东西：
   - `cargo clippy --workspace --release --all-targets -- -D warnings`。新版 clippy 会多报，上游的代码也会被报到。上游的代码里只在被报的那一个函数上加一条 `#[allow]` 和一句原因，不改写它；我们自己的代码照改。
   - 全部测试。Cargo 可能改构建目录的布局（1.100 改过一次），测试里找命令行可执行文件的办法不能依赖它在第几层目录。
-  - `specs.md` 13.1 的几个速度数字，用显卡测。
+  - 规格 13.1 的几个速度数字，用显卡测。
   - 新旧两版 clippy 各跑一次 `clippy-driver -W help`，比较每条 lint 的默认级别。clippy 会把默认开的 lint 挪进 pedantic 或 nursery，挪走以后它就不再报了，升级时没有任何提示（见“非默认 lint”里的 `overly_complex_bool_expr` 和 `search_is_some`）。
   - 发布说明里的“Compatibility Notes”，对照下一节“这几版改了的行为”逐条看。
   - 发布说明里写着“已稳定”的 API，用之前让编译器认一次：临到发布又撤回的，说明里不一定删掉（1.101 的 `Result::into_ok`、`into_err`）。clippy 的 changelog 常常比发布晚，那时看两版 `-W help` 的差别和它合并的 PR。
@@ -212,7 +212,7 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 **没用的复制和分配。** `redundant_clone`、`assigning_clones`、`or_fun_call`、`format_push_string`、`cloned_instead_of_copied`、`clone_on_ref_ptr`、`implicit_clone`、`redundant_closure_for_method_calls`、`iter_over_hash_type`、`naive_bytecount`、`string_add`、`rc_buffer`、`large_types_passed_by_value`、`needless_collect`、`inefficient_to_string`、`verbose_file_reads`。
 
-速度是产品的一部分（`specs.md` 13.1）。这一组都是改了行为不变、只少做事的写法：最后一次用的值直接移走，赋值时复用原来的缓冲区（`clone_from`），默认值要用时才构造（`map_or_else`），往字符串里写而不是先 `format!` 一个新的再拼上去。`Arc::clone(&x)` 让人一眼看出这是加引用计数，不是深拷贝。`iter_over_hash_type` 防的是输出顺序随哈希种子变：列表、导出、JSON 的顺序都应该是确定的。
+速度是产品的一部分（规格 13.1）。这一组都是改了行为不变、只少做事的写法：最后一次用的值直接移走，赋值时复用原来的缓冲区（`clone_from`），默认值要用时才构造（`map_or_else`），往字符串里写而不是先 `format!` 一个新的再拼上去。`Arc::clone(&x)` 让人一眼看出这是加引用计数，不是深拷贝。`iter_over_hash_type` 防的是输出顺序随哈希种子变：列表、导出、JSON 的顺序都应该是确定的。
 
 **写了等于没写的条件。** `overly_complex_bool_expr`、`search_is_some`。
 

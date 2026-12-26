@@ -17,7 +17,7 @@ here if you're not sure.
 - Talk first about anything large: open an issue, so nobody's work is wasted.
 - [README.md](README.md#build) says how to build, and [AGENTS.md](AGENTS.md) has the rules the code
   follows, for people as much as for agents. What Lanti does and why is in
-  [`docs/specs.md`](docs/specs.md), in Chinese; ask in the pull request if a translation of a part
+  [`docs/specs`](docs/specs/README.md), in Chinese; ask in the pull request if a translation of a part
   would help.
 - `crates/library`, `crates/library-pdf`, `crates/library-zotero`, `crates/ref-formats`,
   `crates/state`, `crates/connector`, `crates/default-app`, `crates/trash`, the `library` folders of

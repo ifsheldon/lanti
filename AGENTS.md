@@ -13,14 +13,16 @@ There are no phone apps here. `crates/mobile-view` stays because a phone's brows
 
 The documents live in `docs/`, written in Chinese but for `interaction.md` and the release notes:
 
-- `specs.md`: everything that has been decided, by module. Read it before changing how the
-  library behaves; code that disagrees with it is a bug in one of the two.
+- `specs/`: everything that has been decided, a file for each module. `specs/README.md` lists them, by the
+  section numbers that comments cite (`spec 7.5`). Read what a change touches before changing how the
+  library behaves; code that disagrees with it is a bug in one of the two. A section keeps its number,
+  whichever file it is in.
 - `plan.md`: directions, the reasons behind the principles, open questions, deferred work.
 - `design/visual.md`: colour, type, spacing, layout.
 - `design/interaction.md`: motion, words, errors, how controls behave. It is upstream's
   `DESIGN.md`, moved: a comment that says `DESIGN.md` means this file. Leave those comments be.
 - `plans/`: one file for each feature that is planned, or has something left to do or to try. What is
-  built moves to `specs.md`.
+  built moves to `specs/`.
 - `dev/rust.md`: how the library's Rust is written, and its non-default lints. Read it before writing
   Rust for the library.
 - `dev/review.md`: the kinds of bug that keep coming back, the rule against each and how to look for
@@ -29,7 +31,7 @@ The documents live in `docs/`, written in Chinese but for `interaction.md` and t
 - `sample-stories/`: the short stories the website's trial shows, one for each language, and what sets them.
   `scripts/site-stories.sh` puts them on the site.
 
-When something is decided, write it into `specs.md`. When something is deliberately left for
+When something is decided, write it into its file in `specs/`. When something is deliberately left for
 later, add a line to `plan.md`'s deferred section and remove it when it's done. Bugs people report
 and the work a release waits for are GitHub issues. Each thing is written down in one place.
 
@@ -52,7 +54,7 @@ and the work a release waits for are GitHub issues. Each thing is written down i
 - **No AI features** in the product: no summarising, no chat, no model calls.
 - **Formats may carry a version; bump it, and add handling for older versions, only for breaking
   changes after the first public release.**
-- **Speed is the product.** The targets are in `specs.md` (13.1). Measure what a change affects
+- **Speed is the product.** The targets are in the specs (13.1). Measure what a change affects
   and put the numbers in the commit message. No regression without saying so.
 - **Measure the app on the graphics card**, in a real window. Numbers drawn on the CPU
   (`READER_GPU=0`, Xvfb, `--snap` without a card) say nothing about use: don't take or write them.
@@ -75,7 +77,7 @@ and the work a release waits for are GitHub issues. Each thing is written down i
 
 - Tests exist only for (1) a proven security finding: the failing test first, then the fix, and
   the test stays as its guard; (2) the critical paths, end to end through the CLI or ops; for the
-  library these are listed in `specs.md` (16); (3) a real bug that shipped or was found, when a
+  library these are listed in the specs (16); (3) a real bug that shipped or was found, when a
   cheap end-to-end test catches it; (4) the one guard that every command of upstream's CLI is
   either offered or left out on purpose (`apps/cli/src/cmd/library/offered.rs`), so a merge can't
   bring one in unnoticed.

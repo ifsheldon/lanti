@@ -1,6 +1,6 @@
 # 浏览器采集：剩下的事
 
-服务、桌面端、Chrome、Firefox 和 Safari 的扩展都做完了，行为写在[规格](../specs.md) 7.5。
+服务、桌面端、Chrome、Firefox 和 Safari 的扩展都做完了，行为写在[规格](../specs/browser.md) 7.5。
 这里留着：对标的上游怎么跟，没试过的，Safari，发布，以及更靠后的两件事。
 
 ## 对标的上游

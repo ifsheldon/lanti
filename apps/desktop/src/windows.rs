@@ -1,6 +1,6 @@
 //! The app's windows. Every window is an `App` of its own, all of them on the one UI thread; what
 //! they share is here ([`Shared`]), handed to each as it opens, so there is one of it however
-//! many windows there are (docs/specs.md 10). It never knows an `App`: a window asks, and
+//! many windows there are (spec 10). It never knows an `App`: a window asks, and
 //! hears what came of it when it next looks.
 
 pub mod drag;

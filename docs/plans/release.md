@@ -1,6 +1,6 @@
 # 第一版的发布
 
-目标：在 GitHub Releases 上发布 0.1.0。alpha.1 和 alpha.2 只留过草稿，用来走通流程，不公开。之后的版本应用自己更新。规则在[规格](../specs.md)第 13.4 节。
+目标：在 GitHub Releases 上发布 0.1.0。alpha.1 和 alpha.2 只留过草稿，用来走通流程，不公开。之后的版本应用自己更新。规则在[规格](../specs/release.md)第 13.4 节。
 
 ## 1. 更新器改用 GitHub
 
@@ -16,7 +16,7 @@
 
 **CI**（`.github/workflows/ci.yml`）：推到 `lanti` 和向它提 PR 时跑 guardrails、安装脚本的检查、三个系统上的 clippy，以及 Linux 和 Windows 上的测试。用 GitHub 给公开仓库的免费机器。
 
-**官网**（`.github/workflows/site.yml`）在发布新版本时只做构建和检查。官网另行手动发布，见[规格 13.3](../specs.md#133-官网)。
+**官网**（`.github/workflows/site.yml`）在发布新版本时只做构建和检查。官网另行手动发布，见[规格 13.3](../specs/website.md)。
 
 **发布**（`.github/workflows/release.yml`）：在 Actions 页手动触发。
 
