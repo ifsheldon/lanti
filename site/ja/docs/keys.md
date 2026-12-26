@@ -37,7 +37,10 @@
 | ノート | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | 描画 | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | テキストボックス | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| 測定 | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | 注釈の一覧 | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| 注釈の表 | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| 保存済みツール | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | 取り消す | ⌘Z | Ctrl+Z | Ctrl+Z |
 | やり直す | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

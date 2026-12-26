@@ -7,7 +7,7 @@ Lanti helps you collect, read and cite papers. This page takes you through insta
 Get it from the [download page](/download/).
 
 - **macOS:** open the `.dmg` and drag Lanti to Applications. You need a Mac with Apple silicon and macOS 13 or later.
-- **Windows:** run the installer. It isn’t signed yet, so Windows shows a warning: click “More info”, then “Run anyway”.
+- **Windows:** run the installer. It isn’t signed yet, so Windows shows a warning: click “More info”, then “Run anyway”. Once it’s in, Explorer shows the first page of a PDF and previews it.
 - **Linux:** run the command below, or download a package and install it with `sudo apt install ./FILE.deb` or `sudo dnf install ./FILE.rpm`. You need Ubuntu 22.04, Debian 12, Fedora 35 or later.
 
 ```sh
@@ -16,7 +16,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 On macOS, on Windows and with this command, Lanti updates itself. With a Linux package, it tells you about a new version and you download it.
 
-To have a look first, [try it in your browser](/try/), with nothing to install. The trial has one paper in it, you can’t add your own, and your browser needs WebGPU.
+To have a look first, [try it in your browser](/try/), with nothing to install. The trial has a short story and a paper in it, you can’t add your own, and your browser needs WebGPU.
 
 ## The command line alone {#cli-only}
 

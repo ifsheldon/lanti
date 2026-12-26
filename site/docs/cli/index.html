@@ -170,9 +170,12 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>Turn a page into a picture</td></tr>
 <tr><td><code>lanti annotate @KEY --quote "text"</code></td><td><a href="/docs/agents/#annotate">Highlight a sentence</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>List annotations</td></tr>
+<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>Change an annotation’s comment, or its colour with <code>--color</code></td></tr>
+<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>Delete an annotation</td></tr>
 <tr><td><code>lanti annotate export @KEY -o FILE.xfdf</code></td><td>Export annotations</td></tr>
 <tr><td><code>lanti annotate import FILE --to @KEY</code></td><td>Import annotations</td></tr>
-<tr><td><code>lanti ocr @KEY</code></td><td>Recognise the text in a scan. On Windows and Linux, open a scan in the app once first, to download the models</td></tr>
+<tr><td><code>lanti takeoff @KEY --csv FILE.csv</code></td><td>Write the measurements as a table</td></tr>
+<tr><td><code>lanti ocr @KEY</code></td><td>Recognise the text in a scan. On Linux, open a scan in the app once first, to download the models. On Windows that makes it more accurate</td></tr>
 </tbody></table></div>
 <p>There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See <code>lanti --help</code>. They never change a PDF in your library, nor write over the files Lanti keeps with it: use <code>-o</code> to write another file.</p>
 <h2 id="paths"><a href="#paths">Settings and logs</a></h2>

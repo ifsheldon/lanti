@@ -117,10 +117,12 @@
 <ul>
 <li><b>Sul testo:</b> evidenziazione, sottolineatura, sottolineatura ondulata, barrato</li>
 <li><b>Sulla pagina:</b> nota, disegno, rettangolo, ellisse, linea, freccia, casella di testo</li>
+<li><b>Misure:</b> lunghezza, perimetro, area, conteggio. Se la pagina è disegnata in scala, scegli prima “Imposta scala…”</li>
 </ul>
 <p>Fai clic su un’annotazione per cambiarne il colore, scrivere un commento o eliminarla. Con “Altro colore…” ne componi uno tuo. ⌘Z (Ctrl+Z) annulla.</p>
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp"><img src="/pics/en-read1-light.webp" alt="Un articolo aperto per la lettura, con alcune evidenziazioni" width="2080" height="1640" loading="lazy"></picture>
 <p>“Vista › Note” apre a destra un elenco di tutte le annotazioni, pagina per pagina, comprese quelle aggiunte dagli agenti. Se portano più di un nome, puoi mostrare solo quelle di uno.</p>
+<p>“Vista › Annotazioni” le mostra in una tabella sotto la pagina, con i valori delle misure. Puoi ordinarla, filtrarla, segnare ciascuna come accettata o rifiutata ed esportare tutto in CSV o PDF.</p>
 <p>Le annotazioni stanno accanto all’articolo, in <code>annotation.jsonc</code>. Il formato è descritto in <a href="/it/docs/files/#annotations">La cartella del progetto</a>.</p>
 <h2 id="own"><a href="#own">Annotazioni già presenti in un PDF</a></h2>
 <p>Quello che altri hanno segnato in un PDF si vede normalmente, ma non si può modificare. Per lavorarci, premi ⇧⌘P (Ctrl+Shift+P) per aprire “Tutti i comandi” ed esegui “Copia le annotazioni del PDF nella libreria”.</p>
@@ -148,11 +150,14 @@
 <h2 id="ocr"><a href="#ocr">Articoli scansionati</a></h2>
 <p>Quando apri una scansione, Lanti ne riconosce il testo da solo, così puoi selezionarlo, cercarlo ed evidenziarlo. Avviene tutto sul tuo computer. Su Windows e Linux, la prima volta viene scaricato un modello di 31 MB.</p>
 <p>Per un articolo della tua libreria, il testo viene conservato nella cartella dell’articolo, quindi non serve riconoscerlo di nuovo, né su questo computer né su un altro con cui sincronizzi.</p>
+<p>Per decidere tu quando riconoscere il testo, disattiva “Riconoscimento automatico del testo” nelle impostazioni e usa “File › Riconosci tutte le pagine”. “File › Salva PDF ricercabile…” salva una copia che contiene il testo, così anche altre app possono cercarvi.</p>
 <h2 id="edit"><a href="#edit">Modificare i PDF</a></h2>
-<p>Lanti è anche un editor PDF completo: puoi modificare il testo, aggiungere immagini, firmare, compilare moduli, oscurare, ritagliare, aggiungere e togliere pagine.</p>
+<p>Lanti è anche un editor PDF completo: puoi modificare testo e tabelle, aggiungere immagini, firmare, compilare moduli, oscurare, ritagliare, aggiungere e togliere pagine.</p>
 <ul>
 <li><b>Articoli della libreria:</b> fai clic su “Modifica” nella barra degli strumenti. Le modifiche vengono salvate in una copia, nella cartella <code>assets/</code> dell’articolo se non scegli un altro posto. Il PDF originale non cambia.</li>
 <li><b>Altri PDF:</b> li modifichi e li salvi direttamente.</li>
+<li><b>Una versione più recente di un PDF:</b> “Modifica › Sostituisci pagine…” mette le sue pagine al posto delle vecchie e conserva ciò che vi avevi annotato.</li>
+<li><b>Confrontare due versioni:</b> “Vista › Split view › Sovrapponi con…” mette una sull’altra. In rosso ciò che è solo nella vecchia, in blu ciò che è solo nella nuova.</li>
 </ul>
 <div class="steps"><a class="previous" href="/it/docs/library/"><small>Precedente</small>Organizzare la libreria</a><a class="next" href="/it/docs/cite/"><small>Successiva</small>Citare</a></div>
 </article>

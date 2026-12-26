@@ -140,6 +140,9 @@
 </ul>
 <p>पेपर के सभी एनोटेशन की सूची देखें:</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
+<p>उस सूची में हर एनोटेशन की एक ID होती है। उसी से उसे बदलें या हटाएँ:</p>
+<pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "अनुभाग 3 का समर्थन करता है"
+lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <h2 id="files"><a href="#files">फ़ाइलें पढ़ना और लिखना</a></h2>
 <p>टैग या विवरण बदलने या नोट लिखने के लिए कोई कमांड नहीं है। एजेंट <a href="/hi/docs/files/">प्रोजेक्ट फ़ोल्डर</a> की फ़ाइलें सीधे बदलते हैं, फिर <code>lanti lib check</code> चलाकर पक्का करते हैं कि सब ठीक है।</p>
 <h2 id="safety"><a href="#safety">एजेंट क्या नहीं बिगाड़ सकते</a></h2>

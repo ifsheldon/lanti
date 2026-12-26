@@ -170,9 +170,12 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti render @KEY --pages 1 -o pagina.png</code></td><td>Transforma uma página em imagem</td></tr>
 <tr><td><code>lanti annotate @KEY --quote "texto"</code></td><td><a href="/pt-br/docs/agents/#annotate">Realça uma frase</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>Lista as anotações</td></tr>
+<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>Muda o comentário de uma anotação, ou a cor com <code>--color</code></td></tr>
+<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>Apaga uma anotação</td></tr>
 <tr><td><code>lanti annotate export @KEY -o ARQUIVO.xfdf</code></td><td>Exporta as anotações</td></tr>
 <tr><td><code>lanti annotate import ARQUIVO --to @KEY</code></td><td>Importa anotações</td></tr>
-<tr><td><code>lanti ocr @KEY</code></td><td>Reconhece o texto de um PDF digitalizado. No Windows e no Linux, antes abra uma vez um PDF digitalizado no app, para baixar os modelos</td></tr>
+<tr><td><code>lanti takeoff @KEY --csv ARQUIVO.csv</code></td><td>Grava as medidas em uma tabela</td></tr>
+<tr><td><code>lanti ocr @KEY</code></td><td>Reconhece o texto de um PDF digitalizado. No Linux, antes abra uma vez um PDF digitalizado no app, para baixar os modelos. No Windows, isso deixa o reconhecimento mais preciso</td></tr>
 </tbody></table></div>
 <p>Há dezenas de outros para PDFs em geral: juntar, dividir, girar, comprimir, criptografar, assinar, preencher formulários, comparar duas versões e assim por diante. Veja <code>lanti --help</code>. Eles nunca alteram um PDF da sua biblioteca nem gravam por cima dos arquivos que o Lanti guarda com ele: use <code>-o</code> para gravar em outro arquivo.</p>
 <h2 id="paths"><a href="#paths">Ajustes e logs</a></h2>

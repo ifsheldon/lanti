@@ -37,7 +37,10 @@ Appuyez sur ⇧⌘P (Ctrl+Shift+P) pour ouvrir « Toutes les commandes » et t
 | Note | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | Dessiner | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | Zone de texte | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Mesurer | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | Liste des annotations | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Tableau des annotations | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| Outils enregistrés | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | Annuler | ⌘Z | Ctrl+Z | Ctrl+Z |
 | Rétablir | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

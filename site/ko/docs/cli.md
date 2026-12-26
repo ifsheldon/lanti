@@ -78,9 +78,12 @@ PDF를 받는 명령이라면 어디서나 `@KEY`로 라이브러리의 논문�
 | `lanti render @KEY --pages 1 -o page.png` | 페이지를 이미지로 변환 |
 | `lanti annotate @KEY --quote "텍스트"` | [문장에 하이라이트 표시](/ko/docs/agents/#annotate) |
 | `lanti annotations @KEY` | 주석 나열 |
+| `lanti annotate edit @KEY --id ID --text "…"` | 주석의 댓글 바꾸기. `--color`로 색도 바꿀 수 있음 |
+| `lanti annotate delete @KEY --id ID` | 주석 삭제 |
 | `lanti annotate export @KEY -o 파일.xfdf` | 주석 내보내기 |
 | `lanti annotate import 파일 --to @KEY` | 주석 가져오기 |
-| `lanti ocr @KEY` | 스캔한 문서의 텍스트 인식. Windows와 Linux에서는 먼저 앱에서 스캔한 문서를 한 번 열어 모델을 다운로드해야 함 |
+| `lanti takeoff @KEY --csv 파일.csv` | 측정 결과를 표로 저장 |
+| `lanti ocr @KEY` | 스캔한 문서의 텍스트 인식. Linux에서는 먼저 앱에서 스캔한 문서를 한 번 열어 모델을 다운로드해야 함. Windows에서는 그렇게 하면 더 정확해짐 |
 
 이 밖에도 PDF 전반을 다루는 명령이 수십 가지 더 있습니다. 병합, 분할, 회전, 압축, 암호화, 서명, 양식 작성, 두 버전 비교 등입니다. `lanti --help`를 보세요. 이 명령들은 라이브러리의 PDF를 절대 바꾸지 않고, Lanti가 함께 보관하는 파일도 덮어쓰지 않습니다. 다른 파일로 저장하려면 `-o`를 쓰세요.
 

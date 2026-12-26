@@ -140,6 +140,9 @@
 </ul>
 <p>列出一篇論文的所有標注：</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
+<p>列表裡每一條都有一個 ID，用它來修改或刪除：</p>
+<pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "支持第 3 節"
+lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <h2 id="files"><a href="#files">直接讀寫檔案</a></h2>
 <p>修改標籤、書目資訊或寫筆記，都沒有專用的指令。AI agent 會直接編輯<a href="/zh-hant/docs/files/">專案資料夾</a>裡的檔案，再執行 <code>lanti lib check</code>，確認一切正常。</p>
 <h2 id="safety"><a href="#safety">AI agent 弄不壞的</a></h2>

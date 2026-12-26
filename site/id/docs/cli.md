@@ -78,9 +78,12 @@ Di perintah mana pun yang menerima PDF, `@KEY` berarti makalah di pustaka Anda. 
 | `lanti render @KEY --pages 1 -o page.png` | Mengubah halaman menjadi gambar |
 | `lanti annotate @KEY --quote "teks"` | [Menyorot kalimat](/id/docs/agents/#annotate) |
 | `lanti annotations @KEY` | Menampilkan daftar anotasi |
+| `lanti annotate edit @KEY --id ID --text "…"` | Mengubah komentar sebuah anotasi, atau warnanya dengan `--color` |
+| `lanti annotate delete @KEY --id ID` | Menghapus sebuah anotasi |
 | `lanti annotate export @KEY -o FILE.xfdf` | Mengekspor anotasi |
 | `lanti annotate import FILE --to @KEY` | Mengimpor anotasi |
-| `lanti ocr @KEY` | Mengenali teks di hasil pindaian. Di Windows dan Linux, buka dulu satu hasil pindaian di aplikasi agar modelnya terunduh |
+| `lanti takeoff @KEY --csv FILE.csv` | Menulis hasil pengukuran sebagai tabel |
+| `lanti ocr @KEY` | Mengenali teks di hasil pindaian. Di Linux, buka dulu satu hasil pindaian di aplikasi agar modelnya terunduh. Di Windows, langkah ini membuat hasilnya lebih akurat |
 
 Masih ada puluhan perintah lain untuk PDF pada umumnya: menggabungkan, memisahkan, memutar, mengompresi, mengenkripsi, menandatangani, mengisi formulir, membandingkan dua versi, dan sebagainya. Lihat `lanti --help`. Perintah-perintah itu tidak pernah mengubah PDF di pustaka Anda, dan tidak menimpa file yang disimpan Lanti bersamanya: gunakan `-o` untuk menulis ke file lain.
 

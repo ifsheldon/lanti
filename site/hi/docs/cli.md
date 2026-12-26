@@ -78,9 +78,12 @@ lanti lib bib -o references.bib
 | `lanti render @KEY --pages 1 -o page.png` | पेज को चित्र में बदलता है |
 | `lanti annotate @KEY --quote "text"` | [एक वाक्य हाइलाइट करता है](/hi/docs/agents/#annotate) |
 | `lanti annotations @KEY` | एनोटेशन की सूची |
+| `lanti annotate edit @KEY --id ID --text "…"` | एनोटेशन की टिप्पणी बदलता है, या `--color` से उसका रंग |
+| `lanti annotate delete @KEY --id ID` | एनोटेशन हटाता है |
 | `lanti annotate export @KEY -o FILE.xfdf` | एनोटेशन निर्यात करता है |
 | `lanti annotate import FILE --to @KEY` | एनोटेशन आयात करता है |
-| `lanti ocr @KEY` | स्कैन का टेक्स्ट पहचानता है। Windows और Linux पर पहले एक बार ऐप में कोई स्कैन खोलें, ताकि मॉडल डाउनलोड हो जाएँ |
+| `lanti takeoff @KEY --csv FILE.csv` | मापों को तालिका में लिखता है |
+| `lanti ocr @KEY` | स्कैन का टेक्स्ट पहचानता है। Linux पर पहले एक बार ऐप में कोई स्कैन खोलें, ताकि मॉडल डाउनलोड हो जाएँ। Windows पर ऐसा करने से पहचान ज़्यादा सटीक होती है |
 
 आम PDF के लिए दर्जनों कमांड और हैं: जोड़ना, बाँटना, घुमाना, आकार घटाना, एन्क्रिप्ट करना, हस्ताक्षर करना, फ़ॉर्म भरना, दो संस्करणों की तुलना करना वगैरह। `lanti --help` देखें। ये आपकी लाइब्रेरी की PDF कभी नहीं बदलते, और न उन फ़ाइलों पर लिखते हैं जो Lanti उसके साथ रखता है: दूसरी फ़ाइल में लिखने के लिए `-o` इस्तेमाल करें।
 

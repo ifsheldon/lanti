@@ -16,12 +16,15 @@ Wähle Text aus und klicke in der Werkzeugleiste auf „Hervorheben“. Oder nim
 
 - **Im Text:** hervorheben, unterstreichen, mit einer Wellenlinie unterstreichen, durchstreichen
 - **Auf der Seite:** Notiz, Zeichnung, Rechteck, Ellipse, Linie, Pfeil, Textfeld
+- **Messen:** Länge, Umfang, Fläche, Anzahl. Ist die Seite maßstäblich gezeichnet, wähle zuerst „Maßstab festlegen …“
 
 Klicke auf eine Anmerkung, um ihre Farbe zu ändern, einen Kommentar zu schreiben oder sie zu löschen. Mit „Andere Farbe …“ mischst du dir eine eigene. ⌘Z (Ctrl+Z) widerruft.
 
 ![Ein zum Lesen geöffneter Artikel mit einigen Hervorhebungen](/pics/en-read1-light.webp)
 
 „Darstellung › Notizen“ öffnet rechts eine Liste aller Anmerkungen nach Seiten, auch der von Agenten. Stehen mehrere Namen darauf, kannst du dir nur einen davon anzeigen lassen.
+
+„Darstellung › Markierungen“ zeigt sie als Tabelle unter der Seite, bei Messungen mit den Werten. Du kannst sie sortieren und filtern, jede als akzeptiert oder abgelehnt kennzeichnen und alles als CSV oder PDF exportieren.
 
 Die Anmerkungen liegen neben dem Artikel in `annotation.jsonc`. Wie die Datei aufgebaut ist, steht unter [Der Projektordner](/de/docs/files/#annotations).
 
@@ -63,9 +66,13 @@ Unter „Darstellung“ in der Werkzeugleiste änderst du die Farben von Papier 
 
 Bei einem Artikel aus deiner Bibliothek wird der Text im Ordner des Artikels abgelegt und deshalb nicht noch einmal erkannt, weder auf diesem Computer noch auf einem anderen, mit dem du synchronisierst.
 
+Willst du selbst bestimmen, wann Text erkannt wird, schalte in den Einstellungen „Automatische Texterkennung“ aus und nimm „Datei › Text auf allen Seiten erkennen“. „Datei › Durchsuchbares PDF speichern …“ legt eine Kopie an, die den Text enthält und sich auch in anderen Programmen durchsuchen lässt.
+
 ## PDFs bearbeiten {#edit}
 
-Lanti ist auch ein vollwertiger PDF-Editor: Text ändern, Bilder hinzufügen, signieren, Formulare ausfüllen, schwärzen, zuschneiden, Seiten hinzufügen und entfernen.
+Lanti ist auch ein vollwertiger PDF-Editor: Text und Tabellen ändern, Bilder hinzufügen, signieren, Formulare ausfüllen, schwärzen, zuschneiden, Seiten hinzufügen und entfernen.
 
 - **Artikel in deiner Bibliothek:** Klicke in der Werkzeugleiste auf „Bearbeiten“. Deine Änderungen werden als Kopie gespeichert, im Ordner `assets/` des Artikels, wenn du keinen anderen Ort wählst. Das Original-PDF ändert sich nicht.
 - **Andere PDFs:** Bearbeite und speichere sie direkt.
+- **Eine neuere Fassung eines PDFs:** „Bearbeiten › Seiten ersetzen …“ setzt ihre Seiten an die Stelle der alten. Was du darauf angemerkt hast, bleibt erhalten.
+- **Zwei Fassungen vergleichen:** „Darstellung › Split View › Überlagern mit …“ legt sie übereinander. Rot ist, was nur in der alten steht, blau, was nur in der neuen steht.

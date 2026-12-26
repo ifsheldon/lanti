@@ -140,6 +140,9 @@
 </ul>
 <p>論文の注釈をすべて表示するには、次を実行します：</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
+<p>この一覧では、注釈ごとにIDが付いています。変更や削除にはこのIDを使います。</p>
+<pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "第3節の根拠"
+lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <h2 id="files"><a href="#files">ファイルを直接読み書きする</a></h2>
 <p>タグや論文の情報を変更するコマンドや、メモを書くコマンドはありません。エージェントは<a href="/ja/docs/files/">プロジェクトフォルダ</a>のファイルを直接編集し、<code>lanti lib check</code>で問題がないかを確認します。</p>
 <h2 id="safety"><a href="#safety">エージェントに壊されないもの</a></h2>

@@ -49,6 +49,13 @@ lanti annotate @vaswani2017attention --page 2 \
 lanti annotations @vaswani2017attention
 ```
 
+この一覧では、注釈ごとにIDが付いています。変更や削除にはこのIDを使います。
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "第3節の根拠"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ## ファイルを直接読み書きする {#files}
 
 タグや論文の情報を変更するコマンドや、メモを書くコマンドはありません。エージェントは[プロジェクトフォルダ](/ja/docs/files/)のファイルを直接編集し、`lanti lib check`で問題がないかを確認します。

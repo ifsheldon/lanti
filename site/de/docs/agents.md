@@ -49,6 +49,13 @@ So listest du alle Anmerkungen zu einem Artikel auf:
 lanti annotations @vaswani2017attention
 ```
 
+Jede hat in dieser Liste eine ID. Damit änderst oder löschst du sie:
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "stützt Abschnitt 3"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ## Dateien lesen und schreiben {#files}
 
 Um Schlagwörter oder Angaben zu ändern oder Notizen zu schreiben, gibt es keine Befehle. Agenten bearbeiten die Dateien im [Projektordner](/de/docs/files/) direkt und führen dann `lanti lib check` aus, um sicherzugehen, dass alles stimmt.

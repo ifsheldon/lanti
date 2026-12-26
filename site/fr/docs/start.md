@@ -7,7 +7,7 @@ Lanti vous aide à rassembler, lire et citer des articles. Cette page vous guide
 Lanti se trouve sur la [page de téléchargement](/fr/download/).
 
 - **macOS :** ouvrez le `.dmg` et glissez Lanti dans Applications. Il faut un Mac à puce Apple et macOS 13 ou version ultérieure.
-- **Windows :** lancez le programme d’installation. Il n’est pas encore signé et Windows affiche un avertissement : cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».
+- **Windows :** lancez le programme d’installation. Il n’est pas encore signé et Windows affiche un avertissement : cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ». Une fois Lanti installé, l’Explorateur affiche la première page des PDF et leur aperçu.
 - **Linux :** exécutez la commande ci-dessous, ou téléchargez un paquet et installez-le avec `sudo apt install ./FILE.deb` ou `sudo dnf install ./FILE.rpm`. Il faut Ubuntu 22.04, Debian 12, Fedora 35 ou une version ultérieure.
 
 ```sh
@@ -16,7 +16,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 Sous macOS, sous Windows et avec cette commande, Lanti se met à jour tout seul. Avec un paquet Linux, il vous signale les nouvelles versions et c’est à vous de les télécharger.
 
-Pour vous faire une idée, [essayez-le dans votre navigateur](/try/), sans rien installer. Cette version d’essai contient un seul article, vous ne pouvez pas y ajouter les vôtres, et le navigateur doit prendre en charge WebGPU.
+Pour vous faire une idée, [essayez-le dans votre navigateur](/try/), sans rien installer. Cette version d’essai contient une nouvelle et un article, vous ne pouvez pas y ajouter les vôtres, et le navigateur doit prendre en charge WebGPU.
 
 ## La ligne de commande seule {#cli-only}
 

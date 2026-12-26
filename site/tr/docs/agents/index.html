@@ -140,6 +140,9 @@
 </ul>
 <p>Bir makaledeki bütün ek açıklamaları listelemek için:</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
+<p>Bu listede her birinin bir kimliği vardır. Değiştirmek ya da silmek için onu kullanın:</p>
+<pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "3. bölümü destekliyor"
+lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <h2 id="files"><a href="#files">Dosyaları okuma ve yazma</a></h2>
 <p>Etiketleri veya künye bilgilerini değiştirmek ya da not yazmak için ayrı komutlar yoktur. Aracılar <a href="/tr/docs/files/">proje klasöründeki</a> dosyaları doğrudan düzenler, sonra her şeyin yolunda olduğundan emin olmak için <code>lanti lib check</code> komutunu çalıştırır.</p>
 <h2 id="safety"><a href="#safety">Aracıların bozamayacağı şeyler</a></h2>

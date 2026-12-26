@@ -13,7 +13,7 @@ Lanti, makale toplamanıza, okumanıza ve atıf yapmanıza yardımcı olur. Bu s
 Lanti’yi [indirme sayfasından](https://lanti.reify.ing/tr/download/) alın.
 
 - **macOS:** `.dmg` dosyasını açıp Lanti’yi Uygulamalar klasörüne sürükleyin. Apple Silicon yongalı bir Mac ve macOS 13 veya sonrası gerekir.
-- **Windows:** Yükleyiciyi çalıştırın. Henüz imzalı olmadığı için Windows bir uyarı gösterir: önce “Ek bilgi”yi, ardından “Yine de çalıştır”ı tıklayın.
+- **Windows:** Yükleyiciyi çalıştırın. Henüz imzalı olmadığı için Windows bir uyarı gösterir: önce “Ek bilgi”yi, ardından “Yine de çalıştır”ı tıklayın. Kurulumdan sonra Dosya Gezgini PDF’lerin ilk sayfasını ve önizlemesini gösterir.
 - **Linux:** Aşağıdaki komutu çalıştırın ya da bir paket indirip `sudo apt install ./FILE.deb` veya `sudo dnf install ./FILE.rpm` ile yükleyin. Ubuntu 22.04, Debian 12, Fedora 35 veya sonrası gerekir.
 
 ```sh
@@ -22,7 +22,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 macOS’ta, Windows’ta ve bu komutla yüklediğinizde Lanti kendini günceller. Linux paketi kullanıyorsanız yeni sürüm çıktığında haber verir, indirmek size kalır.
 
-Önce bir göz atmak isterseniz hiçbir şey yüklemeden [tarayıcınızda deneyin](https://lanti.reify.ing/try/). Deneme sürümünde tek bir makale vardır, kendi makalenizi ekleyemezsiniz ve tarayıcınızın WebGPU’yu desteklemesi gerekir.
+Önce bir göz atmak isterseniz hiçbir şey yüklemeden [tarayıcınızda deneyin](https://lanti.reify.ing/try/). Deneme sürümünde bir öykü ve bir makale vardır, kendi makalenizi ekleyemezsiniz ve tarayıcınızın WebGPU’yu desteklemesi gerekir.
 
 ### Yalnızca komut satırı
 
@@ -379,10 +379,13 @@ Metin seçip araç çubuğunda “Vurgula”yı tıklayın. Ya da önce aracı s
 
 - **Metin üzerinde:** vurgu, altı çizili, dalgalı altı çizili, üstü çizili
 - **Sayfa üzerinde:** not, çizim, dikdörtgen, elips, çizgi, ok, metin kutusu
+- **Ölçüm:** uzunluk, çevre, alan, adet. Sayfa ölçekli çizilmişse önce “Ölçeği ayarla…”yı seçin
 
 Rengini değiştirmek, yorum yazmak veya silmek için ek açıklamayı tıklayın. “Başka renk…” ile kendi renginizi oluşturabilirsiniz. ⌘Z (Ctrl+Z) geri alır.
 
 “Görüntü › Notlar”, sağda bütün ek açıklamaları sayfa sırasıyla listeler; yapay zekâ aracılarının ekledikleri de buradadır. Birden çok kişinin adı varsa yalnızca birininkileri gösterebilirsiniz.
+
+“Görüntü › İşaretlemeler” bunları sayfanın altında, ölçümlerin değerleriyle birlikte bir tabloda gösterir. Tabloyu sıralayıp filtreleyebilir, her birini kabul edildi ya da reddedildi olarak işaretleyebilir ve tümünü CSV veya PDF olarak dışa aktarabilirsiniz.
 
 Ek açıklamalar makalenin yanındaki `annotation.jsonc` dosyasında tutulur. Biçimi [Proje klasörü](https://lanti.reify.ing/tr/docs/files/#annotations) sayfasında anlatılır.
 
@@ -424,12 +427,16 @@ Taranmış bir belge açtığınızda Lanti metnini kendiliğinden tanır; böyl
 
 Makale kitaplığınızdaysa tanınan metin makalenin klasöründe saklanır; ne bu bilgisayarda ne de eşitlediğiniz başka bir bilgisayarda yeniden tanınması gerekir.
 
+Metnin ne zaman tanınacağına kendiniz karar vermek isterseniz Ayarlar’da “Otomatik metin tanıma”yı kapatın ve “Dosya › Tüm Sayfaları Tanı”yı kullanın. “Dosya › Aranabilir PDF Olarak Kaydet…”, metni de içeren bir kopya kaydeder; böylece başka uygulamalar da içinde arama yapabilir.
+
 ### PDF düzenleme
 
-Lanti aynı zamanda eksiksiz bir PDF düzenleyicisidir: metni değiştirin, resim ekleyin, imzalayın, form doldurun, karartın, kırpın, sayfa ekleyip kaldırın.
+Lanti aynı zamanda eksiksiz bir PDF düzenleyicisidir: metni ve tabloları değiştirin, resim ekleyin, imzalayın, form doldurun, karartın, kırpın, sayfa ekleyip kaldırın.
 
 - **Kitaplığınızdaki makaleler:** Araç çubuğunda “Düzenle”yi tıklayın. Değişiklikleriniz ayrı bir kopyaya kaydedilir; başka bir yer seçmezseniz kopya makalenin `assets/` klasörüne girer. Özgün PDF değişmez.
 - **Diğer PDF’ler:** Doğrudan düzenleyip kaydedin.
+- **Bir PDF’nin yeni sürümü:** “Düzen › Sayfaları değiştir…”, yeni sürümün sayfalarını eskilerinin yerine koyar ve üzerlerindeki ek açıklamalarınızı korur.
+- **İki sürümü karşılaştırma:** “Görüntü › Bölünmüş Görünüm › Üst üste bindir…”, birini ötekinin üzerine koyar. Yalnızca eskide olanlar kırmızı, yalnızca yenide olanlar mavi görünür.
 
 ## Atıf yapma
 
@@ -711,6 +718,13 @@ Bir makaledeki bütün ek açıklamaları listelemek için:
 lanti annotations @vaswani2017attention
 ```
 
+Bu listede her birinin bir kimliği vardır. Değiştirmek ya da silmek için onu kullanın:
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "3. bölümü destekliyor"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ### Dosyaları okuma ve yazma
 
 Etiketleri veya künye bilgilerini değiştirmek ya da not yazmak için ayrı komutlar yoktur. Aracılar [proje klasöründeki](https://lanti.reify.ing/tr/docs/files/) dosyaları doğrudan düzenler, sonra her şeyin yolunda olduğundan emin olmak için `lanti lib check` komutunu çalıştırır.
@@ -801,9 +815,12 @@ PDF isteyen her komutta `@KEY`, kitaplığınızdaki bir makaleyi gösterir. Dos
 | `lanti render @KEY --pages 1 -o page.png` | Bir sayfayı resme dönüştürür |
 | `lanti annotate @KEY --quote "metin"` | [Bir cümleyi vurgular](https://lanti.reify.ing/tr/docs/agents/#annotate) |
 | `lanti annotations @KEY` | Ek açıklamaları listeler |
+| `lanti annotate edit @KEY --id ID --text "…"` | Bir ek açıklamanın yorumunu, `--color` ile de rengini değiştirir |
+| `lanti annotate delete @KEY --id ID` | Bir ek açıklamayı siler |
 | `lanti annotate export @KEY -o DOSYA.xfdf` | Ek açıklamaları dışa aktarır |
 | `lanti annotate import DOSYA --to @KEY` | Ek açıklamaları içe aktarır |
-| `lanti ocr @KEY` | Taranmış belgedeki metni tanır. Windows ve Linux’ta modellerin inmesi için önce uygulamada bir kez taranmış belge açın |
+| `lanti takeoff @KEY --csv DOSYA.csv` | Ölçümleri tablo olarak yazar |
+| `lanti ocr @KEY` | Taranmış belgedeki metni tanır. Linux’ta modellerin inmesi için önce uygulamada bir kez taranmış belge açın. Windows’ta bunu yapmak sonucu daha doğru kılar |
 
 Genel olarak PDF’ler için onlarca komut daha vardır: birleştirme, bölme, döndürme, sıkıştırma, şifreleme, imzalama, form doldurma, iki sürümü karşılaştırma ve benzerleri. `lanti --help` çıktısına bakın. Bu komutlar kitaplığınızdaki bir PDF’yi hiçbir zaman değiştirmez, Lanti’nin onunla birlikte tuttuğu dosyaların üzerine de yazmaz: başka bir dosyaya yazmak için `-o` kullanın.
 
@@ -879,7 +896,10 @@ Aradığınız her şeyi bulmak için ⇧⌘P (Ctrl+Shift+P) ile “Tüm Komutla
 | Not | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | Çiz | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | Metin kutusu | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Ölçüm | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | Ek açıklama listesi | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Ek açıklama tablosu | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| Kayıtlı araçlar | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | Geri al | ⌘Z | Ctrl+Z | Ctrl+Z |
 | Yinele | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

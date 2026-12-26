@@ -49,6 +49,13 @@ List all annotations on a paper:
 lanti annotations @vaswani2017attention
 ```
 
+Each has an ID in that list. Use it to change one or delete it:
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "supports section 3"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ## Read and write the files {#files}
 
 There are no commands for changing tags or details or for writing notes. Agents edit the files in the [project folder](/docs/files/) directly, then run `lanti lib check` to make sure all is well.

@@ -37,7 +37,10 @@ Pulsa ⇧⌘P (Ctrl+Shift+P) para abrir «Todos los comandos» y escribe un nomb
 | Nota | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | Dibujar | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | Cuadro de texto | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Medir | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | Lista de anotaciones | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Tabla de anotaciones | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| Herramientas guardadas | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | Deshacer | ⌘Z | Ctrl+Z | Ctrl+Z |
 | Rehacer | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

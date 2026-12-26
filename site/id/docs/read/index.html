@@ -117,10 +117,12 @@
 <ul>
 <li><b>Pada teks:</b> sorot, garis bawah, garis bawah bergelombang, coret</li>
 <li><b>Pada halaman:</b> catatan, gambar, persegi panjang, elips, garis, panah, kotak teks</li>
+<li><b>Pengukuran:</b> panjang, keliling, luas, jumlah. Jika halamannya digambar dengan skala, pilih dulu “Atur skala…”</li>
 </ul>
 <p>Klik sebuah anotasi untuk mengubah warnanya, menulis komentar, atau menghapusnya. Di “Warna lain…” Anda dapat meracik warna sendiri. Tekan ⌘Z (Ctrl+Z) untuk mengurungkan.</p>
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp"><img src="/pics/en-read1-light.webp" alt="Makalah yang sedang dibaca, dengan beberapa sorotan" width="2080" height="1640" loading="lazy"></picture>
 <p>“Tampilan › Catatan” membuka daftar semua anotasi per halaman di sebelah kanan, termasuk yang ditambahkan agen AI. Jika anotasinya berasal dari lebih dari satu nama, Anda dapat menampilkan satu nama saja.</p>
+<p>“Tampilan › Markup” menampilkannya dalam tabel di bawah halaman, lengkap dengan nilai pengukurannya. Anda dapat mengurutkan dan memfilternya, menandai masing-masing sebagai diterima atau ditolak, dan mengekspor semuanya sebagai CSV atau PDF.</p>
 <p>Anotasi disimpan di samping makalahnya, di <code>annotation.jsonc</code>. Formatnya dijelaskan di <a href="/id/docs/files/#annotations">Folder proyek</a>.</p>
 <h2 id="own"><a href="#own">Anotasi yang sudah ada di PDF</a></h2>
 <p>Anotasi orang lain di dalam PDF tampil seperti biasa, tetapi tidak dapat diubah. Untuk mengolahnya, tekan ⇧⌘P (Ctrl+Shift+P) untuk membuka “Semua perintah”, lalu jalankan “Salin anotasi milik PDF ke pustaka”.</p>
@@ -148,11 +150,14 @@
 <h2 id="ocr"><a href="#ocr">Makalah hasil pindaian</a></h2>
 <p>Saat Anda membuka hasil pindaian, Lanti mengenali teksnya secara otomatis, sehingga Anda dapat memilih, mencari, dan menyorotnya. Semua ini berlangsung di komputer Anda. Di Windows dan Linux, model berukuran 31 MB diunduh saat pertama kali digunakan.</p>
 <p>Untuk makalah di pustaka, teksnya disimpan di folder makalah itu, jadi tidak perlu dikenali lagi, baik di komputer ini maupun di komputer lain yang disinkronkan.</p>
+<p>Jika ingin menentukan sendiri kapan teks dikenali, matikan “Pengenalan teks otomatis” di Pengaturan dan gunakan “File › Kenali semua halaman”. “File › Simpan PDF yang dapat dicari…” menyimpan salinan yang memuat teksnya, sehingga aplikasi lain juga dapat mencari di dalamnya.</p>
 <h2 id="edit"><a href="#edit">Mengedit PDF</a></h2>
-<p>Lanti juga merupakan editor PDF lengkap: ubah teks, tambahkan gambar, tanda tangani, isi formulir, sensor bagian tertentu, pangkas, serta tambah dan hapus halaman.</p>
+<p>Lanti juga merupakan editor PDF lengkap: ubah teks dan tabel, tambahkan gambar, tanda tangani, isi formulir, sensor bagian tertentu, pangkas, serta tambah dan hapus halaman.</p>
 <ul>
 <li><b>Makalah di pustaka:</b> klik “Edit” di bilah alat. Perubahan Anda disimpan sebagai salinan, di folder <code>assets/</code> milik makalah itu kecuali Anda memilih tempat lain. PDF aslinya tidak berubah.</li>
 <li><b>PDF lain:</b> edit dan simpan langsung.</li>
+<li><b>Versi PDF yang lebih baru:</b> “Edit › Ganti halaman…” menempatkan halamannya di posisi halaman lama dan mempertahankan anotasi Anda di sana.</li>
+<li><b>Membandingkan dua versi:</b> “Tampilan › Split view › Tumpang tindih dengan…” menumpuk keduanya. Yang hanya ada di versi lama berwarna merah, yang hanya ada di versi baru berwarna biru.</li>
 </ul>
 <div class="steps"><a class="previous" href="/id/docs/library/"><small>Sebelumnya</small>Menata pustaka</a><a class="next" href="/id/docs/cite/"><small>Berikutnya</small>Mengutip</a></div>
 </article>

@@ -170,9 +170,12 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>Mengubah halaman menjadi gambar</td></tr>
 <tr><td><code>lanti annotate @KEY --quote "teks"</code></td><td><a href="/id/docs/agents/#annotate">Menyorot kalimat</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>Menampilkan daftar anotasi</td></tr>
+<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>Mengubah komentar sebuah anotasi, atau warnanya dengan <code>--color</code></td></tr>
+<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>Menghapus sebuah anotasi</td></tr>
 <tr><td><code>lanti annotate export @KEY -o FILE.xfdf</code></td><td>Mengekspor anotasi</td></tr>
 <tr><td><code>lanti annotate import FILE --to @KEY</code></td><td>Mengimpor anotasi</td></tr>
-<tr><td><code>lanti ocr @KEY</code></td><td>Mengenali teks di hasil pindaian. Di Windows dan Linux, buka dulu satu hasil pindaian di aplikasi agar modelnya terunduh</td></tr>
+<tr><td><code>lanti takeoff @KEY --csv FILE.csv</code></td><td>Menulis hasil pengukuran sebagai tabel</td></tr>
+<tr><td><code>lanti ocr @KEY</code></td><td>Mengenali teks di hasil pindaian. Di Linux, buka dulu satu hasil pindaian di aplikasi agar modelnya terunduh. Di Windows, langkah ini membuat hasilnya lebih akurat</td></tr>
 </tbody></table></div>
 <p>Masih ada puluhan perintah lain untuk PDF pada umumnya: menggabungkan, memisahkan, memutar, mengompresi, mengenkripsi, menandatangani, mengisi formulir, membandingkan dua versi, dan sebagainya. Lihat <code>lanti --help</code>. Perintah-perintah itu tidak pernah mengubah PDF di pustaka Anda, dan tidak menimpa file yang disimpan Lanti bersamanya: gunakan <code>-o</code> untuk menulis ke file lain.</p>
 <h2 id="paths"><a href="#paths">Pengaturan dan log</a></h2>

@@ -13,7 +13,7 @@ Lanti helps you collect, read and cite papers. This page takes you through insta
 Get it from the [download page](https://lanti.reify.ing/download/).
 
 - **macOS:** open the `.dmg` and drag Lanti to Applications. You need a Mac with Apple silicon and macOS 13 or later.
-- **Windows:** run the installer. It isn’t signed yet, so Windows shows a warning: click “More info”, then “Run anyway”.
+- **Windows:** run the installer. It isn’t signed yet, so Windows shows a warning: click “More info”, then “Run anyway”. Once it’s in, Explorer shows the first page of a PDF and previews it.
 - **Linux:** run the command below, or download a package and install it with `sudo apt install ./FILE.deb` or `sudo dnf install ./FILE.rpm`. You need Ubuntu 22.04, Debian 12, Fedora 35 or later.
 
 ```sh
@@ -22,7 +22,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 On macOS, on Windows and with this command, Lanti updates itself. With a Linux package, it tells you about a new version and you download it.
 
-To have a look first, [try it in your browser](https://lanti.reify.ing/try/), with nothing to install. The trial has one paper in it, you can’t add your own, and your browser needs WebGPU.
+To have a look first, [try it in your browser](https://lanti.reify.ing/try/), with nothing to install. The trial has a short story and a paper in it, you can’t add your own, and your browser needs WebGPU.
 
 ### The command line alone
 
@@ -379,10 +379,13 @@ Select some text and click “Highlight” in the toolbar. Or pick the tool firs
 
 - **On text:** highlight, underline, squiggly underline, strike-through
 - **On the page:** note, drawing, rectangle, ellipse, line, arrow, text box
+- **Measuring:** length, perimeter, area, count. If the page is drawn to scale, choose “Set scale…” first
 
 Click an annotation to change its colour, write a comment or delete it. “Other colour…” lets you mix your own. ⌘Z (Ctrl+Z) undoes.
 
 “View › Notes” opens a list on the right of every annotation by page, including those agents added. When more than one name is on them, you can show just one.
+
+“View › Markups” shows them as a table below the page, with the values of measurements. You can sort and filter it, mark each one as accepted or rejected, and export it all as CSV or PDF.
 
 Annotations are kept beside the paper in `annotation.jsonc`. Its format is described in [The project folder](https://lanti.reify.ing/docs/files/#annotations).
 
@@ -424,12 +427,16 @@ When you open a scan, Lanti recognises its text by itself, so that you can selec
 
 For a paper in your library, the text is kept in the paper’s folder, so it isn’t recognised again, on this computer or on another you sync with.
 
+To choose for yourself when text is recognised, turn off “Automatic text recognition” in Settings and use “File › Recognise all pages”. “File › Save searchable PDF…” saves a copy with the text in it, so that other apps can search it too.
+
 ### Edit PDFs
 
-Lanti is a full PDF editor as well: change text, add pictures, sign, fill in forms, redact, crop, add and remove pages.
+Lanti is a full PDF editor as well: change text and tables, add pictures, sign, fill in forms, redact, crop, add and remove pages.
 
 - **Papers in your library:** click “Edit” in the toolbar. Your changes are saved as a copy, in the paper’s `assets/` folder unless you choose another place. The original PDF doesn’t change.
 - **Other PDFs:** edit and save them directly.
+- **A newer version of a PDF:** “Edit › Replace pages…” puts its pages in place of the old ones and keeps what you marked on them.
+- **Two versions to compare:** “View › Split view › Overlay with…” lays one over the other. What only the old one has is red, and what only the new one has is blue.
 
 ## Citing
 
@@ -711,6 +718,13 @@ List all annotations on a paper:
 lanti annotations @vaswani2017attention
 ```
 
+Each has an ID in that list. Use it to change one or delete it:
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "supports section 3"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ### Read and write the files
 
 There are no commands for changing tags or details or for writing notes. Agents edit the files in the [project folder](https://lanti.reify.ing/docs/files/) directly, then run `lanti lib check` to make sure all is well.
@@ -801,9 +815,12 @@ Wherever a command takes a PDF, `@KEY` means a paper in your library. A file’s
 | `lanti render @KEY --pages 1 -o page.png` | Turn a page into a picture |
 | `lanti annotate @KEY --quote "text"` | [Highlight a sentence](https://lanti.reify.ing/docs/agents/#annotate) |
 | `lanti annotations @KEY` | List annotations |
+| `lanti annotate edit @KEY --id ID --text "…"` | Change an annotation’s comment, or its colour with `--color` |
+| `lanti annotate delete @KEY --id ID` | Delete an annotation |
 | `lanti annotate export @KEY -o FILE.xfdf` | Export annotations |
 | `lanti annotate import FILE --to @KEY` | Import annotations |
-| `lanti ocr @KEY` | Recognise the text in a scan. On Windows and Linux, open a scan in the app once first, to download the models |
+| `lanti takeoff @KEY --csv FILE.csv` | Write the measurements as a table |
+| `lanti ocr @KEY` | Recognise the text in a scan. On Linux, open a scan in the app once first, to download the models. On Windows that makes it more accurate |
 
 There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See `lanti --help`. They never change a PDF in your library, nor write over the files Lanti keeps with it: use `-o` to write another file.
 
@@ -879,7 +896,10 @@ Press ⇧⌘P (Ctrl+Shift+P) for “All commands” and type a name to find anyt
 | Note | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | Draw | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | Text box | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Measure | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | List of annotations | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Table of annotations | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| Saved tools | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | Undo | ⌘Z | Ctrl+Z | Ctrl+Z |
 | Redo | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

@@ -170,9 +170,12 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>ページを画像にする</td></tr>
 <tr><td><code>lanti annotate @KEY --quote "text"</code></td><td><a href="/ja/docs/agents/#annotate">文をハイライトする</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>注釈を一覧する</td></tr>
+<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>注釈のコメントを変える。<code>--color</code>で色も変えられる</td></tr>
+<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>注釈を削除する</td></tr>
 <tr><td><code>lanti annotate export @KEY -o FILE.xfdf</code></td><td>注釈を書き出す</td></tr>
 <tr><td><code>lanti annotate import FILE --to @KEY</code></td><td>注釈を読み込む</td></tr>
-<tr><td><code>lanti ocr @KEY</code></td><td>スキャンのテキストを認識する。WindowsとLinuxでは、先に一度アプリでスキャンしたPDFを開き、モデルをダウンロードしておいてください</td></tr>
+<tr><td><code>lanti takeoff @KEY --csv FILE.csv</code></td><td>測定の結果を表に書き出す</td></tr>
+<tr><td><code>lanti ocr @KEY</code></td><td>スキャンのテキストを認識する。Linuxでは、先に一度アプリでスキャンしたPDFを開き、モデルをダウンロードしておいてください。Windowsでも、そうすると精度が上がります</td></tr>
 </tbody></table></div>
 <p>ほかにも、結合、分割、回転、圧縮、暗号化、署名、フォームへの入力、2つのバージョンの比較など、PDF全般を扱うコマンドが数十個あります。<code>lanti --help</code>をご覧ください。ライブラリのPDFを変更したり、Lantiが一緒に保存しているファイルを上書きしたりすることはありません。結果は、<code>-o</code>で別のファイルに書き出してください。</p>
 <h2 id="paths"><a href="#paths">設定とログ</a></h2>

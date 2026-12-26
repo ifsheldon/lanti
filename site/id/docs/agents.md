@@ -49,6 +49,13 @@ Menampilkan semua anotasi di sebuah makalah:
 lanti annotations @vaswani2017attention
 ```
 
+Setiap anotasi memiliki ID di daftar itu. Gunakan ID tersebut untuk mengubah atau menghapusnya:
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "mendukung bagian 3"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ## Membaca dan menulis file {#files}
 
 Tidak ada perintah untuk mengubah tag atau detail, atau untuk menulis catatan. Agen AI langsung mengedit file di [folder proyek](/id/docs/files/), lalu menjalankan `lanti lib check` untuk memastikan semuanya beres.

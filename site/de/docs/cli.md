@@ -78,9 +78,12 @@ Eine `.bib`-, RIS- oder andere Literaturdatei für sich, ohne Projekt.
 | `lanti render @KEY --pages 1 -o seite.png` | Eine Seite in ein Bild umwandeln |
 | `lanti annotate @KEY --quote "Text"` | [Einen Satz hervorheben](/de/docs/agents/#annotate) |
 | `lanti annotations @KEY` | Anmerkungen auflisten |
+| `lanti annotate edit @KEY --id ID --text "…"` | Den Kommentar einer Anmerkung ändern, mit `--color` ihre Farbe |
+| `lanti annotate delete @KEY --id ID` | Eine Anmerkung löschen |
 | `lanti annotate export @KEY -o DATEI.xfdf` | Anmerkungen exportieren |
 | `lanti annotate import DATEI --to @KEY` | Anmerkungen importieren |
-| `lanti ocr @KEY` | Den Text in einem Scan erkennen. Unter Windows und Linux öffnest du vorher einmal einen Scan in der App, damit die Modelle heruntergeladen werden |
+| `lanti takeoff @KEY --csv DATEI.csv` | Die Messungen als Tabelle schreiben |
+| `lanti ocr @KEY` | Den Text in einem Scan erkennen. Unter Linux öffnest du vorher einmal einen Scan in der App, damit die Modelle heruntergeladen werden. Unter Windows wird die Erkennung dadurch genauer |
 
 Dazu kommen Dutzende weitere für PDFs im Allgemeinen: zusammenfügen, teilen, drehen, komprimieren, verschlüsseln, signieren, Formulare ausfüllen, zwei Versionen vergleichen und so weiter. `lanti --help` zeigt sie. Sie ändern nie ein PDF in deiner Bibliothek und überschreiben auch nicht die Dateien, die Lanti dazu ablegt: Mit `-o` schreibst du in eine andere Datei.
 

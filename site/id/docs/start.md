@@ -7,7 +7,7 @@ Lanti membantu Anda mengumpulkan, membaca, dan mengutip makalah. Di halaman ini 
 Unduh Lanti dari [halaman unduhan](/id/download/).
 
 - **macOS:** buka file `.dmg`, lalu seret Lanti ke folder Aplikasi. Anda memerlukan Mac dengan Apple silicon dan macOS 13 atau yang lebih baru.
-- **Windows:** jalankan penginstalnya. Penginstal ini belum ditandatangani, jadi Windows menampilkan peringatan: klik “Info selengkapnya”, lalu “Tetap jalankan”.
+- **Windows:** jalankan penginstalnya. Penginstal ini belum ditandatangani, jadi Windows menampilkan peringatan: klik “Info selengkapnya”, lalu “Tetap jalankan”. Setelah terinstal, File Explorer menampilkan halaman pertama PDF beserta pratinjaunya.
 - **Linux:** jalankan perintah di bawah ini, atau unduh paketnya dan instal dengan `sudo apt install ./FILE.deb` atau `sudo dnf install ./FILE.rpm`. Anda memerlukan Ubuntu 22.04, Debian 12, Fedora 35, atau yang lebih baru.
 
 ```sh
@@ -16,7 +16,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 Di macOS, di Windows, dan jika diinstal dengan perintah ini, Lanti memperbarui dirinya sendiri. Jika Anda memakai paket Linux, Lanti memberi tahu saat ada versi baru dan Anda mengunduhnya sendiri.
 
-Ingin melihat-lihat dulu? [Coba di browser](/try/), tanpa menginstal apa pun. Versi percobaan ini berisi satu makalah, Anda tidak dapat menambahkan makalah sendiri, dan browser Anda harus mendukung WebGPU.
+Ingin melihat-lihat dulu? [Coba di browser](/try/), tanpa menginstal apa pun. Versi percobaan ini berisi satu cerita pendek dan satu makalah, Anda tidak dapat menambahkan makalah sendiri, dan browser Anda harus mendukung WebGPU.
 
 ## Baris perintah saja {#cli-only}
 

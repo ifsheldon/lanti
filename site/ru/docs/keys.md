@@ -37,7 +37,10 @@
 | Примечание | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | Рисовать | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | Текстовое поле | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Измерить | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | Список аннотаций | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Таблица аннотаций | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| Сохранённые инструменты | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | Отменить | ⌘Z | Ctrl+Z | Ctrl+Z |
 | Повторить | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

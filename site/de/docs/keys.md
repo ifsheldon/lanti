@@ -37,7 +37,10 @@ Drücke ⇧⌘P (Ctrl+Shift+P) für „Alle Befehle“ und tippe einen Namen, um
 | Notiz | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | Zeichnen | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | Textfeld | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Messen | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | Liste der Anmerkungen | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Tabelle der Anmerkungen | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| Gespeicherte Werkzeuge | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | Widerrufen | ⌘Z | Ctrl+Z | Ctrl+Z |
 | Wiederholen | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

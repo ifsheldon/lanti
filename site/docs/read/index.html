@@ -117,10 +117,12 @@
 <ul>
 <li><b>On text:</b> highlight, underline, squiggly underline, strike-through</li>
 <li><b>On the page:</b> note, drawing, rectangle, ellipse, line, arrow, text box</li>
+<li><b>Measuring:</b> length, perimeter, area, count. If the page is drawn to scale, choose “Set scale…” first</li>
 </ul>
 <p>Click an annotation to change its colour, write a comment or delete it. “Other colour…” lets you mix your own. ⌘Z (Ctrl+Z) undoes.</p>
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp"><img src="/pics/en-read1-light.webp" alt="A paper open for reading, with a few highlights" width="2080" height="1640" loading="lazy"></picture>
 <p>“View › Notes” opens a list on the right of every annotation by page, including those agents added. When more than one name is on them, you can show just one.</p>
+<p>“View › Markups” shows them as a table below the page, with the values of measurements. You can sort and filter it, mark each one as accepted or rejected, and export it all as CSV or PDF.</p>
 <p>Annotations are kept beside the paper in <code>annotation.jsonc</code>. Its format is described in <a href="/docs/files/#annotations">The project folder</a>.</p>
 <h2 id="own"><a href="#own">Annotations already in a PDF</a></h2>
 <p>What others marked in a PDF shows as usual but can’t be changed. To work on it, press ⇧⌘P (Ctrl+Shift+P) for “All commands” and run “Copy the PDF’s own annotations into the library”.</p>
@@ -148,11 +150,14 @@
 <h2 id="ocr"><a href="#ocr">Scanned papers</a></h2>
 <p>When you open a scan, Lanti recognises its text by itself, so that you can select, search and highlight it. This happens entirely on your computer. On Windows and Linux, a 31 MB model is downloaded the first time.</p>
 <p>For a paper in your library, the text is kept in the paper’s folder, so it isn’t recognised again, on this computer or on another you sync with.</p>
+<p>To choose for yourself when text is recognised, turn off “Automatic text recognition” in Settings and use “File › Recognise all pages”. “File › Save searchable PDF…” saves a copy with the text in it, so that other apps can search it too.</p>
 <h2 id="edit"><a href="#edit">Edit PDFs</a></h2>
-<p>Lanti is a full PDF editor as well: change text, add pictures, sign, fill in forms, redact, crop, add and remove pages.</p>
+<p>Lanti is a full PDF editor as well: change text and tables, add pictures, sign, fill in forms, redact, crop, add and remove pages.</p>
 <ul>
 <li><b>Papers in your library:</b> click “Edit” in the toolbar. Your changes are saved as a copy, in the paper’s <code>assets/</code> folder unless you choose another place. The original PDF doesn’t change.</li>
 <li><b>Other PDFs:</b> edit and save them directly.</li>
+<li><b>A newer version of a PDF:</b> “Edit › Replace pages…” puts its pages in place of the old ones and keeps what you marked on them.</li>
+<li><b>Two versions to compare:</b> “View › Split view › Overlay with…” lays one over the other. What only the old one has is red, and what only the new one has is blue.</li>
 </ul>
 <div class="steps"><a class="previous" href="/docs/library/"><small>Previous</small>Organising your library</a><a class="next" href="/docs/cite/"><small>Next</small>Citing</a></div>
 </article>

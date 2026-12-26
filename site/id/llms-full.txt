@@ -13,7 +13,7 @@ Lanti membantu Anda mengumpulkan, membaca, dan mengutip makalah. Di halaman ini 
 Unduh Lanti dari [halaman unduhan](https://lanti.reify.ing/id/download/).
 
 - **macOS:** buka file `.dmg`, lalu seret Lanti ke folder Aplikasi. Anda memerlukan Mac dengan Apple silicon dan macOS 13 atau yang lebih baru.
-- **Windows:** jalankan penginstalnya. Penginstal ini belum ditandatangani, jadi Windows menampilkan peringatan: klik “Info selengkapnya”, lalu “Tetap jalankan”.
+- **Windows:** jalankan penginstalnya. Penginstal ini belum ditandatangani, jadi Windows menampilkan peringatan: klik “Info selengkapnya”, lalu “Tetap jalankan”. Setelah terinstal, File Explorer menampilkan halaman pertama PDF beserta pratinjaunya.
 - **Linux:** jalankan perintah di bawah ini, atau unduh paketnya dan instal dengan `sudo apt install ./FILE.deb` atau `sudo dnf install ./FILE.rpm`. Anda memerlukan Ubuntu 22.04, Debian 12, Fedora 35, atau yang lebih baru.
 
 ```sh
@@ -22,7 +22,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 Di macOS, di Windows, dan jika diinstal dengan perintah ini, Lanti memperbarui dirinya sendiri. Jika Anda memakai paket Linux, Lanti memberi tahu saat ada versi baru dan Anda mengunduhnya sendiri.
 
-Ingin melihat-lihat dulu? [Coba di browser](https://lanti.reify.ing/try/), tanpa menginstal apa pun. Versi percobaan ini berisi satu makalah, Anda tidak dapat menambahkan makalah sendiri, dan browser Anda harus mendukung WebGPU.
+Ingin melihat-lihat dulu? [Coba di browser](https://lanti.reify.ing/try/), tanpa menginstal apa pun. Versi percobaan ini berisi satu cerita pendek dan satu makalah, Anda tidak dapat menambahkan makalah sendiri, dan browser Anda harus mendukung WebGPU.
 
 ### Baris perintah saja
 
@@ -379,10 +379,13 @@ Pilih teks, lalu klik “Sorot” di bilah alat. Atau pilih alatnya dulu, baru t
 
 - **Pada teks:** sorot, garis bawah, garis bawah bergelombang, coret
 - **Pada halaman:** catatan, gambar, persegi panjang, elips, garis, panah, kotak teks
+- **Pengukuran:** panjang, keliling, luas, jumlah. Jika halamannya digambar dengan skala, pilih dulu “Atur skala…”
 
 Klik sebuah anotasi untuk mengubah warnanya, menulis komentar, atau menghapusnya. Di “Warna lain…” Anda dapat meracik warna sendiri. Tekan ⌘Z (Ctrl+Z) untuk mengurungkan.
 
 “Tampilan › Catatan” membuka daftar semua anotasi per halaman di sebelah kanan, termasuk yang ditambahkan agen AI. Jika anotasinya berasal dari lebih dari satu nama, Anda dapat menampilkan satu nama saja.
+
+“Tampilan › Markup” menampilkannya dalam tabel di bawah halaman, lengkap dengan nilai pengukurannya. Anda dapat mengurutkan dan memfilternya, menandai masing-masing sebagai diterima atau ditolak, dan mengekspor semuanya sebagai CSV atau PDF.
 
 Anotasi disimpan di samping makalahnya, di `annotation.jsonc`. Formatnya dijelaskan di [Folder proyek](https://lanti.reify.ing/id/docs/files/#annotations).
 
@@ -424,12 +427,16 @@ Saat Anda membuka hasil pindaian, Lanti mengenali teksnya secara otomatis, sehin
 
 Untuk makalah di pustaka, teksnya disimpan di folder makalah itu, jadi tidak perlu dikenali lagi, baik di komputer ini maupun di komputer lain yang disinkronkan.
 
+Jika ingin menentukan sendiri kapan teks dikenali, matikan “Pengenalan teks otomatis” di Pengaturan dan gunakan “File › Kenali semua halaman”. “File › Simpan PDF yang dapat dicari…” menyimpan salinan yang memuat teksnya, sehingga aplikasi lain juga dapat mencari di dalamnya.
+
 ### Mengedit PDF
 
-Lanti juga merupakan editor PDF lengkap: ubah teks, tambahkan gambar, tanda tangani, isi formulir, sensor bagian tertentu, pangkas, serta tambah dan hapus halaman.
+Lanti juga merupakan editor PDF lengkap: ubah teks dan tabel, tambahkan gambar, tanda tangani, isi formulir, sensor bagian tertentu, pangkas, serta tambah dan hapus halaman.
 
 - **Makalah di pustaka:** klik “Edit” di bilah alat. Perubahan Anda disimpan sebagai salinan, di folder `assets/` milik makalah itu kecuali Anda memilih tempat lain. PDF aslinya tidak berubah.
 - **PDF lain:** edit dan simpan langsung.
+- **Versi PDF yang lebih baru:** “Edit › Ganti halaman…” menempatkan halamannya di posisi halaman lama dan mempertahankan anotasi Anda di sana.
+- **Membandingkan dua versi:** “Tampilan › Split view › Tumpang tindih dengan…” menumpuk keduanya. Yang hanya ada di versi lama berwarna merah, yang hanya ada di versi baru berwarna biru.
 
 ## Mengutip
 
@@ -711,6 +718,13 @@ Menampilkan semua anotasi di sebuah makalah:
 lanti annotations @vaswani2017attention
 ```
 
+Setiap anotasi memiliki ID di daftar itu. Gunakan ID tersebut untuk mengubah atau menghapusnya:
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "mendukung bagian 3"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ### Membaca dan menulis file
 
 Tidak ada perintah untuk mengubah tag atau detail, atau untuk menulis catatan. Agen AI langsung mengedit file di [folder proyek](https://lanti.reify.ing/id/docs/files/), lalu menjalankan `lanti lib check` untuk memastikan semuanya beres.
@@ -801,9 +815,12 @@ Di perintah mana pun yang menerima PDF, `@KEY` berarti makalah di pustaka Anda. 
 | `lanti render @KEY --pages 1 -o page.png` | Mengubah halaman menjadi gambar |
 | `lanti annotate @KEY --quote "teks"` | [Menyorot kalimat](https://lanti.reify.ing/id/docs/agents/#annotate) |
 | `lanti annotations @KEY` | Menampilkan daftar anotasi |
+| `lanti annotate edit @KEY --id ID --text "…"` | Mengubah komentar sebuah anotasi, atau warnanya dengan `--color` |
+| `lanti annotate delete @KEY --id ID` | Menghapus sebuah anotasi |
 | `lanti annotate export @KEY -o FILE.xfdf` | Mengekspor anotasi |
 | `lanti annotate import FILE --to @KEY` | Mengimpor anotasi |
-| `lanti ocr @KEY` | Mengenali teks di hasil pindaian. Di Windows dan Linux, buka dulu satu hasil pindaian di aplikasi agar modelnya terunduh |
+| `lanti takeoff @KEY --csv FILE.csv` | Menulis hasil pengukuran sebagai tabel |
+| `lanti ocr @KEY` | Mengenali teks di hasil pindaian. Di Linux, buka dulu satu hasil pindaian di aplikasi agar modelnya terunduh. Di Windows, langkah ini membuat hasilnya lebih akurat |
 
 Masih ada puluhan perintah lain untuk PDF pada umumnya: menggabungkan, memisahkan, memutar, mengompresi, mengenkripsi, menandatangani, mengisi formulir, membandingkan dua versi, dan sebagainya. Lihat `lanti --help`. Perintah-perintah itu tidak pernah mengubah PDF di pustaka Anda, dan tidak menimpa file yang disimpan Lanti bersamanya: gunakan `-o` untuk menulis ke file lain.
 
@@ -879,7 +896,10 @@ Tekan ⇧⌘P (Ctrl+Shift+P) untuk membuka “Semua perintah”, lalu ketik nama
 | Catatan | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | Gambar | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | Kotak teks | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Ukur | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | Daftar anotasi | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Tabel anotasi | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| Alat tersimpan | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | Urungkan | ⌘Z | Ctrl+Z | Ctrl+Z |
 | Ulangi | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

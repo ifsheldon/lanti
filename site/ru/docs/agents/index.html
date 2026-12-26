@@ -140,6 +140,9 @@
 </ul>
 <p>Список всех аннотаций к статье:</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
+<p>В этом списке у каждой аннотации есть идентификатор. По нему её можно изменить или удалить:</p>
+<pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "подтверждает раздел 3"
+lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <h2 id="files"><a href="#files">Чтение и запись файлов</a></h2>
 <p>Команд для изменения меток и сведений или для заметок нет. Агенты правят файлы в <a href="/ru/docs/files/">папке проекта</a> напрямую, а затем выполняют <code>lanti lib check</code>, чтобы убедиться, что всё в порядке.</p>
 <h2 id="safety"><a href="#safety">Чего агенты не испортят</a></h2>

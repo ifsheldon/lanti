@@ -49,6 +49,13 @@ Bir makaledeki bütün ek açıklamaları listelemek için:
 lanti annotations @vaswani2017attention
 ```
 
+Bu listede her birinin bir kimliği vardır. Değiştirmek ya da silmek için onu kullanın:
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "3. bölümü destekliyor"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ## Dosyaları okuma ve yazma {#files}
 
 Etiketleri veya künye bilgilerini değiştirmek ya da not yazmak için ayrı komutlar yoktur. Aracılar [proje klasöründeki](/tr/docs/files/) dosyaları doğrudan düzenler, sonra her şeyin yolunda olduğundan emin olmak için `lanti lib check` komutunu çalıştırır.

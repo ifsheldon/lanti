@@ -170,9 +170,12 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>تحويل صفحة إلى صورة</td></tr>
 <tr><td><code>lanti annotate @KEY --quote "text"</code></td><td><a href="/ar/docs/agents/#annotate">تظليل جملة</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>عرض التعليقات التوضيحية</td></tr>
+<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>تغيير نص تعليق توضيحي، أو لونه باستخدام <code>--color</code></td></tr>
+<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>حذف تعليق توضيحي</td></tr>
 <tr><td><code>lanti annotate export @KEY -o FILE.xfdf</code></td><td>تصدير التعليقات التوضيحية</td></tr>
 <tr><td><code>lanti annotate import FILE --to @KEY</code></td><td>استيراد التعليقات التوضيحية</td></tr>
-<tr><td><code>lanti ocr @KEY</code></td><td>التعرّف على النص في ورقة ممسوحة ضوئيًا. على Windows وLinux، افتح أولًا ورقة ممسوحة ضوئيًا في التطبيق مرة واحدة، لتنزيل النماذج</td></tr>
+<tr><td><code>lanti takeoff @KEY --csv FILE.csv</code></td><td>كتابة القياسات في جدول</td></tr>
+<tr><td><code>lanti ocr @KEY</code></td><td>التعرّف على النص في ورقة ممسوحة ضوئيًا. على Linux، افتح أولًا ورقة ممسوحة ضوئيًا في التطبيق مرة واحدة، لتنزيل النماذج. وعلى Windows يجعل ذلك التعرّف أدق</td></tr>
 </tbody></table></div>
 <p>وهناك عشرات الأوامر الأخرى لملفات PDF عمومًا: الدمج، والتقسيم، والتدوير، والضغط، والتشفير، والتوقيع، وملء النماذج، ومقارنة إصدارين، وغير ذلك. انظر <code>lanti --help</code>. وهي لا تغيّر أبدًا ملف PDF في مكتبتك، ولا تكتب فوق الملفات التي يحفظها Lanti معه: استخدم <code>-o</code> للكتابة في ملف آخر.</p>
 <h2 id="paths"><a href="#paths">الإعدادات والسجلات</a></h2>

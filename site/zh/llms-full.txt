@@ -13,7 +13,7 @@
 在[下载页](https://lanti.reify.ing/zh/download/)下载。
 
 - **macOS：** 打开 `.dmg`，把兰亭拖进“应用程序”。需要 Apple 芯片的 Mac，macOS 13 或更新。
-- **Windows：** 运行安装程序。它还没有签名，Windows 会弹出警告：点“更多信息”，再点“仍要运行”。
+- **Windows：** 运行安装程序。它还没有签名，Windows 会弹出警告：点“更多信息”，再点“仍要运行”。装好以后，资源管理器会显示 PDF 的第一页，也能预览。
 - **Linux：** 运行下面的命令。也可以下载安装包，用 `sudo apt install ./文件名.deb` 或 `sudo dnf install ./文件名.rpm` 安装。需要 Ubuntu 22.04、Debian 12、Fedora 35 或更新。
 
 ```sh
@@ -22,7 +22,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 macOS 版、Windows 版和用这条命令装的，都会自动更新。用 Linux 安装包装的，有新版本时会告诉你，要自己下载。
 
-只想先看看样子，可以[在线试用](https://lanti.reify.ing/try/)，不用安装。在线试用里只有一篇论文，不能添加自己的论文，浏览器要支持 WebGPU。
+只想先看看样子，可以[在线试用](https://lanti.reify.ing/try/)，不用安装。在线试用里有一篇小说和一篇论文，不能添加自己的论文，浏览器要支持 WebGPU。
 
 ### 只装命令行
 
@@ -379,10 +379,13 @@ extension/build.sh
 
 - **文字上的：** 高亮、下划线、波浪线、删除线
 - **页面上的：** 备注、手绘、矩形、椭圆、直线、箭头、文本框
+- **测量：** 长度、周长、面积、计数。页面是按比例画的，先点“设置比例…”
 
 点一条标注，可以改颜色、写备注或者删掉。除了现成的颜色，“其他颜色…”里可以自己调。改错了按 ⌘Z（Ctrl+Z）撤销。
 
 “显示 › 备注”会在右边打开一个列表，按页列出所有标注，也包括智能体加的。有不止一个人加过标注时，可以按名字筛选。
+
+“显示 › 标记”在页面下方把它们排成一张表，测量也写着数值。可以排序、筛选，把每一条标成“已接受”或“已拒绝”，还能全部导出成 CSV 或 PDF。
 
 标注存在论文旁边的 `annotation.jsonc` 里，格式见[项目文件夹](https://lanti.reify.ing/zh/docs/files/#annotations)。
 
@@ -424,12 +427,16 @@ PDF 里要有这样的链接才行，没有链接的论文什么都不会显示�
 
 文献库里的论文，认出的文字会存在它的文件夹里，以后不用再识别，同步到别的电脑上也一样。
 
+想自己决定什么时候识别，就在设置里关掉“自动文本识别”，需要时选“文件 › 识别所有页面”。“文件 › 保存为可搜索的 PDF…”会另存一份带文字的 PDF，在别的软件里也能搜索。
+
 ### 修改 PDF
 
-兰亭也是一个完整的 PDF 编辑器：改文字、加图、签名、填表单、涂黑、裁剪、增删页面。
+兰亭也是一个完整的 PDF 编辑器：改文字和表格、加图、签名、填表单、涂黑、裁剪、增删页面。
 
 - **文献库里的论文：** 点工具栏上的“编辑”。改好以后存成一份副本，默认放在这篇论文的 `assets/` 文件夹里，原来的 PDF 不变。
 - **其他 PDF：** 直接改，直接保存。
+- **PDF 有了新版本：** “编辑 › 替换页面…”用新版的页换掉旧的，你在上面加的标注都还在。
+- **比较两个版本：** “显示 › 分屏视图 › 叠加比较…”把两份叠在一起：只有旧版有的是红色，只有新版有的是蓝色。
 
 ## 引用
 
@@ -711,6 +718,13 @@ lanti annotate @vaswani2017attention --page 2 \
 lanti annotations @vaswani2017attention
 ```
 
+列表里每一条都有一个 ID，用它来修改或删除：
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "支持第 3 节"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ### 直接读写文件
 
 改标签、改书目信息、写笔记，不需要专门的命令，智能体直接改[项目文件夹](https://lanti.reify.ing/zh/docs/files/)里的文件就行。改完用 `lanti lib check` 检查一遍。
@@ -801,9 +815,12 @@ lanti lib bib -o references.bib
 | `lanti render @键 --pages 1 -o 图片.png` | 把页面画成图片 |
 | `lanti annotate @键 --quote "原文"` | [标出一句话](https://lanti.reify.ing/zh/docs/agents/#annotate) |
 | `lanti annotations @键` | 列出标注 |
+| `lanti annotate edit @键 --id ID --text "…"` | 改一条标注的备注，加 `--color` 改颜色 |
+| `lanti annotate delete @键 --id ID` | 删除一条标注 |
 | `lanti annotate export @键 -o 文件.xfdf` | 导出标注 |
 | `lanti annotate import 文件 --to @键` | 导入标注 |
-| `lanti ocr @键` | 识别扫描件。Windows 和 Linux 上，要先在应用里打开过一次扫描件，把模型下载好 |
+| `lanti takeoff @键 --csv 文件.csv` | 把测量结果写成表格 |
+| `lanti ocr @键` | 识别扫描件。Linux 上，要先在应用里打开过一次扫描件，把模型下载好；Windows 上，这样做会识别得更准 |
 
 另外还有几十个处理普通 PDF 的命令：合并、拆分、旋转、压缩、加密、签名、填表单、比较两个版本等，见 `lanti --help`。它们不会改文献库里的 PDF，也不会盖掉兰亭放在旁边的文件，要用 `-o` 写到别的文件。
 
@@ -879,7 +896,10 @@ tail "$(lanti paths app-log)"
 | 备注 | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | 手绘 | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | 文本框 | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| 测量 | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | 标注列表 | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| 标注表格 | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| 已保存的工具 | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | 撤销 | ⌘Z | Ctrl+Z | Ctrl+Z |
 | 重做 | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

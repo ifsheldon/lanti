@@ -7,7 +7,7 @@ Lanti ti aiuta a raccogliere, leggere e citare articoli. In questa pagina vediam
 Scaricalo dalla [pagina di download](/it/download/).
 
 - **macOS:** apri il file `.dmg` e trascina Lanti in Applicazioni. Serve un Mac con chip Apple e macOS 13 o successivo.
-- **Windows:** avvia il programma di installazione. Non è ancora firmato, quindi Windows mostra un avviso: fai clic su “Ulteriori informazioni”, poi su “Esegui comunque”.
+- **Windows:** avvia il programma di installazione. Non è ancora firmato, quindi Windows mostra un avviso: fai clic su “Ulteriori informazioni”, poi su “Esegui comunque”. Dopo l’installazione, Esplora file mostra la prima pagina dei PDF e la loro anteprima.
 - **Linux:** esegui il comando qui sotto, oppure scarica un pacchetto e installalo con `sudo apt install ./FILE.deb` o `sudo dnf install ./FILE.rpm`. Serve Ubuntu 22.04, Debian 12, Fedora 35 o una versione successiva.
 
 ```sh
@@ -16,7 +16,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 Su macOS, su Windows e con questo comando, Lanti si aggiorna da solo. Con un pacchetto Linux ti avvisa quando c’è una nuova versione, e la scarichi tu.
 
-Se prima vuoi dare un’occhiata, [provalo nel browser](/try/), senza installare nulla. La versione di prova contiene un solo articolo, non puoi aggiungerne di tuoi e il browser deve supportare WebGPU.
+Se prima vuoi dare un’occhiata, [provalo nel browser](/try/), senza installare nulla. La versione di prova contiene un racconto e un articolo, non puoi aggiungerne di tuoi e il browser deve supportare WebGPU.
 
 ## Solo la riga di comando {#cli-only}
 

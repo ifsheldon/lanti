@@ -112,12 +112,12 @@
 <p><a href="/ja/download/">ダウンロードページ</a>から入手できます。</p>
 <ul>
 <li><b>macOS：</b><code>.dmg</code>を開き、Lantiを「アプリケーション」にドラッグします。Appleシリコン搭載のMacと、macOS 13以降が必要です。</li>
-<li><b>Windows：</b>インストーラを実行します。まだ署名がないため、Windowsの警告が表示されます。「詳細情報」をクリックし、「実行」をクリックしてください。</li>
+<li><b>Windows：</b>インストーラを実行します。まだ署名がないため、Windowsの警告が表示されます。「詳細情報」をクリックし、「実行」をクリックしてください。インストールすると、エクスプローラーでPDFの最初のページが表示され、プレビューもできます。</li>
 <li><b>Linux：</b>下のコマンドを実行します。パッケージをダウンロードし、<code>sudo apt install ./FILE.deb</code>または<code>sudo dnf install ./FILE.rpm</code>でインストールすることもできます。Ubuntu 22.04、Debian 12、Fedora 35以降が必要です。</li>
 </ul>
 <pre class="run"><code>curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.sh | sh</code></pre>
 <p>macOS版、Windows版、このコマンドで入れたLinux版は、自動でアップデートされます。Linuxのパッケージで入れた場合は、新しいバージョンが出ると通知されるので、自分でダウンロードしてください。</p>
-<p>先に様子を見たい場合は、何もインストールせずに<a href="/try/?lang=ja">ブラウザで試せます</a>。お試し版に入っている論文は1本だけで、自分の論文は追加できません。WebGPUに対応したブラウザが必要です。</p>
+<p>先に様子を見たい場合は、何もインストールせずに<a href="/try/?lang=ja">ブラウザで試せます</a>。お試し版には短い小説と論文が1本ずつ入っています。自分の論文は追加できません。WebGPUに対応したブラウザが必要です。</p>
 <h2 id="cli-only"><a href="#cli-only">コマンドラインだけを使う</a></h2>
 <p>アプリには<code>lanti</code>コマンドが付属しています。サーバーなど、アプリが要らない環境には、コマンドだけをインストールできます。</p>
 <p>macOSとLinuxでは、ターミナルで次を実行します：</p>

@@ -170,9 +170,12 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>Trasforma una pagina in un’immagine</td></tr>
 <tr><td><code>lanti annotate @KEY --quote "testo"</code></td><td><a href="/it/docs/agents/#annotate">Evidenzia una frase</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>Elenca le annotazioni</td></tr>
+<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>Cambia il commento di un’annotazione, o il colore con <code>--color</code></td></tr>
+<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>Elimina un’annotazione</td></tr>
 <tr><td><code>lanti annotate export @KEY -o FILE.xfdf</code></td><td>Esporta le annotazioni</td></tr>
 <tr><td><code>lanti annotate import FILE --to @KEY</code></td><td>Importa annotazioni</td></tr>
-<tr><td><code>lanti ocr @KEY</code></td><td>Riconosce il testo di una scansione. Su Windows e Linux, apri prima una scansione nell’app una volta, per scaricare i modelli</td></tr>
+<tr><td><code>lanti takeoff @KEY --csv FILE.csv</code></td><td>Scrive le misure in una tabella</td></tr>
+<tr><td><code>lanti ocr @KEY</code></td><td>Riconosce il testo di una scansione. Su Linux, apri prima una scansione nell’app una volta, per scaricare i modelli. Su Windows, farlo rende il riconoscimento più preciso</td></tr>
 </tbody></table></div>
 <p>Ce ne sono decine di altri per i PDF in generale: unire, dividere, ruotare, comprimere, crittografare, firmare, compilare moduli, confrontare due versioni e così via. Vedi <code>lanti --help</code>. Non cambiano mai un PDF della tua libreria e non sovrascrivono i file che Lanti conserva insieme all’articolo: usa <code>-o</code> per scrivere un altro file.</p>
 <h2 id="paths"><a href="#paths">Impostazioni e log</a></h2>

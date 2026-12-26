@@ -7,7 +7,7 @@ Mit Lanti sammelst, liest und zitierst du wissenschaftliche Artikel. Diese Seite
 Lanti bekommst du auf der [Download-Seite](/de/download/).
 
 - **macOS:** Öffne die `.dmg` und zieh Lanti in den Ordner „Programme“. Du brauchst einen Mac mit Apple-Chip und mindestens macOS 13.
-- **Windows:** Starte das Installationsprogramm. Es ist noch nicht signiert, deshalb zeigt Windows eine Warnung: Klicke auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.
+- **Windows:** Starte das Installationsprogramm. Es ist noch nicht signiert, deshalb zeigt Windows eine Warnung: Klicke auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“. Danach zeigt der Explorer die erste Seite einer PDF-Datei und eine Vorschau an.
 - **Linux:** Führe den Befehl unten aus, oder lade ein Paket herunter und installiere es mit `sudo apt install ./DATEI.deb` oder `sudo dnf install ./DATEI.rpm`. Du brauchst mindestens Ubuntu 22.04, Debian 12 oder Fedora 35.
 
 ```sh
@@ -16,7 +16,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 Unter macOS, unter Windows und nach der Installation mit diesem Befehl aktualisiert sich Lanti selbst. Hast du ein Linux-Paket installiert, sagt es dir, wenn es eine neue Version gibt, und du lädst sie herunter.
 
-Du willst erst einmal schauen? [Probier Lanti im Browser aus](/try/), ganz ohne Installation. Diese Testversion enthält einen Artikel, eigene kannst du dort nicht hinzufügen, und dein Browser muss WebGPU unterstützen.
+Du willst erst einmal schauen? [Probier Lanti im Browser aus](/try/), ganz ohne Installation. Diese Testversion enthält eine Kurzgeschichte und einen Artikel, eigene kannst du dort nicht hinzufügen, und dein Browser muss WebGPU unterstützen.
 
 ## Nur die Befehlszeile {#cli-only}
 

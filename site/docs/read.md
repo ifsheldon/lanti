@@ -16,12 +16,15 @@ Select some text and click “Highlight” in the toolbar. Or pick the tool firs
 
 - **On text:** highlight, underline, squiggly underline, strike-through
 - **On the page:** note, drawing, rectangle, ellipse, line, arrow, text box
+- **Measuring:** length, perimeter, area, count. If the page is drawn to scale, choose “Set scale…” first
 
 Click an annotation to change its colour, write a comment or delete it. “Other colour…” lets you mix your own. ⌘Z (Ctrl+Z) undoes.
 
 ![A paper open for reading, with a few highlights](/pics/en-read1-light.webp)
 
 “View › Notes” opens a list on the right of every annotation by page, including those agents added. When more than one name is on them, you can show just one.
+
+“View › Markups” shows them as a table below the page, with the values of measurements. You can sort and filter it, mark each one as accepted or rejected, and export it all as CSV or PDF.
 
 Annotations are kept beside the paper in `annotation.jsonc`. Its format is described in [The project folder](/docs/files/#annotations).
 
@@ -63,9 +66,13 @@ When you open a scan, Lanti recognises its text by itself, so that you can selec
 
 For a paper in your library, the text is kept in the paper’s folder, so it isn’t recognised again, on this computer or on another you sync with.
 
+To choose for yourself when text is recognised, turn off “Automatic text recognition” in Settings and use “File › Recognise all pages”. “File › Save searchable PDF…” saves a copy with the text in it, so that other apps can search it too.
+
 ## Edit PDFs {#edit}
 
-Lanti is a full PDF editor as well: change text, add pictures, sign, fill in forms, redact, crop, add and remove pages.
+Lanti is a full PDF editor as well: change text and tables, add pictures, sign, fill in forms, redact, crop, add and remove pages.
 
 - **Papers in your library:** click “Edit” in the toolbar. Your changes are saved as a copy, in the paper’s `assets/` folder unless you choose another place. The original PDF doesn’t change.
 - **Other PDFs:** edit and save them directly.
+- **A newer version of a PDF:** “Edit › Replace pages…” puts its pages in place of the old ones and keeps what you marked on them.
+- **Two versions to compare:** “View › Split view › Overlay with…” lays one over the other. What only the old one has is red, and what only the new one has is blue.

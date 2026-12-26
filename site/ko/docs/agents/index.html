@@ -140,6 +140,9 @@
 </ul>
 <p>논문에 있는 주석을 모두 나열하려면 실행하세요.</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
+<p>이 목록에는 주석마다 ID가 있습니다. 그 ID로 주석을 바꾸거나 삭제합니다.</p>
+<pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "3절을 뒷받침함"
+lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <h2 id="files"><a href="#files">파일 읽고 쓰기</a></h2>
 <p>태그나 세부 정보를 바꾸거나 메모를 쓰는 명령은 없습니다. 에이전트가 <a href="/ko/docs/files/">프로젝트 폴더</a>의 파일을 직접 편집한 다음 <code>lanti lib check</code>를 실행해 문제가 없는지 확인합니다.</p>
 <h2 id="safety"><a href="#safety">에이전트가 망가뜨릴 수 없는 것</a></h2>

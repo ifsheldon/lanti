@@ -140,6 +140,9 @@
 </ul>
 <p>لعرض كل التعليقات التوضيحية على ورقة:</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
+<p>لكل منها معرّف في هذه القائمة، تستخدمه لتغييره أو حذفه:</p>
+<pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "يدعم القسم 3"
+lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <h2 id="files"><a href="#files">قراءة الملفات وكتابتها</a></h2>
 <p>لا توجد أوامر لتغيير الوسوم أو البيانات ولا لكتابة الملاحظات. يحرّر الوكلاء الملفات في <a href="/ar/docs/files/">مجلد المشروع</a> مباشرة، ثم يشغّلون <code>lanti lib check</code> للتأكد من سلامة كل شيء.</p>
 <h2 id="safety"><a href="#safety">ما لا يستطيع الوكلاء إفساده</a></h2>

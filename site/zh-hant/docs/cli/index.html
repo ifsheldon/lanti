@@ -170,9 +170,12 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>把一頁轉成圖片</td></tr>
 <tr><td><code>lanti annotate @KEY --quote "原文"</code></td><td><a href="/zh-hant/docs/agents/#annotate">標出一句話</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>列出標注</td></tr>
+<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>改一條標注的留言，加 <code>--color</code> 改顏色</td></tr>
+<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>刪除一條標注</td></tr>
 <tr><td><code>lanti annotate export @KEY -o 檔案.xfdf</code></td><td>匯出標注</td></tr>
 <tr><td><code>lanti annotate import 檔案 --to @KEY</code></td><td>匯入標注</td></tr>
-<tr><td><code>lanti ocr @KEY</code></td><td>辨識掃描檔裡的文字。在 Windows 和 Linux 上，要先在 App 裡打開過一次掃描檔，把模型下載好</td></tr>
+<tr><td><code>lanti takeoff @KEY --csv 檔案.csv</code></td><td>把測量結果寫成表格</td></tr>
+<tr><td><code>lanti ocr @KEY</code></td><td>辨識掃描檔裡的文字。在 Linux 上，要先在 App 裡打開過一次掃描檔，把模型下載好；在 Windows 上，這樣做會辨識得更準</td></tr>
 </tbody></table></div>
 <p>另外還有幾十個處理一般 PDF 的指令：合併、分割、旋轉、壓縮、加密、簽名、填寫表單、比較兩個版本等等，見 <code>lanti --help</code>。它們絕不會改動文獻庫裡的 PDF，也不會覆寫蘭亭放在旁邊的檔案：請用 <code>-o</code> 寫到另一個檔案。</p>
 <h2 id="paths"><a href="#paths">設定和記錄</a></h2>

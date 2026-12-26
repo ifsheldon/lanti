@@ -49,6 +49,13 @@ lanti annotate @vaswani2017attention --page 2 \
 lanti annotations @vaswani2017attention
 ```
 
+उस सूची में हर एनोटेशन की एक ID होती है। उसी से उसे बदलें या हटाएँ:
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "अनुभाग 3 का समर्थन करता है"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ## फ़ाइलें पढ़ना और लिखना {#files}
 
 टैग या विवरण बदलने या नोट लिखने के लिए कोई कमांड नहीं है। एजेंट [प्रोजेक्ट फ़ोल्डर](/hi/docs/files/) की फ़ाइलें सीधे बदलते हैं, फिर `lanti lib check` चलाकर पक्का करते हैं कि सब ठीक है।

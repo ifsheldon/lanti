@@ -37,7 +37,10 @@ Per trovare qualsiasi cosa, premi ⇧⌘P (Ctrl+Shift+P) per aprire “Tutti i c
 | Nota | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | Disegna | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | Casella di testo | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Misura | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | Elenco delle annotazioni | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Tabella delle annotazioni | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| Strumenti salvati | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | Annulla | ⌘Z | Ctrl+Z | Ctrl+Z |
 | Ripeti | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

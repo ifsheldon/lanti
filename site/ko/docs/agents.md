@@ -49,6 +49,13 @@ lanti annotate @vaswani2017attention --page 2 \
 lanti annotations @vaswani2017attention
 ```
 
+이 목록에는 주석마다 ID가 있습니다. 그 ID로 주석을 바꾸거나 삭제합니다.
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "3절을 뒷받침함"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ## 파일 읽고 쓰기 {#files}
 
 태그나 세부 정보를 바꾸거나 메모를 쓰는 명령은 없습니다. 에이전트가 [프로젝트 폴더](/ko/docs/files/)의 파일을 직접 편집한 다음 `lanti lib check`를 실행해 문제가 없는지 확인합니다.

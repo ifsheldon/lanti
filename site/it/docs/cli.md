@@ -78,9 +78,12 @@ Dove un comando vuole un PDF, `@KEY` indica un articolo della tua libreria. Va b
 | `lanti render @KEY --pages 1 -o page.png` | Trasforma una pagina in un’immagine |
 | `lanti annotate @KEY --quote "testo"` | [Evidenzia una frase](/it/docs/agents/#annotate) |
 | `lanti annotations @KEY` | Elenca le annotazioni |
+| `lanti annotate edit @KEY --id ID --text "…"` | Cambia il commento di un’annotazione, o il colore con `--color` |
+| `lanti annotate delete @KEY --id ID` | Elimina un’annotazione |
 | `lanti annotate export @KEY -o FILE.xfdf` | Esporta le annotazioni |
 | `lanti annotate import FILE --to @KEY` | Importa annotazioni |
-| `lanti ocr @KEY` | Riconosce il testo di una scansione. Su Windows e Linux, apri prima una scansione nell’app una volta, per scaricare i modelli |
+| `lanti takeoff @KEY --csv FILE.csv` | Scrive le misure in una tabella |
+| `lanti ocr @KEY` | Riconosce il testo di una scansione. Su Linux, apri prima una scansione nell’app una volta, per scaricare i modelli. Su Windows, farlo rende il riconoscimento più preciso |
 
 Ce ne sono decine di altri per i PDF in generale: unire, dividere, ruotare, comprimere, crittografare, firmare, compilare moduli, confrontare due versioni e così via. Vedi `lanti --help`. Non cambiano mai un PDF della tua libreria e non sovrascrivono i file che Lanti conserva insieme all’articolo: usa `-o` per scrivere un altro file.
 

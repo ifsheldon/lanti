@@ -16,12 +16,15 @@ Metin seçip araç çubuğunda “Vurgula”yı tıklayın. Ya da önce aracı s
 
 - **Metin üzerinde:** vurgu, altı çizili, dalgalı altı çizili, üstü çizili
 - **Sayfa üzerinde:** not, çizim, dikdörtgen, elips, çizgi, ok, metin kutusu
+- **Ölçüm:** uzunluk, çevre, alan, adet. Sayfa ölçekli çizilmişse önce “Ölçeği ayarla…”yı seçin
 
 Rengini değiştirmek, yorum yazmak veya silmek için ek açıklamayı tıklayın. “Başka renk…” ile kendi renginizi oluşturabilirsiniz. ⌘Z (Ctrl+Z) geri alır.
 
 ![Okumak için açılmış, birkaç vurgusu olan bir makale](/pics/en-read1-light.webp)
 
 “Görüntü › Notlar”, sağda bütün ek açıklamaları sayfa sırasıyla listeler; yapay zekâ aracılarının ekledikleri de buradadır. Birden çok kişinin adı varsa yalnızca birininkileri gösterebilirsiniz.
+
+“Görüntü › İşaretlemeler” bunları sayfanın altında, ölçümlerin değerleriyle birlikte bir tabloda gösterir. Tabloyu sıralayıp filtreleyebilir, her birini kabul edildi ya da reddedildi olarak işaretleyebilir ve tümünü CSV veya PDF olarak dışa aktarabilirsiniz.
 
 Ek açıklamalar makalenin yanındaki `annotation.jsonc` dosyasında tutulur. Biçimi [Proje klasörü](/tr/docs/files/#annotations) sayfasında anlatılır.
 
@@ -63,9 +66,13 @@ Taranmış bir belge açtığınızda Lanti metnini kendiliğinden tanır; böyl
 
 Makale kitaplığınızdaysa tanınan metin makalenin klasöründe saklanır; ne bu bilgisayarda ne de eşitlediğiniz başka bir bilgisayarda yeniden tanınması gerekir.
 
+Metnin ne zaman tanınacağına kendiniz karar vermek isterseniz Ayarlar’da “Otomatik metin tanıma”yı kapatın ve “Dosya › Tüm Sayfaları Tanı”yı kullanın. “Dosya › Aranabilir PDF Olarak Kaydet…”, metni de içeren bir kopya kaydeder; böylece başka uygulamalar da içinde arama yapabilir.
+
 ## PDF düzenleme {#edit}
 
-Lanti aynı zamanda eksiksiz bir PDF düzenleyicisidir: metni değiştirin, resim ekleyin, imzalayın, form doldurun, karartın, kırpın, sayfa ekleyip kaldırın.
+Lanti aynı zamanda eksiksiz bir PDF düzenleyicisidir: metni ve tabloları değiştirin, resim ekleyin, imzalayın, form doldurun, karartın, kırpın, sayfa ekleyip kaldırın.
 
 - **Kitaplığınızdaki makaleler:** Araç çubuğunda “Düzenle”yi tıklayın. Değişiklikleriniz ayrı bir kopyaya kaydedilir; başka bir yer seçmezseniz kopya makalenin `assets/` klasörüne girer. Özgün PDF değişmez.
 - **Diğer PDF’ler:** Doğrudan düzenleyip kaydedin.
+- **Bir PDF’nin yeni sürümü:** “Düzen › Sayfaları değiştir…”, yeni sürümün sayfalarını eskilerinin yerine koyar ve üzerlerindeki ek açıklamalarınızı korur.
+- **İki sürümü karşılaştırma:** “Görüntü › Bölünmüş Görünüm › Üst üste bindir…”, birini ötekinin üzerine koyar. Yalnızca eskide olanlar kırmızı, yalnızca yenide olanlar mavi görünür.

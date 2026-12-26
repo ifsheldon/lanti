@@ -16,12 +16,15 @@ Sélectionnez du texte et cliquez sur « Surligner » dans la barre d’outils
 
 - **Sur le texte :** surligner, souligner, souligner en ondulé, barrer
 - **Sur la page :** note, dessin, rectangle, ellipse, ligne, flèche, zone de texte
+- **Mesures :** longueur, périmètre, aire, comptage. Si la page est dessinée à l’échelle, choisissez d’abord « Définir l’échelle… »
 
 Cliquez sur une annotation pour changer sa couleur, écrire un commentaire ou la supprimer. « Autre couleur… » vous permet de composer la vôtre. ⌘Z (Ctrl+Z) annule.
 
 ![Un article ouvert, avec quelques surlignages](/pics/en-read1-light.webp)
 
 « Présentation › Notes » ouvre à droite la liste de toutes les annotations, page par page, y compris celles que des agents ont ajoutées. Si elles portent plusieurs noms, vous pouvez n’en afficher qu’un.
+
+« Présentation › Balisages » les montre dans un tableau sous la page, avec la valeur des mesures. Vous pouvez le trier, le filtrer, marquer chacune comme acceptée ou rejetée, et exporter le tout en CSV ou en PDF.
 
 Les annotations sont enregistrées à côté de l’article, dans `annotation.jsonc`. Le format est décrit dans [Le dossier du projet](/fr/docs/files/#annotations).
 
@@ -63,9 +66,13 @@ Quand vous ouvrez un document numérisé, Lanti reconnaît son texte tout seul, 
 
 Pour un article de votre bibliothèque, le texte est gardé dans le dossier de l’article : il n’est pas reconnu une seconde fois, ni sur cet ordinateur ni sur un autre avec lequel vous synchronisez.
 
+Pour décider vous-même quand le texte est reconnu, désactivez « Reconnaissance automatique de texte » dans les réglages et utilisez « Fichier › Reconnaître toutes les pages ». « Fichier › Enregistrer un PDF consultable… » enregistre une copie qui contient le texte, pour que d’autres apps puissent aussi y chercher.
+
 ## Modifier des PDF {#edit}
 
-Lanti est aussi un éditeur PDF complet : modifier du texte, ajouter des images, signer, remplir des formulaires, masquer des passages, recadrer, ajouter et retirer des pages.
+Lanti est aussi un éditeur PDF complet : modifier du texte et des tableaux, ajouter des images, signer, remplir des formulaires, masquer des passages, recadrer, ajouter et retirer des pages.
 
 - **Articles de votre bibliothèque :** cliquez sur « Modifier » dans la barre d’outils. Vos modifications sont enregistrées dans une copie, placée dans le dossier `assets/` de l’article sauf si vous choisissez un autre endroit. Le PDF d’origine ne change pas.
 - **Autres PDF :** modifiez-les et enregistrez-les directement.
+- **Une version plus récente d’un PDF :** « Édition › Remplacer des pages… » met ses pages à la place des anciennes et garde ce que vous y avez annoté.
+- **Comparer deux versions :** « Présentation › Vue partagée › Superposer avec… » les place l’une sur l’autre. En rouge, ce qui n’est que dans l’ancienne ; en bleu, ce qui n’est que dans la nouvelle.

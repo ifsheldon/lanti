@@ -140,6 +140,9 @@
 </ul>
 <p>列出一篇论文的所有标注：</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
+<p>列表里每一条都有一个 ID，用它来修改或删除：</p>
+<pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "支持第 3 节"
+lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <h2 id="files"><a href="#files">直接读写文件</a></h2>
 <p>改标签、改书目信息、写笔记，不需要专门的命令，智能体直接改<a href="/zh/docs/files/">项目文件夹</a>里的文件就行。改完用 <code>lanti lib check</code> 检查一遍。</p>
 <h2 id="safety"><a href="#safety">不会弄坏的</a></h2>

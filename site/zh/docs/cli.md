@@ -78,9 +78,12 @@ lanti lib bib -o references.bib
 | `lanti render @键 --pages 1 -o 图片.png` | 把页面画成图片 |
 | `lanti annotate @键 --quote "原文"` | [标出一句话](/zh/docs/agents/#annotate) |
 | `lanti annotations @键` | 列出标注 |
+| `lanti annotate edit @键 --id ID --text "…"` | 改一条标注的备注，加 `--color` 改颜色 |
+| `lanti annotate delete @键 --id ID` | 删除一条标注 |
 | `lanti annotate export @键 -o 文件.xfdf` | 导出标注 |
 | `lanti annotate import 文件 --to @键` | 导入标注 |
-| `lanti ocr @键` | 识别扫描件。Windows 和 Linux 上，要先在应用里打开过一次扫描件，把模型下载好 |
+| `lanti takeoff @键 --csv 文件.csv` | 把测量结果写成表格 |
+| `lanti ocr @键` | 识别扫描件。Linux 上，要先在应用里打开过一次扫描件，把模型下载好；Windows 上，这样做会识别得更准 |
 
 另外还有几十个处理普通 PDF 的命令：合并、拆分、旋转、压缩、加密、签名、填表单、比较两个版本等，见 `lanti --help`。它们不会改文献库里的 PDF，也不会盖掉兰亭放在旁边的文件，要用 `-o` 写到别的文件。
 

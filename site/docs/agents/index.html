@@ -140,6 +140,9 @@
 </ul>
 <p>List all annotations on a paper:</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
+<p>Each has an ID in that list. Use it to change one or delete it:</p>
+<pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "supports section 3"
+lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <h2 id="files"><a href="#files">Read and write the files</a></h2>
 <p>There are no commands for changing tags or details or for writing notes. Agents edit the files in the <a href="/docs/files/">project folder</a> directly, then run <code>lanti lib check</code> to make sure all is well.</p>
 <h2 id="safety"><a href="#safety">What agents can’t break</a></h2>

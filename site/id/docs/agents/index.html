@@ -140,6 +140,9 @@
 </ul>
 <p>Menampilkan semua anotasi di sebuah makalah:</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
+<p>Setiap anotasi memiliki ID di daftar itu. Gunakan ID tersebut untuk mengubah atau menghapusnya:</p>
+<pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "mendukung bagian 3"
+lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <h2 id="files"><a href="#files">Membaca dan menulis file</a></h2>
 <p>Tidak ada perintah untuk mengubah tag atau detail, atau untuk menulis catatan. Agen AI langsung mengedit file di <a href="/id/docs/files/">folder proyek</a>, lalu menjalankan <code>lanti lib check</code> untuk memastikan semuanya beres.</p>
 <h2 id="safety"><a href="#safety">Yang tidak dapat dirusak agen AI</a></h2>

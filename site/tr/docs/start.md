@@ -7,7 +7,7 @@ Lanti, makale toplamanıza, okumanıza ve atıf yapmanıza yardımcı olur. Bu s
 Lanti’yi [indirme sayfasından](/tr/download/) alın.
 
 - **macOS:** `.dmg` dosyasını açıp Lanti’yi Uygulamalar klasörüne sürükleyin. Apple Silicon yongalı bir Mac ve macOS 13 veya sonrası gerekir.
-- **Windows:** Yükleyiciyi çalıştırın. Henüz imzalı olmadığı için Windows bir uyarı gösterir: önce “Ek bilgi”yi, ardından “Yine de çalıştır”ı tıklayın.
+- **Windows:** Yükleyiciyi çalıştırın. Henüz imzalı olmadığı için Windows bir uyarı gösterir: önce “Ek bilgi”yi, ardından “Yine de çalıştır”ı tıklayın. Kurulumdan sonra Dosya Gezgini PDF’lerin ilk sayfasını ve önizlemesini gösterir.
 - **Linux:** Aşağıdaki komutu çalıştırın ya da bir paket indirip `sudo apt install ./FILE.deb` veya `sudo dnf install ./FILE.rpm` ile yükleyin. Ubuntu 22.04, Debian 12, Fedora 35 veya sonrası gerekir.
 
 ```sh
@@ -16,7 +16,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 macOS’ta, Windows’ta ve bu komutla yüklediğinizde Lanti kendini günceller. Linux paketi kullanıyorsanız yeni sürüm çıktığında haber verir, indirmek size kalır.
 
-Önce bir göz atmak isterseniz hiçbir şey yüklemeden [tarayıcınızda deneyin](/try/). Deneme sürümünde tek bir makale vardır, kendi makalenizi ekleyemezsiniz ve tarayıcınızın WebGPU’yu desteklemesi gerekir.
+Önce bir göz atmak isterseniz hiçbir şey yüklemeden [tarayıcınızda deneyin](/try/). Deneme sürümünde bir öykü ve bir makale vardır, kendi makalenizi ekleyemezsiniz ve tarayıcınızın WebGPU’yu desteklemesi gerekir.
 
 ## Yalnızca komut satırı {#cli-only}
 

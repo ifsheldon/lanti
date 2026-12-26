@@ -78,9 +78,12 @@ lanti lib bib -o references.bib
 | `lanti render @KEY --pages 1 -o page.png` | تحويل صفحة إلى صورة |
 | `lanti annotate @KEY --quote "text"` | [تظليل جملة](/ar/docs/agents/#annotate) |
 | `lanti annotations @KEY` | عرض التعليقات التوضيحية |
+| `lanti annotate edit @KEY --id ID --text "…"` | تغيير نص تعليق توضيحي، أو لونه باستخدام `--color` |
+| `lanti annotate delete @KEY --id ID` | حذف تعليق توضيحي |
 | `lanti annotate export @KEY -o FILE.xfdf` | تصدير التعليقات التوضيحية |
 | `lanti annotate import FILE --to @KEY` | استيراد التعليقات التوضيحية |
-| `lanti ocr @KEY` | التعرّف على النص في ورقة ممسوحة ضوئيًا. على Windows وLinux، افتح أولًا ورقة ممسوحة ضوئيًا في التطبيق مرة واحدة، لتنزيل النماذج |
+| `lanti takeoff @KEY --csv FILE.csv` | كتابة القياسات في جدول |
+| `lanti ocr @KEY` | التعرّف على النص في ورقة ممسوحة ضوئيًا. على Linux، افتح أولًا ورقة ممسوحة ضوئيًا في التطبيق مرة واحدة، لتنزيل النماذج. وعلى Windows يجعل ذلك التعرّف أدق |
 
 وهناك عشرات الأوامر الأخرى لملفات PDF عمومًا: الدمج، والتقسيم، والتدوير، والضغط، والتشفير، والتوقيع، وملء النماذج، ومقارنة إصدارين، وغير ذلك. انظر `lanti --help`. وهي لا تغيّر أبدًا ملف PDF في مكتبتك، ولا تكتب فوق الملفات التي يحفظها Lanti معه: استخدم `-o` للكتابة في ملف آخر.
 

@@ -170,9 +170,12 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>Bir sayfayı resme dönüştürür</td></tr>
 <tr><td><code>lanti annotate @KEY --quote "metin"</code></td><td><a href="/tr/docs/agents/#annotate">Bir cümleyi vurgular</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>Ek açıklamaları listeler</td></tr>
+<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>Bir ek açıklamanın yorumunu, <code>--color</code> ile de rengini değiştirir</td></tr>
+<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>Bir ek açıklamayı siler</td></tr>
 <tr><td><code>lanti annotate export @KEY -o DOSYA.xfdf</code></td><td>Ek açıklamaları dışa aktarır</td></tr>
 <tr><td><code>lanti annotate import DOSYA --to @KEY</code></td><td>Ek açıklamaları içe aktarır</td></tr>
-<tr><td><code>lanti ocr @KEY</code></td><td>Taranmış belgedeki metni tanır. Windows ve Linux’ta modellerin inmesi için önce uygulamada bir kez taranmış belge açın</td></tr>
+<tr><td><code>lanti takeoff @KEY --csv DOSYA.csv</code></td><td>Ölçümleri tablo olarak yazar</td></tr>
+<tr><td><code>lanti ocr @KEY</code></td><td>Taranmış belgedeki metni tanır. Linux’ta modellerin inmesi için önce uygulamada bir kez taranmış belge açın. Windows’ta bunu yapmak sonucu daha doğru kılar</td></tr>
 </tbody></table></div>
 <p>Genel olarak PDF’ler için onlarca komut daha vardır: birleştirme, bölme, döndürme, sıkıştırma, şifreleme, imzalama, form doldurma, iki sürümü karşılaştırma ve benzerleri. <code>lanti --help</code> çıktısına bakın. Bu komutlar kitaplığınızdaki bir PDF’yi hiçbir zaman değiştirmez, Lanti’nin onunla birlikte tuttuğu dosyaların üzerine de yazmaz: başka bir dosyaya yazmak için <code>-o</code> kullanın.</p>
 <h2 id="paths"><a href="#paths">Ayarlar ve günlükler</a></h2>

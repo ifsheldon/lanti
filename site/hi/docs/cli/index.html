@@ -170,9 +170,12 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>पेज को चित्र में बदलता है</td></tr>
 <tr><td><code>lanti annotate @KEY --quote "text"</code></td><td><a href="/hi/docs/agents/#annotate">एक वाक्य हाइलाइट करता है</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>एनोटेशन की सूची</td></tr>
+<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>एनोटेशन की टिप्पणी बदलता है, या <code>--color</code> से उसका रंग</td></tr>
+<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>एनोटेशन हटाता है</td></tr>
 <tr><td><code>lanti annotate export @KEY -o FILE.xfdf</code></td><td>एनोटेशन निर्यात करता है</td></tr>
 <tr><td><code>lanti annotate import FILE --to @KEY</code></td><td>एनोटेशन आयात करता है</td></tr>
-<tr><td><code>lanti ocr @KEY</code></td><td>स्कैन का टेक्स्ट पहचानता है। Windows और Linux पर पहले एक बार ऐप में कोई स्कैन खोलें, ताकि मॉडल डाउनलोड हो जाएँ</td></tr>
+<tr><td><code>lanti takeoff @KEY --csv FILE.csv</code></td><td>मापों को तालिका में लिखता है</td></tr>
+<tr><td><code>lanti ocr @KEY</code></td><td>स्कैन का टेक्स्ट पहचानता है। Linux पर पहले एक बार ऐप में कोई स्कैन खोलें, ताकि मॉडल डाउनलोड हो जाएँ। Windows पर ऐसा करने से पहचान ज़्यादा सटीक होती है</td></tr>
 </tbody></table></div>
 <p>आम PDF के लिए दर्जनों कमांड और हैं: जोड़ना, बाँटना, घुमाना, आकार घटाना, एन्क्रिप्ट करना, हस्ताक्षर करना, फ़ॉर्म भरना, दो संस्करणों की तुलना करना वगैरह। <code>lanti --help</code> देखें। ये आपकी लाइब्रेरी की PDF कभी नहीं बदलते, और न उन फ़ाइलों पर लिखते हैं जो Lanti उसके साथ रखता है: दूसरी फ़ाइल में लिखने के लिए <code>-o</code> इस्तेमाल करें।</p>
 <h2 id="paths"><a href="#paths">सेटिंग्स और लॉग</a></h2>

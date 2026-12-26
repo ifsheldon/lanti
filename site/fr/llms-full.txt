@@ -13,7 +13,7 @@ Lanti vous aide à rassembler, lire et citer des articles. Cette page vous guide
 Lanti se trouve sur la [page de téléchargement](https://lanti.reify.ing/fr/download/).
 
 - **macOS :** ouvrez le `.dmg` et glissez Lanti dans Applications. Il faut un Mac à puce Apple et macOS 13 ou version ultérieure.
-- **Windows :** lancez le programme d’installation. Il n’est pas encore signé et Windows affiche un avertissement : cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».
+- **Windows :** lancez le programme d’installation. Il n’est pas encore signé et Windows affiche un avertissement : cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ». Une fois Lanti installé, l’Explorateur affiche la première page des PDF et leur aperçu.
 - **Linux :** exécutez la commande ci-dessous, ou téléchargez un paquet et installez-le avec `sudo apt install ./FILE.deb` ou `sudo dnf install ./FILE.rpm`. Il faut Ubuntu 22.04, Debian 12, Fedora 35 ou une version ultérieure.
 
 ```sh
@@ -22,7 +22,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 Sous macOS, sous Windows et avec cette commande, Lanti se met à jour tout seul. Avec un paquet Linux, il vous signale les nouvelles versions et c’est à vous de les télécharger.
 
-Pour vous faire une idée, [essayez-le dans votre navigateur](https://lanti.reify.ing/try/), sans rien installer. Cette version d’essai contient un seul article, vous ne pouvez pas y ajouter les vôtres, et le navigateur doit prendre en charge WebGPU.
+Pour vous faire une idée, [essayez-le dans votre navigateur](https://lanti.reify.ing/try/), sans rien installer. Cette version d’essai contient une nouvelle et un article, vous ne pouvez pas y ajouter les vôtres, et le navigateur doit prendre en charge WebGPU.
 
 ### La ligne de commande seule
 
@@ -379,10 +379,13 @@ Sélectionnez du texte et cliquez sur « Surligner » dans la barre d’outils
 
 - **Sur le texte :** surligner, souligner, souligner en ondulé, barrer
 - **Sur la page :** note, dessin, rectangle, ellipse, ligne, flèche, zone de texte
+- **Mesures :** longueur, périmètre, aire, comptage. Si la page est dessinée à l’échelle, choisissez d’abord « Définir l’échelle… »
 
 Cliquez sur une annotation pour changer sa couleur, écrire un commentaire ou la supprimer. « Autre couleur… » vous permet de composer la vôtre. ⌘Z (Ctrl+Z) annule.
 
 « Présentation › Notes » ouvre à droite la liste de toutes les annotations, page par page, y compris celles que des agents ont ajoutées. Si elles portent plusieurs noms, vous pouvez n’en afficher qu’un.
+
+« Présentation › Balisages » les montre dans un tableau sous la page, avec la valeur des mesures. Vous pouvez le trier, le filtrer, marquer chacune comme acceptée ou rejetée, et exporter le tout en CSV ou en PDF.
 
 Les annotations sont enregistrées à côté de l’article, dans `annotation.jsonc`. Le format est décrit dans [Le dossier du projet](https://lanti.reify.ing/fr/docs/files/#annotations).
 
@@ -424,12 +427,16 @@ Quand vous ouvrez un document numérisé, Lanti reconnaît son texte tout seul, 
 
 Pour un article de votre bibliothèque, le texte est gardé dans le dossier de l’article : il n’est pas reconnu une seconde fois, ni sur cet ordinateur ni sur un autre avec lequel vous synchronisez.
 
+Pour décider vous-même quand le texte est reconnu, désactivez « Reconnaissance automatique de texte » dans les réglages et utilisez « Fichier › Reconnaître toutes les pages ». « Fichier › Enregistrer un PDF consultable… » enregistre une copie qui contient le texte, pour que d’autres apps puissent aussi y chercher.
+
 ### Modifier des PDF
 
-Lanti est aussi un éditeur PDF complet : modifier du texte, ajouter des images, signer, remplir des formulaires, masquer des passages, recadrer, ajouter et retirer des pages.
+Lanti est aussi un éditeur PDF complet : modifier du texte et des tableaux, ajouter des images, signer, remplir des formulaires, masquer des passages, recadrer, ajouter et retirer des pages.
 
 - **Articles de votre bibliothèque :** cliquez sur « Modifier » dans la barre d’outils. Vos modifications sont enregistrées dans une copie, placée dans le dossier `assets/` de l’article sauf si vous choisissez un autre endroit. Le PDF d’origine ne change pas.
 - **Autres PDF :** modifiez-les et enregistrez-les directement.
+- **Une version plus récente d’un PDF :** « Édition › Remplacer des pages… » met ses pages à la place des anciennes et garde ce que vous y avez annoté.
+- **Comparer deux versions :** « Présentation › Vue partagée › Superposer avec… » les place l’une sur l’autre. En rouge, ce qui n’est que dans l’ancienne ; en bleu, ce qui n’est que dans la nouvelle.
 
 ## Citer
 
@@ -711,6 +718,13 @@ Pour lister toutes les annotations d’un article :
 lanti annotations @vaswani2017attention
 ```
 
+Chacune a un identifiant dans cette liste. Il sert à la modifier ou à la supprimer :
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "appuie la section 3"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ### Lire et écrire les fichiers
 
 Il n’y a pas de commande pour modifier les étiquettes ou les informations, ni pour écrire des notes. Les agents modifient directement les fichiers du [dossier du projet](https://lanti.reify.ing/fr/docs/files/), puis exécutent `lanti lib check` pour s’assurer que tout va bien.
@@ -801,9 +815,12 @@ Partout où une commande attend un PDF, `@KEY` désigne un article de votre bibl
 | `lanti render @KEY --pages 1 -o page.png` | Transformer une page en image |
 | `lanti annotate @KEY --quote "texte"` | [Surligner une phrase](https://lanti.reify.ing/fr/docs/agents/#annotate) |
 | `lanti annotations @KEY` | Lister les annotations |
+| `lanti annotate edit @KEY --id ID --text "…"` | Changer le commentaire d’une annotation, ou sa couleur avec `--color` |
+| `lanti annotate delete @KEY --id ID` | Supprimer une annotation |
 | `lanti annotate export @KEY -o FICHIER.xfdf` | Exporter les annotations |
 | `lanti annotate import FICHIER --to @KEY` | Importer des annotations |
-| `lanti ocr @KEY` | Reconnaître le texte d’un document numérisé. Sous Windows et Linux, ouvrez d’abord un document numérisé dans l’app, une seule fois, pour télécharger les modèles |
+| `lanti takeoff @KEY --csv FICHIER.csv` | Écrire les mesures dans un tableau |
+| `lanti ocr @KEY` | Reconnaître le texte d’un document numérisé. Sous Linux, ouvrez d’abord un document numérisé dans l’app, une seule fois, pour télécharger les modèles. Sous Windows, cela rend la reconnaissance plus précise |
 
 Il y en a des dizaines d’autres pour les PDF en général : fusionner, diviser, faire pivoter, compresser, chiffrer, signer, remplir des formulaires, comparer deux versions, etc. Voyez `lanti --help`. Elles ne modifient jamais un PDF de votre bibliothèque, et n’écrasent pas non plus les fichiers que Lanti garde avec lui : utilisez `-o` pour écrire un autre fichier.
 
@@ -879,7 +896,10 @@ Appuyez sur ⇧⌘P (Ctrl+Shift+P) pour ouvrir « Toutes les commandes » et t
 | Note | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | Dessiner | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | Zone de texte | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Mesurer | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | Liste des annotations | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Tableau des annotations | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| Outils enregistrés | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | Annuler | ⌘Z | Ctrl+Z | Ctrl+Z |
 | Rétablir | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

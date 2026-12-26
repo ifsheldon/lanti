@@ -7,7 +7,7 @@
 到[下載頁面](/zh-hant/download/)下載。
 
 - **macOS：** 打開 `.dmg`，把蘭亭拖進「應用程式」。需要 Apple 晶片的 Mac，macOS 13 或以上版本。
-- **Windows：** 執行安裝程式。它還沒有簽章，所以 Windows 會跳出警告：按「其他資訊」，再按「仍要執行」。
+- **Windows：** 執行安裝程式。它還沒有簽章，所以 Windows 會跳出警告：按「其他資訊」，再按「仍要執行」。裝好以後，檔案總管會顯示 PDF 的第一頁，也能預覽。
 - **Linux：** 執行下面的指令。也可以下載套件，用 `sudo apt install ./檔名.deb` 或 `sudo dnf install ./檔名.rpm` 安裝。需要 Ubuntu 22.04、Debian 12、Fedora 35 或以上版本。
 
 ```sh
@@ -16,7 +16,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 macOS 版、Windows 版，以及用這行指令裝的，都會自動更新。用 Linux 套件裝的，有新版本時蘭亭會通知你，由你自己下載。
 
-想先看看的話，可以[在瀏覽器裡試用](/try/)，什麼都不用裝。試用版裡只有一篇論文，不能加入自己的論文，瀏覽器也要支援 WebGPU。
+想先看看的話，可以[在瀏覽器裡試用](/try/)，什麼都不用裝。試用版裡有一篇小說和一篇論文，不能加入自己的論文，瀏覽器也要支援 WebGPU。
 
 ## 只裝命令列 {#cli-only}
 

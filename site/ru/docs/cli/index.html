@@ -170,9 +170,12 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>Превращает страницу в изображение</td></tr>
 <tr><td><code>lanti annotate @KEY --quote "текст"</code></td><td><a href="/ru/docs/agents/#annotate">Выделяет предложение</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>Выводит список аннотаций</td></tr>
+<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>Меняет комментарий аннотации, а с параметром <code>--color</code> — её цвет</td></tr>
+<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>Удаляет аннотацию</td></tr>
 <tr><td><code>lanti annotate export @KEY -o ФАЙЛ.xfdf</code></td><td>Экспортирует аннотации</td></tr>
 <tr><td><code>lanti annotate import ФАЙЛ --to @KEY</code></td><td>Импортирует аннотации</td></tr>
-<tr><td><code>lanti ocr @KEY</code></td><td>Распознаёт текст в скане. На Windows и Linux сначала один раз откройте любой скан в приложении, чтобы загрузились модели</td></tr>
+<tr><td><code>lanti takeoff @KEY --csv ФАЙЛ.csv</code></td><td>Записывает измерения в таблицу</td></tr>
+<tr><td><code>lanti ocr @KEY</code></td><td>Распознаёт текст в скане. На Linux сначала один раз откройте любой скан в приложении, чтобы загрузились модели. На Windows распознавание после этого станет точнее</td></tr>
 </tbody></table></div>
 <p>Есть и десятки других команд для любых PDF: объединить, разделить, повернуть, сжать, зашифровать, подписать, заполнить форму, сравнить две версии и так далее. Их список выводит <code>lanti --help</code>. Они никогда не меняют PDF в вашей библиотеке и не перезаписывают файлы, которые Lanti хранит вместе с ним: с параметром <code>-o</code> результат записывается в другой файл.</p>
 <h2 id="paths"><a href="#paths">Настройки и журналы</a></h2>

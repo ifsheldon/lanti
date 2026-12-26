@@ -170,9 +170,12 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti render @键 --pages 1 -o 图片.png</code></td><td>把页面画成图片</td></tr>
 <tr><td><code>lanti annotate @键 --quote "原文"</code></td><td><a href="/zh/docs/agents/#annotate">标出一句话</a></td></tr>
 <tr><td><code>lanti annotations @键</code></td><td>列出标注</td></tr>
+<tr><td><code>lanti annotate edit @键 --id ID --text "…"</code></td><td>改一条标注的备注，加 <code>--color</code> 改颜色</td></tr>
+<tr><td><code>lanti annotate delete @键 --id ID</code></td><td>删除一条标注</td></tr>
 <tr><td><code>lanti annotate export @键 -o 文件.xfdf</code></td><td>导出标注</td></tr>
 <tr><td><code>lanti annotate import 文件 --to @键</code></td><td>导入标注</td></tr>
-<tr><td><code>lanti ocr @键</code></td><td>识别扫描件。Windows 和 Linux 上，要先在应用里打开过一次扫描件，把模型下载好</td></tr>
+<tr><td><code>lanti takeoff @键 --csv 文件.csv</code></td><td>把测量结果写成表格</td></tr>
+<tr><td><code>lanti ocr @键</code></td><td>识别扫描件。Linux 上，要先在应用里打开过一次扫描件，把模型下载好；Windows 上，这样做会识别得更准</td></tr>
 </tbody></table></div>
 <p>另外还有几十个处理普通 PDF 的命令：合并、拆分、旋转、压缩、加密、签名、填表单、比较两个版本等，见 <code>lanti --help</code>。它们不会改文献库里的 PDF，也不会盖掉兰亭放在旁边的文件，要用 <code>-o</code> 写到别的文件。</p>
 <h2 id="paths"><a href="#paths">设置和日志</a></h2>

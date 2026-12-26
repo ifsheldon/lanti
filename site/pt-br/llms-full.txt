@@ -13,7 +13,7 @@ O Lanti ajuda você a reunir, ler e citar artigos. Esta página mostra como inst
 Baixe o Lanti na [página de download](https://lanti.reify.ing/pt-br/download/).
 
 - **macOS:** abra o `.dmg` e arraste o Lanti para Aplicativos. É preciso ter um Mac com Apple Silicon e macOS 13 ou posterior.
-- **Windows:** execute o instalador. Ele ainda não é assinado, por isso o Windows mostra um aviso: clique em “Mais informações” e depois em “Executar assim mesmo”.
+- **Windows:** execute o instalador. Ele ainda não é assinado, por isso o Windows mostra um aviso: clique em “Mais informações” e depois em “Executar assim mesmo”. Depois de instalado, o Explorador de Arquivos mostra a primeira página dos PDFs e a pré-visualização.
 - **Linux:** execute o comando abaixo, ou baixe um pacote e instale-o com `sudo apt install ./ARQUIVO.deb` ou `sudo dnf install ./ARQUIVO.rpm`. É preciso ter Ubuntu 22.04, Debian 12, Fedora 35 ou posterior.
 
 ```sh
@@ -22,7 +22,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 No macOS, no Windows e quando instalado com esse comando, o Lanti se atualiza sozinho. Com um pacote do Linux, ele avisa quando há uma nova versão, e você a baixa.
 
-Para dar uma olhada antes, [teste no navegador](https://lanti.reify.ing/try/), sem instalar nada. A versão de teste tem um único artigo, não permite adicionar os seus, e o navegador precisa ter suporte a WebGPU.
+Para dar uma olhada antes, [teste no navegador](https://lanti.reify.ing/try/), sem instalar nada. A versão de teste tem um conto e um artigo, não permite adicionar os seus, e o navegador precisa ter suporte a WebGPU.
 
 ### Só a linha de comando
 
@@ -379,10 +379,13 @@ Selecione um trecho e clique em “Realce” na barra de ferramentas. Ou escolha
 
 - **No texto:** realce, sublinhado, sublinhado ondulado, rasurado
 - **Na página:** nota, desenho, retângulo, elipse, linha, seta, caixa de texto
+- **Medidas:** comprimento, perímetro, área, contagem. Se a página estiver desenhada em escala, escolha antes “Definir escala…”
 
 Clique em uma anotação para mudar a cor, escrever um comentário ou apagá-la. “Outra cor…” permite criar a sua. ⌘Z (Ctrl+Z) desfaz.
 
 “Visualizar › Notas” abre à direita uma lista de todas as anotações por página, incluindo as adicionadas por agentes de IA. Quando há mais de um nome nelas, você pode mostrar só as de um.
+
+“Visualizar › Marcações” mostra todas em uma tabela abaixo da página, com os valores das medidas. Você pode ordenar, filtrar, marcar cada uma como aceita ou rejeitada e exportar tudo como CSV ou PDF.
 
 As anotações ficam ao lado do artigo, em `annotation.jsonc`. O formato está descrito em [A pasta do projeto](https://lanti.reify.ing/pt-br/docs/files/#annotations).
 
@@ -424,12 +427,16 @@ Quando você abre um artigo digitalizado, o Lanti reconhece o texto sozinho, par
 
 No caso de um artigo da biblioteca, o texto fica guardado na pasta dele e não precisa ser reconhecido de novo, nem neste computador nem em outro com que você sincronize.
 
+Para decidir quando o texto é reconhecido, desative “Reconhecimento automático de texto” nos Ajustes e use “Arquivo › Reconhecer todas as páginas”. “Arquivo › Salvar PDF pesquisável…” salva uma cópia que contém o texto, para que outros apps também possam buscar nela.
+
 ### Edite PDFs
 
-O Lanti também é um editor de PDF completo: altere textos, adicione imagens, assine, preencha formulários, aplique tarjas, recorte, adicione e remova páginas.
+O Lanti também é um editor de PDF completo: altere textos e tabelas, adicione imagens, assine, preencha formulários, aplique tarjas, recorte, adicione e remova páginas.
 
 - **Artigos da biblioteca:** clique em “Editar” na barra de ferramentas. Suas alterações são salvas em uma cópia, na pasta `assets/` do artigo, a menos que você escolha outro lugar. O PDF original não muda.
 - **Outros PDFs:** edite e salve diretamente.
+- **Uma versão mais nova de um PDF:** “Editar › Substituir páginas…” coloca as páginas dela no lugar das antigas e mantém o que você anotou nelas.
+- **Comparar duas versões:** “Visualizar › Visualização dividida › Sobrepor com…” põe uma sobre a outra. O que só existe na antiga aparece em vermelho; o que só existe na nova, em azul.
 
 ## Citar
 
@@ -711,6 +718,13 @@ Liste todas as anotações de um artigo:
 lanti annotations @vaswani2017attention
 ```
 
+Cada uma tem um ID nessa lista. Use-o para mudar ou apagar a anotação:
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "sustenta a seção 3"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ### Ler e gravar os arquivos
 
 Não há comandos para mudar etiquetas ou dados nem para escrever notas. Os agentes editam diretamente os arquivos da [pasta do projeto](https://lanti.reify.ing/pt-br/docs/files/) e depois executam `lanti lib check` para conferir se está tudo certo.
@@ -801,9 +815,12 @@ Sempre que um comando recebe um PDF, `@KEY` indica um artigo da sua biblioteca. 
 | `lanti render @KEY --pages 1 -o pagina.png` | Transforma uma página em imagem |
 | `lanti annotate @KEY --quote "texto"` | [Realça uma frase](https://lanti.reify.ing/pt-br/docs/agents/#annotate) |
 | `lanti annotations @KEY` | Lista as anotações |
+| `lanti annotate edit @KEY --id ID --text "…"` | Muda o comentário de uma anotação, ou a cor com `--color` |
+| `lanti annotate delete @KEY --id ID` | Apaga uma anotação |
 | `lanti annotate export @KEY -o ARQUIVO.xfdf` | Exporta as anotações |
 | `lanti annotate import ARQUIVO --to @KEY` | Importa anotações |
-| `lanti ocr @KEY` | Reconhece o texto de um PDF digitalizado. No Windows e no Linux, antes abra uma vez um PDF digitalizado no app, para baixar os modelos |
+| `lanti takeoff @KEY --csv ARQUIVO.csv` | Grava as medidas em uma tabela |
+| `lanti ocr @KEY` | Reconhece o texto de um PDF digitalizado. No Linux, antes abra uma vez um PDF digitalizado no app, para baixar os modelos. No Windows, isso deixa o reconhecimento mais preciso |
 
 Há dezenas de outros para PDFs em geral: juntar, dividir, girar, comprimir, criptografar, assinar, preencher formulários, comparar duas versões e assim por diante. Veja `lanti --help`. Eles nunca alteram um PDF da sua biblioteca nem gravam por cima dos arquivos que o Lanti guarda com ele: use `-o` para gravar em outro arquivo.
 
@@ -879,7 +896,10 @@ Aperte ⇧⌘P (Ctrl+Shift+P) para abrir “Todos os comandos” e digite um nom
 | Nota | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | Desenhar | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | Caixa de texto | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Medir | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | Lista de anotações | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Tabela de anotações | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| Ferramentas salvas | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | Desfazer | ⌘Z | Ctrl+Z | Ctrl+Z |
 | Refazer | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

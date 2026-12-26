@@ -49,6 +49,13 @@ lanti annotate @vaswani2017attention --page 2 \
 lanti annotations @vaswani2017attention
 ```
 
+列表裡每一條都有一個 ID，用它來修改或刪除：
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "支持第 3 節"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ## 直接讀寫檔案 {#files}
 
 修改標籤、書目資訊或寫筆記，都沒有專用的指令。AI agent 會直接編輯[專案資料夾](/zh-hant/docs/files/)裡的檔案，再執行 `lanti lib check`，確認一切正常。

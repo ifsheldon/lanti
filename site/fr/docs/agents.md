@@ -49,6 +49,13 @@ Pour lister toutes les annotations d’un article :
 lanti annotations @vaswani2017attention
 ```
 
+Chacune a un identifiant dans cette liste. Il sert à la modifier ou à la supprimer :
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "appuie la section 3"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ## Lire et écrire les fichiers {#files}
 
 Il n’y a pas de commande pour modifier les étiquettes ou les informations, ni pour écrire des notes. Les agents modifient directement les fichiers du [dossier du projet](/fr/docs/files/), puis exécutent `lanti lib check` pour s’assurer que tout va bien.

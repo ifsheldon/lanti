@@ -117,10 +117,12 @@
 <ul>
 <li><b>Im Text:</b> hervorheben, unterstreichen, mit einer Wellenlinie unterstreichen, durchstreichen</li>
 <li><b>Auf der Seite:</b> Notiz, Zeichnung, Rechteck, Ellipse, Linie, Pfeil, Textfeld</li>
+<li><b>Messen:</b> Länge, Umfang, Fläche, Anzahl. Ist die Seite maßstäblich gezeichnet, wähle zuerst „Maßstab festlegen …“</li>
 </ul>
 <p>Klicke auf eine Anmerkung, um ihre Farbe zu ändern, einen Kommentar zu schreiben oder sie zu löschen. Mit „Andere Farbe …“ mischst du dir eine eigene. ⌘Z (Ctrl+Z) widerruft.</p>
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp"><img src="/pics/en-read1-light.webp" alt="Ein zum Lesen geöffneter Artikel mit einigen Hervorhebungen" width="2080" height="1640" loading="lazy"></picture>
 <p>„Darstellung › Notizen“ öffnet rechts eine Liste aller Anmerkungen nach Seiten, auch der von Agenten. Stehen mehrere Namen darauf, kannst du dir nur einen davon anzeigen lassen.</p>
+<p>„Darstellung › Markierungen“ zeigt sie als Tabelle unter der Seite, bei Messungen mit den Werten. Du kannst sie sortieren und filtern, jede als akzeptiert oder abgelehnt kennzeichnen und alles als CSV oder PDF exportieren.</p>
 <p>Die Anmerkungen liegen neben dem Artikel in <code>annotation.jsonc</code>. Wie die Datei aufgebaut ist, steht unter <a href="/de/docs/files/#annotations">Der Projektordner</a>.</p>
 <h2 id="own"><a href="#own">Anmerkungen, die schon im PDF sind</a></h2>
 <p>Was andere in einem PDF markiert haben, siehst du wie gewohnt, kannst es aber nicht ändern. Willst du damit arbeiten, drücke ⇧⌘P (Ctrl+Shift+P) für „Alle Befehle“ und führe „Eigene Anmerkungen des PDFs in die Bibliothek kopieren“ aus.</p>
@@ -148,11 +150,14 @@
 <h2 id="ocr"><a href="#ocr">Gescannte Artikel</a></h2>
 <p>Öffnest du einen Scan, erkennt Lanti den Text darin von selbst, sodass du ihn auswählen, durchsuchen und hervorheben kannst. Das geschieht ausschließlich auf deinem Computer. Unter Windows und Linux wird dafür beim ersten Mal ein 31 MB großes Modell heruntergeladen.</p>
 <p>Bei einem Artikel aus deiner Bibliothek wird der Text im Ordner des Artikels abgelegt und deshalb nicht noch einmal erkannt, weder auf diesem Computer noch auf einem anderen, mit dem du synchronisierst.</p>
+<p>Willst du selbst bestimmen, wann Text erkannt wird, schalte in den Einstellungen „Automatische Texterkennung“ aus und nimm „Datei › Text auf allen Seiten erkennen“. „Datei › Durchsuchbares PDF speichern …“ legt eine Kopie an, die den Text enthält und sich auch in anderen Programmen durchsuchen lässt.</p>
 <h2 id="edit"><a href="#edit">PDFs bearbeiten</a></h2>
-<p>Lanti ist auch ein vollwertiger PDF-Editor: Text ändern, Bilder hinzufügen, signieren, Formulare ausfüllen, schwärzen, zuschneiden, Seiten hinzufügen und entfernen.</p>
+<p>Lanti ist auch ein vollwertiger PDF-Editor: Text und Tabellen ändern, Bilder hinzufügen, signieren, Formulare ausfüllen, schwärzen, zuschneiden, Seiten hinzufügen und entfernen.</p>
 <ul>
 <li><b>Artikel in deiner Bibliothek:</b> Klicke in der Werkzeugleiste auf „Bearbeiten“. Deine Änderungen werden als Kopie gespeichert, im Ordner <code>assets/</code> des Artikels, wenn du keinen anderen Ort wählst. Das Original-PDF ändert sich nicht.</li>
 <li><b>Andere PDFs:</b> Bearbeite und speichere sie direkt.</li>
+<li><b>Eine neuere Fassung eines PDFs:</b> „Bearbeiten › Seiten ersetzen …“ setzt ihre Seiten an die Stelle der alten. Was du darauf angemerkt hast, bleibt erhalten.</li>
+<li><b>Zwei Fassungen vergleichen:</b> „Darstellung › Split View › Überlagern mit …“ legt sie übereinander. Rot ist, was nur in der alten steht, blau, was nur in der neuen steht.</li>
 </ul>
 <div class="steps"><a class="previous" href="/de/docs/library/"><small>Zurück</small>Bibliothek ordnen</a><a class="next" href="/de/docs/cite/"><small>Weiter</small>Zitieren</a></div>
 </article>

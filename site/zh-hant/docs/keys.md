@@ -37,7 +37,10 @@
 | 註記 | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | 繪圖 | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | 文字方塊 | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| 測量 | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | 標注列表 | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| 標注表格 | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| 已儲存的工具 | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | 還原 | ⌘Z | Ctrl+Z | Ctrl+Z |
 | 重做 | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

@@ -37,7 +37,10 @@
 | नोट | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | ड्रॉ करें | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | टेक्स्ट बॉक्स | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| मापें | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | एनोटेशन की सूची | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| एनोटेशन की तालिका | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| सहेजे गए टूल | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | पूर्ववत करें | ⌘Z | Ctrl+Z | Ctrl+Z |
 | फिर से करें | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

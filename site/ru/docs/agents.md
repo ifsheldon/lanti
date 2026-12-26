@@ -49,6 +49,13 @@ lanti annotate @vaswani2017attention --page 2 \
 lanti annotations @vaswani2017attention
 ```
 
+В этом списке у каждой аннотации есть идентификатор. По нему её можно изменить или удалить:
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "подтверждает раздел 3"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ## Чтение и запись файлов {#files}
 
 Команд для изменения меток и сведений или для заметок нет. Агенты правят файлы в [папке проекта](/ru/docs/files/) напрямую, а затем выполняют `lanti lib check`, чтобы убедиться, что всё в порядке.

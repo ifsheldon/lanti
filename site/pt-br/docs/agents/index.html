@@ -140,6 +140,9 @@
 </ul>
 <p>Liste todas as anotações de um artigo:</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
+<p>Cada uma tem um ID nessa lista. Use-o para mudar ou apagar a anotação:</p>
+<pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "sustenta a seção 3"
+lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <h2 id="files"><a href="#files">Ler e gravar os arquivos</a></h2>
 <p>Não há comandos para mudar etiquetas ou dados nem para escrever notas. Os agentes editam diretamente os arquivos da <a href="/pt-br/docs/files/">pasta do projeto</a> e depois executam <code>lanti lib check</code> para conferir se está tudo certo.</p>
 <h2 id="safety"><a href="#safety">O que os agentes não conseguem estragar</a></h2>

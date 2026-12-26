@@ -37,7 +37,10 @@ Aperte ⇧⌘P (Ctrl+Shift+P) para abrir “Todos os comandos” e digite um nom
 | Nota | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | Desenhar | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | Caixa de texto | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Medir | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | Lista de anotações | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Tabela de anotações | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| Ferramentas salvas | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | Desfazer | ⌘Z | Ctrl+Z | Ctrl+Z |
 | Refazer | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

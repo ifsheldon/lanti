@@ -78,9 +78,12 @@ PDFを指定するコマンドでは、`@KEY`と書くとライブラリの論�
 | `lanti render @KEY --pages 1 -o page.png` | ページを画像にする |
 | `lanti annotate @KEY --quote "text"` | [文をハイライトする](/ja/docs/agents/#annotate) |
 | `lanti annotations @KEY` | 注釈を一覧する |
+| `lanti annotate edit @KEY --id ID --text "…"` | 注釈のコメントを変える。`--color`で色も変えられる |
+| `lanti annotate delete @KEY --id ID` | 注釈を削除する |
 | `lanti annotate export @KEY -o FILE.xfdf` | 注釈を書き出す |
 | `lanti annotate import FILE --to @KEY` | 注釈を読み込む |
-| `lanti ocr @KEY` | スキャンのテキストを認識する。WindowsとLinuxでは、先に一度アプリでスキャンしたPDFを開き、モデルをダウンロードしておいてください |
+| `lanti takeoff @KEY --csv FILE.csv` | 測定の結果を表に書き出す |
+| `lanti ocr @KEY` | スキャンのテキストを認識する。Linuxでは、先に一度アプリでスキャンしたPDFを開き、モデルをダウンロードしておいてください。Windowsでも、そうすると精度が上がります |
 
 ほかにも、結合、分割、回転、圧縮、暗号化、署名、フォームへの入力、2つのバージョンの比較など、PDF全般を扱うコマンドが数十個あります。`lanti --help`をご覧ください。ライブラリのPDFを変更したり、Lantiが一緒に保存しているファイルを上書きしたりすることはありません。結果は、`-o`で別のファイルに書き出してください。
 

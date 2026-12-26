@@ -170,9 +170,12 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>Transformer une page en image</td></tr>
 <tr><td><code>lanti annotate @KEY --quote "texte"</code></td><td><a href="/fr/docs/agents/#annotate">Surligner une phrase</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>Lister les annotations</td></tr>
+<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>Changer le commentaire d’une annotation, ou sa couleur avec <code>--color</code></td></tr>
+<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>Supprimer une annotation</td></tr>
 <tr><td><code>lanti annotate export @KEY -o FICHIER.xfdf</code></td><td>Exporter les annotations</td></tr>
 <tr><td><code>lanti annotate import FICHIER --to @KEY</code></td><td>Importer des annotations</td></tr>
-<tr><td><code>lanti ocr @KEY</code></td><td>Reconnaître le texte d’un document numérisé. Sous Windows et Linux, ouvrez d’abord un document numérisé dans l’app, une seule fois, pour télécharger les modèles</td></tr>
+<tr><td><code>lanti takeoff @KEY --csv FICHIER.csv</code></td><td>Écrire les mesures dans un tableau</td></tr>
+<tr><td><code>lanti ocr @KEY</code></td><td>Reconnaître le texte d’un document numérisé. Sous Linux, ouvrez d’abord un document numérisé dans l’app, une seule fois, pour télécharger les modèles. Sous Windows, cela rend la reconnaissance plus précise</td></tr>
 </tbody></table></div>
 <p>Il y en a des dizaines d’autres pour les PDF en général : fusionner, diviser, faire pivoter, compresser, chiffrer, signer, remplir des formulaires, comparer deux versions, etc. Voyez <code>lanti --help</code>. Elles ne modifient jamais un PDF de votre bibliothèque, et n’écrasent pas non plus les fichiers que Lanti garde avec lui : utilisez <code>-o</code> pour écrire un autre fichier.</p>
 <h2 id="paths"><a href="#paths">Réglages et journaux</a></h2>

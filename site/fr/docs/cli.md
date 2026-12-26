@@ -78,9 +78,12 @@ Partout où une commande attend un PDF, `@KEY` désigne un article de votre bibl
 | `lanti render @KEY --pages 1 -o page.png` | Transformer une page en image |
 | `lanti annotate @KEY --quote "texte"` | [Surligner une phrase](/fr/docs/agents/#annotate) |
 | `lanti annotations @KEY` | Lister les annotations |
+| `lanti annotate edit @KEY --id ID --text "…"` | Changer le commentaire d’une annotation, ou sa couleur avec `--color` |
+| `lanti annotate delete @KEY --id ID` | Supprimer une annotation |
 | `lanti annotate export @KEY -o FICHIER.xfdf` | Exporter les annotations |
 | `lanti annotate import FICHIER --to @KEY` | Importer des annotations |
-| `lanti ocr @KEY` | Reconnaître le texte d’un document numérisé. Sous Windows et Linux, ouvrez d’abord un document numérisé dans l’app, une seule fois, pour télécharger les modèles |
+| `lanti takeoff @KEY --csv FICHIER.csv` | Écrire les mesures dans un tableau |
+| `lanti ocr @KEY` | Reconnaître le texte d’un document numérisé. Sous Linux, ouvrez d’abord un document numérisé dans l’app, une seule fois, pour télécharger les modèles. Sous Windows, cela rend la reconnaissance plus précise |
 
 Il y en a des dizaines d’autres pour les PDF en général : fusionner, diviser, faire pivoter, compresser, chiffrer, signer, remplir des formulaires, comparer deux versions, etc. Voyez `lanti --help`. Elles ne modifient jamais un PDF de votre bibliothèque, et n’écrasent pas non plus les fichiers que Lanti garde avec lui : utilisez `-o` pour écrire un autre fichier.
 

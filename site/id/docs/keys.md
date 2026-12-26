@@ -37,7 +37,10 @@ Tekan ⇧⌘P (Ctrl+Shift+P) untuk membuka “Semua perintah”, lalu ketik nama
 | Catatan | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | Gambar | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | Kotak teks | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| Ukur | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | Daftar anotasi | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| Tabel anotasi | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| Alat tersimpan | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | Urungkan | ⌘Z | Ctrl+Z | Ctrl+Z |
 | Ulangi | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

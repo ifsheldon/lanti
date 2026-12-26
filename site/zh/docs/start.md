@@ -7,7 +7,7 @@
 在[下载页](/zh/download/)下载。
 
 - **macOS：** 打开 `.dmg`，把兰亭拖进“应用程序”。需要 Apple 芯片的 Mac，macOS 13 或更新。
-- **Windows：** 运行安装程序。它还没有签名，Windows 会弹出警告：点“更多信息”，再点“仍要运行”。
+- **Windows：** 运行安装程序。它还没有签名，Windows 会弹出警告：点“更多信息”，再点“仍要运行”。装好以后，资源管理器会显示 PDF 的第一页，也能预览。
 - **Linux：** 运行下面的命令。也可以下载安装包，用 `sudo apt install ./文件名.deb` 或 `sudo dnf install ./文件名.rpm` 安装。需要 Ubuntu 22.04、Debian 12、Fedora 35 或更新。
 
 ```sh
@@ -16,7 +16,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 macOS 版、Windows 版和用这条命令装的，都会自动更新。用 Linux 安装包装的，有新版本时会告诉你，要自己下载。
 
-只想先看看样子，可以[在线试用](/try/)，不用安装。在线试用里只有一篇论文，不能添加自己的论文，浏览器要支持 WebGPU。
+只想先看看样子，可以[在线试用](/try/)，不用安装。在线试用里有一篇小说和一篇论文，不能添加自己的论文，浏览器要支持 WebGPU。
 
 ## 只装命令行 {#cli-only}
 

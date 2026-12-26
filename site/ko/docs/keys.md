@@ -37,7 +37,10 @@
 | 메모 | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | 그리기 | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | 텍스트 상자 | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| 측정 | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | 주석 목록 | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| 주석 표 | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| 저장된 도구 | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | 실행 취소 | ⌘Z | Ctrl+Z | Ctrl+Z |
 | 실행 복귀 | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

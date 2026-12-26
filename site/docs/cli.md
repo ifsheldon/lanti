@@ -78,9 +78,12 @@ Wherever a command takes a PDF, `@KEY` means a paper in your library. A file’s
 | `lanti render @KEY --pages 1 -o page.png` | Turn a page into a picture |
 | `lanti annotate @KEY --quote "text"` | [Highlight a sentence](/docs/agents/#annotate) |
 | `lanti annotations @KEY` | List annotations |
+| `lanti annotate edit @KEY --id ID --text "…"` | Change an annotation’s comment, or its colour with `--color` |
+| `lanti annotate delete @KEY --id ID` | Delete an annotation |
 | `lanti annotate export @KEY -o FILE.xfdf` | Export annotations |
 | `lanti annotate import FILE --to @KEY` | Import annotations |
-| `lanti ocr @KEY` | Recognise the text in a scan. On Windows and Linux, open a scan in the app once first, to download the models |
+| `lanti takeoff @KEY --csv FILE.csv` | Write the measurements as a table |
+| `lanti ocr @KEY` | Recognise the text in a scan. On Linux, open a scan in the app once first, to download the models. On Windows that makes it more accurate |
 
 There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See `lanti --help`. They never change a PDF in your library, nor write over the files Lanti keeps with it: use `-o` to write another file.
 

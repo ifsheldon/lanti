@@ -37,7 +37,10 @@
 | ملاحظة | ‎⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | رسم | ‎⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | مربع نص | ‎⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| قياس | ‎⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | قائمة التعليقات التوضيحية | ‎⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| جدول التعليقات التوضيحية | ‎⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| الأدوات المحفوظة | ‎⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | تراجع | ‎⌘Z | Ctrl+Z | Ctrl+Z |
 | إعادة | ‎⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

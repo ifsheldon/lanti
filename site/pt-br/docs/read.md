@@ -16,12 +16,15 @@ Selecione um trecho e clique em “Realce” na barra de ferramentas. Ou escolha
 
 - **No texto:** realce, sublinhado, sublinhado ondulado, rasurado
 - **Na página:** nota, desenho, retângulo, elipse, linha, seta, caixa de texto
+- **Medidas:** comprimento, perímetro, área, contagem. Se a página estiver desenhada em escala, escolha antes “Definir escala…”
 
 Clique em uma anotação para mudar a cor, escrever um comentário ou apagá-la. “Outra cor…” permite criar a sua. ⌘Z (Ctrl+Z) desfaz.
 
 ![Um artigo aberto para leitura, com alguns realces](/pics/en-read1-light.webp)
 
 “Visualizar › Notas” abre à direita uma lista de todas as anotações por página, incluindo as adicionadas por agentes de IA. Quando há mais de um nome nelas, você pode mostrar só as de um.
+
+“Visualizar › Marcações” mostra todas em uma tabela abaixo da página, com os valores das medidas. Você pode ordenar, filtrar, marcar cada uma como aceita ou rejeitada e exportar tudo como CSV ou PDF.
 
 As anotações ficam ao lado do artigo, em `annotation.jsonc`. O formato está descrito em [A pasta do projeto](/pt-br/docs/files/#annotations).
 
@@ -63,9 +66,13 @@ Quando você abre um artigo digitalizado, o Lanti reconhece o texto sozinho, par
 
 No caso de um artigo da biblioteca, o texto fica guardado na pasta dele e não precisa ser reconhecido de novo, nem neste computador nem em outro com que você sincronize.
 
+Para decidir quando o texto é reconhecido, desative “Reconhecimento automático de texto” nos Ajustes e use “Arquivo › Reconhecer todas as páginas”. “Arquivo › Salvar PDF pesquisável…” salva uma cópia que contém o texto, para que outros apps também possam buscar nela.
+
 ## Edite PDFs {#edit}
 
-O Lanti também é um editor de PDF completo: altere textos, adicione imagens, assine, preencha formulários, aplique tarjas, recorte, adicione e remova páginas.
+O Lanti também é um editor de PDF completo: altere textos e tabelas, adicione imagens, assine, preencha formulários, aplique tarjas, recorte, adicione e remova páginas.
 
 - **Artigos da biblioteca:** clique em “Editar” na barra de ferramentas. Suas alterações são salvas em uma cópia, na pasta `assets/` do artigo, a menos que você escolha outro lugar. O PDF original não muda.
 - **Outros PDFs:** edite e salve diretamente.
+- **Uma versão mais nova de um PDF:** “Editar › Substituir páginas…” coloca as páginas dela no lugar das antigas e mantém o que você anotou nelas.
+- **Comparar duas versões:** “Visualizar › Visualização dividida › Sobrepor com…” põe uma sobre a outra. O que só existe na antiga aparece em vermelho; o que só existe na nova, em azul.

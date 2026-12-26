@@ -78,9 +78,12 @@ PDF isteyen her komutta `@KEY`, kitaplığınızdaki bir makaleyi gösterir. Dos
 | `lanti render @KEY --pages 1 -o page.png` | Bir sayfayı resme dönüştürür |
 | `lanti annotate @KEY --quote "metin"` | [Bir cümleyi vurgular](/tr/docs/agents/#annotate) |
 | `lanti annotations @KEY` | Ek açıklamaları listeler |
+| `lanti annotate edit @KEY --id ID --text "…"` | Bir ek açıklamanın yorumunu, `--color` ile de rengini değiştirir |
+| `lanti annotate delete @KEY --id ID` | Bir ek açıklamayı siler |
 | `lanti annotate export @KEY -o DOSYA.xfdf` | Ek açıklamaları dışa aktarır |
 | `lanti annotate import DOSYA --to @KEY` | Ek açıklamaları içe aktarır |
-| `lanti ocr @KEY` | Taranmış belgedeki metni tanır. Windows ve Linux’ta modellerin inmesi için önce uygulamada bir kez taranmış belge açın |
+| `lanti takeoff @KEY --csv DOSYA.csv` | Ölçümleri tablo olarak yazar |
+| `lanti ocr @KEY` | Taranmış belgedeki metni tanır. Linux’ta modellerin inmesi için önce uygulamada bir kez taranmış belge açın. Windows’ta bunu yapmak sonucu daha doğru kılar |
 
 Genel olarak PDF’ler için onlarca komut daha vardır: birleştirme, bölme, döndürme, sıkıştırma, şifreleme, imzalama, form doldurma, iki sürümü karşılaştırma ve benzerleri. `lanti --help` çıktısına bakın. Bu komutlar kitaplığınızdaki bir PDF’yi hiçbir zaman değiştirmez, Lanti’nin onunla birlikte tuttuğu dosyaların üzerine de yazmaz: başka bir dosyaya yazmak için `-o` kullanın.
 

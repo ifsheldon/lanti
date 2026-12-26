@@ -170,9 +170,12 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti render @KEY --pages 1 -o seite.png</code></td><td>Eine Seite in ein Bild umwandeln</td></tr>
 <tr><td><code>lanti annotate @KEY --quote "Text"</code></td><td><a href="/de/docs/agents/#annotate">Einen Satz hervorheben</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>Anmerkungen auflisten</td></tr>
+<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>Den Kommentar einer Anmerkung ändern, mit <code>--color</code> ihre Farbe</td></tr>
+<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>Eine Anmerkung löschen</td></tr>
 <tr><td><code>lanti annotate export @KEY -o DATEI.xfdf</code></td><td>Anmerkungen exportieren</td></tr>
 <tr><td><code>lanti annotate import DATEI --to @KEY</code></td><td>Anmerkungen importieren</td></tr>
-<tr><td><code>lanti ocr @KEY</code></td><td>Den Text in einem Scan erkennen. Unter Windows und Linux öffnest du vorher einmal einen Scan in der App, damit die Modelle heruntergeladen werden</td></tr>
+<tr><td><code>lanti takeoff @KEY --csv DATEI.csv</code></td><td>Die Messungen als Tabelle schreiben</td></tr>
+<tr><td><code>lanti ocr @KEY</code></td><td>Den Text in einem Scan erkennen. Unter Linux öffnest du vorher einmal einen Scan in der App, damit die Modelle heruntergeladen werden. Unter Windows wird die Erkennung dadurch genauer</td></tr>
 </tbody></table></div>
 <p>Dazu kommen Dutzende weitere für PDFs im Allgemeinen: zusammenfügen, teilen, drehen, komprimieren, verschlüsseln, signieren, Formulare ausfüllen, zwei Versionen vergleichen und so weiter. <code>lanti --help</code> zeigt sie. Sie ändern nie ein PDF in deiner Bibliothek und überschreiben auch nicht die Dateien, die Lanti dazu ablegt: Mit <code>-o</code> schreibst du in eine andere Datei.</p>
 <h2 id="paths"><a href="#paths">Einstellungen und Protokolle</a></h2>

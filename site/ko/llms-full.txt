@@ -13,7 +13,7 @@ Lanti는 논문을 모으고, 읽고, 인용하는 일을 돕습니다. 이 페�
 [다운로드 페이지](https://lanti.reify.ing/ko/download/)에서 받으세요.
 
 - **macOS:** `.dmg`를 열고 Lanti를 응용 프로그램 폴더로 드래그하세요. Apple Silicon이 탑재된 Mac과 macOS 13 이상이 필요합니다.
-- **Windows:** 설치 프로그램을 실행하세요. 아직 서명이 없어 Windows에서 경고가 표시됩니다. “추가 정보”를 클릭한 다음 “실행”을 클릭하세요.
+- **Windows:** 설치 프로그램을 실행하세요. 아직 서명이 없어 Windows에서 경고가 표시됩니다. “추가 정보”를 클릭한 다음 “실행”을 클릭하세요. 설치하고 나면 파일 탐색기에서 PDF의 첫 페이지와 미리 보기를 볼 수 있습니다.
 - **Linux:** 아래 명령을 실행하세요. 패키지를 다운로드해 `sudo apt install ./파일.deb` 또는 `sudo dnf install ./파일.rpm`으로 설치해도 됩니다. Ubuntu 22.04, Debian 12, Fedora 35 이상이 필요합니다.
 
 ```sh
@@ -22,7 +22,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 macOS와 Windows에서, 그리고 Linux에서 이 명령으로 설치했다면 Lanti가 자동으로 업데이트됩니다. Linux 패키지로 설치했다면 새 버전이 나왔을 때 알려 주며, 다운로드는 직접 해야 합니다.
 
-먼저 둘러보고 싶다면 설치 없이 [브라우저에서 체험](https://lanti.reify.ing/try/)할 수 있습니다. 체험판에는 논문이 한 편 들어 있고, 내 논문은 추가할 수 없습니다. 브라우저가 WebGPU를 지원해야 합니다.
+먼저 둘러보고 싶다면 설치 없이 [브라우저에서 체험](https://lanti.reify.ing/try/)할 수 있습니다. 체험판에는 짧은 소설과 논문이 한 편씩 들어 있고, 내 논문은 추가할 수 없습니다. 브라우저가 WebGPU를 지원해야 합니다.
 
 ### 명령줄만 설치하기
 
@@ -379,10 +379,13 @@ Delete 키를 누르면 논문이 목록에서 사라집니다. 6초 안에는 �
 
 - **텍스트에:** 하이라이트, 밑줄, 물결 밑줄, 취소선
 - **페이지에:** 메모, 그림, 사각형, 타원, 선, 화살표, 텍스트 상자
+- **측정:** 길이, 둘레, 면적, 개수. 축척이 있는 도면이라면 먼저 “축척 설정…”을 선택하세요
 
 주석을 클릭하면 색상을 바꾸거나, 댓글을 쓰거나, 삭제할 수 있습니다. “다른 색상…”에서는 원하는 색을 직접 만들 수 있습니다. ⌘Z(Ctrl+Z)를 누르면 실행이 취소됩니다.
 
 “보기 › 메모”를 선택하면 오른쪽에 모든 주석이 페이지 순서로 나열됩니다. 에이전트가 추가한 주석도 함께 나옵니다. 주석에 적힌 이름이 둘 이상이면 한 이름의 주석만 골라 볼 수 있습니다.
+
+“보기 › 마크업”을 선택하면 페이지 아래에 표로 나오고, 측정값도 함께 보입니다. 정렬하고 필터링하고, 하나하나 승인 또는 거부로 표시하고, 모두 CSV나 PDF로 내보낼 수 있습니다.
 
 주석은 논문 옆의 `annotation.jsonc`에 저장됩니다. 형식은 [프로젝트 폴더](https://lanti.reify.ing/ko/docs/files/#annotations)에서 설명합니다.
 
@@ -424,12 +427,16 @@ Delete 키를 누르면 논문이 목록에서 사라집니다. 6초 안에는 �
 
 라이브러리에 있는 논문은 인식한 텍스트를 논문 폴더에 저장합니다. 그래서 이 컴퓨터에서도, 동기화하는 다른 컴퓨터에서도 다시 인식하지 않습니다.
 
+언제 인식할지 직접 정하려면 설정에서 “자동 텍스트 인식”을 끄고 “파일 › 모든 페이지 인식”을 사용하세요. “파일 › 검색 가능한 PDF로 저장…”은 텍스트가 들어 있는 사본을 저장하므로, 다른 앱에서도 검색할 수 있습니다.
+
 ### PDF 편집
 
-Lanti는 온전한 PDF 편집기이기도 합니다. 텍스트를 바꾸고, 이미지를 넣고, 서명하고, 양식을 작성하고, 내용을 가리고, 페이지를 자르거나 추가하거나 제거할 수 있습니다.
+Lanti는 온전한 PDF 편집기이기도 합니다. 텍스트와 표를 바꾸고, 이미지를 넣고, 서명하고, 양식을 작성하고, 내용을 가리고, 페이지를 자르거나 추가하거나 제거할 수 있습니다.
 
 - **라이브러리에 있는 논문:** 도구 막대에서 “편집”을 클릭하세요. 변경 내용은 사본으로 저장되며, 다른 위치를 고르지 않으면 논문의 `assets/` 폴더에 들어갑니다. 원본 PDF는 바뀌지 않습니다.
 - **다른 PDF:** 바로 편집하고 저장하세요.
+- **PDF의 새 버전이 나왔을 때:** “편집 › 페이지 교체…”를 선택하면 이전 페이지 자리에 새 페이지가 들어가고, 거기에 단 주석은 그대로 남습니다.
+- **두 버전을 비교할 때:** “보기 › 분할 보기 › 오버레이…”를 선택하면 둘을 겹쳐 보여 줍니다. 이전 버전에만 있는 것은 빨간색, 새 버전에만 있는 것은 파란색입니다.
 
 ## 인용하기
 
@@ -711,6 +718,13 @@ lanti annotate @vaswani2017attention --page 2 \
 lanti annotations @vaswani2017attention
 ```
 
+이 목록에는 주석마다 ID가 있습니다. 그 ID로 주석을 바꾸거나 삭제합니다.
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "3절을 뒷받침함"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ### 파일 읽고 쓰기
 
 태그나 세부 정보를 바꾸거나 메모를 쓰는 명령은 없습니다. 에이전트가 [프로젝트 폴더](https://lanti.reify.ing/ko/docs/files/)의 파일을 직접 편집한 다음 `lanti lib check`를 실행해 문제가 없는지 확인합니다.
@@ -801,9 +815,12 @@ PDF를 받는 명령이라면 어디서나 `@KEY`로 라이브러리의 논문�
 | `lanti render @KEY --pages 1 -o page.png` | 페이지를 이미지로 변환 |
 | `lanti annotate @KEY --quote "텍스트"` | [문장에 하이라이트 표시](https://lanti.reify.ing/ko/docs/agents/#annotate) |
 | `lanti annotations @KEY` | 주석 나열 |
+| `lanti annotate edit @KEY --id ID --text "…"` | 주석의 댓글 바꾸기. `--color`로 색도 바꿀 수 있음 |
+| `lanti annotate delete @KEY --id ID` | 주석 삭제 |
 | `lanti annotate export @KEY -o 파일.xfdf` | 주석 내보내기 |
 | `lanti annotate import 파일 --to @KEY` | 주석 가져오기 |
-| `lanti ocr @KEY` | 스캔한 문서의 텍스트 인식. Windows와 Linux에서는 먼저 앱에서 스캔한 문서를 한 번 열어 모델을 다운로드해야 함 |
+| `lanti takeoff @KEY --csv 파일.csv` | 측정 결과를 표로 저장 |
+| `lanti ocr @KEY` | 스캔한 문서의 텍스트 인식. Linux에서는 먼저 앱에서 스캔한 문서를 한 번 열어 모델을 다운로드해야 함. Windows에서는 그렇게 하면 더 정확해짐 |
 
 이 밖에도 PDF 전반을 다루는 명령이 수십 가지 더 있습니다. 병합, 분할, 회전, 압축, 암호화, 서명, 양식 작성, 두 버전 비교 등입니다. `lanti --help`를 보세요. 이 명령들은 라이브러리의 PDF를 절대 바꾸지 않고, Lanti가 함께 보관하는 파일도 덮어쓰지 않습니다. 다른 파일로 저장하려면 `-o`를 쓰세요.
 
@@ -879,7 +896,10 @@ tail "$(lanti paths app-log)"
 | 메모 | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | 그리기 | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | 텍스트 상자 | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| 측정 | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | 주석 목록 | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| 주석 표 | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| 저장된 도구 | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | 실행 취소 | ⌘Z | Ctrl+Z | Ctrl+Z |
 | 실행 복귀 | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

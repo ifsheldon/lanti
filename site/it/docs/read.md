@@ -16,12 +16,15 @@ Seleziona del testo e fai clic su “Evidenzia” nella barra degli strumenti. O
 
 - **Sul testo:** evidenziazione, sottolineatura, sottolineatura ondulata, barrato
 - **Sulla pagina:** nota, disegno, rettangolo, ellisse, linea, freccia, casella di testo
+- **Misure:** lunghezza, perimetro, area, conteggio. Se la pagina è disegnata in scala, scegli prima “Imposta scala…”
 
 Fai clic su un’annotazione per cambiarne il colore, scrivere un commento o eliminarla. Con “Altro colore…” ne componi uno tuo. ⌘Z (Ctrl+Z) annulla.
 
 ![Un articolo aperto per la lettura, con alcune evidenziazioni](/pics/en-read1-light.webp)
 
 “Vista › Note” apre a destra un elenco di tutte le annotazioni, pagina per pagina, comprese quelle aggiunte dagli agenti. Se portano più di un nome, puoi mostrare solo quelle di uno.
+
+“Vista › Annotazioni” le mostra in una tabella sotto la pagina, con i valori delle misure. Puoi ordinarla, filtrarla, segnare ciascuna come accettata o rifiutata ed esportare tutto in CSV o PDF.
 
 Le annotazioni stanno accanto all’articolo, in `annotation.jsonc`. Il formato è descritto in [La cartella del progetto](/it/docs/files/#annotations).
 
@@ -63,9 +66,13 @@ Quando apri una scansione, Lanti ne riconosce il testo da solo, così puoi selez
 
 Per un articolo della tua libreria, il testo viene conservato nella cartella dell’articolo, quindi non serve riconoscerlo di nuovo, né su questo computer né su un altro con cui sincronizzi.
 
+Per decidere tu quando riconoscere il testo, disattiva “Riconoscimento automatico del testo” nelle impostazioni e usa “File › Riconosci tutte le pagine”. “File › Salva PDF ricercabile…” salva una copia che contiene il testo, così anche altre app possono cercarvi.
+
 ## Modificare i PDF {#edit}
 
-Lanti è anche un editor PDF completo: puoi modificare il testo, aggiungere immagini, firmare, compilare moduli, oscurare, ritagliare, aggiungere e togliere pagine.
+Lanti è anche un editor PDF completo: puoi modificare testo e tabelle, aggiungere immagini, firmare, compilare moduli, oscurare, ritagliare, aggiungere e togliere pagine.
 
 - **Articoli della libreria:** fai clic su “Modifica” nella barra degli strumenti. Le modifiche vengono salvate in una copia, nella cartella `assets/` dell’articolo se non scegli un altro posto. Il PDF originale non cambia.
 - **Altri PDF:** li modifichi e li salvi direttamente.
+- **Una versione più recente di un PDF:** “Modifica › Sostituisci pagine…” mette le sue pagine al posto delle vecchie e conserva ciò che vi avevi annotato.
+- **Confrontare due versioni:** “Vista › Split view › Sovrapponi con…” mette una sull’altra. In rosso ciò che è solo nella vecchia, in blu ciò che è solo nella nuova.

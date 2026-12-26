@@ -13,7 +13,7 @@
 到[下載頁面](https://lanti.reify.ing/zh-hant/download/)下載。
 
 - **macOS：** 打開 `.dmg`，把蘭亭拖進「應用程式」。需要 Apple 晶片的 Mac，macOS 13 或以上版本。
-- **Windows：** 執行安裝程式。它還沒有簽章，所以 Windows 會跳出警告：按「其他資訊」，再按「仍要執行」。
+- **Windows：** 執行安裝程式。它還沒有簽章，所以 Windows 會跳出警告：按「其他資訊」，再按「仍要執行」。裝好以後，檔案總管會顯示 PDF 的第一頁，也能預覽。
 - **Linux：** 執行下面的指令。也可以下載套件，用 `sudo apt install ./檔名.deb` 或 `sudo dnf install ./檔名.rpm` 安裝。需要 Ubuntu 22.04、Debian 12、Fedora 35 或以上版本。
 
 ```sh
@@ -22,7 +22,7 @@ curl -fsSL https://github.com/ifsheldon/lanti/releases/latest/download/install.s
 
 macOS 版、Windows 版，以及用這行指令裝的，都會自動更新。用 Linux 套件裝的，有新版本時蘭亭會通知你，由你自己下載。
 
-想先看看的話，可以[在瀏覽器裡試用](https://lanti.reify.ing/try/)，什麼都不用裝。試用版裡只有一篇論文，不能加入自己的論文，瀏覽器也要支援 WebGPU。
+想先看看的話，可以[在瀏覽器裡試用](https://lanti.reify.ing/try/)，什麼都不用裝。試用版裡有一篇小說和一篇論文，不能加入自己的論文，瀏覽器也要支援 WebGPU。
 
 ### 只裝命令列
 
@@ -379,10 +379,13 @@ extension/build.sh
 
 - **文字上：** 螢光標示、底線、波浪線、刪除線
 - **頁面上：** 註記、繪圖、矩形、橢圓、直線、箭頭、文字方塊
+- **測量：** 長度、周長、面積、計數。頁面是按比例畫的，先選「設定比例…」
 
 按一下標注，可以改顏色、寫評論或刪除。「其他顏色…」可以自己調色。按 ⌘Z（Ctrl+Z）還原。
 
 選「顯示 › 註記」，右邊會打開一個列表，依頁碼列出所有標注，包括 AI agent 加的。如果標注上不只一個人的名字，可以只看其中一個人的。
+
+選「顯示 › 標示」，頁面下方會把它們排成一張表，測量也寫著數值。可以排序、篩選，把每一條標成「已接受」或「已拒絕」，還能全部匯出成 CSV 或 PDF。
 
 標注存在論文旁邊的 `annotation.jsonc` 裡，格式見[專案資料夾](https://lanti.reify.ing/zh-hant/docs/files/#annotations)。
 
@@ -424,12 +427,16 @@ PDF 裡要有這樣的連結才行。如果論文裡沒有，就什麼都不會�
 
 如果是文獻庫裡的論文，辨識出來的文字會存在它的資料夾裡，之後不用再辨識一次，同步到其他電腦上也一樣。
 
+想自己決定什麼時候辨識，就在設定裡關掉「自動文字辨識」，需要時選「檔案 › 辨識所有頁面」。「檔案 › 儲存為可搜尋的 PDF…」會另存一份含文字的 PDF，在其他 App 裡也能搜尋。
+
 ### 編輯 PDF
 
-蘭亭也是功能完整的 PDF 編輯器：可以修改文字、加入圖片、簽名、填寫表單、塗黑、裁切、增加和移除頁面。
+蘭亭也是功能完整的 PDF 編輯器：可以修改文字和表格、加入圖片、簽名、填寫表單、塗黑、裁切、增加和移除頁面。
 
 - **文獻庫裡的論文：** 按工具列上的「編輯」。你的修改會存成副本，預設放在這篇論文的 `assets/` 資料夾，也可以另選位置。原來的 PDF 不會改變。
 - **其他 PDF：** 直接編輯，直接儲存。
+- **PDF 有了新版本：** 「編輯 › 取代頁面…」用新版的頁面換掉舊的，你在上面加的標注都還在。
+- **比較兩個版本：** 「顯示 › 分割顯示 › 疊加比對…」把兩份疊在一起：只有舊版有的是紅色，只有新版有的是藍色。
 
 ## 引用
 
@@ -711,6 +718,13 @@ lanti annotate @vaswani2017attention --page 2 \
 lanti annotations @vaswani2017attention
 ```
 
+列表裡每一條都有一個 ID，用它來修改或刪除：
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "支持第 3 節"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ### 直接讀寫檔案
 
 修改標籤、書目資訊或寫筆記，都沒有專用的指令。AI agent 會直接編輯[專案資料夾](https://lanti.reify.ing/zh-hant/docs/files/)裡的檔案，再執行 `lanti lib check`，確認一切正常。
@@ -801,9 +815,12 @@ lanti lib bib -o references.bib
 | `lanti render @KEY --pages 1 -o page.png` | 把一頁轉成圖片 |
 | `lanti annotate @KEY --quote "原文"` | [標出一句話](https://lanti.reify.ing/zh-hant/docs/agents/#annotate) |
 | `lanti annotations @KEY` | 列出標注 |
+| `lanti annotate edit @KEY --id ID --text "…"` | 改一條標注的留言，加 `--color` 改顏色 |
+| `lanti annotate delete @KEY --id ID` | 刪除一條標注 |
 | `lanti annotate export @KEY -o 檔案.xfdf` | 匯出標注 |
 | `lanti annotate import 檔案 --to @KEY` | 匯入標注 |
-| `lanti ocr @KEY` | 辨識掃描檔裡的文字。在 Windows 和 Linux 上，要先在 App 裡打開過一次掃描檔，把模型下載好 |
+| `lanti takeoff @KEY --csv 檔案.csv` | 把測量結果寫成表格 |
+| `lanti ocr @KEY` | 辨識掃描檔裡的文字。在 Linux 上，要先在 App 裡打開過一次掃描檔，把模型下載好；在 Windows 上，這樣做會辨識得更準 |
 
 另外還有幾十個處理一般 PDF 的指令：合併、分割、旋轉、壓縮、加密、簽名、填寫表單、比較兩個版本等等，見 `lanti --help`。它們絕不會改動文獻庫裡的 PDF，也不會覆寫蘭亭放在旁邊的檔案：請用 `-o` 寫到另一個檔案。
 
@@ -879,7 +896,10 @@ tail "$(lanti paths app-log)"
 | 註記 | ⌃⌘N | Ctrl+Shift+M | Ctrl+Shift+M |
 | 繪圖 | ⌃⌘D | Ctrl+Shift+D | Ctrl+Shift+D |
 | 文字方塊 | ⌃⌘T | Ctrl+Shift+T | Ctrl+Shift+T |
+| 測量 | ⌃⌘M | Alt+Shift+M | Alt+Shift+M |
 | 標注列表 | ⌥⌘4 | Ctrl+Shift+4 | Ctrl+Alt+4 |
+| 標注表格 | ⌥⌘7 | Ctrl+Shift+9 | Ctrl+Alt+7 |
+| 已儲存的工具 | ⌥⌘6 | Ctrl+Shift+8 | Ctrl+Alt+6 |
 | 還原 | ⌘Z | Ctrl+Z | Ctrl+Z |
 | 重做 | ⇧⌘Z | Ctrl+Y | Ctrl+Y |
 

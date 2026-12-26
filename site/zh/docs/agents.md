@@ -49,6 +49,13 @@ lanti annotate @vaswani2017attention --page 2 \
 lanti annotations @vaswani2017attention
 ```
 
+列表里每一条都有一个 ID，用它来修改或删除：
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "支持第 3 节"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ## 直接读写文件 {#files}
 
 改标签、改书目信息、写笔记，不需要专门的命令，智能体直接改[项目文件夹](/zh/docs/files/)里的文件就行。改完用 `lanti lib check` 检查一遍。

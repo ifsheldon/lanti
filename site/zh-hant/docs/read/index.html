@@ -117,10 +117,12 @@
 <ul>
 <li><b>文字上：</b>螢光標示、底線、波浪線、刪除線</li>
 <li><b>頁面上：</b>註記、繪圖、矩形、橢圓、直線、箭頭、文字方塊</li>
+<li><b>測量：</b>長度、周長、面積、計數。頁面是按比例畫的，先選「設定比例…」</li>
 </ul>
 <p>按一下標注，可以改顏色、寫評論或刪除。「其他顏色…」可以自己調色。按 ⌘Z（Ctrl+Z）還原。</p>
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp"><img src="/pics/en-read1-light.webp" alt="一篇打開的論文，上面有幾處螢光標示" width="2080" height="1640" loading="lazy"></picture>
 <p>選「顯示 › 註記」，右邊會打開一個列表，依頁碼列出所有標注，包括 AI agent 加的。如果標注上不只一個人的名字，可以只看其中一個人的。</p>
+<p>選「顯示 › 標示」，頁面下方會把它們排成一張表，測量也寫著數值。可以排序、篩選，把每一條標成「已接受」或「已拒絕」，還能全部匯出成 CSV 或 PDF。</p>
 <p>標注存在論文旁邊的 <code>annotation.jsonc</code> 裡，格式見<a href="/zh-hant/docs/files/#annotations">專案資料夾</a>。</p>
 <h2 id="own"><a href="#own">PDF 自帶的標注</a></h2>
 <p>別人在 PDF 裡加的標注會照常顯示，但不能修改。想接著改，按 ⇧⌘P（Ctrl+Shift+P）打開「所有指令」，執行「把 PDF 自帶的標注複製到文獻庫」。</p>
@@ -148,11 +150,14 @@
 <h2 id="ocr"><a href="#ocr">掃描的論文</a></h2>
 <p>打開掃描檔時，蘭亭會自動辨識上面的文字，讓你可以選取、搜尋和標示。辨識全程在你的電腦上進行。在 Windows 和 Linux 上，第一次使用時會下載 31 MB 的模型。</p>
 <p>如果是文獻庫裡的論文，辨識出來的文字會存在它的資料夾裡，之後不用再辨識一次，同步到其他電腦上也一樣。</p>
+<p>想自己決定什麼時候辨識，就在設定裡關掉「自動文字辨識」，需要時選「檔案 › 辨識所有頁面」。「檔案 › 儲存為可搜尋的 PDF…」會另存一份含文字的 PDF，在其他 App 裡也能搜尋。</p>
 <h2 id="edit"><a href="#edit">編輯 PDF</a></h2>
-<p>蘭亭也是功能完整的 PDF 編輯器：可以修改文字、加入圖片、簽名、填寫表單、塗黑、裁切、增加和移除頁面。</p>
+<p>蘭亭也是功能完整的 PDF 編輯器：可以修改文字和表格、加入圖片、簽名、填寫表單、塗黑、裁切、增加和移除頁面。</p>
 <ul>
 <li><b>文獻庫裡的論文：</b>按工具列上的「編輯」。你的修改會存成副本，預設放在這篇論文的 <code>assets/</code> 資料夾，也可以另選位置。原來的 PDF 不會改變。</li>
 <li><b>其他 PDF：</b>直接編輯，直接儲存。</li>
+<li><b>PDF 有了新版本：</b>「編輯 › 取代頁面…」用新版的頁面換掉舊的，你在上面加的標注都還在。</li>
+<li><b>比較兩個版本：</b>「顯示 › 分割顯示 › 疊加比對…」把兩份疊在一起：只有舊版有的是紅色，只有新版有的是藍色。</li>
 </ul>
 <div class="steps"><a class="previous" href="/zh-hant/docs/library/"><small>上一頁</small>整理文獻庫</a><a class="next" href="/zh-hant/docs/cite/"><small>下一頁</small>引用</a></div>
 </article>

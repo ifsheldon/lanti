@@ -49,6 +49,13 @@ lanti annotate @vaswani2017attention --page 2 \
 lanti annotations @vaswani2017attention
 ```
 
+لكل منها معرّف في هذه القائمة، تستخدمه لتغييره أو حذفه:
+
+```sh
+lanti annotate edit @vaswani2017attention --id ID --text "يدعم القسم 3"
+lanti annotate delete @vaswani2017attention --id ID
+```
+
 ## قراءة الملفات وكتابتها {#files}
 
 لا توجد أوامر لتغيير الوسوم أو البيانات ولا لكتابة الملاحظات. يحرّر الوكلاء الملفات في [مجلد المشروع](/ar/docs/files/) مباشرة، ثم يشغّلون `lanti lib check` للتأكد من سلامة كل شيء.
