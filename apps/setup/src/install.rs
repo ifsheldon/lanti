@@ -323,6 +323,7 @@ pub fn install(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
     });
     let _ = std::fs::remove_dir_all(&staging);
     unpacked?;
+    sweep(root);
     let copied = started.elapsed();
     step(Step::Finishing);
     let flushed = flush(root);
@@ -359,6 +360,7 @@ pub fn uninstall(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
         match remove_all_but(root, me.as_deref()) {
             Ok(()) => {
                 log(&format!("removed {}", root.display()));
+                sweep(root);
                 if let Err(e) = crate::register::unlist() {
                     log(&e);
                 }
@@ -388,19 +390,11 @@ fn without_number(e: &str) -> String {
 /// left by an earlier in-place upgrade) into `%TEMP%` with a unique name so `root` can be removed.
 fn park_in_use_shell_dlls(root: &Path) -> bool {
     let name = shell_dll();
-    let mut candidates = vec![root.join(&name)];
-    if let Ok(entries) = std::fs::read_dir(root) {
-        for e in entries.flatten() {
-            let p = e.path();
-            if crate::running::backup(&p) && e.file_type().is_ok_and(|t| t.is_dir()) {
-                candidates.push(p.join(&name));
-            }
-        }
-    }
+    let candidates = std::iter::once(root.join(&name)).chain(replaced(root).into_iter().map(|d| d.join(&name)));
     let tmp = std::env::temp_dir();
     let pid = std::process::id();
     let mut moved = false;
-    for (idx, dll) in candidates.into_iter().enumerate() {
+    for (idx, dll) in candidates.enumerate() {
         if dll.is_file() {
             let parked = tmp.join(format!("{name}-removed-{pid}-{idx}.old"));
             if std::fs::rename(&dll, &parked).is_ok() {
@@ -410,6 +404,23 @@ fn park_in_use_shell_dlls(root: &Path) -> bool {
         }
     }
     moved
+}
+
+/// The versions replaced by earlier installs that couldn't be removed then, inside the install
+/// (`swap_programs`) and beside it (`swap`): Explorer had the shell extension DLL mapped.
+fn replaced(root: &Path) -> Vec<PathBuf> {
+    let beside = root.file_name().map(|n| format!(".{}", n.to_string_lossy())).unwrap_or_default();
+    let folders = |dir: Option<&Path>| dir.and_then(|d| std::fs::read_dir(d).ok()).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path());
+    let inside = folders(Some(root)).filter(|p| crate::running::backup(p));
+    let outside = folders(root.parent()).filter(|p| p.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_prefix(&beside)).is_some_and(|n| crate::running::backup(Path::new(n))));
+    inside.chain(outside).collect()
+}
+
+/// Removes what it can of `replaced`; the DLL Explorer still has waits for the next time.
+fn sweep(root: &Path) {
+    for old in replaced(root) {
+        let _ = remove_all_but(&old, None);
+    }
 }
 
 /// Everything in `dir` but `keep` (the running uninstaller), and `dir` itself when it's empty.
@@ -502,7 +513,6 @@ fn swap_programs(root: &Path, staging: &Path) -> std::io::Result<()> {
         let _ = std::fs::remove_dir(&old);
         return Err(e);
     }
-    let _ = std::fs::remove_dir_all(old);
     Ok(())
 }
 
@@ -519,7 +529,6 @@ fn swap(root: &Path, app: &Path) -> Result<(), String> {
         return Err(format!("{}: {e}", root.display()));
     }
     log("replaced the installed version");
-    let _ = std::fs::remove_dir_all(&old);
     Ok(())
 }
 
