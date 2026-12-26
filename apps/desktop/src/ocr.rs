@@ -1476,7 +1476,7 @@ pub fn save_searchable_pdf(s: &mut App, tx: &mut rune::Tx) {
     let Some(tab) = s.tab().filter(|tab| tab.doc.is_some()) else { return };
     let id = tab.id;
     let options = crate::ocr_types::save_dialog_options(&tab.path, &tab.title);
-    crate::files::ask_save(tx, options, move |s: &mut App, target, _tx| {
+    crate::library::hooks::asking_where_copied(s, s.active, tx, options, move |s: &mut App, target, _tx| {
         save_searchable_tab(s, id, target);
     });
 }
