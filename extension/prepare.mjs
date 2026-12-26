@@ -25,7 +25,10 @@ for (const file of readdirSync(translators).filter((f) => f.endsWith('.js')).sor
 	index.push(Object.fromEntries(KEPT.filter((k) => k in about).map((k) => [k, about[k]])));
 	// The pages it is tested on are more than half of it
 	const tests = text.lastIndexOf('/** BEGIN TEST CASES **/');
-	writeFileSync(join(out, `${about.translatorID}.js`), tests < 0 ? text : text.slice(0, tests));
+	// The JSON at the top is what upstream's code puts after "ZOTERO_TRANSLATOR_INFO = ". In brackets it
+	// is the same there, and the file is JavaScript by itself too: Mozilla refuses one that isn't.
+	const code = text.slice(header[0].length, tests < 0 ? undefined : tests);
+	writeFileSync(join(out, `${about.translatorID}.js`), `(${header[0].trim()});\n${code}`);
 	const licence = /affero/i.test(text) ? 'AGPL' : /GNU General Public|\bGPL\b/i.test(text) ? 'GPL'
 		: /Apache License/i.test(text) ? 'Apache' : 'none';
 	licences[licence].push(`${about.label} (${about.creator})`);
