@@ -6,10 +6,11 @@ use crate::library::first_run::tour;
 use super::{Known, Step, draw, drawn_as, mode, mode_mut, read, refused, reload};
 use crate::app::App;
 use lanti_library::look::Passage;
-use lanti_library::{Json, annotate};
+use lanti_library::{Annotation, Json, annotate};
 use lanti_library_pdf::markup::{self as records, PageMap};
 use lanti_library_pdf::quote::passage;
 use lanti_library_pdf::space::PageSpace;
+use reader_core::measure::Scale;
 use reader_i18n::t;
 use reader_ops::edit::annots::{Markup, Shape};
 use reader_ops::edit::{EditDoc, Op, OpResult};
@@ -18,18 +19,19 @@ use std::path::Path;
 use std::rc::Rc;
 
 /// What `intercept` did with an operation.
+#[expect(clippy::large_enum_variant, reason = "one for each edit, taken apart at once")]
 pub enum Routed {
     /// It was an annotation's: written to the file (or refused), and this is its result.
     Done(Option<OpResult>),
     /// Not one: it goes into the history as on any document.
-    Pass(Box<Op>),
+    Pass(Op),
 }
 
 /// An operation the tools made on tab `i`: in library mode, a mark, note or ink stroke added,
 /// changed or deleted goes to the file; a change to the PDF's own annotations is refused.
 pub fn intercept(s: &mut App, i: usize, op: Op) -> Routed {
     if mode(s, i).is_none() {
-        return Routed::Pass(Box::new(op));
+        return Routed::Pass(op);
     }
     match op {
         // A mark on a page the attachment doesn't have (inserted from another file, or blank)
@@ -49,7 +51,41 @@ pub fn intercept(s: &mut App, i: usize, op: Op) -> Routed {
             }
             if rest.is_empty() { Routed::Done(None) } else { pass(s, i, Op::DeleteAnnots { items: rest }) }
         }
-        Op::EditMarkup { annot, .. } | Op::SetAnnotRect { annot, .. } | Op::TurnStamp { annot, .. } | Op::StampOpacity { annot, .. } if !annot.is_new() || EditDoc::in_layer(annot) => {
+        Op::SetAnnotMeta { page, annot, status, subject, contents, date } if EditDoc::in_layer(annot) => {
+            let Some(mut markup) = shown_as(s, i, page, annot) else { return Routed::Done(None) };
+            if let Some(status) = status {
+                markup.status = status;
+            }
+            if let Some(subject) = subject {
+                markup.subject = Some(subject);
+            }
+            if let Some(words) = contents {
+                markup.contents = Some(words);
+            }
+            Routed::Done(edit(s, i, page, annot, markup, date))
+        }
+        // A scale is the page's, in the PDF, which an attachment's never goes into: its measurements
+        // keep the one they were made by, and those on these pages follow this one.
+        Op::SetPageScale { pages, scale, date } => {
+            let refs = mode(s, i).map(|m| m.shown.refs.to_vec()).unwrap_or_default();
+            let first = mode(s, i).map_or(0, |m| m.undo.len());
+            let mut changed = 0;
+            for (annot, _, page) in refs.into_iter().filter(|(_, _, p)| pages.contains(p)) {
+                if let Some(mut markup) = shown_as(s, i, page, annot)
+                    && reader_ops::edit::measure::rescale(&mut markup, scale.as_ref())
+                    && edit(s, i, page, annot, markup, date.clone()).is_some()
+                {
+                    changed += 1;
+                }
+            }
+            let (ours, rest): (Vec<_>, Vec<_>) = pages.into_iter().map(|p| (p, original_page(s, i, p))).partition(|(_, at)| at.is_some());
+            if let Some(m) = mode_mut(s, i) {
+                m.undo.iter_mut().skip(first + 1).for_each(|st| st.joined = true);
+                m.scales.extend(ours.into_iter().filter_map(|(_, at)| Some((at?, scale.clone()))));
+            }
+            if rest.is_empty() { Routed::Done(Some(OpResult::Count(changed))) } else { pass(s, i, Op::SetPageScale { pages: rest.into_iter().map(|(p, _)| p).collect(), scale, date }) }
+        }
+        Op::EditMarkup { annot, .. } | Op::SetAnnotMeta { annot, .. } | Op::SetAnnotRect { annot, .. } | Op::TurnStamp { annot, .. } | Op::StampOpacity { annot, .. } if !annot.is_new() || EditDoc::in_layer(annot) => {
             s.edit.error = Some(t::library_attachment_read_only().to_string());
             Routed::Done(None)
         }
@@ -57,12 +93,24 @@ pub fn intercept(s: &mut App, i: usize, op: Op) -> Routed {
     }
 }
 
+/// The drawing scale of page `page` in the tab in view, when it is an attachment's: the one set on it
+/// while it is open, else that of the newest measurement there. `None` leaves it to the PDF.
+pub fn page_scale(s: &App, page: usize) -> Option<Option<Scale>> {
+    let m = mode(s, s.active)?;
+    let at = original_page(s, s.active, page)?;
+    m.scales.get(&at).cloned().or_else(|| {
+        let made = |a: &&Annotation| a.get("modified").or_else(|| a.get("created")).and_then(Json::as_str).map(str::to_string);
+        let here = m.shown.list.iter().filter(|a| a.page() == Some(at as u64 + 1) && records::scale_of(a).is_some());
+        here.max_by_key(made).map(records::scale_of)
+    })
+}
+
 /// An edit of the document's own: what this module could redo goes with what the history could.
 fn pass(s: &mut App, i: usize, op: Op) -> Routed {
     if let Some(m) = mode_mut(s, i) {
         m.redo.clear();
     }
-    Routed::Pass(Box::new(op))
+    Routed::Pass(op)
 }
 
 /// Writes a change to annotation `id` to tab `i`'s file and takes in the file as that left it: every
@@ -186,6 +234,13 @@ fn id_of(s: &App, i: usize, r: Ref) -> Option<Rc<str>> {
     mode(s, i)?.shown.refs.iter().find(|(x, _, _)| *x == r).map(|(_, id, _)| Rc::clone(id))
 }
 
+/// The attachment's mark drawn as `annot` on page `page`, as its file has it.
+fn shown_as(s: &mut App, i: usize, page: usize, annot: Ref) -> Option<Markup> {
+    let id = id_of(s, i, annot)?;
+    let record = mode(s, i)?.shown.list.iter().find(|a| a.id() == Some(&*id))?.clone();
+    records::markup_of(&record, &PageSpace::edited(&crate::edit::editor_at(s, i)?.doc, page)?)
+}
+
 /// Words that couldn't be written and have no field to stay in, under the error that says why.
 pub(in crate::library) fn give_back(s: &mut App, words: &str) {
     if let Some(e) = &mut s.edit.error {
@@ -301,18 +356,32 @@ fn step(s: &mut App, back: bool) -> bool {
         return true;
     }
     let Some(m) = mode_mut(s, i) else { return false };
-    let Some(st) = (if back { m.undo.pop() } else { m.redo.pop() }) else { return false };
-    let (from, to) = if back { (st.after.as_ref(), st.before.as_ref()) } else { (st.before.as_ref(), st.after.as_ref()) };
-    match annotate::put(&m.dir, &st.id, from, to) {
-        Ok(()) => {
-            if back { m.redo.push(st) } else { m.undo.push(st) }
-            s.edit.mk.picked = None;
-            reload(s, i, true);
-        }
-        Err(e) => {
+    let mut failed = None;
+    let mut done = false;
+    while let Some(st) = if back { m.undo.pop() } else { m.redo.pop() } {
+        let (from, to) = if back { (st.after.as_ref(), st.before.as_ref()) } else { (st.before.as_ref(), st.after.as_ref()) };
+        if let Err(e) = annotate::put(&m.dir, &st.id, from, to) {
             if back { m.undo.push(st) } else { m.redo.push(st) }
-            s.edit.error = Some(t::library_couldnt_save_annotation(errors::why(&e)));
+            failed = Some(e);
+            break;
         }
+        done = true;
+        // Its measurements say what its scale is again.
+        if let Some(page) = [&st.before, &st.after].into_iter().flatten().find(|a| records::scale_of(a).is_some()).and_then(Annotation::page) {
+            m.scales.retain(|at, _| *at as u64 + 1 != page);
+        }
+        let more = if back { st.joined } else { m.redo.last().is_some_and(|next| next.joined) };
+        if back { m.redo.push(st) } else { m.undo.push(st) }
+        if !more {
+            break;
+        }
+    }
+    if done {
+        s.edit.mk.picked = None;
+        reload(s, i, true);
+    }
+    if let Some(e) = failed {
+        s.edit.error = Some(t::library_couldnt_save_annotation(errors::why(&e)));
     }
     true
 }

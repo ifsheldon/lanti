@@ -37,6 +37,8 @@ const EVERY: &[Setting] = &[
     Setting("recent-files", "true", "Keep a list of the files closed last."),
     Setting("auto-save", "false", "Save changes to PDFs outside the library without being asked."),
     Setting("print.auto-orientation", "true", "Turn the paper to suit each page."),
+    Setting("auto-ocr", "true", "Recognize the text of scanned pages as they are shown."),
+    Setting("tool-palette", "false", "Show Saved tools in the sidebar."),
     Setting("reading.size", "0", "Reading mode's text size, in steps from -3 to 8."),
     Setting("reading.sans", "false", "A typeface without serifs."),
     Setting("reading.theme", "\"auto\"", "\"auto\", \"light\", \"sepia\" or \"dark\"."),

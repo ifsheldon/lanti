@@ -46,6 +46,9 @@ scripts/m4-run.sh
 .github/release/with-secrets.sh
 scripts/release-gate-check.sh
 
+# Its Flathub entry.
+:(glob)packaging/ly.anoma.*
+
 # Moved or replaced here: docs/design/interaction.md, docs/plan.md.
 DESIGN.md
 docs/plans.md

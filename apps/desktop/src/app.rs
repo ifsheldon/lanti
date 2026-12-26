@@ -307,6 +307,8 @@ pub struct App {
     pub split: Option<crate::split::Split>,
     /// A comparison of the split's two documents (compare.rs).
     pub compare: Option<crate::compare::Compare>,
+    /// Visual overlay of two revisions (overlay.rs).
+    pub overlay: crate::overlay::State,
     pub canvas: [f32; 2],
     pub canvas_at: [f32; 2],
     /// A tab dragged off the strip over the canvas's left (0) or right (1) third, and the tab
@@ -459,7 +461,9 @@ pub fn follow_config(s: &mut App) {
     crate::media::reread(s);
     crate::scene3d::reread(s);
     crate::recents::reread(s);
+    crate::ocr::reread(s);
     crate::tools::load(s);
+    crate::edit::tool_palette::load(s);
     crate::rail::follow(s);
     crate::edit::stamping::reread(s);
 }
@@ -477,12 +481,20 @@ pub fn init_headless() -> App {
 /// The app, told whether this process runs headless. The flag must be known before the session
 /// is restored and before a tab's open starts (start_open opens on this thread when headless).
 pub fn init_with(headless: bool) -> App {
+    let mut app = restored(headless);
+    crate::task::launch(&mut app);
+    app
+}
+
+/// The app with the session and files this launch has.
+fn restored(headless: bool) -> App {
     crate::launch::mark("app.init");
     let boot = crate::boot::get();
     let mut app = make(headless, boot, crate::windows::Shared::new());
     mark(&app, "init");
     crate::launch::mark("app.state");
     crate::tools::load(&mut app);
+    crate::edit::tool_palette::load(&mut app);
     restore(&mut app, boot);
     crate::library::hooks::restored(&mut app);
     app
@@ -624,6 +636,7 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
         panning: None,
         split: None,
         compare: None,
+        overlay: Default::default(),
         canvas: [0.0, 0.0],
         canvas_at: [0.0, 0.0],
         split_drop: None,
@@ -962,6 +975,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     }
     changed |= crate::windows::open::poll(s, tx);
     crate::edit::document::focus_password(s, tx);
+    changed |= crate::task::poll(s, tx);
     if let Some(rx) = &s.copy_rx
         && let Ok(text) = rx.try_recv()
     {
@@ -984,12 +998,15 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     // does (`mobile_web::poll`); a frame that only woke for the bridge rebuilt nothing, and the
     // download showed no pill until something else changed.
     let prompt = crate::ocr::web_prompt(s);
+    let had_done = crate::ocr::done_toast(s).is_some();
     let recognised = crate::ocr::finished(s);
     if !recognised.is_empty() {
         changed = true;
         s.on_recognised(&recognised);
     }
     changed |= crate::ocr::web_prompt(s) != prompt;
+    changed |= crate::ocr::done_toast(s).is_some() != had_done;
+    changed |= crate::ocr::tick(s, tx);
     // After the first frame: prepare Vision in the background (once; see ocr::warm_up).
     if crate::launch::page_shown() {
         s.ocr.warm_up(s.headless);
@@ -1041,6 +1058,9 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     // The other pane of a split, the same.
     changed |= crate::split::poll(s, tx);
     changed |= crate::compare::poll(s, tx);
+    changed |= crate::overlay::poll(s);
+    // The pages are where this frame has them: what the Edit tool's pointer is over, told again.
+    changed |= crate::edit::elements::follow(s);
     crate::edit::bookmarks::reveal_active(s, tx);
     if s.landed.swap(false, Ordering::AcqRel) {
         changed |= tiles::sync(s);
@@ -1057,6 +1077,14 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     if s.snapshot_blocks() && s.ocr.busy() {
         let t0 = Instant::now();
         while s.ocr.busy() && t0.elapsed() < Duration::from_secs(30) {
+            let recognised = crate::ocr::finished(s);
+            if !recognised.is_empty() {
+                changed = true;
+                s.on_recognised(&recognised);
+            }
+            if !s.ocr.busy() {
+                break;
+            }
             std::thread::sleep(Duration::from_millis(5));
         }
         std::thread::sleep(Duration::from_millis(5));
@@ -1147,6 +1175,8 @@ impl App {
             && self.gpu.as_ref().is_none_or(|g| g.idle())
             && self.tabs.iter().all(|t| t.scene3d.is_idle())
             && !crate::library::hooks::busy(self)
+            && !crate::overlay::busy(self)
+            && !crate::edit::elements::busy(self)
             && !self.landed.load(Ordering::Acquire)
     }
 
@@ -1226,6 +1256,7 @@ impl App {
                 let id = self.next_id;
                 self.next_id += 1;
                 self.tabs.push(Tab::start(id));
+                self.start.task = None;
                 id
             }
         };
@@ -1250,8 +1281,10 @@ impl App {
         }
         crate::library::hooks::tab_switched(self);
         let path = std::fs::canonicalize(&path).unwrap_or(path);
+        let task = crate::task::take(self);
         let start = self.tab().filter(|t| t.start && !crate::split::choosing(self)).map(|t| t.id);
         if let Some(i) = self.tabs.iter().position(|t| !t.start && t.path == path) {
+            self.tabs[i].task = task;
             if !crate::split::into_chooser(self, i) {
                 self.activate(i);
             }
@@ -1278,6 +1311,7 @@ impl App {
         }
         // A library attachment: where it was left, as the library remembers it.
         crate::library::hooks::tab_opening(self);
+        self.tabs[i].task = task;
         // Opened from the split's chooser: into its pane.
         if start.is_none() && !crate::split::into_chooser(self, i) {
             self.prev_tab = self.tab().map(|t| t.id);
@@ -1653,12 +1687,20 @@ impl App {
         }
         // In the split: it ends, and the tab of the other pane stays active.
         let in_split = self.split.is_some();
-        let keep = crate::split::closing(self, self.tabs[i].id);
+        let closed_id = self.tabs[i].id;
+        let keep = crate::split::closing(self, closed_id);
         crate::library::hooks::tab_closing(self, i);
         let mut tab = self.tabs.remove(i);
         if !moving {
             crate::documents::closed(self, tab.id, tab.edit.open);
         }
+        // The file couldn't be opened: the start screen waits for another. A Start tab's own goes.
+        if tab.start {
+            self.start.task = None;
+        } else if self.tabs.is_empty() {
+            self.start.task = tab.task.take();
+        }
+        crate::edit::replace_pages::on_tab_closed(self, closed_id);
         tab.search.stop();
         if moving {
         } else if tab.edit.untitled {
@@ -1987,6 +2029,10 @@ impl App {
     }
 
     pub fn set_zoom(&mut self, zoom: f32, anchor: Option<[f32; 2]>) {
+        if self.overlay.active {
+            crate::overlay::set_zoom(self, zoom);
+            return;
+        }
         let (viewport, scale) = (self.viewport, self.scale);
         // A set zoom is a column's (or a spread's): the grid's is its own.
         if crate::arrange::grid(self) {
@@ -2006,6 +2052,10 @@ impl App {
     }
 
     pub fn zoom_step(&mut self, up: bool) {
+        if self.overlay.active {
+            crate::overlay::zoom_step(self, up);
+            return;
+        }
         // Reading mode: ⌘+ and ⌘− set the text's size.
         if crate::reading::active(self) {
             if up { crate::reading::bigger(self) } else { crate::reading::smaller(self) }
@@ -2031,6 +2081,14 @@ impl App {
     }
 
     pub fn fit(&mut self, fit: Fit) {
+        if self.overlay.active {
+            match fit {
+                Fit::Width => crate::overlay::fit(self, true),
+                Fit::Page => crate::overlay::fit(self, false),
+                Fit::None => {}
+            }
+            return;
+        }
         let (viewport, scale) = (self.viewport, self.scale);
         if crate::arrange::grid(self) {
             crate::arrange::leave_grid(self);
@@ -2121,6 +2179,10 @@ impl App {
 
     pub fn go_to_page(&mut self, page: usize, top: Option<f32>) {
         self.goto_open = false;
+        if self.overlay.active {
+            crate::overlay::set_page(self, page);
+            return;
+        }
         let (viewport, scale) = (self.viewport, self.scale);
         if let Some(tab) = self.tab_mut() {
             tab.view.go_to(page, top, viewport, scale);

@@ -33,7 +33,7 @@ mod watch;
 pub use retarget::trashed;
 pub(super) use retarget::follow_moved;
 pub(super) use ops::give_back;
-pub use ops::{Routed, can_redo, can_undo, intercept, redo, remove, set_comment, undo};
+pub use ops::{Routed, can_redo, can_undo, intercept, page_scale, redo, remove, set_comment, undo};
 pub use embedded::{has_own, own, own_at, read_only};
 #[cfg(feature = "fs")]
 pub use save_copy::ask_copy;
@@ -44,6 +44,7 @@ use super::backend::jobs::Job;
 use super::backend::remember;
 use super::errors;
 use crate::app::App;
+use reader_core::measure::Scale;
 use reader_i18n::t;
 use lanti_library::item::ANNOTATION_FILE;
 use lanti_library::{Annotation, AnnotationFile};
@@ -88,6 +89,8 @@ pub struct Mode {
     pub(in crate::library) tools: bool,
     /// What its boxes are drawn around, for the list.
     pub(in crate::library) areas: areas::Areas,
+    /// The drawing scales set on its pages (from 0) while it is open (`ops::page_scale`).
+    scales: HashMap<usize, Option<Scale>>,
 }
 
 /// What a tab shows of its annotations, for another view of the document to show the same
@@ -128,11 +131,13 @@ struct Step {
     before: Option<Annotation>,
     after: Option<Annotation>,
     at: usize,
+    /// Made with the one before it: undone and redone together.
+    joined: bool,
 }
 
 impl Step {
     fn of(id: &str, before: Option<Annotation>, after: Option<Annotation>) -> Step {
-        Step { id: id.to_string(), before, after, at: 0 }
+        Step { id: id.to_string(), before, after, at: 0, joined: false }
     }
 }
 
@@ -204,6 +209,7 @@ pub fn opened(s: &mut App, id: u64) {
         filter: None,
         tools: false,
         areas: areas::Areas::default(),
+        scales: HashMap::new(),
     });
     reload(s, i, true);
     // What the project has now, should it move (`poll`).

@@ -243,12 +243,14 @@ pub use super::annotations::{Routed, intercept as applying};
 pub use super::annotations::{can_redo, can_undo, redo, undo};
 /// Tab `i`'s attachment, and whether the tab in view shows one.
 pub use super::annotations::{active as on_attachment, mode as attachment_in};
+/// A page's drawing scale is asked for: an attachment's isn't in the PDF.
+pub use super::annotations::page_scale;
 /// The PDF's own annotations of an attachment, never changed.
 pub use super::annotations::{own_at, read_only};
 /// A page is to be recognised (an attachment's may be known already), or was; the document in view
 /// has pages to recognise, or closed.
 #[cfg(feature = "ocr-native")]
-pub use super::annotations::ocr::{forget as recognition_forgotten, keep as page_recognized, known as page_known, shows as recognition_shows};
+pub use super::annotations::ocr::{forget as recognition_forgotten, keep as page_recognized, known as page_known, shows as recognition_shows, unread as pages_unread};
 
 // ---- What the window draws ----
 

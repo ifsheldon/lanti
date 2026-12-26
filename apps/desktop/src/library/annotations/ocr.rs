@@ -66,6 +66,11 @@ pub fn forget(doc: u64) {
     PAPERS.lock().unwrap_or_else(PoisonError::into_inner).remove(&doc);
 }
 
+/// `doc` is an attachment whose OCR file hasn't been looked for yet.
+pub fn unread(doc: &Document) -> bool {
+    paper(doc).is_some_and(|p| p.read.try_lock().is_ok_and(|read| !*read))
+}
+
 /// How many words `page` has from the OCR file, when it has that page. The first page asked for
 /// reads the file, whose words join all the pages it has: `each` hears of those.
 pub fn known(doc: &Document, page: usize, mut each: impl FnMut(usize, usize)) -> Option<usize> {

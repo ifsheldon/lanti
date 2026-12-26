@@ -14,6 +14,7 @@ use lanti_library::annotate::{num, quads_json, rect_json};
 use lanti_library::look::{self, ENDS, Passage, TEXT_SIZE, WIDTH, has_line, lists, nums, usual_opacity};
 use lanti_library::{Annotation, Json, color};
 use reader_core::TextPage;
+use reader_core::measure::{AnnotStatus, MeasureData, MeasureKind, Scale, Unit};
 use reader_ops::edit::annots::{self, LineEnding, Markup, Shape};
 use reader_ops::edit::{EditDoc, FontSpec, Op, OpResult, StandardFont};
 use reader_ops::pdf::Ref;
@@ -176,6 +177,9 @@ pub fn markup_of(a: &Annotation, space: &PageSpace) -> Option<Markup> {
     m.fill_color = rgb(a, "fill");
     m.contents = a.get("comment").and_then(Json::as_str).map(str::to_string);
     m.author = a.get("by").and_then(Json::as_str).map(str::to_string);
+    m.subject = a.get("subject").and_then(Json::as_str).map(str::to_string);
+    m.status = a.get("status").and_then(Json::as_str).and_then(AnnotStatus::parse).unwrap_or_default();
+    m.measure = a.get("measure").and_then(measure_of);
     Some(m)
 }
 
@@ -207,8 +211,57 @@ fn look(m: &Markup) -> Vec<(&'static str, Option<Json>)> {
     };
     let ends = ends.filter(|e| *e != (LineEnding::None, LineEnding::None)).map(|(a, b)| Json::Arr(vec![word(ending(a)), word(ending(b))]));
     let pressure = if let Shape::PressureInk(st) = &m.shape { Some(Json::Arr(st.iter().map(|s| list(&mut s.iter().map(|p| p[2]))).collect())) } else { None };
+    let subject = m.subject.as_deref().filter(|s| !s.trim().is_empty()).map(word);
+    let status = (m.status != AnnotStatus::None).then(|| word(&m.status.as_pdf_str().to_lowercase()));
     out.extend([("border", border), ("size", size), ("font", font), ("align", align), ("fit", fit), ("ends", ends), ("pressure", pressure)]);
+    out.extend([("measure", m.measure.as_ref().map(measure_json)), ("subject", subject), ("status", status)]);
     out
+}
+
+/// A measurement as the file has it (spec 5.1): what is measured, in what unit, by what scale.
+/// The numbers of a scale are written whole, not to the hundredths a place is.
+fn measure_json(m: &MeasureData) -> Json {
+    let word = |w: &str| Json::Str(w.to_string());
+    let whole = |v: f64| Json::Num(v.to_string());
+    let mut out = vec![("kind", word(m.kind.as_str())), ("unit", word(m.unit.as_str()))];
+    if let Some(s) = &m.scale {
+        let mut scale = vec![("per_point", whole(s.units_per_pt)), ("unit", word(s.unit.as_str()))];
+        if !s.ratio_label.is_empty() {
+            scale.push(("ratio", word(&s.ratio_label)));
+        }
+        out.push(("scale", object(scale)));
+    }
+    out.extend(m.depth.map(|d| ("depth", whole(d))));
+    out.extend(m.label.as_deref().map(|l| ("label", word(l))));
+    out.extend(m.count_index.map(|n| ("number", Json::num(u64::from(n)))));
+    object(out)
+}
+
+fn object(fields: Vec<(&str, Json)>) -> Json {
+    Json::Obj(fields.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+fn measure_of(j: &Json) -> Option<MeasureData> {
+    let Json::Obj(_) = j else { return None };
+    let word = |j: &Json, key: &str| j.get(key).and_then(Json::as_str).map(str::to_string);
+    let unit = |j: &Json| word(j, "unit").and_then(|u| Unit::parse(&u));
+    let scale = j.get("scale").and_then(|s| {
+        let scale = Scale { units_per_pt: s.get("per_point")?.as_f64()?, unit: unit(s)?, ratio_label: word(s, "ratio").unwrap_or_default() };
+        scale.is_valid().then_some(scale)
+    });
+    Some(MeasureData {
+        kind: MeasureKind::parse(&word(j, "kind")?)?,
+        unit: unit(j)?,
+        scale,
+        depth: j.get("depth").and_then(Json::as_f64).filter(|d| d.is_finite()),
+        label: word(j, "label"),
+        count_index: j.get("number").and_then(Json::as_u64).and_then(|n| u32::try_from(n).ok()),
+    })
+}
+
+/// The drawing scale record `a` was measured by.
+pub fn scale_of(a: &Annotation) -> Option<Scale> {
+    measure_of(a.get("measure")?)?.scale
 }
 
 fn put(a: &mut Annotation, key: &str, v: Option<Json>) {

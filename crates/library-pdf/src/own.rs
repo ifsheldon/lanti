@@ -99,6 +99,10 @@ pub fn read(doc: &EditDoc, hidden: &[&str]) -> Own {
                 continue;
             };
             markup.contents = string(doc, &a, b"Contents");
+            // Many programs write a mark's kind here ("Highlight"): only a measurement's says more.
+            if markup.measure.is_none() {
+                markup.subject = None;
+            }
             // The editor writes a caret's rectangle half a line's width out on each side, as a
             // box's, and reads it back so; another program's caret has no line.
             if let Shape::Caret(r) = &mut markup.shape

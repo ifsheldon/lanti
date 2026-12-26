@@ -2171,6 +2171,7 @@ dependencies = [
  "embed-resource",
  "lanti-default-app",
  "reader-i18n",
+ "reader-win-shell",
  "windows",
  "windows-numerics",
  "windows-registry",
@@ -4012,6 +4013,15 @@ dependencies = [
  "reader-core",
  "rune",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "reader-win-shell"
+version = "0.1.0"
+dependencies = [
+ "reader-core",
+ "windows",
+ "windows-core",
 ]
 
 [[package]]
