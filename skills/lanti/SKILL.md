@@ -40,6 +40,7 @@ lanti annotations @KEY --json
 Replace the example key, page, quote and agent name. `--comment` adds a comment to it.
 The quote must match one place exactly: when it matches several, the error lists each, so give the page or a longer quote.
 Check existing highlights before repeating an edit.
+To change or delete one, take its `id` from `lanti annotations @KEY --json`: `lanti annotate edit @KEY --id ID --text "…"` (its comment; `--color` its colour), `lanti annotate delete @KEY --id ID`. Touch the user's own, those without your name in `by`, only if asked.
 Annotations go in the item's `annotation.jsonc` and the original PDF stays as it is. Never write to a PDF in the library: for an edited copy, give `-o` a path in the item's `assets/`.
 
 # Organise

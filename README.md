@@ -38,7 +38,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 - Drag a tab out to give it a window of its own. A paper open in two windows shows the same marks in both.
 - Exchange annotations with other PDF programs as XFDF, or export a copy of the paper with them on its pages.
 - Writing in LaTeX, jump from a line in your editor to its place in the PDF and back, with SyncTeX.
-- Any other PDF opens in a full reader and editor: tabs, search, text recognition for scans, page editing, forms and signatures.
+- Any other PDF opens in a full reader and editor: tabs, search, text recognition for scans, editing of text and pages, forms, signatures, measuring, and two versions laid over each other.
 
 **With your agents**
 
