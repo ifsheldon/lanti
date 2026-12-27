@@ -5,6 +5,7 @@
 #   scripts/web.sh                 # release, into target/web
 #   scripts/web.sh --dev --out D   # Rune's web-build.sh options pass through
 #   scripts/web.sh --opt           # smallest wasm: what the site deploys
+#   scripts/web.sh --services      # with text recognition and Google Drive, which the trial is without
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # Calling the toolchain's own cargo directly skips rustup's proxy, so keep rustup's shims ahead
@@ -19,7 +20,7 @@ fi
 cargo=${CARGO:-$(rustup which cargo 2>/dev/null || command -v cargo)}
 manifest=$("$cargo" metadata --format-version 1 | python3 -c 'import json,sys; print(next(p["manifest_path"] for p in json.load(sys.stdin)["packages"] if p["name"] == "rune"))')
 rune=$(dirname "$(dirname "$(dirname "$manifest")")")
-out=target/web given=false watch=false dev=false opt=false names=false
+out=target/web given=false watch=false dev=false opt=false names=false services=false
 args=()
 while (($#)); do
   case $1 in
@@ -27,6 +28,7 @@ while (($#)); do
     --watch) watch=true; args+=(--watch); shift ;;
     --dev) dev=true; args+=(--dev); shift ;;
     --names) names=true; args+=(--names); shift ;;
+    --services) services=true; args+=(--features web-services); shift ;;
     # wasm-opt runs below instead of inside web-build.sh, which calls it without
     # --enable-exception-handling: wasm-bindgen 0.2.130 writes a `try_table` into its glue, and
     # wasm-opt refuses to validate a module using a feature it wasn't told about.
@@ -35,12 +37,15 @@ while (($#)); do
   esac
 done
 $given || args+=(--out "$out")
+# Vector instructions: the page rasteriser unrolls its blending ten times without them, 5 MB of the
+# module. Every browser with WebGPU has them, and the trial asks for WebGPU before it loads anything.
+simd="-C target-feature=+simd128"
 ROOT=$PWD
 . scripts/brand.sh
 build=(bash "$rune/scripts/web-build.sh" "$LOWER-desktop" --no-default-features)
 # --watch rebuilds until stopped, so its page stays Rune's own: no icon, titled Rune, and no fonts
 # for editing page text to fall back to.
-$watch && exec "${build[@]}" "${args[@]}"
+$watch && RUSTFLAGS=$simd exec "${build[@]}" "${args[@]}"
 # The page is this script's (apps/desktop/assets/web): the loading screen, the title and the icons.
 build+=(--no-html)
 # Keep the main download small. Use Rune's size preset for the optimized build, but let
@@ -55,7 +60,7 @@ $dev || export CARGO_PROFILE_RELEASE_LTO=${CARGO_PROFILE_RELEASE_LTO:-fat}
 # every document script would say so. No assertions for this profile (release's setting); the dev
 # build stays unoptimized, which is what makes it fast.
 $dev && export CARGO_PROFILE_WEB_DEV_DEBUG_ASSERTIONS=false
-"${build[@]}" "${args[@]}"
+RUSTFLAGS=$simd "${build[@]}" "${args[@]}"
 if $opt; then
   # The pinned binaryen (scripts/install-binaryen.sh), not whatever wasm-opt is on PATH: an older
   # one doesn't know the features this module uses and refuses it. Set WASM_OPT to choose one.
@@ -66,10 +71,12 @@ if $opt; then
   # about half a minute.
   flags=(--enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-reference-types
     --enable-exception-handling --enable-multivalue --enable-mutable-globals)
-  "$wasm_opt" -Oz --converge ${keep[@]+"${keep[@]}"} "${flags[@]}" "$out/app_bg.wasm" -o "$out/app_bg.wasm.opt"
+  # The main module's own; the signing module, which uses the rest, is built without them.
+  main=("${flags[@]}" --enable-simd)
+  "$wasm_opt" -Oz --converge ${keep[@]+"${keep[@]}"} "${main[@]}" "$out/app_bg.wasm" -o "$out/app_bg.wasm.opt"
   # Stream the code and the initial memory image in parallel. Rust's wasm32 stack occupies
   # the first MiB. Extract only after --converge: running the pass twice loses the data.
-  "$wasm_opt" ${keep[@]+"${keep[@]}"} "${flags[@]}" "$out/app_bg.wasm.opt" -o "$out/app_bg.wasm" \
+  "$wasm_opt" ${keep[@]+"${keep[@]}"} "${main[@]}" "$out/app_bg.wasm.opt" -o "$out/app_bg.wasm" \
     --separate-data-segments="$out/app.data" --pass-arg=separate-data-segments-global-base@1048576
   rm "$out/app_bg.wasm.opt"
 fi
@@ -82,6 +89,8 @@ web=apps/desktop/assets/web
 # recognition is asked for, so app_bg.wasm carries neither OCR nor models. SIMD128 makes rten's
 # GEMM 26-34x faster than without it, and the ocr-wasm profile gives it full optimisation; never
 # relaxed-simd, which a browser may not implement.
+# Only with --services; not indented, so upstream's changes to it still merge.
+if $services; then
 ocr_profile=ocr-wasm
 ocr_dir=$ocr_profile
 if $dev; then
@@ -111,6 +120,7 @@ fi
 sed "s|%OCR_MODEL_BASE%|https://anoma.ly/release/$LOWER/files/|g" \
   "$web/ocr/ocr-storage.js" > "$out/ocr/ocr-storage.js"
 cp "$web/ocr/ocr-worker.js" "$web/ocr/ocr-bridge.js" "$out/ocr/"
+fi
 # Local plugin engine: a separate module loaded only inside one dedicated Web Worker per enabled
 # plugin (crates/plugins-wasm), so app_bg.wasm carries neither the plugin VM nor its shader
 # compiler. The worker's linear memory is capped at 64 MiB at link time so one plugin cannot
@@ -185,7 +195,7 @@ PY
 # Google Drive's Open with and New (src/drive): drive.js picks the site's OAuth client by host;
 # READER_GOOGLE_CLIENT_ID stamps another into the page instead (a test's, a fork's).
 google_client_id=${READER_GOOGLE_CLIENT_ID:-}
-opt=$opt dev=$dev google_client_id=$google_client_id python3 - "$out" "$web" "$icons/icon-128.png" "$NAME" "$VERSION" <<'PY'
+opt=$opt dev=$dev services=$services google_client_id=$google_client_id python3 - "$out" "$web" "$icons/icon-128.png" "$NAME" "$VERSION" <<'PY'
 import base64, gzip, hashlib, html, json, os, pathlib, re, shutil, sys
 out, web, icon, name, version = sys.argv[1:]
 out, web = pathlib.Path(out), pathlib.Path(web)
@@ -267,6 +277,8 @@ if os.environ["dev"] == "true":
 # app_bg.wasm is served from R2 behind the Worker (content-addressed under wasm/<sha256>/),
 # so it is not bound by Workers Static Assets' 25 MiB per-file limit.
 print(f"{out}/{wasm_rel}: {len(wasm):,} bytes raw, {len(gzip.compress(wasm, mtime=0)):,} bytes gzip")
+if os.environ["services"] != "true":
+    sys.exit()
 ocr_wasm = (out / "ocr" / "ocr_bg.wasm").read_bytes()
 print(f"{out}/ocr/ocr_bg.wasm: {len(ocr_wasm):,} bytes raw, {len(gzip.compress(ocr_wasm, mtime=0)):,} bytes gzip")
 PY

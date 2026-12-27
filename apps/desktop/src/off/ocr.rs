@@ -36,6 +36,29 @@ impl Ocr {
     }
 }
 
+/// What the browser build asks of its own recogniser (src/ocr_web.rs), which the trial is without.
+#[cfg(target_arch = "wasm32")]
+impl Ocr {
+    pub fn referenced_paths(&self) -> Vec<std::path::PathBuf> {
+        Vec::new()
+    }
+    pub fn save_active(&self) -> bool {
+        false
+    }
+    pub fn recognize_document(&mut self, _doc: Document) {}
+    pub fn prompt(&self) -> Option<WebOcrPrompt> {
+        None
+    }
+    pub fn stop_download(&mut self) {}
+    pub fn stop_batch(&mut self) {}
+    pub fn retry(&mut self, _doc: Option<Document>) {}
+    pub fn dismiss(&mut self) {}
+    pub fn view(&mut self, _doc: &Document, _vis: std::ops::Range<usize>) {}
+    pub fn advance(&mut self) -> Vec<(u64, usize)> {
+        Vec::new()
+    }
+}
+
 #[derive(Clone)]
 pub struct Recognizer;
 

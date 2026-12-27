@@ -58,7 +58,8 @@ pub static ALL: [Task; 17] = [
 /// which starts the app as usual.
 pub fn from_query(query: &str) -> Option<&'static Task> {
     let slug = query.trim_start_matches('?').split('&').find_map(|pair| pair.strip_prefix("tool="))?;
-    ALL.iter().find(|t| t.slug == slug)
+    // A build without the tool (the trial has no Word or Excel) has no such task either.
+    ALL.iter().find(|t| t.slug == slug && crate::commands::by_id(t.command).is_some())
 }
 
 /// `query` without its `tool`, the rest as it was.

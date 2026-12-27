@@ -37,8 +37,12 @@ impl MobileView {
         let (export_format, ext) = match format {
             Format::Text => (reader_export::Format::Text, "txt"),
             Format::Markdown => (reader_export::Format::Markdown, "md"),
+            #[cfg(feature = "office")]
             Format::Word => (reader_export::Format::Docx, "docx"),
+            #[cfg(feature = "office")]
             Format::Excel => (reader_export::Format::Xlsx, "xlsx"),
+            #[cfg(not(feature = "office"))]
+            Format::Word | Format::Excel => return Err("unavailable".to_owned()),
             Format::Reduce => unreachable!(),
         };
         let pages: Vec<usize> = (0..doc.page_count()).collect();

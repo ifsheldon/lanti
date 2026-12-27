@@ -803,6 +803,7 @@ pub(crate) fn apply_at(s: &mut App, i: usize, op: Op) -> bool {
 
 /// Apply an operation to tab `i` without recording an undo step or clearing redo (a document
 /// script timer tick updating a live field), and show it.
+#[cfg(feature = "scripts")]
 pub(crate) fn apply_unrecorded_at(s: &mut App, i: usize, op: Op) -> bool {
     let Some(ed) = editor_at(s, i) else { return false };
     match ed.doc.apply_unrecorded(op) {
@@ -820,6 +821,7 @@ pub(crate) fn apply_unrecorded_at(s: &mut App, i: usize, op: Op) -> bool {
 
 /// Tab `i`'s document as it is now is its clean point: what its open scripts drew into its form
 /// as it opened isn't a change to save (closing doesn't ask about it).
+#[cfg(any(feature = "scripts", feature = "web-services"))]
 pub(crate) fn settle_clean(s: &mut App, i: usize) {
     if let Some(ed) = s.tabs.get_mut(i).and_then(|t| t.edit.editor.as_mut()) {
         ed.saved = ed.doc.state_mark();

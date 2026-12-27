@@ -53,6 +53,8 @@ enum Needs {
     NativeOcr,
     /// The browser's Google Drive files (src/drive).
     Drive,
+    /// Export to Word and Excel.
+    Office,
 }
 
 impl Needs {
@@ -66,6 +68,7 @@ impl Needs {
             Needs::Quit => !cfg!(target_arch = "wasm32"),
             Needs::Windows => crate::windows::BUILT,
             Needs::Ocr => cfg!(feature = "ocr-native"),
+            Needs::Office => cfg!(feature = "office"),
             // Upstream's browser app has both text recognition and Drive, on upstream's servers and
             // Google client; ours is a page to try the reader on, which has neither.
             Needs::Drive => false,
@@ -837,8 +840,8 @@ fn table() -> Vec<Command> {
         plain("File", msg::SAVE_AS_PDF, crate::print::save_as_pdf).doc().needs(Needs::Printing),
         plain("File", msg::EXPORT_MARKDOWN, |s, _| crate::export::open(s, crate::export::Kind::Markdown)).sub_(msg::EXPORT, msg::EXPORT_AS_MARKDOWN).pinned("export-markdown", &crate::toolbox::TO_MARKDOWN),
         plain("File", msg::EXPORT_TEXT, |s, _| crate::export::open(s, crate::export::Kind::Text)).sub_(msg::EXPORT, msg::EXPORT_AS_TEXT).pinned("export-text", &crate::toolbox::TO_TEXT),
-        plain("File", msg::EXPORT_WORD, |s, _| crate::export::open(s, crate::export::Kind::Word)).sub_(msg::EXPORT, msg::EXPORT_AS_WORD).pinned("export-word", &crate::toolbox::TO_WORD),
-        plain("File", msg::EXPORT_EXCEL, |s, _| crate::export::open(s, crate::export::Kind::Excel)).sub_(msg::EXPORT, msg::EXPORT_AS_EXCEL).pinned("export-excel", &crate::toolbox::TO_EXCEL),
+        plain("File", msg::EXPORT_WORD, |s, _| crate::export::open(s, crate::export::Kind::Word)).sub_(msg::EXPORT, msg::EXPORT_AS_WORD).pinned("export-word", &crate::toolbox::TO_WORD).needs(Needs::Office),
+        plain("File", msg::EXPORT_EXCEL, |s, _| crate::export::open(s, crate::export::Kind::Excel)).sub_(msg::EXPORT, msg::EXPORT_AS_EXCEL).pinned("export-excel", &crate::toolbox::TO_EXCEL).needs(Needs::Office),
         plain("File", msg::EXPORT_PAGE_IMAGES, |s, _| crate::image_export::open_pages(s)).sub_(msg::EXPORT, msg::EXPORT_AS_IMAGES).id_("export-images").tool("export-images", &ic::PHOTO).when(has_document).doc(),
         plain("File", msg::EXPORT_EMBEDDED_IMAGES, |s, _| crate::image_export::open_embedded(s)).sub_(msg::EXPORT, msg::EXPORT_AS_EMBEDDED_IMAGES).pinned("export-embedded-images", &crate::toolbox::EMBEDDED_IMAGES),
         plain("File", msg::MEASURE_EXPORT_CSV_MENU, crate::edit::measure::export_csv_dialog).sub_(msg::EXPORT, msg::MEASURE_EXPORT_CSV).id_("export-takeoff-csv").tool("export-takeoff-csv", &crate::toolbox::TAKEOFF_CSV).when(has_document).doc(),

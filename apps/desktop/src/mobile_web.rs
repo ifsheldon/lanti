@@ -212,7 +212,7 @@ fn init() -> Browser {
     let dark_pages_default = dark_pages_default();
     reader.set_dark_pages_default(dark_pages_default);
     reader.whats_new = crate::whats_new::launch();
-    reader.recognizes = true;
+    reader.recognizes = cfg!(feature = "web-services");
     // The desktop view's Keep recent files: off, what an earlier visit kept goes too.
     let keep_recents = crate::recents::enabled();
     reader.set_keep_recents(keep_recents);

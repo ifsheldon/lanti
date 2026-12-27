@@ -7,7 +7,7 @@ pub use reader_view_core::ocr::{WebOcrErrorKind, WebOcrPrompt};
 pub const AUTO_SETTING: &str = "auto-ocr";
 
 /// How long the searchable-PDF confirmation pill stays, unless the pointer rests on it.
-#[cfg(any(feature = "ocr-native", target_arch = "wasm32"))]
+#[cfg(any(feature = "ocr-native", feature = "web-services"))]
 pub(crate) const DONE_LIFE: std::time::Duration = std::time::Duration::from_secs(4);
 
 /// Whether scanned pages in view are recognised automatically in the background.
@@ -16,7 +16,7 @@ pub fn auto_enabled() -> bool {
 }
 
 /// The Save dialog's options for `Save searchable PDF…`, suggesting `<stem>-searchable.pdf`.
-#[cfg(any(feature = "ocr-native", target_arch = "wasm32"))]
+#[cfg(any(feature = "ocr-native", feature = "web-services"))]
 pub(crate) fn save_dialog_options(path: &std::path::Path, title: &str) -> rune::FileDialogOptions {
     let stem = path.file_stem().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| title.to_string());
     let directory = path.parent().map(std::path::Path::to_path_buf);
@@ -38,7 +38,7 @@ pub(crate) fn save_dialog_options(path: &std::path::Path, title: &str) -> rune::
 /// Shared by `src/ocr.rs` (driven to completion on a background thread with per-page progress) and
 /// `src/ocr_web.rs` (stepped within each frame's budget so the progress bar paints and Cancel stays
 /// responsive on the browser's single thread).
-#[cfg(any(feature = "ocr-native", target_arch = "wasm32"))]
+#[cfg(any(feature = "ocr-native", feature = "web-services"))]
 pub struct SearchableBuild {
     doc: reader_core::Document,
     edit: reader_ops::edit::EditDoc,
@@ -47,7 +47,7 @@ pub struct SearchableBuild {
     total: usize,
 }
 
-#[cfg(any(feature = "ocr-native", target_arch = "wasm32"))]
+#[cfg(any(feature = "ocr-native", feature = "web-services"))]
 impl SearchableBuild {
     pub fn open(
         doc: reader_core::Document,

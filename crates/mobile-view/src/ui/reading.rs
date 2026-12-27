@@ -192,7 +192,9 @@ impl<H: Host> Ui<'_, H> {
         if empty {
             let words = doc.text_page(s.page()).map(|p| p.text()).unwrap_or_default();
             if words.trim().is_empty() {
-                content = content.child(row().w_full().justify_center().py(24.).child(self.primary(t::ocr_web_find(), |s| s.show(Some(Sheet::Ocr)))));
+                if s.recognizes {
+                    content = content.child(row().w_full().justify_center().py(24.).child(self.primary(t::ocr_web_find(), |s| s.show(Some(Sheet::Ocr)))));
+                }
             } else {
                 content = content.child(text(words).font(font).color(fg).w_full().wrap_anywhere());
             }

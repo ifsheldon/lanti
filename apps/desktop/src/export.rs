@@ -133,8 +133,12 @@ fn start(s: &mut App, path: crate::files::Target) {
         format: match kind {
             Kind::Markdown => reader_export::Format::Markdown,
             Kind::Text => reader_export::Format::Text,
+            #[cfg(feature = "office")]
             Kind::Word => reader_export::Format::Docx,
+            #[cfg(feature = "office")]
             Kind::Excel => reader_export::Format::Xlsx,
+            #[cfg(not(feature = "office"))]
+            Kind::Word | Kind::Excel => return,
         },
         sheets: [reader_export::Sheets::Table, reader_export::Sheets::Page, reader_export::Sheets::Document][st.sheets.min(2)],
         text_mode: [reader_export::TextMode::Paragraphs, reader_export::TextMode::Lines, reader_export::TextMode::Layout][st.layout.min(2)],

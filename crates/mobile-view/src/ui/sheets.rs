@@ -398,7 +398,9 @@ impl<H: Host> Ui<'_, H> {
                 items.push(self.menu_row(t::web_arrange_pages(), &ic::OUTLINE_SLIDERS, |s| s.show(Some(Arrange))));
                 rule(&mut items);
                 items.push(self.menu_row(t::web_export_reduce(), &ic::OUTLINE_SHARE, |s| s.show(Some(Export))));
-                items.push(self.menu_row(t::ocr_web_find(), &ic::MAGNIFYING_GLASS, |s| s.show(Some(Ocr))));
+                if s.recognizes {
+                    items.push(self.menu_row(t::ocr_web_find(), &ic::MAGNIFYING_GLASS, |s| s.show(Some(Ocr))));
+                }
                 rule(&mut items);
                 items.push(self.menu_row(t::settings(), &ic::SETTINGS_GEAR, |s| s.show(Some(Settings))));
             }
@@ -478,6 +480,9 @@ impl<H: Host> Ui<'_, H> {
                     (t::mobile_export_excel(), Format::Excel),
                     (t::reduce_title(), Format::Reduce),
                 ] {
+                    if !cfg!(feature = "office") && matches!(format, Format::Word | Format::Excel) {
+                        continue;
+                    }
                     items.push(self.item(label, move |s| {
                         if s.export(format).is_ok() {
                             s.show(None);
@@ -525,7 +530,7 @@ impl<H: Host> Ui<'_, H> {
                     (t::save_as(), Request::Save as fn(String, Vec<u8>) -> Request),
                     (t::ocr_models_download(), Request::Download),
                     (t::mobile_share(), Request::Share),
-                    (t::web_save_to_drive(), Request::DriveSave),
+                    // Upstream saves to Google Drive here too, with its own Google client; ours has none.
                 ] {
                     items.push(self.item(label, move |s| s.send_pdf(request)));
                 }

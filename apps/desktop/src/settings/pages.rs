@@ -213,7 +213,10 @@ fn reader(s: &App, k: &Kit) -> El {
         .key("auto-save-switch");
     rows.push(setting(k, "auto-save", t::auto_save(), Some(t::auto_save_about()), Some(auto_save)));
     // Active content: document scripts, embedded audio/video, and interactive 3D (all on by default).
-    let mut active = vec![crate::js::setting(s, k), crate::media::setting(s, k), crate::scene3d::setting(s, k)];
+    let mut active = vec![crate::media::setting(s, k), crate::scene3d::setting(s, k)];
+    if cfg!(feature = "scripts") {
+        active.insert(0, crate::js::setting(s, k));
+    }
     if crate::scene3d::enabled() {
         let auto_3d = Switch::new(crate::scene3d::opens_automatically())
             .label(t::settings_3d_open())

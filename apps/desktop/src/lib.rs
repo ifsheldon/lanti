@@ -33,7 +33,10 @@ pub mod default_app;
 pub mod default_app;
 // Google Drive's Open with and New in the browser build (assets/web/drive.js): only a visit Drive
 // opened (`?state=`) loads anything for it.
-#[cfg(any(test, target_arch = "wasm32"))]
+#[cfg(any(test, all(target_arch = "wasm32", feature = "web-services")))]
+pub mod drive;
+#[cfg(all(not(test), target_arch = "wasm32", not(feature = "web-services")))]
+#[path = "off/drive.rs"]
 pub mod drive;
 pub mod documents;
 pub mod edit;
@@ -46,6 +49,10 @@ pub mod groups;
 pub mod rail;
 pub mod i18n;
 pub mod image_export;
+#[cfg(feature = "scripts")]
+pub mod js;
+#[cfg(not(feature = "scripts"))]
+#[path = "off/js.rs"]
 pub mod js;
 pub mod plugins;
 pub mod keymap;
@@ -66,11 +73,11 @@ pub mod open_url;
 #[cfg(feature = "ocr-native")]
 pub mod ocr;
 // The browser build: text recognition in its own module beside the page (assets/web/ocr),
-// loaded only when a page turns out to be a scan.
-#[cfg(all(not(feature = "ocr-native"), target_arch = "wasm32"))]
+// loaded only when a page turns out to be a scan. The trial has none (`web-services`).
+#[cfg(all(not(feature = "ocr-native"), target_arch = "wasm32", feature = "web-services"))]
 #[path = "ocr_web.rs"]
 pub mod ocr;
-#[cfg(all(not(feature = "ocr-native"), not(target_arch = "wasm32")))]
+#[cfg(all(not(feature = "ocr-native"), not(all(target_arch = "wasm32", feature = "web-services"))))]
 #[path = "off/ocr.rs"]
 pub mod ocr;
 // The browser prompt's states, shared by every build (src/ocr_types.rs), and its pill.
