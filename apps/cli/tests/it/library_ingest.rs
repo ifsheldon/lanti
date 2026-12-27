@@ -487,6 +487,13 @@ fn unrecognised_or_offline_still_makes_an_item() {
     assert_eq!(e.refused(&["a talk I heard about"]).1, 2);
     let r = e.added(&["--as-is", "a talk I heard about"]);
     assert_eq!(e.json(&["show", r["key"].as_str().unwrap()], None).0["title"], "a talk I heard about");
+    // Every character of it, LaTeX's own too.
+    let odd = r"Sets {a_i} and C:\temp ~ x^2, {";
+    let r = e.added(&["--as-is", odd]);
+    assert_eq!(e.json(&["show", r["key"].as_str().unwrap()], None).0["title"], odd);
+    // An address's brace doesn't end the field it is written in.
+    let (r, _) = e.json(&["add", "--as-is", "-"], Some(b"https://x.org/{a"));
+    assert_eq!(e.json(&["show", r["results"][0]["key"].as_str().unwrap()], None).0["fields"]["url"], "https://x.org/%7Ba");
     let (r, code) = add_file(&e, "notes.txt", b"plain words", &["--as-is"]);
     assert_eq!((code, r["results"][0]["key"].as_str()), (0, Some("notes")), "{r}");
     assert_eq!(e.read("refs/notes/notes.txt"), "plain words");

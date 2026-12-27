@@ -6,8 +6,9 @@
 use crate::source::{Creator, Item};
 use lanti_library::bibtex::Entry;
 use lanti_library::ids;
-use ref_formats::bibtex_item::{FIELDS, NUMBERS, escape};
+use ref_formats::bibtex_item::{FIELDS, NUMBERS};
 use ref_formats::date::str_to_date;
+use ref_formats::latex::escape;
 use ref_formats::schema::{base_field, primary_creator};
 
 /// Where Zotero's export writes a base field, beyond `bibtex_item::FIELDS`: a name for each type of item.

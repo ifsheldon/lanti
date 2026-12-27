@@ -352,69 +352,6 @@ pub fn read(e: &Entry) -> Item {
     item
 }
 
-/// `escapeSpecialCharacters`: LaTeX's special characters escaped; a brace gets an invisible
-/// partner (`\vphantom`) so it balances, and the partners are dropped again where the text's
-/// own braces already pair up.
-///
-/// The translator drops the partners with a regex in a loop, `\\vphantom{\\}}((?:.(?!\\vphantom
-/// {\\}}))*)\\vphantom{\\{}` → `$1` until it stops matching: the first `{` whose partner can
-/// reach a `}`'s without passing another `{` or a line break pairs with the last such `}`. That
-/// is a stack per line: a run of `}` (no `{` between) pairs its last ones with the `{` still
-/// open, innermost first. One pass, the same output as the loop (which was quadratic: 4 s for
-/// a 20 KB title of `{`s then `}`s).
-pub fn escape(s: &str) -> String {
-    let chars: Vec<char> = s.chars().collect();
-    let mut paired = vec![false; chars.len()];
-    let mut open: Vec<usize> = Vec::new();
-    let mut run: Vec<usize> = Vec::new();
-    let flush = |open: &mut Vec<usize>, run: &mut Vec<usize>, paired: &mut [bool]| {
-        let k = run.len().min(open.len());
-        for &i in &run[run.len() - k..] {
-            paired[i] = true;
-        }
-        for i in open.drain(open.len() - k..) {
-            paired[i] = true;
-        }
-        run.clear();
-    };
-    for (i, c) in chars.iter().enumerate() {
-        match c {
-            '{' => {
-                flush(&mut open, &mut run, &mut paired);
-                open.push(i);
-            }
-            '}' => run.push(i),
-            '\n' | '\r' | '\u{2028}' | '\u{2029}' => {
-                flush(&mut open, &mut run, &mut paired);
-                open.clear();
-            }
-            _ => {}
-        }
-    }
-    flush(&mut open, &mut run, &mut paired);
-    let mut out = String::with_capacity(s.len());
-    for (i, &c) in chars.iter().enumerate() {
-        match c {
-            '|' => out.push_str("{\\textbar}"),
-            '<' => out.push_str("{\\textless}"),
-            '>' => out.push_str("{\\textgreater}"),
-            '~' => out.push_str("{\\textasciitilde}"),
-            '^' => out.push_str("{\\textasciicircum}"),
-            '\\' => out.push_str("{\\textbackslash}"),
-            '{' if paired[i] => out.push_str("\\{"),
-            '{' => out.push_str("\\{\\vphantom{\\}}"),
-            '}' if paired[i] => out.push_str("\\}"),
-            '}' => out.push_str("\\vphantom{\\{}\\}"),
-            '#' | '$' | '%' | '&' | '_' => {
-                out.push('\\');
-                out.push(c);
-            }
-            c => out.push(c),
-        }
-    }
-    out
-}
-
 /// Braces around words with capitals, except a first word whose only capital is its first
 /// letter: `(.)\b([\p{L}\d]*\p{Lu}[\p{L}\d]*)|^([\p{L}\d]+\p{Lu}[\p{L}\d]*)` → `$1{$2$3}`, with
 /// JavaScript's ASCII-only `\b`.
@@ -460,9 +397,9 @@ fn field(e: &mut Entry, name: &str, value: &str, how: How) -> bool {
     let verbatim = matches!(name, "url" | "doi" | "file" | "lccn");
     let mut v = value.to_string();
     if name == "url" {
-        v = v.replace('{', "%7B").replace('}', "%7D");
+        v = latex::escape_url(&v);
     } else if how == How::Text && !verbatim {
-        v = escape(&v);
+        v = latex::escape(&v);
         if CASE_PROTECTED.contains(&name) {
             v = protect_caps(&v);
         }
@@ -573,7 +510,7 @@ pub fn write(item: &Item) -> Entry {
                 }
                 None => last,
             };
-            s = escape(&s);
+            s = latex::escape(&s);
             if c.first.is_none() {
                 s = format!("{{{s}}}");
             } else {

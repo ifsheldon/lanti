@@ -22,6 +22,7 @@ mod unavailable;
 
 use crate::ids::Identifier;
 use ref_formats::bibtex::Entry;
+use ref_formats::latex::{escape, escape_url};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -185,43 +186,27 @@ impl Recognized {
         let mut e = Entry::new(if chapter { "incollection" } else { "article" }, "new");
         let mut set = |name: &str, v: &Option<String>| {
             if let Some(v) = v.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
-                e.set(name, latex_text(v));
+                e.set(name, v);
             }
         };
-        let authors: Vec<String> = self.authors.iter().filter(|(g, f)| !g.trim().is_empty() || !f.trim().is_empty()).map(|(g, f)| if g.trim().is_empty() { latex_text(f.trim()) } else { format!("{}, {}", latex_text(f.trim()), latex_text(g.trim())) }).collect();
+        let text = |v: &Option<String>| v.as_deref().map(escape);
+        let authors: Vec<String> = self.authors.iter().filter(|(g, f)| !g.trim().is_empty() || !f.trim().is_empty()).map(|(g, f)| if g.trim().is_empty() { escape(f.trim()) } else { format!("{}, {}", escape(f.trim()), escape(g.trim())) }).collect();
         if !authors.is_empty() {
             set("author", &Some(authors.join(" and ")));
         }
-        set("title", &self.title);
-        set(if chapter { "booktitle" } else { "journal" }, &self.container);
-        set("volume", &self.volume);
-        set("number", &self.issue);
-        set("pages", &self.pages);
-        set("year", &self.year);
-        set("publisher", &self.publisher);
-        set("issn", &self.issn);
-        set("url", &self.url);
-        set("language", &self.language);
-        set("abstract", &self.abstract_);
+        set("title", &text(&self.title));
+        set(if chapter { "booktitle" } else { "journal" }, &text(&self.container));
+        set("volume", &text(&self.volume));
+        set("number", &text(&self.issue));
+        set("pages", &text(&self.pages));
+        set("year", &text(&self.year));
+        set("publisher", &text(&self.publisher));
+        set("issn", &text(&self.issn));
+        set("url", &self.url.as_deref().map(escape_url));
+        set("language", &text(&self.language));
+        set("abstract", &text(&self.abstract_));
         e
     }
-}
-
-/// Plain text as a BibTeX value: braces dropped (the parser counts them, escaped or not) and
-/// LaTeX's special characters escaped.
-pub fn latex_text(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '{' | '}' | '\\' => {}
-            '&' | '%' | '$' | '#' => {
-                out.push('\\');
-                out.push(c);
-            }
-            c => out.push(c),
-        }
-    }
-    out
 }
 
 /// What the resolver gave for an identifier.

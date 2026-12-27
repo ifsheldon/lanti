@@ -1,9 +1,12 @@
-//! LaTeX in BibTeX values. Two jobs:
+//! LaTeX in BibTeX values. Three jobs:
 //! - [`clean`]: plain Unicode text for display and search: escapes become characters,
 //!   protective braces and formatting commands go, `--` becomes an en dash.
 //! - [`unescape`]: the canonical form `ref.bib` is written in (spec 4.4: UTF-8 written directly):
 //!   only accent and letter escapes (`{\"u}`, `\ss`) become characters; everything else
 //!   (`\&`, math, case-protecting braces) stays as written, since LaTeX needs it.
+//! - [`escape`]: plain text as LaTeX. A port of `escapeSpecialCharacters` in Zotero's "BibTeX"
+//!   translator (`BibTeX.js`), "Copyright (C) 2019 CHNM, Simon Kornblith, Richard Karnesky and
+//!   Emiliano heyns". Licensed under the GNU Affero General Public License, version 3 or later.
 
 use crate::text::collapse_ws;
 use unicode_normalization::UnicodeNormalization;
@@ -388,6 +391,75 @@ fn command(c: &[char], i: &mut usize, out: &mut String, depth: usize) {
             }
         }
     }
+}
+
+/// Plain text as LaTeX: its special characters escaped. A brace gets an invisible partner
+/// (`\vphantom`) so it balances, and the partners are dropped again where the text's own braces
+/// already pair up.
+///
+/// The translator drops the partners with a regex in a loop, `\\vphantom{\\}}((?:.(?!\\vphantom
+/// {\\}}))*)\\vphantom{\\{}` → `$1` until it stops matching: the first `{` whose partner can
+/// reach a `}`'s without passing another `{` or a line break pairs with the last such `}`. That
+/// is a stack per line: a run of `}` (no `{` between) pairs its last ones with the `{` still
+/// open, innermost first. One pass, the same output as the loop (which was quadratic: 4 s for
+/// a 20 KB title of `{`s then `}`s).
+pub fn escape(s: &str) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    let mut paired = vec![false; chars.len()];
+    let mut open: Vec<usize> = Vec::new();
+    let mut run: Vec<usize> = Vec::new();
+    let flush = |open: &mut Vec<usize>, run: &mut Vec<usize>, paired: &mut [bool]| {
+        let k = run.len().min(open.len());
+        for &i in &run[run.len() - k..] {
+            paired[i] = true;
+        }
+        for i in open.drain(open.len() - k..) {
+            paired[i] = true;
+        }
+        run.clear();
+    };
+    for (i, c) in chars.iter().enumerate() {
+        match c {
+            '{' => {
+                flush(&mut open, &mut run, &mut paired);
+                open.push(i);
+            }
+            '}' => run.push(i),
+            '\n' | '\r' | '\u{2028}' | '\u{2029}' => {
+                flush(&mut open, &mut run, &mut paired);
+                open.clear();
+            }
+            _ => {}
+        }
+    }
+    flush(&mut open, &mut run, &mut paired);
+    let mut out = String::with_capacity(s.len());
+    for (i, &c) in chars.iter().enumerate() {
+        match c {
+            '|' => out.push_str("{\\textbar}"),
+            '<' => out.push_str("{\\textless}"),
+            '>' => out.push_str("{\\textgreater}"),
+            '~' => out.push_str("{\\textasciitilde}"),
+            '^' => out.push_str("{\\textasciicircum}"),
+            '\\' => out.push_str("{\\textbackslash}"),
+            '{' if paired[i] => out.push_str("\\{"),
+            '{' => out.push_str("\\{\\vphantom{\\}}"),
+            '}' if paired[i] => out.push_str("\\}"),
+            '}' => out.push_str("\\vphantom{\\{}\\}"),
+            '#' | '$' | '%' | '&' | '_' => {
+                out.push('\\');
+                out.push(c);
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// An address as the value of a `url` field, which is no LaTeX: as it is, but for braces, which aren't
+/// valid in one and could end the field early. They are percent-encoded.
+pub fn escape_url(url: &str) -> String {
+    url.replace('{', "%7B").replace('}', "%7D")
 }
 
 /// The canonical form of a value's text: accent and letter escapes as UTF-8 characters, the

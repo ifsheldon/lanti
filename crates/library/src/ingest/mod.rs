@@ -29,7 +29,7 @@ use crate::kept::Kept;
 use crate::lock::{self, LockEntry};
 use crate::net::{Address, Downloader, NetError, NetErrorKind, Recognized, Recognizer, RecognizerInput, Resolver};
 use crate::scan::Library;
-use crate::{Collection, Error, Result, collection};
+use crate::{Collection, Error, Result, collection, latex};
 use dup::Rule;
 use land::{BATCH, NewItem, PdfFile, Ready};
 use std::collections::HashSet;
@@ -197,7 +197,7 @@ fn fill_from_recognized(e: &mut Entry, r: &Recognized) {
         if e.get(field).is_none()
             && let Some(v) = v
         {
-            e.set(field, crate::net::latex_text(v));
+            e.set(field, latex::escape(v));
         }
     }
 }
@@ -507,7 +507,7 @@ impl<'a> Ingest<'a> {
         let hash = lock::hash_file(path).map_err(|e| Error::io(path, e))?;
         self.duplicate_by_hash(&hash, opts)?;
         let mut entry = Entry::new("misc", "new");
-        entry.set("title", crate::net::latex_text(&path.file_stem().map_or_default(|n| n.to_string_lossy())));
+        entry.set("title", latex::escape(&path.file_stem().map_or_default(|n| n.to_string_lossy())));
         let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).filter(|e| e.bytes().all(|b| b.is_ascii_alphanumeric())).unwrap_or_default();
         let mut file = PdfFile::at(path.to_path_buf(), hash, None);
         file.ext = ext;
@@ -532,12 +532,12 @@ fn ready_text(text: &str) -> std::result::Result<Ready, AddError> {
     }
     let title = line.get(..line.floor_char_boundary(TITLE_BYTES)).unwrap_or(line);
     let mut entry = Entry::new("misc", "new");
-    entry.set("title", crate::net::latex_text(title));
+    entry.set("title", latex::escape(title));
     if ["http://", "https://"].iter().any(|p| text.starts_with(p)) && !text.contains(char::is_whitespace) {
-        entry.set("url", text);
+        entry.set("url", latex::escape_url(text));
     }
     if title != text {
-        entry.set("note", crate::net::latex_text(text));
+        entry.set("note", latex::escape(text));
     }
     Ok(Ready::New(as_is_item(entry, "it was added as text")))
 }
