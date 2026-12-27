@@ -1970,7 +1970,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "blake3",
  "clap",
@@ -2015,7 +2015,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-connector"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "blake3",
  "lanti-library",
@@ -2024,7 +2024,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-default-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "block2",
  "lanti-library",
@@ -2037,7 +2037,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-desktop"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.22.1",
  "embed-resource",
@@ -2104,7 +2104,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-library"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "blake3",
  "jiff",
@@ -2123,7 +2123,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-library-pdf"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lanti-library",
  "reader-core",
@@ -2137,7 +2137,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-library-zotero"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lanti-library",
  "lanti-library-pdf",
@@ -2150,7 +2150,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-ref-formats"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "regex",
  "roxmltree",
@@ -2160,7 +2160,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-safari"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "objc2",
  "objc2-foundation",
@@ -2168,7 +2168,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-setup"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "embed-resource",
  "lanti-default-app",
@@ -2182,7 +2182,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-state"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lanti-library",
  "rusqlite",
@@ -2190,7 +2190,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-trash"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lanti-library",
  "libc",

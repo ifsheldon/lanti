@@ -1,7 +1,7 @@
 [package]
 name = "lanti-setup"
 # The setup reports the app's version (apps/desktop/Cargo.toml, which releases stamp), not this.
-version = "0.1.0"
+version = "0.1.1"
 description = "The Windows setup: one click installs the desktop app and its CLI for the user, with no administrator"
 edition.workspace = true
 license = "AGPL-3.0-or-later"
