@@ -46,7 +46,7 @@ impl Backend {
         let mut done: Vec<Done> = Vec::new();
         for mut d in results {
             // Tried where its collection or item was, which is elsewhere now.
-            if d.job.followed && matches!(d.result, Err(AddError::Failed(_))) {
+            if d.job.followed && matches!(d.result, Err(AddError::Failed { .. })) {
                 self.ingest.borrow().retry(d.job);
                 continue;
             }
@@ -55,7 +55,7 @@ impl Backend {
                 fresh.entry(d.job.root.clone()).or_default().push((a.dir.clone(), a.item.take()));
                 // Its collection was deleted meanwhile, and takes it along to the trash.
                 if self.trash.borrow().hides_collection(&d.job.root, &d.job.opts.collection.to_string()) {
-                    d.result = Err(AddError::Failed(no_collection(&d.job.root, &d.job.opts.collection)));
+                    d.result = Err(no_collection(&d.job.root, &d.job.opts.collection).into());
                 }
             }
             self.ingest.borrow_mut().finished(d.job.id);

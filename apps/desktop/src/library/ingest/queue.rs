@@ -140,7 +140,7 @@ impl Done {
 
     /// What it was to go into isn't there.
     pub(super) fn nowhere(&self) -> bool {
-        matches!(&self.result, Err(AddError::Failed(e)) if matches!(e.code, "no_such_item" | "no_such_collection"))
+        matches!(&self.result, Err(AddError::Failed { error: e, .. }) if matches!(e.code, "no_such_item" | "no_such_collection"))
     }
 }
 
@@ -306,7 +306,7 @@ impl Queue {
         if let Err(e) = crate::background::spawn("library-ingest", move || work(shared)) {
             let mut sh = self.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             sh.running = false;
-            let failed: Vec<Done> = sh.jobs.drain(..).map(|job| Done { job, result: Err(AddError::Failed(lanti_library::Error::new("io", e.to_string()))) }).collect();
+            let failed: Vec<Done> = sh.jobs.drain(..).map(|job| Done { job, result: Err(lanti_library::Error::new("io", e.to_string()).into()) }).collect();
             sh.results.extend(failed);
         }
     }
@@ -412,13 +412,13 @@ fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<
     let project = match open.take().map_or_else(|| Open::read(&first.root), Ok) {
         Ok(o) => open.insert(o),
         Err(e) => {
-            jobs.iter().for_each(|j| finish(shared, j, Err(AddError::Failed(e.clone()))));
+            jobs.iter().for_each(|j| finish(shared, j, Err(e.clone().into())));
             return;
         }
     };
     let there = |j: &&ToAdd| match gone(&project.lib.project, j) {
         Some(e) => {
-            finish(shared, j, Err(AddError::Failed(e)));
+            finish(shared, j, Err(e.into()));
             false
         }
         None => true,
@@ -441,7 +441,7 @@ fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<
         *open = None;
         match left.collect::<Vec<_>>().as_slice() {
             [] => {}
-            [one] => finish(shared, one, Err(AddError::Failed(e))),
+            [one] => finish(shared, one, Err(e.into())),
             rest => rest.iter().for_each(|j| add(shared, net, open, std::slice::from_ref(*j))),
         }
     }

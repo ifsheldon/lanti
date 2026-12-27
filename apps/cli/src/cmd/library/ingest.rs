@@ -294,7 +294,7 @@ pub(super) fn add_all(p: &Project, requests: Vec<Asked>, dry_run: bool, again: b
                 let mut d = result_doc(&label, status);
                 d.key = Some(added.key.clone());
                 d.path = Some(rel(&p.root, &added.dir));
-                d.incomplete = added.incomplete.map(|i| IncompleteDoc { reason: i.reason.into(), message: i.message });
+                d.incomplete = added.incomplete.map(|i| IncompleteDoc { reason: i.reason.code().into(), message: i.message });
                 d.resolved = added.resolved.map(|i| IdDoc { kind: i.kind().into(), value: i.value().into() });
                 d.attachment = added.attachment.map(|e| LockEntryDoc { name: e.name, hash: e.hash, url: e.url });
                 d.download_failed = added.download_failed;
@@ -322,7 +322,7 @@ pub(super) fn add_all(p: &Project, requests: Vec<Asked>, dry_run: bool, again: b
                 d.existing = Some(ExistingDoc { key, path: rel(&p.root, &dir), rule: Some("arxiv".into()), have: Some(have), new: Some(new) });
                 d
             }
-            Err(AddError::Failed(e)) => {
+            Err(AddError::Failed { error: e, .. }) => {
                 let mut d = result_doc(&label, "failed");
                 d.error = Some(ErrorDoc::of(fail(e), &mut first_exit));
                 d
@@ -421,7 +421,7 @@ pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fa
             return Err(Fail::of("duplicate", format!("{} turns out to be {key}, which the project has already ({})", a.key, rule.describe())).file(&rel(&p.root, &dir)).hint(format!("keep one of them: move the other to the trash, or `{BIN} lib show {key}`")));
         }
         Err(AddError::OtherVersion { key, .. }) => return Err(Fail::of("duplicate", format!("{} turns out to be {key}, which the project has already", a.key))),
-        Err(AddError::Failed(e)) => {
+        Err(AddError::Failed { error: e, .. }) => {
             let missing = e.code == "attachment_missing";
             let f = fail(e);
             return Err(if missing { f.hint(format!("`{BIN} lib fetch {}` downloads it", a.key)) } else { f });

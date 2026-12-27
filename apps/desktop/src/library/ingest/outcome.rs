@@ -295,7 +295,7 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
             }
             Err(AddError::Duplicate { key, dir, .. }) => a.tally.there.push((key, dir)),
             Err(AddError::OtherVersion { key, .. }) => a.versions.push((key, job)),
-            Err(AddError::Failed(e)) => {
+            Err(AddError::Failed { error: e, .. }) => {
                 tracing::warn!("couldn't add {} to {}: {e}", job.label, job.root.display());
                 a.failed.push(Failure { label: job.label.clone(), why: errors::why(&e), tried: Tried::ToAdd(Box::new(job)) });
             }
@@ -327,11 +327,11 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
             s.library.ingest.questions.push_back(Question { job, key, have, new });
         }
         // A web page, not a PDF: it may still be worth an item with its address.
-        Err(AddError::Failed(e)) if e.code == "not_a_pdf" && matches!(job.req.input, Input::PdfUrl(_)) => {
+        Err(AddError::Failed { error: e, .. }) if e.code == "not_a_pdf" && matches!(job.req.input, Input::PdfUrl(_)) => {
             let Input::PdfUrl(url) = job.req.input else { return };
             ask(s, super::What::Text(url, t::library_unsure_not_pdf()), job.root, job.opts.collection);
         }
-        Err(AddError::Failed(e)) => {
+        Err(AddError::Failed { error: e, .. }) => {
             tracing::warn!("couldn't add {}: {e}", job.label);
             s.library.ingest.failures.push(Failure { label: job.label.clone(), why: errors::why(&e), tried: Tried::ToAdd(Box::new(job)) });
             say_failures(s);

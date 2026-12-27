@@ -96,7 +96,7 @@ impl Completing {
                     let mut lib = scan::scan(&p);
                     Ingest::new(&mut lib, network::services(&net, None)).complete(&key, Run::Real)
                 }
-                Err(e) => Err(AddError::Failed(e)),
+                Err(e) => Err(e.into()),
             }
         });
         self.running = Some((item, job));
@@ -140,8 +140,8 @@ impl Backend {
             let mut c = self.completing.borrow_mut();
             let Some(r) = c.running.as_ref().and_then(|(_, job)| job.poll()) else { return };
             let Some((mut item, _)) = c.running.take() else { return };
-            let r = r.unwrap_or_else(|e| Err(AddError::Failed(e)));
-            if std::mem::take(&mut item.followed) && matches!(r, Err(AddError::Failed(_))) {
+            let r = r.unwrap_or_else(|e| Err(e.into()));
+            if std::mem::take(&mut item.followed) && matches!(r, Err(AddError::Failed { .. })) {
                 c.waiting.push_front(item);
                 return c.next();
             }
@@ -157,10 +157,10 @@ impl Backend {
             }
             Err(e) => {
                 // Nothing went wrong when a switch is off: which one is what to say.
-                let off = matches!(&e, AddError::Failed(e) if e.code == NetErrorKind::SwitchedOff.code());
+                let off = matches!(e, AddError::Failed { net: Some(NetErrorKind::SwitchedOff), .. });
                 let why = match e {
                     AddError::Duplicate { key: other, .. } | AddError::OtherVersion { key: other, .. } => t::library_duplicate(&other),
-                    AddError::Failed(e) => errors::why(&e),
+                    AddError::Failed { error: e, .. } => errors::why(&e),
                 };
                 tracing::warn!("couldn't complete {}: {why}", dir.display());
                 self.completing.borrow_mut().failed.push((window, Failure { key, why, off }));

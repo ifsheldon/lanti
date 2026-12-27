@@ -60,7 +60,7 @@ impl Ingest<'_> {
                 return Err(Error::new("attachment_missing", format!("{key} has no identifier in its ref.bib, and its PDF {name} isn't on disk to recognise")).at(dir.join(&name)).into());
             }
             // An arXiv PDF names itself in its stamp, as at ingest: then the recogniser isn't asked.
-            match self.look(&dir.join(&name), &name).map_err(|why| Error::new(why.reason, why.message).at(dir.join(&name)))? {
+            match self.look(&dir.join(&name), &name).map_err(|why| Error::new(why.reason.code(), why.message).at(dir.join(&name)))? {
                 FirstLook::Stamp(stamp) => list = vec![Identifier::Arxiv(stamp.versioned())],
                 FirstLook::Input(input) => {
                     let r = self.services.recognizer.recognize(&input)?.ok_or_else(|| Error::new("unrecognized", "the recogniser didn't recognise it"))?;

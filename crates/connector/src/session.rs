@@ -83,7 +83,7 @@ impl Saved {
     pub fn to_json(&self) -> Value {
         // The word, and why it failed or is incomplete.
         let (status, why) = match &self.status {
-            Status::Created(why) => ("created", why.as_ref().map(|i| (i.reason, &i.message))),
+            Status::Created(why) => ("created", why.as_ref().map(|i| (i.reason.code(), &i.message))),
             Status::Duplicate => ("duplicate", None),
             Status::OtherVersion { .. } => ("other_version", None),
             Status::Failed(e) => ("failed", Some((e.code, &e.message))),

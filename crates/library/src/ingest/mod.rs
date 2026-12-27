@@ -111,12 +111,47 @@ pub enum Action {
 /// Why an item was left to be completed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Incomplete {
-    /// `unreadable` (the PDF's text can't be read), `no_text` (no text layer: a scan),
-    /// `unrecognized` (the recogniser found nothing), `offline` (the network or a service was
-    /// unreachable), `switched_off` (the person switched off what would find it), `unresolved`
-    /// (an identifier was found but no source knows it).
-    pub reason: &'static str,
+    pub reason: Reason,
     pub message: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reason {
+    /// The PDF's text can't be read.
+    Unreadable,
+    /// It has no text layer: a scan.
+    NoText,
+    /// The recogniser found nothing.
+    Unrecognized,
+    /// The network or a service was unreachable.
+    Offline,
+    /// The person switched off what would find it.
+    SwitchedOff,
+    /// An identifier was found, but no source knows it.
+    Unresolved,
+}
+
+impl Reason {
+    /// As the CLI and the browser extension are told it.
+    pub fn code(self) -> &'static str {
+        match self {
+            Reason::Unreadable => "unreadable",
+            Reason::NoText => "no_text",
+            Reason::Unrecognized => "unrecognized",
+            Reason::Offline => "offline",
+            Reason::SwitchedOff => "switched_off",
+            Reason::Unresolved => "unresolved",
+        }
+    }
+
+    /// What `e` leaves the item for: `other`, unless nobody could be asked.
+    fn of_net(e: &NetError, other: Reason) -> Reason {
+        match e.kind {
+            NetErrorKind::Network | NetErrorKind::Unavailable => Reason::Offline,
+            NetErrorKind::SwitchedOff => Reason::SwitchedOff,
+            _ => other,
+        }
+    }
 }
 
 /// What adding one input did (or, in a dry run, would do).
@@ -155,18 +190,19 @@ pub enum AddError {
     Duplicate { rule: Rule, key: String, dir: PathBuf },
     /// The same arXiv paper is in the project in another version: [`NewVersion`] decides.
     OtherVersion { key: String, dir: PathBuf, have: u32, new: u32 },
-    Failed(Error),
+    /// `net` is what went wrong when it was a service that was asked.
+    Failed { error: Error, net: Option<NetErrorKind> },
 }
 
 impl From<Error> for AddError {
     fn from(e: Error) -> Self {
-        AddError::Failed(e)
+        AddError::Failed { error: e, net: None }
     }
 }
 
 impl From<NetError> for AddError {
     fn from(e: NetError) -> Self {
-        AddError::Failed(e.into())
+        AddError::Failed { net: Some(e.kind), error: e.into() }
     }
 }
 
@@ -225,8 +261,8 @@ impl<'a> Ingest<'a> {
     /// for such a PDF, there is nothing to recognise).
     fn look(&self, path: &Path, file_name: &str) -> std::result::Result<FirstLook, Incomplete> {
         match self.services.pdf.first_look(path, file_name) {
-            Err(e) => Err(Incomplete { reason: "unreadable", message: format!("the PDF's text can't be read: {e}") }),
-            Ok(FirstLook::Input(input)) if input.pages.iter().all(|p| p.lines.iter().all(std::vec::Vec::is_empty)) => Err(Incomplete { reason: "no_text", message: "the first pages have no text (a scan without OCR?)".into() }),
+            Err(e) => Err(Incomplete { reason: Reason::Unreadable, message: format!("the PDF's text can't be read: {e}") }),
+            Ok(FirstLook::Input(input)) if input.pages.iter().all(|p| p.lines.iter().all(std::vec::Vec::is_empty)) => Err(Incomplete { reason: Reason::NoText, message: "the first pages have no text (a scan without OCR?)".into() }),
             Ok(l) => Ok(l),
         }
     }
@@ -292,7 +328,7 @@ impl<'a> Ingest<'a> {
             Input::PdfUrl(url) => self.ready_pdf_url(url, opts),
             Input::Id(id) => self.ready_id(id, opts),
             Input::Bib(e) => Ok(Ready::New(NewItem { keep_key: true, ids: dup::entry_ids(e), ..NewItem::of(e.clone()) })),
-            Input::Unreadable(e) => Err(AddError::Failed(e.clone())),
+            Input::Unreadable(e) => Err(e.clone().into()),
             Input::Text(text) => ready_text(text),
             Input::File(path) => self.ready_any_file(path, opts),
         }
@@ -373,11 +409,6 @@ impl<'a> Ingest<'a> {
         if let Some(hash) = &pdf.hash {
             self.duplicate_by_hash(hash, opts)?;
         }
-        let offline_or = |e: &NetError, other: &'static str| match e.kind {
-            NetErrorKind::Network | NetErrorKind::Unavailable => "offline",
-            NetErrorKind::SwitchedOff => e.kind.code(),
-            _ => other,
-        };
         let mut new = NewItem::of(Entry::new("misc", "new"));
         let mut stamped = false;
         let list = match self.look(pdf.path().unwrap_or_else(|| Path::new("")), &file_name) {
@@ -392,11 +423,11 @@ impl<'a> Ingest<'a> {
             }
             Ok(FirstLook::Input(input)) => match self.services.recognizer.recognize(&input) {
                 Err(e) => {
-                    new.incomplete = Some(Incomplete { reason: offline_or(&e, "unrecognized"), message: format!("recognition failed: {e}") });
+                    new.incomplete = Some(Incomplete { reason: Reason::of_net(&e, Reason::Unrecognized), message: format!("recognition failed: {e}") });
                     Vec::new()
                 }
                 Ok(None) => {
-                    new.incomplete = Some(Incomplete { reason: "unrecognized", message: "the recogniser didn't recognise it".into() });
+                    new.incomplete = Some(Incomplete { reason: Reason::Unrecognized, message: "the recogniser didn't recognise it".into() });
                     Vec::new()
                 }
                 Ok(Some(r)) => {
@@ -428,7 +459,7 @@ impl<'a> Ingest<'a> {
                     ids::write_missing(&mut new.entry, &list);
                     if let Some(e) = last {
                         let what = list.iter().map(|i| format!("{} {}", i.kind(), i.value())).collect::<Vec<_>>().join(", ");
-                        new.incomplete = Some(Incomplete { reason: offline_or(&e, "unresolved"), message: format!("{what} couldn't be resolved: {e}") });
+                        new.incomplete = Some(Incomplete { reason: Reason::of_net(&e, Reason::Unresolved), message: format!("{what} couldn't be resolved: {e}") });
                     }
                 }
             }
@@ -475,7 +506,7 @@ impl<'a> Ingest<'a> {
             // completed once looking up is on.
             Err(e) if e.kind == NetErrorKind::SwitchedOff => {
                 ids::write_missing(&mut new.entry, std::slice::from_ref(id));
-                new.incomplete = Some(Incomplete { reason: e.kind.code(), message: e.message });
+                new.incomplete = Some(Incomplete { reason: Reason::SwitchedOff, message: e.message });
             }
             Err(e) => return Err(e.into()),
         }
@@ -517,7 +548,7 @@ impl<'a> Ingest<'a> {
 
 /// An item made of what nothing recognised, to be completed by the person.
 fn as_is_item(entry: Entry, why: &str) -> NewItem {
-    NewItem { incomplete: Some(Incomplete { reason: "unrecognized", message: why.to_string() }), ..NewItem::of(entry) }
+    NewItem { incomplete: Some(Incomplete { reason: Reason::Unrecognized, message: why.to_string() }), ..NewItem::of(entry) }
 }
 
 /// Text nothing recognised: its first line is the title, a web address the `url` too, and

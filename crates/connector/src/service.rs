@@ -141,7 +141,7 @@ impl Service {
             }
             Err(AddError::Duplicate { key, dir, .. }) => self.there(saved, lib, &key, &dir, Status::Duplicate),
             Err(AddError::OtherVersion { key, dir, have, new }) => self.there(saved, lib, &key, &dir, Status::OtherVersion { have, new }),
-            Err(AddError::Failed(e)) => {
+            Err(AddError::Failed { error: e, .. }) => {
                 saved.takes = Takes::Nothing;
                 self.host.event(&Event { what: What::Failed, root: saved.root.clone(), item: None, message: Some(format!("{}: {}", saved.title, e.message)) });
                 saved.status = Status::Failed(e);
@@ -227,7 +227,7 @@ impl Service {
                     saved.record = Some(e);
                     r
                 }
-                Err(e) => Err(AddError::Failed(e)),
+                Err(e) => Err(e.into()),
             };
             self.went(&mut saved, &lib, r);
             s.items.push(saved);
@@ -321,7 +321,7 @@ impl Service {
                     let why = format!("the library has this PDF already, in {key}");
                     (Reply::json(409, &json!({ "error": "duplicate", "message": why, "key": key })), why)
                 }
-                AddError::Failed(e) => (of_error(&e), e.message),
+                AddError::Failed { error: e, .. } => (of_error(&e), e.message),
             };
             self.tell(What::Failed, &i.root, &i.key, Some(&dir), Some(why));
             r
@@ -490,7 +490,7 @@ impl Service {
             }
         }
         .ok_or_else(|| bad("there is nothing to make it of"))?;
-        if let Err(AddError::Failed(e)) = &r {
+        if let Err(AddError::Failed { error: e, .. }) = &r {
             return Err(of_error(e));
         }
         i.root.clone_from(&p.root);
