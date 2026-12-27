@@ -13,8 +13,9 @@ use crate::ingest::dup::{self, Same};
 use crate::ingest::{self, Input, Request};
 use crate::{Error, Result, fsio, guard, key};
 use ref_formats::audit::{self, Loss, LossKind};
+use ref_formats::bibtex_edit::EditError;
 use ref_formats::export::{self, Target};
-use ref_formats::{Coding, Format, Item, ReadError, Records, bibtex_edit, bibtex_item, decode_as_is, xml};
+use ref_formats::{Coding, Format, Item, ReadError, Records, bibtex_edit, decode_as_is, from_bibtex};
 use std::path::{Path, PathBuf};
 
 /// A record that can't be read: the others are shown all the same.
@@ -63,24 +64,17 @@ pub struct RefFile {
 /// The entries of a `.bib` as they are shown and added: macros written out, the file's `\r\n` or
 /// `\r` as `\n`.
 fn shown(loose: &Loose, carriage: bool) -> Vec<Entry> {
-    loose
-        .entries
-        .iter()
-        .map(|p| {
-            let mut e = p.entry.clone();
-            e.expand(&loose.strings);
-            if carriage {
-                for part in e.fields.iter_mut().flat_map(|f| &mut f.value.parts) {
-                    if let Part::Braced(t) | Part::Quoted(t) = part
-                        && t.contains('\r')
-                    {
-                        *t = t.replace("\r\n", "\n").replace('\r', "\n");
-                    }
-                }
+    let mut entries = loose.expanded();
+    if carriage {
+        for part in entries.iter_mut().flat_map(|e| &mut e.fields).flat_map(|f| &mut f.value.parts) {
+            if let Part::Braced(t) | Part::Quoted(t) = part
+                && t.contains('\r')
+            {
+                *t = t.replace("\r\n", "\n").replace('\r', "\n");
             }
-            e
-        })
-        .collect()
+        }
+    }
+    entries
 }
 
 fn broken(loose: &Loose) -> Vec<Unread> {
@@ -107,8 +101,6 @@ impl RefFile {
             Records::Items(r) => r,
         };
         let (mut items, mut entries, mut unread) = (Vec::new(), Vec::new(), Vec::new());
-        // How many of those before each record read: the place it has among them.
-        let mut place = vec![0];
         for (n, r) in records.into_iter().enumerate() {
             match r {
                 Ok(i) => {
@@ -117,15 +109,10 @@ impl RefFile {
                     items.push(i);
                     entries.push(e);
                 }
-                Err(message) => unread.push(Unread { line: None, record: Some(n + 1), message }),
+                Err(e) => unread.push(Unread { line: e.line, record: Some(n + 1), message: e.message }),
             }
-            place.push(items.len());
         }
-        let mut comments = ref_formats::decode(bytes).filter(|t| t.trim_start().starts_with('<')).map_or_default(|t| xml::comments(&t, parsed.format, place.len() - 1));
-        for c in &mut comments {
-            c.entry = place.get(c.entry).copied().unwrap_or(items.len());
-        }
-        Ok(RefFile { format: parsed.format, entries, unread, whole: None, body: Body::Items { items, comments } })
+        Ok(RefFile { format: parsed.format, entries, unread, whole: None, body: Body::Items { items, comments: parsed.comments } })
     }
 
     fn of_bib(bytes: &[u8]) -> RefFile {
@@ -136,7 +123,7 @@ impl RefFile {
     fn from_bib_text(text: String, coding: Coding) -> RefFile {
         let loose = bibtex::parse_loose(&text);
         let entries = shown(&loose, text.contains('\r'));
-        RefFile { format: &bibtex_item::FORMAT, whole: bibtex::inherit(&entries), entries, unread: broken(&loose), body: Body::Bib { text, coding, loose } }
+        RefFile { format: Target::Bibtex.format(), whole: bibtex::inherit(&entries), entries, unread: broken(&loose), body: Body::Bib { text, coding, loose } }
     }
 
     /// The records with what they have from the entry their `crossref` names (its year, its
@@ -205,7 +192,7 @@ impl RefFile {
     /// Records as an item each.
     fn items(&self) -> Vec<Item> {
         match &self.body {
-            Body::Bib { .. } => self.whole().iter().map(bibtex_item::read).collect(),
+            Body::Bib { .. } => self.whole().iter().map(from_bibtex).collect(),
             Body::Items { items, .. } => items.clone(),
         }
     }
@@ -258,12 +245,8 @@ impl RefFile {
             lost.extend(self.comments().iter().filter(|c| c.entry >= last || chosen(c.entry)).map(|c| Lost { record: (c.entry < last).then_some(c.entry), loss: Loss { kind: LossKind::Comment, value: c.text.clone(), became: None } }));
         }
         let text = if target == Target::Bibtex {
-            let entries = places.iter().zip(&keys).filter_map(|(i, k)| {
-                let mut e = self.entries.get(*i)?.clone();
-                e.key.clone_from(k);
-                Some(e)
-            });
-            bib_text(entries, &comments)
+            let entry = |(i, k): (&usize, &String)| self.entries.get(*i).map(|e| Entry { key: k.clone(), ..e.clone() });
+            bibtex::write_file(&places.iter().zip(&keys).filter_map(entry).collect::<Vec<_>>(), &comments)
         } else {
             export::write(&items, &comments, target)
         };
@@ -315,7 +298,7 @@ impl RefFile {
 
     fn entry(&self, record: usize) -> Result<(&str, &bibtex::Placed)> {
         let (text, loose) = self.bib()?;
-        loose.entries.get(record).map(|e| (text, e)).ok_or_else(|| Error::new("no_such_item", "there's no such entry in the file"))
+        loose.entries.get(record).map(|e| (text, e)).ok_or_else(|| refused(EditError::NoSuchEntry))
     }
 
     /// Its text with other keys, by place, the fields that name an entry by its key following.
@@ -336,36 +319,31 @@ impl RefFile {
                 return Err(Error::new("key_exists", format!("two entries would have the key {k}")));
             }
         }
-        Ok(bibtex_edit::rekey(text, loose, keys))
+        bibtex_edit::rekey(text, loose, keys).map_err(refused)
     }
 
     /// Its text with one field set, to LaTeX text as the file has it.
     pub fn with_field(&self, record: usize, name: &str, value: &str) -> Result<String> {
         let (text, e) = self.entry(record)?;
-        if !crate::kind::is_field_name(name) {
-            return Err(Error::new("invalid_argument", format!("{name:?} isn't a field's name")));
-        }
-        let new = bibtex_edit::set_field(text, e, name, value).filter(|new| {
-            // Read again: whatever the value has in it, the entries are the same ones.
-            let (_, was) = self.bib().map_or(("", None), |(t, l)| (t, Some(l)));
-            let now = bibtex::parse_loose(new);
-            was.is_some_and(|w| w.entries.len() == now.entries.len() && w.broken.len() == now.broken.len())
-        });
-        new.ok_or_else(|| Error::new("invalid_argument", "the value's braces don't pair"))
+        let new = bibtex_edit::set_field(text, e, name, value).map_err(refused)?;
+        // Read again: whatever the value has in it, the entries are the same ones.
+        let (was, now) = (self.bib()?.1, bibtex::parse_loose(&new));
+        (was.entries.len() == now.entries.len() && was.broken.len() == now.broken.len()).ok_or_else(|| refused(EditError::UnbalancedBraces))?;
+        Ok(new)
     }
 
     /// Its text with one entry another kind of work.
     pub fn with_kind(&self, record: usize, kind: &str) -> Result<String> {
         let (text, e) = self.entry(record)?;
-        if !crate::kind::is_valid(kind) {
-            return Err(Error::new("invalid_argument", format!("{kind:?} isn't a BibTeX entry type")));
-        }
-        bibtex_edit::set_kind(text, e, kind).ok_or_else(|| Error::new("invalid_argument", format!("{} can't be changed", e.entry.key)))
+        bibtex_edit::set_kind(text, e, kind).map_err(refused)
     }
 
     pub fn without_field(&self, record: usize, name: &str) -> Result<String> {
         let (text, e) = self.entry(record)?;
-        bibtex_edit::remove_field(text, e, name).ok_or_else(|| Error::new("invalid_argument", format!("{} has no field {name}", e.entry.key)))
+        bibtex_edit::remove_field(text, e, name).map_err(|why| match why {
+            EditError::NoSuchField(name) => Error::new("invalid_argument", format!("{} has no field {name}", e.entry.key)),
+            why => refused(why),
+        })
     }
 
     pub fn without(&self, records: &[usize]) -> Result<String> {
@@ -376,7 +354,7 @@ impl RefFile {
     /// Its text with one entry of a paper left of several: what named another names this one.
     pub fn merged(&self, kept: usize, gone: &[usize]) -> Result<String> {
         let (text, loose) = self.bib()?;
-        Ok(bibtex_edit::merge(text, loose, kept, gone))
+        bibtex_edit::merge(text, loose, kept, gone).map_err(refused)
     }
 
     /// The file with a new text: one of the above, or an earlier one again.
@@ -407,6 +385,16 @@ impl RefFile {
             Body::Items { .. } => None,
         }
     }
+}
+
+/// Why a `.bib` can't be changed so.
+fn refused(why: EditError) -> Error {
+    let code = match why {
+        EditError::NoSuchEntry => "no_such_item",
+        EditError::InvalidKey(_) => "invalid_key",
+        _ => "invalid_argument",
+    };
+    Error::new(code, why.to_string())
 }
 
 /// Write a changed `.bib` where it is, with its lock ([`guard::bib`]) `_held`. `was` is what it had
@@ -443,37 +431,6 @@ fn name_all<'a>(entries: &'a [Entry], own: impl Fn(&'a Entry) -> Option<&'a str>
         };
         taken.insert(k.to_ascii_lowercase());
         out.push(k);
-    }
-    out
-}
-
-/// Entries as a `.bib` file, a blank line between, comments as `%` lines before the entry they
-/// belong to.
-fn bib_text(entries: impl Iterator<Item = Entry>, comments: &[Comment]) -> String {
-    let mut out = String::new();
-    let say = |out: &mut String, at: usize| {
-        for c in comments.iter().filter(|c| c.entry == at) {
-            for l in c.text.lines() {
-                out.push_str("% ");
-                // BibTeX looks for an entry after any `@`, a comment's too.
-                out.push_str(&l.replace('@', "(at)"));
-                out.push('\n');
-            }
-            out.push('\n');
-        }
-    };
-    let mut n = 0;
-    for e in entries {
-        if n > 0 {
-            out.push('\n');
-        }
-        say(&mut out, n);
-        out.push_str(&e.to_canonical());
-        n += 1;
-    }
-    if comments.iter().any(|c| c.entry >= n) {
-        out.push('\n');
-        say(&mut out, n);
     }
     out
 }

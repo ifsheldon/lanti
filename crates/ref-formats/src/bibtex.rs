@@ -47,7 +47,7 @@ const LONGEST: usize = 4096;
 const MOST_FIELDS: usize = 1000;
 
 /// A piece of a value, as the source has it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Part {
     /// `{...}`, its content without the outer braces.
     Braced(String),
@@ -64,7 +64,7 @@ pub enum Part {
 pub type Strings = HashMap<String, Value>;
 
 /// A field's value: its parts, joined by `#` in the source.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Value {
     /// One, unless `#` joins several.
     pub parts: Vec<Part>,
@@ -118,7 +118,7 @@ impl Value {
 }
 
 /// A field of an entry.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Field {
     /// Lowercase.
     pub name: String,
@@ -135,7 +135,7 @@ impl Field {
 }
 
 /// One entry, its fields in source order.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     /// Lowercase: `article`, `book`, `inproceedings`...
     pub kind: String,
@@ -143,13 +143,11 @@ pub struct Entry {
     pub key: String,
     /// In the source's order.
     pub fields: Vec<Field>,
-    /// Where the key is in the source it was parsed from (bytes), for renaming in place.
-    key_span: (usize, usize),
 }
 
 /// The entries of a file by their keys, for the fields that name one (`crossref`): the one with
 /// that very key, else one with it in another case, and the first of several, as BibTeX finds it.
-pub struct Keys<'a> {
+pub(crate) struct Keys<'a> {
     exact: HashMap<&'a str, usize>,
     folded: HashMap<String, usize>,
 }
@@ -210,6 +208,7 @@ pub fn inherit(entries: &[Entry]) -> Option<Vec<Entry>> {
 
 /// A whole `.bib` file.
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct BibFile {
     /// In the file's order.
     pub entries: Vec<Entry>,
@@ -217,12 +216,37 @@ pub struct BibFile {
     pub strings: Strings,
     /// How many `@preamble`s it has.
     pub preambles: usize,
-    /// Text outside any entry (BibTeX reads it as a comment).
-    pub outside_text: bool,
+}
+
+impl BibFile {
+    /// The entries as they read without the rest of the file: its macros written into them, and what
+    /// their `crossref` gives them ([`inherit`]).
+    pub fn resolved(&self) -> Vec<Entry> {
+        resolved(expanded(self.entries.iter(), &self.strings))
+    }
+}
+
+/// `entries` with the macros `strings` defines written out.
+fn expanded<'a>(entries: impl Iterator<Item = &'a Entry>, strings: &Strings) -> Vec<Entry> {
+    entries
+        .map(|e| {
+            let mut e = e.clone();
+            for f in &mut e.fields {
+                f.value.expand(strings);
+            }
+            e
+        })
+        .collect()
+}
+
+/// The macros come first: one may be the key a `crossref` names.
+fn resolved(expanded: Vec<Entry>) -> Vec<Entry> {
+    inherit(&expanded).unwrap_or(expanded)
 }
 
 /// Why [`parse_file`] refuses a file, and where.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ParseError {
     /// What is wrong, in English.
     pub message: String,
@@ -236,6 +260,8 @@ impl std::fmt::Display for ParseError {
     }
 }
 
+impl std::error::Error for ParseError {}
+
 /// Where a field is in the text it was read from (bytes): from its name to the end of its value,
 /// and its value alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -248,6 +274,7 @@ pub struct FieldSpan {
 
 /// An entry and where it is in the text (bytes).
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Placed {
     /// The entry itself.
     pub entry: Entry,
@@ -263,6 +290,7 @@ pub struct Placed {
 
 /// A stretch of the text that should be an entry and can't be read as one.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Broken {
     /// Where its `@` is, 1-based: what is wrong is often seen only much further on.
     pub line: usize,
@@ -284,6 +312,7 @@ pub struct Comment {
 
 /// A `.bib` file read past what can't be ([`parse_loose`]).
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct Loose {
     /// What reads, in the file's order.
     pub entries: Vec<Placed>,
@@ -295,6 +324,19 @@ pub struct Loose {
     pub preambles: usize,
     /// In the file's order.
     pub comments: Vec<Comment>,
+}
+
+impl Loose {
+    /// The entries with the file's macros written out, a `crossref` as it is.
+    pub fn expanded(&self) -> Vec<Entry> {
+        expanded(self.entries.iter().map(|p| &p.entry), &self.strings)
+    }
+
+    /// The entries as they read without the rest of the file: its macros written into them, and what
+    /// their `crossref` gives them ([`inherit`]).
+    pub fn resolved(&self) -> Vec<Entry> {
+        resolved(self.expanded())
+    }
 }
 
 struct Parser<'a> {
@@ -309,7 +351,8 @@ struct Parser<'a> {
     unclosed: Option<Vec<usize>>,
     /// Whether there is no `)` from here on.
     no_paren: bool,
-    /// The last entry's fields' places, and its `%` lines.
+    /// The last entry's key's and fields' places, and its `%` lines.
+    key: (usize, usize),
     spans: Vec<FieldSpan>,
     notes: Vec<&'a str>,
 }
@@ -326,6 +369,17 @@ struct Stop {
 pub fn is_key(k: &str) -> bool {
     let field = k.split_once('=').is_some_and(|(name, value)| value.starts_with('"') || ORDER.contains(&name.to_ascii_lowercase().as_str()));
     !k.is_empty() && !field && !k.contains(|c: char| c.is_whitespace() || matches!(c, ',' | '{' | '}'))
+}
+
+/// Whether an entry can be of this type: a word in lower case, as [`Entry::kind`] is, that isn't one of
+/// BibTeX's commands.
+pub fn is_entry_type(kind: &str) -> bool {
+    !kind.is_empty() && kind.bytes().all(|b| b.is_ascii_lowercase()) && !matches!(kind, "comment" | "preamble" | "string")
+}
+
+/// Whether an entry can have a field of this name.
+pub fn is_field_name(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_ascii_alphabetic()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'+' | b'.' | b':'))
 }
 
 fn is_name_byte(c: u8) -> bool {
@@ -491,11 +545,9 @@ impl<'a> Parser<'a> {
         let mut f = BibFile::default();
         loop {
             let Some((before, _)) = self.rest().split_once('@') else {
-                f.outside_text |= !self.rest().trim().is_empty();
                 return Ok(f);
             };
             let at = before.len();
-            f.outside_text |= !before.trim().is_empty();
             self.i += at + 1;
             let head = self.head()?;
             if let Some(e) = self.block(head, &mut f.strings, &mut f.preambles)? {
@@ -615,7 +667,7 @@ impl<'a> Parser<'a> {
                     for n in std::mem::take(&mut self.notes) {
                         comment(&mut out, n);
                     }
-                    out.entries.push(Placed { key: entry.key_span, entry, span: (at, self.i), fields: std::mem::take(&mut self.spans), line });
+                    out.entries.push(Placed { key: self.key, entry, span: (at, self.i), fields: std::mem::take(&mut self.spans), line });
                 }
                 Ok((kind, None)) if kind == "comment" => comment(&mut out, self.span(after_head, self.i.saturating_sub(1))),
                 Ok((_, None)) => {}
@@ -637,7 +689,7 @@ impl<'a> Parser<'a> {
         while self.peek().is_some_and(|c| c != close && !matches!(c, b',' | b'{' | b'}') && !c.is_ascii_whitespace()) {
             self.i += 1;
         }
-        let key_span = (start, self.i);
+        self.key = (start, self.i);
         let key = self.span(start, self.i).to_string();
         if !is_key(&key) {
             return self.err("expected the entry's key");
@@ -648,7 +700,7 @@ impl<'a> Parser<'a> {
             match self.peek() {
                 Some(c) if c == close => {
                     self.i += 1;
-                    return Ok(Entry { kind, key, fields, key_span });
+                    return Ok(Entry { kind, key, fields });
                 }
                 Some(b',') => self.i += 1,
                 _ => return self.err(format!("expected , or the end of entry {key}")),
@@ -687,7 +739,7 @@ pub fn parse_file(src: &str) -> Result<BibFile, ParseError> {
 }
 
 fn parser(src: &str, percent: bool) -> Parser<'_> {
-    Parser { s: src, b: src.as_bytes(), i: 0, percent, unclosed: None, no_paren: false, spans: Vec::new(), notes: Vec::new() }
+    Parser { s: src, b: src.as_bytes(), i: 0, percent, unclosed: None, no_paren: false, key: (0, 0), spans: Vec::new(), notes: Vec::new() }
 }
 
 /// Every entry of a `.bib` file that reads, each with its place in the text, and what doesn't:
@@ -695,6 +747,40 @@ fn parser(src: &str, percent: bool) -> Parser<'_> {
 /// entries into a project, where one mistake refuses the file.
 pub fn parse_loose(src: &str) -> Loose {
     parser(src, true).loose()
+}
+
+/// Entries as a `.bib` file: each in the canonical form, a blank line between them, and comments as
+/// `%` lines before the entry they belong to.
+pub fn write_file<'a>(entries: impl IntoIterator<Item = &'a Entry>, comments: &[Comment]) -> String {
+    let mut out = String::new();
+    let mut waiting: Vec<&Comment> = comments.iter().collect();
+    waiting.sort_by_key(|c| c.entry);
+    let mut waiting = waiting.into_iter().peekable();
+    let mut say = |out: &mut String, until: usize| {
+        while let Some(c) = waiting.next_if(|c| c.entry <= until) {
+            for l in c.text.lines() {
+                out.push_str("% ");
+                // BibTeX looks for an entry after any `@`, a comment's too.
+                out.push_str(&l.replace('@', "(at)"));
+                out.push('\n');
+            }
+            out.push('\n');
+        }
+    };
+    for (n, e) in entries.into_iter().enumerate() {
+        if n > 0 {
+            out.push('\n');
+        }
+        say(&mut out, n);
+        out.push_str(&e.to_canonical());
+    }
+    let mut last = String::new();
+    say(&mut last, usize::MAX);
+    if !last.is_empty() {
+        out.push('\n');
+        out.push_str(&last);
+    }
+    out
 }
 
 /// An `@type{` or `@type(` at the start of `line`.
@@ -742,21 +828,21 @@ fn in_order(a: &str, b: &str) -> std::cmp::Ordering {
 impl Entry {
     /// An entry without fields.
     pub fn new(kind: &str, key: &str) -> Self {
-        Self { kind: kind.to_ascii_lowercase(), key: key.to_string(), fields: Vec::new(), key_span: (0, 0) }
+        Self { kind: kind.to_ascii_lowercase(), key: key.to_string(), fields: Vec::new() }
     }
 
-    /// The one entry of a `ref.bib`: anything else (none, several, `@string`, `@preamble`)
-    /// is an error, since the file is joined with others into the project's `.bib`.
+    /// The one entry of a text that has to be whole by itself: anything else (none, several,
+    /// `@string`, `@preamble`) is an error.
     pub fn parse_one(src: &str) -> Result<Entry, ParseError> {
         let f = parse_file(src)?;
         if !f.strings.is_empty() || f.preambles > 0 {
-            return Err(ParseError { message: "a ref.bib holds one entry: no @string or @preamble (write the text into the field)".into(), line: 1 });
+            return Err(ParseError { message: "only one entry is wanted: no @string or @preamble (write the text into the field)".into(), line: 1 });
         }
         let mut entries = f.entries;
         match entries.len() {
             1 => Ok(entries.remove(0)),
             0 => Err(ParseError { message: "no BibTeX entry".into(), line: 1 }),
-            n => Err(ParseError { message: format!("{n} entries; a ref.bib holds one"), line: 1 }),
+            n => Err(ParseError { message: format!("{n} entries, and only one is wanted"), line: 1 }),
         }
     }
 
@@ -784,13 +870,6 @@ impl Entry {
     pub fn remove(&mut self, name: &str) -> Option<Value> {
         let i = self.fields.iter().position(|f| f.name.eq_ignore_ascii_case(name))?;
         Some(self.fields.remove(i).value)
-    }
-
-    /// Write the macros the file defines into the fields that use them.
-    pub fn expand(&mut self, strings: &Strings) {
-        for f in &mut self.fields {
-            f.value.expand(strings);
-        }
     }
 
     /// The title as plain text.
@@ -846,14 +925,6 @@ impl Entry {
     /// Where it appeared ([`VENUES`]).
     pub fn venue(&self) -> Option<String> {
         VENUES.iter().find_map(|f| self.clean(f))
-    }
-
-    /// The source with this entry's key replaced, everything else byte for byte as it was: a
-    /// rename changes only the key. `src` must be what the entry was parsed from: `None` when
-    /// the key's place isn't one in it.
-    pub fn replace_key_in(&self, src: &str, new_key: &str) -> Option<String> {
-        let (a, b) = self.key_span;
-        Some(format!("{}{new_key}{}", src.get(..a)?, src.get(b..)?))
     }
 
     /// Its fields in the canonical text's order, for an entry made of another format's record.

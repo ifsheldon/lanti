@@ -4,7 +4,7 @@
 //! scan) and writes it back atomically, in the canonical form (spec 4.4, 4.5); an edit that changes
 //! nothing writes nothing.
 
-use crate::bibtex::{Entry, VENUES};
+use crate::bibtex::{Entry, VENUES, is_entry_type, is_field_name};
 use crate::item::{read_bib, read_metadata, write_bib, write_metadata};
 use crate::metadata::Metadata;
 use crate::tags::Change;
@@ -72,7 +72,7 @@ pub fn venue_field(e: &Entry) -> &'static str {
 /// the venue where the new kind keeps the same thing under another name: a paper's journal and
 /// its proceedings, a book's publisher and a thesis's school.
 pub fn set_kind(dir: &Path, kind: &str) -> Result<()> {
-    if !kind::is_valid(kind) {
+    if !is_entry_type(kind) {
         return Err(Error::new("invalid_argument", format!("{kind:?} isn't a BibTeX entry type")));
     }
     entry(dir, |e| {
@@ -123,7 +123,7 @@ pub(crate) fn without_controls(s: &mut String) {
 /// `text` (LaTeX) as the field `field` can have it: trimmed, `None` when nothing is left. An error
 /// when an entry can't have such a field or the file wouldn't read again.
 pub(crate) fn checked_field(field: &str, text: &str) -> Result<Option<String>> {
-    if !kind::is_field_name(field) {
+    if !is_field_name(field) {
         return Err(Error::new("invalid_argument", format!("{field:?} isn't a BibTeX field name")));
     }
     let mut text = text.to_string();

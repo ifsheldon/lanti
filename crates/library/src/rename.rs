@@ -18,7 +18,8 @@ use crate::link;
 use crate::project::Project;
 use crate::scan::{self, Library};
 use crate::tree::{self, folded, listed, rename_fresh};
-use crate::{Error, Result, edit, fsio, guard, item, key, related};
+use crate::{Error, Result, bibtex, edit, fsio, guard, item, key, related};
+use ref_formats::bibtex_edit;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
@@ -75,8 +76,8 @@ pub(crate) type Rewrites = (Vec<(String, String)>, Vec<(String, String)>);
 /// project (`transfer`), both work from it.
 pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
     // Read again: the files as they are now, not as the scan saw them.
-    let (src, entry) = crate::item::read_bib(dir).map_err(fix_first)?;
-    let bib = entry.replace_key_in(&src, new).ok_or_else(|| Error::new("unparseable", "its key couldn't be found in it to replace").at(dir.join(BIB_FILE)))?;
+    let (src, _) = crate::item::read_bib(dir).map_err(fix_first)?;
+    let bib = bibtex_edit::rekey(&src, &bibtex::parse_loose(&src), &[(0, new.to_string())]).map_err(|e| Error::new("unparseable", e.to_string()).at(dir.join(BIB_FILE)))?;
     let mut writes = vec![(BIB_FILE.to_string(), bib)];
     let mut moves = Vec::new();
     let entries = tree::entries_of(dir)?;

@@ -19,7 +19,7 @@ use crate::item::Item;
 use crate::project::Project;
 use crate::scan::Places;
 use crate::tree::stamps;
-use crate::{Collection, Error, Result, delete, edit, key, kind};
+use crate::{Collection, Error, Result, delete, edit, key};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -139,7 +139,7 @@ impl Choice {
     /// The entry it comes to, under the key it keeps.
     fn entry(&self, sources: &[Source]) -> Result<Entry> {
         let key = sources.get(self.key).map_or_default(Source::key);
-        if !kind::is_valid(&self.kind) {
+        if !crate::bibtex::is_entry_type(&self.kind) {
             return Err(Error::new("invalid_argument", format!("{:?} isn't a BibTeX entry type", self.kind)));
         }
         let mut out = Entry::new(&self.kind, key);

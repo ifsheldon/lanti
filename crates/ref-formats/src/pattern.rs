@@ -1,5 +1,4 @@
-//! Regular expressions written in the source, compiled once: this crate's, and the library's, which
-//! this is public for.
+//! Regular expressions written in the source, compiled once.
 
 use regex::Regex;
 use std::sync::OnceLock;

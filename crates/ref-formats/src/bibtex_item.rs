@@ -4,7 +4,7 @@
 //! Kornblith, Richard Karnesky and Emiliano heyns". Licensed under the GNU Affero General Public
 //! License, version 3 or later.
 //!
-//! [`read`] is its import half (`processField`, `beginRecord`). Four things differ: LaTeX is read
+//! [`crate::from_bibtex`] is its import half (`processField`, `beginRecord`). Four things differ: LaTeX is read
 //! by [`crate::latex`] and names by [`crate::names`], as everywhere here; an entry type the
 //! translator doesn't know is a document instead of being dropped; a `misc` with an arXiv number is
 //! a preprint; and BibLaTeX's `date`, `eventdate`, `eprint` and the like are read here instead of
@@ -223,7 +223,7 @@ pub fn zotero_type(kind: &str) -> Option<&'static str> {
 }
 
 /// The entry as an item; the macros its file defines are written out already.
-pub fn read(e: &Entry) -> Item {
+pub(crate) fn read(e: &Entry) -> Item {
     let field = |name: &str| e.get(name).map(|v| v.latex().into_owned());
     let text = |name: &str| field(name).map(|t| latex::clean(&t)).filter(|t| !t.is_empty());
     let arxiv = ["archiveprefix", "eprinttype"].iter().any(|f| text(f).is_some_and(|t| t.eq_ignore_ascii_case("arxiv")));

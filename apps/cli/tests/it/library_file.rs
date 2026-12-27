@@ -159,8 +159,10 @@ fn macros_and_accents_read() {
     let (v, _) = json(&d, &["convert", "a.bib", "--to", "ris", "--strict"]);
     let ris = v["text"].as_str().unwrap();
     assert!(ris.contains("  - Proceedings of Y\r\n") && ris.contains("AU  - Novak, Štefan\r\n"), "{v}");
-    let o = Command::new(crate::common::bin()).args(["lib", "add"]).arg(d.join("a.bib")).current_dir(&p).env("RUNE_DIRS_ROOT", &root).env("LANTI_NET_FAKE", &d).output().unwrap();
-    assert!(o.status.success() && read(&p, "refs/k1/ref.bib").contains("booktitle = {Proceedings of Y}"));
+    // One may be the key a `crossref` names.
+    std::fs::write(d.join("named.bib"), "@string{c = \"k3\"}\n@inproceedings{k2, title = {U}, crossref = c}\n@proceedings{k3, title = {P}, year = 2002}\n").unwrap();
+    let o = Command::new(crate::common::bin()).args(["lib", "add"]).args([d.join("a.bib"), d.join("named.bib")]).current_dir(&p).env("RUNE_DIRS_ROOT", &root).env("LANTI_NET_FAKE", &d).output().unwrap();
+    assert!(o.status.success() && read(&p, "refs/k1/ref.bib").contains("booktitle = {Proceedings of Y}") && read(&p, "refs/k2/ref.bib").contains("year = {2002}"));
     // One of 1 MB in 3,000 entries was 3 GB: a very long one stays a name.
     std::fs::write(d.join("long.bib"), format!("@string{{s = {{{}}}}}\n@misc{{a, title = s}}\n", "x".repeat(5000))).unwrap();
     let (v, _) = json(&d, &["convert", "long.bib", "--to", "ris"]);

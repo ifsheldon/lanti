@@ -51,8 +51,7 @@ mod mods;
 pub mod names;
 mod openalex;
 mod ovid;
-#[doc(hidden)]
-pub mod pattern;
+mod pattern;
 mod primo;
 mod pubmed;
 mod rdf;
@@ -66,9 +65,9 @@ mod tagged;
 #[doc(hidden)]
 pub mod text;
 mod wos;
-#[doc(hidden)]
-pub mod xml;
+mod xml;
 
+use bibtex::Comment;
 pub use item::{Attachment, Creator, Item};
 use serde_json::Value;
 use std::borrow::Cow;
@@ -103,7 +102,7 @@ pub(crate) enum Reader {
     /// that record can't be read (its place in the list says which it is).
     Text(fn(&str) -> Vec<Result<Item, String>>),
     /// From the text as an XML document ([`xml::parse_file`]); one that doesn't parse is one error.
-    /// `record` names the elements that are a record each, for what stands between them
+    /// `record` names the elements that are a record each, for the comments between them
     /// ([`xml::comments`]).
     Xml { record: &'static [&'static str], read: fn(&roxmltree::Document) -> Vec<Result<Item, String>> },
     /// From the text as JSON ([`Source::json`]).
@@ -115,17 +114,36 @@ pub(crate) enum Reader {
     Bibtex,
 }
 
+/// A file's records, each an item or why it can't be read, and its comments.
+type ReadItems = (Vec<Result<Item, String>>, Vec<Comment>);
+
 impl Reader {
-    /// The records of `src`; `None` when it isn't text and has to be, and for BibTeX, whose are
-    /// entries.
-    fn items(self, src: &Source) -> Option<Vec<Result<Item, String>>> {
-        Some(match self {
-            Reader::Text(read) => read(src.text?),
-            Reader::Xml { read, .. } => xml::parse_file(src.text?).map_or_else(|e| vec![Err(e)], |doc| read(&doc)),
+    /// The records of `src` and the comments among them, each by its place among all the records.
+    /// `None` when it isn't text, or JSON, and has to be, and for BibTeX, whose are entries.
+    fn items(self, src: &Source) -> Option<ReadItems> {
+        let mut comments = Vec::new();
+        let items = match self {
+            Reader::Text(read) => {
+                let text = src.text?;
+                // RDF, which is read as triples: where its records are in the file isn't known.
+                if text.trim_start().starts_with('<') && text.contains("<!--") {
+                    comments = xml::parse_file(text).map_or_default(|doc| xml::comments(&doc, &[], 0));
+                }
+                read(text)
+            }
+            Reader::Xml { record, read } => match xml::parse_file(src.text?) {
+                Ok(doc) => {
+                    let items = read(&doc);
+                    comments = xml::comments(&doc, record, items.len());
+                    items
+                }
+                Err(e) => vec![Err(e)],
+            },
             Reader::Json(read) => read(src.json()?),
             Reader::Bytes(read) => read(src.bytes),
             Reader::Bibtex => return None,
-        })
+        };
+        Some((items, comments))
     }
 }
 
@@ -144,6 +162,44 @@ pub struct Format {
     /// [`FORMATS`] for the scale). It must be cheap: it reads only as far as it needs.
     pub(crate) detect: fn(&Source) -> u8,
     pub(crate) reader: Reader,
+}
+
+impl Format {
+    /// Read a file that is known to be in this format, whatever it looks like. [`read`] tells the
+    /// format itself.
+    pub fn read(&'static self, bytes: &[u8]) -> Result<Parsed, ReadError> {
+        let text = decode(bytes);
+        self.parse(&Source::new(bytes, text.as_deref(), None)).ok_or_else(|| {
+            let expected = vec![self.name];
+            if text.is_none() { ReadError::NotUtf8 { looks_like: None, expected } } else { ReadError::NotRecognised { expected } }
+        })
+    }
+
+    /// `None` when `src` isn't text, or JSON, and has to be.
+    fn parse(&'static self, src: &Source) -> Option<Parsed> {
+        if matches!(self.reader, Reader::Bibtex) {
+            return Some(Parsed { format: self, records: Records::Bibtex(src.text?.to_string()), comments: Vec::new() });
+        }
+        let (items, mut comments) = self.reader.items(src)?;
+        let records: Vec<_> = items.into_iter().map(|r| r.and_then(not_empty).map_err(|message| RecordError { message, line: None })).collect();
+        // How many of those before each record read: the place it has among them.
+        let mut read = 0;
+        let mut place = Vec::with_capacity(records.len());
+        for r in &records {
+            place.push(read);
+            read += usize::from(r.is_ok());
+        }
+        for c in &mut comments {
+            c.entry = place.get(c.entry).copied().unwrap_or(read);
+        }
+        Some(Parsed { format: self, records: Records::Items(records), comments })
+    }
+}
+
+/// A record with no field and no creator (a RIS record that is only its type) can't be cited:
+/// it is an error of its own.
+fn not_empty(i: Item) -> Result<Item, String> {
+    if i.fields().next().is_none() && i.creators.is_empty() { Err("the record has nothing in it but its type".to_string()) } else { Ok(i) }
 }
 
 /// Every format, in the order ties are settled.
@@ -268,12 +324,33 @@ fn normal_extension(e: &str) -> String {
     e.trim_start_matches('.').to_ascii_lowercase()
 }
 
+/// Why one record of a file can't be read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct RecordError {
+    /// What is wrong, in English.
+    pub message: String,
+    /// The line it starts on, 1-based, where that is known (in BibTeX).
+    pub line: Option<usize>,
+}
+
+impl std::fmt::Display for RecordError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.line {
+            Some(line) => write!(f, "line {line}: {}", self.message),
+            None => f.write_str(&self.message),
+        }
+    }
+}
+
+impl std::error::Error for RecordError {}
+
 /// What a file holds.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Records {
     /// Each record as an item, or why that one can't be read (the others are still there), in
     /// the file's order.
-    Items(Vec<Result<Item, String>>),
+    Items(Vec<Result<Item, RecordError>>),
     /// BibTeX's text, for [`bibtex::parse_loose`] or [`bibtex::parse_file`], which keep every field
     /// as written.
     Bibtex(String),
@@ -281,39 +358,32 @@ pub enum Records {
 
 impl Records {
     /// Every record as an item, or why it can't be read, in the file's order. BibTeX's entries are
-    /// made whole first: `@string`s written out, and what a `crossref` names filled in.
-    pub fn items(self) -> Vec<Result<Item, String>> {
+    /// made whole first ([`bibtex::Loose::resolved`]).
+    pub fn items(self) -> Vec<Result<Item, RecordError>> {
         let text = match self {
             Records::Items(items) => return items,
             Records::Bibtex(text) => text,
         };
         let file = bibtex::parse_loose(&text);
-        let entries: Vec<_> = file
-            .entries
-            .iter()
-            .map(|p| {
-                let mut e = p.entry.clone();
-                e.expand(&file.strings);
-                e
-            })
-            .collect();
-        let entries = bibtex::inherit(&entries).unwrap_or(entries);
-        let read = file.entries.iter().zip(&entries).map(|(p, e)| (p.span.0, Ok(bibtex_item::read(e))));
-        let broken = file.broken.iter().map(|b| (b.span.0, Err(format!("line {}: {}", b.line, b.message))));
+        let read = file.entries.iter().zip(file.resolved()).map(|(p, e)| (p.span.0, Ok(from_bibtex(&e))));
+        let broken = file.broken.iter().map(|b| (b.span.0, Err(RecordError { message: b.message.clone(), line: Some(b.line) })));
         let mut all: Vec<_> = read.chain(broken).collect();
         all.sort_by_key(|(at, _)| *at);
         all.into_iter().map(|(_, r)| r).collect()
     }
 }
 
-/// A file read: its format and its records.
-#[derive(Debug)]
+/// A file read: its format, its records and its comments.
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct Parsed {
     /// Which format it is in.
     pub format: &'static Format,
     /// What it holds.
     pub records: Records,
+    /// An XML file's comments, for [`export::write`]. BibTeX's aren't here: they are found with its
+    /// entries ([`bibtex::Loose::comments`]).
+    pub comments: Vec<Comment>,
 }
 
 /// Why a file can't be read at all.
@@ -337,7 +407,7 @@ pub enum ReadError {
 impl std::fmt::Display for ReadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ReadError::NotUtf8 { looks_like: Some(name), .. } => write!(f, "it looks like {name} but isn't UTF-8 text (GB18030 or another older encoding?): save it as UTF-8 and add it again"),
+            ReadError::NotUtf8 { looks_like: Some(name), .. } => write!(f, "it looks like {name} but isn't UTF-8 text (GB18030 or another older encoding?): save it as UTF-8"),
             ReadError::NotUtf8 { looks_like: None, .. } => write!(f, "it isn't UTF-8 text"),
             ReadError::NotRecognised { expected } if !expected.is_empty() => write!(f, "it isn't {}", expected.join(" or ")),
             ReadError::NotRecognised { .. } => write!(f, "it isn't a reference format this reads ({})", FORMATS.iter().map(|f| f.name).collect::<Vec<_>>().join(", ")),
@@ -362,19 +432,14 @@ pub fn read(bytes: &[u8], extension: Option<&str>) -> Result<Parsed, ReadError> 
         }
         return Err(ReadError::NotRecognised { expected: expected() });
     };
-    let records = match format.reader {
-        Reader::Bibtex => text.map(|t| Records::Bibtex(t.into_owned())),
-        reader => reader.items(&src).map(|r| Records::Items(checked(r))),
-    };
     // A text format's detector claimed bytes that aren't text: it can't, by its own rule.
-    let records = records.ok_or_else(|| ReadError::NotUtf8 { looks_like: Some(format.name), expected: expected() })?;
-    Ok(Parsed { format, records })
+    format.parse(&src).ok_or_else(|| ReadError::NotUtf8 { looks_like: Some(format.name), expected: expected() })
 }
 
-/// A record with no field and no creator (a RIS record that is only its type) can't be cited:
-/// it is an error of its own.
-fn checked(records: Vec<Result<Item, String>>) -> Vec<Result<Item, String>> {
-    records.into_iter().map(|r| r.and_then(|i| if i.fields().next().is_none() && i.creators.is_empty() { Err("the record has nothing in it but its type".to_string()) } else { Ok(i) })).collect()
+/// The entry as an item, as Zotero's BibTeX import reads it. The macros its file defines and what its
+/// `crossref` gives it are written into it before ([`bibtex::Loose::resolved`]).
+pub fn from_bibtex(entry: &bibtex::Entry) -> Item {
+    bibtex_item::read(entry)
 }
 
 /// The item as one BibTeX entry, the way Zotero's BibTeX export writes it after an import:

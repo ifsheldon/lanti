@@ -157,7 +157,7 @@ fn requests_of(parsed: ref_formats::Parsed, label: &str) -> Result<Vec<Request>>
                 Input::Bib(entry_of(&item))
             }
             // The report names the record (`SOURCE#N: why`).
-            Err(why) => Input::Unreadable(Error::new("unparseable", why)),
+            Err(why) => Input::Unreadable(Error::new("unparseable", why.to_string())),
         };
         out.push(Request { label, input, lost });
     }
@@ -206,9 +206,7 @@ pub fn from_bib_text(text: &str, label: &str) -> Result<Vec<Request>> {
     let comments = bibtex::parse_loose(text).comments;
     let of = f.entries.len();
     // Added alone or into a file sorted by key, an entry can't lean on another.
-    let entries = bibtex::inherit(&f.entries).unwrap_or(f.entries);
-    for (n, mut e) in entries.into_iter().enumerate() {
-        e.expand(&f.strings);
+    for (n, e) in f.resolved().into_iter().enumerate() {
         out.push(Request { label: format!("{label}#{}", e.key), input: Input::Bib(e), lost: comments_lost(&comments, n, of) });
     }
     Ok(out)

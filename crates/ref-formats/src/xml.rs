@@ -5,7 +5,6 @@
 //! in the documents these services send.
 
 use crate::bibtex::Comment;
-use crate::{Format, Reader};
 use roxmltree::Node;
 
 pub type N<'a, 'i> = Node<'a, 'i>;
@@ -180,7 +179,7 @@ pub fn check_encoding(s: &str) -> Result<(), String> {
         && !matches!(enc.to_ascii_lowercase().as_str(), "utf-8" | "utf8" | "utf-16" | "utf-16le" | "utf-16be" | "us-ascii" | "ascii")
         && !s.is_ascii()
     {
-        return Err(format!("the file says it is in {enc}, which isn't read: save it as UTF-8 and add it again"));
+        return Err(format!("the file says it is in {enc}, which isn't read: save it as UTF-8"));
     }
     Ok(())
 }
@@ -238,9 +237,6 @@ pub struct Root<'a> {
     /// The namespace the root element is in, from the `xmlns` declarations on it; `None` when
     /// it is in none, or its prefix is declared nowhere on it.
     pub namespace: Option<&'a str>,
-    /// The text from the start up to the end of the root's start tag (the prolog, any DOCTYPE
-    /// and the tag with every namespace it declares).
-    pub head: &'a str,
 }
 
 /// [`Root`] of `text`: the XML declaration, comments, processing instructions and a DOCTYPE are
@@ -279,7 +275,7 @@ pub fn root(text: &str) -> Option<Root<'_>> {
             let (prefix, name) = qname.split_once(':').unwrap_or(("", qname));
             let wanted = if prefix.is_empty() { "xmlns".to_string() } else { format!("xmlns:{prefix}") };
             let namespace = attributes(tag.get(qname.len()..).unwrap_or_default()).find(|(k, _)| *k == wanted).map(|(_, v)| v).filter(|v| !v.is_empty());
-            return Some(Root { name, namespace, head: s.get(..i + 1 + end + 1)? });
+            return Some(Root { name, namespace });
         }
         i += s.get(i..)?.len() - s.get(i..)?.trim_start().len();
     }
@@ -321,11 +317,9 @@ pub fn leaves(n: N) -> Vec<(String, String)> {
     out
 }
 
-/// A file's comments, each with the record it stands before or in (`Reader::Xml`'s `record`);
-/// before the first when the elements aren't as many as its `records`.
-pub fn comments(text: &str, format: &Format, records: usize) -> Vec<Comment> {
-    let Ok(doc) = parse_file(text) else { return Vec::new() };
-    let names = if let Reader::Xml { record, .. } = format.reader { record } else { &[] };
+/// A file's comments, each with the record it stands before or in, counting all of its `records`:
+/// the elements called one of `names` are one each. Before the first when they aren't as many.
+pub fn comments(doc: &roxmltree::Document, names: &[&str], records: usize) -> Vec<Comment> {
     let mut ends: Vec<usize> = Vec::new();
     for n in doc.root().descendants().filter(|n| n.is_element() && names.contains(&n.tag_name().name())) {
         if ends.last().is_none_or(|e| n.range().start >= *e) {

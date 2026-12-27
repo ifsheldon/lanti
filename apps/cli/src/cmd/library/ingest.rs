@@ -187,7 +187,7 @@ fn result_doc(label: &str, status: &str) -> AddResultDoc {
 
 fn entry_type(s: &str) -> Result<String, String> {
     let kind = s.trim_start_matches('@').to_ascii_lowercase();
-    if lanti_library::kind::is_valid(&kind) { Ok(kind) } else { Err(format!("a BibTeX entry type: {}…", lanti_library::kind::OFFERED.join(", "))) }
+    if lanti_library::bibtex::is_entry_type(&kind) { Ok(kind) } else { Err(format!("a BibTeX entry type: {}…", lanti_library::kind::OFFERED.join(", "))) }
 }
 
 /// What ingest works through, for the commands that add.

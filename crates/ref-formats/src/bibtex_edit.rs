@@ -4,11 +4,44 @@
 //! [`Entry::to_canonical`](crate::bibtex::Entry::to_canonical).)
 //!
 //! Every function takes the text and what [`parse_loose`](crate::bibtex::parse_loose) read from
-//! it, and gives the new text.
+//! it, and gives the new text. What would make the file read as something else is an [`EditError`].
 
-use crate::bibtex::{Keys, Loose, Part, Placed, balanced};
+use crate::bibtex::{Keys, Loose, Part, Placed, balanced, is_entry_type, is_field_name, is_key};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
+
+/// Why a change can't be made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum EditError {
+    /// There is no entry at that place, or it was read from another text.
+    NoSuchEntry,
+    /// The entry has no field of this name.
+    NoSuchField(String),
+    /// No field can be called this ([`is_field_name`]).
+    InvalidFieldName(String),
+    /// No entry can be of this type ([`is_entry_type`]).
+    InvalidEntryType(String),
+    /// No entry can have this key ([`is_key`]).
+    InvalidKey(String),
+    /// The value's braces don't pair: it would end the entry early.
+    UnbalancedBraces,
+}
+
+impl std::fmt::Display for EditError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            EditError::NoSuchEntry => write!(f, "there's no such entry in the file"),
+            EditError::NoSuchField(name) => write!(f, "the entry has no field {name}"),
+            EditError::InvalidFieldName(name) => write!(f, "{name:?} isn't a field's name"),
+            EditError::InvalidEntryType(kind) => write!(f, "{kind:?} isn't a BibTeX entry type"),
+            EditError::InvalidKey(key) => write!(f, "{key:?} isn't a citation key"),
+            EditError::UnbalancedBraces => write!(f, "the value's braces don't pair"),
+        }
+    }
+}
+
+impl std::error::Error for EditError {}
 
 /// The fields whose values name other entries of the file, one key or several with commas.
 const REFERRING: &[&str] = &["crossref", "xref", "xdata", "related", "entryset"];
@@ -60,19 +93,25 @@ pub fn left_dangling<'a>(text: &'a str, file: &'a Loose, gone: &[usize]) -> Vec<
 /// Give entries new keys, by their place in `file.entries`, and the fields that name them the new
 /// ones too. A key two entries share is the first one's, as BibTeX has it: the fields follow that
 /// one.
-pub fn rekey(text: &str, file: &Loose, new: &[(usize, String)]) -> String {
+pub fn rekey(text: &str, file: &Loose, new: &[(usize, String)]) -> Result<String, EditError> {
+    if let Some((_, k)) = new.iter().find(|(_, k)| !is_key(k)) {
+        return Err(EditError::InvalidKey(k.clone()));
+    }
+    if new.iter().any(|(i, _)| *i >= file.entries.len()) {
+        return Err(EditError::NoSuchEntry);
+    }
     let new: HashMap<usize, &str> = new.iter().filter(|(i, k)| file.entries.get(*i).is_some_and(|p| p.entry.key != *k)).map(|(i, k)| (*i, k.as_str())).collect();
     let mut changes: Vec<((usize, usize), String)> = new.iter().filter_map(|(i, k)| Some((file.entries.get(*i)?.key, (*k).to_string()))).collect();
     changes.extend(renaming(text, file, &new));
-    replace(text, changes)
+    Ok(replace(text, changes))
 }
 
 /// Take the entries at `gone` out, whatever named one of them naming the one at `kept` instead.
-pub fn merge(text: &str, file: &Loose, kept: usize, gone: &[usize]) -> String {
-    let Some(kept) = file.entries.get(kept).map(|p| p.entry.key.as_str()) else { return text.to_string() };
+pub fn merge(text: &str, file: &Loose, kept: usize, gone: &[usize]) -> Result<String, EditError> {
+    let kept = file.entries.get(kept).map(|p| p.entry.key.as_str()).ok_or(EditError::NoSuchEntry)?;
     let text = replace(text, renaming(text, file, &gone.iter().map(|i| (*i, kept)).collect()));
     // The same entries, further on where a longer key was written.
-    remove_entries(&text, &crate::bibtex::parse_loose(&text), gone)
+    Ok(remove_entries(&text, &crate::bibtex::parse_loose(&text), gone))
 }
 
 /// The changes that make the fields naming an entry of `new` name it by its new key.
@@ -83,13 +122,10 @@ fn renaming(text: &str, file: &Loose, new: &HashMap<usize, &str>) -> Vec<((usize
 }
 
 /// A value as it is written: in braces, or in the quotes the old one had, its lines ending as the
-/// text's do. `None` when its braces don't pair: it would end the entry early.
-fn written(value: &str, quoted: bool, end: &str) -> Option<String> {
-    if !balanced(value) {
-        return None;
-    }
+/// text's do.
+fn written(value: &str, quoted: bool, end: &str) -> String {
     let value = value.replace("\r\n", "\n").replace('\r', "\n").replace('\n', end);
-    Some(if quoted && !value.contains('"') { format!("\"{value}\"") } else { format!("{{{value}}}") })
+    if quoted && !value.contains('"') { format!("\"{value}\"") } else { format!("{{{value}}}") }
 }
 
 /// The line end the text uses.
@@ -102,12 +138,23 @@ fn line_end(text: &str) -> &'static str {
 }
 
 /// Set one field of an entry to LaTeX text, adding it after the others when it isn't there, laid
-/// out as the last one is. `None` when the value's braces don't pair.
-pub fn set_field(text: &str, entry: &Placed, name: &str, value: &str) -> Option<String> {
+/// out as the last one is.
+pub fn set_field(text: &str, entry: &Placed, name: &str, value: &str) -> Result<String, EditError> {
+    if !is_field_name(name) {
+        return Err(EditError::InvalidFieldName(name.to_string()));
+    }
+    if !balanced(value) {
+        return Err(EditError::UnbalancedBraces);
+    }
+    // Every place there is comes from the entry.
+    with_field(text, entry, name, value).ok_or(EditError::NoSuchEntry)
+}
+
+fn with_field(text: &str, entry: &Placed, name: &str, value: &str) -> Option<String> {
     let end = line_end(text);
     if let Some(i) = entry.entry.fields.iter().position(|f| f.name.eq_ignore_ascii_case(name)) {
         let quoted = matches!(entry.entry.fields[i].value.parts.as_slice(), [Part::Quoted(_)]);
-        return Some(replace(text, vec![(entry.fields[i].value, written(value, quoted, end)?)]));
+        return Some(replace(text, vec![(entry.fields[i].value, written(value, quoted, end))]));
     }
     let (at, indent, equals) = match entry.fields.last() {
         Some(last) => {
@@ -131,7 +178,7 @@ pub fn set_field(text: &str, entry: &Placed, name: &str, value: &str) -> Option<
         None => new.push(' '),
     }
     new.push_str(&equals);
-    new.push_str(&written(value, false, end)?);
+    new.push_str(&written(value, false, end));
     // An entry of its key alone closes on a line of its own.
     if entry.fields.is_empty() && !text.get(at..entry.span.1)?.contains('\n') {
         new.push_str(end);
@@ -139,8 +186,15 @@ pub fn set_field(text: &str, entry: &Placed, name: &str, value: &str) -> Option<
     Some(replace(text, vec![((at, at), new)]))
 }
 
-/// Make an entry another kind of work (`article`, `book`). `None` when it isn't found.
-pub fn set_kind(text: &str, entry: &Placed, kind: &str) -> Option<String> {
+/// Make an entry another kind of work (`article`, `book`).
+pub fn set_kind(text: &str, entry: &Placed, kind: &str) -> Result<String, EditError> {
+    if !is_entry_type(kind) {
+        return Err(EditError::InvalidEntryType(kind.to_string()));
+    }
+    with_kind(text, entry, kind).ok_or(EditError::NoSuchEntry)
+}
+
+fn with_kind(text: &str, entry: &Placed, kind: &str) -> Option<String> {
     let from = entry.span.0 + 1;
     let was = text.get(from..entry.key.0)?.split(['{', '(']).next()?;
     let word = was.trim();
@@ -149,9 +203,12 @@ pub fn set_kind(text: &str, entry: &Placed, kind: &str) -> Option<String> {
 }
 
 /// Take a field out, its line with it.
-pub fn remove_field(text: &str, entry: &Placed, name: &str) -> Option<String> {
-    let i = entry.entry.fields.iter().position(|f| f.name.eq_ignore_ascii_case(name))?;
-    let (a, b) = entry.fields[i].field;
+pub fn remove_field(text: &str, entry: &Placed, name: &str) -> Result<String, EditError> {
+    let i = entry.entry.fields.iter().position(|f| f.name.eq_ignore_ascii_case(name)).ok_or_else(|| EditError::NoSuchField(name.to_string()))?;
+    entry.fields.get(i).and_then(|f| without_field(text, f.field)).ok_or(EditError::NoSuchEntry)
+}
+
+fn without_field(text: &str, (a, b): (usize, usize)) -> Option<String> {
     // From the end of what stands before it, so that its line's start goes too.
     let before = text.get(..a)?;
     let from = before.trim_end().len();
@@ -170,7 +227,8 @@ pub fn remove_field(text: &str, entry: &Placed, name: &str) -> Option<String> {
     Some(replace(text, vec![(change, String::new())]))
 }
 
-/// Take entries out, by their place in `file.entries`, each with the blank lines after it.
+/// Take entries out, by their place in `file.entries`, each with the blank lines after it. A place that
+/// is no entry's changes nothing.
 pub fn remove_entries(text: &str, file: &Loose, which: &[usize]) -> String {
     let which: HashSet<usize> = which.iter().copied().collect();
     let changes = file

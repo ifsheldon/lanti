@@ -99,7 +99,7 @@ fn field(s: &str) -> Result<String, String> {
     match s {
         // As --tag has it: no entry has a field of this name.
         "tag" => Ok("tags".into()),
-        s if lanti_library::kind::is_field_name(s) => Ok(s.to_ascii_lowercase()),
+        s if lanti_library::bibtex::is_field_name(s) => Ok(s.to_ascii_lowercase()),
         _ => Err("give `author`, `venue`, `tags` or the name of a BibTeX field".into()),
     }
 }

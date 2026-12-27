@@ -226,7 +226,7 @@ pub fn read(item: &Item) -> Vec<Loss> {
 
 /// What `after`, read back from what was written for `before`, hasn't got. `key` says the
 /// record's key was written where the reader looks for one: not RIS's `ID`.
-pub fn written(before: &Item, after: &Item, key: bool) -> Vec<Loss> {
+pub(crate) fn written(before: &Item, after: &Item, key: bool) -> Vec<Loss> {
     let said = Said::of(after);
     let mut out = Vec::new();
     if before.item_type != after.item_type {

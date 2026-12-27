@@ -22,7 +22,7 @@ assert_eq!(file.format.name, "RIS");
 let items: Vec<_> = file.records.items().into_iter().filter_map(Result::ok).collect();
 assert_eq!(items[0].get("title"), Some("Attention is all you need"));
 
-let json = export::write(&items, &[], Target::CslJson);
+let json = export::write(&items, &file.comments, Target::CslJson);
 assert!(json.contains("\"article-journal\""));
 # Ok::<(), ref_formats::ReadError>(())
 ```
@@ -30,7 +30,8 @@ assert!(json.contains("\"article-journal\""));
 An `Item` is Zotero's: a type (`journalArticle`), fields by Zotero's names (`title`, `DOI`), creators, tags, notes and links
 to files. `Item::to_saved` puts every field under its type's own name, as Zotero shows it.
 
-`export::loses` says what a record would lose in another format, before you write it.
+`export::loses` says what a record would lose in another format, before you write it. The comments of a file go into the
+formats that have a place for them; those of a `.bib` are in what `bibtex::parse_loose` gives.
 
 ## Formats
 
@@ -61,9 +62,12 @@ use ref_formats::{bibtex, bibtex_edit};
 
 let text = "% my papers\n@book{old, title = {One}}\n@inbook{b, crossref = {old}}\n";
 let file = bibtex::parse_loose(text);
-let new = bibtex_edit::rekey(text, &file, &[(0, "knuth1984".into())]);
+let new = bibtex_edit::rekey(text, &file, &[(0, "knuth1984".into())])?;
 assert_eq!(new, "% my papers\n@book{knuth1984, title = {One}}\n@inbook{b, crossref = {knuth1984}}\n");
+# Ok::<(), bibtex_edit::EditError>(())
 ```
+
+A key, a name or a value that would break the file is an error, and nothing is written.
 
 There is more for BibTeX (`bibtex`, `latex`, `names`), for DOIs, ISBNs and ISSNs (`ids`), and for what a conversion loses (`audit`).
 

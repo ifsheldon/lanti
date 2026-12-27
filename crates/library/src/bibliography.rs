@@ -8,7 +8,7 @@ use crate::reffile::Lost;
 use crate::scan::Library;
 use crate::{Collection, Error, collection};
 use ref_formats::export::{self, Target};
-use ref_formats::{audit, bibtex_item};
+use ref_formats::{audit, from_bibtex};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -82,7 +82,7 @@ impl Library {
                 }
                 out.text.push_str(&e.to_canonical_as(&i.key));
             } else {
-                let mut item = bibtex_item::read(e);
+                let mut item = from_bibtex(e);
                 let record = Some(out.keys.len());
                 item.set("citationKey", Some(i.key.as_str()));
                 out.lost.extend(audit::read(&item).into_iter().chain(export::loses(&item, target)).map(|loss| Lost { record, loss }));

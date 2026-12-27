@@ -31,13 +31,3 @@ pub fn fields(kind: &str) -> &'static [&'static str] {
         _ => &[],
     }
 }
-
-/// Whether an entry can be of this type: a lowercase word that isn't one of BibTeX's commands.
-pub fn is_valid(kind: &str) -> bool {
-    !kind.is_empty() && kind.bytes().all(|b| b.is_ascii_lowercase()) && !matches!(kind, "comment" | "preamble" | "string")
-}
-
-/// Whether an entry can have a field of this name.
-pub fn is_field_name(name: &str) -> bool {
-    name.starts_with(|c: char| c.is_ascii_alphabetic()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'+' | b'.' | b':'))
-}
