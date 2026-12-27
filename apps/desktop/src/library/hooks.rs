@@ -261,7 +261,7 @@ pub use super::annotations::ocr::{forget as recognition_forgotten, keep as page_
 
 /// Our tabs in the strip, before the documents'; and what an attachment's own has in its menu.
 pub use super::tabs::{menu_items as tab_menu_items, menu_pick as tab_menu_pick};
-pub use super::tabs::{before_documents, home, move_tab, select_tab, step_tab, tab_items, tab_name, tab_shown, window_title};
+pub use super::tabs::{before_documents, home, move_tab, row_tabs, select_tab, step_tab, tab_items, tab_name, tab_shown, window_title};
 /// Those of them that close, the reference files'.
 pub use super::reffile::{close_tab, count as reference_tabs};
 /// The body while one of them shows, and the reading shelf, which a new tab is.

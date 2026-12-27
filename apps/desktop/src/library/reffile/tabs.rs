@@ -10,6 +10,7 @@ use crate::edit::Closing;
 use lanti_library::reffile::RefFile;
 use reader_i18n::t;
 use rune::Tx;
+use rune_kit::shell::{TabItem, TabItemStatus};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
@@ -29,24 +30,25 @@ pub fn tab_name(s: &App) -> Option<String> {
 }
 
 /// The files' tabs: after the pinned two, each with its × and its dot while it has changes.
-pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: bool) -> Vec<rune_kit::shell::TabItem<'a, App>> {
-    use rune_kit::shell::{TabItem, TabItemStatus};
-    let on = shown_id(s);
-    let st = &s.library.files;
-    st.open
-        .iter()
-        .map(|d| {
-            let status = match () {
-                () if d.broken.is_some() => Some(TabItemStatus::Failed),
-                () if d.content.is_none() => Some(TabItemStatus::Busy),
-                () if d.dirty() => Some(TabItemStatus::Unread),
-                () => None,
-            };
-            let name = d.name();
-            let item = TabItem::new(d.tab(), if vertical { String::new() } else { name.clone() }).icon(&view::ICON).status(status).allow_drop_onto(false).help(d.path.display().to_string());
-            if vertical { tabs::named(item, name, on == Some(d.id), k, compact) } else { item }
-        })
-        .collect()
+pub fn row_tabs(s: &App) -> impl Iterator<Item = tabs::RowTab> + '_ {
+    s.library.files.open.iter().map(|d| {
+        let status = match () {
+            () if d.broken.is_some() => Some(TabItemStatus::Failed),
+            () if d.content.is_none() => Some(TabItemStatus::Busy),
+            () if d.dirty() => Some(TabItemStatus::Unread),
+            () => None,
+        };
+        tabs::RowTab { id: d.tab(), name: d.name(), help: d.path.display().to_string(), icon: &view::ICON, status, pinned: false }
+    })
+}
+
+/// The same tabs in the vertical rail.
+pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, compact: bool) -> impl Iterator<Item = TabItem<'a, App>> {
+    let on = tab_shown(s);
+    row_tabs(s).map(move |t| {
+        let on = on.as_deref() == Some(t.id.as_str());
+        tabs::named(TabItem::new(t.id, "").icon(t.icon).status(t.status).allow_drop_onto(false).help(t.help), t.name, on, k, compact)
+    })
 }
 
 /// A press on the tab `id`: true when it is one of these.

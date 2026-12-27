@@ -8,19 +8,38 @@ use crate::own_menu::{Item as MenuItem, Rows};
 use rune::Tx;
 use std::path::PathBuf;
 
+/// One of our tabs, as the row of tabs paints it (`chrome::horizontal_strip`).
+pub struct RowTab {
+    pub id: String,
+    pub name: String,
+    pub help: String,
+    pub icon: &'static rune::Icon,
+    pub status: Option<rune_kit::shell::TabItemStatus>,
+    /// The library's and the shelf's: an icon alone, first, and never closed.
+    pub pinned: bool,
+}
+
 /// The library's tab: pinned first, an icon with its name in the tooltip, never closed. Pinned,
 /// the strip keeps it in a partition of its own, so no tab or group is dragged before it; it has
-/// no tab menu, so it never joins a group. In the vertical rail, unless folded to icons, its name
-/// beside the icon, painted as the documents' are (`chrome::strip`).
-///
-/// The shelf's is the second, the same way.
-pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: bool) -> Vec<rune_kit::shell::TabItem<'a, App>> {
-    let mut tabs = vec![tab_item(TAB, reader_i18n::t::library_tab(), &rune_theme_opencode::icons::ARCHIVE, shown(s), k, vertical, compact)];
-    if ON_DISK {
-        tabs.push(tab_item(shelf::TAB, reader_i18n::t::library_shelf_tab(), &shelf::ICON, shelf::shown(s), k, vertical, compact));
-    }
-    tabs.extend(reffile::tab_items(s, k, vertical, compact));
-    tabs
+/// no tab menu, so it never joins a group. The shelf's is the second, the same way. Then the
+/// reference files'.
+pub fn row_tabs(s: &App) -> Vec<RowTab> {
+    let pinned = |(id, name, icon): (&str, &str, &'static rune::Icon)| RowTab { id: id.into(), name: name.into(), help: name.into(), icon, status: None, pinned: true };
+    ours().map(pinned).chain(reffile::row_tabs(s)).collect()
+}
+
+/// The pinned tabs' ids, names and icons.
+fn ours() -> impl Iterator<Item = (&'static str, &'static str, &'static rune::Icon)> {
+    let shelf = ON_DISK.then(|| (shelf::TAB, reader_i18n::t::library_shelf_tab(), &shelf::ICON));
+    std::iter::once((TAB, reader_i18n::t::library_tab(), &rune_theme_opencode::icons::ARCHIVE)).chain(shelf)
+}
+
+/// The same tabs in the vertical rail: unless it is folded to icons, each one's name beside its
+/// icon, painted as the documents' are (`chrome::strip`).
+pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, compact: bool) -> Vec<rune_kit::shell::TabItem<'a, App>> {
+    let shown = tab_shown(s);
+    let pinned = ours().map(|(id, name, icon)| tab_item(id, name, icon, shown.as_deref() == Some(id), k, compact));
+    pinned.chain(reffile::tab_items(s, k, compact)).collect()
 }
 
 /// The project tab `id`'s paper shows in, and its item's folder: the project shown when the item is
@@ -109,9 +128,9 @@ pub fn select_tab(s: &mut App, id: &str) -> bool {
     true
 }
 
-fn tab_item<'a>(id: &'static str, name: &'static str, icon: &'static rune::Icon, on: bool, k: &'a rune_kit::Kit, vertical: bool, compact: bool) -> rune_kit::shell::TabItem<'a, App> {
-    let item = rune_kit::shell::TabItem::new(id, if vertical { "" } else { name }).icon(icon).pinned(true).closable(false).allow_drop_onto(false);
-    if vertical { named(item.help(name), name.to_string(), on, k, compact) } else { item }
+fn tab_item<'a>(id: &'static str, name: &'static str, icon: &'static rune::Icon, on: bool, k: &'a rune_kit::Kit, compact: bool) -> rune_kit::shell::TabItem<'a, App> {
+    let item = rune_kit::shell::TabItem::new(id, "").icon(icon).pinned(true).closable(false).allow_drop_onto(false).help(name);
+    named(item, name.to_string(), on, k, compact)
 }
 
 /// A tab in the vertical rail: its name beside its icon, unless folded to icons.

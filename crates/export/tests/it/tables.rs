@@ -48,8 +48,35 @@ fn two_pages(first: &str, second: &str) -> Vec<u8> {
 }
 
 fn text_at_size(out: &mut String, size: f32, x: f32, y: f32, s: &str) {
-    let escaped = s.replace('\\', "\\\\").replace('(', "\\(").replace(')', "\\)");
+    // StandardEncoding's em dash is 0xD0; encode it as an octal escape so PDF text extraction
+    // reads the dash placeholder instead of dropping it.
+    let escaped = s
+        .replace('\\', "\\\\")
+        .replace('(', "\\(")
+        .replace(')', "\\)")
+        .replace('—', "\\320");
     *out += &format!("BT /F1 {size} Tf {x} {y} Td ({escaped}) Tj ET\n");
+}
+
+/// Approximate Helvetica advance in points for the characters used in the synthetic
+/// regression tables, so right-aligned test cells share a right edge.
+fn test_text_width(size: f32, s: &str) -> f32 {
+    let em: f32 = s
+        .chars()
+        .map(|c| match c {
+            '0'..='9' | 'A'..='Z' | 'a'..='z' | '$' => 0.556,
+            ',' | '.' | ' ' => 0.278,
+            '(' | ')' | '-' => 0.333,
+            '%' => 0.889,
+            '—' => 1.0,
+            _ => 0.556,
+        })
+        .sum();
+    em * size
+}
+
+fn text_right_size(out: &mut String, size: f32, right: f32, y: f32, s: &str) {
+    text_at_size(out, size, right - test_text_width(size, s), y, s);
 }
 
 fn text_at(out: &mut String, x: f32, y: f32, s: &str) {
@@ -180,6 +207,70 @@ fn grouped_borderless_table_keeps_header_groups_and_all_rows() {
     }
 
     let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn short_currency_amounts_stay_in_their_columns() {
+    // Close signs already form good cells. Wider gaps need repair, including
+    // when a later row also has short amounts aligned on the same right edge.
+    for (offset, short_row) in [(15.0, None), (29.0, Some(2)), (29.0, Some(4))] {
+        let mut c = String::new();
+        for (i, y) in [720.0, 705.0, 690.0, 675.0, 660.0].into_iter().enumerate() {
+            text_at_size(&mut c, 10.0, 65.0, y, "Item");
+            for k in 0..4 {
+                let x = 220.0 + 48.0 * k as f32;
+                if i == 0 {
+                    text_at_size(&mut c, 10.0, x + 27.8 - offset, y, "$");
+                }
+                if i == 0 || short_row == Some(i) {
+                    text_at_size(&mut c, 10.0, x + 27.8, y, &(i + k + 1).to_string());
+                } else {
+                    text_at_size(&mut c, 10.0, x, y, &format!("{i}{k}0000"));
+                }
+            }
+        }
+        let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+        let mut buf = Vec::new();
+        export(&doc, &[0], &Options::default(), None, &CancelToken::new(), &mut buf).unwrap();
+        let md = String::from_utf8(buf).unwrap();
+        assert!(md.contains("| Item | $ 1 | $ 2 | $ 3 | $ 4 |"), "{md}");
+        if let Some(i) = short_row {
+            assert!(md.contains(&format!("| Item | {} | {} | {} | {} |", i + 1, i + 2, i + 3, i + 4)), "{md}");
+        }
+    }
+}
+
+#[test]
+fn detached_currency_and_nested_groups_keep_their_rows() {
+    let mut c = String::new();
+    for (i, name) in ["First item", "Second item", "Third item", "Fourth item", "Last item"].iter().enumerate() {
+        let y = [740.0, 725.0, 710.0, 665.0, 650.0][i];
+        text_at(&mut c, if i < 3 { 60.0 } else { 72.0 }, y, name);
+        for k in 0..5 {
+            let x = 240.0 + 69.0 * k as f32;
+            if i == 0 {
+                text_at(&mut c, x - 20.0, y, "$");
+            }
+            text_at(&mut c, x, y, &format!("{}0,{}00", i + 1, k));
+        }
+    }
+    text_at(&mut c, 42.0, 695.0, "Group:");
+    text_at(&mut c, 48.0, 680.0, "Subgroup:");
+    let markdown = |content: &str| {
+        let doc = Document::from_bytes(page_pdf(content), None).unwrap();
+        let mut buf = Vec::new();
+        export(&doc, &[0], &Options::default(), None, &CancelToken::new(), &mut buf).unwrap();
+        String::from_utf8(buf).unwrap()
+    };
+    let md = markdown(&c);
+    assert!(md.contains("| First item | $ 10,000 | $ 10,100 | $ 10,200 | $ 10,300 | $ 10,400 |"), "{md}");
+    assert!(md.contains("| Group: |  |  |  |  |  |\n| Subgroup: |  |  |  |  |  |\n| Fourth item | 40,000 |"), "{md}");
+    assert!(md.contains("| Last item | 50,000 | 50,100 | 50,200 | 50,300 | 50,400 |"), "{md}");
+
+    // A full-width divider below the labels starts a separate block.
+    c += "40 676 m 560 676 l S\n";
+    let divided = markdown(&c);
+    assert!(!divided.contains("| Subgroup: |"), "{divided}");
 }
 
 #[test]
@@ -506,6 +597,80 @@ fn header_underline_does_not_count_as_a_body_divider() {
         assert!(md.contains("| Sharpe ratio | 1.25 |") && md.contains(label), "{md}");
         assert_eq!(md.contains(&format!("| {label} | 10054 |")), in_table, "{md}");
         let _ = std::fs::remove_file(path);
+    }
+}
+
+#[test]
+fn rules_over_trailing_columns_keep_values_with_their_labels() {
+    let mut c = String::from("350 715 m 510 715 l S\n350 580 m 510 580 l S\n");
+    for (i, label) in ["Item", "Alpha", "Group:", "Charlie", "Delta", "Echo", "Foxtrot"].into_iter().enumerate() {
+        let y = 700.0 - i as f32 * 18.0;
+        text_at_size(&mut c, 10.0, 40.0, y, label);
+        if i == 2 {
+            continue;
+        }
+        // The two headings almost touch even though the values are far apart.
+        for (j, name) in ["First", "Second", "Current reporting", "Previous"].into_iter().enumerate() {
+            let value = if i == 0 { name.to_owned() } else { format!("{i}{j},123") };
+            text_at_size(&mut c, 10.0, 180.0 + 90.0 * j as f32, y, &value);
+        }
+    }
+    let markdown = |content: &str| {
+        let doc = Document::from_bytes(page_pdf(content), None).unwrap();
+        let mut buf = Vec::new();
+        export(&doc, &[0], &Options::default(), None, &CancelToken::new(), &mut buf).unwrap();
+        (doc, String::from_utf8(buf).unwrap())
+    };
+    for extra in ["", "350 695 m 510 695 l S\n", "350 695 m 510 695 l S\n260 676 m 510 676 l S\n260 600 m 510 600 l S\n"] {
+        let (doc, md) = markdown(&format!("{c}{extra}"));
+        assert!(md.contains("| Item | First | Second | Current reporting | Previous |"), "{md}");
+        assert!(md.contains("| Charlie | 30,123 | 31,123 | 32,123 | 33,123 |"), "{md}");
+        assert!(md.contains("| Foxtrot | 60,123 | 61,123 | 62,123 | 63,123 |"), "{md}");
+        let grids = page_tables(&doc, 0, &CancelToken::new()).unwrap();
+        assert_eq!(grids.len(), 1, "{grids:?}");
+        // An edit of Previous must leave the entire preceding heading alone.
+        assert_eq!(grids[0].xs.len(), 6);
+        assert!((436.0..450.0).contains(&grids[0].xs[4]), "{grids:?}");
+    }
+    let (_, divided) = markdown(&format!("{c}350 715 m 350 580 l S\n"));
+    assert!(divided.contains("| Alpha | 10,123 | 11,123 |\n") && divided.contains("| 12,123 | 13,123 |"), "{divided}");
+
+    // Separate titles need not start exactly at the edges of their rules.
+    text_at_size(&mut c, 10.0, 40.0, 755.0, "Sales by dept.");
+    text_at_size(&mut c, 10.0, 40.0, 738.0, "In thousands");
+    text_at_size(&mut c, 10.0, 345.0, 755.0, "Interest rates");
+    text_at_size(&mut c, 10.0, 500.0, 755.0, "12");
+    let (_, titled) = markdown(&c);
+    assert!(titled.contains("| Alpha | 10,123 | 11,123 |\n") && titled.contains("| 12,123 | 13,123 |"), "{titled}");
+}
+
+#[test]
+fn trailing_columns_keep_totals_below_a_rule() {
+    let mut c = String::from("350 715 m 510 715 l S\n350 695 m 510 695 l S\n350 615 m 510 615 l S\n30 637 m 520 637 l S\n");
+    for (i, label) in ["Item", "Alpha", "Beta", "Gamma", "Total"].into_iter().enumerate() {
+        let y = 700.0 - i as f32 * 18.0;
+        text_at_size(&mut c, 10.0, 40.0, y, label);
+        for (j, name) in ["Budget", "Spent", "Revenue", "Expenses"].into_iter().enumerate() {
+            let value = match i {
+                0 => name.to_owned(),
+                4 => format!("USD {j}9k"),
+                _ => format!("{i}{j},123"),
+            };
+            text_at_size(&mut c, 10.0, 180.0 + 90.0 * j as f32, y, &value);
+        }
+    }
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &CancelToken::new(), &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    assert!(md.contains("| USD 29k | USD 39k |"), "{md}");
+    #[cfg(feature = "xlsx")]
+    {
+        let mut xlsx = Vec::new();
+        let opts = Options { format: Format::Xlsx, ..Default::default() };
+        export(&doc, &[0], &opts, None, &CancelToken::new(), &mut xlsx).unwrap();
+        let (_, strings) = xlsx_parts(&xlsx);
+        assert!(strings.contains("USD 29k") && strings.contains("USD 39k"), "{strings}");
     }
 }
 
@@ -895,3 +1060,713 @@ fn page_tables_reports_lattice_and_stream_grid_geometry() {
     }
     let _ = std::fs::remove_file(&path);
 }
+
+
+#[test]
+fn narrow_right_edge_aligned_columns_do_not_collapse() {
+    // A repaired row with short amounts and a right-aligned row whose second
+    // column starts close to the first must not align the second column into
+    // the first column's anchor.
+    // Row 0: detached signs, short amounts right-aligned at x=180 and x=218.46.
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 40.0, 740.0, "Item");
+    text_at_size(&mut c, 10.0, 155.44, 740.0, "$");
+    text_at_size(&mut c, 10.0, 174.44, 740.0, "1");
+    text_at_size(&mut c, 10.0, 193.9, 740.0, "$");
+    text_at_size(&mut c, 10.0, 212.9, 740.0, "2");
+    text_at_size(&mut c, 10.0, 40.0, 725.0, "Alpha");
+    text_at_size(&mut c, 10.0, 174.44, 725.0, "3");
+    text_at_size(&mut c, 10.0, 212.9, 725.0, "4");
+    text_at_size(&mut c, 10.0, 40.0, 710.0, "Wide");
+    text_at_size(&mut c, 10.0, 174.44, 710.0, "5");
+    text_at_size(&mut c, 10.0, 193.44, 710.0, "1,000");
+
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let cancel = CancelToken::new();
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    assert!(md.contains("| Item | $ 1 | $ 2 |"), "{md}");
+    assert!(md.contains("| Alpha | 3 | 4 |"), "{md}");
+    let geoms = page_tables(&doc, 0, &cancel).unwrap();
+    assert_eq!(geoms.len(), 1, "expected one table: {geoms:?}");
+    assert_eq!(geoms[0].xs.len(), 4, "three columns expected: {:?}", geoms[0].xs);
+}
+
+#[test]
+fn repaired_single_digit_currency_rows_keep_groups_and_stop_at_rules() {
+    let markdown = |content: &str| {
+        let doc = Document::from_bytes(page_pdf(content), None).unwrap();
+        let mut buf = Vec::new();
+        let report = export(&doc, &[0], &Options::default(), None, &CancelToken::new(), &mut buf).unwrap();
+        (report.tables.len(), String::from_utf8(buf).unwrap())
+    };
+
+    // A repaired single-digit row is numeric enough for the nested subgroup
+    // alignment check above it.
+    let mut c = String::new();
+    for (y, label, a, b) in [
+        (740.0, "First item", "1", "2"),
+        (725.0, "Second item", "3", "4"),
+        (710.0, "Third item", "5", "6"),
+    ] {
+        text_at_size(&mut c, 10.0, 40.0, y, label);
+        text_at_size(&mut c, 10.0, 247.8, y, a);
+        text_at_size(&mut c, 10.0, 295.8, y, b);
+    }
+    text_at_size(&mut c, 10.0, 22.0, 695.0, "Group:");
+    text_at_size(&mut c, 10.0, 28.0, 680.0, "Subgroup:");
+    text_at_size(&mut c, 10.0, 52.0, 665.0, "Fourth item");
+    text_at_size(&mut c, 10.0, 218.8, 665.0, "$");
+    text_at_size(&mut c, 10.0, 247.8, 665.0, "1");
+    text_at_size(&mut c, 10.0, 266.8, 665.0, "$");
+    text_at_size(&mut c, 10.0, 295.8, 665.0, "2");
+    for (y, label, a, b) in [(650.0, "Fifth item", "3", "4"), (635.0, "Sixth item", "5", "6")] {
+        text_at_size(&mut c, 10.0, 52.0, y, label);
+        text_at_size(&mut c, 10.0, 247.8, y, a);
+        text_at_size(&mut c, 10.0, 295.8, y, b);
+    }
+    let (tables, md) = markdown(&c);
+    assert_eq!(tables, 1, "{md}");
+    assert!(md.contains("| Group: |  |  |"), "{md}");
+    assert!(md.contains("| Subgroup: |  |  |"), "{md}");
+    assert!(md.contains("| Fourth item | $ 1 | $ 2 |"), "{md}");
+
+    // A repaired single-digit first row is a data row, not a header underlined
+    // by the horizontal rule below it.
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 40.0, 740.0, "Item");
+    text_at_size(&mut c, 10.0, 218.8, 740.0, "$");
+    text_at_size(&mut c, 10.0, 247.8, 740.0, "1");
+    text_at_size(&mut c, 10.0, 266.8, 740.0, "$");
+    text_at_size(&mut c, 10.0, 295.8, 740.0, "2");
+    text_at_size(&mut c, 10.0, 40.0, 722.0, "Alpha");
+    text_at_size(&mut c, 10.0, 247.8, 722.0, "3");
+    text_at_size(&mut c, 10.0, 295.8, 722.0, "4");
+    text_at_size(&mut c, 10.0, 40.0, 704.0, "Beta");
+    text_at_size(&mut c, 10.0, 247.8, 704.0, "5");
+    text_at_size(&mut c, 10.0, 295.8, 704.0, "6");
+    c += "30 736 m 340 736 l S\n";
+    let (tables, md) = markdown(&c);
+    assert_eq!(tables, 0, "repaired row crossed the rule as a header:\n{md}");
+    assert!(!md.contains("| Item | $ 1 | $ 2 |"), "{md}");
+}
+
+#[test]
+fn wrapped_line_at_split_leading_start_is_not_a_nested_group() {
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 40.0, 740.0, "Item");
+    text_at_size(&mut c, 10.0, 240.0, 740.0, "100");
+    text_at_size(&mut c, 10.0, 340.0, 740.0, "200");
+    // Split leading sub-cell creates a start at x=59.
+    text_at_size(&mut c, 10.0, 40.0, 725.0, "1");
+    text_at_size(&mut c, 10.0, 59.0, 725.0, "2");
+    text_at_size(&mut c, 10.0, 240.0, 725.0, "100");
+    text_at_size(&mut c, 10.0, 40.0, 710.0, "Item");
+    text_at_size(&mut c, 10.0, 240.0, 710.0, "100");
+    text_at_size(&mut c, 10.0, 340.0, 710.0, "200");
+    text_at_size(&mut c, 10.0, 22.0, 695.0, "Group");
+    text_at_size(&mut c, 10.0, 59.0, 680.0, "Detail");
+    text_at_size(&mut c, 10.0, 59.0, 665.0, "3");
+    text_at_size(&mut c, 10.0, 240.0, 665.0, "100");
+    text_at_size(&mut c, 10.0, 340.0, 665.0, "200");
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let cancel = CancelToken::new();
+    let pass = Pass::sample(&doc, &cancel).unwrap();
+    let f = flow(&doc, &[0], &pass, &cancel).unwrap();
+    let tables: Vec<&Vec<Vec<String>>> = f
+        .blocks
+        .iter()
+        .filter_map(|b| match &b.block {
+            Block::Table { rows, .. } => Some(rows),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tables.len(), 1, "expected one table: {tables:?}");
+    assert_eq!(tables[0].len(), 3, "group swallowed the wrapped line: {tables:?}");
+    assert!(tables[0].iter().all(|r| !r.iter().any(|c| c.contains("Group") || c.contains("Detail"))), "{tables:?}");
+}
+
+#[test]
+fn repaired_table_before_rule_keeps_following_aligned_table() {
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 40.0, 748.0, "Item");
+    text_at_size(&mut c, 10.0, 165.44, 748.0, "$");
+    text_at_size(&mut c, 10.0, 194.44, 748.0, "1");
+    text_at_size(&mut c, 10.0, 265.44, 748.0, "$");
+    text_at_size(&mut c, 10.0, 294.44, 748.0, "2");
+    for (y, label, a, b) in [
+        (733.0, "Alpha", "10,000", "20,000"),
+        (718.0, "Beta", "30,000", "40,000"),
+    ] {
+        text_at_size(&mut c, 10.0, 40.0, y, label);
+        text_at_size(&mut c, 10.0, 169.42, y, a);
+        text_at_size(&mut c, 10.0, 269.42, y, b);
+    }
+    c += "30 700 m 340 700 l S\n";
+    for (y, label, a, b) in [
+        (675.0, "Gamma", "10,000", "20,000"),
+        (645.0, "Delta", "30,000", "40,000"),
+        (615.0, "Epsilon", "50,000", "60,000"),
+    ] {
+        text_at_size(&mut c, 10.0, 40.0, y, label);
+        text_at_size(&mut c, 10.0, 169.42, y, a);
+        text_at_size(&mut c, 10.0, 269.42, y, b);
+    }
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let cancel = CancelToken::new();
+    let mut buf = Vec::new();
+    let report = export(&doc, &[0], &Options::default(), None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    assert_eq!(report.tables.len(), 2, "second aligned table dropped:\n{md}");
+    assert!(md.contains("| Item | $ 1 | $ 2 |"), "{md}");
+    assert!(md.contains("| Gamma | 10,000 | 20,000 |"), "{md}");
+    let geoms = page_tables(&doc, 0, &cancel).unwrap();
+    assert_eq!(geoms.len(), 2, "{geoms:?}");
+}
+
+#[test]
+fn page_tables_cuts_left_of_detached_currency_signs() {
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 65.0, 740.0, "Item");
+    text_at_size(&mut c, 10.0, 218.8, 740.0, "$");
+    text_at_size(&mut c, 10.0, 247.8, 740.0, "1");
+    text_at_size(&mut c, 10.0, 266.8, 740.0, "$");
+    text_at_size(&mut c, 10.0, 295.8, 740.0, "2");
+    for (y, label, a, b) in [
+        (725.0, "Alpha", "3", "4"),
+        (710.0, "Beta", "5", "6"),
+    ] {
+        text_at_size(&mut c, 10.0, 65.0, y, label);
+        text_at_size(&mut c, 10.0, 247.8, y, a);
+        text_at_size(&mut c, 10.0, 295.8, y, b);
+    }
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let cancel = CancelToken::new();
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    assert!(md.contains("| Item | $ 1 | $ 2 |"), "{md}");
+    assert!(md.contains("| Alpha | 3 | 4 |"), "{md}");
+    let geoms = page_tables(&doc, 0, &cancel).unwrap();
+    assert_eq!(geoms.len(), 1, "{geoms:?}");
+    let xs = &geoms[0].xs;
+    assert_eq!(xs.len(), 4, "three columns expected: {xs:?}");
+    for (sign_x, col) in [(218.8_f64, 1), (266.8_f64, 2)] {
+        assert!(xs[col] <= sign_x + 0.5, "sign at {sign_x} left of column {col}: {xs:?}");
+        assert!(sign_x + 5.0 <= xs[col + 1] + 0.5, "sign at {sign_x} crosses column {col}: {xs:?}");
+    }
+}
+
+#[test]
+fn released_trailing_prose_under_right_is_not_dropped() {
+    let markdown = |content: &str| {
+        let doc = Document::from_bytes(page_pdf(content), None).unwrap();
+        let mut buf = Vec::new();
+        export(&doc, &[0], &Options::default(), None, &CancelToken::new(), &mut buf).unwrap();
+        String::from_utf8(buf).unwrap()
+    };
+
+    // A tiny trailing word on the boundary of the left table: the join must be rejected rather
+    // than release the row into a box that still covers that word.
+    let mut c = String::from("280 735 m 560 735 l S\n280 575 m 560 575 l S\n");
+    for (i, (label, value)) in [("Item", "Value"), ("Alpha", "10,123"), ("Beta", "20,123"), ("Gamma", "30,123")].into_iter().enumerate() {
+        let y = 720.0 - i as f32 * 20.0;
+        text_at_size(&mut c, 10.0, 40.0, y, label);
+        text_at_size(&mut c, 10.0, 180.0, y, value);
+        text_at_size(&mut c, 10.0, 290.0, y, if i == 0 { "Gamma" } else { "41,123" });
+        text_at_size(&mut c, 10.0, 400.0, y, if i == 0 { "Delta" } else { "51,123" });
+    }
+    // A tall trailing word and a tiny lower word share one row; the lower word's center falls at
+    // the left table's bottom edge.
+    text_at_size(&mut c, 20.0, 290.0, 643.9, "Note");
+    text_at_size(&mut c, 1.0, 300.0, 658.17, "RELEASED");
+    // A prose line crossing the gutter at the same height keeps the old join path reachable.
+    for k in 0..7 {
+        text_at_size(&mut c, 10.0, 100.0 + 26.0 * k as f32, 647.0, "across");
+    }
+    let md = markdown(&c);
+    assert!(md.contains("Note") && md.contains("RELEASED"), "boundary trailing row was dropped:\n{md}");
+
+    // Released trailing prose under a right box is not attached to another table whose box
+    // straddles it.
+    let mut c = String::from("280 735 m 560 735 l S\n280 520 m 560 520 l S\n");
+    for (i, (label, value)) in [("Item", "Value"), ("Alpha", "10,123"), ("Beta", "20,123"), ("Gamma", "30,123")].into_iter().enumerate() {
+        let y = 720.0 - i as f32 * 20.0;
+        text_at_size(&mut c, 10.0, 40.0, y, label);
+        text_at_size(&mut c, 10.0, 180.0, y, value);
+        text_at_size(&mut c, 10.0, 290.0, y, if i == 0 { "Gamma" } else { "41,123" });
+        text_at_size(&mut c, 10.0, 400.0, y, if i == 0 { "Delta" } else { "51,123" });
+    }
+    text_at_size(&mut c, 10.0, 290.0, 558.0, "Note");
+    for (k, s) in [(0usize, "Side"), (1, "Row"), (2, "Next")] {
+        let y = 582.0 - k as f32 * 24.0;
+        text_at_size(&mut c, 10.0, 260.0, y, s);
+        text_at_size(&mut c, 10.0, 570.0, y, if k == 0 { "Count" } else if k == 1 { "11" } else { "22" });
+    }
+    for k in 0..7 {
+        text_at_size(&mut c, 10.0, 100.0 + 26.0 * k as f32, 558.0, "across");
+    }
+    let md = markdown(&c);
+    assert!(md.contains("| Item | Value | Gamma | Delta |"), "trailing columns were not joined:\n{md}");
+    assert!(md.contains("Note"), "released trailing prose was swallowed by a table below:\n{md}");
+}
+
+#[test]
+fn words_in_gutter_between_joined_tables_are_not_dropped() {
+    let mut c = String::from("300 715 m 540 715 l S\n300 580 m 540 580 l S\n245 706 m 310 706 l S\n245 654 m 310 654 l S\n");
+    for (i, (label, value)) in [("Item", "Value"), ("Alpha", "10,123"), ("Beta", "20,123"), ("Gamma", "30,123")].into_iter().enumerate() {
+        let y = 700.0 - i as f32 * 18.0;
+        text_at_size(&mut c, 10.0, 40.0, y, label);
+        text_at_size(&mut c, 10.0, 210.0, y, value);
+        text_at_size(&mut c, 10.0, 310.0, y, if i == 0 { "Gamma" } else { "41,123" });
+        text_at_size(&mut c, 10.0, 450.0, y, if i == 0 { "Delta" } else { "51,123" });
+    }
+    for (y, left, right) in [(696.0, "Ab", "Same"), (680.0, "Bb", "Same"), (664.0, "Cc", "Same")] {
+        text_at_size(&mut c, 10.0, 250.0, y, left);
+        text_at_size(&mut c, 10.0, 282.0, y, right);
+    }
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &CancelToken::new(), &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    assert!(md.contains("Ab") && md.contains("Same"), "gutter words were dropped by the join:\n{md}");
+}
+
+#[test]
+fn joined_trailing_columns_keep_outer_rules_and_skip_blocked_stream_candidates() {
+    let mut c = String::from("350 715 m 510 715 l S\n350 520 m 510 520 l S\n");
+    let outer = [("Side", "Count"), ("One", "12"), ("Two", "23"), ("Three", "34")];
+    for (i, &(outer_label, outer_value)) in outer.iter().enumerate() {
+        let y = 700.0 - i as f32 * 18.0;
+        text_at_size(&mut c, 10.0, 10.0, y, outer_label);
+        text_at_size(&mut c, 10.0, 60.0, y, outer_value);
+    }
+    for i in 0..4 {
+        let y = 600.0 - i as f32 * 18.0;
+        text_at_size(&mut c, 10.0, 160.0, y, if i == 0 { "Item" } else { "Row" });
+        text_at_size(&mut c, 10.0, 230.0, y, if i == 0 { "Alpha" } else { "21,123" });
+        text_at_size(&mut c, 10.0, 300.0, y, if i == 0 { "Beta" } else { "31,123" });
+        text_at_size(&mut c, 10.0, 360.0, y, if i == 0 { "Gamma" } else { "41,123" });
+        text_at_size(&mut c, 10.0, 450.0, y, if i == 0 { "Delta" } else { "51,123" });
+    }
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let cancel = CancelToken::new();
+    let geoms = page_tables(&doc, 0, &cancel).unwrap();
+    assert_eq!(geoms.len(), 2, "expected outer stream table and joined table: {geoms:?}");
+    let joined = geoms.iter().find(|g| g.xs.len() == 6).expect("joined 5-column table");
+    assert_eq!(joined.method, TableMethod::Stream);
+    assert!((joined.xs[3] - 350.0).abs() < 1.0, "joined seam misses right rule start: {:?}, all {geoms:?}", joined.xs);
+    assert!((joined.ys[0] - (792.0 - 715.0)).abs() < 1.5, "top rule missing: {:?}", joined.ys);
+    assert!((joined.ys[joined.ys.len() - 1] - (792.0 - 520.0)).abs() < 1.5, "bottom rule missing: {:?}", joined.ys);
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    assert!(md.contains("| Item | Alpha | Beta | Gamma | Delta |"), "trailing columns were not joined:\n{md}");
+}
+
+#[test]
+fn detached_currency_rows_repair_tight_gaps_and_dash_neighbors() {
+    let edges = [180.0_f32, 220.0, 260.0, 300.0, 340.0, 380.0];
+    let starts = [148.0_f32, 195.0, 235.0, 275.0, 315.0, 355.0];
+    let totals = ["1,841", "1,973", "1,863", "1,861", "1,793", "829"];
+    let headers = ["A", "B", "C", "D", "E", "F"];
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 40.0, 745.0, "Item");
+    for (start, head) in starts.iter().zip(headers) {
+        text_at_size(&mut c, 10.0, *start, 745.0, head);
+    }
+    // A currency row with detached signs packed tightly enough that adjacent pairs merge.
+    text_at_size(&mut c, 10.0, 40.0, 725.0, "Total");
+    let mut sign_xs = Vec::new();
+    for (edge, amount) in edges.iter().zip(totals) {
+        let amount_x = *edge - test_text_width(10.0, amount);
+        let sign_x = amount_x - 0.8 - test_text_width(10.0, "$");
+        sign_xs.push(sign_x);
+        text_at_size(&mut c, 10.0, sign_x, 725.0, "$");
+        text_at_size(&mut c, 10.0, amount_x, 725.0, amount);
+    }
+    for (y, values) in [
+        (710.0, ["(8,123)", "—", "(82)", "1,000", "4,200", "5,300"]),
+        (695.0, ["2,345", "—", "(82)", "1,111", "4,222", "5,333"]),
+    ] {
+        text_at_size(&mut c, 10.0, 40.0, y, if y == 710.0 { "Alpha" } else { "Beta" });
+        for (edge, value) in edges.iter().zip(values) {
+            text_right_size(&mut c, 10.0, *edge, y, value);
+        }
+    }
+    // A label-less totals row below its body, with the same detached signs and tight gaps.
+    for (edge, amount) in edges.iter().zip(totals) {
+        let amount_x = *edge - test_text_width(10.0, amount);
+        let sign_x = amount_x - 0.8 - test_text_width(10.0, "$");
+        text_at_size(&mut c, 10.0, sign_x, 680.0, "$");
+        text_at_size(&mut c, 10.0, amount_x, 680.0, amount);
+    }
+
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let cancel = CancelToken::new();
+    let mut buf = Vec::new();
+    let report = export(&doc, &[0], &Options::default(), None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    assert_eq!(report.tables.len(), 1, "expected one compact currency table:\n{md}");
+    let expected_md = [
+        "| Item | A | B | C | D | E | F |",
+        "| Total | $ 1,841 | $ 1,973 | $ 1,863 | $ 1,861 | $ 1,793 | $ 829 |",
+        "| Alpha | (8,123) | — | (82) | 1,000 | 4,200 | 5,300 |",
+        "| Beta | 2,345 | — | (82) | 1,111 | 4,222 | 5,333 |",
+        "|  | $ 1,841 | $ 1,973 | $ 1,863 | $ 1,861 | $ 1,793 | $ 829 |",
+    ];
+    for row in expected_md {
+        assert!(md.contains(row), "missing markdown row `{row}`:\n{md}");
+    }
+
+    let pass = Pass::sample(&doc, &cancel).unwrap();
+    let f = flow(&doc, &[0], &pass, &cancel).unwrap();
+    let tables: Vec<&Vec<Vec<String>>> = f
+        .blocks
+        .iter()
+        .filter_map(|b| match &b.block {
+            Block::Table { rows, .. } => Some(rows),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tables.len(), 1, "expected one flow table: {tables:?}");
+    let actual: Vec<Vec<&str>> = tables[0].iter().map(|r| r.iter().map(String::as_str).collect()).collect();
+    let expected: Vec<Vec<&str>> = expected_md
+        .iter()
+        .map(|row| row.trim_matches('|').split('|').map(|cell| cell.trim()).collect())
+        .collect();
+    assert_eq!(actual, expected, "flow/JSON table rows differ");
+
+    let geoms = page_tables(&doc, 0, &cancel).unwrap();
+    assert_eq!(geoms.len(), 1, "expected one table geometry: {geoms:?}");
+    let xs = &geoms[0].xs;
+    assert_eq!(xs.len(), 8, "seven columns expected: {xs:?}");
+    for (k, sign_x) in sign_xs.iter().enumerate() {
+        let col = k + 1;
+        let sign_x = *sign_x as f64;
+        assert!(xs[col] <= sign_x + 0.5, "sign at {sign_x} left of column {col}: {xs:?}");
+        assert!(sign_x + 5.0 <= xs[col + 1] + 0.5, "sign at {sign_x} crosses column {col}: {xs:?}");
+    }
+
+    #[cfg(feature = "xlsx")]
+    {
+        let opts = Options { format: Format::Xlsx, sheets: Sheets::Table, ..Default::default() };
+        let mut xlsx = Vec::new();
+        let report = export(&doc, &[0], &opts, None, &cancel, &mut xlsx).unwrap();
+        assert_eq!(report.tables.len(), 1, "xlsx should emit one table: {report:?}");
+        let (sheet, strings) = xlsx_parts(&xlsx);
+        assert!(sheet.contains("dimension ref=\"A1:G5\""), "expected A1:G5 for header + 4 rows: {sheet}");
+        for want in ["<v>1841</v>", "<v>829</v>", "<v>-8123</v>", "<v>-82</v>"] {
+            assert!(sheet.contains(want), "xlsx lost numeric cell `{want}`: {sheet}");
+        }
+        assert!(strings.contains("<t>—</t>"), "xlsx lost dash placeholder: {strings}");
+    }
+}
+
+#[test]
+fn currency_free_tight_numeric_rows_and_sparse_triangular_columns() {
+    // A currency-free totals row whose wide amounts merge into one cell while the rows above
+    // keep the same right edges as separate columns.
+    let edges = [130.0_f32, 164.0, 198.0];
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 40.0, 745.0, "Item");
+    for (edge, head) in edges.iter().zip(["One", "Two", "Three"]) {
+        text_at_size(&mut c, 10.0, edge - 25.02, 745.0, head);
+    }
+    for (y, label, values) in [
+        (725.0, "Alpha", ["1", "2", "3"]),
+        (710.0, "Beta", ["4", "5", "6"]),
+        (695.0, "Gamma", ["7", "8", "9"]),
+    ] {
+        text_at_size(&mut c, 10.0, 40.0, y, label);
+        for (edge, value) in edges.iter().zip(values) {
+            text_right_size(&mut c, 10.0, *edge, y, value);
+        }
+    }
+    text_at_size(&mut c, 10.0, 40.0, 680.0, "Total");
+    for (edge, value) in edges.iter().zip(["1,234", "5,678", "9,012"]) {
+        text_right_size(&mut c, 10.0, *edge, 680.0, value);
+    }
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let cancel = CancelToken::new();
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    for row in [
+        "| Item | One | Two | Three |",
+        "| Alpha | 1 | 2 | 3 |",
+        "| Beta | 4 | 5 | 6 |",
+        "| Gamma | 7 | 8 | 9 |",
+        "| Total | 1,234 | 5,678 | 9,012 |",
+    ] {
+        assert!(md.contains(row), "missing markdown row `{row}`:\n{md}");
+    }
+    let geoms = page_tables(&doc, 0, &cancel).unwrap();
+    assert_eq!(geoms.len(), 1, "expected one tight numeric table: {geoms:?}");
+    assert_eq!(geoms[0].xs.len(), 5, "four columns expected: {:?}", geoms[0].xs);
+
+    // Triangular sparse columns: the top-left columns have few rows, but row cells that still
+    // exist must not be folded into a neighbouring column.
+    let mut c = String::new();
+    let edges = [160.0_f32, 200.0, 240.0, 280.0, 320.0, 360.0, 430.0, 500.0];
+    let heads = ["2015", "2016", "2017", "2018", "2019", "2020", "Checks", "Claims"];
+    text_at_size(&mut c, 10.0, 40.0, 740.0, "Year");
+    for (edge, head) in edges.iter().zip(heads) {
+        text_right_size(&mut c, 10.0, *edge, 740.0, head);
+    }
+    for row in 0..10 {
+        let y = 720.0 - row as f32 * 16.0;
+        text_at_size(&mut c, 10.0, 40.0, y, &format!("{}", 2015 + row));
+        for (k, edge) in edges.iter().enumerate() {
+            let value = if k < 6 {
+                if row <= k { Some(format!("{},234", k + 1)) } else { None }
+            } else {
+                Some(format!("{},0{}5", row + 1, k - 5))
+            };
+            if let Some(value) = value {
+                text_right_size(&mut c, 10.0, *edge, y, &value);
+            }
+        }
+    }
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    for row in [
+        "| Year | 2015 | 2016 | 2017 | 2018 | 2019 | 2020 | Checks | Claims |",
+        "| 2015 | 1,234 | 2,234 | 3,234 | 4,234 | 5,234 | 6,234 | 1,015 | 1,025 |",
+        "| 2016 |  | 2,234 | 3,234 | 4,234 | 5,234 | 6,234 | 2,015 | 2,025 |",
+        "| 2024 |  |  |  |  |  |  | 10,015 | 10,025 |",
+    ] {
+        assert!(md.contains(row), "missing markdown row `{row}`:\n{md}");
+    }
+    assert!(!md.contains("2,234 3,234 4,234"), "sparse cells collapsed into one:\n{md}");
+}
+
+#[test]
+fn tight_decimal_columns_and_caption_separated_rule_tables() {
+    // A borderless table whose adjacent decimal columns are closer than the cell gap in every
+    // row: the consistent gutter splits them after placement.
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 40.0, 740.0, "Item");
+    text_at_size(&mut c, 10.0, 150.0, 740.0, "First");
+    text_at_size(&mut c, 10.0, 182.0, 740.0, "Second");
+    for (y, label, a, b) in [
+        (725.0, "Alpha", "0.123", "0.456"),
+        (710.0, "Beta", "0.234", "0.567"),
+        (695.0, "Gamma", "0.345", "0.678"),
+    ] {
+        text_at_size(&mut c, 10.0, 40.0, y, label);
+        text_at_size(&mut c, 10.0, 150.0, y, a);
+        text_at_size(&mut c, 10.0, 182.0, y, b);
+    }
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let cancel = CancelToken::new();
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    for row in [
+        "| Item | First | Second |",
+        "| Alpha | 0.123 | 0.456 |",
+        "| Beta | 0.234 | 0.567 |",
+        "| Gamma | 0.345 | 0.678 |",
+    ] {
+        assert!(md.contains(row), "missing markdown row `{row}`:\n{md}");
+    }
+    let geoms = page_tables(&doc, 0, &cancel).unwrap();
+    assert_eq!(geoms.len(), 1, "expected one decimal table: {geoms:?}");
+    assert_eq!(geoms[0].xs.len(), 4, "three columns expected: {:?}", geoms[0].xs);
+    assert!((175.0..184.0).contains(&geoms[0].xs[2]), "gutter cut missing: {:?}", geoms[0].xs);
+
+    // Two booktabs tables separated by a caption: the caption stops the rule run.
+    let mut c = String::new();
+    for y in [750.0, 660.0, 620.0, 520.0] {
+        c += &format!("30 {y} m 450 {y} l S\n");
+    }
+    for (y, a, b) in [
+        (735.0, "Metric", "Value"),
+        (715.0, "Alpha", "10.50"),
+        (695.0, "Beta", "20.50"),
+        (675.0, "Gamma", "30.50"),
+    ] {
+        text_at_size(&mut c, 10.0, 40.0, y, a);
+        text_at_size(&mut c, 10.0, 390.0, y, b);
+    }
+    text_at_size(&mut c, 10.0, 40.0, 640.0, "Table 5: Accuracy on the test sets.");
+    for (y, a, b) in [
+        (605.0, "Model", "Score"),
+        (585.0, "Delta", "0.75"),
+        (565.0, "Epsilon", "0.85"),
+        (545.0, "Zeta", "0.95"),
+    ] {
+        text_at_size(&mut c, 10.0, 40.0, y, a);
+        text_at_size(&mut c, 10.0, 390.0, y, b);
+    }
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let mut buf = Vec::new();
+    let report = export(&doc, &[0], &Options::default(), None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    assert_eq!(report.tables.len(), 2, "caption should split the rule runs:\n{md}");
+    assert!(md.contains("| Metric | Value |") && md.contains("| Alpha | 10.50 |"), "{md}");
+    assert!(md.contains("| Model | Score |") && md.contains("| Delta | 0.75 |"), "{md}");
+    assert!(md.lines().any(|line| line.trim() == "Table 5: Accuracy on the test sets."), "caption was absorbed into a table:\n{md}");
+}
+
+#[test]
+fn prose_labels_negatives_and_detached_signs_stay_in_their_columns() {
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 40.0, 740.0, "Item");
+    text_at_size(&mut c, 10.0, 327.0, 740.0, "Amount");
+    text_at_size(&mut c, 10.0, 448.0, 740.0, "Other");
+    text_at_size(&mut c, 10.0, 40.0, 715.0, "Net income attributable to common shareholders");
+    text_right_size(&mut c, 10.0, 360.0, 715.0, "(1,234)");
+    text_right_size(&mut c, 10.0, 480.0, 715.0, "-12.3%");
+
+    text_at_size(&mut c, 10.0, 40.0, 695.0, "Detached currency");
+    // Two detached signs in one row, far enough from their amounts to be separate words.
+    for (right, amount) in [(360.0, "(500)"), (480.0, "(1,234)")] {
+        let amount_x = right - test_text_width(10.0, amount);
+        let sign_x = amount_x - 13.2 - test_text_width(10.0, "$");
+        text_at_size(&mut c, 10.0, sign_x, 695.0, "$");
+        text_at_size(&mut c, 10.0, amount_x, 695.0, amount);
+    }
+    text_at_size(&mut c, 10.0, 40.0, 675.0, "Gamma");
+    text_right_size(&mut c, 10.0, 360.0, 675.0, "3,456");
+    text_right_size(&mut c, 10.0, 480.0, 675.0, "12.3%");
+
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let cancel = CancelToken::new();
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    for row in [
+        "| Item | Amount | Other |",
+        "| Net income attributable to common shareholders | (1,234) | -12.3% |",
+        "| Detached currency | $ (500) | $ (1,234) |",
+        "| Gamma | 3,456 | 12.3% |",
+    ] {
+        assert!(md.contains(row), "missing markdown row `{row}`:\n{md}");
+    }
+    let geoms = page_tables(&doc, 0, &cancel).unwrap();
+    assert_eq!(geoms.len(), 1, "expected one guarded table: {geoms:?}");
+    assert_eq!(geoms[0].xs.len(), 4, "three columns expected: {:?}", geoms[0].xs);
+    assert!(md.matches("Net income").count() == 1 && !md.contains("Net\n"), "{md}");
+}
+
+#[test]
+fn negative_currency_forms_and_clean_signs_stay_in_columns() {
+    // Parenthesized and signed currency amounts are numeric, so a tight total row splits.
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 40.0, 745.0, "Item");
+    text_at_size(&mut c, 10.0, 140.0, 745.0, "A");
+    text_at_size(&mut c, 10.0, 180.0, 745.0, "B");
+    for (y, label, a, b) in [
+        (725.0, "Alpha", "1", "2"),
+        (710.0, "Beta", "3", "4"),
+        (695.0, "Gamma", "5", "6"),
+    ] {
+        text_at_size(&mut c, 10.0, 40.0, y, label);
+        text_right_size(&mut c, 10.0, 160.0, y, a);
+        text_right_size(&mut c, 10.0, 200.0, y, b);
+    }
+    text_at_size(&mut c, 10.0, 40.0, 680.0, "Total");
+    text_right_size(&mut c, 10.0, 160.0, 680.0, "($1,234)");
+    text_right_size(&mut c, 10.0, 200.0, 680.0, "-$1,234");
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let cancel = CancelToken::new();
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    assert!(md.contains("| Total | ($1,234) | -$1,234 |"), "{md}");
+    let geoms = page_tables(&doc, 0, &cancel).unwrap();
+    assert_eq!(geoms.len(), 1, "{geoms:?}");
+    assert_eq!(geoms[0].xs.len(), 4, "three columns expected: {:?}", geoms[0].xs);
+
+    // A row whose detached currency pairs are already separate keeps its label intact.
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 40.0, 740.0, "No");
+    text_at_size(&mut c, 10.0, 74.0, 740.0, "N");
+    text_at_size(&mut c, 10.0, 200.0, 740.0, "First");
+    text_at_size(&mut c, 10.0, 300.0, 740.0, "Second");
+    for (y, label, n, a, b) in [
+        (725.0, "A", "7", "1,000", "2,000"),
+        (710.0, "B", "8", "1,100", "2,100"),
+        (680.0, "C", "9", "1,200", "2,200"),
+    ] {
+        text_at_size(&mut c, 10.0, 40.0, y, label);
+        text_at_size(&mut c, 10.0, 74.0, y, n);
+        text_at_size(&mut c, 10.0, 200.0, y, a);
+        text_at_size(&mut c, 10.0, 300.0, y, b);
+    }
+    text_at_size(&mut c, 10.0, 40.0, 695.0, "Phase");
+    text_at_size(&mut c, 10.0, 74.0, 695.0, "2");
+    for (sign_x, amount_x, amount) in [(192.44, 200.0, "10,000"), (292.44, 300.0, "20,000")] {
+        text_at_size(&mut c, 10.0, sign_x, 695.0, "$");
+        text_at_size(&mut c, 10.0, amount_x, 695.0, amount);
+    }
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    assert!(md.contains("| Phase 2 |  | $ 10,000 | $ 20,000 |"), "{md}");
+    assert!(!md.contains("| Phase | 2 |"), "clean currency row was over-split:\n{md}");
+}
+
+#[test]
+fn booktabs_exhibit_body_row_is_not_a_caption_break() {
+    let mut c = String::new();
+    for y in [750.0, 715.0, 640.0] {
+        c += &format!("30 {y} m 450 {y} l S\n");
+    }
+    for (x, y, s) in [
+        (40.0, 730.0, "Metric"),
+        (200.0, 730.0, "Agreement"),
+        (390.0, 730.0, "Value"),
+        (40.0, 695.0, "Exhibit 10.1"),
+        (200.0, 695.0, "Credit Agreement"),
+        (390.0, 695.0, "42"),
+        (40.0, 675.0, "Exhibit 10.2"),
+        (200.0, 675.0, "Term Loan"),
+        (390.0, 675.0, "58"),
+    ] {
+        text_at_size(&mut c, 10.0, x, y, s);
+    }
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let cancel = CancelToken::new();
+    let mut buf = Vec::new();
+    let report = export(&doc, &[0], &Options::default(), None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    assert_eq!(report.tables.len(), 1, "table truncated at Exhibit row:\n{md}");
+    assert!(md.contains("Exhibit 10.1") && md.contains("42"), "{md}");
+    assert!(md.contains("Exhibit 10.2") && md.contains("58"), "{md}");
+}
+
+#[test]
+fn spanning_header_over_tight_decimals_keeps_increasing_xs() {
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 40.0, 740.0, "Item");
+    text_at_size(&mut c, 10.0, 140.0, 740.0, "Reclassifications");
+    for (y, label, a, b) in [
+        (725.0, "Alpha", "0.123", "0.456"),
+        (710.0, "Beta", "0.234", "0.567"),
+        (695.0, "Gamma", "0.345", "0.678"),
+    ] {
+        text_at_size(&mut c, 10.0, 40.0, y, label);
+        text_at_size(&mut c, 10.0, 150.0, y, a);
+        text_at_size(&mut c, 10.0, 182.0, y, b);
+    }
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let cancel = CancelToken::new();
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    assert!(md.contains("| Alpha | 0.123 | 0.456 |"), "{md}");
+    let geoms = page_tables(&doc, 0, &cancel).unwrap();
+    assert_eq!(geoms.len(), 1, "{geoms:?}");
+    let xs = &geoms[0].xs;
+    assert_eq!(xs.len(), 4, "three columns expected: {xs:?}");
+    assert!(xs.windows(2).all(|w| w[0] < w[1]), "xs not strictly increasing: {xs:?}");
+    assert!((175.0..184.0).contains(&xs[2]), "gutter cut missing: {xs:?}");
+}
+
