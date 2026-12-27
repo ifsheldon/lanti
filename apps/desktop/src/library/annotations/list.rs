@@ -14,7 +14,7 @@ use crate::edit::notes;
 use reader_i18n::t;
 use lanti_library::{Annotation, Json};
 use rune::{El, GrowthSpec, Key, KeyEvent, ScrollSpec, SurfaceFit, TextEdit, TextStyle, Tx, col, el, row, text, text_input};
-use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
+use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar, ScrollBarStyle};
 use reader_ops::pdf::Ref;
 use rune_theme_opencode::icons as ic;
 use std::collections::HashMap;
@@ -345,7 +345,7 @@ fn row_el(s: &App, r: &Row, drawn: &HashMap<Rc<str>, (usize, Ref)>, k: &Kit) -> 
     let words = r.comment().unwrap_or("").to_string();
     let mut e = col().key(key).role("option").label(if words.is_empty() { kind_word.to_string() } else { words.clone() }).w_full().px(8.0).py(7.0).gap(3.0).radius(k.radius.md).focusable(true).child(meta);
     if let Some(q) = r.quote() {
-        e = e.child(text(q.to_string()).font(k.ty.small).color(c.text_muted).wrap().max_lines(2));
+        e = e.child(text(q.to_string()).font(k.ty.small).color(c.text_muted).w_full().min_w(0.0).wrap_anywhere().max_lines(2));
     }
     if let Row::File(a) = r
         && let Some((px, [w, h])) = mode.and_then(|m| m.areas.of(a))
@@ -354,45 +354,50 @@ fn row_el(s: &App, r: &Row, drawn: &HashMap<Rc<str>, (usize, Ref)>, k: &Kit) -> 
     }
     if let Some(typing) = typing {
         let (tab, id) = (s.tabs[s.active].id, typing.id.clone());
-        e = e.child(
-            col()
-                .w_full()
-                .px(6.0)
-                .py(4.0)
-                .radius(k.radius.sm)
-                .fill(c.bg_base)
-                .border(1.0, c.border_focus)
-                // A long note scrolls in its box.
-                .child(rune::auto_grow(
-                    field_editor::typing(text_input(&typing.typed.edit, k.ty.ui), being_typed)
-                        .key("note-row-text")
-                        .autofocus()
-                        .placeholder(t::markup_note().to_string(), c.text_faint)
-                        .w_full()
-                        .min_h(40.0)
-                        .color(c.text_base)
-                        .caret(c.text_base, k.selection())
-                        .return_inserts_newline(true)
-                        .on_submit(|s: &mut App, _tx: &mut Tx| {
-                            commit(s, s.active);
-                        })
-                        .on_focus_change(move |s: &mut App, on: bool, _tx: &mut Tx| {
-                            // Heard late (its tab gone behind, another comment opened), it is about this one still.
-                            if !on
-                                && let Some(i) = s.tabs.iter().position(|t| t.id == tab)
-                                && annotations::mode(s, i).and_then(|m| m.typing.as_ref()).is_some_and(|t| t.id == id)
-                            {
-                                commit(s, i);
-                            }
-                        }),
-                    2,
-                    12,
-                )),
-        );
+        // As the notes list's own (`edit::notes`): a long word breaks, a long note scrolls in its box.
+        let input = field_editor::typing(text_input(&typing.typed.edit, k.ty.ui), being_typed)
+            .key("note-row-text")
+            .autofocus()
+            .placeholder(t::markup_note().to_string(), c.text_faint)
+            .w_full()
+            .min_w(0.0)
+            .min_h(48.0)
+            .pl(6.0)
+            .pr(ScrollBarStyle::from_kit(k).strip())
+            .py(4.0)
+            .wrap_anywhere()
+            .color(c.text_base)
+            .caret(c.text_base, k.selection())
+            .return_inserts_newline(true)
+            .on_submit(|s: &mut App, _tx: &mut Tx| {
+                commit(s, s.active);
+            })
+            .on_focus_change(move |s: &mut App, on: bool, _tx: &mut Tx| {
+                // Heard late (its tab gone behind, another comment opened), it is about this one still.
+                if !on
+                    && let Some(i) = s.tabs.iter().position(|t| t.id == tab)
+                    && annotations::mode(s, i).and_then(|m| m.typing.as_ref()).is_some_and(|t| t.id == id)
+                {
+                    commit(s, i);
+                }
+            });
+        let scroll = col()
+            .key("note-row-scroll")
+            .w_full()
+            .shrink()
+            .min_w(0.0)
+            .min_h(48.0)
+            .max_h(12.0 * k.ty.ui.line_px() + 8.0)
+            .scroll(ScrollSpec::default())
+            .scroll_edge_fade(12.0)
+            .scroll_margin(4.0)
+            .child(input);
+        let field = col().key("note-row-field").role("textbox").w_full().min_w(0.0).radius(k.radius.sm).fill(c.bg_base).border(1.0, c.border_focus).clip_rounded(k.radius.sm);
+        e = e.child(field.child(scroll.scroll_bar(k)));
         return e.fill(c.pressed);
     }
     if !words.is_empty() {
-        e = e.child(text(words.clone()).font(k.ty.ui).color(c.text_base).wrap().max_lines(4));
+        e = e.child(text(words.clone()).font(k.ty.ui).color(c.text_base).w_full().min_w(0.0).wrap_anywhere().max_lines(4));
     }
     let top = match r {
         Row::Pdf(o) => Some(o.annot.rect[1]),

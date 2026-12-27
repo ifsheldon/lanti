@@ -4,9 +4,9 @@
 //! them it says nothing and only shows how many are held. Esc lets go of them (Rune's own).
 //!
 //! It is a drag of the row's own (`El::on_drag`), as the tabs' is, not Rune's payload drag: that
-//! one becomes the compositor's under Wayland, GNOME then takes the keyboard away from the
-//! window, and Rune (892bf01) ends the drag there as it starts; nor would Alt be heard. A press
-//! that doesn't move far is still a press, so selecting and double-clicking stay as they are.
+//! one becomes the compositor's under Wayland, and GNOME then takes the keyboard away from the
+//! window, so Alt wouldn't be heard. A press that doesn't move far is still a press, so selecting
+//! and double-clicking stay as they are.
 //! Files dragged in from outside are another kind of drag (`drop_layer`).
 
 use crate::library::backend::moves::{self, Carry, Todo};
