@@ -462,12 +462,13 @@ fn with_file(s: &App, path: &Path) -> Option<Id> {
 // ---- The session ----
 
 /// The whole session as window `s` saves it: every window's part, the one last used first, and
-/// what they share as this one has it.
-pub fn session(s: &App) -> Session {
+/// what they share as this one has it. `reopen_once`: as `App::session_with`.
+pub fn session(s: &App, reopen_once: bool) -> Session {
     let x = &s.shared.exchange;
-    let mut mine = s.session();
+    let reopen = crate::session::reopens() || reopen_once;
+    let mut mine = s.session_with(reopen_once);
     mine.project = crate::library::hooks::project(s);
-    (mine.reference_files, mine.reference_file) = crate::library::hooks::session_saving(s);
+    (mine.reference_files, mine.reference_file) = crate::library::hooks::session_saving(s, reopen);
     let mut parts = x.parts.borrow_mut();
     if !x.gone.borrow().contains(&s.id) {
         match parts.iter_mut().find(|(w, _)| *w == s.id) {
@@ -484,12 +485,17 @@ pub fn session(s: &App) -> Session {
     let first = all.next().unwrap_or_default();
     let mut whole = Session { recent: mine.recent, recent_meta: mine.recent_meta, folds: mine.folds, reading: mine.reading, sync_two: mine.sync_two, settings_page: mine.settings_page, view: mine.view, ..first };
     whole.others = all.map(own).chain(x.rest.borrow().iter().cloned()).collect();
+    if !reopen {
+        // Another window's part may be from a quit that was to reopen them.
+        whole.reopen_nothing();
+    }
+    whole.reopen_once = reopen_once;
     whole
 }
 
 /// A window's part without what all of them share, which is the whole session's.
 fn own(p: Session) -> Session {
-    Session { recent: Vec::new(), recent_meta: Vec::new(), folds: Vec::new(), reading: Vec::new(), settings_page: String::new(), view: None, ..p }
+    Session { recent: Vec::new(), recent_meta: Vec::new(), folds: Vec::new(), reading: Vec::new(), settings_page: String::new(), view: None, reopen_once: false, ..p }
 }
 
 /// The windows the session had beside the first: opened once that one shows its page.

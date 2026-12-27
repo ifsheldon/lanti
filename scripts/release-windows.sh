@@ -7,9 +7,10 @@
 #   <cli>-cli-<v>-windows-<x64|arm64>.exe      the CLI alone, for scripts and agents
 #   <cli>-<v>-windows-licenses.txt             (x64) the licence texts, which the two single files can't carry
 #   SHA256SUMS                                their checksums
-# Unsigned: Hex Authenticode-signs its executables and installers through Azure Artifact
-# Signing, which this release has no account for yet. READER_VERSION stamps
+# Unsigned: there is no certificate for Windows yet. READER_VERSION stamps
 # a release version first (scripts/set-crate-version.sh; CI does, and never commits it).
+#
+# Requires Python 3.9+ and the zstd CLI on PATH (for .github/release/setup-payload.py).
 #
 #   scripts/release-windows.sh [<out>]
 set -eu
@@ -48,9 +49,9 @@ case "$signer" in
   *"O=Microsoft Corporation"*) ;;
   *) echo "$dxc isn't validly signed by Microsoft." >&2; exit 1 ;;
 esac
-# The setup built without an app is the uninstaller the setup's app carries (apps/setup/build.rs).
+# The setup builds as a payload-less stub: it serves as uninstall.exe and as the setup stub.
 SHELL_DLL="$LOWER-shell.dll"
-READER_DXC=$(cygpath -w "$dxc") READER_SETUP_PAYLOAD= cargo build --locked --profile "$PROFILE" -p "$APP" -p "$LOWER-cli" -p "$LOWER-setup" --target "$triple"
+READER_DXC=$(cygpath -w "$dxc") cargo build --locked --profile "$PROFILE" -p "$APP" -p "$LOWER-cli" -p "$LOWER-setup" --target "$triple"
 # Built separately so reader-win-shell's default engine feature does not unify into reader-setup's
 # registry-only dependency (keeps uninstall.exe small and free of COM DLL exports).
 cargo build --locked --profile "$PROFILE" -p reader-win-shell --target "$triple"
@@ -74,14 +75,18 @@ fi
 cp "$stage/$CLI.exe" "$cli"
 # The portable app is the app itself: a portable marker beside it makes it one.
 cp "$stage/$APP.exe" "$portable"
-# The setup: the install folder (the app, the CLI in bin, the uninstaller), packed and compressed
-# into it (apps/setup/build.rs).
+# The setup: the install folder (the app, the shell DLL, the CLI in bin, the uninstaller),
+# compressed and appended to it (apps/setup/src/archive.rs).
 cp "$stage/$APP.exe" "$payload/"
 cp "$stage/$SHELL_DLL" "$payload/"
 cp "$stage/$CLI.exe" "$payload/bin/"
+if command -v python >/dev/null 2>&1 && python -I -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)' 2>/dev/null; then
+  PYTHON=python
+else
+  PYTHON=python3
+fi
 # The licence texts in the install folder, beside the app, where About finds
-# THIRD-PARTY-NOTICES.txt (the setup's own crates included). Git Bash's Python is often "python".
-command -v "${PYTHON:-python3}" >/dev/null 2>&1 || PYTHON=python
+# THIRD-PARTY-NOTICES.txt (the setup's own crates included).
 licences "$payload" "$triple" "$APP" "$LOWER-cli" "$LOWER-setup"
 # The portable app and the CLI are single files: their texts are beside them in the release. Both
 # architectures link the same crates.
@@ -92,8 +97,8 @@ if [ "$label" = x64 ]; then
     echo
   done > "$out/$CLI-$v-windows-licenses.txt"
 fi
-READER_SETUP_PAYLOAD=$(cygpath -w "$payload") cargo build --locked --profile "$PROFILE" -p "$LOWER-setup" --target "$triple"
-cp "$bin/$LOWER-setup.exe" "$setup"
+"$PYTHON" -I "$(cygpath -w "$ROOT/.github/release/setup-payload.py")" pack \
+  "$(cygpath -w "$bin/$LOWER-setup.exe")" "$(cygpath -w "$payload")" "$(cygpath -w "$setup")"
 # Installed and uninstalled as a user would, where it can run: a runner's profile, or when asked.
 if { [ "${CI:-}" = true ] || [ "${READER_VERIFY_INSTALL:-}" = 1 ]; } && { [ "$(uname -m)" = "$arch" ] || { [ "$arch" = aarch64 ] && [ "$(uname -m)" = arm64 ]; }; }; then
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/scripts/verify-windows-release.ps1")" \

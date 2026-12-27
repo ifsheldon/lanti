@@ -52,6 +52,7 @@ pub const META: &[CmdMeta] = &[
     m("words", "text", false, true, &["words"]),
     m("export", "text", true, false, &["export"]),
     m("chars", "text", false, true, &["chars"]),
+    m("hidden", "text", false, true, &["hidden"]),
     m("search", "text", false, false, &["search"]),
     m("find", "text", false, false, &["find"]),
     m("grep", "text", false, true, &["grep"]),
@@ -189,6 +190,7 @@ pub fn schema_of(name: &str) -> Option<Schema> {
         "words" => schema_for!(cmd::text::PageWords),
         "export" => schema_for!(cmd::export::ExportDoc),
         "chars" => schema_for!(cmd::text::PageChars),
+        "hidden" => schema_for!(cmd::text::PageHidden),
         "search" => schema_for!(cmd::search::SearchResult),
         "find" => schema_for!(cmd::find::FindDoc),
         "grep" => schema_for!(cmd::search::GrepLine),
@@ -262,7 +264,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
 
 /// Every schema name the CLI emits.
 pub const SCHEMAS: &[&str] = &[
-    "info", "standards", "synctex", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "words", "chars", "search", "find", "grep", "ocr", "render", "diff",
+    "info", "standards", "synctex", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "words", "chars", "hidden", "search", "find", "grep", "ocr", "render", "diff",
     "textdiff", "write", "certificate", "certificates", "pkcs11-tokens", "signatures", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "print-job", "printers", "takeoff", "scale", "overlay", "replace-pages", "plugin", "lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-delete", "lib-collection-rename", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates", "lib-annotate", "lib-annotate-export", "lib-annotate-import", "lib-annotations", "lib-relocate", "lib-export", "lib-skill", "lib-default-app", "lib-paths", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-link", "lib-file-project", "lib-file-registry", "batch", "commands", "update", "error",
 ];
 

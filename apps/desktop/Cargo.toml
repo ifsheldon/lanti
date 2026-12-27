@@ -53,7 +53,7 @@ reader-ink = { path = "../../crates/ink" }
 reader-view-core = { path = "../../crates/view-core" }
 reader-core = { path = "../../crates/core", default-features = false, features = ["serde"] }
 # Editing (src/edit): operations, previews, saving.
-reader-ops = { path = "../../crates/ops", default-features = false, features = ["signing"] }
+reader-ops = { path = "../../crates/ops", default-features = false, features = ["signing", "jpeg-encode"] }
 # Document scripts (src/js.rs): the confined engine a scripted PDF's forms run on. A document
 # without scripts never starts it.
 reader-js = { path = "../../crates/js" }
@@ -101,6 +101,7 @@ serde_json = "1"
 toml_edit = "0.25"
 # Reading mode's figures (src/reading/images.rs) and agents' page images (src/agents/live.rs).
 png = "0.18"
+pic-scale = { version = "0.7.12", default-features = false }
 # Agents' images and OpenCode auth (src/agents/).
 base64 = { version = "0.22", optional = true }
 # Passwords wiped from memory when dropped (edit/document.rs).
@@ -117,7 +118,7 @@ libc = "0.2"
 reader-plugins = { path = "../../crates/plugins", features = ["engine"] }
 # SVG artwork placed as PDF vectors (reader-ops): off in the browser, where usvg is ~400 KB of
 # app_bg.wasm. The base dependency above keeps every other feature as the wasm build has them.
-reader-ops = { path = "../../crates/ops", default-features = false, features = ["svg"] }
+reader-ops = { path = "../../crates/ops", default-features = false, features = ["svg", "http-submit"] }
 # The library tab (src/library/platform.rs): the network ingest goes through, and
 # a watcher on the project's folders (Rune's own: inotify, FSEvents and ReadDirectoryChangesW).
 lanti-library = { path = "../../crates/library", features = ["net"] }
@@ -159,7 +160,11 @@ js-sys = "0.3"
 rune = { git = "https://github.com/anomalyco/rune", rev = "892bf014b868f1ff94fcc1f7cd89a0034f00f3ae", default-features = false, features = ["web-browser", "web-video"] }
 # The document's own bytes as one Blob the element streams from (media/web_source.rs), and the
 # object URL that owns them until a frame after the clip leaves the tree.
-web-sys = { version = "0.3", features = ["Blob", "BlobPropertyBag", "Url", "Window", "Headers", "Request", "RequestInit", "RequestMode", "RequestCredentials", "RequestRedirect", "Response"] }
+web-sys = { version = "0.3", features = [
+    "Blob", "BlobPropertyBag", "Url", "Window", "Headers", "Request", "RequestInit", "RequestMode",
+    "RequestCredentials", "RequestRedirect", "Response", "css", "MediaQueryList", "Document", "HtmlElement",
+    "HtmlCanvasElement", "CanvasRenderingContext2d", "ImageData", "CssStyleDeclaration",
+] }
 
 # Windows system calls, local time for the "Saved 14:32" receipt
 # (src/recovery.rs), whether a process runs (src/print), and agents' same-user checks and pipe

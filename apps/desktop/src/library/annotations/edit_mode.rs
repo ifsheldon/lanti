@@ -16,9 +16,9 @@ use rune_theme_opencode::icons as ic;
 /// The row's tools; those below that the person has in their own toolbar follow them.
 const ROW: [&str; 8] = ["edit-text", "image", "sign", "stamps", "redact", "crop", "rotate-left", "rotate-right"];
 /// The others that change the PDF.
-const REST: [&str; 21] = [
+const REST: [&str; 22] = [
     "stamp", "insert", "scan", "split", "header-footer", "number", "flatten", "encrypt", "reduce", "replace-pages", "reverse-pages", "page-size", "trim-margins", "add-margins", "arrange-on-sheets", "make-booklet",
-    "convert-to-greyscale", "remove-watermarks", "remove-metadata", "repair-accessibility", "restrict-permissions",
+    "convert-to-greyscale", "remove-watermarks", "remove-metadata", "repair-accessibility", "restrict-permissions", "format-painter",
 ];
 
 fn edits(id: &str) -> bool {
@@ -71,7 +71,7 @@ fn set(s: &mut App, to: bool) {
 /// Once a frame: a tool that changes the PDF, taken up by its keys or from a menu, brings the
 /// row out, so it's plain which mode this is and how to leave it.
 pub fn poll(s: &mut App) {
-    if !crate::library::home(s) && reading(s) && (s.edit.cr.on || ROW.iter().any(|id| markup::pressed(s, id)) || crate::edit::stamping::placing(s)) {
+    if !crate::library::home(s) && reading(s) && (s.edit.cr.on || ROW.iter().chain(&REST).any(|id| markup::pressed(s, id)) || crate::edit::stamping::placing(s)) {
         set(s, true);
     }
 }

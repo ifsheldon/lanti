@@ -410,7 +410,11 @@ impl Command {
     pub fn is_checked(&self, s: &App) -> Option<bool> {
         match self.title {
             Title::PageColour(n) => Some(crate::page_color::is_on(s, n.into())),
-            _ => (self.id == "dark-pages").then(|| s.dark_pages()),
+            _ => match self.id {
+                "dark-pages" => Some(s.dark_pages()),
+                "page-grid" => Some(crate::arrange::grid_shown(s)),
+                _ => None,
+            },
         }
     }
     pub fn keywords(&self) -> Option<&'static str> {
@@ -788,16 +792,18 @@ fn table() -> Vec<Command> {
         plain("File", msg::SCAN_NEW, crate::scan::new_document).needs(Needs::Scanner),
         plain("File", msg::MERGE_PDFS, crate::edit::split_merge::open_merge).pinned_always("merge-pdfs", &crate::toolbox::MERGE),
         plain("File", msg::CREATE_PDF_FROM_IMAGES, crate::edit::split_merge::create_from_images).pinned_always("create-pdf-from-images", &crate::toolbox::FROM_IMAGES),
-        item("File", msg::CLOSE_TAB, same("mod+w"), |s, _| {
+        item("File", msg::CLOSE_TAB, same("mod+w"), |s, tx| {
             if crate::library::hooks::reference_file::close_shown(s) {
                 return;
             }
             // Split: the focused pane (only its view, for one document split against itself).
             if crate::split::close_focused(s) {
+                s.flush_quit(tx);
                 return;
             }
             let i = s.active;
             s.close_tab(i);
+            s.flush_quit(tx);
         })
         .when(|s| !s.tabs.is_empty() && !crate::library::hooks::home(s) || crate::library::hooks::reference_file::shown(s)),
         separator("File"),
@@ -817,9 +823,9 @@ fn table() -> Vec<Command> {
         // Text recognition: the page in view whole when it draws an image (desktop), every
         // scanned page in the document, and saving a copy with the invisible text layer embedded
         // (both desktop and browser).
-        plain("File", msg::OCR_RECOGNIZE_PAGE, |s, _| crate::ocr::recognize_page(s)).when(crate::ocr::can_recognize_page).doc().needs(Needs::NativeOcr),
-        plain("File", msg::OCR_RECOGNIZE_ALL, |s, _| crate::ocr::recognize_all(s)).pinned("recognise-all-pages", &crate::toolbox::RECOGNISE).needs(Needs::Ocr),
-        plain("File", msg::OCR_SAVE_SEARCHABLE, crate::ocr::save_searchable_pdf).pinned("save-searchable-pdf", &crate::toolbox::SEARCHABLE).needs(Needs::Ocr),
+        plain("File", msg::OCR_RECOGNIZE_PAGE, |s, _| crate::ocr::recognize_page(s)).keywords_(msg::KW_OCR_PAGE).when(crate::ocr::can_recognize_page).doc().needs(Needs::NativeOcr),
+        plain("File", msg::OCR_RECOGNIZE_ALL, |s, _| crate::ocr::recognize_all(s)).pinned("recognise-all-pages", &crate::toolbox::RECOGNISE).keywords_(msg::KW_OCR_ALL).needs(Needs::Ocr),
+        plain("File", msg::OCR_SAVE_SEARCHABLE, crate::ocr::save_searchable_pdf).pinned("save-searchable-pdf", &crate::toolbox::SEARCHABLE).keywords_(msg::KW_OCR_SAVE).needs(Needs::Ocr),
         separator("File"),
         plain("File", msg::REDUCE_FILE_SIZE, |s, tx| crate::edit::document::pick(s, "reduce", tx)).tool("reduce", &crate::tools::REDUCE).keywords_(msg::KW_SIZE),
         plain("File", msg::ENCRYPT, |s, tx| crate::edit::document::pick(s, "encrypt", tx)).tool("encrypt", &ic::LOCK),
@@ -919,6 +925,7 @@ fn table() -> Vec<Command> {
         item("Edit", msg::MARKUP_NOTE, per("ctrl+cmd+n", "ctrl+shift+m", "ctrl+shift+m"), |s, _| crate::edit::markup::command(s, crate::edit::markup::Tool::Note)).after_standard().tool("note", &ic::COMMENT).sub_(msg::MARK_UP, msg::ADD_NOTE),
         item("Edit", msg::DRAW, per("ctrl+cmd+d", "ctrl+shift+d", "ctrl+shift+d"), |s, _| crate::edit::markup::command(s, crate::edit::markup::Tool::Ink)).after_standard().tool("draw", &ic::PENCIL_LINE).sub_(msg::MARK_UP, msg::DRAW),
         item("Edit", msg::TEXT_BOX, per("ctrl+cmd+t", "ctrl+shift+t", "ctrl+shift+t"), |s, _| crate::edit::markup::command(s, crate::edit::markup::Tool::TextBox)).after_standard().tool("text-box", &ic::OUTLINE_TEXT).sub_(msg::MARK_UP, msg::ADD_TEXT_BOX),
+        item("Edit", msg::MARKUP_FORMAT_PAINTER, per("ctrl+cmd+y", "ctrl+shift+y", "ctrl+shift+y"), |s, _| crate::edit::markup::command(s, crate::edit::markup::Tool::FormatPainter)).after_standard().tool("format-painter", &crate::edit::markup::FORMAT_PAINTER).sub_(msg::MARK_UP, msg::MARKUP_FORMAT_PAINTER).keywords_(msg::KW_FORMAT_PAINTER),
         item("Edit", msg::MARKUP_REDACT, per("shift+cmd+r", "ctrl+shift+r", "ctrl+shift+r"), |s, _| crate::edit::markup::command(s, crate::edit::markup::Tool::Redact)).after_standard().tool("redact", &crate::edit::markup::REDACT).sub_(msg::MARK_UP, msg::MARKUP_REDACT),
         item("Edit", msg::EDIT_PAGE, edit_page_keys(cfg!(target_arch = "wasm32")), |s, _| crate::edit::markup::command(s, crate::edit::markup::Tool::Text)).after_standard().tool("edit-text", &crate::edit::text_edit::ICON).sub_(msg::MARK_UP, msg::EDIT_PAGE_LONG),
         item("Edit", msg::MEASURE_TOOL, per("ctrl+cmd+m", "shift+alt+m", "shift+alt+m"), |s, _| crate::edit::measure::open(s)).after_standard().id_("measure").tool("measure", &crate::edit::measure::ICON).sub_(msg::MARK_UP, msg::MEASURE_TOOL).keywords_(msg::MEASURE_KEYWORDS).when(has_document).doc(),
@@ -952,6 +959,7 @@ fn table() -> Vec<Command> {
         plain("Tools", msg::SAVE_FAST_WEB_VIEW_COPY, |s, tx| crate::edit::document::open_reduce(s, 0, true, tx)).pinned("save-fast-web-view-copy", &crate::toolbox::FAST_WEB).keywords_(msg::KW_FAST_WEB),
         plain("Tools", msg::SHOW_COLOUR_SPACES, |s, tx| crate::edit::document::open_properties_section(s, crate::edit::document::PropsTab::Pages, crate::edit::document::PropsSection::Colour, tx)).pinned("show-colour-spaces", &crate::toolbox::COLOUR_SPACES),
         plain("Tools", msg::SHOW_ANNOTATION_COUNTS, |s, tx| crate::edit::document::open_properties_section(s, crate::edit::document::PropsTab::Pages, crate::edit::document::PropsSection::Annotations, tx)).pinned("show-annotation-counts", &crate::toolbox::ANNOTATION_COUNTS),
+        plain("Tools", msg::SHOW_HIDDEN_TEXT, |s, tx| crate::edit::document::open_properties_section(s, crate::edit::document::PropsTab::Pages, crate::edit::document::PropsSection::HiddenText, tx)).pinned("show-hidden-text", &ic::OUTLINE_EYE_SLASH),
         separator("Edit").after_standard(),
         item("Edit", msg::FIND_MENU, same("mod+f"), open_search).after_standard().doc(),
         // The library's: its search field takes the find key while the library shows.
@@ -1015,7 +1023,9 @@ fn table() -> Vec<Command> {
         item("View", msg::AUTOMATIC_LAYOUT, per("ctrl+cmd+0", "ctrl+5", "ctrl+shift+0"), |s, _| crate::arrange::set_auto(s)).doc(),
         item("View", msg::SINGLE_PAGE, per("ctrl+cmd+1", "ctrl+6", "ctrl+shift+1"), |s, _| crate::arrange::set(s, 1)).tool("single-page", &crate::arrange::SINGLE),
         item("View", msg::TWO_PAGES, per("ctrl+cmd+2", "ctrl+7", "ctrl+shift+2"), |s, _| crate::arrange::set(s, 2)).tool("two-pages", &crate::arrange::TWO),
-        item("View", msg::PAGE_GRID, per("ctrl+cmd+3", "ctrl+8", "ctrl+shift+3"), |s, _| crate::arrange::set(s, crate::arrange::per_row(s).max(4))).tool("page-grid", &crate::arrange::GRID),
+        // pinned so toggle_grid sees Reading mode before leaving it and shows an underlying grid
+        // instead of toggling it closed.
+        item("View", msg::PAGE_GRID, per("ctrl+cmd+3", "ctrl+8", "ctrl+shift+3"), |s, _| crate::arrange::toggle_grid(s)).pinned("page-grid", &crate::arrange::GRID),
         plain("View", msg::COVER_PAGE_ALONE, |s, _| crate::arrange::toggle_cover(s)).tool("cover-page", &crate::arrange::COVER),
         plain("View", msg::RIGHT_TO_LEFT, |s, _| crate::arrange::toggle_r2l(s)).tool("right-to-left", &crate::arrange::R2L),
         separator("View"),
@@ -1332,6 +1342,7 @@ fn table() -> Vec<Command> {
         key(Customize, msg::REMOVE_TOOL, same("backspace, delete"), crate::tools::remove_focused),
         key(Customize, msg::MOVE_TOOL_LEFT, same("alt+left"), |s, tx| crate::tools::move_focused(s, tx, false)).instead(&["back", "picked-shrink"]),
         key(Customize, msg::MOVE_TOOL_RIGHT, same("alt+right"), |s, tx| crate::tools::move_focused(s, tx, true)).instead(&["forward", "picked-grow"]),
+        key(Dialog, msg::PASTE, same("mod+v"), crate::edit::sign::paste_image).when(crate::edit::sign::image_mode).id_("paste-signature-image"),
         key(Dialog, msg::CLOSE_ABOUT, same("mod+w"), |s, _| crate::about::close(s)).when(|s| s.about.open).id_("close-about"),
         key(Dialog, msg::CLOSE, same("mod+w"), |s, _| crate::whats_new::close(s)).when(|s| s.whats_new.open).id_("close-whats-new"),
         key(Dialog, msg::CLOSE, same("mod+w"), |s, _| crate::signatures::close(s)).when(crate::signatures::active).id_("close-signatures"),

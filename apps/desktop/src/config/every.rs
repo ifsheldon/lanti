@@ -35,6 +35,7 @@ const EVERY: &[Setting] = &[
     Setting("open-3d-automatically", "false", "Open a 3D model with its page, when the PDF asks for it."),
     Setting("reopen-documents", "true", "Open the tabs of last time when the app starts."),
     Setting("recent-files", "true", "Keep a list of the files closed last."),
+    Setting("smooth-scroll", "true", "Glide between a mouse wheel's steps."),
     Setting("auto-save", "false", "Save changes to PDFs outside the library without being asked."),
     Setting("print.auto-orientation", "true", "Turn the paper to suit each page."),
     Setting("auto-ocr", "true", "Recognize the text of scanned pages as they are shown."),

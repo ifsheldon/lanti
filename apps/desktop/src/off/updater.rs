@@ -3,7 +3,9 @@
 
 pub const BUILT: bool = false;
 
-pub fn on_quit(_relaunch: bool) {}
+pub fn on_quit(_relaunch: bool) -> bool {
+    false
+}
 
 pub mod view {
     use crate::app::App;
@@ -21,7 +23,9 @@ pub mod view {
     pub fn poll(_: &mut App, _: &mut Tx) -> bool {
         false
     }
-    pub fn quit_cancelled(_: &App) {}
+    pub fn quit_cancelled(s: &App) {
+        s.shared.restarting.set(false);
+    }
     pub fn menu_title() -> &'static str {
         reader_i18n::t::check_for_updates()
     }
@@ -32,6 +36,9 @@ pub mod view {
     }
     pub fn popup_item() -> Option<crate::own_menu::Item> {
         None
+    }
+    pub fn has_toast(_: &App) -> bool {
+        false
     }
     pub fn toast(_: &App, _: &Kit, _: Option<f32>) -> Option<El> {
         None

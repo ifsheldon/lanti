@@ -172,6 +172,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     }
     edit::sign::graph::motion(s, cx.is_reduced_motion());
     s.reduced_motion.set(cx.is_reduced_motion());
+    s.hover_none.set(cx.hover_none());
     present::observe_full_screen(s, cx.is_full_screen());
     #[cfg(target_arch = "wasm32")]
     edit::sign::graph::position(s,cx);
@@ -252,15 +253,21 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         .on_any_press(|s: &mut App, _, _, _| {
             s.keyed = false;
             s.alt_tap = None;
+            link_preview::dismiss(s);
         })
         // Nothing fades, scales or slides in (DESIGN.md); leaving keeps its motion.
         .instant_entrances()
         .on_button(nav::on_button)
-        .child(chrome::tab_bar(s, k, insets, strip_w))
+        .child(chrome::tab_bar(s, k, insets, strip_w));
+    let with_viewer = |cx: &Cx<App>| {
         // Changing tab orientation replaces the body's parent. An exiting copy would
         // paint its old paper over the live page while the GPU slot has already moved.
-        .child(rail::body(s, k, cx.window_size(), strip_w, cx.layout_with("body", |r| r[1]).unwrap_or(chrome::titlebar_h(text_scale)), if library::hooks::home(s) { rune::el() } else { viewer::viewer(s, k, dark) }).transition(rune::Transition::none()));
-    let root = files::drop_target(root).children(windows::drag::line(s, k));
+        let viewer = if library::hooks::home(s) { rune::el() } else { viewer::viewer(s, k, dark) };
+        let body = rail::body(s, k, cx.window_size(), strip_w, cx.layout_with("body", |r| r[1]).unwrap_or(chrome::titlebar_h(text_scale)), viewer);
+        files::drop_target(root.child(body.transition(rune::Transition::none()))).children(windows::drag::line(s, k))
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let root = with_viewer(cx);
     // Linux has no native pop-up menus: Rune hands them over and rune-kit draws them.
     let mut layer = Vec::new();
     link_preview::layer(s, k, &mut layer);
@@ -336,6 +343,12 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         })
         .build(k, &mut layer);
     }
+    // The browser's preview canvas must yield to menus and dialogs.
+    #[cfg(target_arch = "wasm32")]
+    let root = {
+        s.edit.placement.window_layer.set(!layer.is_empty());
+        with_viewer(cx)
+    };
     let layer: Vec<El> = layer.into_iter().map(|e| chrome::overlay(e, s.keyed)).collect();
     launch::mark("app.view.built");
     // The window lays out in the interface's language's direction (the pages keep the PDF's).
@@ -357,6 +370,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
                 }
             } else {
                 s.clear_bars();
+                link_preview::dismiss(s);
             }
         })
         .on_wheel(|s: &mut App, _, tx: &mut Tx| {
@@ -380,6 +394,18 @@ pub fn init_headless_process() {
     });
 }
 
+/// The last window's quit, once each has saved its part of the session (`save_session_for_quit`):
+/// installs the update there is. If installing it or starting the app again does not happen,
+/// rewrite the session without `reopen_once` so a later manual launch still honours
+/// `reopen-documents = false`.
+pub(crate) fn update_at_quit(s: &mut App, run_updater: impl FnOnce(bool) -> bool) {
+    let relaunch = s.shared.restarting.get();
+    let relaunched = run_updater(relaunch);
+    if relaunch && !relaunched {
+        s.save_session(true);
+    }
+}
+
 /// A Rune app over this window's state with no window: Rune's headless runtime drives `view` and
 /// every hook exactly as the window does, without a compositor, a titlebar or a GPU warm-up. The
 /// runtime owns the app on its own thread (a `Runtime` is not `Send`).
@@ -396,6 +422,7 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
     rune::App::new(spec)
         // Tab and Shift+Tab visit every control, as the window has them.
         .tab_visits_controls(true)
+        .wheel_glide(app::smooth_scroll())
         // Standalone modifier key presses and releases reach `keymap::after` for lone-Alt menu
         // activation, distinguishing real presses from focus-in sync and inferred releases (#734).
         .modifier_keys()
@@ -420,11 +447,11 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
         .on_quit(|s: &mut App, _tx: &mut Tx| {
             edit::finish_discards(s);
             s.plugins.entries.clear();
-            s.save_session(true);
+            s.save_session_for_quit(s.shared.restarting.get());
             library::hooks::quitting(s);
             recovery::flush(s);
             if windows::last_to_quit(s) {
-                updater::on_quit(s.shared.restarting.get());
+                update_at_quit(s, updater::on_quit);
                 gpu::settle();
                 reader_log::flush();
             }
@@ -435,6 +462,8 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
                 windows::focused(s);
                 app::reload_config(s);
                 default_app::focused(s);
+            } else {
+                link_preview::dismiss(s);
             }
         })
         .on_rest(rest::on_rest)
@@ -569,6 +598,7 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
         // setting (off by default, Tab there reaches only text fields and lists): the window is
         // driven by the keyboard throughout, as VS Code's and Chrome's are.
         .tab_visits_controls(true)
+        .wheel_glide(app::smooth_scroll())
         // Standalone modifier key presses and releases reach `keymap::after` for lone-Alt menu
         // activation, distinguishing real presses from focus-in sync and inferred releases (#734).
         .modifier_keys()
@@ -623,7 +653,7 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
         .on_quit(|s: &mut App, _tx: &mut rune::Tx| {
             edit::finish_discards(s);
             s.plugins.entries.clear();
-            s.save_session(true);
+            s.save_session_for_quit(s.shared.restarting.get());
             library::hooks::quitting(s);
             recovery::flush(s);
             for t in s.tabs.iter().filter(|t| t.edit.untitled) {
@@ -632,7 +662,7 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
             if windows::last_to_quit(s) {
                 synctex::stop();
                 // A staged update goes in now, and Restart to update opens it once this process is gone.
-                updater::on_quit(s.shared.restarting.get());
+                update_at_quit(s, updater::on_quit);
                 // The process may end inside Rune's quit (macOS): no GPU build may outlive it.
                 gpu::settle();
                 #[cfg(not(target_arch = "wasm32"))]

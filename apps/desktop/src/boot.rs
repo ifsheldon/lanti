@@ -35,6 +35,7 @@ pub struct Boot {
     pub active: usize,
     pub sidebar: bool,
     pub sidebar_panel: String,
+    pub sidebar_w: f32,
     pub recent: Vec<PathBuf>,
     pub recent_meta: Vec<crate::session::RecentMeta>,
     pub folds: Vec<crate::session::Folds>,
@@ -84,8 +85,10 @@ pub fn set_waker(w: rune::Waker) {
 }
 
 /// The viewer's size before the first layout: the window as it opens, less the chrome.
-pub fn viewport_guess(sidebar: bool, tabs: reader_core::tabs::TabLayout) -> [f32; 2] {
-    crate::chrome::viewport_in(crate::rail::room(tabs, window_size()), sidebar, false, crate::tools::large_icons_configured())
+pub fn viewport_guess(sidebar: bool, sidebar_w: f32, tabs: reader_core::tabs::TabLayout) -> [f32; 2] {
+    let (bw, h) = crate::rail::room(tabs, window_size());
+    let side = sidebar.then(|| crate::chrome::sidebar_w_in(sidebar_w, bw, 0.0));
+    crate::chrome::viewport_in_with((bw, h), side, false, crate::tools::large_icons_configured(), 1.0)
 }
 
 /// The display scale the first frame is planned for (Rune reports the real one on the first
@@ -189,6 +192,7 @@ pub fn start(session_on: bool) {
     }
     let view = sess.as_ref().and_then(|s| s.view.clone());
     let sidebar = sess.as_ref().is_some_and(|s| s.sidebar);
+    let sidebar_w = sess.as_ref().and_then(|s| s.sidebar_w).map_or(crate::chrome::SIDEBAR_W, crate::chrome::clamp_sidebar_w);
     let (mut tabs, active) = plan(sess.as_ref(), args, view.as_ref());
     let renderer = Arc::new(crate::background::page_renderer(RENDER_BUDGET));
     let (tx, rx) = channel();
@@ -196,7 +200,7 @@ pub fn start(session_on: bool) {
     if let Some(t) = tabs.get_mut(active) {
         t.started = true;
         // In a split, the first page renders for its pane.
-        let guess = viewport_guess(sidebar, crate::rail::placed(sess.as_ref().map(|s| s.tab_layout).unwrap_or_default()));
+        let guess = viewport_guess(sidebar, sidebar_w, crate::rail::placed(sess.as_ref().map(|s| s.tab_layout).unwrap_or_default()));
         let viewport = split.as_ref().filter(|sp| sp.tabs[sp.focus.min(1)] == active).map_or(guess, |sp| crate::split::guess(guess, sp));
         open(t.id, t.path.clone(), Some((t.fit, t.restore, viewport, scale_guess(), crate::tab::default_page_theme())), renderer.clone(), tx.clone());
     }
@@ -205,7 +209,7 @@ pub fn start(session_on: bool) {
     let settings_page = sess.as_ref().map(|s| s.settings_page.clone()).unwrap_or_default();
     let others = sess.as_ref().map(|s| s.others.clone()).unwrap_or_default();
     let (recent, recent_meta, folds, reading, tab_layout, tab_groups) = sess.map(|s| (s.recent, s.recent_meta, s.folds, s.reading, s.tab_layout, s.tab_groups)).unwrap_or_default();
-    let _ = BOOT.set(Boot { tab_layout, tab_groups, renderer, tx, rx: Mutex::new(Some(rx)), tabs: Mutex::new(tabs), active, sidebar, sidebar_panel, recent, recent_meta, folds, reading, split, sync_two, settings_page, window, view, others, reference, kept_reference });
+    let _ = BOOT.set(Boot { tab_layout, tab_groups, renderer, tx, rx: Mutex::new(Some(rx)), tabs: Mutex::new(tabs), active, sidebar, sidebar_panel, sidebar_w, recent, recent_meta, folds, reading, split, sync_two, settings_page, window, view, others, reference, kept_reference });
 }
 
 /// The tabs a launch shows, in order, and the one in front: the session's (none when they don't
@@ -385,6 +389,33 @@ mod tests {
             let s = for_launch(saved());
             assert_eq!(s.tabs.len(), 2);
             assert!(s.recent.is_empty() && s.recent_meta.is_empty());
+        });
+    }
+
+    /// #867: an update restart's `reopen_once` brings the saved tabs, active tab and split
+    /// back once with `reopen-documents` off, still joins and deduplicates CLI files, and the
+    /// next normal launch opens empty (or only the CLI file).
+    #[test]
+    fn update_restart_boot_plan_reopens_once_and_keeps_cli_args() {
+        crate::config::with_test("version = 1\nreopen-documents = false\n", || {
+            let mut once = saved();
+            once.reopen_once = true;
+            let s = for_launch(once);
+            assert!(!s.reopen_once);
+            assert!(s.split.is_some());
+            let (tabs, active) = super::plan(Some(&s), Vec::new(), None);
+            assert_eq!((paths(&tabs), active), (vec!["/a.pdf", "/b.pdf"], 1));
+            let (tabs, active) = super::plan(Some(&s), vec![PathBuf::from("/d.pdf")], None);
+            assert_eq!((paths(&tabs), active), (vec!["/a.pdf", "/b.pdf", "/d.pdf"], 2));
+            let (tabs, active) = super::plan(Some(&s), vec![PathBuf::from("/a.pdf")], None);
+            assert_eq!((paths(&tabs), active), (vec!["/a.pdf", "/b.pdf"], 0));
+
+            let normal = for_launch(saved());
+            assert!(normal.tabs.is_empty() && normal.split.is_none());
+            let (tabs, active) = super::plan(Some(&normal), Vec::new(), None);
+            assert!(tabs.is_empty() && active == 0);
+            let (tabs, active) = super::plan(Some(&normal), vec![PathBuf::from("/d.pdf")], None);
+            assert_eq!((paths(&tabs), active), (vec!["/d.pdf"], 0));
         });
     }
 

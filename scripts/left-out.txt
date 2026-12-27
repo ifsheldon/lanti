@@ -43,6 +43,7 @@ scripts/m4-run.sh
 .github/release/require-signed.sh
 .github/release/tag-release.sh
 .github/release/verify-authenticode.ps1
+.github/release/windows-setup.sh
 .github/release/with-secrets.sh
 scripts/release-gate-check.sh
 

@@ -96,6 +96,7 @@ start-more-recent = { $count ->
    *[other] { $count } autres dans Ouvrir un fichier récent
 }
 start-recent-detail = { $folder } · { $pages } p.
+start-recent-pages-short = { $pages } p.
 start-recent-pages = { $count ->
     [one] { $count } page
    *[other] { $count } pages
@@ -352,6 +353,13 @@ markup-redact = Masquer
 markup-edit-text = Modifier le texte
 markup-text-size = Taille
 markup-text-font = Police
+markup-format-painter = Reproduire la mise en forme
+markup-sample-style = Prélever sur la page
+markup-sample-prompt = Cliquez sur un texte pour prélever son style
+markup-painter-pick-prompt = Cliquez sur un texte pour copier son style
+markup-painter-apply-prompt = Cliquez sur un texte pour appliquer
+markup-painter-pick-another = Choisir un style
+markup-style-summary = { $font } · { $size } pt
 markup-text-box = Zone de texte
 markup-move-left = Déplacer à gauche
 markup-move-right = Déplacer à droite
@@ -739,6 +747,7 @@ ocr-web-downloading-size = Téléchargement de la reconnaissance de texte { $loa
 ocr-web-recognising = Reconnaissance de la page { $done } sur { $total }
 ocr-web-preparing = Préparation du PDF consultable · { $done } sur { $total }
 ocr-web-saving = Enregistrement du PDF consultable
+ocr-web-saving-progress = Enregistrement du PDF consultable · { $done } sur { $total }
 ocr-web-download-failed = Impossible de télécharger la reconnaissance de texte
 ocr-web-offline = Vérifiez votre connexion Internet et réessayez.
 ocr-web-damaged = Un fichier est arrivé endommagé.
@@ -2319,8 +2328,12 @@ settings-3d-open = Ouvrir automatiquement les modèles 3D
 settings-3d-open-about = Les modèles qu’un document indique d’ouvrir avec leur page s’ouvrent d’eux-mêmes, peu après l’ouverture du document. Si l’option est désactivée, ils s’ouvrent au clic.
 settings-reopen = Rouvrir les documents au lancement
 settings-reopen-about = Rouvre les documents restés ouverts la dernière fois. Si l’option est désactivée, seuls les fichiers que vous ouvrez apparaissent ; les modifications non enregistrées sont toujours proposées à la restauration.
+settings-close-on-last-tab = Quitter à la fermeture du dernier onglet
+settings-close-on-last-tab-about = Ferme l’application lorsque vous fermez le dernier onglet ouvert, au lieu d’afficher l’écran d’accueil. En cas de modifications non enregistrées, une confirmation vous est toujours demandée.
 settings-recent-files = Mémoriser les fichiers récents
 settings-recent-files-about = Affiche les derniers fichiers fermés quand aucun document n’est ouvert, ainsi que dans Ouvrir un fichier récent. Si l’option est désactivée, aucun n’est conservé et la liste est effacée.
+settings-smooth-scroll = Défilement fluide
+settings-smooth-scroll-about = Fait glisser en douceur les crans de la molette de la souris jusqu’à leur position. Si l’option est désactivée, chaque cran se déplace immédiatement.
 
 mobile-scripts-setting = Exécuter les scripts des documents
 mobile-scripts-setting-about = Les formulaires peuvent vérifier la saisie, calculer des totaux et poser des questions. Les scripts s’exécutent isolés : ils n’accèdent pas à vos fichiers, et une impression ou un lien vous est toujours demandé d’abord.
@@ -2871,7 +2884,11 @@ kw-pdfa = archive, archivage, PDF/A-2b, long terme
 kw-watermarks = supprimer un filigrane, tampon, texte en arrière-plan
 kw-header-footer = en-tête courant, pied de page, date, numéro de page
 kw-size = analyser, pourquoi si volumineux, espace utilisé
+kw-format-painter = copier le style, police, taille, couleur, pinceau, pipette
 kw-print-all-tabs = impression groupée, imprimer tous les onglets, imprimer les documents ouverts
+kw-ocr-page = ocr, roc, reconnaissance de texte, reconnaissance optique de caractères, reconnaître le texte, reconnaitre le texte, reconnaître cette page, numérisation en texte
+kw-ocr-all = ocr, roc, reconnaissance de texte, reconnaissance optique de caractères, reconnaître le texte, reconnaitre le texte, reconnaître toutes les pages, numérisation en texte
+kw-ocr-save = ocr, ocr pdf, roc, reconnaissance de texte, reconnaissance optique de caractères, reconnaître le texte, reconnaitre le texte, couche de texte, recherchable, rendre consultable
 
 # Arrange on sheets (N-up and booklet) dialog.
 impose-title = Disposer sur des feuilles
@@ -4499,3 +4516,17 @@ tool-palette-rename-set-title = Renommer l’ensemble
 tool-palette-save-failed = Impossible d’enregistrer les outils enregistrés.
 overlay-render-failed = Impossible d’afficher la superposition.
 replace-pages-open-failed = Impossible d’ouvrir le PDF révisé.
+show-hidden-text = Afficher le texte masqué
+props-hidden-heading = Texte masqué dans ce document
+props-hidden-check = Rechercher du texte masqué
+props-hidden-about = Répertorie le texte rogné, recouvert, placé dans un calque désactivé ou tracé de façon invisible.
+props-hidden-empty = Aucun texte masqué trouvé
+props-hidden-failed = Impossible de vérifier le texte masqué. Réessayez.
+props-hidden-more = { $shown } lignes sur { $total } affichées
+props-hidden-col-page = Page
+props-hidden-col-reason = Raison
+props-hidden-col-text = Texte
+props-hidden-clipped = Rogné
+props-hidden-painted-over = Recouvert
+props-hidden-layer-off = Calque masqué
+props-hidden-invisible = Invisible

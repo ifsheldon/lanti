@@ -96,6 +96,7 @@ start-more-recent = { $count ->
    *[other] { $count } weitere unter „Zuletzt geöffnet“
 }
 start-recent-detail = { $folder } · { $pages } S.
+start-recent-pages-short = { $pages } S.
 start-recent-pages = { $count ->
     [one] { $count } Seite
    *[other] { $count } Seiten
@@ -340,6 +341,13 @@ markup-redact = Schwärzen
 markup-edit-text = Text bearbeiten
 markup-text-size = Größe
 markup-text-font = Schrift
+markup-format-painter = Format übertragen
+markup-sample-style = Von Seite aufnehmen
+markup-sample-prompt = Text anklicken, um Stil aufzunehmen
+markup-painter-pick-prompt = Text anklicken, um Stil zu kopieren
+markup-painter-apply-prompt = Text anklicken zum Anwenden
+markup-painter-pick-another = Stil wählen
+markup-style-summary = { $font } · { $size } pt
 markup-text-box = Textfeld
 markup-move-left = Nach links verschieben
 markup-move-right = Nach rechts verschieben
@@ -714,6 +722,7 @@ ocr-web-downloading-size = Texterkennung wird heruntergeladen { $loaded } / { $t
 ocr-web-recognising = Seite { $done } von { $total } wird erkannt
 ocr-web-preparing = Durchsuchbares PDF wird vorbereitet · { $done } von { $total }
 ocr-web-saving = Durchsuchbares PDF wird gespeichert
+ocr-web-saving-progress = Durchsuchbares PDF wird gespeichert · { $done } von { $total }
 ocr-web-download-failed = Texterkennung konnte nicht heruntergeladen werden
 ocr-web-offline = Internetverbindung prüfen und erneut versuchen.
 ocr-web-damaged = Eine Datei kam beschädigt an.
@@ -2269,8 +2278,12 @@ settings-3d-open = 3D-Modelle automatisch öffnen
 settings-3d-open-about = Modelle, die laut Dokument mit ihrer Seite geöffnet werden sollen, öffnen sich kurz darauf von selbst. Ist die Option aus, warten sie auf einen Klick.
 settings-reopen = Dokumente beim Start wieder öffnen
 settings-reopen-about = Die zuletzt geöffneten Dokumente werden wieder geöffnet. Ist die Option aus, erscheinen nur die Dateien, die geöffnet werden; nicht gespeicherte Änderungen werden trotzdem zum Wiederherstellen angeboten.
+settings-close-on-last-tab = Beim Schließen des letzten Tabs beenden
+settings-close-on-last-tab-about = Schließt die App, wenn der letzte geöffnete Tab geschlossen wird, statt den Startbildschirm zu zeigen. Bei nicht gespeicherten Änderungen wird weiterhin zuerst gefragt.
 settings-recent-files = Zuletzt verwendete Dateien merken
 settings-recent-files-about = Zeigt die zuletzt geschlossenen Dateien, wenn kein Dokument geöffnet ist, und unter „Zuletzt geöffnet“. Ist die Option aus, wird nichts gemerkt und die Liste geleert.
+settings-smooth-scroll = Sanftes Scrollen
+settings-smooth-scroll-about = Lässt Schritte des Mausrads sanft an ihre Position gleiten. Ist die Option aus, springt jeder Schritt sofort.
 
 mobile-scripts-setting = Dokumentskripte ausführen
 mobile-scripts-setting-about = Formulare können Eingaben prüfen, Summen berechnen und Fragen stellen. Skripte laufen abgeschottet: Sie erreichen deine Dateien nicht, und vor dem Drucken oder Öffnen eines Links wirst du gefragt.
@@ -2802,7 +2815,11 @@ kw-pdfa = Archiv, Archivierung, PDF/A-2b, Langzeit
 kw-watermarks = Wasserzeichen löschen, Stempel, Hintergrundtext
 kw-header-footer = Kopfzeile, Fußzeile, Datum, Seitenzahl
 kw-size = analysieren, warum so groß, belegter Speicherplatz
+kw-format-painter = Stil kopieren, Schrift anpassen, Größe, Farbe, Pinsel, Pipette
 kw-print-all-tabs = Sammeldruck, alle Tabs drucken, offene Dokumente drucken
+kw-ocr-page = ocr, Texterkennung, optische Zeichenerkennung, Text erkennen, diese Seite erkennen, Scan zu Text
+kw-ocr-all = ocr, Texterkennung, optische Zeichenerkennung, Text erkennen, alle Seiten erkennen, Scan zu Text
+kw-ocr-save = ocr, ocr pdf, Texterkennung, optische Zeichenerkennung, Text erkennen, Textebene, durchsuchbar machen
 
 # Arrange on sheets (N-up and booklet) dialog.
 impose-title = Auf Blättern anordnen
@@ -4402,3 +4419,17 @@ tool-palette-rename-set-title = Set umbenennen
 tool-palette-save-failed = Die gespeicherten Werkzeuge konnten nicht gespeichert werden.
 overlay-render-failed = Die Überlagerung konnte nicht dargestellt werden.
 replace-pages-open-failed = Die überarbeitete PDF-Datei konnte nicht geöffnet werden.
+show-hidden-text = Ausgeblendeten Text anzeigen
+props-hidden-heading = Ausgeblendeter Text in diesem Dokument
+props-hidden-check = Auf ausgeblendeten Text prüfen
+props-hidden-about = Listet Text auf, der abgeschnitten, übermalt, in einer deaktivierten Ebene oder unsichtbar gezeichnet ist.
+props-hidden-empty = Kein ausgeblendeter Text gefunden
+props-hidden-failed = Ausgeblendeter Text konnte nicht geprüft werden. Bitte erneut versuchen.
+props-hidden-more = { $shown } von { $total } Zeilen angezeigt
+props-hidden-col-page = Seite
+props-hidden-col-reason = Grund
+props-hidden-col-text = Text
+props-hidden-clipped = Abgeschnitten
+props-hidden-painted-over = Übermalt
+props-hidden-layer-off = Ebene aus
+props-hidden-invisible = Unsichtbar

@@ -523,6 +523,61 @@ fn render_trailing_output_and_help_discovery() {
 }
 
 #[test]
+fn split_and_render_refuse_colliding_outputs_before_writing() {
+    let d = tmp("output-collisions");
+    let input = fixture(&d);
+    let parts = d.join("part-{start}.pdf");
+    let o = run(&["split", s(&input), "--ranges", "1;1-2", "-o", s(&parts)]);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(!d.join("part-1.pdf").exists());
+
+    let pages = d.join("page-{page}.png");
+    let sheet = d.join("page-2.png");
+    let o = run(&["render", s(&input), "--thumbnail", "32", "-o", s(&pages), "--sheet", s(&sheet)]);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(!d.join("page-1.png").exists());
+    assert!(!sheet.exists());
+
+    let many = d.join("many");
+    std::fs::create_dir(&many).unwrap();
+    let first = many.join("first.pdf");
+    let second = many.join("second.pdf");
+    std::fs::copy(&input, &first).unwrap();
+    std::fs::copy(&input, &second).unwrap();
+    let pattern = many.join("{stem}-page-{page}.png");
+    for sheet in [many.join("first-page-1.png"), many.join("second-page-1.png")] {
+        let o = run(&["render", s(&first), s(&second), "--thumbnail", "32", "-o", s(&pattern), "--sheet", s(&sheet)]);
+        assert_eq!(o.status.code(), Some(2));
+        assert!(!many.join("first-page-1.png").exists());
+        assert!(!many.join("second-page-1.png").exists());
+        assert!(!sheet.exists());
+    }
+
+    let original = std::fs::read(&input).unwrap();
+    let dotted = d.join(".").join(input.file_name().unwrap());
+    let o = run(&["rotate", s(&input), s(&dotted), "--in-place", "--degrees", "90"]);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(std::fs::read(&input).unwrap() == original);
+
+    #[cfg(unix)] {
+        let other = d.join("alias.pdf");
+        std::fs::copy(&input, &other).unwrap();
+        let dir = input.with_extension("");
+        std::fs::create_dir(&dir).unwrap();
+        std::os::unix::fs::symlink(&dir, d.join("alias")).unwrap();
+        let pattern = d.join("{stem}/copy.pdf");
+        let o = run(&["rotate", s(&input), s(&other), "-o", s(&pattern)]);
+        assert_eq!(o.status.code(), Some(2));
+        assert!(!dir.join("copy.pdf").exists());
+
+        let png = d.join("{stem}/page-{page}.png");
+        let o = run(&["render", s(&input), s(&other), "--thumbnail", "32", "-o", s(&png)]);
+        assert_eq!(o.status.code(), Some(2));
+        assert!(!dir.join("page-1.png").exists());
+    }
+}
+
+#[test]
 fn render_preserves_its_input() {
     let d = tmp("render-input");
     let input = d.join("page-2.pdf");
@@ -536,6 +591,40 @@ fn render_preserves_its_input() {
         assert_eq!(err["error"]["code"], "would_overwrite_input");
         assert!(std::fs::read(&input).unwrap() == original);
         assert!(!d.join("page-1.pdf").exists());
+    }
+}
+
+#[test]
+fn batch_outputs_refuse_equal_stems_before_writing() {
+    let d = tmp("batch-stems");
+    let first = d.join("résumé.pdf");
+    let second = d.join(if cfg!(target_os = "macos") {
+        "other/RE\u{301}SUME\u{301}.pdf"
+    } else if cfg!(windows) {
+        "other/RÉSUMÉ.pdf"
+    } else {
+        "other/résumé.PDF"
+    });
+    let out = d.join("out");
+    std::fs::create_dir(d.join("other")).unwrap();
+    std::fs::create_dir(&out).unwrap();
+    std::fs::write(&first, pdf_with_figure(0)).unwrap();
+    std::fs::write(&second, pdf_with_figure(255)).unwrap();
+    let pdf = out.join("{stem}.pdf");
+    let png = out.join("{stem}-{page}.png");
+    for args in [
+        vec!["export", "--to", "txt", "-o", s(&out)],
+        vec!["render", "--thumbnail", "32", "-o", s(&png)],
+        vec!["images", "--extract", s(&out)],
+        vec!["rotate", "-o", s(&pdf)],
+        vec!["compress", "-o", s(&pdf)],
+        vec!["pdfa", "-o", s(&pdf)],
+    ] {
+        let o = run(&[args.as_slice(), &[s(&first), s(&second), "--json"]].concat());
+        assert_eq!(o.status.code(), Some(2), "{args:?}");
+        let err: serde_json::Value = serde_json::from_slice(&o.stderr).unwrap();
+        assert_eq!(err["error"]["code"], "invalid_argument");
+        assert!(std::fs::read_dir(&out).unwrap().next().is_none());
     }
 }
 
@@ -554,16 +643,72 @@ fn export_folder_preserves_its_inputs() {
     assert!(!first.with_extension("txt").exists());
 }
 
-#[test]
-fn export_markdown_images_preserve_input() {
-    let d = tmp("export-images-input");
-    let pdf = pdf_bytes(&[
+fn pdf_with_figure(gray: u8) -> Vec<u8> {
+    pdf_bytes(&[
         b"<</Type /Catalog /Pages 2 0 R>>".to_vec(),
         b"<</Type /Pages /Kids [3 0 R] /Count 1>>".to_vec(),
         b"<</Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources <</XObject <</X 5 0 R>>>>>>".to_vec(),
         stream_obj("", b"q 100 0 0 100 50 50 cm /X Do Q\n"),
-        stream_obj("/Type /XObject /Subtype /Image /Width 40 /Height 40 /ColorSpace /DeviceGray /BitsPerComponent 8", &vec![255u8; 40 * 40]),
-    ]);
+        stream_obj("/Type /XObject /Subtype /Image /Width 40 /Height 40 /ColorSpace /DeviceGray /BitsPerComponent 8", &vec![gray; 40 * 40]),
+    ])
+}
+
+#[test]
+fn export_markdown_images_keep_previous_exports_intact() {
+    let d = tmp("export-images-shared");
+    let export = |name: &str, gray, images: &Path| {
+        let input = d.join(format!("{name}.pdf"));
+        let out = d.join(name);
+        std::fs::write(&input, pdf_with_figure(gray)).unwrap();
+        let result = json(&["export", s(&input), "--to", "md", "-o", s(&out), "--images-dir", s(images)]);
+        let link = result["images"][0].as_str().unwrap();
+        assert!(std::fs::read_to_string(out).unwrap().contains(&format!("]({link})")));
+        d.join(link)
+    };
+    let images = d.join("assets");
+    let first = export("first.md", 127, &images);
+    let pixels = std::fs::read(&first).unwrap();
+    let second = export("second.md", 255, &images);
+    assert_eq!(std::fs::read(first).unwrap(), pixels);
+    assert_ne!(std::fs::read(&second).unwrap(), pixels);
+    assert_eq!(export("second.md", 255, &images), second);
+
+    // The Markdown output itself can occupy the first generated image name.
+    let image = export("image-5.png", 127, &d);
+    assert!(std::fs::read(image).unwrap().starts_with(b"\x89PNG"));
+}
+
+#[test]
+fn markdown_links_to_a_sibling_image_folder() {
+    let d = tmp("export-images-sibling");
+    let input = d.join("doc.pdf");
+    std::fs::write(&input, pdf_with_figure(127)).unwrap();
+    let out = d.join("docs/out.md");
+    std::fs::create_dir(d.join("docs")).unwrap();
+    let images = d.join("figures #1");
+    let result = json(&["export", s(&input), "--to", "md", "-o", s(&out), "--images-dir", s(&images)]);
+    let link = result["images"][0].as_str().unwrap();
+    assert!(out.parent().unwrap().join(link).is_file());
+    assert!(std::fs::read_to_string(out).unwrap().contains("](../figures%20%231/image-5.png)"));
+
+    #[cfg(unix)] {
+        let docs = d.join("real/sub/docs");
+        std::fs::create_dir_all(&docs).unwrap();
+        let link_dir = d.join("link");
+        std::os::unix::fs::symlink(&docs, &link_dir).unwrap();
+        let out = link_dir.join("out.md");
+        let images = d.join("linked figures");
+        let result = json(&["export", s(&input), "--to", "md", "-o", s(&out), "--images-dir", s(&images)]);
+        let link = result["images"][0].as_str().unwrap();
+        assert!(out.parent().unwrap().join(link).is_file());
+        assert!(std::fs::read_to_string(out).unwrap().contains("](../../../linked%20figures/image-5.png)"));
+    }
+}
+
+#[test]
+fn export_markdown_images_preserve_input() {
+    let d = tmp("export-images-input");
+    let pdf = pdf_with_figure(255);
     let images = d.join("out_images");
     std::fs::create_dir_all(&images).unwrap();
     let input = images.join("image-5.png");
@@ -618,4 +763,62 @@ fn incomplete_render_fails_before_writing() {
     let o = run(&["render", s(&input), "--json", "-o", "-"]);
     assert_eq!(o.status.code(), Some(6));
     assert!(o.stdout.is_empty());
+}
+#[test]
+fn arabic_rtl_text_and_diacritic_insensitive_search() {
+    use std::fmt::Write as _;
+    let d = tmp("arabic-rtl");
+    let input = d.join("arabic.pdf");
+    let hex_utf16 = |s: &str| {
+        let mut out = String::new();
+        for u in s.encode_utf16() {
+            let _ = write!(out, "{u:04X}");
+        }
+        out
+    };
+    let vis = |s: &str| -> String { s.chars().rev().collect() };
+    let content = format!(
+        "BT /F1 12 Tf 1 0 0 1 450 220 Tm <{}> Tj ET\n\
+         BT /F1 12 Tf 1 0 0 1 417 220 Tm <{}> Tj ET\n\
+         BT /F1 12 Tf 1 0 0 1 370 220 Tm <{}> Tj ET\n\
+         BT /F1 12 Tf 1 0 0 1 351 220 Tm <{}> Tj ET\n\
+         BT /F1 12 Tf 1 0 0 1 311 220 Tm <{}> Tj ET\n\
+         BT /F1 12 Tf 1 0 0 1 220 220 Tm <{}> Tj ET\n\
+         BT /F1 12 Tf 1 0 0 1 201 220 Tm <{}> Tj ET\n\
+         BT /F1 12 Tf 1 0 0 1 161 220 Tm <{}> Tj ET\n\
+         BT /F1 12 Tf 1 0 0 1 121 220 Tm <{}> Tj ET\n\
+         BT /F1 12 Tf 1 0 0 1 120 180 Tm <{}> Tj ET\n",
+        hex_utf16(&vis("استخدمنا")),
+        hex_utf16("3.12"),
+        hex_utf16("Python"),
+        hex_utf16(&vis("مع")),
+        hex_utf16(&vis("مكتبة")),
+        hex_utf16("transformers"),
+        hex_utf16(&vis("في")),
+        hex_utf16(&vis("مشروع")),
+        hex_utf16(&vis("تثبّت")),
+        hex_utf16(&vis("الكتابَ على الطاولةِ")),
+    );
+    let pdf = pdf_bytes(&[
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 7 0 R >>".to_vec(),
+        b"<< /Type /Font /Subtype /Type0 /BaseFont /TestArabic /Encoding /Identity-H /DescendantFonts [5 0 R] /ToUnicode /Identity-H >>".to_vec(),
+        b"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /TestArabic /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 6 0 R /DW 600 >>".to_vec(),
+        b"<< /Type /FontDescriptor /FontName /TestArabic /Flags 32 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 900 /Descent -200 /CapHeight 700 /StemV 80 >>".to_vec(),
+        stream_obj("", content.as_bytes()),
+    ]);
+    std::fs::write(&input, pdf).unwrap();
+
+    let o = run(&["text", s(&input)]);
+    assert_eq!(o.status.code(), Some(0));
+    let out = String::from_utf8(o.stdout).unwrap();
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines[0], "استخدمنا Python 3.12 مع مكتبة transformers في مشروع تثبّت");
+
+    let o = run(&["search", s(&input), "الكتاب", "--json"]);
+    assert_eq!(o.status.code(), Some(0));
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["hits"].as_array().map(|a| a.len()), Some(1));
+    assert_eq!(v["hits"][0]["text"], "الكتابَ");
 }

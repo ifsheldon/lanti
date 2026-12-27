@@ -77,6 +77,7 @@ start-more-recent = { $count ->
    *[other] 나머지 { $count }개는 최근 사용 열기에서
 }
 start-recent-detail = { $folder } · { $pages }쪽
+start-recent-pages-short = { $pages }쪽
 start-recent-pages = { $count ->
    *[other] { $count }페이지
 }
@@ -308,6 +309,13 @@ markup-redact = 가리기
 markup-edit-text = 텍스트 편집
 markup-text-size = 크기
 markup-text-font = 글꼴
+markup-format-painter = 서식 복사
+markup-sample-style = 페이지에서 추출
+markup-sample-prompt = 스타일을 추출할 텍스트 클릭
+markup-painter-pick-prompt = 스타일을 복사할 텍스트 클릭
+markup-painter-apply-prompt = 적용할 텍스트 클릭
+markup-painter-pick-another = 스타일 선택
+markup-style-summary = { $font } · { $size } pt
 markup-text-box = 텍스트 상자
 markup-move-left = 왼쪽으로 이동
 markup-move-right = 오른쪽으로 이동
@@ -650,6 +658,7 @@ ocr-web-downloading-size = 텍스트 인식 다운로드 중 { $loaded } / { $to
 ocr-web-recognising = { $total }페이지 중 { $done }페이지 인식 중
 ocr-web-preparing = 검색 가능한 PDF 준비 중 · { $done } / { $total }
 ocr-web-saving = 검색 가능한 PDF 저장 중
+ocr-web-saving-progress = 검색 가능한 PDF 저장 중 · { $done } / { $total }
 ocr-web-download-failed = 텍스트 인식을 다운로드할 수 없음
 ocr-web-offline = 인터넷 연결을 확인한 후 다시 시도하십시오.
 ocr-web-damaged = 손상된 파일을 받았습니다.
@@ -2160,8 +2169,12 @@ settings-3d-open = 3D 모델 자동으로 열기
 settings-3d-open-about = 페이지와 함께 열리도록 문서에 지정된 모델은 페이지가 열리고 잠시 후 자동으로 열립니다. 끄면 클릭해야 열립니다.
 settings-reopen = 시작할 때 문서 다시 열기
 settings-reopen-about = 지난번에 열려 있던 문서를 다시 엽니다. 끄면 직접 연 파일만 표시되며, 저장하지 않은 변경 사항은 그대로 복원을 제안합니다.
+settings-close-on-last-tab = 마지막 탭을 닫을 때 종료
+settings-close-on-last-tab-about = 마지막으로 열린 탭을 닫으면 시작 화면을 표시하는 대신 앱을 종료합니다. 저장하지 않은 변경 사항이 있으면 먼저 확인합니다.
 settings-recent-files = 최근 사용 파일 기억
 settings-recent-files-about = 마지막으로 닫은 파일을 문서가 열려 있지 않을 때와 최근 사용 열기에 표시합니다. 끄면 기록하지 않으며 목록도 지워집니다.
+settings-smooth-scroll = 부드러운 스크롤
+settings-smooth-scroll-about = 마우스 휠 스크롤 단계를 부드럽게 이동합니다. 끄면 각 단계가 즉시 이동합니다.
 
 mobile-scripts-setting = 문서 스크립트 실행
 mobile-scripts-setting-about = 양식에서 입력 내용을 확인하고 합계를 계산하고 질문할 수 있습니다. 스크립트는 격리된 환경에서 실행되어 파일에 접근할 수 없으며, 프린트하거나 링크를 열기 전에는 항상 먼저 묻습니다.
@@ -2640,7 +2653,11 @@ kw-pdfa = 보관, 보관용, PDF/A-2b, 장기 보존
 kw-watermarks = 워터마크 삭제, 스탬프, 배경 텍스트
 kw-header-footer = 머리글, 바닥글, 날짜, 페이지 번호
 kw-size = 분석, 큰 이유, 사용 공간
+kw-format-painter = 스타일 복사, 글꼴 맞추기, 크기, 색상, 브러시, 스포이드
 kw-print-all-tabs = 일괄 프린트, 모든 탭 프린트, 열린 문서 프린트
+kw-ocr-page = ocr, 텍스트 인식, 문자 인식, 광학 문자 인식, 이 페이지 인식, 스캔 텍스트 변환
+kw-ocr-all = ocr, 텍스트 인식, 문자 인식, 광학 문자 인식, 모든 페이지 인식, 스캔 텍스트 변환
+kw-ocr-save = ocr, ocr pdf, 텍스트 인식, 문자 인식, 광학 문자 인식, 텍스트 레이어, 검색 가능하게 만들기
 
 # 용지에 배열(N-up 및 소책자) 대화 상자.
 impose-title = 용지에 배열
@@ -4024,3 +4041,17 @@ tool-palette-rename-set-title = 세트 이름 변경
 tool-palette-save-failed = 저장된 도구를 저장할 수 없습니다.
 overlay-render-failed = 오버레이를 렌더링할 수 없습니다.
 replace-pages-open-failed = 수정된 PDF를 열 수 없습니다.
+show-hidden-text = 숨겨진 텍스트 표시
+props-hidden-heading = 이 문서의 숨겨진 텍스트
+props-hidden-check = 숨겨진 텍스트 확인
+props-hidden-about = 잘렸거나, 덧칠되었거나, 꺼진 레이어에 있거나, 보이지 않게 그려진 텍스트를 나열합니다.
+props-hidden-empty = 숨겨진 텍스트를 찾지 못했습니다
+props-hidden-failed = 숨겨진 텍스트를 확인하지 못했습니다. 다시 시도하세요.
+props-hidden-more = { $total }줄 중 { $shown }줄 표시
+props-hidden-col-page = 페이지
+props-hidden-col-reason = 이유
+props-hidden-col-text = 텍스트
+props-hidden-clipped = 잘림
+props-hidden-painted-over = 덧칠됨
+props-hidden-layer-off = 레이어 꺼짐
+props-hidden-invisible = 투명

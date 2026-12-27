@@ -151,14 +151,18 @@ pub enum Op {
     InsertScans { at: usize, pages: Vec<super::scan::ScanPage> },
     /// Invisible text over page `page` (recognised words), so it can be searched and selected.
     AddTextLayer { page: usize, words: Vec<super::scan::LayerWord> },
-    /// Change the text of run `index` of page `page` (see [`super::text`]). With `font`, the run
-    /// is set in that face at the size and place it had (it can't be edited as its own font).
+    /// Change the text of run `index` of page `page` (see [`super::text`]). With `font`, `size` or
+    /// `color`, the run is set in that style at the baseline and place it had.
     EditText {
         page: usize,
         index: usize,
         text: String,
         #[serde(default)]
         font: Option<super::fonts::FontSpec>,
+        #[serde(default)]
+        size: Option<f64>,
+        #[serde(default)]
+        color: Option<[f64; 3]>,
     },
     /// Set a block of page `page`'s text (its lines' boxes, page space from the top) anew as a
     /// paragraph saying `text` (see [`super::text::edit_block`]).
@@ -379,15 +383,19 @@ impl Op {
         }
     }
 
-    pub(crate) fn apply(&self, d: &mut EditDoc) -> Result<OpResult> {
-        if let Op::Group(ops) = self {
-            validate_group(ops).map_err(crate::util::invalid)?;
-        }
+    fn mark_removes_data(&self, d: &mut EditDoc) {
         if let Some(why) = self.removes_data()
             && !d.st.removes_data.iter().any(|r| r == why)
         {
             d.st.removes_data.push(why.to_string());
         }
+    }
+
+    pub(crate) fn apply(&self, d: &mut EditDoc) -> Result<OpResult> {
+        if let Op::Group(ops) = self {
+            validate_group(ops).map_err(crate::util::invalid)?;
+        }
+        self.mark_removes_data(d);
         if matches!(
             self,
             Op::EditText { .. }
@@ -419,30 +427,7 @@ impl Op {
             Op::Draw { page, items } => super::draw::draw(d, *page, items).map(|_| OpResult::None),
             Op::AddText { page, item } => super::fonts::add_text(d, *page, item).map(|_| OpResult::None),
             Op::Redact { areas, images, fill, terms, remove_hidden } => super::redact::redact(d, areas, images, *fill, terms, *remove_hidden).map(OpResult::Redacted),
-            Op::SetPages { picks, options } => {
-                if picks.is_empty() {
-                    return Err(reader_core::Error::new(reader_core::ErrorKind::InvalidArgument, "no pages selected"));
-                }
-                for p in picks {
-                    let n = if p.source < d.sources.len() { d.source_pages(p.source).len() } else { 0 };
-                    if p.page >= n {
-                        return Err(reader_core::Error::page(p.page, n));
-                    }
-                }
-                let mut picks = picks.clone();
-                let mut seen = std::collections::HashSet::new();
-                for p in &mut picks {
-                    if !seen.insert((p.source, p.page)) {
-                        p.page = super::pages::copy(d, p.source, p.page);
-                    }
-                }
-                super::pages::fold_turns(d, &mut picks);
-                super::pages::widgets_to_first(d, &picks);
-                d.st.pages = Some(picks);
-                d.st.assemble = options.clone();
-                d.st.labels_set = false;
-                Ok(OpResult::None)
-            }
+            Op::SetPages { picks, options } => set_pages(d, picks, options).map(|()| OpResult::None),
             Op::AddMarkup { page, markup, id, date } => super::annots::add(d, *page, markup, id, date).map(OpResult::Annot),
             Op::EditMarkup { page, annot, markup, date } => super::annots::edit(d, *page, *annot, markup, date).map(|_| OpResult::None),
             Op::SetAnnotMeta { page, annot, status, subject, contents, date } => super::measure::set_annot_meta(d, *page, *annot, *status, subject.clone(), contents.clone(), date).map(|()| OpResult::None),
@@ -517,10 +502,13 @@ impl Op {
                 Ok(OpResult::None)
             }
             Op::AddTextLayer { page, words } => super::scan::add_text_layer(d, *page, words).map(|_| OpResult::None),
-            Op::EditText { page, index, text, font } => match font {
-                Some(face) => super::text::edit_in(d, *page, *index, text, face).map(OpResult::Text),
-                None => super::text::edit(d, *page, *index, text).map(OpResult::Text),
-            },
+            Op::EditText { page, index, text, font, size, color } => {
+                if font.is_some() || size.is_some() || color.is_some() {
+                    super::text::edit_in_styled(d, *page, *index, text, font.as_ref(), *size, *color).map(OpResult::Text)
+                } else {
+                    super::text::edit(d, *page, *index, text).map(OpResult::Text)
+                }
+            }
             Op::EditBlock { page, lines, text, grow } => super::text::edit_block(d, *page, lines, text, *grow).map(OpResult::Text),
             Op::CloseUp { page, lines, by, leading } => super::text::close_up(d, *page, lines, *by, *leading).map(|_| OpResult::None),
             Op::MoveText { page, target, delta } => super::text::move_text(d, *page, target, *delta)
@@ -580,4 +568,49 @@ impl Op {
             }
         }
     }
+}
+
+impl EditDoc {
+    /// Apply `Op::SetPages` without linking the dispatcher for every operation.
+    pub fn set_pages(&mut self, picks: Vec<Pick>, options: AssembleOptions) -> Result<()> {
+        self.apply_with(|d| {
+            set_pages(d, &picks, &options)?;
+            let op = Op::SetPages { picks, options };
+            op.mark_removes_data(d);
+            Ok((op, ()))
+        })
+    }
+
+    /// Apply `Op::Stamp` directly, returning each stamp's page-space box.
+    pub fn stamp_pages(&mut self, items: Vec<(usize, String)>, spec: StampSpec) -> Result<Vec<[f64; 4]>> {
+        self.apply_with(|d| {
+            let boxes = super::stamp::stamp(d, &items, &spec)?;
+            Ok((Op::Stamp { items, spec }, boxes))
+        })
+    }
+}
+
+fn set_pages(d: &mut EditDoc, picks: &[Pick], options: &AssembleOptions) -> Result<()> {
+    if picks.is_empty() {
+        return Err(reader_core::Error::new(reader_core::ErrorKind::InvalidArgument, "no pages selected"));
+    }
+    for p in picks {
+        let n = if p.source < d.sources.len() { d.source_pages(p.source).len() } else { 0 };
+        if p.page >= n {
+            return Err(reader_core::Error::page(p.page, n));
+        }
+    }
+    let mut picks = picks.to_vec();
+    let mut seen = std::collections::HashSet::new();
+    for p in &mut picks {
+        if !seen.insert((p.source, p.page)) {
+            p.page = super::pages::copy(d, p.source, p.page);
+        }
+    }
+    super::pages::fold_turns(d, &mut picks);
+    super::pages::widgets_to_first(d, &picks);
+    d.st.pages = Some(picks);
+    d.st.assemble = options.clone();
+    d.st.labels_set = false;
+    Ok(())
 }

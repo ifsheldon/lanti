@@ -16,7 +16,7 @@ const OFFERED: &[&str] = &[
     // Inspect
     "info", "outline", "links", "annotations", "forms", "form", "scripts", "script", "attachments", "media", "fonts", "runs", "blocks", "images", "models", "layers", "destinations", "labels", "standards", "synctex", "verify", "signatures",
     // Text
-    "text", "words", "export", "chars", "search", "find", "grep", "ocr",
+    "text", "words", "export", "chars", "hidden", "search", "find", "grep", "ocr",
     // Render
     "render", "print", "printers", "diff", "textdiff", "overlay",
     // Measurements

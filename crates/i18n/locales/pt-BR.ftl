@@ -96,6 +96,7 @@ start-more-recent = { $count ->
    *[other] Mais { $count } em Abrir recentes
 }
 start-recent-detail = { $folder } · { $pages } págs.
+start-recent-pages-short = { $pages } págs.
 start-recent-pages = { $count ->
     [one] { $count } página
    *[other] { $count } páginas
@@ -352,6 +353,13 @@ markup-redact = Tarja
 markup-edit-text = Editar texto
 markup-text-size = Tamanho
 markup-text-font = Fonte
+markup-format-painter = Pincel de formatação
+markup-sample-style = Capturar da página
+markup-sample-prompt = Clique no texto para capturar o estilo
+markup-painter-pick-prompt = Clique no texto para copiar o estilo
+markup-painter-apply-prompt = Clique no texto para aplicar
+markup-painter-pick-another = Escolher estilo
+markup-style-summary = { $font } · { $size } pt
 markup-text-box = Caixa de texto
 markup-move-left = Mover para a esquerda
 markup-move-right = Mover para a direita
@@ -739,6 +747,7 @@ ocr-web-downloading-size = Baixando o reconhecimento de texto { $loaded } / { $t
 ocr-web-recognising = Reconhecendo a página { $done } de { $total }
 ocr-web-preparing = Preparando o PDF pesquisável · { $done } de { $total }
 ocr-web-saving = Salvando o PDF pesquisável
+ocr-web-saving-progress = Salvando o PDF pesquisável · { $done } de { $total }
 ocr-web-download-failed = Não foi possível baixar o reconhecimento de texto
 ocr-web-offline = Verifique sua conexão com a internet e tente de novo.
 ocr-web-damaged = Um arquivo chegou danificado.
@@ -2320,8 +2329,12 @@ settings-3d-open = Abrir modelos 3D automaticamente
 settings-3d-open-about = Os modelos que o documento marca para abrir com a página abrem sozinhos, um instante depois que ele é aberto. Se desativado, aguardam um clique.
 settings-reopen = Reabrir documentos ao iniciar
 settings-reopen-about = Reabre os documentos que ficaram abertos da última vez. Se desativado, só aparecem os arquivos que você abrir; as alterações não salvas continuam sendo oferecidas para restauração.
+settings-close-on-last-tab = Sair ao fechar a última aba
+settings-close-on-last-tab-about = Fecha o aplicativo quando você fecha a última aba aberta, em vez de mostrar a tela inicial. Alterações não salvas ainda pedem confirmação antes.
 settings-recent-files = Lembrar arquivos recentes
 settings-recent-files-about = Mostra os últimos arquivos fechados quando nenhum documento está aberto e em Abrir recentes. Se desativado, nenhum é guardado e a lista é apagada.
+settings-smooth-scroll = Rolagem suave
+settings-smooth-scroll-about = Desliza suavemente cada passo da roda do mouse até a posição. Se desativado, cada passo se move na hora.
 
 mobile-scripts-setting = Executar scripts de documentos
 mobile-scripts-setting-about = Formulários podem conferir o que você digita, calcular totais e fazer perguntas. Os scripts rodam isolados: não acessam seus arquivos, e uma impressão ou um link sempre pede sua confirmação antes.
@@ -2853,7 +2866,11 @@ kw-pdfa = arquivar, arquivamento, PDF/A-2b, longo prazo
 kw-watermarks = apagar marca d'água, carimbo, texto de fundo
 kw-header-footer = cabeçalho corrido, rodapé, data, número de página
 kw-size = analisar, por que tão grande, espaço usado
+kw-format-painter = copiar estilo, igualar fonte, tamanho, cor, pincel, conta-gotas
 kw-print-all-tabs = impressão em lote, imprimir todas as abas, imprimir documentos abertos
+kw-ocr-page = ocr, reconhecimento de texto, reconhecimento óptico de caracteres, reconhecer texto, reconhecer esta página, digitalização para texto
+kw-ocr-all = ocr, reconhecimento de texto, reconhecimento óptico de caracteres, reconhecer texto, reconhecer todas as páginas, digitalização para texto
+kw-ocr-save = ocr, ocr pdf, reconhecimento de texto, reconhecimento óptico de caracteres, reconhecer texto, camada de texto, tornar pesquisável
 
 # Arrange on sheets (N-up and booklet) dialog.
 impose-title = Organizar em folhas
@@ -4453,3 +4470,17 @@ tool-palette-rename-set-title = Renomear conjunto
 tool-palette-save-failed = Não foi possível salvar as ferramentas salvas.
 overlay-render-failed = Não foi possível renderizar a sobreposição.
 replace-pages-open-failed = Não foi possível abrir o PDF revisado.
+show-hidden-text = Mostrar texto oculto
+props-hidden-heading = Texto oculto neste documento
+props-hidden-check = Verificar texto oculto
+props-hidden-about = Lista o texto recortado, coberto por preenchimento, em uma camada desativada ou desenhado de forma invisível.
+props-hidden-empty = Nenhum texto oculto encontrado
+props-hidden-failed = Não foi possível verificar o texto oculto. Tente novamente.
+props-hidden-more = Mostrando { $shown } de { $total } linhas
+props-hidden-col-page = Página
+props-hidden-col-reason = Motivo
+props-hidden-col-text = Texto
+props-hidden-clipped = Recortado
+props-hidden-painted-over = Coberto
+props-hidden-layer-off = Camada oculta
+props-hidden-invisible = Invisível

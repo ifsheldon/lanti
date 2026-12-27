@@ -79,6 +79,7 @@ fn shown(s: &App) -> u64 {
     s.dark_pages().hash(&mut h);
     let colours = crate::page_color::count();
     (colours, (0..colours).position(|n| crate::page_color::is_on(s, n))).hash(&mut h);
+    crate::arrange::grid_shown(s).hash(&mut h);
     s.recent.hash(&mut h);
     // The tab commands' titles and whether they show follow these.
     s.tab_layout.vertical.hash(&mut h);

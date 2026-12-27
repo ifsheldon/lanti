@@ -31,6 +31,29 @@ pub struct EditFiles {
     pub write: WriteOpts,
 }
 
+impl EditFiles {
+    pub fn inputs(&self) -> Result<Vec<String>, Fail> {
+        let files = expand(&self.files)?;
+        if files.len() > 1 {
+            if let Some(pattern) = self.write.output.as_ref().filter(|o| o.contains("{stem}")) {
+                let mut outputs = crate::write::OutputPaths::default();
+                for file in &files {
+                    let path = pattern.replace("{stem}", &stem(file));
+                    crate::confine::write(&path)?;
+                    outputs.reserve(&path)?;
+                }
+            } else if self.write.in_place {
+                let mut outputs = crate::write::OutputPaths::default();
+                for file in &files {
+                    crate::confine::write(file)?;
+                    outputs.reserve(file)?;
+                }
+            }
+        }
+        Ok(files)
+    }
+}
+
 pub fn stem(name: &str) -> String {
     if name == "-" {
         return "stdin".into();
@@ -161,7 +184,7 @@ fn edit_each_inner(
     mut f: impl FnMut(&Input, &mut EditDoc) -> Result<(SaveOptions, serde_json::Value, Vec<String>, Option<String>), Fail>,
     mut after: impl FnMut(&SaveReport, &mut serde_json::Value),
 ) -> Result<(), Fail> {
-    let files = expand(&e.files)?;
+    let files = e.inputs()?;
     let many = files.len() > 1;
     let mut fails = crate::out::Failures::default();
     for name in &files {
@@ -277,8 +300,10 @@ pub fn split(a: &SplitArgs, g: &Global) -> Result<(), Fail> {
                 .replace("{stem}", &stem(&a.file))
         })
         .collect();
+    let mut outputs = crate::write::OutputPaths::default();
     for o in &outs {
         check_not_input(o, std::slice::from_ref(&a.file))?;
+        outputs.reserve(o)?;
     }
     let w = WriteOpts { dry_run: a.dry_run, ..Default::default() };
     let save = SaveOptions { encrypt: crypt::kept(&src).map_err(Fail::from)?, ..Default::default() };
@@ -940,7 +965,7 @@ fn reduced(f: edit::compress::Failed) -> Fail {
 /// thrown away and the input written unchanged, unless --force. With `fit` (bytes), the finest
 /// copy that fits it (`compress::reduce_to_target`), by the same rule.
 fn compress_run(command: &str, e: &EditFiles, g: &Global, images: Option<(f32, u8)>, fit: Option<u64>, force: bool, linearize: bool) -> Result<(), Fail> {
-    let files = expand(&e.files)?;
+    let files = e.inputs()?;
     let many = files.len() > 1;
     let mut fails = crate::out::Failures::default();
     if e.write.incremental {
@@ -1599,6 +1624,12 @@ pub struct EditTextArgs {
     /// The face's index in a collection (0 is the first).
     #[arg(long, default_value_t = 0)]
     pub font_index: u32,
+    /// Override the run's font size, in points.
+    #[arg(long, conflicts_with_all = ["block", "delete"])]
+    pub size: Option<f64>,
+    /// Override the run's text colour: a name (black, red...) or #rrggbb.
+    #[arg(long, conflicts_with_all = ["block", "delete"])]
+    pub color: Option<String>,
     /// A block left a line or more shorter: close up the space below it too, where the editor
     /// would offer to.
     #[arg(long, requires = "block")]
@@ -1742,14 +1773,24 @@ pub fn edit_text(a: &EditTextArgs, g: &Global) -> Result<(), Fail> {
         let mut order = targets.clone();
         order.sort_unstable_by(|a, b| b.cmp(a));
         let delete = a.delete;
-        let (text, font) = match action {
-            Action::Delete => (String::new(), None),
+        let (text, font, color) = match action {
+            Action::Delete => (String::new(), None, None),
             Action::Set(t) => {
                 let font = match (&a.font, &a.font_file) {
                     (None, None) => None,
                     _ => Some(crate::cmd::draw::font_from(&a.font, &a.font_file, a.font_index)?),
                 };
-                (t.to_string(), font)
+                let color = match &a.color {
+                    Some(c) => {
+                        let rgba = crate::cmd::render::parse_color(c)?;
+                        if rgba[3] == 0 {
+                            return Err(Fail::usage("text colour can't be transparent: leave --color out to keep the run's colour"));
+                        }
+                        Some([rgba[0] as f64 / 255.0, rgba[1] as f64 / 255.0, rgba[2] as f64 / 255.0])
+                    }
+                    None => None,
+                };
+                (t.to_string(), font, color)
             }
             Action::Width(_) => return Err(Fail::usage("--width needs --block")),
         };
@@ -1758,7 +1799,7 @@ pub fn edit_text(a: &EditTextArgs, g: &Global) -> Result<(), Fail> {
             let res = if delete {
                 doc.apply(Op::DeleteText { page, target: TextTarget::Run(index) }).map_err(Fail::from)?
             } else {
-                doc.apply(Op::EditText { page, index, text: text.clone(), font: font.clone() }).map_err(Fail::from)?
+                doc.apply(Op::EditText { page, index, text: text.clone(), font: font.clone(), size: a.size, color }).map_err(Fail::from)?
             };
             let reader_ops::edit::OpResult::Text(s) = res else {
                 return Err(Fail::usage("not a text edit"));

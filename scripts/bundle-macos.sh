@@ -62,6 +62,7 @@ cp "$BIN/$CLI" "$APP/Contents/Helpers/$CLI"
 # and Xcode's actool compiles AppIcon.icon into Assets.car (CFBundleIconName = AppIcon) so
 # macOS 26+ renders automatic Light, Dark, Clear and Tinted Dock/Finder icons.
 cp apps/desktop/assets/icon/icon.icns "$APP/Contents/Resources/icon.icns"
+cp apps/desktop/assets/icon/pdf-doc.icns "$APP/Contents/Resources/pdf-doc.icns"
 ICON_TMP=""
 trap '[ -n "$ICON_TMP" ] && rm -rf "$ICON_TMP"' EXIT
 ICON_NAME_PLIST=""
@@ -200,6 +201,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <array>
     <dict>
       <key>CFBundleTypeName</key><string>PDF document</string>
+      <key>CFBundleTypeIconFile</key><string>pdf-doc.icns</string>
       <key>CFBundleTypeRole</key><string>Viewer</string>
       <key>LSHandlerRank</key><string>Alternate</string>
       <key>LSItemContentTypes</key><array><string>com.adobe.pdf</string></array>

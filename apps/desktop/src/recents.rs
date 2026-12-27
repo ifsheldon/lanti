@@ -63,6 +63,28 @@ fn clear(s: &mut App) {
     }
 }
 
+/// Forget one file: off the list, and its thumbnail out of memory and the cache (the file itself
+/// stays).
+pub fn remove(s: &mut App, path: &Path) {
+    let before = s.recent.len();
+    s.recent.retain(|p| p != path);
+    let meta = s.recents.meta.remove(path);
+    if s.recent.len() == before && meta.is_none() {
+        return;
+    }
+    if let Some(name) = meta.and_then(|m| m.thumb)
+        && !s.recents.meta.values().any(|m| m.thumb.as_deref() == Some(name.as_str()))
+    {
+        s.recents.shown.remove(&name);
+    }
+    let dir = folder(s);
+    if dir.is_some() {
+        let keep = s.recent.iter().map(|p| path_key(p)).collect();
+        s.recents.send(dir, Job::Sweep(keep));
+    }
+    s.mark_dirty();
+}
+
 /// What the start screen knows of a recent file without reading it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Meta {
@@ -93,8 +115,13 @@ enum Job {
     /// Draw `doc`'s first page for `path`, then remove every thumbnail but `keep`'s (the recent
     /// files' path keys).
     Make { path: PathBuf, doc: Document, keep: Vec<String> },
+    /// Remove every thumbnail but these files' (their path keys).
+    Sweep(Vec<String>),
     /// Remove every thumbnail.
     Clear,
+    /// Signal once every job queued before this one has finished (`flush`).
+    #[cfg(feature = "threads")]
+    Flush(std::sync::mpsc::SyncSender<()>),
 }
 
 struct Done {
@@ -172,6 +199,20 @@ pub fn closed(s: &mut App, tab: &Tab) {
     r.send(dir, Job::Make { path: tab.path.clone(), doc: doc.clone(), keep });
 }
 
+/// Wait briefly (up to 2 s, as `recovery::flush`) for queued thumbnail jobs to finish before
+/// quitting, then drain their results so `save_session` keeps the thumbnail of a just-closed last
+/// tab (#740). Without `threads` (the browser), recent files do not persist across visits and
+/// blocking the single thread cannot drain `Lane`.
+pub fn flush(s: &mut App) {
+    #[cfg(feature = "threads")]
+    if let Some(lane) = &s.recents.lane {
+        let (done, wait) = std::sync::mpsc::sync_channel(1);
+        lane.send(Job::Flush(done));
+        let _ = wait.recv_timeout(std::time::Duration::from_secs(2));
+    }
+    let _ = poll(s);
+}
+
 /// Thumbnails done on the worker: shown from this frame, and their names kept in the session.
 pub fn poll(s: &mut App) -> bool {
     let mut changed = false;
@@ -216,10 +257,21 @@ fn work(dir: Option<&Path>, job: Job, tx: &Sender<Done>) {
             }
             let _ = tx.send(Done { path: Some(path), name, w, h, rgba });
         }
+        Job::Sweep(keep) => {
+            if let Some(dir) = dir {
+                sweep(dir, &keep, "");
+            }
+            return;
+        }
         Job::Clear => {
             if let Some(dir) = dir {
                 let _ = std::fs::remove_dir_all(dir);
             }
+            return;
+        }
+        #[cfg(feature = "threads")]
+        Job::Flush(done) => {
+            let _ = done.send(());
             return;
         }
     }
@@ -257,7 +309,8 @@ pub(crate) fn decode(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     ok.then_some((info.width, info.height, buf))
 }
 
-/// Remove the thumbnails of files no longer recent, and `name`'s file's older ones.
+/// Remove the thumbnails of files no longer recent, and `name`'s file's older ones (`name` empty:
+/// only the former).
 fn sweep(dir: &Path, keep: &[String], name: &str) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     let own = name.split('-').next().unwrap_or_default();
@@ -343,6 +396,68 @@ mod tests {
             close(&mut s, "/d.pdf");
             assert_eq!(s.recent, [PathBuf::from("/d.pdf")]);
         });
+    }
+
+    /// Removing a recent file evicts its in-memory thumbnail, sweeps only its cached PNG, is a
+    /// no-op for unknown paths, and persists across a session save/load round-trip.
+    #[test]
+    fn remove_recent_persists_across_session_round_trip() {
+        let dir = std::env::temp_dir().join(format!("reader-recents-persist-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let state_dir = dir.join("state");
+        let cache_dir = dir.join("cache");
+        std::fs::create_dir_all(&cache_dir).unwrap();
+
+        let (a, b) = (PathBuf::from("/docs/a.pdf"), PathBuf::from("/docs/b.pdf"));
+        let thumb_a = format!("{}-0000000000000001", super::path_key(&a));
+        let thumb_b = format!("{}-0000000000000002", super::path_key(&b));
+        std::fs::write(cache_dir.join(format!("{thumb_a}.png")), b"a").unwrap();
+        std::fs::write(cache_dir.join(format!("{thumb_b}.png")), b"b").unwrap();
+
+        crate::config::with_test("version = 1\n", || {
+            let mut s = crate::app::init_headless();
+            s.dirs = None;
+            s.tabs.clear();
+            s.recent = vec![a.clone(), b.clone()];
+            s.recents.meta.insert(a.clone(), super::Meta { pages: Some(3), thumb: Some(thumb_a.clone()) });
+            s.recents.meta.insert(b.clone(), super::Meta { pages: Some(7), thumb: Some(thumb_b.clone()) });
+            s.recents.shown.insert(thumb_a.clone(), rune::Pixels::new());
+            s.recents.shown.insert(thumb_b.clone(), rune::Pixels::new());
+
+            // Unknown path leaves everything intact.
+            super::remove(&mut s, std::path::Path::new("/docs/missing.pdf"));
+            assert_eq!(s.recent, [a.clone(), b.clone()]);
+            assert_eq!(s.recents.shown.len(), 2);
+
+            super::remove(&mut s, &a);
+            assert_eq!(s.recent, std::slice::from_ref(&b));
+            assert!(!s.recents.meta.contains_key(&a));
+            assert!(!s.recents.shown.contains_key(&thumb_a), "removed thumbnail pixels must be evicted");
+            assert!(s.recents.shown.contains_key(&thumb_b));
+
+            // Sweep removes only the forgotten file's cached PNG.
+            let keep: Vec<String> = s.recent.iter().map(|p| super::path_key(p)).collect();
+            super::sweep(&cache_dir, &keep, "");
+            assert!(!cache_dir.join(format!("{thumb_a}.png")).exists());
+            assert!(cache_dir.join(format!("{thumb_b}.png")).exists());
+
+            // Session round-trip keeps only b and its metadata.
+            crate::session::save(&state_dir, &s.session()).unwrap();
+            let loaded = crate::session::load_for_launch(&state_dir).expect("saved session");
+            assert_eq!(loaded.recent, std::slice::from_ref(&b));
+            assert_eq!(loaded.recent_meta.len(), 1);
+            assert_eq!(loaded.recent_meta[0].path, b);
+            assert_eq!(loaded.recent_meta[0].pages, Some(7));
+
+            let mut restored = crate::app::init_headless();
+            restored.dirs = None;
+            restored.recent = loaded.recent;
+            super::restore(&mut restored, &loaded.recent_meta);
+            assert_eq!(restored.recent, std::slice::from_ref(&b));
+            assert_eq!(restored.recents.meta.get(&b).and_then(|m| m.pages), Some(7));
+            assert!(!restored.recents.meta.contains_key(&a));
+        });
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

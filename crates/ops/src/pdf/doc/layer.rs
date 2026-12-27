@@ -30,6 +30,10 @@ impl EditDoc {
         self.over_layer(|d| d.apply_under(op))
     }
 
+    pub(crate) fn apply_with<T>(&mut self, edit: impl FnOnce(&mut Self) -> Result<(Op, T)>) -> Result<T> {
+        self.over_layer(|d| d.apply_with_under(edit))
+    }
+
     /// Apply a sequence of operations atomically with a single state snapshot, avoiding O(N^2)
     /// state cloning when adding many per-page operations (such as scan OCR text layers).
     pub fn apply_batch(&mut self, ops: Vec<Op>) -> Result<()> {

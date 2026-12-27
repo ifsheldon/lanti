@@ -77,6 +77,7 @@ start-more-recent = { $count ->
    *[other] ほか{ $count }件は「最近使った項目を開く」から
 }
 start-recent-detail = { $folder } · { $pages }ページ
+start-recent-pages-short = { $pages }ページ
 start-recent-pages = { $count ->
    *[other] { $count }ページ
 }
@@ -308,6 +309,13 @@ markup-redact = 墨消し
 markup-edit-text = テキストを編集
 markup-text-size = サイズ
 markup-text-font = フォント
+markup-format-painter = 書式のコピー
+markup-sample-style = ページから取得
+markup-sample-prompt = テキストをクリックしてスタイルを取得
+markup-painter-pick-prompt = テキストをクリックしてスタイルをコピー
+markup-painter-apply-prompt = テキストをクリックして適用
+markup-painter-pick-another = スタイルを選択
+markup-style-summary = { $font } · { $size } pt
 markup-text-box = テキストボックス
 markup-move-left = 左へ移動
 markup-move-right = 右へ移動
@@ -650,6 +658,7 @@ ocr-web-downloading-size = テキスト認識をダウンロード中 { $loaded 
 ocr-web-recognising = { $total }ページ中{ $done }ページ目を認識中
 ocr-web-preparing = 検索可能なPDFを準備中 · { $done } / { $total }
 ocr-web-saving = 検索可能なPDFを保存中
+ocr-web-saving-progress = 検索可能なPDFを保存中 · { $done } / { $total }
 ocr-web-download-failed = テキスト認識をダウンロードできませんでした
 ocr-web-offline = インターネット接続を確認してから、もう一度お試しください。
 ocr-web-damaged = ファイルが破損した状態で届きました。
@@ -2160,8 +2169,12 @@ settings-3d-open = 3Dモデルを自動的に開く
 settings-3d-open-about = ページと同時に開くよう書類で指定されているモデルを、ページが開いた少し後に自動的に開きます。オフにすると、クリックするまで開きません。
 settings-reopen = 起動時に書類を再び開く
 settings-reopen-about = 前回開いたままだった書類を再び開きます。オフにすると、開いたファイルだけが表示されます。保存されていない変更は、オフでも復元を提案します。
+settings-close-on-last-tab = 最後のタブを閉じたら終了
+settings-close-on-last-tab-about = 最後に開いているタブを閉じたとき、スタート画面を表示せずにアプリを終了します。保存されていない変更がある場合は、先に確認します。
 settings-recent-files = 最近使った項目を記録
 settings-recent-files-about = 最後に閉じたファイルを、書類を開いていないときと「最近使った項目を開く」に表示します。オフにすると記録されなくなり、一覧も消去されます。
+settings-smooth-scroll = スムーズスクロール
+settings-smooth-scroll-about = マウスホイールのスクロールを滑らかに移動させます。オフにすると、1段階ごとにすぐ移動します。
 
 mobile-scripts-setting = 書類のスクリプトを実行
 mobile-scripts-setting-about = フォームで入力内容の確認、合計の計算、質問ができます。スクリプトは隔離された環境で動作し、ファイルにはアクセスできません。プリントやリンクを開く前には必ず確認します。
@@ -2639,7 +2652,11 @@ kw-pdfa = アーカイブ、長期保存、PDF/A-2b
 kw-watermarks = ウォーターマークを削除、スタンプ、背景の文字
 kw-header-footer = 柱、フッター、日付、ページ番号
 kw-size = 分析、大きい理由、使用容量
+kw-format-painter = スタイルをコピー、フォントを合わせる、サイズ、色、ブラシ、スポイト
 kw-print-all-tabs = 一括プリント, すべてのタブをプリント, 開いているドキュメントをプリント
+kw-ocr-page = ocr, テキスト認識, 文字認識, 光学文字認識, このページを認識, スキャンをテキスト化
+kw-ocr-all = ocr, テキスト認識, 文字認識, 光学文字認識, すべてのページを認識, スキャンをテキスト化
+kw-ocr-save = ocr, ocr pdf, テキスト認識, 文字認識, 光学文字認識, テキストレイヤー, 検索可能にする
 
 # Arrange on sheets (N-up and booklet) dialog.
 impose-title = シートに配置
@@ -4037,3 +4054,17 @@ tool-palette-rename-set-title = セット名を変更
 tool-palette-save-failed = 保存済みツールを保存できませんでした。
 overlay-render-failed = オーバーレイを描画できませんでした。
 replace-pages-open-failed = 改訂版の PDF を開けませんでした。
+show-hidden-text = 非表示のテキストを表示
+props-hidden-heading = このドキュメントの非表示テキスト
+props-hidden-check = 非表示テキストを確認
+props-hidden-about = 切り抜かれたテキスト、塗りつぶしで覆われたテキスト、オフのレイヤー内のテキスト、不可視で描画されたテキストを一覧表示します。
+props-hidden-empty = 非表示のテキストは見つかりませんでした
+props-hidden-failed = 非表示テキストを確認できませんでした。もう一度お試しください。
+props-hidden-more = { $total } 行中 { $shown } 行を表示
+props-hidden-col-page = ページ
+props-hidden-col-reason = 理由
+props-hidden-col-text = テキスト
+props-hidden-clipped = 切り抜き
+props-hidden-painted-over = 塗りつぶし
+props-hidden-layer-off = レイヤーオフ
+props-hidden-invisible = 不可視

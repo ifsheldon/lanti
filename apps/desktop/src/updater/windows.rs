@@ -197,7 +197,7 @@ fn install_command(staged: &Staged, relaunch: bool, stay: bool, pid: u32, langua
 /// with `relaunch` opens the app again, or else what stays of it in the background, if it should.
 /// Its working folder is the temporary one: the setup renames the install folder, which a process
 /// working in it would hold (the Start menu's shortcut starts the app there).
-pub fn install(staged: &Staged, relaunch: bool) -> Result<(), String> {
+pub fn install(staged: &Staged, relaunch: bool) -> Result<bool, String> {
     let title = reader_i18n::t::setup_title(crate::brand::NAME);
     let stay = staged.native_update && crate::library::hooks::stays(relaunch);
     let mut c = install_command(staged, relaunch, stay, std::process::id(), reader_i18n::Language::current().tag());
@@ -205,7 +205,7 @@ pub fn install(staged: &Staged, relaunch: bool) -> Result<(), String> {
     if started.is_ok() && stay {
         crate::library::hooks::stays_after_update();
     }
-    started.map(drop).map_err(|e| {
+    started.map(|_| relaunch && staged.native_update).map_err(|e| {
         use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW};
         use windows::core::HSTRING;
         // SAFETY: both strings live through the synchronous dialog; the app window is closing.

@@ -320,3 +320,666 @@ fn a_page_turned_after_a_delete_keeps_its_text_box_in_place() {
     assert_eq!(rect(&saved), [140.0, 250.0, 260.0, 280.0]);
     assert_eq!(rect(&d), rect(&saved), "the live document reads the box in another place than the saved file");
 }
+
+#[test]
+fn text_style_sampling_round_trip() {
+    use reader_ops::edit::{FontSpec, StandardFont, text};
+
+    let content = concat!(
+        "BT 0.1 0.2 0.7 rg /TB 18 Tf 1 0 0 1 30 340 Tm (Heading) Tj ET\n",
+        "BT 0 0 0 rg /HR 12 Tf 1 0 0 1 30 280 Tm (Normal ) Tj /HI 12 Tf (Italic) Tj ET\n",
+        "BT 3 Tr /HR 24 Tf 1 0 0 1 30 340 Tm (HiddenOCR) Tj ET\n",
+        "BT 7 Tr /HR 24 Tf 1 0 0 1 30 320 Tm (ClipOnly) Tj ET\n",
+    );
+    let source = pdf(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R /Resources << /Font << /TB 5 0 R /HR 6 0 R /HI 7 0 R >> >> >>".into(),
+        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>".into(),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>".into(),
+    ]);
+    let mut d = open(&source);
+
+    // Invisible 3 Tr / 7 Tr text is skipped; Heading samples Times-Bold 18 pt blue.
+    let spans = text::page_styles(&d, 0).unwrap();
+    assert_eq!(spans.len(), 3, "{spans:?}");
+    let heading = spans.iter().find(|s| (s.style.size - 18.0).abs() < 0.1).unwrap();
+    assert_eq!(heading.style.font, Some(FontSpec::Standard(StandardFont::TimesBold)));
+    assert!(heading.style.bold && !heading.style.italic);
+    let hc = heading.style.color.expect("device RGB heading colour");
+    assert!((hc[0] - 0.1).abs() < 0.01 && (hc[2] - 0.7).abs() < 0.01);
+
+    // Inline font switch on the second line keeps distinct regular and italic styles.
+    let italic = spans.iter().find(|s| s.style.italic).unwrap();
+    assert_eq!(italic.style.font, Some(FontSpec::Standard(StandardFont::HelveticaOblique)));
+    assert_eq!(italic.style.size, 12.0);
+    let mid = [(italic.rect[0] + italic.rect[2]) / 2.0, (italic.rect[1] + italic.rect[3]) / 2.0];
+    assert_eq!(text::sample_style_at(&d, 0, mid).unwrap().unwrap().style.font, Some(FontSpec::Standard(StandardFont::HelveticaOblique)));
+
+    // A FreeText annotation is sampled ahead of page text underneath it.
+    let (id, date) = annots::stamp();
+    let box_shape = Shape::FreeText {
+        rect: [30.0, 180.0, 200.0, 210.0],
+        size: 14.0,
+        align: None,
+        border_color: None,
+        fill_color: None,
+        font: Some(FontSpec::Standard(StandardFont::CourierBold)),
+        fit: false,
+    };
+    d.apply(Op::AddMarkup { page: 0, markup: Markup { shape: box_shape, color: [0.6, 0.1, 0.1], contents: Some("Callout".into()), ..Markup::default() }, id, date }).unwrap();
+    let box_sample = text::sample_style_at(&d, 0, [60.0, 192.0]).unwrap().unwrap();
+    assert_eq!(box_sample.style.font, Some(FontSpec::Standard(StandardFont::CourierBold)));
+    assert_eq!(box_sample.style.size, 14.0);
+    assert!(box_sample.style.bold);
+    assert!((box_sample.style.color.expect("FreeText colour")[0] - 0.6).abs() < 0.01);
+
+    // Multi-byte UTF-8 system family names must never panic during suffix stripping.
+    let _ = annots::text_box_font_available(&FontSpec::System("メイリオ".into()));
+
+    // Opt-in system font check: styled bold system family embeds and round-trips cleanly.
+    if std::env::var_os("READER_TEST_SYSTEM_FONTS").is_some()
+        && let Some(bold_sys) = ["Georgia Bold", "Arial Bold"].map(|n| FontSpec::System(n.into())).into_iter().find(annots::text_box_font_available)
+    {
+        let (id, date) = annots::stamp();
+        let shape = Shape::FreeText { rect: [30.0, 230.0, 240.0, 265.0], size: 16.0, align: None, border_color: None, fill_color: None, font: Some(bold_sys.clone()), fit: false };
+        d.apply(Op::AddMarkup { page: 0, markup: Markup { shape, color: [0.2, 0.3, 0.4], contents: Some("Bold system".into()), ..Markup::default() }, id, date }).unwrap();
+        let bytes = d.to_bytes(&SaveOptions::default()).unwrap();
+        let reopened = open(&bytes);
+        let sampled = text::sample_style_at(&reopened, 0, [60.0, 245.0]).unwrap().unwrap();
+        assert_eq!(sampled.style.font.as_ref(), Some(&bold_sys));
+        assert!(sampled.style.bold);
+    }
+}
+
+/// Style sampling walks Form XObjects iteratively: a broken self-referencing form ends cleanly,
+/// while a valid form placed twice on the page is sampled at both placements.
+#[test]
+fn page_styles_end_on_a_form_cycle_and_sample_reused_forms() {
+    use reader_ops::edit::{FontSpec, StandardFont, text};
+
+    let page_stream = "q 1 0 0 1 20 300 cm /Box Do Q\nq 1 0 0 1 20 200 cm /Box Do Q\nq 1 0 0 1 20 100 cm /Loop Do Q\n";
+    let reused_form = "BT /C 14 Tf 0 0 Td (Placed) Tj ET\n";
+    let cyclic_form = "BT /T 16 Tf 0 0 Td (Looped) Tj ET\n/Loop Do\n";
+    let source = pdf(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R /Resources 5 0 R >>".into(),
+        format!("<< /Length {} >>\nstream\n{page_stream}\nendstream", page_stream.len()),
+        "<< /Font << /C 6 0 R /T 7 0 R >> /XObject << /Box 8 0 R /Loop 9 0 R >> >>".into(),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>".into(),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding /WinAnsiEncoding >>".into(),
+        format!("<< /Type /XObject /Subtype /Form /BBox [0 0 120 30] /Resources 5 0 R /Length {} >>\nstream\n{reused_form}\nendstream", reused_form.len()),
+        format!("<< /Type /XObject /Subtype /Form /BBox [0 0 120 30] /Resources 5 0 R /Length {} >>\nstream\n{cyclic_form}\nendstream", cyclic_form.len()),
+    ]);
+    let spans = text::page_styles(&open(&source), 0).unwrap();
+    let placed: Vec<_> = spans.iter().filter(|s| s.style.font == Some(FontSpec::Standard(StandardFont::CourierBold))).collect();
+    let looped: Vec<_> = spans.iter().filter(|s| s.style.font == Some(FontSpec::Standard(StandardFont::TimesItalic))).collect();
+    assert_eq!(placed.len(), 2, "reused form should sample at both placements: {spans:?}");
+    assert!((placed[0].rect[1] - placed[1].rect[1]).abs() > 50.0);
+    assert_eq!(looped.len(), 1, "cyclic form should terminate after one visit: {spans:?}");
+}
+
+#[test]
+fn page_styles_resolve_named_color_spaces_and_bound_form_dags() {
+    use reader_ops::edit::text;
+
+    // ICCBased RGB, Type 2 Separation, and an unresolvable Lab space (must yield None, not black).
+    let content = concat!(
+        "BT /CsIcc cs 0.2 0.4 0.8 scn /H 10 Tf 1 0 0 1 20 300 Tm (Icc) Tj ET\n",
+        "BT /CsSep cs 0.5 scn /H 14 Tf 1 0 0 1 20 240 Tm (Sep) Tj ET\n",
+        "BT /CsLab cs 50 10 -20 scn /H 18 Tf 1 0 0 1 20 180 Tm (Lab) Tj ET\n",
+    );
+    let source = pdf(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R /Resources << /Font << /H 5 0 R >> /ColorSpace << /CsIcc [/ICCBased 6 0 R] /CsSep [/Separation /Spot /DeviceRGB 7 0 R] /CsLab [/Lab << /WhitePoint [0.95 1 1.09] >>] >> >> >>".into(),
+        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(),
+        "<< /N 3 /Length 0 >>\nstream\n\nendstream".into(),
+        "<< /FunctionType 2 /Domain [0 1] /C0 [1 1 1] /C1 [0 0.2 0.6] /N 1 >>".into(),
+    ]);
+    let spans = text::page_styles(&open(&source), 0).unwrap();
+    let icc = spans.iter().find(|s| (s.style.size - 10.0).abs() < 0.1).unwrap().style.color.expect("ICCBased RGB");
+    assert!((icc[0] - 0.2).abs() < 0.01 && (icc[1] - 0.4).abs() < 0.01 && (icc[2] - 0.8).abs() < 0.01, "{icc:?}");
+    let sep = spans.iter().find(|s| (s.style.size - 14.0).abs() < 0.1).unwrap().style.color.expect("Separation Type 2");
+    assert!((sep[0] - 0.5).abs() < 0.01 && (sep[1] - 0.6).abs() < 0.01 && (sep[2] - 0.8).abs() < 0.01, "{sep:?}");
+    let lab = spans.iter().find(|s| (s.style.size - 18.0).abs() < 0.1).unwrap();
+    assert_eq!(lab.style.color, None, "unresolvable colour space must not silently sample as black");
+
+    // 30-level diamond DAG of Form XObjects (2^30 paths, no cycles) stays bounded and finishes fast.
+    const LEVELS: usize = 30;
+    let mut objs = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R /Resources 5 0 R >>".into(),
+        "<< /Length 7 >>\nstream\n/F0 Do\n\nendstream".into(),
+        String::new(), // 5: resources
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(),
+    ];
+    let mut xobj_entries = String::new();
+    for i in 0..=LEVELS {
+        let obj_num = 7 + i;
+        xobj_entries.push_str(&format!("/F{i} {obj_num} 0 R "));
+        let body = if i == LEVELS {
+            "BT /H 12 Tf 0 0 Td (Leaf) Tj ET\n".to_string()
+        } else {
+            format!("/F{} Do /F{} Do\n", i + 1, i + 1)
+        };
+        objs.push(format!("<< /Type /XObject /Subtype /Form /BBox [0 0 100 20] /Resources 5 0 R /Length {} >>\nstream\n{body}\nendstream", body.len()));
+    }
+    objs[4] = format!("<< /Font << /H 6 0 R >> /XObject << {xobj_entries}>> >>");
+    let dag_spans = text::page_styles(&open(&pdf(&objs)), 0).unwrap();
+    assert!(!dag_spans.is_empty() && dag_spans.len() <= 8_192, "unexpected span count: {}", dag_spans.len());
+}
+
+#[test]
+fn shape_extent_and_resize_on_rotated_pages_with_undo_redo() {
+    assert_eq!(Shape::Ink(vec![]).extent(), None);
+    assert_eq!(Shape::Ink(vec![vec![]]).extent(), None);
+    assert_eq!(Shape::Polygon(vec![]).extent(), None);
+    assert_eq!(Shape::Ink(vec![vec![[10.0, f64::NAN], [20.0, 30.0]]]).extent(), None);
+    assert_eq!(Shape::Square([0.0, 0.0, f64::INFINITY, 10.0]).extent(), None);
+    assert_eq!(Shape::Note([10.0, 20.0]).extent(), None);
+    assert_eq!(Shape::PressureInk(vec![vec![[5.0, 15.0, 0.5], [25.0, 10.0, 0.9]]]).extent(), Some([5.0, 10.0, 25.0, 15.0]));
+
+    let near = |a: [f64; 4], b: [f64; 4]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 0.05);
+    for rot in [0, 90, 180, 270] {
+        let source = pdf(&[
+            "<< /Type /Catalog /Pages 2 0 R >>".into(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 400] >>".into(),
+            format!("<< /Type /Page /Parent 2 0 R /Rotate {rot} >>"),
+        ]);
+        let mut d = open(&source);
+        let shapes = [
+            Shape::Square([40.0, 50.0, 120.0, 110.0]),
+            Shape::Circle([40.0, 50.0, 120.0, 110.0]),
+            Shape::Ink(vec![vec![[40.0, 50.0], [80.0, 110.0], [120.0, 70.0]]]),
+        ];
+        for shape in shapes {
+            let (id, date) = annots::stamp();
+            let markup = Markup { shape: shape.clone(), color: [0.1, 0.2, 0.8], width: 3.0, ..Markup::default() };
+            d.apply(Op::AddMarkup { page: 0, markup, id, date }).unwrap();
+            let added = annots::list(&d, 0).unwrap().pop().unwrap();
+            let m = added.markup.clone().unwrap();
+            let from = m.shape.extent().unwrap();
+            let to = [30.0, 50.0, 170.0, 150.0];
+            let resized = m.shape.fitted(from, to).unwrap();
+            let before_len = d.history().len();
+            d.apply(Op::EditMarkup { page: 0, annot: added.annot, markup: Markup { shape: resized, ..m.clone() }, date: annots::stamp().1 }).unwrap();
+            assert_eq!(d.history().len(), before_len + 1);
+
+            let saved = open(&d.to_bytes(&SaveOptions { new_file: true, ..Default::default() }).unwrap());
+            let back = annots::list(&saved, 0).unwrap().pop().unwrap().markup.unwrap();
+            assert!(near(back.shape.extent().unwrap(), to), "rot={rot}: got {:?}, want {to:?}", back.shape.extent());
+            assert!((back.width - 3.0).abs() < 1e-6, "rot={rot}: line width changed to {}", back.width);
+
+            d.undo().unwrap();
+            let undone = annots::list(&d, 0).unwrap().pop().unwrap().markup.unwrap();
+            assert!(near(undone.shape.extent().unwrap(), from), "rot={rot}: undo got {:?}", undone.shape.extent());
+
+            d.redo().unwrap();
+            let redone = annots::list(&d, 0).unwrap().pop().unwrap().markup.unwrap();
+            assert!(near(redone.shape.extent().unwrap(), to), "rot={rot}: redo got {:?}", redone.shape.extent());
+        }
+    }
+}
+
+#[test]
+fn warmed_page_keys_track_indirect_annots_without_touching_other_pages() {
+    let source = pdf(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 300 400] >>".into(),
+        "<< /Type /Page /Parent 2 0 R /Contents 5 0 R /Annots 6 0 R >>".into(),
+        "<< /Type /Page /Parent 2 0 R /Contents 5 0 R >>".into(),
+        "<< /Length 0 >>\nstream\n\nendstream".into(),
+        "[7 0 R]".into(),
+        "<< /Type /Annot /Subtype /Square /Rect [20 200 100 280] /C [0 0 1] /BS << /W 2 >> /F 4 /P 3 0 R >>".into(),
+    ]);
+    let mut d = open(&source);
+    let (k0, c0) = (d.page_keys(), d.content_keys());
+    d.clone().warm_keys();
+    assert_eq!(d.page_keys(), k0);
+    assert_eq!(d.content_keys(), c0);
+
+    let a = annots::list(&d, 0).unwrap().pop().unwrap();
+    let m = a.markup.unwrap();
+    let from = m.shape.extent().unwrap();
+    let resized = m.shape.fitted(from, [21.0, 121.0, 141.0, 221.0]).unwrap();
+    d.apply(Op::EditMarkup { page: 0, annot: a.annot, markup: Markup { shape: resized, ..m }, date: annots::stamp().1 }).unwrap();
+
+    let (k1, c1) = (d.page_keys(), d.content_keys());
+    assert_ne!(k1[0], k0[0], "edited annotation inside indirect /Annots must change page 0 key");
+    assert_eq!(k1[1], k0[1], "unedited page 1 key must stay unchanged");
+    assert_eq!(c1, c0, "annotation-only edit must not change content keys");
+
+    d.undo().unwrap();
+    assert_eq!(d.page_keys(), k0);
+    assert_eq!(d.content_keys(), c0);
+}
+
+#[test]
+fn styled_edit_text_and_rect_sampling_round_trip() {
+    use reader_ops::edit::{FontSpec, StandardFont, text};
+
+    let content = concat!(
+        "BT 0.1 0.2 0.7 rg /TB 18 Tf 1 0 0 1 30 340 Tm (Heading) Tj ET\n",
+        "BT 0.2 0.5 0.1 rg /HR 12 Tf 1 0 0 1 30 280 Tm (Body line) Tj ET\n",
+    );
+    let source = pdf(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R /Resources << /Font << /TB 5 0 R /HR 6 0 R >> >> >>".into(),
+        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>".into(),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(),
+    ]);
+    let mut d = open(&source);
+
+    // Rect sampling finds the dominant run intersecting a selection box.
+    let runs = text::runs(&d, 0).unwrap();
+    let heading_run = runs.iter().find(|r| r.text.contains("Heading")).unwrap();
+    let rect_sample = text::sample_style_in_rect(&d, 0, heading_run.rect).unwrap().unwrap();
+    assert_eq!(rect_sample.style.font, Some(FontSpec::Standard(StandardFont::TimesBold)));
+    assert!((rect_sample.style.size - 18.0).abs() < 0.1);
+
+    // Invalid size (including sub-0.5 pt and >2000 pt) or non-finite colour is rejected cleanly
+    // without mutating the document.
+    let body_idx = runs.iter().find(|r| r.text.contains("Body line")).unwrap().index;
+    for bad_size in [0.0, -5.0, 0.00001, 2001.0, f64::NAN, f64::INFINITY] {
+        assert!(d.apply(Op::EditText { page: 0, index: body_idx, text: "Body line".into(), font: None, size: Some(bad_size), color: None }).is_err(), "size {bad_size}");
+    }
+    assert!(d.apply(Op::EditText { page: 0, index: body_idx, text: "Body line".into(), font: None, size: None, color: Some([f64::NAN, 0.0, 0.0]) }).is_err());
+
+    // Applying font + size with color: None preserves the target run's existing green fill colour.
+    d.apply(Op::EditText {
+        page: 0,
+        index: body_idx,
+        text: "Body line".into(),
+        font: Some(FontSpec::Standard(StandardFont::TimesBold)),
+        size: Some(18.0),
+        color: None,
+    })
+    .unwrap();
+    let styled_run = text::runs(&d, 0).unwrap().into_iter().find(|r| r.text.contains("Body line")).unwrap();
+    assert_eq!(styled_run.font, "Times-Bold");
+    assert!((styled_run.size - 18.0).abs() < 0.1);
+    assert!((styled_run.color[1] - 0.5).abs() < 0.02, "target fill colour should be preserved when color is None: {:?}", styled_run.color);
+
+    // Undo restores the original Helvetica 12 pt run.
+    d.undo().unwrap();
+    let undone = text::runs(&d, 0).unwrap();
+    assert_eq!(undone[body_idx].font, "Helvetica");
+    assert!((undone[body_idx].size - 12.0).abs() < 0.1);
+
+    // Overriding only size (font: None) keeps the run's own font even if a FreeText box overlaps it.
+    let (id, date) = annots::stamp();
+    let overlay_box = Shape::FreeText {
+        rect: undone[body_idx].rect,
+        size: 14.0,
+        align: None,
+        border_color: None,
+        fill_color: None,
+        font: Some(FontSpec::Standard(StandardFont::CourierBold)),
+        fit: false,
+    };
+    d.apply(Op::AddMarkup { page: 0, markup: Markup { shape: overlay_box, color: [0.9, 0.0, 0.0], contents: Some("Over".into()), ..Markup::default() }, id, date }).unwrap();
+    d.apply(Op::EditText { page: 0, index: body_idx, text: "Body line".into(), font: None, size: Some(15.0), color: Some([0.1, 0.2, 0.7]) }).unwrap();
+    let resized = text::runs(&d, 0).unwrap().into_iter().find(|r| r.text.contains("Body line")).unwrap();
+    assert_eq!(resized.font, "Helvetica", "overlapping FreeText must not hijack run's own font");
+    assert!((resized.size - 15.0).abs() < 0.1);
+    assert!((resized.color[2] - 0.7).abs() < 0.02);
+
+    // Save/reopen round-trip keeps the styled run and its order.
+    let saved = d.to_bytes(&SaveOptions::default()).unwrap();
+    let reopened = open(&saved);
+    let r_runs = text::runs(&reopened, 0).unwrap();
+    assert_eq!(r_runs[body_idx].text, "Body line");
+    assert!((r_runs[body_idx].size - 15.0).abs() < 0.1);
+    assert!((r_runs[body_idx].color[2] - 0.7).abs() < 0.02);
+
+    // Rotated pages keep styled text upright in user space, in bounds, and still editable.
+    for rot in [90, 180, 270] {
+        let rc = "BT /HR 12 Tf 1 0 0 1 30 280 Tm (Body line) Tj ET\n";
+        let rsrc = pdf(&[
+            "<< /Type /Catalog /Pages 2 0 R >>".into(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+            format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Rotate {rot} /Contents 4 0 R /Resources << /Font << /HR 5 0 R >> >> >>"),
+            format!("<< /Length {} >>\nstream\n{rc}\nendstream", rc.len()),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(),
+        ]);
+        let mut rd = open(&rsrc);
+        let before = text::runs(&rd, 0).unwrap()[0].clone();
+        rd.apply(Op::EditText {
+            page: 0,
+            index: 0,
+            text: "Body line".into(),
+            font: Some(FontSpec::Standard(StandardFont::TimesBold)),
+            size: Some(14.0),
+            color: Some([0.8, 0.1, 0.1]),
+        })
+        .unwrap();
+        let rbytes = rd.to_bytes(&SaveOptions::default()).unwrap();
+        let after = text::runs(&open(&rbytes), 0).unwrap()[0].clone();
+        assert_eq!(after.blocked, None, "rot {rot}: styled run must stay editable");
+        assert_eq!(after.font, "Times-Bold", "rot {rot}");
+        assert!((after.size - 14.0).abs() < 0.1, "rot {rot}");
+        let before_tall = (before.rect[3] - before.rect[1]) > (before.rect[2] - before.rect[0]);
+        let after_tall = (after.rect[3] - after.rect[1]) > (after.rect[2] - after.rect[0]);
+        assert_eq!(before_tall, after_tall, "rot {rot}: orientation changed {:?} -> {:?}", before.rect, after.rect);
+        if rot == 180 {
+            assert!(after.rect[2] <= before.rect[2] + 0.5, "rot 180: must grow left, not off-page: {:?} -> {:?}", before.rect, after.rect);
+        }
+    }
+
+    // In-place editing preserves OCG/MCID marked content, content order, following line state,
+    // an uninstalled subset font on colour/size-only edits, invisible OCR rendering mode, and
+    // multiline text near the top edge.
+    let ctx = concat!(
+        "q 20 250 200 80 re W n /OC /L1 BDC /P << /MCID 0 >> BDC BT 0.2 0.5 0.1 rg /HR 12 Tf 1 0 0 1 30 300 Tm (Tagged) Tj 0 -30 Td (Follower) Tj ET EMC EMC Q\n",
+        "BT /ZX 12 Tf 1 0 0 1 30 220 Tm (Custom) Tj ET\n",
+        "BT 3 Tr /HR 12 Tf 1 0 0 1 30 160 Tm (OCR hidden) Tj ET\n",
+        "BT 0 Tr /HR 12 Tf 1 0 0 1 30 392 Tm (Top) Tj ET\n",
+    );
+    let csrc = pdf(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R /Resources << /Font << /HR 5 0 R /ZX 6 0 R >> /Properties << /L1 7 0 R >> >> >>".into(),
+        format!("<< /Length {} >>\nstream\n{ctx}\nendstream", ctx.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(),
+        format!("<< /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+Zyxwfont /Encoding /WinAnsiEncoding /FirstChar 65 /LastChar 122 /Widths [{}] >>", vec!["600"; 58].join(" ")),
+        "<< /Type /OCG /Name (Layer 1) >>".into(),
+    ]);
+    let mut cd = open(&csrc);
+    cd.apply(Op::EditText { page: 0, index: 0, text: "Tagged".into(), font: Some(FontSpec::Standard(StandardFont::TimesBold)), size: Some(16.0), color: Some([0.9, 0.1, 0.1]) }).unwrap();
+    cd.apply(Op::EditText { page: 0, index: 2, text: "Custom".into(), font: None, size: Some(15.0), color: Some([0.1, 0.2, 0.8]) }).unwrap();
+    cd.apply(Op::EditText { page: 0, index: 3, text: "OCR hidden".into(), font: None, size: Some(14.0), color: Some([0.9, 0.0, 0.0]) }).unwrap();
+    cd.apply(Op::EditText { page: 0, index: 4, text: "Line one\nLine two".into(), font: Some(FontSpec::Standard(StandardFont::HelveticaBold)), size: Some(24.0), color: None }).unwrap();
+    let cruns = text::runs(&cd, 0).unwrap();
+    assert_eq!(cruns[0].text, "Tagged");
+    assert_eq!(cruns[0].font, "Times-Bold");
+    assert_eq!(cruns[1].text, "Follower");
+    assert_eq!(cruns[1].font, "Helvetica");
+    assert!((cruns[1].size - 12.0).abs() < 0.1);
+    assert!((cruns[1].color[1] - 0.5).abs() < 0.02, "following line must keep green fill: {:?}", cruns[1].color);
+    assert_eq!(cruns[2].font, "Zyxwfont", "size/colour-only edit must keep the run's own font");
+    assert!((cruns[2].size - 15.0).abs() < 0.1);
+    assert!(!cruns[3].visible, "invisible OCR run must stay invisible");
+    assert_eq!(cruns[4].text, "Line one");
+    assert_eq!(cruns[5].text, "Line two");
+    let pid = cd.page(0).unwrap();
+    let pd = cd.get_dict(pid).unwrap();
+    let stream = match cd.resolve(pd.get(b"Contents").unwrap()) {
+        reader_ops::pdf::Obj::Stream(st) => String::from_utf8_lossy(&cd.stream_decoded(&st).unwrap()).into_owned(),
+        other => panic!("expected single content stream, got {other:?}"),
+    };
+    let (bdc, tagged, emc) = (stream.find("/MCID 0").unwrap(), stream.find("(Tagged)").unwrap(), stream.find("EMC").unwrap());
+    assert!(bdc < tagged && tagged < emc, "styled run escaped marked content: {stream}");
+}
+
+/// Regression for producers such as Microsoft Print To PDF: Type0 CID fonts named `/CIDFont+F*`
+/// with `/Flags 6` (misleading Serif bit) and no `/FontFamily` or `/FontWeight` must read their
+/// real family, sans/serif/mono class, weight and slant from the embedded `FontFile2` stream.
+#[test]
+fn opaque_embedded_cid_font_samples_real_family_and_style() {
+    use flate2::read::ZlibDecoder;
+    use reader_ops::edit::{FontSpec, StandardFont, text as page_text};
+    use std::io::Read;
+
+    let inflate = |packed: &[u8]| -> Vec<u8> {
+        let mut out = Vec::new();
+        ZlibDecoder::new(packed).read_to_end(&mut out).unwrap();
+        out
+    };
+    let make_pdf = |ttf: &[u8], base_font: &str, size_tf: f64| -> Vec<u8> {
+        let content = format!(
+            "0.75 0 0 -0.75 0 792 cm\nBT /F1 {size_tf:.4} Tf 1 0 0 -1 100 100 Tm <00240025> Tj ET\n"
+        );
+        let mut out = Vec::new();
+        out.extend_from_slice(b"%PDF-1.7\n");
+        let mut offs = vec![0usize];
+        let mut add = |body: &[u8]| {
+            offs.push(out.len());
+            let n = offs.len() - 1;
+            out.extend_from_slice(format!("{n} 0 obj\n").as_bytes());
+            out.extend_from_slice(body);
+            out.extend_from_slice(b"\nendobj\n");
+        };
+        add(b"<< /Type /Catalog /Pages 2 0 R >>");
+        add(b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 612 792] >>");
+        add(b"<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 8 0 R >>");
+        add(format!("<< /Type /Font /Subtype /Type0 /BaseFont /{base_font} /Encoding /Identity-H /DescendantFonts [5 0 R] >>").as_bytes());
+        add(format!("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{base_font} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /CIDToGIDMap /Identity /DW 600 /FontDescriptor 6 0 R >>").as_bytes());
+        // Flags 6 sets the PDF Serif + Symbolic bits (as Microsoft Print To PDF emits) with no
+        // /FontFamily and no /FontWeight.
+        add(format!("<< /Type /FontDescriptor /FontName /{base_font} /Flags 6 /Ascent 905 /Descent -211 /CapHeight 716 /ItalicAngle 0 /StemV 80 /FontBBox [-100 -211 1000 905] /FontFile2 7 0 R >>").as_bytes());
+        let mut font_obj = format!("<< /Length {} >>\nstream\n", ttf.len()).into_bytes();
+        font_obj.extend_from_slice(ttf);
+        font_obj.extend_from_slice(b"\nendstream");
+        add(&font_obj);
+        add(format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()).as_bytes());
+        let xref = out.len();
+        out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", offs.len()).as_bytes());
+        for o in &offs[1..] {
+            out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+        }
+        out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", offs.len()).as_bytes());
+        out
+    };
+
+    // 1. Embedded Sans Bold under /CIDFont+F2 + /Flags 6 -> bold sans at 12.5 pt, never Times.
+    let sans_bold = inflate(include_bytes!("../../fonts/LiberationSans-Bold.ttf.z"));
+    let doc = open(&make_pdf(&sans_bold, "CIDFont+F2", 16.6085));
+    let spans = page_text::page_styles(&doc, 0).unwrap();
+    assert_eq!(spans.len(), 1);
+    let st = &spans[0].style;
+    assert!(st.bold && !st.italic, "expected bold non-italic, got {st:?}");
+    assert!((st.size - 12.5).abs() < 0.05, "expected 12.5 pt, got {}", st.size);
+    let is_sans_bold = |font: &Option<FontSpec>| match font {
+        Some(FontSpec::Standard(StandardFont::HelveticaBold)) => true,
+        Some(FontSpec::System(n)) => n.eq_ignore_ascii_case("Liberation Sans Bold"),
+        _ => false,
+    };
+    let is_sans_bi = |font: &Option<FontSpec>| match font {
+        Some(FontSpec::Standard(StandardFont::HelveticaBoldOblique)) => true,
+        Some(FontSpec::System(n)) => n.eq_ignore_ascii_case("Liberation Sans Bold Italic"),
+        _ => false,
+    };
+    let is_mono_reg = |font: &Option<FontSpec>| match font {
+        Some(FontSpec::Standard(StandardFont::Courier)) => true,
+        Some(FontSpec::System(n)) => n.eq_ignore_ascii_case("Liberation Mono"),
+        _ => false,
+    };
+    assert!(is_sans_bold(&st.font), "expected sans bold, got {:?}", st.font);
+    assert!(!matches!(st.font, Some(FontSpec::Standard(StandardFont::TimesRoman | StandardFont::TimesBold))));
+
+    // 2. Embedded Sans Bold Italic under /CIDFont+F1 + /Flags 6 -> bold italic sans.
+    let sans_bi = inflate(include_bytes!("../../fonts/LiberationSans-BoldItalic.ttf.z"));
+    let doc = open(&make_pdf(&sans_bi, "CIDFont+F1", 12.0));
+    let spans = page_text::page_styles(&doc, 0).unwrap();
+    assert_eq!(spans.len(), 1);
+    assert!(spans[0].style.bold && spans[0].style.italic, "got {:?}", spans[0].style);
+    assert!(is_sans_bi(&spans[0].style.font), "got {:?}", spans[0].style.font);
+
+    // 3. Embedded Monospace Regular under /CIDFont+F3 + /Flags 6 -> monospace, never Times.
+    let mono = inflate(include_bytes!("../../fonts/LiberationMono-Regular.ttf.z"));
+    let doc = open(&make_pdf(&mono, "CIDFont+F3", 12.0));
+    let spans = page_text::page_styles(&doc, 0).unwrap();
+    assert_eq!(spans.len(), 1);
+    assert!(!spans[0].style.bold && !spans[0].style.italic);
+    assert!(is_mono_reg(&spans[0].style.font), "got {:?}", spans[0].style.font);
+
+    // 4. Reused Form XObject carrying an opaque /CIDFont+F2 + /Flags 6 also resolves via the
+    // shared embedded-font cache without re-decoding on every invocation.
+    let form_content = "0.75 0 0 -0.75 0 792 cm\nBT /F1 16.6085 Tf 1 0 0 -1 100 100 Tm <00240025> Tj ET\n";
+    let page_content = "q /Fm Do Q\nq 1 0 0 1 0 -40 cm /Fm Do Q\n";
+    let mut form_pdf = Vec::new();
+    form_pdf.extend_from_slice(b"%PDF-1.7\n");
+    let mut foffs = vec![0usize];
+    let mut fadd = |body: &[u8]| {
+        foffs.push(form_pdf.len());
+        let n = foffs.len() - 1;
+        form_pdf.extend_from_slice(format!("{n} 0 obj\n").as_bytes());
+        form_pdf.extend_from_slice(body);
+        form_pdf.extend_from_slice(b"\nendobj\n");
+    };
+    fadd(b"<< /Type /Catalog /Pages 2 0 R >>");
+    fadd(b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 612 792] >>");
+    fadd(b"<< /Type /Page /Parent 2 0 R /Resources << /XObject << /Fm 8 0 R >> >> /Contents 9 0 R >>");
+    fadd(b"<< /Type /Font /Subtype /Type0 /BaseFont /CIDFont+F2 /Encoding /Identity-H /DescendantFonts [5 0 R] >>");
+    fadd(b"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /CIDFont+F2 /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /CIDToGIDMap /Identity /DW 600 /FontDescriptor 6 0 R >>");
+    fadd(b"<< /Type /FontDescriptor /FontName /CIDFont+F2 /Flags 6 /Ascent 905 /Descent -211 /CapHeight 716 /ItalicAngle 0 /StemV 80 /FontBBox [-100 -211 1000 905] /FontFile2 7 0 R >>");
+    let mut font_obj = format!("<< /Length {} >>\nstream\n", sans_bold.len()).into_bytes();
+    font_obj.extend_from_slice(&sans_bold);
+    font_obj.extend_from_slice(b"\nendstream");
+    fadd(&font_obj);
+    fadd(format!("<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Length {} >>\nstream\n{form_content}\nendstream", form_content.len()).as_bytes());
+    fadd(format!("<< /Length {} >>\nstream\n{page_content}\nendstream", page_content.len()).as_bytes());
+    let fxref = form_pdf.len();
+    form_pdf.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", foffs.len()).as_bytes());
+    for o in &foffs[1..] {
+        form_pdf.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    form_pdf.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{fxref}\n%%EOF\n", foffs.len()).as_bytes());
+    let fdoc = open(&form_pdf);
+    let fspans = page_text::page_styles(&fdoc, 0).unwrap();
+    assert_eq!(fspans.len(), 2);
+    for sp in &fspans {
+        assert!(sp.style.bold && !sp.style.italic, "got {:?}", sp.style);
+        assert!(is_sans_bold(&sp.style.font), "got {:?}", sp.style.font);
+    }
+
+    // 5. When system Arial Bold is installed, an opaque /CIDFont+F2 carrying Arial Bold resolves
+    // both style sampling ("Arial Bold") and page_font_families ("Arial").
+    if std::env::var_os("READER_TEST_SYSTEM_FONTS").is_some()
+        && let Some((data, 0)) = reader_core::fonts::family("Arial", true, false)
+        && annots::text_box_font_available(&FontSpec::System("Arial Bold".into()))
+    {
+        let doc = open(&make_pdf((*data).as_ref(), "CIDFont+F2", 16.6085));
+        let spans = page_text::page_styles(&doc, 0).unwrap();
+        assert_eq!(spans[0].style.font, Some(FontSpec::System("Arial Bold".into())));
+        assert!(spans[0].style.bold && !spans[0].style.italic);
+        assert_eq!(annots::page_font_families(&doc, 0), [Some(FontSpec::System("Arial".into()))]);
+    }
+}
+
+/// Embedded SFNT metadata overrides misleading PDF flags and substring-prone names, non-SFNT
+/// CFF `FontFile3` streams do not consume the SFNT decode budget, and malformed fonts fall back.
+#[test]
+fn embedded_font_metadata_bounds_flags_and_non_sfnt_streams() {
+    use flate2::read::ZlibDecoder;
+    use reader_ops::edit::{FontSpec, StandardFont, text as page_text};
+    use std::io::Read;
+
+    let inflate = |packed: &[u8]| -> Vec<u8> {
+        let mut out = Vec::new();
+        ZlibDecoder::new(packed).read_to_end(&mut out).unwrap();
+        out
+    };
+    let sans_regular = inflate(include_bytes!("../../fonts/LiberationSans-Regular.ttf.z"));
+    let sans_bold = inflate(include_bytes!("../../fonts/LiberationSans-Bold.ttf.z"));
+
+    struct Embedded<'a> {
+        base: &'a str,
+        flags: i64,
+        file_key: &'a str,
+        subtype: Option<&'a str>,
+        data: &'a [u8],
+    }
+    fn add_obj(out: &mut Vec<u8>, offs: &mut Vec<usize>, body: &[u8]) {
+        offs.push(out.len());
+        let n = offs.len() - 1;
+        out.extend_from_slice(format!("{n} 0 obj\n").as_bytes());
+        out.extend_from_slice(body);
+        out.extend_from_slice(b"\nendobj\n");
+    }
+    let make_pdf = |fonts: &[Embedded], sizes: &[f64]| -> Vec<u8> {
+        assert_eq!(fonts.len(), sizes.len());
+        let mut content = String::new();
+        for (i, size) in sizes.iter().enumerate() {
+            let y = 740.0 - i as f64 * 10.0;
+            content.push_str(&format!("BT /F{i} {size:.4} Tf 1 0 0 1 20 {y:.1} Tm (A) Tj ET\n"));
+        }
+        let mut font_refs = String::new();
+        for i in 0..fonts.len() {
+            font_refs.push_str(&format!("/F{i} {} 0 R ", 5 + i * 3));
+        }
+        let mut out = b"%PDF-1.7\n".to_vec();
+        let mut offs = vec![0usize];
+        add_obj(&mut out, &mut offs, b"<< /Type /Catalog /Pages 2 0 R >>");
+        add_obj(&mut out, &mut offs, b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 612 792] >>");
+        add_obj(&mut out, &mut offs, format!("<< /Type /Page /Parent 2 0 R /Resources << /Font << {font_refs}>> >> /Contents 4 0 R >>").as_bytes());
+        add_obj(&mut out, &mut offs, format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()).as_bytes());
+        for (i, f) in fonts.iter().enumerate() {
+            let n = 5 + i * 3;
+            let font = format!("<< /Type /Font /Subtype /Type1 /BaseFont /{} /Encoding /WinAnsiEncoding /FirstChar 65 /LastChar 65 /Widths [600] /FontDescriptor {} 0 R >>", f.base, n + 1);
+            add_obj(&mut out, &mut offs, font.as_bytes());
+            let descriptor = format!("<< /Type /FontDescriptor /FontName /{} /Flags {} /Ascent 905 /Descent -211 /CapHeight 716 /ItalicAngle 0 /StemV 80 /FontBBox [-100 -211 1000 905] /{} {} 0 R >>", f.base, f.flags, f.file_key, n + 2);
+            add_obj(&mut out, &mut offs, descriptor.as_bytes());
+            let header = match f.subtype {
+                Some(sub) => format!("<< /Subtype /{sub} /Length {} >>\nstream\n", f.data.len()),
+                None => format!("<< /Length {} >>\nstream\n", f.data.len()),
+            };
+            let mut body = header.into_bytes();
+            body.extend_from_slice(f.data);
+            body.extend_from_slice(b"\nendstream");
+            add_obj(&mut out, &mut offs, &body);
+        }
+        let xref = out.len();
+        out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", offs.len()).as_bytes());
+        for o in &offs[1..] {
+            out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+        }
+        out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", offs.len()).as_bytes());
+        out
+    };
+
+    let is_regular_sans = |font: &Option<FontSpec>| match font {
+        None | Some(FontSpec::Standard(StandardFont::Helvetica)) => true,
+        Some(FontSpec::System(n)) => n.eq_ignore_ascii_case("Liberation Sans"),
+        _ => false,
+    };
+
+    // 1. Misleading /Flags 65 (FixedPitch + Italic) and ForceBold, plus names with substring
+    // false positives ("code", "demi", "ital"), still resolve from the embedded regular
+    // proportional sans program.
+    let misleading = [
+        Embedded { base: "FakeUnicodeFace", flags: 65, file_key: "FontFile2", subtype: None, data: &sans_regular },
+        Embedded { base: "AcademicFace-Regular", flags: 1 << 18, file_key: "FontFile2", subtype: None, data: &sans_regular },
+        Embedded { base: "DigitalFace-Regular", flags: 65 | (1 << 18), file_key: "FontFile2", subtype: None, data: &sans_regular },
+    ];
+    let spans = page_text::page_styles(&open(&make_pdf(&misleading, &[10.0, 12.0, 14.0])), 0).unwrap();
+    assert_eq!(spans.len(), 3);
+    for sp in &spans {
+        assert!(!sp.style.bold && !sp.style.italic, "misleading flags leaked: {:?}", sp.style);
+        assert!(is_regular_sans(&sp.style.font), "expected proportional regular sans, got {:?}", sp.style.font);
+    }
+
+    // 2. 64 non-SFNT /FontFile3 streams (/Subtype /CIDFontType0C) must not consume MAX_DECODES:
+    // the 65th FontFile2 font still resolves as bold sans.
+    let mut many: Vec<Embedded> = (0..64)
+        .map(|_| Embedded { base: "CIDFont+CFF", flags: 0, file_key: "FontFile3", subtype: Some("CIDFontType0C"), data: b"not-an-sfnt-cff" })
+        .collect();
+    many.push(Embedded { base: "CIDFont+F2", flags: 6, file_key: "FontFile2", subtype: None, data: &sans_bold });
+    let mut sizes = vec![8.0; 64];
+    sizes.push(14.0);
+    let spans = page_text::page_styles(&open(&make_pdf(&many, &sizes)), 0).unwrap();
+    assert_eq!(spans.len(), 65);
+    let last = spans.iter().find(|s| (s.style.size - 14.0).abs() < 0.05).expect("65th span");
+    assert!(last.style.bold && !last.style.italic, "got {:?}", last.style);
+    assert!(
+        matches!(&last.style.font, Some(FontSpec::Standard(StandardFont::HelveticaBold)))
+            || matches!(&last.style.font, Some(FontSpec::System(n)) if n.eq_ignore_ascii_case("Liberation Sans Bold")),
+        "got {:?}",
+        last.style.font
+    );
+
+    // 3. Malformed/truncated SFNT bytes fall back cleanly without panicking.
+    let truncated = [Embedded { base: "CIDFont+Bad", flags: 0, file_key: "FontFile2", subtype: None, data: &sans_bold[..64] }];
+    let spans = page_text::page_styles(&open(&make_pdf(&truncated, &[12.0])), 0).unwrap();
+    assert_eq!(spans.len(), 1);
+    assert!(!spans[0].style.bold && !spans[0].style.italic);
+    assert!(is_regular_sans(&spans[0].style.font), "got {:?}", spans[0].style.font);
+}

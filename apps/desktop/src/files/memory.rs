@@ -364,6 +364,12 @@ pub fn path_of(target: &Target) -> PathBuf {
     })
 }
 
+/// The browser's save picker (a download where it has none); `then` on every outcome, with
+/// `None` when cancelled or failed.
+pub fn ask_save_result(tx: &mut Tx, options: FileDialogOptions, then: impl FnOnce(&mut App, Option<Target>, &mut Tx) + 'static) {
+    tx.pick_save_file(options, move |s: &mut App, result, tx| then(s, result.ok().flatten(), tx));
+}
+
 /// The browser's save picker (a download where it has none); `then` with the handle.
 pub fn ask_save(tx: &mut Tx, options: FileDialogOptions, then: impl FnOnce(&mut App, Target, &mut Tx) + 'static) {
     ask_save_or(tx, options, then, |_| {});

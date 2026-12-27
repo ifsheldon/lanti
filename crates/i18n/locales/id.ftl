@@ -77,6 +77,7 @@ start-more-recent = { $count ->
    *[other] { $count } lainnya di Buka terbaru
 }
 start-recent-detail = { $folder } · { $pages } hlm.
+start-recent-pages-short = { $pages } hlm.
 start-recent-pages = { $count ->
    *[other] { $count } halaman
 }
@@ -308,6 +309,13 @@ markup-redact = Sensor
 markup-edit-text = Edit teks
 markup-text-size = Ukuran
 markup-text-font = Font
+markup-format-painter = Penyalin format
+markup-sample-style = Ambil dari halaman
+markup-sample-prompt = Klik teks untuk mengambil gayanya
+markup-painter-pick-prompt = Klik teks untuk menyalin gayanya
+markup-painter-apply-prompt = Klik teks untuk menerapkan
+markup-painter-pick-another = Pilih gaya
+markup-style-summary = { $font } · { $size } pt
 markup-text-box = Kotak teks
 markup-move-left = Pindahkan ke kiri
 markup-move-right = Pindahkan ke kanan
@@ -651,6 +659,7 @@ ocr-web-downloading-size = Mengunduh pengenalan teks { $loaded } / { $total }
 ocr-web-recognising = Mengenali halaman { $done } dari { $total }
 ocr-web-preparing = Menyiapkan PDF yang dapat dicari · { $done } dari { $total }
 ocr-web-saving = Menyimpan PDF yang dapat dicari
+ocr-web-saving-progress = Menyimpan PDF yang dapat dicari · { $done } dari { $total }
 ocr-web-download-failed = Tidak dapat mengunduh pengenalan teks
 ocr-web-offline = Periksa koneksi internet Anda, lalu coba lagi.
 ocr-web-damaged = File yang diterima rusak.
@@ -2161,8 +2170,12 @@ settings-3d-open = Buka model 3D secara otomatis
 settings-3d-open-about = Model yang ditandai dokumen untuk dibuka bersama halamannya akan terbuka sendiri, sesaat setelah dokumen dibuka. Jika nonaktif, model menunggu klik.
 settings-reopen = Buka kembali dokumen saat memulai
 settings-reopen-about = Membuka kembali dokumen yang terakhir kali masih terbuka. Jika nonaktif, hanya file yang Anda buka yang muncul; perubahan yang belum disimpan tetap ditawarkan untuk dipulihkan.
+settings-close-on-last-tab = Keluar saat menutup tab terakhir
+settings-close-on-last-tab-about = Menutup aplikasi saat Anda menutup tab terbuka terakhir, alih-alih menampilkan layar awal. Perubahan yang belum disimpan tetap ditanyakan terlebih dahulu.
 settings-recent-files = Ingat file terbaru
 settings-recent-files-about = Tampilkan file yang terakhir ditutup saat tidak ada dokumen yang terbuka, dan di Buka terbaru. Jika nonaktif, tidak ada yang diingat dan daftarnya dikosongkan.
+settings-smooth-scroll = Pengguliran halus
+settings-smooth-scroll-about = Menggeser setiap langkah roda mouse dengan halus ke posisinya. Jika nonaktif, setiap langkah langsung berpindah.
 
 mobile-scripts-setting = Jalankan skrip dokumen
 mobile-scripts-setting-about = Formulir dapat memeriksa isian, menghitung total, dan mengajukan pertanyaan. Skrip berjalan terisolasi: skrip tidak dapat menjangkau file Anda, dan Anda selalu ditanya dulu sebelum mencetak atau membuka tautan.
@@ -2641,7 +2654,11 @@ kw-pdfa = arsip, pengarsipan, PDF/A-2b, jangka panjang
 kw-watermarks = hapus tanda air, stempel, teks latar belakang
 kw-header-footer = tajuk berjalan, kaki halaman, tanggal, nomor halaman
 kw-size = analisis, kenapa begitu besar, ruang terpakai
+kw-format-painter = salin gaya, cocokkan font, ukuran, warna, kuas, pipet
 kw-print-all-tabs = cetak batch, cetak semua tab, cetak dokumen terbuka
+kw-ocr-page = ocr, pengenalan teks, pengenalan karakter optik, kenali teks, kenali halaman ini, pindai ke teks
+kw-ocr-all = ocr, pengenalan teks, pengenalan karakter optik, kenali teks, kenali semua halaman, pindai ke teks
+kw-ocr-save = ocr, ocr pdf, pengenalan teks, pengenalan karakter optik, kenali teks, lapisan teks, buat dapat dicari
 
 # Arrange on sheets (N-up and booklet) dialog.
 impose-title = Susun di lembar
@@ -4028,3 +4045,17 @@ tool-palette-rename-set-title = Ganti nama set
 tool-palette-save-failed = Tidak dapat menyimpan alat tersimpan.
 overlay-render-failed = Tidak dapat menampilkan hamparan.
 replace-pages-open-failed = Tidak dapat membuka PDF revisi.
+show-hidden-text = Tampilkan teks tersembunyi
+props-hidden-heading = Teks tersembunyi di dokumen ini
+props-hidden-check = Periksa teks tersembunyi
+props-hidden-about = Menampilkan teks yang terpotong, tertutup isian, berada di lapisan yang mati, atau digambar tak terlihat.
+props-hidden-empty = Tidak ada teks tersembunyi
+props-hidden-failed = Tidak dapat memeriksa teks tersembunyi. Coba lagi.
+props-hidden-more = Menampilkan { $shown } dari { $total } baris
+props-hidden-col-page = Halaman
+props-hidden-col-reason = Alasan
+props-hidden-col-text = Teks
+props-hidden-clipped = Terpotong
+props-hidden-painted-over = Tertutup
+props-hidden-layer-off = Lapisan mati
+props-hidden-invisible = Tak terlihat

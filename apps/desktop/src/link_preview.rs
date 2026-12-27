@@ -50,6 +50,15 @@ pub struct State {
     asked: u64,
 }
 
+impl State {
+    pub fn forget_doc(&mut self, doc: u64) {
+        self.known.take_if(|(d, _)| *d == doc);
+        if let Some(o) = self.over.take_if(|o| o.doc == doc) {
+            self.put_away |= o.shown;
+        }
+    }
+}
+
 /// The link the pointer is on.
 struct Over {
     doc: u64,
@@ -155,6 +164,29 @@ pub fn close(s: &mut App) -> bool {
     let shown = std::mem::take(&mut o.shown);
     s.link_preview.put_away |= shown;
     shown
+}
+
+// The reader puts its own card away by these names; here they are for this one.
+
+/// The view changed, or something else took the pointer.
+pub fn dismiss(s: &mut App) -> bool {
+    close(s)
+}
+
+/// The document's pages are no longer what the card shows.
+pub fn dismiss_doc(s: &mut App, doc: u64) {
+    if s.link_preview.over.as_ref().is_some_and(|o| o.doc == doc) {
+        close(s);
+    }
+}
+
+/// The document closed, or an edit made another of it.
+pub fn forget_doc(s: &mut App, doc: u64) {
+    s.link_preview.forget_doc(doc);
+}
+
+pub fn on_pane_leave(s: &mut App, _side: Option<usize>) -> bool {
+    leave(s)
 }
 
 /// What the workers sent, and the time for the next step. True when the view changed.

@@ -78,6 +78,7 @@ start-more-recent = { $count ->
    *[other] { $count } और, हाल की फ़ाइल खोलें में
 }
 start-recent-detail = { $folder } · { $pages } पृ.
+start-recent-pages-short = { $pages } पृ.
 start-recent-pages = { $count ->
     [one] { $count } पृष्ठ
    *[other] { $count } पृष्ठ
@@ -319,6 +320,13 @@ markup-redact = रिडैक्ट करें
 markup-edit-text = टेक्स्ट संपादित करें
 markup-text-size = आकार
 markup-text-font = फ़ॉन्ट
+markup-format-painter = फ़ॉर्मैट पेंटर
+markup-sample-style = पेज से नमूना लें
+markup-sample-prompt = शैली लेने के लिए टेक्स्ट पर क्लिक करें
+markup-painter-pick-prompt = शैली कॉपी करने के लिए टेक्स्ट पर क्लिक करें
+markup-painter-apply-prompt = लागू करने के लिए टेक्स्ट पर क्लिक करें
+markup-painter-pick-another = शैली चुनें
+markup-style-summary = { $font } · { $size } pt
 markup-text-box = टेक्स्ट बॉक्स
 markup-move-left = बाएँ ले जाएँ
 markup-move-right = दाएँ ले जाएँ
@@ -693,6 +701,7 @@ ocr-web-downloading-size = टेक्स्ट पहचान डाउनल
 ocr-web-recognising = { $total } में से पृष्ठ { $done } पहचाना जा रहा है
 ocr-web-preparing = खोजने योग्य PDF तैयार हो रही है · { $total } में से { $done }
 ocr-web-saving = खोजने योग्य PDF सहेजी जा रही है
+ocr-web-saving-progress = खोजने योग्य PDF सहेजी जा रही है · { $total } में से { $done }
 ocr-web-download-failed = टेक्स्ट पहचान डाउनलोड नहीं हो सकी
 ocr-web-offline = अपना इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।
 ocr-web-damaged = एक फ़ाइल क्षतिग्रस्त आई।
@@ -2243,8 +2252,12 @@ settings-3d-open = 3D मॉडल अपने-आप खोलें
 settings-3d-open-about = जिन मॉडलों को दस्तावेज़ अपने पृष्ठ के साथ खुलने के लिए चिह्नित करता है, वे दस्तावेज़ खुलने के कुछ क्षण बाद अपने-आप खुल जाते हैं। बंद होने पर, वे क्लिक की प्रतीक्षा करते हैं।
 settings-reopen = शुरू होने पर दस्तावेज़ फिर से खोलें
 settings-reopen-about = पिछली बार खुले रह गए दस्तावेज़ फिर से खुलते हैं। बंद होने पर, केवल वही फ़ाइलें दिखती हैं जिन्हें आप खोलते हैं; बिना सहेजे बदलाव फिर भी वापस लाने के लिए पेश किए जाते हैं।
+settings-close-on-last-tab = आख़िरी टैब बंद करने पर बाहर निकलें
+settings-close-on-last-tab-about = आख़िरी खुला टैब बंद करने पर स्टार्ट स्क्रीन दिखाने के बजाय ऐप बंद हो जाता है। बिना सहेजे बदलावों के लिए पहले पूछा जाता है।
 settings-recent-files = हाल की फ़ाइलें याद रखें
 settings-recent-files-about = कोई दस्तावेज़ खुला न होने पर और हाल की फ़ाइल खोलें में, पिछली बार बंद की गई फ़ाइलें दिखाएँ। बंद होने पर, कोई फ़ाइल याद नहीं रखी जाती और सूची साफ़ हो जाती है।
+settings-smooth-scroll = स्मूद स्क्रॉलिंग
+settings-smooth-scroll-about = माउस व्हील के हर कदम को सहजता से उसकी जगह तक ले जाता है। बंद होने पर, हर कदम तुरंत चलता है।
 
 mobile-scripts-setting = दस्तावेज़ की स्क्रिप्ट चलाएँ
 mobile-scripts-setting-about = फ़ॉर्म लिखी गई चीज़ों की जाँच कर सकते हैं, योग निकाल सकते हैं और सवाल पूछ सकते हैं। स्क्रिप्ट सीमित दायरे में चलती हैं: वे आपकी फ़ाइलों तक नहीं पहुँच सकतीं, और प्रिंट करने या लिंक खोलने से पहले आपसे पूछा जाता है।
@@ -2777,7 +2790,11 @@ kw-pdfa = अभिलेख, अभिलेखीय, PDF/A-2b, दीर्�
 kw-watermarks = वॉटरमार्क हटाएँ, स्टांप, पृष्ठभूमि टेक्स्ट
 kw-header-footer = चालू हेडर, फ़ुटर, तिथि, पृष्ठ संख्या
 kw-size = विश्लेषण करें, इतना बड़ा क्यों, इस्तेमाल हुई जगह
+kw-format-painter = शैली कॉपी करें, फ़ॉन्ट मिलाएँ, आकार, रंग, ब्रश, ड्रॉपर
 kw-print-all-tabs = बैच प्रिंट, हर टैब प्रिंट करें, खुले दस्तावेज़ प्रिंट करें
+kw-ocr-page = ocr, टेक्स्ट पहचान, ऑप्टिकल कैरेक्टर रिकॉग्निशन, टेक्स्ट पहचानें, इस पृष्ठ को पहचानें, स्कैन से टेक्स्ट
+kw-ocr-all = ocr, टेक्स्ट पहचान, ऑप्टिकल कैरेक्टर रिकॉग्निशन, टेक्स्ट पहचानें, सभी पृष्ठ पहचानें, स्कैन से टेक्स्ट
+kw-ocr-save = ocr, ocr pdf, टेक्स्ट पहचान, ऑप्टिकल कैरेक्टर रिकॉग्निशन, टेक्स्ट पहचानें, टेक्स्ट परत, खोजने योग्य बनाएँ
 
 # शीट पर व्यवस्थित करें (N-up और पुस्तिका) डायलॉग।
 impose-title = शीट पर व्यवस्थित करें
@@ -4331,3 +4348,17 @@ tool-palette-rename-set-title = सेट का नाम बदलें
 tool-palette-save-failed = सहेजे गए टूल सहेजे नहीं जा सके।
 overlay-render-failed = ओवरले दिखाया नहीं जा सका।
 replace-pages-open-failed = संशोधित PDF खोला नहीं जा सका।
+show-hidden-text = छिपा हुआ टेक्स्ट दिखाएँ
+props-hidden-heading = इस दस्तावेज़ में छिपा हुआ टेक्स्ट
+props-hidden-check = छिपे हुए टेक्स्ट की जाँच करें
+props-hidden-about = कटे हुए, ऊपर से ढके हुए, बंद परत में मौजूद या अदृश्य रूप से बनाए गए टेक्स्ट की सूची दिखाता है।
+props-hidden-empty = कोई छिपा हुआ टेक्स्ट नहीं मिला
+props-hidden-failed = छिपे हुए टेक्स्ट की जाँच नहीं हो सकी। फिर से प्रयास करें।
+props-hidden-more = { $total } में से { $shown } पंक्तियाँ दिखाई जा रही हैं
+props-hidden-col-page = पृष्ठ
+props-hidden-col-reason = कारण
+props-hidden-col-text = टेक्स्ट
+props-hidden-clipped = कटा हुआ
+props-hidden-painted-over = ऊपर से ढका
+props-hidden-layer-off = परत बंद
+props-hidden-invisible = अदृश्य

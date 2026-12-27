@@ -295,9 +295,9 @@ pub(super) fn run(tx: Sender<News>, work: impl FnOnce() -> News + Send + 'static
     }
 }
 
-/// The files open, and the place of the one showing, for the session.
-pub fn saved(s: &App) -> (Vec<PathBuf>, Option<usize>) {
-    if !crate::session::reopens() {
+/// The files open, and the place of the one showing, for the session; none when it `reopen`s none.
+pub fn saved(s: &App, reopen: bool) -> (Vec<PathBuf>, Option<usize>) {
+    if !reopen {
         return (Vec::new(), None);
     }
     let kept = |d: &&Doc| d.broken.is_none();

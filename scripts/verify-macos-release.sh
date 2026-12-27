@@ -55,6 +55,8 @@ check_app() {
   [ "$(plutil -extract version raw "$app/$shell/Contents/Resources/manifest.json")" = "$(cat "$ROOT/extension/version.txt")" ] || die "$app's Safari extension is not the one here."
   codesign -d --entitlements - "$app/$shell" 2> /dev/null | grep com.apple.security.app-sandbox > /dev/null || die "$app's Safari extension has no sandbox: the system won't start it."
   [ -s "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt" ] || die "$app has no licence texts."
+  [ -s "$app/Contents/Resources/pdf-doc.icns" ] || die "$app has no pdf-doc.icns."
+  [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDocumentTypes:0:CFBundleTypeIconFile' "$plist")" = "pdf-doc.icns" ] || die "$app has the wrong CFBundleTypeIconFile."
   codesign --verify --deep --strict --verbose=2 "$app"
   if developer_id "$app"; then
     codesign -dv --verbose=2 "$app" 2>&1 | grep -xF "TeamIdentifier=$team" > /dev/null || die "$app isn't signed by the team the updaters take updates from (TEAM, crates/release/src/cli/macos.rs)."

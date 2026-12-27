@@ -886,12 +886,12 @@ pub fn defer_closing(s: &mut App, id: u64, closing: crate::edit::Closing) -> boo
     }
 }
 
-/// Tab `id` closed: cancel queued/running scan OCR and drop per-tab scan state.
 /// Pages are being scanned into tab `id`.
 pub fn running_in(s: &App, id: u64) -> bool {
     s.scan.tab == Some(id) && s.scan.run.is_some()
 }
 
+/// Tab `id` closed: cancel queued/running scan OCR and drop per-tab scan state.
 pub fn tab_closed(s: &mut App, id: u64) {
     if let Some(r) = &s.scan.reader {
         r.cancel_tab(id);
@@ -900,8 +900,8 @@ pub fn tab_closed(s: &mut App, id: u64) {
     s.scan.blanks.retain(|b| b.tab != id);
     s.scan.scanned.remove(&id);
     s.scan.acks.retain(|(t, ..)| *t != id);
-    if s.scan.save_after.as_ref().is_some_and(|(t, ..)| *t == id) {
-        s.scan.save_after = None;
+    if let Some((_, _, Some(crate::edit::Closing::Quit))) = s.scan.save_after.take_if(|(t, ..)| *t == id) {
+        crate::edit::call_off(s, Some(crate::edit::Closing::Quit));
     }
     if s.scan.tab == Some(id) {
         s.scan.waiting.clear();

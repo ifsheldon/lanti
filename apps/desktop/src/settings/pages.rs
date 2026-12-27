@@ -98,6 +98,7 @@ fn general(s: &App, k: &Kit) -> El {
     #[cfg(feature = "fs")]
     rows.push(reopen(k));
     rows.push(recent_files(k));
+    rows.push(smooth_scroll(k));
     rows.push(settings_file(s, k));
     col()
         .w_full()
@@ -118,6 +119,18 @@ fn reopen(k: &Kit) -> El {
         .build(crate::chrome::switch_kit(k.dark))
         .key("reopen-documents-switch");
     setting(k, "reopen-documents", t::settings_reopen(), Some(t::settings_reopen_about()), Some(switch))
+}
+
+/// Whether notched mouse-wheel steps glide smoothly into place (app.rs).
+fn smooth_scroll(k: &Kit) -> El {
+    let on = crate::app::smooth_scroll();
+    let switch = Switch::new(on)
+        .label(t::settings_smooth_scroll())
+        .hide_label()
+        .on_toggle_tx(move |s: &mut App, tx: &mut Tx| crate::app::set_smooth_scroll(s, !on, tx))
+        .build(crate::chrome::switch_kit(k.dark))
+        .key("smooth-scroll-switch");
+    setting(k, "smooth-scroll", t::settings_smooth_scroll(), Some(t::settings_smooth_scroll_about()), Some(switch))
 }
 
 /// Whether the files closed last are kept and shown (recents.rs).

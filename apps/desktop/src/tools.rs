@@ -259,9 +259,17 @@ fn run(s: &mut App, e: &'static Command, tx: &mut Tx) {
     }
 }
 
+/// Whether a toolbar tool button is currently on (active tool or toggle mode).
+pub(crate) fn pressed(s: &App, id: &str) -> bool {
+    match id {
+        "page-grid" => crate::arrange::grid_shown(s),
+        _ => markup::pressed(s, id),
+    }
+}
+
 pub(crate) fn tool_button(s: &App, k: &Kit, e: &'static Command, labels: bool) -> El {
     let Some((id, glyph)) = e.tool else { return el() };
-    let on = markup::pressed(s, id);
+    let on = pressed(s, id);
     let keys = crate::keymap::label(id);
     let k = if on { crate::chrome::toolbar_on_kit(k.dark, s.large_icons) } else { k };
     let arrow = match id {
@@ -314,7 +322,8 @@ pub fn arrow_button(k: &Kit, key: &str, name: &str, open: bool, f: impl Fn(&mut 
 }
 
 /// Highlight's and Draw's ▾ menus: the mark or the drawing tool, and the colour; with Rectangle
-/// or Ellipse, its fill too. Picking one turns the tool on with it.
+/// or Ellipse, its fill too. Picking a colour in Highlight's recolours a picked text mark in
+/// place; otherwise picking an option turns the tool on with it.
 fn options(s: &App, k: &Kit, id: &'static str) -> Menu {
     let key = format!("{id}-options");
     let open = s.custom.menu == Some(id);
@@ -346,21 +355,17 @@ fn options(s: &App, k: &Kit, id: &'static str) -> Menu {
         }));
     }
     m = m.separator().group_label(t::colour());
-    let at = if draw { mk.ink } else { mk.color };
+    let at = if draw { mk.ink } else { markup::mark_color(s) };
     let pick = move |s: &mut App, i: usize| {
         s.custom.menu = None;
         if draw {
-            s.edit.mk.ink = i;
+            markup::set_ink(s, i);
             if !s.edit.mk.tool.draws() {
                 let pen = s.edit.mk.pen;
                 markup::set_tool(s, pen);
             }
         } else {
-            s.edit.mk.color = i;
-            let mark = s.edit.mk.mark;
-            if s.edit.mk.tool != mark {
-                markup::command(s, mark);
-            }
+            markup::pick_mark_color(s, i);
         }
     };
     for i in 0..crate::mark_color::count() {
@@ -472,7 +477,8 @@ pub fn more(s: &App, k: &Kit, rest: &[&'static Command]) -> Menu {
         m = m.item(if keys.is_empty() { i } else { i.shortcut(keys) }).separator();
     }
     for e in rest {
-        m = m.item(item(e));
+        let i = item(e);
+        m = m.item(if e.id() == "page-grid" { i.checked(crate::arrange::grid_shown(s)) } else { i });
     }
     if !rest.is_empty() {
         m = m.separator();
