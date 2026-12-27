@@ -1896,7 +1896,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-csl"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "icu_collator",
  "icu_locale_core",
@@ -2093,7 +2093,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-styles"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "brotli",
  "brotli-decompressor",
