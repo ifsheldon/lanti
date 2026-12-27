@@ -8,7 +8,7 @@
 
 use crate::ids::{clean_doi, clean_isbn, clean_issn};
 use crate::item::{Creator, Item};
-use crate::names::clean_author;
+use crate::names::{clean_author, first_last, last_first};
 use crate::pattern::re;
 use crate::tagged::{self, Context, Field, Grammar};
 use crate::text::{capitalize_title, expand_page_ranges, trim_internal};
@@ -106,7 +106,7 @@ fn process(item: &mut Item, held: &mut Held, f: &Field) {
                 item.item_type = (*ty).to_string();
             }
         }
-        "FA" | "FED" => item.creators.push(clean_author(value, if tag == "FA" { "author" } else { "editor" }, value.contains(','))),
+        "FA" | "FED" => item.creators.push(clean_author(value, if tag == "FA" { "author" } else { "editor" })),
         "AU" | "ED" => {
             static TAIL: OnceLock<Regex> = OnceLock::new();
             static PHD: OnceLock<Regex> = OnceLock::new();
@@ -124,7 +124,7 @@ fn process(item: &mut Item, held: &mut Held, f: &Field) {
                 let name = re(&PHD, r" Ph\.?D\.?.*").replace(&name, "");
                 let name = re(&BRACKET, r"\[.+").replace(&name, "");
                 let name = re(&DEGREES, r"(?i)((?-u:\b)(?:MD|[BM]Sc|[BM]A|MPH|MB)(,\s*)?)+$").replace(&name, "");
-                held.creators.push(clean_author(&name, kind, value.contains(',')));
+                held.creators.push(if value.contains(',') { last_first(&name, kind) } else { first_last(&name, kind) });
             }
         }
         "UI" => held.pmid = Some(format!("PMID: {value}")),
@@ -238,7 +238,7 @@ fn finish(mut item: Item, held: Held) -> Item {
         for m in re(&EDITOR, r".+?\[Ed(itor|\.|\])").find_iter(v) {
             let e = re(&ED_TAIL, r"\[Ed(itor|\.|\]).*$").replace(m.as_str(), "");
             let e = re(&ED_HEAD, r".*?\][,\s]*").replace(&e, "");
-            item.creators.push(clean_author(&e, "editor", true));
+            item.creators.push(last_first(&e, "editor"));
         }
         if let Some(b) = group(re(&BOOK, r".+\[Ed(?:\.|itor)?\][.\s]*(?:\([0-9]{4}\)\.)?([^.]+)"), v, 1) {
             item.set("bookTitle", Some(b));

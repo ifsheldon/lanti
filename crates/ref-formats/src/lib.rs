@@ -11,6 +11,8 @@
 //! The modules left out of these pages are for Lanti's own crates, and may change in any version.
 //! "spec 4.4" in a comment is a section of Lanti's specs, `docs/specs` in its repository.
 
+#[doc(hidden)]
+pub mod arxiv;
 pub mod audit;
 mod bibliontology;
 pub mod bibtex;

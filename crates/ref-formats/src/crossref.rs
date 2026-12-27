@@ -39,10 +39,9 @@ fn parse_creators(node: &[N], item: &mut Item, overrides: Overrides) {
         if c.tag_name().name() == "organization" {
             item.creators.push(Creator::institution(Some(xml::text(c)), kind));
         } else {
-            let first = xpath_text(&[c], "given_name").map(|s| capitalize_name(&s));
+            let first = xpath_text(&[c], "given_name").map(|s| capitalize_name(&s)).filter(|f| !f.is_empty());
             let last = xpath_text(&[c], "surname").map(|s| capitalize_name(&s));
-            let single = first.as_deref().is_none_or(str::is_empty);
-            item.creators.push(Creator { first, last, kind: kind.into(), single });
+            item.creators.push(Creator::person(first, last, kind));
         }
     }
 }

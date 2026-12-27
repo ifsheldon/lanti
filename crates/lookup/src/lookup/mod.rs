@@ -17,7 +17,6 @@
 mod arxiv;
 mod doi;
 mod isbn;
-mod xml;
 
 use super::{NetError, NetErrorKind, Resolved};
 use crate::ids::Identifier;

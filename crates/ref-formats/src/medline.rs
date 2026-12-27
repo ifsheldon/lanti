@@ -114,12 +114,12 @@ fn process(item: &mut Item, held: &mut Held, f: &Field) {
                 held.type_backup = Some("report");
             }
         }
-        "FAU" | "FED" => item.creators.push(clean_author(value, if tag == "FAU" { "author" } else { "editor" }, value.contains(','))),
+        "FAU" | "FED" => item.creators.push(clean_author(value, if tag == "FAU" { "author" } else { "editor" })),
         "AU" | "ED" => {
             // `Mouse M` → `Mouse, M`: the initials after the last space.
             static INITIALS: OnceLock<Regex> = OnceLock::new();
             let v = re(&INITIALS, r"\s([A-Z]+)$").replace(value, ", $1");
-            held.creators.push(clean_author(&v, if tag == "AU" { "author" } else { "editor" }, v.contains(',')));
+            held.creators.push(clean_author(&v, if tag == "AU" { "author" } else { "editor" }));
         }
         "OID" => {
             static ERIC: OnceLock<Regex> = OnceLock::new();

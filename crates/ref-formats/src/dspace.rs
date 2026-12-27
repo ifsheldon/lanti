@@ -8,7 +8,7 @@
 //! OAI-PMH list) gives an item for each; the translator reads a whole file as one record.
 
 use crate::item::{Attachment, Item};
-use crate::names::clean_author;
+use crate::names::last_first;
 use crate::text::trim_internal;
 use crate::xml::{self, N, Ns};
 use crate::{Format, Reader, Source};
@@ -93,7 +93,7 @@ fn record(scope: N, files: Option<N>) -> Item {
     }
     item.set("url", field("identifier", "uri"));
     for a in fields(scope, Some("contributor"), Some(Some("author"))) {
-        item.creators.push(clean_author(&xml::text(a), "author", true));
+        item.creators.push(last_first(&xml::text(a), "author"));
     }
     item.tags.extend(fields(scope, Some("subject"), None).map(xml::text));
     // The first PDF of each file group.

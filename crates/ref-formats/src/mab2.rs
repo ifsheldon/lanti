@@ -10,7 +10,7 @@
 use crate::iso2709::{self, FIELD_END, RECORD_END, Record, SUBFIELD};
 use crate::item::{Creator, Item};
 use crate::marc::{self, Pull, pull_isbn, pull_number};
-use crate::names::clean_author;
+use crate::names::last_first;
 use crate::pattern::re;
 use crate::{Format, Reader, Source};
 use regex::Regex;
@@ -112,7 +112,7 @@ fn translate(rec: &Fields) -> Item {
         let codes = if get("a").is_some() { "a" } else { "p" };
         let kind = get("b").map_or_else(|| "author".to_string(), |b| b.replace("[Hrsg.]", "editor").replace("[Mitarb.]", "contributor").replace("[Übers.]", "translator"));
         for name in rec.values(tag, codes) {
-            item.creators.push(clean_author(&name, &kind, true));
+            item.creators.push(last_first(&name, &kind));
         }
     }
     let set_first = |item: &mut Item, field: &str, tag: u32, codes: &str, pull: Option<Pull>| {

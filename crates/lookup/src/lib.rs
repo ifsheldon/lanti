@@ -12,6 +12,7 @@
 mod fake;
 pub mod ids;
 mod lookup;
+mod pattern;
 mod zotero;
 
 #[cfg(feature = "net")]

@@ -574,7 +574,7 @@ pub fn write(item: &Item) -> Entry {
                 None => last,
             };
             s = escape(&s);
-            if c.single {
+            if c.first.is_none() {
                 s = format!("{{{s}}}");
             } else {
                 static AND: OnceLock<Regex> = OnceLock::new();

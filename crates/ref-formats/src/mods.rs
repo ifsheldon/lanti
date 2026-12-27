@@ -269,11 +269,11 @@ fn creator(name: N, ty: &str, default: &str) -> Option<Creator> {
         if personal {
             static DATES: OnceLock<Regex> = OnceLock::new();
             let cleaned = re(&DATES, r"[\[(][^A-Za-z]*[\])]").replace_all(&backup, "");
-            c = clean_author(&cleaned, "", cleaned.contains(','));
+            c = clean_author(&cleaned, "");
             last.clone_from(&c.last);
         } else {
             last = Some(trim_internal(&backup));
-            c.single = true;
+            c.first = None;
         }
     }
     let last = some(last)?;

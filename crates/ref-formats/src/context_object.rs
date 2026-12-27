@@ -58,6 +58,8 @@ fn pairs(object: N) -> Vec<(String, String)> {
 /// A creator from the `aufirst`/`aulast`/`aucorp` keys, with where it goes among the others.
 struct Complex {
     creator: Creator,
+    /// Whether it is an institution, whose name is whole.
+    whole: bool,
     offset: usize,
 }
 
@@ -132,11 +134,11 @@ fn parse(pairs: &[(String, String)]) -> Option<Item> {
             "rft.eissn" if !item.has("ISSN") => item.set("ISSN", Some(value)),
             "rft.aulast" | "rft.invlast" => match complex.last_mut() {
                 Some(c) if c.creator.last.is_none() => c.creator.last = Some(value),
-                _ => complex.push(Complex { creator: Creator::person(None, Some(value), if key == "rft.aulast" { "author" } else { "inventor" }), offset: item.creators.len() }),
+                _ => complex.push(Complex { creator: Creator::person(None, Some(value), if key == "rft.aulast" { "author" } else { "inventor" }), whole: false, offset: item.creators.len() }),
             },
             "rft.aufirst" | "rft.invfirst" => match complex.last_mut() {
-                Some(c) if c.creator.first.is_none() && !c.creator.single => c.creator.first = Some(value),
-                _ => complex.push(Complex { creator: Creator::person(Some(value), None, if key == "rft.aufirst" { "author" } else { "inventor" }), offset: item.creators.len() }),
+                Some(c) if c.creator.first.is_none() && !c.whole => c.creator.first = Some(value),
+                _ => complex.push(Complex { creator: Creator::person(Some(value), None, if key == "rft.aufirst" { "author" } else { "inventor" }), whole: false, offset: item.creators.len() }),
             },
             "rft.au" | "rft.creator" | "rft.contributor" | "rft.inventor" => {
                 let kind = match key.as_str() {
@@ -144,11 +146,11 @@ fn parse(pairs: &[(String, String)]) -> Option<Item> {
                     "rft.inventor" => "inventor",
                     _ => "author",
                 };
-                item.creators.push(clean_author(&value, kind, value.contains(',')));
+                item.creators.push(clean_author(&value, kind));
             }
             // The translator gives a corporate author no place among the others (its offset
             // is undefined, which `splice` reads as 0).
-            "rft.aucorp" => complex.push(Complex { creator: Creator::institution(Some(value), "author"), offset: 0 }),
+            "rft.aucorp" => complex.push(Complex { creator: Creator::institution(Some(value), "author"), whole: true, offset: 0 }),
             "rft.isbn" if !item.has("ISBN") => item.set("ISBN", Some(value)),
             "rft.pub" | "rft.publisher" => item.set("publisher", Some(value)),
             "rft.place" => item.set("place", Some(value)),

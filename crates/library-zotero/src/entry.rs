@@ -86,7 +86,7 @@ pub fn of(item: &Item, keywords: Vec<String>) -> (Entry, Option<String>) {
         };
         z.set(k, Some(v));
     }
-    z.creators = item.creators.iter().map(|c| ref_formats::Creator { first: (!c.single).then(|| c.first.clone()), last: Some(c.last.clone()), kind: c.kind.clone(), single: c.single }).collect();
+    z.creators = item.creators.iter().map(|c| ref_formats::Creator { first: (!c.single).then(|| c.first.clone()), last: Some(c.last.clone()), kind: c.kind.clone() }).collect();
     z.tags = keywords;
     let mut e = ref_formats::to_bibtex(&z);
     e.key = String::new();

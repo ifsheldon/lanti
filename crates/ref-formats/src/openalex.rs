@@ -8,7 +8,7 @@
 use crate::csl::{json_text, one_or_many};
 use crate::ids::clean_doi;
 use crate::item::{Attachment, Item};
-use crate::names::clean_author;
+use crate::names::first_last;
 use crate::text::capitalize_title;
 use crate::{Format, Reader, Source};
 use serde_json::Value;
@@ -138,7 +138,7 @@ fn work(data: &Value) -> Item {
     let authors = data.get("authorships").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
     for a in authors {
         let name = s(a.get("author").and_then(|x| x.get("display_name"))).unwrap_or_default();
-        item.creators.push(clean_author(&name, "author", false));
+        item.creators.push(first_last(&name, "author"));
     }
     if item.item_type == "thesis" && !item.has("publisher") && !authors.is_empty() {
         // The first author's affiliation as the university.

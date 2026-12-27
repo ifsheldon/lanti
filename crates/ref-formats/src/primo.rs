@@ -11,7 +11,7 @@
 use crate::html::unescape_html;
 use crate::ids::{clean_isbn, clean_issn};
 use crate::item::{Attachment, Item};
-use crate::names::clean_author;
+use crate::names::last_first;
 use crate::pattern::re;
 use crate::text::trim_internal;
 use crate::xml::{self, N, Ns};
@@ -108,11 +108,8 @@ fn creators(item: &mut Item, nodes: &[N], kind: &str, guidance: &HashMap<String,
             }
             let c = strip_author(name).replace('.', "");
             let source = guidance.get(&c.to_lowercase()).cloned().unwrap_or(c);
-            let mut creator = clean_author(&source, kind, true);
-            if creator.first.as_deref().is_none_or(str::is_empty) {
-                creator.first = None;
-                creator.single = true;
-            }
+            let mut creator = last_first(&source, kind);
+            creator.first = creator.first.filter(|f| !f.is_empty());
             item.creators.push(creator);
         }
     }

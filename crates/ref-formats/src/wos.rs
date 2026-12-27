@@ -9,7 +9,7 @@
 
 use crate::ids::clean_doi;
 use crate::item::Item;
-use crate::names::clean_author;
+use crate::names::last_first;
 use crate::pattern::re;
 use crate::text::{capitalize_title, trim_internal};
 use crate::{Format, Reader, Source};
@@ -178,7 +178,7 @@ fn creator(author: &str, kind: &str) -> crate::Creator {
     if !a.contains(',') {
         a = a.replacen(' ', ", ", 1);
     }
-    clean_author(&a, kind, true)
+    last_first(&a, kind)
 }
 
 /// `selectiveTitleCase`: `capitalizeTitle`, but some names keep their own form (`IEEE`, `PLoS`).

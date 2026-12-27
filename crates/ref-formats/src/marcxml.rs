@@ -24,12 +24,12 @@ fn detect(src: &Source) -> u8 {
 }
 
 /// Every record with data fields.
-pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
+pub(crate) fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
     items_in(doc.root())
 }
 
 /// The MARCXML records at or below `n`, each as an item: a file's, or a METS section's.
-pub fn items_in(n: Node) -> Vec<Result<Item, String>> {
+pub(crate) fn items_in(n: Node) -> Vec<Result<Item, String>> {
     records_in(n, MARCXML).iter().map(Record::translate).collect()
 }
 

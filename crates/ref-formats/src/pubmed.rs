@@ -10,7 +10,7 @@
 
 use crate::date::str_to_iso;
 use crate::item::{Attachment, Creator, Item};
-use crate::names::clean_author;
+use crate::names::last_first;
 use crate::pattern::re;
 use crate::text::{capitalize_title, trim_internal};
 use crate::xml::{self, N, select, xpath_text};
@@ -52,7 +52,7 @@ fn authors(item: &mut Item, lists: &[N]) {
             }
             let (has_last, has_first) = (last.as_deref().is_some_and(|s| !s.is_empty()), first.as_deref().is_some_and(|s| !s.is_empty()));
             if has_first || has_last {
-                let mut c = clean_author(&format!("{}, {}", last.unwrap_or_default(), first.unwrap_or_default()), kind, true);
+                let mut c = last_first(&format!("{}, {}", last.unwrap_or_default(), first.unwrap_or_default()), kind);
                 for part in [&mut c.last, &mut c.first].into_iter().flatten() {
                     if part.to_uppercase() == *part {
                         *part = capitalize_title(part, true);

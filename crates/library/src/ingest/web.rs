@@ -38,7 +38,7 @@ fn creator(c: &Value) -> Option<Creator> {
     }
     // A bare string, as a few old translators leave one.
     if let Some(s) = c.as_str() {
-        return Some(clean_author(s, "author", s.contains(',')));
+        return Some(clean_author(s, "author"));
     }
     (first.is_some() || last.is_some()).then(|| Creator::person(first, last, &kind))
 }

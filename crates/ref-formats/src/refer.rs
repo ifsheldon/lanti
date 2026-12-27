@@ -168,7 +168,7 @@ fn process(item: &mut Item, f: &Field) {
                 "E" => "editor",
                 _ => "translator",
             };
-            item.creators.push(clean_author(value, kind, value.contains(',')));
+            item.creators.push(clean_author(value, kind));
         }
         "Q" => item.creators.push(Creator::institution(Some(value.to_string()), "author")),
         "H" | "O" => item.add_extra(value),

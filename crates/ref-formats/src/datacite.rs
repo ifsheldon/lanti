@@ -9,7 +9,7 @@
 
 use crate::csl::{claim, json_text, one_or_many};
 use crate::item::{Creator, Item};
-use crate::names::clean_author;
+use crate::names::{first_last, last_first};
 use serde_json::Value;
 
 /// The citeproc type DataCite gives → the item type (pre-kernel-4 records carry one).
@@ -60,7 +60,8 @@ fn person(c: &Value, kind: &str, comma: bool) -> (Creator, String) {
         return (Creator::person(Some(g.clone()), Some(f.clone()), kind), key);
     }
     if c.get("nameType").and_then(Value::as_str) == Some("Personal") {
-        let cr = clean_author(name.as_deref().unwrap_or_default(), kind, comma);
+        let name = name.unwrap_or_default();
+        let cr = if comma { last_first(&name, kind) } else { first_last(&name, kind) };
         let key = format!("C{}\u{0}{}\u{0}{kind}", cr.first.clone().unwrap_or_else(|| "\u{1}".into()), cr.last.clone().unwrap_or_default());
         return (cr, key);
     }
@@ -68,7 +69,7 @@ fn person(c: &Value, kind: &str, comma: bool) -> (Creator, String) {
     (Creator::institution(name, kind), key)
 }
 
-/// The lookup's item for doi.org's answer: [`record`] without its note.
+/// The lookup's item for doi.org's answer: `record` without its note.
 pub fn import(text: &str) -> Option<Item> {
     let data: Value = serde_json::from_str(text).ok()?;
     let mut item = record(&data);
@@ -77,7 +78,7 @@ pub fn import(text: &str) -> Option<Item> {
 }
 
 /// `doImport` on one record.
-pub fn record(data: &Value) -> Item {
+pub(crate) fn record(data: &Value) -> Item {
     let types = data.get("types").cloned().unwrap_or(Value::Null);
     let mut ty = "journalArticle";
     if let Some(t) = types.get("citeproc").and_then(Value::as_str).and_then(|c| TYPES.iter().find(|(k, _)| *k == c)) {

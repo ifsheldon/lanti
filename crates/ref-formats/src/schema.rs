@@ -57,7 +57,7 @@ const ITEM_TYPES: &[ItemType] = &[
 ];
 
 /// CSL type → the Zotero item types it stands for, the first one taken on import.
-pub const CSL_TYPES: &[(&str, &str)] = &[
+pub(crate) const CSL_TYPES: &[(&str, &str)] = &[
     ("article", "preprint"),
     ("article-journal", "journalArticle"),
     ("article-magazine", "magazineArticle"),
@@ -93,7 +93,7 @@ pub const CSL_TYPES: &[(&str, &str)] = &[
 ];
 
 /// CSL text variable → the Zotero fields it may fill, tried in order (the schema's order).
-pub const CSL_TEXT: &[(&str, &str)] = &[
+pub(crate) const CSL_TEXT: &[(&str, &str)] = &[
     ("abstract", "abstractNote"),
     ("archive", "archive"),
     ("archive_location", "archiveLocation"),
@@ -144,7 +144,7 @@ pub const CSL_TEXT: &[(&str, &str)] = &[
 ];
 
 /// CSL date variable → Zotero field.
-pub const CSL_DATES: &[(&str, &str)] = &[
+pub(crate) const CSL_DATES: &[(&str, &str)] = &[
     ("accessed", "accessDate"),
     ("issued", "date"),
     ("submitted", "filingDate"),
@@ -152,7 +152,7 @@ pub const CSL_DATES: &[(&str, &str)] = &[
 ];
 
 /// Zotero creator type → CSL name variable, in the schema's order.
-pub const CSL_NAMES: &[(&str, &str)] = &[
+pub(crate) const CSL_NAMES: &[(&str, &str)] = &[
     ("author", "author"),
     ("bookAuthor", "container-author"),
     ("chair", "chair"),
@@ -196,7 +196,7 @@ fn type_fields(ty: &str) -> impl Iterator<Item = (&'static str, Option<&'static 
 }
 
 /// `Zotero.ItemFields.isValidForType`: the type has this field under this name.
-pub fn field_valid(field: &str, ty: &str) -> bool {
+pub(crate) fn field_valid(field: &str, ty: &str) -> bool {
     type_fields(ty).any(|(f, _)| f == field)
 }
 
@@ -230,6 +230,6 @@ pub fn primary_creator(ty: &str) -> &'static str {
     item_type(ty).and_then(|t| t.creators.split(' ').next()).unwrap_or("author")
 }
 
-pub fn creator_valid_for(kind: &str, ty: &str) -> bool {
+pub(crate) fn creator_valid_for(kind: &str, ty: &str) -> bool {
     item_type(ty).is_some_and(|t| t.creators.split(' ').any(|c| c == kind))
 }

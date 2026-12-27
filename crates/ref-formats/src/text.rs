@@ -10,7 +10,7 @@ use regex::Regex;
 use std::sync::OnceLock;
 
 /// JavaScript's `String.prototype.trim`: Unicode white space and line terminators, and U+FEFF.
-pub fn js_trim(s: &str) -> &str {
+pub(crate) fn js_trim(s: &str) -> &str {
     s.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 }
 
@@ -23,7 +23,7 @@ pub(crate) fn is_ascii_word(c: char) -> bool {
 }
 
 /// `ZU.trimInternal`: white space runs as one space, the ends trimmed.
-pub fn trim_internal(s: &str) -> String {
+pub(crate) fn trim_internal(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for w in s.split(|c: char| c.is_whitespace() || c == '\u{feff}').filter(|w| !w.is_empty()) {
         if !out.is_empty() {
@@ -48,7 +48,7 @@ pub fn collapse_ws(s: &str) -> String {
 
 /// Only the first run of white space made one space (`replace(/[\s\u00A0]+/, ' ')`; U+00A0 is
 /// white space to `char::is_whitespace` too).
-pub fn first_ws_to_space(s: &str) -> String {
+pub(crate) fn first_ws_to_space(s: &str) -> String {
     match s.split_once(char::is_whitespace) {
         Some((head, rest)) => format!("{head} {}", rest.trim_start()),
         None => s.to_string(),
@@ -79,7 +79,7 @@ pub fn percent_decode(s: &str) -> Option<String> {
 /// default, so without `force` only white space is tidied and ` : ` made `: `; with it, words are
 /// put in title case (a word already in mixed case is kept, unless the whole string is in
 /// capitals; short function words are lowercase except first, last or after `:`, `?` or `!`).
-pub fn capitalize_title(s: &str, force: bool) -> String {
+pub(crate) fn capitalize_title(s: &str, force: bool) -> String {
     let s = trim_internal(s).replace(" : ", ": ");
     if !force || s.is_empty() {
         return s;
@@ -154,7 +154,7 @@ pub fn capitalize_title(s: &str, force: bool) -> String {
 /// does: every range with `all` (MEDLINE), only the first without (OVID). The MEDLINE loop keeps
 /// only the last expansion, each built on the original text, and moves its search on as if the
 /// text had grown: both kept, as Zotero gives it. `None` when nothing changed.
-pub fn expand_page_ranges(pages: &str, all: bool) -> Option<String> {
+pub(crate) fn expand_page_ranges(pages: &str, all: bool) -> Option<String> {
     static R: OnceLock<Regex> = OnceLock::new();
     let range = re(&R, r"([0-9]+)-([0-9]+)");
     let mut out = None;

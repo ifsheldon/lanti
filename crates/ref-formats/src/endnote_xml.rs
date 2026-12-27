@@ -12,7 +12,7 @@ use crate::bibtex::{self, Comment};
 use crate::export::Writer;
 use crate::fieldmap::{self, Map, by, by_default};
 use crate::item::{Attachment, Item};
-use crate::names::clean_author;
+use crate::names::{first_last, last_first};
 use crate::pattern::re;
 use crate::schema::field_valid;
 use crate::text::trim_internal;
@@ -381,7 +381,7 @@ fn record(record: N) -> Item {
         let field = qname.as_str();
         if let Some(zfield) = get_field(field, ty) {
             if let Some(kind) = zfield.strip_prefix("creators/") {
-                item.creators.push(clean_author(&xml::text(node), kind, false));
+                item.creators.push(first_last(&xml::text(node), kind));
             } else if field_valid(zfield, ty) {
                 if zfield == "abstractNote" {
                     item.set(zfield, Some(process_field(node, true, false).replace("\r\n", "\n").replace('\r', "\n")));
@@ -410,7 +410,7 @@ fn record(record: N) -> Item {
                     match get_field(&subname, ty) {
                         Some(kind) => {
                             for a in xml::descendants(sub, "author") {
-                                item.creators.push(clean_author(&xml::text(a), kind, true));
+                                item.creators.push(last_first(&xml::text(a), kind));
                             }
                         }
                         None => notecache.push(format!("{subname}: {}", process_field(sub, false, false))),

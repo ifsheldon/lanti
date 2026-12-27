@@ -205,7 +205,7 @@ fn person(name: &str) -> Person {
 /// `ZU.capitalizeName`: a part of a name written all in capitals or all in lowercase gets a
 /// capital at its start and after any non-letter (`O'NEAL` → `O'Neal`, `van` → `Van`); mixed
 /// case is left alone.
-pub fn capitalize_name(s: &str) -> String {
+pub(crate) fn capitalize_name(s: &str) -> String {
     s.split(' ')
         .map(|part| {
             if part.to_uppercase() != part && part.to_lowercase() != part {
@@ -227,9 +227,25 @@ pub fn capitalize_name(s: &str) -> String {
         .join(" ")
 }
 
-/// `ZU.cleanAuthor`: punctuation trimmed, split into first and last name (at the comma with
-/// `use_comma`, else before the last word that starts with a letter), initials given periods.
-pub fn clean_author(author: &str, kind: &str, use_comma: bool) -> Creator {
+/// A name in plain text as a creator in the role `kind` (`ZU.cleanAuthor`): punctuation around it
+/// trimmed, split at its comma (`Vaswani, Ashish`), else before its last word (`Ashish Vaswani`),
+/// initials given periods.
+pub fn clean_author(author: &str, kind: &str) -> Creator {
+    if author.contains(',') { last_first(author, kind) } else { first_last(author, kind) }
+}
+
+/// [`clean_author`] for a source that writes the last name first: one without a comma is a last name
+/// whole.
+pub(crate) fn last_first(author: &str, kind: &str) -> Creator {
+    split_author(author, kind, true)
+}
+
+/// [`clean_author`] for a source that writes the last name last, whatever commas are in it.
+pub(crate) fn first_last(author: &str, kind: &str) -> Creator {
+    split_author(author, kind, false)
+}
+
+fn split_author(author: &str, kind: &str, use_comma: bool) -> Creator {
     let junk = |c: char| c.is_whitespace() || matches!(c, '\u{a0}' | '.' | ',' | '/' | '[' | ']' | ':');
     let a = author.trim_start_matches(junk).trim_end_matches(junk);
     // Only the first run of white space becomes one space, as in Zotero.
@@ -288,7 +304,7 @@ pub fn clean_author(author: &str, kind: &str, use_comma: bool) -> Creator {
         }
         first = Some(out.replace(" -", "-").trim().to_string());
     }
-    Creator { first, last: Some(last), kind: kind.into(), single: false }
+    Creator { first, last: Some(last), kind: kind.into() }
 }
 
 /// `author.replace(/\.([^ ])/, ". $1")`: the first period followed by something else than a space.

@@ -113,7 +113,7 @@ fn from_file(c: &Value) -> Item {
 }
 
 /// `itemFromCSLJSON`: one CSL item as a Zotero item.
-pub fn from_csl(c: &Value) -> Item {
+pub(crate) fn from_csl(c: &Value) -> Item {
     let ty = zotero_type(c);
     let mut item = Item::new(ty);
     item.source = crate::audit::json_leaves(c);
@@ -254,7 +254,7 @@ fn write(item: &Item) -> Value {
     let primary = primary_creator(ty);
     for c in &item.creators {
         let name = |v: &Option<String>| v.clone().unwrap_or_default();
-        let who = if c.single || c.first.as_deref().is_none_or(str::is_empty) { serde_json::json!({ "literal": name(&c.last) }) } else { serde_json::json!({ "family": name(&c.last), "given": name(&c.first) }) };
+        let who = if c.first.as_deref().is_none_or(str::is_empty) { serde_json::json!({ "literal": name(&c.last) }) } else { serde_json::json!({ "family": name(&c.last), "given": name(&c.first) }) };
         let Some(role) = CSL_NAMES.iter().find(|(z, _)| *z == c.kind).map(|(_, r)| *r).or_else(|| (c.kind == primary).then_some("author")) else { continue };
         if let Value::Array(list) = out.entry(role).or_insert_with(|| Value::Array(Vec::new())) {
             list.push(who);

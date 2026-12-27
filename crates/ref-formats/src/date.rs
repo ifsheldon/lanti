@@ -181,7 +181,7 @@ fn this_year() -> i64 {
 }
 
 /// `Zotero.Date.strToISO`: `YYYY`, `YYYY-MM` or `YYYY-MM-DD`; `None` without a year.
-pub fn str_to_iso(s: &str) -> Option<String> {
+pub(crate) fn str_to_iso(s: &str) -> Option<String> {
     let d = str_to_date(s);
     let y = d.year?;
     let mut out = format!("{y:0>4}");
@@ -196,7 +196,7 @@ pub fn str_to_iso(s: &str) -> Option<String> {
 
 /// `Zotero.Date.formatDate` (long form, en-US): `part Month day, year`, each part only when it
 /// is there.
-pub fn format_date(year: Option<&str>, month: Option<usize>, day: Option<&str>, part: Option<&str>) -> String {
+pub(crate) fn format_date(year: Option<&str>, month: Option<usize>, day: Option<&str>, part: Option<&str>) -> String {
     let mut out = String::new();
     if let Some(p) = part.filter(|p| !p.is_empty()) {
         out.push_str(p);

@@ -15,7 +15,7 @@ doctest = false
 # The Zotero item, its clean-up and the BibTeX export, which every reply goes through.
 ref-formats = { path = "../ref-formats" }
 regex = "1"
-# The recogniser's request and reply, DataCite's and CSL JSON, and the fake's canned replies.
+# The recogniser's request and reply, some catalogues' answers, and the fake's canned replies.
 serde_json = "1"
 # A download is hashed as it is written; `pure` as in the library.
 blake3 = { version = "1", default-features = false, features = ["std", "pure"] }

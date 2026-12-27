@@ -12,7 +12,7 @@
 pub use crate::iso2709::SUBFIELD as SUBFIELD_DELIMITER;
 use crate::iso2709::{self, FIELD_END, RECORD_END, SUBFIELD};
 use crate::item::{Creator, Item};
-use crate::names::clean_author;
+use crate::names::{first_last, last_first};
 use crate::text::{first_ws_to_space, trim_internal};
 use crate::{Format, Reader, Source};
 use regex::Regex;
@@ -83,7 +83,7 @@ impl Record {
     /// way Zotero reads the file: a field is cut from the bytes and then decoded (Zotero pads multi-byte characters with NULs to the
     /// same end). `Err` for a record whose text is MARC-8 rather than UTF-8: Zotero has no MARC-8
     /// decoder and reads such a record's accents and scripts as garbage, so it is refused instead.
-    pub fn from_binary(rec: &[u8]) -> Result<Record, String> {
+    pub(crate) fn from_binary(rec: &[u8]) -> Result<Record, String> {
         let cut = iso2709::Record::parse(rec)?;
         // Leader position 9: `a` is UCS/Unicode, blank MARC-8. MARC-8's own characters are
         // bytes above 0x7F or escape sequences (ESC, then ASCII bytes for CJK and other
@@ -93,7 +93,7 @@ impl Record {
         let utf8 = std::str::from_utf8(rec).is_ok();
         let escapes = rec.contains(&0x1b);
         if cut.leader.get(9) != Some(&b'a') && (escapes || !utf8) {
-            return Err("the record is in MARC-8, which isn't read (Zotero reads it as garbage): export it as MARC with UTF-8 (Unicode) and add it again".into());
+            return Err("the record is in MARC-8, which isn't read (Zotero reads it as garbage): export it as MARC with UTF-8 (Unicode)".into());
         }
         if !utf8 {
             return Err("the record says it is UTF-8 but its text isn't".into());
@@ -174,7 +174,7 @@ impl Record {
     fn associate_authors(&self, item: &mut Item, tag: u32) {
         for sub in self.subfields(tag) {
             if let Some(a) = sub.get("a") {
-                item.creators.push(clean_author(&clean(a), "author", true));
+                item.creators.push(last_first(&clean(a), "author"));
             }
         }
     }
@@ -388,7 +388,7 @@ impl Record {
                     (Some(a), None) => a.to_string(),
                     _ => continue,
                 };
-                item.creators.push(clean_author(&text, "author", true));
+                item.creators.push(last_first(&text, "author"));
             }
         }
         for tag in 710..713 {
@@ -445,8 +445,8 @@ impl Record {
                     continue;
                 }
                 let mut c = match tag {
-                    100 | 700 => clean_author(name, "author", true),
-                    720 => clean_author(name, "contributor", true),
+                    100 | 700 => last_first(name, "author"),
+                    720 => last_first(name, "contributor"),
                     _ => {
                         let junk = |c: char| c.is_whitespace() || matches!(c, '\u{a0}' | '.' | ',' | '/' | '[' | ']' | ':');
                         let n = name.trim_start_matches(junk).trim_end_matches(junk);
@@ -470,7 +470,7 @@ impl Record {
         if item.item_type == "book" && item.creators.is_empty() {
             // Some LoC records have the author only as the first personal subject.
             if let Some(a) = self.first(600).as_ref().and_then(|s| s.get("a")) {
-                item.creators.push(clean_author(a, "author", true));
+                item.creators.push(last_first(a, "author"));
             }
         }
         for (tag, part) in [(600, "aqtxyzv"), (610, "abxyzv"), (611, "abtxyzv"), (630, "acetxyzv"), (648, "atxyzv"), (650, "axyzv"), (651, "abcxyzv"), (653, "axyzv"), (654, "abcyzv"), (655, "abcxyzv"), (656, "axyzv"), (657, "axyzv"), (658, "ab"), (662, "abcdfgh")] {
@@ -582,7 +582,7 @@ fn container(item: &mut Item, c: &Subfields) {
             item.set(if item.item_type == "bookSection" { "bookTitle" } else { "proceedingsTitle" }, Some(title));
             if let Some(m) = re(r"Edited by\s+(.+)\.?").captures(p) {
                 for e in re(r"\s+and\s+|\s*,\s*|\s*;\s*").split(&m[1]) {
-                    item.creators.push(clean_author(e, "editor", false));
+                    item.creators.push(first_last(e, "editor"));
                 }
             }
         }

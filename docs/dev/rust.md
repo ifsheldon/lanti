@@ -238,7 +238,7 @@ clippy 默认那一套之外，文献库的代码还开了一批 lint，都是 `
 
 能用 `expect` 的只有这几类情况：
 
-- 不变量是真的，而且就在眼前。例如 `pattern::compile` 编译的正则是本 crate 源码里的常量，不是输入，编译不过是 bug，测试第一次跑到就会发现。`ref-formats` 的正则都走这一个函数，所以整个 crate 只有这一个 `expect_used`；`library-pdf` 的 `preview.rs` 也有这样一个 `compile`。
+- 不变量是真的，而且就在眼前。例如 `pattern::compile` 编译的正则是本 crate 源码里的常量，不是输入，编译不过是 bug，测试第一次跑到就会发现。`ref-formats` 的正则都走这一个函数，所以整个 crate 只有这一个 `expect_used`；`lookup` 的 `pattern.rs` 和 `library-pdf` 的 `preview.rs` 也各有这样一个。
 - 截断就是本意。例如 OCR 层和状态库存的是 `f32`，从 `f64` 取最近的那个值正是想要的。
 - 行为就是要这样。例如 Zotero 识别器的锁要横跨整个请求，因为正是这把锁让请求一个接一个地发。
 

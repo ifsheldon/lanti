@@ -446,7 +446,7 @@ impl<'g> Rdf<'g> {
         };
         for c in creators {
             match c {
-                Object::Literal(s) => item.creators.push(clean_author(s, kind, s.contains(','))),
+                Object::Literal(s) => item.creators.push(clean_author(s, kind)),
                 Object::Node(n) => {
                     let last = self.str_of(n, &[(FOAF, "familyName"), (FOAF, "lastName"), (FOAF, "surname"), (FOAF, "family_name"), (SO, "familyName")]);
                     let first = self.str_of(n, &[(FOAF, "givenName"), (FOAF, "firstName"), (FOAF, "givenname"), (SO, "givenName")]).filter(|s| !s.is_empty());
@@ -456,7 +456,7 @@ impl<'g> Rdf<'g> {
                             None => Creator::institution(last, kind),
                         });
                     } else if let Some(name) = self.str_of(n, &[(SO, "name")]).filter(|s| !s.is_empty()) {
-                        item.creators.push(clean_author(&name, kind, name.contains(',')));
+                        item.creators.push(clean_author(&name, kind));
                     }
                 }
             }

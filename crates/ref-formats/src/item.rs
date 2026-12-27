@@ -13,28 +13,28 @@ use crate::text::js_trim;
 use regex::Regex;
 use std::sync::OnceLock;
 
-/// One creator. `last` alone (or `single`) is a one-field name: an institution.
+/// One creator: a person's two names, or a name in one field (an institution, `Plato`), which has no
+/// `first`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Creator {
-    /// The given name.
+    /// The given name; `None` for a name in one field (Zotero's `fieldMode: 1`). A person whose given
+    /// name isn't known has an empty one.
     pub first: Option<String>,
-    /// The family name, or an institution's whole name.
+    /// The family name, or the whole of a name in one field.
     pub last: Option<String>,
     /// Zotero's name for the role: `author`, `editor`, `translator`.
     pub kind: String,
-    /// Zotero's `fieldMode: 1`.
-    pub single: bool,
 }
 
 impl Creator {
     /// A person in the role `kind`.
     pub fn person(first: Option<String>, last: Option<String>, kind: &str) -> Self {
-        Creator { first, last, kind: kind.into(), single: false }
+        Creator { first, last, kind: kind.into() }
     }
 
     /// An institution in the role `kind`.
     pub fn institution(name: Option<String>, kind: &str) -> Self {
-        Creator { first: None, last: name, kind: kind.into(), single: true }
+        Creator { first: None, last: name, kind: kind.into() }
     }
 
     /// `Last, First`, or the one of them there is.
@@ -66,7 +66,7 @@ pub struct Attachment {
 ///
 /// Fields keep the order they were first set in, as a JavaScript object's keys do, because when
 /// two fields land on one (`institution` and `publisher` on a report) the first one set wins.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     /// Zotero's name for the type: `journalArticle`, `book`.
     pub item_type: String,
@@ -220,8 +220,7 @@ impl Item {
             let kind = if is_creator_type(&c.kind) { c.kind.clone() } else { "author".into() };
             // `itemToAPIJSON` makes a creator without a first name a one-field name; saving
             // keeps the two fields as the translator set them (an empty first name).
-            let one_field = c.single || (first.is_none() && (!base_replaces || c.first.is_none()));
-            out.creators.push(if one_field { Creator { first: None, last: c.last.clone(), kind, single: true } } else { Creator { first: if base_replaces { c.first.clone() } else { first }, last: c.last.clone(), kind, single: false } });
+            out.creators.push(Creator { first: if base_replaces { c.first.clone() } else { first }, last: c.last.clone(), kind });
         }
         out.tags = self.tags.iter().filter(|t| !t.is_empty()).cloned().collect();
         out.notes = self.notes.iter().filter(|n| !n.is_empty()).cloned().collect();
@@ -276,7 +275,7 @@ impl Item {
     /// but those its type hasn't are kept, and the roles, since the other format may have a place
     /// for them (a BibTeX `misc` with pages).
     #[doc(hidden)]
-    pub fn to_write(&self) -> Item {
+    pub(crate) fn to_write(&self) -> Item {
         let mut item = self.clone();
         item.base_done();
         // A reader that knows only authors calls a program's or a patent's so.
@@ -298,7 +297,7 @@ impl Item {
     /// A field as an export translator reads an item in Zotero's legacy export form: by its own
     /// name, or by the base name it stands for (`publisher` for a thesis's `university`).
     #[doc(hidden)]
-    pub fn legacy(&self, name: &str) -> Option<&str> {
+    pub(crate) fn legacy(&self, name: &str) -> Option<&str> {
         self.get(name).or_else(|| specific_for_base(&self.item_type, name).and_then(|s| self.get(s)))
     }
 }
