@@ -573,9 +573,10 @@ impl Engine {
             1 => {
                 let all = self.joined(out.into_iter().map(Some), &way.delimiter, None)?;
                 self.open(&Look { delimiter: None, ..way.name.look.clone() });
-                let top = self.level();
-                top.push(all);
-                top.extend(way.et_al.of(n > 1));
+                self.put(all);
+                for b in way.et_al.of(n > 1) {
+                    self.put(b);
+                }
                 self.close();
                 self.take_last()
             }

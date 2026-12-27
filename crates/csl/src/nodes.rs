@@ -123,7 +123,7 @@ impl Engine {
                 });
             }
             Node::Names(n) => self.names(n),
-            Node::Group(g) => self.element(g.place, &g.look, Kind::Group, &[], false, &[], |e, _| e.group(&g.look, &g.kids)),
+            Node::Group(g) => self.element(g.place, &g.look, Kind::Group, &[], false, &[], |e, _| e.group(&g.look, |e| e.run(&g.kids))),
             Node::Call(c) => self.call(c),
             Node::Choose(branches) => self.choose(branches),
             Node::Label(l) => self.label(l),
@@ -159,7 +159,8 @@ impl Engine {
         self.element(c.place, &c.look, Kind::Group, &[], false, &[], |e, _| {
             let was = e.t.date_macro;
             e.t.date_macro = was || m.has_date && e.t.sorting();
-            e.group(&c.look, &m.nodes);
+            // The call and the macro are a level each: what is `normal` looks just past the first.
+            e.group(&c.look, |e| e.group(&Look::default(), |e| e.run(&m.nodes)));
             e.t.date_macro = was;
         });
     }
@@ -378,12 +379,12 @@ impl Engine {
     }
 
     /// Writes a group, unless its variables are all empty.
-    fn group(&mut self, look: &Look, kids: &[Node]) {
+    fn group(&mut self, look: &Look, inside: impl FnOnce(&mut Self)) {
         let before = self.t.term_predecessor;
         self.open(look);
         self.t.group();
         self.t.groups.push(Context::default());
-        self.run(kids);
+        inside(self);
         self.close();
         let own = self.t.groups.pop().unwrap_or_default();
         if own.success || own.term_intended && !own.attempt {
