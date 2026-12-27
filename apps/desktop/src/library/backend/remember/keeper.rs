@@ -78,6 +78,11 @@ impl Keeper {
     }
 }
 
+/// An attachment's row, as the UI keeps it.
+fn row(a: lanti_state::AttachmentState) -> (String, Kept) {
+    (a.hash, Kept { place: a.position.map(|p| (p.page, p.offset)), zoom: a.zoom.map(|z| (Fit::parse(z.fit.as_str()), z.factor)), status: a.status, opened: a.opened_at })
+}
+
 /// The store's thread: open it, hand the UI every attachment's row, then write what it's sent.
 /// Without the store it goes on for the hashes, which still serve the table.
 pub(super) fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>) {
@@ -86,10 +91,7 @@ pub(super) fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>
     let mut k = Keeper::open(path, tx);
     let t0 = rune::time::Instant::now();
     if let Some(all) = k.with("reading places and statuses", Store::attachments) {
-        let kept: Vec<_> = all
-            .into_iter()
-            .map(|a| (a.hash, Kept { place: a.position.map(|p| (p.page, p.offset)), zoom: a.zoom.map(|z| (Fit::parse(z.fit.as_str()), z.factor)), status: a.status, opened: a.opened_at }))
-            .collect();
+        let kept: Vec<_> = all.into_iter().map(row).collect();
         tracing::debug!("state store: {} attachments read in {:.1} ms", kept.len(), t0.elapsed().as_secs_f64() * 1000.0);
         k.reply(Reply::Opened(kept));
     } else if k.store.is_some() {
@@ -104,6 +106,13 @@ pub(super) fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>
             Cmd::Status(h, st) => k.with("a reading status", |s| s.set_status(&h, st)),
             Cmd::Opened(h) => k.with("when an attachment was opened", |s| s.mark_opened(&h)),
             Cmd::Keep(kept) => k.with("an item's fetched BibTeX", |s| s.keep(&kept)),
+            Cmd::ReadTo(root, pages) => {
+                let kept = k.with("where files were read to in Zotero", |s| {
+                    pages.iter().try_for_each(|r| s.read_to(&root, &r.hash, r.page, r.added))?;
+                    pages.iter().filter_map(|r| s.attachment(&r.hash).transpose()).collect::<lanti_state::Result<Vec<_>>>()
+                });
+                kept.map(|all| k.reply(Reply::ReadTo(all.into_iter().map(row).collect())))
+            }
             Cmd::Search(p, q) => k.with("a search", |s| s.record_search(&p, &q)),
             Cmd::Searches(p) => k.with("the recent searches", |s| s.recent_searches(&p)).map(|list| k.reply(Reply::Searches(p, list))),
             Cmd::Project(p, latest) => k.with("when a project was first seen", |s| s.first_seen(&p, latest)).map(|t| k.reply(Reply::FirstSeen(p, t))),

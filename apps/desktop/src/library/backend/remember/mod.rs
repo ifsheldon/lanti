@@ -69,6 +69,9 @@ enum Cmd {
     Status(String, Status),
     Opened(String),
     Keep(Vec<kept::Kept>),
+    /// Attachments of a project's items, as last read in Zotero.
+    #[cfg(not(target_arch = "wasm32"))]
+    ReadTo(PathBuf, Vec<lanti_library_zotero::ReadAt>),
     Search(PathBuf, String),
     Searches(PathBuf),
     /// When the store first saw this project; if it never had, now, or the latest `added` in it
@@ -82,6 +85,8 @@ enum Cmd {
 #[cfg_attr(target_arch = "wasm32", expect(dead_code, reason = "the browser has no store to answer"))]
 enum Reply {
     Opened(Vec<(String, Kept)>),
+    /// What the store has of those of [`Cmd::ReadTo`] now.
+    ReadTo(Vec<(String, Kept)>),
     /// The store can't be had (its error code).
     Unavailable(&'static str),
     /// It was damaged: a new one is in its place.
@@ -338,6 +343,12 @@ impl Backend {
                     }
                     r.loaded = true;
                 }
+                Reply::ReadTo(kept) => {
+                    // One known here is as the UI left it, perhaps since that was sent.
+                    for (h, k) in kept {
+                        r.kept.entry(h).and_modify(|ui| ui.place = ui.place.or(k.place)).or_insert(k);
+                    }
+                }
                 Reply::FirstSeen(root, t) => {
                     r.first_seen.insert(root, t);
                 }
@@ -441,26 +452,12 @@ pub fn keep(b: &Backend, kept: Vec<kept::Kept>) {
 }
 
 /// Where an import's files were last read to in Zotero, their items now in the project at `root`:
-/// kept for those the store has no place for. One it has nothing of is no longer unread either:
-/// [`reading::read_elsewhere`]. (`Store::read_to`, for a copy the UI reads too.)
+/// the store's to decide (`Store::read_to`), for a command may have written there what the copy
+/// here doesn't know of. Its answer is what the copy shows ([`Reply::ReadTo`]).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn read_to(b: &Backend, root: &Path, report: &lanti_library_zotero::Report) {
-    let mut r = b.remember.borrow_mut();
-    // Before the store's own places are known, one could be taken for missing.
-    if !r.loaded {
-        return;
+    let pages: Vec<_> = report.items.iter().flat_map(|i| &i.pages).cloned().collect();
+    if !pages.is_empty() {
+        b.remember.borrow().send(Cmd::ReadTo(root.to_path_buf(), pages));
     }
-    let seen = r.first_seen.get(root).copied().unwrap_or(i64::MAX);
-    for z in report.items.iter().flat_map(|i| &i.pages) {
-        if !r.kept.contains_key(&z.hash) {
-            let status = reading::read_elsewhere(z.added, seen);
-            r.kept.insert(z.hash.clone(), Kept { status, ..Kept::default() });
-            r.send(Cmd::Status(z.hash.clone(), status));
-        }
-        if let Some(k) = r.kept.get_mut(&z.hash).filter(|k| k.place.is_none()) {
-            k.place = Some((z.page, 0.0));
-            r.send(Cmd::Place(z.hash.clone(), z.page, 0.0));
-        }
-    }
-    r.rev += 1;
 }
