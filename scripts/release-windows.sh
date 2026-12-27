@@ -125,13 +125,7 @@ fi
 licences "$payload" "$triple" "$APP" "$LOWER-cli" "$LOWER-setup"
 # The portable app and the CLI are single files: their texts are beside them in the release. Both
 # architectures link the same crates.
-if [ "$label" = x64 ]; then
-  for f in $LICENCES; do
-    printf '===== %s =====\n\n' "$f"
-    cat "$payload/$f"
-    echo
-  done > "$out/$CLI-$v-windows-licenses.txt"
-fi
+[ "$label" != x64 ] || licences_file "$out/$CLI-$v-windows-licenses.txt" "$payload"
 "$PYTHON" -I "$(cygpath -w "$ROOT/.github/release/setup-payload.py")" pack \
   "$(cygpath -w "$stage/$LOWER-setup.exe")" "$(cygpath -w "$payload")" "$(cygpath -w "$setup")"
 # Installed and uninstalled as a user would, where it can run: a runner's profile, or when asked.

@@ -2,9 +2,13 @@
 # Packs one platform's release tarball, <cli>-<version>-<platform>.tar.gz, or <cli>-cli-… where it
 # holds the CLI alone, from a Cargo output directory, as Deadbolt's scripts/package-cli.sh: the CLI at the root; on glibc Linux the desktop
 # app (<lower>-desktop), its desktop entry (<BUNDLE_ID>.desktop), file types (<BUNDLE_ID>.mime.xml) and hicolor icons (icons/) beside
-# it, which install.sh installs; and on every platform the licence texts (scripts/brand.sh's
+# it, which install.sh installs, and the licence texts (scripts/brand.sh's
 # licences). On macOS the app ships as <Name>.app (the DMG and zip), on Windows in the
 # setup and as the portable app, beside the CLI alone (scripts/release-windows.sh).
+#
+# A tarball of the CLI alone holds nothing else, not even the licence texts: its `update` refuses
+# one that does (crates/release/src/tar.rs), in every version that is out. They are a file of
+# their own in the release (scripts/release-linux.sh).
 #
 #   scripts/package-cli.sh <version> <platform> <cargo output dir> <out>
 #
@@ -33,24 +37,14 @@ case "$platform" in
     link_entry "$APP" > "$stage/$ID.link.desktop"
     install -m644 "$ROOT/packaging/linux/mime.xml" "$stage/$ID.mime.xml"
     name=$CLI
-    files="$files $APP $ID.desktop $ID.link.desktop $ID.mime.xml icons"
+    # The notices are for what this tarball holds.
+    [ "$platform" = linux-x64 ] && triple=x86_64-unknown-linux-gnu || triple=aarch64-unknown-linux-gnu
+    licences "$stage" "$triple" "$APP" "$LOWER-cli"
+    files="$files $APP $ID.desktop $ID.link.desktop $ID.mime.xml icons $LICENCES"
     ;;
   linux-x64-musl | linux-arm64-musl | macos-x64 | macos-arm64) ;;
   *) echo "Unknown platform $platform." >&2; exit 1 ;;
 esac
-# The licence texts beside the binaries, the notices for what this tarball holds.
-case "$platform" in
-  linux-x64*) triple=x86_64-unknown-linux ;;
-  linux-arm64*) triple=aarch64-unknown-linux ;;
-  macos-x64) triple=x86_64-apple-darwin ;;
-  macos-arm64) triple=aarch64-apple-darwin ;;
-esac
-case "$platform" in
-  linux-x64 | linux-arm64) licences "$stage" "$triple-gnu" "$APP" "$LOWER-cli" ;;
-  linux-*-musl) licences "$stage" "$triple-musl" "$LOWER-cli" ;;
-  macos-*) licences "$stage" "$triple" "$LOWER-cli" ;;
-esac
-files="$files $LICENCES"
 
 mkdir -p "$out"
 tarball="$out/$name-$version-$platform.tar.gz"

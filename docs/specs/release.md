@@ -35,6 +35,7 @@
 - 除了应用，每次发布还有单独的命令行程序、`install.sh`（macOS 和 Linux）和 `install.ps1`（Windows）。安装脚本从最新发布的地址下载，先验证签名。
   - `install.sh` 整个读完才开始执行，下载断在半路时什么都不做。
   - 文件名里 Mac 一律写 `macos`。只含命令行的包叫 `lanti-cli-…`，从名字就看得出里面没有应用。
+  - 这种包里只有 `lanti` 一个文件。`lanti update` 只收这样的包：里面还有别的，就当是做坏了，不装。许可证文本另外放在 `lanti-cli-<版本>-licenses.txt`，和 Windows 的 `lanti-<版本>-windows-licenses.txt` 一样。留草稿时逐个核对，多了东西就停下。
   - 只装命令行的 `install-cli.sh` 和 `install-cli.ps1` 放在官网的根目录，从 GitHub 下载程序。它们和上面两个是同一份源文件，由 `scripts/site-docs.py` 生成，所以验证签名的代码只有一份。
     - 装到 `~/.local/bin`，Windows 上是 `%LOCALAPPDATA%\Programs\Lanti CLI`，并加进用户的 PATH。应用已经带来命令的，不重复装；同名的是别人的程序，不覆盖。Linux 上装静态的那份。
   - `install.sh` 在 macOS 上装应用，再像应用自己做的那样建命令的链接（11.4）。

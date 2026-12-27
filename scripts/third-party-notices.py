@@ -4,7 +4,8 @@ LICENSE-MIT, LICENSE-APACHE and NOTICE go with it):
 
   python3 scripts/third-party-notices.py <out file> [<target triple>] [<package>...]
 
-The target defaults to this machine's, the packages to the desktop app and the CLI (the
+The target defaults to this machine's (several, with commas between them, give one file for them
+all), the packages to the desktop app and the CLI (the
 Windows setup adds its own). The crates are the ones `cargo tree` lists for that target,
 normal dependencies with default features, as apps/desktop/build.rs lists them for About:
 registry and git crates and vendor/'s, not the workspace's own. For each it prints the name,
@@ -78,7 +79,9 @@ def host_target():
 
 def crates(target, packages):
     """(name, version, source, licence) for every third-party crate, sorted; and the names of all, the workspace's own too."""
-    args = [CARGO, "tree", "--locked", "--offline", "-e", "normal", "--target", target, "--prefix", "none", "-f", "{p}\t{l}"]
+    args = [CARGO, "tree", "--locked", "--offline", "-e", "normal", "--prefix", "none", "-f", "{p}\t{l}"]
+    for t in target.split(","):
+        args += ["--target", t]
     for p in packages:
         args += ["-p", p]
     tree = subprocess.run(args, cwd=ROOT, capture_output=True, text=True)
@@ -237,7 +240,7 @@ def main():
     rule = "=" * 78
     intro = [
         "The app and its command-line tool are free software under the GNU Affero General Public License, version 3 (LICENSE, beside this file). The PDF reader they are built on is also available under the MIT or Apache 2.0 licence (LICENSE-MIT, LICENSE-APACHE); NOTICE says which parts are which.",
-        f"They are built for {target} with the {len(rows)} open-source crates below, and carry the other material after them. Every licence text these ship follows, each text once, after the crates and files it comes with.",
+        f"They are built for {' and '.join(target.split(','))} with the {len(rows)} open-source crates below, and carry the other material after them. Every licence text these ship follows, each text once, after the crates and files it comes with.",
     ]
     parts = ["Third-party notices", rule]
     for paragraph in intro:

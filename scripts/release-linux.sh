@@ -3,6 +3,8 @@
 # workflow's build-linux jobs publish it, into dist/ or <out>:
 #   <cli>-<v>-linux-<arch>.tar.gz        <cli>, <lower>-desktop, its desktop entry and icon
 #   <cli>-cli-<v>-linux-<arch>-musl.tar.gz <cli> alone, static: Alpine, containers, older glibc
+#   <cli>-cli-<v>-licenses.txt           (x64) the licence texts of the tarballs that hold <cli> alone,
+#                                        the Mac's too: they can't carry them (scripts/package-cli.sh)
 #   <cli>-<v>-linux-<arch>.deb, .rpm     /usr/bin/<cli> and <lower>-desktop, desktop entry, icon
 #   <cli>-<v>-linux-<arch>.AppImage      the app in one file
 #   SHA256SUMS                           their checksums
@@ -64,6 +66,7 @@ for command in docker rustup readelf objdump strings; do
   command -v "$command" >/dev/null 2>&1 || { echo "Linux release builds need $command." >&2; exit 1; }
 done
 rm -f "$out/$CLI-$v-linux-$label".* "$out/$CLI_FILE-$v-linux-$label-musl.tar.gz" "$out/SHA256SUMS"
+[ "$label" != x64 ] || rm -f "$out/$CLI_FILE-$v-licenses.txt"
 
 # The pinned toolchain (rust-toolchain.toml) and its musl target, mounted into the builders.
 ! part static || rustup target add "$musl" >&2
@@ -160,7 +163,17 @@ fi
 # The packages' notices read the crates' sources where the builds above fetched them.
 CARGO_HOME=$ROOT/target/linux/cargo-home
 export CARGO_HOME
-! part static || scripts/package-cli.sh "$v" "linux-$label-musl" "$static" "$out" >/dev/null
+if part static; then
+  scripts/package-cli.sh "$v" "linux-$label-musl" "$static" "$out" >/dev/null
+  if [ "$label" = x64 ]; then
+    alone="x86_64-unknown-linux-musl aarch64-unknown-linux-musl aarch64-apple-darwin"
+    for triple in $alone; do cargo fetch --locked --target "$triple" >&2; done
+    texts=$(mktemp -d)
+    licences "$texts" "$(echo "$alone" | tr ' ' ,)" "$LOWER-cli"
+    licences_file "$out/$CLI_FILE-$v-licenses.txt" "$texts"
+    rm -rf "$texts"
+  fi
+fi
 case "$only" in
   app) cp "$gnu/$APP" "$out/" ;;
   cli) cp "$gnu/$CLI" "$out/" ;;

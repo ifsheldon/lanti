@@ -33,9 +33,9 @@ VERSION=$(pkg_version "$ROOT/apps/desktop/Cargo.toml")
 # and the app's updater (updater/launcher.rs) have the same list.
 LICENCES="LICENSE LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES.txt"
 
-# licences <dir> [<target triple> [<package>...]]: the licence texts every package carries, into
-# <dir>: LICENSE (the apps' own, AGPL-3.0), upstream's LICENSE-MIT and LICENSE-APACHE, NOTICE,
-# and THIRD-PARTY-NOTICES.txt (scripts/third-party-notices.py) for that target's build of those
+# licences <dir> [<target triple>[,<another>...] [<package>...]]: the licence texts every package
+# carries, into <dir>: LICENSE (the apps' own, AGPL-3.0), upstream's LICENSE-MIT and LICENSE-APACHE,
+# NOTICE, and THIRD-PARTY-NOTICES.txt (scripts/third-party-notices.py) for that target's build of those
 # packages (this machine's, the desktop app and the CLI, by default). About links to the last.
 licences() {
   licences_dir=$1
@@ -43,6 +43,16 @@ licences() {
   mkdir -p "$licences_dir"
   for f in ${LICENCES% *}; do cp "$ROOT/$f" "$licences_dir/$f"; done
   "${PYTHON:-python3}" "$ROOT/scripts/third-party-notices.py" "$licences_dir/THIRD-PARTY-NOTICES.txt" "$@" >&2
+}
+
+# licences_file <file> <dir>: the texts `licences` put in <dir>, as one file: the release's, for its
+# files that hold a program alone and can't carry them.
+licences_file() {
+  for f in $LICENCES; do
+    printf '===== %s =====\n\n' "$f"
+    cat "$2/$f"
+    echo
+  done > "$1"
 }
 
 # root_tar <tarball> <arguments>: packs a release's tarball. Its files belong to root, by number, not

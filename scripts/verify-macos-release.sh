@@ -12,7 +12,7 @@
 #   DMG must also be notarized and stapled and pass Gatekeeper, and be what the updaters of the
 #   installed versions take; ad hoc, they can't. --signed insists on a Developer ID.
 # - The app starts: a headless snapshot of its window (Rune's --snap).
-# - The CLI's tarball holds that CLI and the licence texts.
+# - The CLI's tarball holds that CLI and nothing else, or its `update` refuses it.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 . "$ROOT/scripts/brand.sh"
@@ -94,11 +94,8 @@ diff -qr "$check/dmg/$NAME.app" "$check/zip/$NAME.app"
   die "$NAME.app did not start (--snap)."
 [ "$(head -c 8 "$check/snap.png" | xxd -p)" = 89504e470d0a1a0a ] || die "$NAME.app's snapshot is not a PNG."
 
+[ "$(tar -tzf "$dir/$CLI_FILE-$v-macos-arm64.tar.gz")" = "$CLI" ] || die "The CLI's tarball doesn't hold $CLI alone."
 mkdir "$check/cli"
 tar -xzf "$dir/$CLI_FILE-$v-macos-arm64.tar.gz" -C "$check/cli"
-for file in "$CLI" $LICENCES; do
-  [ -s "$check/cli/$file" ] || die "The CLI's tarball has no $file."
-done
-[ "$(find "$check/cli" -type f | wc -l | tr -d ' ')" = 6 ] || die "The CLI's tarball holds more than $CLI and the licence texts."
 cmp "$check/cli/$CLI" "$check/zip/$NAME.app/Contents/Helpers/$CLI" || die "The CLI's tarball and the app hold different ones."
 echo "Verified $NAME $v for macOS."

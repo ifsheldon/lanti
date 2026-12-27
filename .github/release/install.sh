@@ -389,9 +389,11 @@ else
       mv -f "$dir/.$file.partial" "$dir/$file"
     fi
   done
-  mkdir -p "$shared"
+  # The app's; the command alone comes without them.
   for text in $texts; do
-    [ ! -f "$tmp/unpacked/$text" ] || cp "$tmp/unpacked/$text" "$shared/$text"
+    [ -f "$tmp/unpacked/$text" ] || continue
+    mkdir -p "$shared"
+    cp "$tmp/unpacked/$text" "$shared/$text"
   done
   installed="$("$dir/$cli" --version)" || fail "$dir/$cli is there now, but doesn't run on this system"
   echo "Installed $installed to $dir/$cli"

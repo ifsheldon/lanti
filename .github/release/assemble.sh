@@ -12,7 +12,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 in=$(posix "$1")
 dist=$(posix "$2")
 v=$RELEASE_VERSION
-files=("$NAME-$v-macos-arm64.zip" "$NAME-$v-macos-arm64.dmg" "$CLI_FILE-$v-macos-arm64.tar.gz" "$CLI-$v-windows-licenses.txt")
+files=("$NAME-$v-macos-arm64.zip" "$NAME-$v-macos-arm64.dmg" "$CLI_FILE-$v-macos-arm64.tar.gz"
+  "$CLI-$v-windows-licenses.txt" "$CLI_FILE-$v-licenses.txt")
 for arch in x64 arm64; do
   files+=("$CLI-$v-linux-$arch.tar.gz" "$CLI_FILE-$v-linux-$arch-musl.tar.gz" "$CLI-$v-linux-$arch.deb"
     "$CLI-$v-linux-$arch.rpm" "$CLI-$v-linux-$arch.AppImage"
@@ -31,6 +32,12 @@ for file in "$in"/*/*; do
 done
 for release in "${files[@]}"; do
   [ -f "$dist/$release" ] || die "The release lacks $release."
+done
+# The CLI's `update` takes a tarball of the CLI alone only when it holds nothing else
+# (crates/release/src/tar.rs). 0.1.0's and 0.1.1's had the licence texts in them too, and none could be
+# updated to 0.1.1.
+for file in "$dist/$CLI_FILE-$v"-*.tar.gz; do
+  [ "$(tar -tzf "$file")" = "$CLI" ] || die "$(basename "$file") doesn't hold $CLI alone."
 done
 bash "$here/sign-rpm.sh" "$dist"
 bash "$here/render-install.sh" "$dist/install.sh"
