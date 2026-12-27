@@ -62,7 +62,7 @@ pub struct LibRelocateDoc {
 /// write the file when something changed (unless `dry_run`).
 pub fn relocate_item(item: &Item, password: Option<&str>, dry_run: bool) -> Result<LibRelocateDoc, Fail> {
     let done = relocate::relocate_item(&item.dir, password, Run::dry_if(dry_run)).map_err(fail)?;
-    let results = done.results.into_iter().map(|(file, r)| RelocationDoc { id: r.id, file, outcome: r.outcome.as_str(), page: r.page, new_page: r.new_page, matches: r.matches, context_matches: r.context_matches, changed: r.changed }).collect();
+    let results = done.results.into_iter().map(|r| RelocationDoc { id: r.id, file: r.file, outcome: r.outcome.as_str(), page: r.page, new_page: r.new_page, matches: r.matches, context_matches: r.context_matches, changed: r.changed }).collect();
     Ok(LibRelocateDoc { schema: schema("lib-relocate"), key: item.key.clone(), annotation_file: item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(), dry_run, written: done.written, results, missing: done.missing })
 }
 

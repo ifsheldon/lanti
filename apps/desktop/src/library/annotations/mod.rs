@@ -385,7 +385,7 @@ fn draw(s: &mut App, i: usize) {
     let layer = Layer::of(&ed.doc, &list, &file, &hidden.iter().map(String::as_str).collect::<Vec<_>>());
     let drawn = layer.lay(&mut ed.doc);
     let (map, n) = ((ed.doc.revision(), Placing::of(&ed.doc)), ed.doc.layer().len());
-    let refs: Rc<[Known]> = drawn.into_iter().map(|(id, page, r)| (r, id.into(), page)).collect();
+    let refs: Rc<[Known]> = drawn.into_iter().map(|d| (d.annot, d.id.into(), d.page)).collect();
     let Some(m) = mode_mut(s, i) else { return };
     let old = std::mem::replace(&mut m.shown.refs, refs);
     (m.shown.layer, m.shown.pages) = (n > 0, Some(map));

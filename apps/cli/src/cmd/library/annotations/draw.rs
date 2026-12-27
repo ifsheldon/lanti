@@ -89,8 +89,8 @@ fn laid(input: &Input, open: impl FnOnce() -> Result<EditDoc, Fail>) -> Result<O
     }
     let mut ed = open().map_err(Unread::Command)?;
     let mut per_page = vec![0; ed.page_count()];
-    for (_, page, _) in Layer::of(&ed, &found.annotations, &file, &hidden).lay(&mut ed) {
-        per_page[page] += 1;
+    for mark in Layer::of(&ed, &found.annotations, &file, &hidden).lay(&mut ed) {
+        per_page[mark.page] += 1;
     }
     Ok(Some((ed, per_page)))
 }

@@ -43,6 +43,8 @@ impl Outcome {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Relocation {
     pub id: String,
+    /// The attachment it is on.
+    pub file: String,
     pub outcome: Outcome,
     /// 1-based, before and after.
     pub page: u64,
@@ -113,7 +115,7 @@ fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> Resu
         let was_unlocated = a.unlocated();
         let (before, after) = (folded(a.get("before").and_then(Json::as_str).unwrap_or("")), folded(a.get("after").and_then(Json::as_str).unwrap_or("")));
         let in_context: Vec<&QuoteMatch> = found.iter().filter(|m| folded(&m.passage.before).ends_with(&before) && folded(&m.passage.after).starts_with(&after)).collect();
-        let mut r = Relocation { id, outcome: Outcome::Kept, page, new_page: page, matches: found.len(), context_matches: in_context.len(), changed: false };
+        let mut r = Relocation { id, file: attachment.to_string(), outcome: Outcome::Kept, page, new_page: page, matches: found.len(), context_matches: in_context.len(), changed: false };
         if found.iter().any(|m| same_place(a, m)) || on_its_quote(doc, a, &q) {
             r.outcome = if was_unlocated { Outcome::Found } else { Outcome::Kept };
         } else {
@@ -151,9 +153,8 @@ fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> Resu
 /// What [`relocate_item`] did to one item.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ItemRelocation {
-    /// Each annotation on text checked: the attachment it is on, and what happened, by attachment
-    /// name then the file's order.
-    pub results: Vec<(String, Relocation)>,
+    /// Each annotation on text checked, by attachment name then the file's order.
+    pub results: Vec<Relocation>,
     /// Attachments annotations point at that aren't on disk (or aren't a file name in the
     /// folder): their annotations weren't checked.
     pub missing: Vec<String>,
@@ -164,7 +165,7 @@ pub struct ItemRelocation {
 impl ItemRelocation {
     /// In counts, as adding reports it.
     pub fn counts(self) -> Relocated {
-        let n = |o: Outcome| self.results.iter().filter(|(_, r)| r.outcome == o).count();
+        let n = |o: Outcome| self.results.iter().filter(|r| r.outcome == o).count();
         Relocated { checked: self.results.len(), moved: n(Outcome::Moved), unlocated: n(Outcome::Unlocated), missing: self.missing }
     }
 }
@@ -199,10 +200,9 @@ pub fn relocate_item(dir: &Path, password: Option<&str>, run: Run) -> Result<Ite
                 continue;
             }
             let doc = open(dir, &name, password)?;
-            let rs = relocate(&doc, file, &name).map_err(|e| e.at(&path))?;
-            out.results.extend(rs.into_iter().map(|r| (name.clone(), r)));
+            out.results.extend(relocate(&doc, file, &name).map_err(|e| e.at(&path))?);
         }
-        out.written = run == Run::Real && out.results.iter().any(|(_, r)| r.changed);
+        out.written = run == Run::Real && out.results.iter().any(|r| r.changed);
         Ok(out)
     };
     match run {

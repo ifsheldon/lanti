@@ -445,6 +445,16 @@ pub struct Drawing {
     pub op: Op,
 }
 
+/// A mark [`Layer::lay`] drew.
+pub struct Laid {
+    /// Its record's.
+    pub id: String,
+    /// Of the edited document, from 0.
+    pub page: usize,
+    /// The annotation on that page.
+    pub annot: Ref,
+}
+
 impl Layer {
     /// Each record of `file` in `list` that is located and of a kind the editor draws, on every
     /// page of `doc` that shows its page of the attachment.
@@ -468,15 +478,15 @@ impl Layer {
         Layer { hide: crate::own::hide_op(doc, hidden), marks }
     }
 
-    /// Lay it over `doc` in place of the layer it has (`EditDoc::set_layer`): the id, the page and
-    /// the object of each mark that could be drawn.
-    pub fn lay(self, doc: &mut EditDoc) -> Vec<(String, usize, Ref)> {
+    /// Lay it over `doc` in place of the layer it has (`EditDoc::set_layer`): the marks that
+    /// could be drawn.
+    pub fn lay(self, doc: &mut EditDoc) -> Vec<Laid> {
         let Layer { hide, marks } = self;
         let first = usize::from(hide.is_some());
         let (at, ops): (Vec<_>, Vec<_>) = marks.into_iter().map(|m| ((m.id, m.page), m.op)).unzip();
         let results = doc.set_layer(hide.into_iter().chain(ops).collect());
         let drawn = results.into_iter().skip(first).zip(at);
-        drawn.filter_map(|(r, (id, page))| if let Ok(OpResult::Annot(r)) = r { Some((id, page, r)) } else { None }).collect()
+        drawn.filter_map(|(r, (id, page))| if let Ok(OpResult::Annot(annot)) = r { Some(Laid { id, page, annot }) } else { None }).collect()
     }
 }
 
@@ -485,7 +495,7 @@ pub fn add_op(page: usize, markup: Markup, id: &str, date: String) -> Op {
     Op::AddMarkup { page, id: name_of(id, &markup.shape), markup, date }
 }
 
-/// A new record for a mark on page `page` of the attachment (1-based in the file): its look, its
+/// A new record for a mark on page `page` of the attachment (from 0; the record counts from 1): its look, its
 /// words and who made it from the markup, its place from `space`; `passage` is the text under a mark
 /// on text, when there is any. `id` and `created` are the caller's (the file gives the id when it
 /// is added). A quote the search has nothing to look for in (a box over a line-end soft hyphen
