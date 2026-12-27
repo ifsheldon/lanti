@@ -223,8 +223,7 @@ impl Engine {
         }
         if let Some(l) = layout {
             self.run(&l.nodes);
-            let ends = area.layouts.iter().any(|l| !l.look.suffix.is_empty());
-            if !citing && ends {
+            if !citing {
                 let suffix = l.look.suffix.clone();
                 if let Some(top) = self.t.stack.last_mut() {
                     if style.displays {

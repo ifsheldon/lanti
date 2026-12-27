@@ -615,7 +615,10 @@ impl DateLook {
 struct Compiler<'a, 'i> {
     root: Xml<'a, 'i>,
     style: Style,
-    by_name: HashMap<&'a str, usize>,
+    by_name: HashMap<(bool, &'a str), usize>,
+    /// In a `<sort>`, whose macros are compiled apart: what names take over from those before them
+    /// depends on what was compiled in between.
+    sorting: bool,
     open: Vec<&'a str>,
     default_locale: String,
     in_citation: bool,
@@ -700,6 +703,7 @@ impl Style {
             root,
             style,
             by_name: HashMap::new(),
+            sorting: false,
             open: Vec::new(),
             default_locale,
             in_citation: true,
@@ -860,8 +864,10 @@ impl<'a, 'i> Compiler<'a, 'i> {
                 v => KeyOf::Variable(v.to_owned()),
             }
         } else {
-            let i = self.call(get(&a, "macro").unwrap_or_default())?;
-            KeyOf::Macro(i)
+            self.sorting = true;
+            let i = self.call(get(&a, "macro").unwrap_or_default());
+            self.sorting = false;
+            KeyOf::Macro(i?)
         };
         self.level = 0;
         Ok(Key { of, descending: get(&a, "sort") == Some("descending"), opts: own })
@@ -875,7 +881,7 @@ impl<'a, 'i> Compiler<'a, 'i> {
 
     /// The macro, compiled the first time it is asked for.
     fn call(&mut self, name: &str) -> Result<usize> {
-        if let Some(&i) = self.by_name.get(name) {
+        if let Some(&i) = self.by_name.get(&(self.sorting, name)) {
             if self.open.contains(&name) {
                 return Err(Error::Loop(name.to_owned()));
             }
@@ -886,7 +892,7 @@ impl<'a, 'i> Compiler<'a, 'i> {
         let name = n.attribute("name").unwrap_or_default();
         let i = self.style.macros.len();
         self.style.macros.push(Macro::default());
-        self.by_name.insert(name, i);
+        self.by_name.insert((self.sorting, name), i);
         self.open.push(name);
         let level = std::mem::replace(&mut self.level, 2);
         let substitute = std::mem::replace(&mut self.substitute, 0);
@@ -1118,7 +1124,7 @@ impl<'a, 'i> Compiler<'a, 'i> {
                     let num = |k| get(&own, k).and_then(|v| v.parse().ok()).unwrap_or(0);
                     out.name = Some(Name { look: look(&own), opts: NameOpts::read(&own, true), suppress_min: num("suppress-min"), suppress_max: num("suppress-max") });
                 }
-                "et-al" => self.et_al = Some((look(&ca), get(&ca, "term").map(str::to_owned))),
+                "et-al" => out.et_al = Some((look(&ca), get(&ca, "term").map(str::to_owned))),
                 "label" => {
                     let l = label(&ca);
                     if named { out.after = Some(l) } else { out.before = Some(l) }
@@ -1150,12 +1156,10 @@ impl<'a, 'i> Compiler<'a, 'i> {
         }
         out.family.clone_from(&self.family);
         out.given.clone_from(&self.given);
-        out.et_al.clone_from(&self.et_al);
         self.names_level -= 1;
         if self.names_level == 0 {
             self.family = None;
             self.given = None;
-            self.et_al = None;
         }
         Ok(out)
     }
