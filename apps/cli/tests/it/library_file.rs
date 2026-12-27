@@ -151,6 +151,14 @@ fn crossref_finds_one_entry_everywhere() {
     assert_eq!((&items[0]["container-title"], &items[0]["issued"]["date-parts"][0][0]), (&json!("P"), &json!(2001)), "{v}");
 }
 
+/// The `and` between two short names is most of their letters, and is no name that got lost.
+#[test]
+fn short_names_are_kept() {
+    let (d, ..) = folder("short-names", &[("a.bib", "@article{a, title = {T}, author = {张, 三 and 李, 四}}\n")]);
+    let (v, code) = json(&d, &["convert", "a.bib", "--to", "ris", "--strict"]);
+    assert!(code == 0 && v["text"].as_str().is_some_and(|t| t.contains("AU  - 李, 四")), "{v}");
+}
+
 /// A macro made of another is their text, and a name's accent isn't a particle.
 #[test]
 fn macros_and_accents_read() {

@@ -158,6 +158,10 @@ impl Said {
         }
         let (mut all, mut missing) = (0, 0);
         for x in &w {
+            // What joins BibTeX's names isn't one: next to `张, 三` it is most of the letters.
+            if x == "and" {
+                continue;
+            }
             // An initial stands for a name that is there in full.
             let mut letters = x.chars();
             let initial = letters.next().filter(|c| w.len() > 1 && c.is_alphabetic() && letters.next().is_none());
