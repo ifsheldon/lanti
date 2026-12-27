@@ -6,8 +6,7 @@ mod complete;
 mod fill;
 
 use crate::marks::Writer;
-use crate::plan::{FileJob, ItemJob, Left, LoosePicture, MoreJob, Plan, Problem};
-use crate::source::Data;
+use crate::plan::{FileJob, ItemJob, Left, LoosePicture, MoreJob, Plan, Problem, ProblemKind};
 use fill::{Came, Run, records, with_words};
 use lanti_library::fsio::{self, write_atomic};
 use lanti_library::ingest::Staged;
@@ -290,7 +289,7 @@ impl<'a> Here<'a> {
                 Ok(()) => out.links += 1,
                 Err(e) => {
                     let name = c.file_name().unwrap_or_default().to_string_lossy();
-                    out.problems.push(Problem::of_file("link_failed", &name, format!("it isn't linked in {} ({}): `lib link` does it", c.display(), e.message)));
+                    out.problems.push(Problem::new(ProblemKind::LinkFailed(name.into_owned()), format!("it isn't linked in {} ({}): `lib link` does it", c.display(), e.message)));
                 }
             }
         }
@@ -518,7 +517,7 @@ fn loose(run: &Run, report: &mut Report) {
             Err(e) => {
                 let name = p.to.file_name().unwrap_or_default().to_string_lossy();
                 let at = e.path.as_deref().unwrap_or(&p.to).display();
-                report.note_problems.push((String::new(), Problem::of_file("unreadable_file", &name, format!("{at}: {}", e.message))));
+                report.note_problems.push((String::new(), Problem::new(ProblemKind::UnreadableFile(name.into_owned()), format!("{at}: {}", e.message))));
             }
         }
     }
@@ -545,15 +544,16 @@ fn relate(plan: &Plan, lib: &mut Library, items: &mut [Outcome]) {
     if let Err(e) = related::apply(lib, &Change { add, remove: Vec::new() }) {
         let theirs: HashSet<&str> = plan.items.iter().filter(|j| !pairs(j).is_empty()).map(|j| j.link.as_str()).collect();
         for out in items.iter_mut().filter(|o| matches!(o.status, Status::Imported) && theirs.contains(o.link.as_str())) {
-            out.problems.push(Problem::new("relate_failed", format!("what it is related to in Zotero isn't written here: {}", e.message)));
+            out.problems.push(Problem::new(ProblemKind::RelateFailed, format!("what it is related to in Zotero isn't written here: {}", e.message)));
         }
     }
 }
 
-/// Carry out `plan` in the project `lib` was read from. `progress` is called as
+/// Carry out `plan` in the project `lib` was read from, the one the plan was made for. `by` is who
+/// made the annotations that don't say. `progress` is called as
 /// items are ready to go in; `stop` ends the import between two items, and what is in by then
 /// stays: importing again goes on from there.
-pub fn run(plan: &Plan, data: &Data, lib: &mut Library, by: Option<&str>, stop: &AtomicBool, progress: &(dyn Fn(Progress) + Sync)) -> Report {
+pub fn run(plan: &Plan, lib: &mut Library, by: Option<&str>, stop: &AtomicBool, progress: &(dyn Fn(Progress) + Sync)) -> Report {
     let mut report = Report { items: left(plan), ..Report::default() };
     let total = plan.items.len() + plan.more.len();
     progress(Progress { done: 0, total });
@@ -567,7 +567,7 @@ pub fn run(plan: &Plan, data: &Data, lib: &mut Library, by: Option<&str>, stop: 
             return report;
         }
     }
-    let run = Run { plan, data, by, refs, full: AtomicBool::new(false) };
+    let run = Run { plan, by, refs, full: AtomicBool::new(false) };
     let (made, error) = items(&run, lib, stop, &|done| progress(Progress { done, total }));
     let done = AtomicUsize::new(made.len());
     report.stopped = error.is_some() || made.len() < plan.items.len();

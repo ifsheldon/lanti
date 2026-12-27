@@ -4,8 +4,8 @@
 use super::{Outcome, ReadAt};
 use crate::marks;
 use crate::note::{Names, to_markdown};
-use crate::plan::{FileJob, NoteJob, Plan, Problem, TextJob, cited};
-use crate::source::{Annotation as Mark, Attachment, Data};
+use crate::plan::{FileJob, NoteJob, Plan, Problem, ProblemKind, TextJob, cited};
+use crate::source::{Annotation as Mark, Attachment};
 use lanti_library::annotate::id_seed;
 use lanti_files::clone::copy_file;
 use lanti_library::fsio::write_atomic;
@@ -20,8 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// What every part of an import looks at.
 pub(super) struct Run<'a> {
-    pub(super) plan: &'a Plan,
-    pub(super) data: &'a Data,
+    pub(super) plan: &'a Plan<'a>,
     /// Who made the annotations that don't say.
     pub(super) by: Option<&'a str>,
     /// The project's reference directories.
@@ -31,7 +30,7 @@ pub(super) struct Run<'a> {
 }
 
 struct NoteNames<'a> {
-    plan: &'a Plan,
+    plan: &'a Plan<'a>,
     job: &'a NoteJob,
 }
 
@@ -100,7 +99,7 @@ impl Run<'_> {
                 Err(Error::io(from, e))
             }
             Err(e) => {
-                problems.push(Problem::of_file("unreadable_file", &from.file_name().unwrap_or_default().to_string_lossy(), format!("{}: {e}", from.display())));
+                problems.push(Problem::new(ProblemKind::UnreadableFile(from.file_name().unwrap_or_default().to_string_lossy().into_owned()), format!("{}: {e}", from.display())));
                 Ok(None)
             }
         }
@@ -110,7 +109,7 @@ impl Run<'_> {
     pub(super) fn files<'j>(&'j self, dir: &Path, files: &'j [FileJob], out: &mut Outcome) -> Result<Vec<Came<'j>>> {
         let mut all = Vec::with_capacity(files.len());
         for job in files {
-            let Some(of) = self.data.attachments.get(job.attachment) else { continue };
+            let Some(of) = self.plan.data.attachments.get(job.attachment) else { continue };
             let mut came = Came { job, of, hash: None, left: job.places().collect() };
             if let Some(from) = &job.from {
                 let to = dir.join(&job.name);
@@ -189,7 +188,7 @@ pub(super) fn records(plan: &Plan, f: &FileJob, writer: &marks::Writer, out: &mu
     for m in plan.marks.get(&f.attachment).into_iter().flatten().filter(|_| f.marks) {
         let records = writer.records(m);
         if records.is_empty() {
-            out.problems.push(Problem::of_file("annotation_skipped", &f.name, skipped(m, &f.name)));
+            out.problems.push(Problem::new(ProblemKind::AnnotationSkipped(f.name.clone()), skipped(m, &f.name)));
             continue;
         }
         out.annotations += 1;
@@ -199,7 +198,7 @@ pub(super) fn records(plan: &Plan, f: &FileJob, writer: &marks::Writer, out: &mu
 }
 
 /// The marks a note can have, of those on its file: the ones that say something.
-pub(super) fn with_words<'a>(plan: &'a Plan, t: &TextJob) -> Vec<&'a Mark> {
+pub(super) fn with_words<'a>(plan: &'a Plan<'_>, t: &TextJob) -> Vec<&'a Mark> {
     plan.marks.get(&t.attachment).into_iter().flatten().filter(|m| marks::has_words(m)).collect()
 }
 

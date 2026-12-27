@@ -247,19 +247,28 @@ pub const MINE: &str = "My Library";
 /// A person's library or a group's.
 #[derive(Clone, Debug)]
 pub struct Library {
+    /// Its number in this database. A group has another, the same on every computer ([`Group::id`]).
     pub id: i64,
-    /// `None`: the person's own ([`MINE`]).
-    pub group: Option<(i64, String)>,
+    /// `None`: the person's own.
+    pub group: Option<Group>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Group {
+    /// Its number on zotero.org.
+    pub id: i64,
+    pub name: String,
 }
 
 impl Library {
+    /// The group's name, or what Zotero calls the person's own library, `My Library`.
     pub fn name(&self) -> &str {
-        self.group.as_ref().map_or(MINE, |(_, name)| name)
+        self.group.as_ref().map_or(MINE, |g| &g.name)
     }
 
     /// The path of its items in Zotero's own links.
-    pub fn path(&self) -> String {
-        self.group.as_ref().map_or_else(|| "library".to_string(), |(id, _)| format!("groups/{id}"))
+    pub(crate) fn path(&self) -> String {
+        self.group.as_ref().map_or_else(|| "library".to_string(), |g| format!("groups/{}", g.id))
     }
 }
 
@@ -368,30 +377,50 @@ pub struct Annotation {
 }
 
 /// A Zotero database's contents: every library but the feeds, without what is in the trash.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Data {
+    /// Where it was read, and its files are.
+    pub at: Location,
+    /// The person's own first.
     pub libraries: Vec<Library>,
-    pub collections: Vec<Collection>,
-    pub items: Vec<Item>,
-    pub attachments: Vec<Attachment>,
-    pub notes: Vec<Note>,
-    pub annotations: Vec<Annotation>,
-    /// How many items are in each library's trash, and stay there.
+    pub(crate) collections: Vec<Collection>,
+    pub(crate) items: Vec<Item>,
+    pub(crate) attachments: Vec<Attachment>,
+    pub(crate) notes: Vec<Note>,
+    pub(crate) annotations: Vec<Annotation>,
+    /// How many items are in each library's trash, and stay there, by [`Library::id`].
     pub trashed: HashMap<i64, usize>,
     /// Better BibTeX's keys by library and item key.
-    pub bbt_keys: HashMap<(i64, String), String>,
+    pub(crate) bbt_keys: HashMap<(i64, String), String>,
 }
 
 impl Data {
-    /// How many items an import of the library `id` has to make: its items, and the files that
+    /// How many items an import of the library `id` ([`Library::id`]) has to make: its items, and the files that
     /// are in none.
     pub fn items_in(&self, id: i64) -> usize {
         self.items.iter().filter(|i| i.object.library == id).count() + self.attachments.iter().filter(|a| a.object.library == id && a.parent.is_none() && a.held != Held::Embedded).count()
     }
 
-    /// Whether files are linked from a folder of the person's that `at` doesn't name.
-    pub fn lacks_linked_base(&self, at: &Location) -> bool {
-        at.linked_base.is_none() && self.attachments.iter().any(|a| a.held == Held::Linked && a.path.starts_with(BASE))
+    /// The ids of the libraries `names` name, each a library's name without case or a group's
+    /// number; an empty one is the person's own. Two groups of one name are both meant.
+    pub fn libraries_named(&self, names: &[String]) -> Result<Vec<i64>> {
+        let mut out = Vec::new();
+        for n in names {
+            let own = n.trim().is_empty() || n.eq_ignore_ascii_case(MINE);
+            let before = out.len();
+            out.extend(self.libraries.iter().filter(|l| l.group.as_ref().map_or(own, |g| g.name.eq_ignore_ascii_case(n) || g.id.to_string() == *n)).map(|l| l.id));
+            if out.len() == before {
+                let there: Vec<&str> = self.libraries.iter().map(Library::name).collect();
+                return Err(Error::new("no_such_library", format!("Zotero has no library {n:?}: it has {}", there.join(", "))));
+            }
+        }
+        Ok(out)
+    }
+
+    /// Whether files are linked from a folder of the person's that no profile names
+    /// ([`Location::linked_base`]).
+    pub fn lacks_linked_base(&self) -> bool {
+        self.at.linked_base.is_none() && self.attachments.iter().any(|a| a.held == Held::Linked && a.path.starts_with(BASE))
     }
 }
 
@@ -429,13 +458,13 @@ pub fn uri_path(uri: &str) -> Option<String> {
 
 /// The person's library, then their groups.
 fn libraries(db: &Db) -> Result<Vec<Library>> {
-    let groups: HashMap<i64, (i64, String)> = db.rows_if("groups", &["groupID", "libraryID", "name"], "SELECT libraryID, groupID, name FROM groups")?.iter().map(|r| (r.int(0), (r.int(1), r.text(2)))).collect();
+    let groups: HashMap<i64, Group> = db.rows_if("groups", &["groupID", "libraryID", "name"], "SELECT libraryID, groupID, name FROM groups")?.iter().map(|r| (r.int(0), Group { id: r.int(1), name: r.text(2) })).collect();
     let mut out = Vec::new();
     for r in db.rows("SELECT libraryID, type FROM libraries ORDER BY type != 'user', libraryID")? {
         let id = r.int(0);
         match r.text(1).as_str() {
             "user" => out.push(Library { id, group: None }),
-            "group" => out.push(Library { id, group: Some(groups.get(&id).cloned().unwrap_or_else(|| (id, format!("Group {id}")))) }),
+            "group" => out.push(Library { id, group: Some(groups.get(&id).cloned().unwrap_or_else(|| Group { id, name: format!("Group {id}") })) }),
             // Feeds, and "My Publications" of old: copies of what is elsewhere.
             _ => {}
         }
@@ -501,7 +530,17 @@ pub fn read(at: &Location) -> Result<Data> {
     if !db.has("libraries", &["libraryID", "type"]) || !db.has("items", &["itemID", "libraryID", "key", "dateAdded"]) || !db.has("itemAttachments", &["parentItemID", "linkMode"]) {
         return Err(Error::new("unsupported_zotero", "this isn't a Zotero 5 or newer database: open it once with a current Zotero, which brings it up to date").at(&path));
     }
-    let mut data = Data { libraries: libraries(&db)?, ..Data::default() };
+    let mut data = Data {
+        at: at.clone(),
+        libraries: libraries(&db)?,
+        collections: Vec::new(),
+        items: Vec::new(),
+        attachments: Vec::new(),
+        notes: Vec::new(),
+        annotations: Vec::new(),
+        trashed: HashMap::new(),
+        bbt_keys: HashMap::new(),
+    };
     let known: HashSet<i64> = data.libraries.iter().map(|l| l.id).collect();
 
     let gone: HashSet<i64> = db.rows("SELECT itemID FROM deletedItems")?.iter().map(|r| r.int(0)).collect();
@@ -567,7 +606,7 @@ pub fn read(at: &Location) -> Result<Data> {
                     4 => Held::Embedded,
                     _ => Held::Stored,
                 };
-                let lib = data.libraries.iter().find(|l| l.id == object.library).and_then(|l| l.group.as_ref()).map_or_else(|| "u".to_string(), |(g, _)| format!("g{g}"));
+                let lib = data.libraries.iter().find(|l| l.id == object.library).and_then(|l| l.group.as_ref()).map_or_else(|| "u".to_string(), |g| format!("g{}", g.id));
                 let page = pages.get(&(lib, object.key.clone())).copied();
                 let note = notes.get(id).map_or_default(|n| n.2.clone());
                 data.attachments.push(Attachment { parent: r.opt_int(1), held, mime: r.text(3), path: r.text(4), title: title_of(&f, "title"), url: title_of(&f, "url"), note, collections: within, page, object });

@@ -33,7 +33,7 @@ impl Folders {
         let mut f = Folders { refs, tops: HashMap::new(), of: HashMap::new(), taken: HashMap::new(), disk: HashMap::new(), made: Vec::new() };
         for l in libraries {
             let top = match &l.group {
-                Some((_, name)) => f.place(l.id, base, name),
+                Some(g) => f.place(l.id, base, &g.name),
                 None => base.clone(),
             };
             f.tops.insert(l.id, top.clone());

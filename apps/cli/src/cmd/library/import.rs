@@ -196,7 +196,7 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
     let collection = given_collection(a.collection.as_deref())?;
     let mut place = match &a.from {
-        Some(d) => zotero::source::at(d).map_err(fail)?,
+        Some(d) => zotero::at(d).map_err(fail)?,
         None => zotero::found().into_iter().next().ok_or_else(|| Fail::of("no_zotero", "no Zotero library found on this computer").hint("`--from DIR` names Zotero's data folder: the one with zotero.sqlite in it"))?,
     };
     if let Some(d) = &a.linked_files {
@@ -208,13 +208,14 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         if damaged { f.hint("this file is damaged or isn't Zotero's: a Zotero that opens it offers to repair it") } else { f }
     })?;
     let mut lib = super::read_to_add(&p);
-    let options = zotero::Options { libraries: (!a.libraries.is_empty()).then(|| a.libraries.clone()), collection, force: a.force };
-    let plan = zotero::plan(&data, &place, &p, &lib, &options).map_err(fail)?;
-    if data.lacks_linked_base(&place) {
+    let libraries = (!a.libraries.is_empty()).then(|| data.libraries_named(&a.libraries)).transpose().map_err(fail)?;
+    let options = zotero::Options { libraries, collection, force: a.force };
+    let plan = zotero::plan(&data, &lib, &options).map_err(fail)?;
+    if data.lacks_linked_base() {
         // Said before the work: it is a long one to do twice.
         warn("some files are linked from a folder this Zotero library doesn't name: `--linked-files DIR` names it, now or when importing again");
     }
-    let report = if a.dry_run { zotero::dry_run(&plan) } else { carry_out(&plan, &data, &mut lib, a.by.as_deref()) };
+    let report = if a.dry_run { zotero::dry_run(&plan) } else { carry_out(&plan, &mut lib, a.by.as_deref()) };
     let mut first_exit = None;
     let doc = document(&p, &place, &data, &plan, &report, a.dry_run, &mut first_exit);
     if g.json {
@@ -230,9 +231,9 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
 
 /// The import itself, with a count on a terminal, and where each file was last read at kept in the
 /// app's state store unless the app knows better.
-fn carry_out(plan: &zotero::Plan, data: &zotero::Data, lib: &mut lanti_library::Library, by: Option<&str>) -> zotero::Report {
+fn carry_out(plan: &zotero::Plan, lib: &mut lanti_library::Library, by: Option<&str>) -> zotero::Report {
     let shows = std::io::stderr().is_terminal();
-    let report = zotero::run(plan, data, lib, by, &AtomicBool::new(false), &|p| {
+    let report = zotero::run(plan, lib, by, &AtomicBool::new(false), &|p| {
         if shows {
             // A count nobody sees is no reason to stop.
             write!(std::io::stderr().lock(), "\r{}/{}", p.done, p.total).unwrap_or_default();
@@ -268,9 +269,9 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
     let mut problems: BTreeMap<String, usize> = BTreeMap::new();
     let mut results = Vec::with_capacity(report.items.len());
     let count = |f: fn(&zotero::Status) -> bool| report.items.iter().filter(|i| f(&i.status)).count();
-    let problem = |x: &zotero::Problem| ImportProblemDoc { code: x.code.to_string(), message: x.message.clone() };
+    let problem = |x: &zotero::Problem| ImportProblemDoc { code: x.kind.code().to_string(), message: x.message.clone() };
     for x in report.items.iter().flat_map(|i| &i.problems).chain(report.note_problems.iter().map(|(_, x)| x)) {
-        *problems.entry(x.code.to_string()).or_default() += 1;
+        *problems.entry(x.kind.code().to_string()).or_default() += 1;
     }
     for i in &report.items {
         let (status, error) = match &i.status {

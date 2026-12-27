@@ -23,7 +23,7 @@ use crate::chrome::{self, TNUM};
 use crate::tokens;
 use crate::windows::{Id, News};
 use lanti_library::{Error, Project, scan};
-use lanti_library_zotero::{self as zotero, Data, Location, Options, Problem, Report, Status};
+use lanti_library_zotero::{self as zotero, Data, Options, ProblemKind, Report, Status};
 use reader_i18n::t;
 use rune::time::Instant;
 use rune::{El, GrowthSpec, ScrollSpec, Tx, col, el, icon, row, text};
@@ -73,12 +73,11 @@ struct Looking {
 enum Looked {
     /// None where Zotero keeps it.
     None,
-    Read(Location, Data),
+    Read(Data),
     Failed(Option<PathBuf>, Error),
 }
 
 struct Found {
-    at: Location,
     data: Arc<Data>,
     /// Which of `data.libraries` to bring in.
     picked: Vec<bool>,
@@ -196,14 +195,14 @@ pub fn news() -> bool {
 fn look(s: &App, from: Option<PathBuf>) {
     let job = Job::spawn("library-zotero", move || {
         let at = match from {
-            Some(dir) => zotero::source::at(&dir).map(Some).map_err(|e| Looked::Failed(None, e)),
+            Some(dir) => zotero::at(&dir).map(Some).map_err(|e| Looked::Failed(None, e)),
             None => Ok(zotero::found().into_iter().next()),
         };
         match at {
             Err(l) => l,
             Ok(None) => Looked::None,
             Ok(Some(at)) => match zotero::read(&at) {
-                Ok(data) => Looked::Read(at, data),
+                Ok(data) => Looked::Read(data),
                 Err(e) => Looked::Failed(Some(at.data), e),
             },
         }
@@ -255,19 +254,18 @@ fn go(s: &mut App, _tx: &mut Tx) {
         found.error = Some(t::library_zotero_pick().to_string());
         return;
     }
-    // A group by its number: two may have one name.
-    let libraries = picked().map(|l| l.group.as_ref().map_or_else(String::new, |(id, _)| id.to_string())).collect();
+    let libraries = picked().map(|l| l.id).collect();
     // As far as known until it's worked out which are here already.
     let total = picked().map(|l| found.data.items_in(l.id)).sum();
     let by = user_name();
     let options = Options { libraries: Some(libraries), ..Options::default() };
     let far = Arc::new(Far { done: AtomicUsize::new(0), total: AtomicUsize::new(total), stop: AtomicBool::new(false) });
-    let (root, at, data, on) = (i.root.clone(), found.at.clone(), Arc::clone(&found.data), Arc::clone(&far));
+    let (root, data, on) = (i.root.clone(), Arc::clone(&found.data), Arc::clone(&far));
     let job = Job::spawn("library-import", move || {
         let p = Project::open(&root, crate::brand::PROJECT_FILE)?;
         let mut lib = scan::scan(&p);
-        let plan = zotero::plan(&data, &at, &p, &lib, &options)?;
-        Ok(zotero::run(&plan, &data, &mut lib, by.as_deref(), &on.stop, &|p| {
+        let plan = zotero::plan(&data, &lib, &options)?;
+        Ok(zotero::run(&plan, &mut lib, by.as_deref(), &on.stop, &|p| {
             on.total.store(p.total, Ordering::Relaxed);
             // From several threads: one that is behind doesn't take the count back.
             on.done.fetch_max(p.done, Ordering::Relaxed);
@@ -378,9 +376,9 @@ impl Backend {
 /// What looking came to. A folder chosen that isn't Zotero's leaves what was found before.
 fn looked_at(view: &mut View, looked: Looked) {
     match (looked, view) {
-        (Looked::Read(at, data), view) => {
+        (Looked::Read(data), view) => {
             let picked = data.libraries.iter().map(|l| l.group.is_none()).collect();
-            *view = View::Found(Found { at, data: Arc::new(data), picked, error: None });
+            *view = View::Found(Found { data: Arc::new(data), picked, error: None });
         }
         (Looked::Failed(_, e), View::Found(f)) => f.error = Some(couldnt_read(&e)),
         (Looked::Failed(again, e), view) => *view = View::Nothing { why: Some(couldnt_read(&e)), again },
@@ -391,7 +389,7 @@ fn looked_at(view: &mut View, looked: Looked) {
 /// The report in words: how many came in, a line for each thing worth knowing, and the items it
 /// is about.
 fn summary(r: &Report) -> Summary {
-    let problems = |code: &str| r.items.iter().flat_map(|i| &i.problems).chain(r.note_problems.iter().map(|(_, p)| p)).filter(|p| p.code == code).count() as u64;
+    let problems = |of: fn(&ProblemKind) -> bool| r.items.iter().flat_map(|i| &i.problems).chain(r.note_problems.iter().map(|(_, p)| p)).filter(|p| of(&p.kind)).count() as u64;
     let count = |f: fn(&Status) -> bool| r.items.iter().filter(|i| f(&i.status)).count() as u64;
     let mut lines = Vec::new();
     let mut say = |n: u64, tone: Tone, words: fn(u64) -> String| {
@@ -401,12 +399,12 @@ fn summary(r: &Report) -> Summary {
     };
     say(count(|s| matches!(s, Status::Failed(_))), Tone::Error, t::library_zotero_failed);
     say(r.failed_notes.len() as u64, Tone::Error, t::library_zotero_notes_failed);
-    say(problems("missing_file"), Tone::Warning, t::library_zotero_missing);
-    say(problems("unreadable_file"), Tone::Warning, t::library_zotero_unread_files);
-    say(problems("annotation_skipped"), Tone::Warning, t::library_zotero_marks_lost);
-    say(problems("link_failed"), Tone::Warning, t::library_zotero_unlinked);
-    say(problems("relate_failed"), Tone::Warning, t::library_zotero_unrelated);
-    say(problems("key_changed"), Tone::Plain, t::library_zotero_keys_changed);
+    say(problems(|k| matches!(k, ProblemKind::MissingFile(_))), Tone::Warning, t::library_zotero_missing);
+    say(problems(|k| matches!(k, ProblemKind::UnreadableFile(_))), Tone::Warning, t::library_zotero_unread_files);
+    say(problems(|k| matches!(k, ProblemKind::AnnotationSkipped(_))), Tone::Warning, t::library_zotero_marks_lost);
+    say(problems(|k| matches!(k, ProblemKind::LinkFailed(_))), Tone::Warning, t::library_zotero_unlinked);
+    say(problems(|k| matches!(k, ProblemKind::RelateFailed)), Tone::Warning, t::library_zotero_unrelated);
+    say(problems(|k| matches!(k, ProblemKind::KeyChanged)), Tone::Plain, t::library_zotero_keys_changed);
     say(count(|s| matches!(s, Status::Duplicate(_))), Tone::Plain, t::library_zotero_duplicates);
     say(count(|s| matches!(s, Status::Completed)), Tone::Plain, t::library_zotero_completed);
     say(count(|s| matches!(s, Status::Already)), Tone::Plain, t::library_zotero_already);
@@ -427,28 +425,29 @@ fn summary(r: &Report) -> Summary {
         }
         // Files by name, to look for them; a file's annotations are one row, side by side as they
         // were met.
-        for same in i.problems.chunk_by(|a, b| a.code == "annotation_skipped" && b.code == a.code && a.file == b.file) {
-            rows.extend(same.first().and_then(|p| about(p, same.len())).map(|(at, words)| (at, title(), words)));
+        for same in i.problems.chunk_by(|a, b| matches!(a.kind, ProblemKind::AnnotationSkipped(_)) && a.kind == b.kind) {
+            rows.extend(same.first().and_then(|p| about(&p.kind, same.len())).map(|(at, words)| (at, title(), words)));
         }
         if let Some(old) = &i.old_key {
             rows.push((6, title(), t::library_zotero_key_now(old, &i.key)));
         }
     }
-    rows.extend(r.note_problems.iter().filter_map(|(title, p)| about(p, 1).map(|(at, words)| (at, title.clone(), words))));
+    rows.extend(r.note_problems.iter().filter_map(|(title, p)| about(&p.kind, 1).map(|(at, words)| (at, title.clone(), words))));
     rows.extend(r.failed_notes.iter().map(|(title, e)| (1, title.clone(), why(e))));
     rows.sort_by_key(|(at, ..)| *at);
     Summary { whole: !r.stopped && r.error.is_none(), title: t::library_zotero_done(count(|s| matches!(s, Status::Imported))), lines, rows: rows.into_iter().map(|(_, a, b)| (a, b)).collect() }
 }
 
 /// A problem in words, `same` of its kind with one file, and its place in the list: the worst first.
-fn about(p: &Problem, same: usize) -> Option<(u8, String)> {
-    Some(match p.code {
-        "missing_file" => (2, t::library_zotero_file_missing(&p.file)),
-        "unreadable_file" => (3, t::library_zotero_file_unread(&p.file)),
-        "annotation_skipped" => (4, t::library_zotero_file_marks(same as u64, &p.file)),
-        "link_failed" => (5, t::library_zotero_file_unlinked(&p.file)),
-        "relate_failed" => (6, t::library_zotero_item_unrelated().to_string()),
-        _ => return None,
+/// Nothing for a changed key, which has a row of its own with both keys.
+fn about(p: &ProblemKind, same: usize) -> Option<(u8, String)> {
+    Some(match p {
+        ProblemKind::MissingFile(f) => (2, t::library_zotero_file_missing(f)),
+        ProblemKind::UnreadableFile(f) => (3, t::library_zotero_file_unread(f)),
+        ProblemKind::AnnotationSkipped(f) => (4, t::library_zotero_file_marks(same as u64, f)),
+        ProblemKind::LinkFailed(c) => (5, t::library_zotero_file_unlinked(c)),
+        ProblemKind::RelateFailed => (6, t::library_zotero_item_unrelated().to_string()),
+        ProblemKind::KeyChanged => return None,
     })
 }
 
@@ -487,7 +486,7 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
         }
         View::Found(f) => {
             let change = folder(t::library_zotero_other_folder(), ButtonVariant::Neutral).control_size(ControlSize::Small).build(k).key("library-zotero-folder");
-            let place = row().w_full().gap(8.0).center_y().child(icon(&ic::FOLDER, 16.0).color(k.c.icon_muted)).child(text(shown_path(&f.at.data)).font(k.ty.ui).color(k.c.text_base).truncate_middle().grow(1.0).shrink().min_w(0.0)).child(change);
+            let place = row().w_full().gap(8.0).center_y().child(icon(&ic::FOLDER, 16.0).color(k.c.icon_muted)).child(text(shown_path(&f.data.at.data)).font(k.ty.ui).color(k.c.text_base).truncate_middle().grow(1.0).shrink().min_w(0.0)).child(change);
             let places = text(t::library_zotero_places()).font(k.ty.small).color(k.c.text_muted).wrap().w_full();
             let buttons = foot().child(cancel()).child(ask::submit("library-zotero-go", t::library_zotero_go(), go, k));
             dialog(t::library_zotero_title())
@@ -527,7 +526,7 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
 /// Zotero's libraries, each with how many items it has: the person's own, then the groups.
 fn libraries(f: &Found, k: &Kit) -> El {
     let rows = f.data.libraries.iter().zip(&f.picked).enumerate().map(|(at, (l, on))| {
-        let name = l.group.as_ref().map_or_else(|| t::library_zotero_mine().to_string(), |(_, n)| n.clone());
+        let name = l.group.as_ref().map_or_else(|| t::library_zotero_mine().to_string(), |g| g.name.clone());
         let items = t::library_items(f.data.items_in(l.id) as u64);
         let (shown, muted, count) = (name.clone(), k.c.text_muted, items.clone());
         let toggle = move |s: &mut App| {

@@ -10,7 +10,7 @@ use crate::entry;
 use crate::marks::has_words;
 use crate::names::{self, Taken};
 use crate::note::plain;
-use crate::source::{Annotation, Attachment, Data, Held, Item, Library, Location, MINE, Note, Object, uri_path};
+use crate::source::{Annotation, Attachment, Data, Held, Item, Library, Location, Note, Object, uri_path};
 use find::{ASSET_EXT, Found, PLAIN_TITLES, find, is_html, is_pdf, last_part, web};
 use folders::Folders;
 use lanti_library::bibtex::Entry;
@@ -26,9 +26,9 @@ pub use loose::{LooseNote, LoosePicture, ending};
 
 #[derive(Clone, Debug, Default)]
 pub struct Options {
-    /// The libraries to bring in, by [`Library::name`] or a group's number: `None` or an empty
-    /// name is the person's own.
-    pub libraries: Option<Vec<String>>,
+    /// The libraries to bring in, by [`Library::id`] ([`Data::libraries_named`] finds them by name).
+    /// `None`: the person's own.
+    pub libraries: Option<Vec<i64>>,
     /// Collection folders everything goes under; empty: the reference directory's top.
     pub collection: Collection,
     /// Bring in the papers the project has already, too.
@@ -38,23 +38,44 @@ pub struct Options {
 /// Something that couldn't come in as it was, and the item came in without it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Problem {
-    /// `missing_file`, `unreadable_file`, `key_changed`, `annotation_skipped`, `link_failed`,
-    /// `relate_failed`.
-    pub code: &'static str,
+    pub kind: ProblemKind,
     pub message: String,
-    /// The file it is about, as it is called; for a link, the collection. Empty for a changed key
-    /// and for what it is related to.
-    pub file: String,
+}
+
+/// What a [`Problem`] is, with what it is about by the name it has there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProblemKind {
+    /// A file that isn't on this computer.
+    MissingFile(String),
+    /// A file that couldn't be copied.
+    UnreadableFile(String),
+    /// The citation key it has in Zotero couldn't be kept.
+    KeyChanged,
+    /// An annotation on this file has no place this app reads.
+    AnnotationSkipped(String),
+    /// It isn't linked in this collection.
+    LinkFailed(String),
+    /// What it is related to in Zotero isn't written here.
+    RelateFailed,
+}
+
+impl ProblemKind {
+    /// The plain word reports use.
+    pub fn code(&self) -> &'static str {
+        match self {
+            ProblemKind::MissingFile(_) => "missing_file",
+            ProblemKind::UnreadableFile(_) => "unreadable_file",
+            ProblemKind::KeyChanged => "key_changed",
+            ProblemKind::AnnotationSkipped(_) => "annotation_skipped",
+            ProblemKind::LinkFailed(_) => "link_failed",
+            ProblemKind::RelateFailed => "relate_failed",
+        }
+    }
 }
 
 impl Problem {
-    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
-        Problem { code, message: message.into(), file: String::new() }
-    }
-
-    /// One about the file called `file`.
-    pub fn of_file(code: &'static str, file: &str, message: impl Into<String>) -> Self {
-        Problem { file: file.to_string(), ..Problem::new(code, message) }
+    pub(crate) fn new(kind: ProblemKind, message: impl Into<String>) -> Self {
+        Problem { kind, message: message.into() }
     }
 }
 
@@ -138,7 +159,7 @@ pub struct NoteJob {
 impl NoteJob {
     /// The pictures it comes without.
     pub fn problems(&self) -> Vec<Problem> {
-        self.pictures.iter().filter(|p| p.from.is_none()).map(|p| Problem::of_file("missing_file", &p.name, format!("{}, a picture in a note, isn't on this computer", p.name))).collect()
+        self.pictures.iter().filter(|p| p.from.is_none()).map(|p| Problem::new(ProblemKind::MissingFile(p.name.clone()), format!("{}, a picture in a note, isn't on this computer", p.name))).collect()
     }
 }
 
@@ -191,40 +212,36 @@ pub struct LeftOut {
     pub problems: Vec<Problem>,
 }
 
+/// What an import will do ([`plan()`]), for [`run`](crate::run) to do it.
 #[derive(Clone, Debug)]
-pub struct Plan {
+pub struct Plan<'a> {
+    /// What it was made from.
+    pub(crate) data: &'a Data,
     /// Folders for collections, parents first.
-    pub folders: Vec<PathBuf>,
-    pub items: Vec<ItemJob>,
+    pub(crate) folders: Vec<PathBuf>,
+    pub(crate) items: Vec<ItemJob>,
     /// Items an earlier import made, for what it couldn't bring.
-    pub more: Vec<MoreJob>,
-    pub notes: Vec<LooseNote>,
+    pub(crate) more: Vec<MoreJob>,
+    pub(crate) notes: Vec<LooseNote>,
     /// Pictures an earlier import missed of notes that belong to no item.
-    pub pictures: Vec<LoosePicture>,
-    pub left: Vec<LeftOut>,
+    pub(crate) pictures: Vec<LoosePicture>,
+    pub(crate) left: Vec<LeftOut>,
     /// The annotations on each attachment, by its place in [`Data::attachments`].
-    pub marks: HashMap<usize, Vec<Annotation>>,
+    pub(crate) marks: HashMap<usize, Vec<Annotation>>,
     /// Zotero's path of an item → its citation key here, for citations and related items.
-    pub keys: HashMap<String, String>,
+    pub(crate) keys: HashMap<String, String>,
     /// The libraries brought in.
     pub libraries: Vec<Library>,
 }
 
-/// The libraries `wanted` names.
-fn pick(data: &Data, wanted: Option<&[String]>) -> Result<Vec<Library>> {
-    let Some(names) = wanted else { return Ok(data.libraries.iter().filter(|l| l.group.is_none()).cloned().collect()) };
+/// The libraries `wanted` are.
+fn pick(data: &Data, wanted: Option<&[i64]>) -> Result<Vec<Library>> {
+    let Some(ids) = wanted else { return Ok(data.libraries.iter().filter(|l| l.group.is_none()).cloned().collect()) };
     let mut out: Vec<Library> = Vec::new();
-    for n in names {
-        let own = n.trim().is_empty() || n.eq_ignore_ascii_case(MINE);
-        let found: Vec<&Library> = data.libraries.iter().filter(|l| l.group.as_ref().map_or(own, |(id, g)| g.eq_ignore_ascii_case(n) || id.to_string() == *n)).collect();
-        if found.is_empty() {
-            let there: Vec<&str> = data.libraries.iter().map(Library::name).collect();
-            return Err(Error::new("no_such_library", format!("Zotero has no library {n:?}: it has {}", there.join(", "))));
-        }
-        for l in found {
-            if !out.iter().any(|o| o.id == l.id) {
-                out.push(l.clone());
-            }
+    for id in ids {
+        let l = data.libraries.iter().find(|l| l.id == *id).ok_or_else(|| Error::new("no_such_library", format!("Zotero has no library with the id {id}")))?;
+        if !out.iter().any(|o| o.id == l.id) {
+            out.push(l.clone());
         }
     }
     Ok(out)
@@ -485,7 +502,7 @@ impl Planner<'_> {
         let (k, old_key) = self.key(&mut e, item, old, file_name.as_deref(), &also.iter().chain([&parent]).collect::<Vec<_>>());
         let mut c = self.contents(one, &k);
         if let Some(o) = &old_key {
-            c.problems.insert(0, Problem::new("key_changed", format!("the citation key {o} is {k} here")));
+            c.problems.insert(0, Problem::new(ProblemKind::KeyChanged, format!("the citation key {o} is {k} here")));
         }
         Ok(ItemJob {
             link: one.link.clone(),
@@ -511,7 +528,7 @@ impl Planner<'_> {
 
 /// That attachment `a` isn't there to copy.
 fn missing(a: &Attachment, f: &Found) -> Problem {
-    Problem::of_file("missing_file", if f.name.is_empty() { &a.title } else { &f.name }, f.why.clone())
+    Problem::new(ProblemKind::MissingFile(if f.name.is_empty() { a.title.clone() } else { f.name.clone() }), f.why.clone())
 }
 
 /// The files that are in no item, as items to be completed.
@@ -549,10 +566,10 @@ fn marks_of(data: &Data) -> HashMap<usize, Vec<Annotation>> {
     marks
 }
 
-/// Work out the import of `data` (read at `at`) into `project`, whose items are `lib`.
-pub fn plan(data: &Data, at: &Location, project: &Project, lib: &lanti_library::Library, options: &Options) -> Result<Plan> {
+/// Work out the import of `data` into the project `lib` was read from.
+pub fn plan<'a>(data: &'a Data, lib: &lanti_library::Library, options: &Options) -> Result<Plan<'a>> {
     let libraries = pick(data, options.libraries.as_deref())?;
-    let (refs, base) = place(project, &options.collection)?;
+    let (refs, base) = place(&lib.project, &options.collection)?;
     let index = Index::new(lib);
     let before = again::made_before(lib);
 
@@ -576,8 +593,8 @@ pub fn plan(data: &Data, at: &Location, project: &Project, lib: &lanti_library::
     all.sort_by(|(a, _), (b, _)| (&a.object.added, a.object.id).cmp(&(&b.object.added, b.object.id)));
 
     let folders = Folders::of(data, &libraries, refs, &base);
-    let mut p = Planner { data, at, index: &index, pictures, marks: marks_of(data), folders, keys: HashSet::new(), tried: HashMap::new() };
-    let mut out = Plan { folders: Vec::new(), items: Vec::new(), more: Vec::new(), notes: Vec::new(), pictures: Vec::new(), left: Vec::new(), marks: HashMap::new(), keys: HashMap::new(), libraries: libraries.clone() };
+    let mut p = Planner { data, at: &data.at, index: &index, pictures, marks: marks_of(data), folders, keys: HashSet::new(), tried: HashMap::new() };
+    let mut out = Plan { data, folders: Vec::new(), items: Vec::new(), more: Vec::new(), notes: Vec::new(), pictures: Vec::new(), left: Vec::new(), marks: HashMap::new(), keys: HashMap::new(), libraries: libraries.clone() };
     let mut again: HashSet<i64> = HashSet::new();
     for (item, file) in all {
         let Some(l) = libraries.iter().find(|l| l.id == item.object.library) else { continue };
