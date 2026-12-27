@@ -476,7 +476,7 @@ impl Engine {
         if cites.len() < 2 || style.citation.sort.is_empty() {
             return cites;
         }
-        let mut down: Vec<bool> = style.citation.sort.iter().flat_map(|k| [k.descending].into_iter().chain(k.date.then_some(false))).collect();
+        let mut down: Vec<bool> = style.citation.sort.iter().map(|k| k.descending).collect();
         let mut list: Vec<(Keys, Cite)> = cites.into_iter().map(|c| (self.sort_keys(c.item, Area::CitationSort), c)).collect();
         if group {
             down.insert(0, down.first().copied().unwrap_or(false));
@@ -522,7 +522,7 @@ impl Engine {
         let mut all: Vec<Vec<Cite>> = Vec::with_capacity(list.len());
         for c in list {
             let cites = c.cites.iter().map(|c| self.ready(c.clone())).collect();
-            all.push(if late || c.unsorted { cites } else { self.sorted(cites, style.groups_cites()) });
+            all.push(if late || c.unsorted { cites } else { self.sorted(cites, style.groups_cites) });
         }
         if style.mode == Mode::Position {
             self.place(list, &mut all);

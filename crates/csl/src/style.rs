@@ -349,8 +349,6 @@ pub struct Key {
     pub of: KeyOf,
     pub descending: bool,
     pub opts: NameOpts,
-    /// It holds a date, which the letter after the year goes after.
-    pub date: bool,
 }
 
 #[derive(Debug, Default)]
@@ -465,6 +463,8 @@ pub struct Style {
     pub page_range: Option<String>,
     pub year_range: Option<String>,
     pub mode: Mode,
+    /// Cites of one author in a citation stand together, whatever they are sorted by.
+    pub groups_cites: bool,
     /// Asks `disambiguate="true"` somewhere.
     pub asks_ambiguity: bool,
     /// Writes the letter after the year itself.
@@ -718,6 +718,9 @@ impl Style {
         if c.style.citation.layouts.is_empty() {
             return Err(Error::NoCitation);
         }
+        // What the bibliography does comes too late to matter here.
+        let s = &mut c.style;
+        s.groups_cites = !s.note && s.citation.collapse != Collapse::None || s.mode == Mode::Plain && s.citation.group_delimiter.is_some();
         if let Some(b) = child(root, "bibliography") {
             c.in_citation = false;
             let area = c.area(b)?;
@@ -823,11 +826,9 @@ impl<'a, 'i> Compiler<'a, 'i> {
         let num = |k| get(&a, k).and_then(crate::chars::parse_int).and_then(|n| usize::try_from(n).ok());
         let own = NameOpts { min: num("names-min").or(num("et-al-min")), first: num("names-use-first").or(num("et-al-use-first")), last: get(&a, "names-use-last").or(get(&a, "et-al-use-last")).map(|v| v == "true"), ..NameOpts::default() };
         self.most_names = self.most_names.max(own.most());
-        let date;
         self.level = 1;
         self.substitute = 0;
         let of = if let Some(v) = get(&a, "variable") {
-            date = is_date(v);
             match v {
                 v if is_name(v) => KeyOf::Names(Box::new(Names {
                     place: Place::default(),
@@ -851,16 +852,15 @@ impl<'a, 'i> Compiler<'a, 'i> {
                 "citation-label" => KeyOf::CitationLabel,
                 "title" => KeyOf::Title,
                 v if is_numeric(v) => KeyOf::Number(v.to_owned()),
-                v if date => KeyOf::Date(self.new_date(Place::default(), Look::default(), v, None, Vec::new(), Vec::new())),
+                v if is_date(v) => KeyOf::Date(self.new_date(Place::default(), Look::default(), v, None, Vec::new(), Vec::new())),
                 v => KeyOf::Variable(v.to_owned()),
             }
         } else {
             let i = self.call(get(&a, "macro").unwrap_or_default())?;
-            date = self.style.macros.get(i).is_some_and(|m| m.has_date);
             KeyOf::Macro(i)
         };
         self.level = 0;
-        Ok(Key { of, descending: get(&a, "sort") == Some("descending"), opts: own, date })
+        Ok(Key { of, descending: get(&a, "sort") == Some("descending"), opts: own })
     }
 
     fn new_date(&mut self, place: Place, look: Look, variable: &str, form: Option<String>, attrs: Attrs, parts: Vec<Attrs>) -> Date {

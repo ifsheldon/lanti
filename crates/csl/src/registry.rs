@@ -8,7 +8,7 @@ use std::rc::Rc;
 use crate::blob::Look;
 use crate::engine::{Area, Config, Engine};
 use crate::item::Item;
-use crate::style::{Key, KeyOf, Mode, Place, Style, Text, What, is_name};
+use crate::style::{Key, KeyOf, Place, Style, Text, What, is_name};
 
 pub type Keys = Vec<Option<String>>;
 
@@ -154,10 +154,6 @@ impl Engine {
             self.close();
             let s = self.finish_text();
             out.push((!s.is_empty()).then(|| s.replace(' ', self.sort_sep()) + self.sort_sep()));
-            if k.date && area == Area::CitationSort {
-                let n = self.registry.entries.get(index).and_then(|e| e.config.year_suffix).unwrap_or(0);
-                out.push(Some(format!("{n:020}")));
-            }
         }
         self.lang = self.main;
         self.cite_end(index, restore);
@@ -254,11 +250,6 @@ fn numbered_down(style: &Style) -> bool {
 }
 
 impl Style {
-    /// Cites of one author in a citation stand together, whatever they are sorted by.
-    pub fn groups_cites(&self) -> bool {
-        !self.note && self.mode == Mode::Plain && (self.citation.collapse != crate::style::Collapse::None || self.citation.group_delimiter.is_some())
-    }
-
     pub fn sorts_cites_by_number(&self) -> bool {
         self.citation.sort.iter().any(|k| matches!(k.of, KeyOf::CitationNumber))
     }
