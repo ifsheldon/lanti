@@ -3513,6 +3513,7 @@ library-copied-keys = { $count } atıf anahtarı kopyalandı.
 library-copied-bibtex = { $count } öğenin BibTeX’i kopyalandı.
 library-selected-count = { $count } öğe seçildi
 library-export-bib = BibTeX’i dışa aktar…
+library-export-as = { $format } olarak dışa aktar
 library-exported-bib = { $count } kayıt { $file } dosyasına aktarıldı.
 library-bib-left-out = { $count ->
     [one] { $keys } dışarıda bırakıldı: okunamıyor. Nedeni “Ayrıntılar” altında.
@@ -3520,6 +3521,7 @@ library-bib-left-out = { $count ->
 }
 library-keys-and-more = { $keys } ve { $count } tane daha
 library-couldnt-export-bib = BibTeX dışa aktarılamadı
+library-couldnt-export-items = Öğeler dışa aktarılamadı
 library-export-marked = Ek açıklamalı PDF…
 library-export-marked-menu = Ek açıklamalı PDF’yi dışa aktar…
 library-export-marked-long = Ek açıklamalı PDF’yi dışa aktar
@@ -3736,6 +3738,7 @@ library-folder-is-project = “{ $name }” zaten bir proje. Açarsanız makalel
 library-folder-open-project = Projeyi aç
 library-folder-own = “{ $name }” zaten bu kitaplığın bir parçası.
 library-lost-fields = Kitaplıkta yeri olmadığı için saklanmadı: { $fields }
+library-format-lost = { $format } içinde yeri olmayanlar: { $fields }
 library-zotero-title = Zotero’dan içe aktar
 library-zotero-about = Zotero’daki öğeleri, dosyaları, notları ve ek açıklamaları “{ $project }” içine kopyalar. Zotero’da hiçbir şey değişmez.
 library-zotero-about-app = Zotero’daki öğeleri, dosyaları, notları ve ek açıklamaları { $app } içine kopyalar. Zotero’da hiçbir şey değişmez.

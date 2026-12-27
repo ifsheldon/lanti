@@ -10,7 +10,7 @@
 //! back up would loop).
 
 use crate::Collection;
-use crate::item::{BIB_FILE, Item, is_item};
+use crate::item::{Item, is_item};
 use crate::key;
 use crate::link::{self, LINK_FILE, Link, State};
 use crate::parallel::par_map;
@@ -76,7 +76,7 @@ impl ScanProblem {
     }
 
     /// For what can't be told without the items it hides.
-    fn error(&self) -> crate::Error {
+    pub(crate) fn error(&self) -> crate::Error {
         crate::Error { os_error: self.os_error, ..crate::Error::new("io", self.message.clone()).at(&self.path) }
     }
 }
@@ -329,24 +329,6 @@ fn read(project: &Project, found: Found, links: Vec<Link>, problems: Vec<ScanPro
     Library { project: project.clone(), items, problems, collections, links }
 }
 
-/// What [`Library::export_bib`] gives.
-#[derive(Debug, Default)]
-pub struct Exported {
-    pub text: String,
-    pub entries: usize,
-    /// The papers of the project that aren't in it, by their keys.
-    pub left: Vec<(String, LeftOut)>,
-}
-
-/// Why a paper isn't in the exported `.bib`.
-#[derive(Debug)]
-pub enum LeftOut {
-    /// Its `ref.bib` doesn't read: which, and what is wrong.
-    Unread(String),
-    /// Another project's, linked here, and it isn't there.
-    Elsewhere,
-}
-
 impl Library {
     /// `project` with nothing of it read yet: [`Library::catch_up`] reads it.
     pub fn unread(project: Project) -> Library {
@@ -414,11 +396,12 @@ impl Library {
         self.links.iter().filter(|l| l.state == State::Broken)
     }
 
-    /// Keys missing from the project's `.bib` because the other project that had the item isn't
-    /// there (or no longer has it): links out of this one that lead nowhere. A broken link
-    /// within the project loses nothing: its item is listed where it is, or was deleted.
-    fn lost_outside(&self) -> Vec<&str> {
-        let mut keys: Vec<&str> = self.broken_links().filter(|l| l.leads_out(&self.project) && !self.is_taken(&l.item)).map(|l| l.item.as_str()).collect();
+    /// Keys missing from what is in the collection `within` (the whole project for the top) because
+    /// the other project that had the item isn't there (or no longer has it): links out of this one
+    /// that lead nowhere. A broken link within the project loses nothing: its item is listed where it
+    /// is, or was deleted.
+    pub(crate) fn lost_outside(&self, within: &Collection) -> Vec<&str> {
+        let mut keys: Vec<&str> = self.broken_links().filter(|l| l.collection.starts_with(within) && l.leads_out(&self.project) && !self.is_taken(&l.item)).map(|l| l.item.as_str()).collect();
         keys.sort_unstable();
         keys.dedup();
         keys
@@ -457,40 +440,6 @@ impl Library {
         let mut d: Vec<Vec<&Item>> = by.into_values().filter(|v| v.len() > 1).collect();
         d.sort_by(|a, b| a[0].key.cmp(&b[0].key));
         d
-    }
-
-    /// The project's `.bib` (spec 4.4: an export): each item's entry in the canonical form, by key,
-    /// a blank line between, under the folder's name (the key's one source). Refused when two
-    /// folders hold one key (`duplicate_key`: the file can't have it twice) or a folder's name
-    /// isn't a valid key (`invalid_key`: a space or a character BibTeX can't take in a key would
-    /// break the file), naming the folders. Refused too when a folder couldn't be read or isn't
-    /// there (`io`): a file written before may have the items in it, and would lose them.
-    pub fn export_bib(&self) -> crate::Result<Exported> {
-        if let Some(p) = self.problems.iter().find(|p| p.hides_items()) {
-            return Err(p.error());
-        }
-        if let Some(d) = self.duplicates().first() {
-            return Err(crate::Error::new("duplicate_key", format!("the key {} is held by {} folders; the .bib can't have it twice", d[0].key, d.len())));
-        }
-        let invalid: Vec<String> = self.items.iter().filter(|i| i.bib.is_some() && !key::is_valid(&i.key)).map(Item::rel_dir).collect();
-        if !invalid.is_empty() {
-            return Err(crate::Error::new("invalid_key", format!("{} isn't a valid citation key, which the .bib needs; `lib rename` gives it one", invalid.join(", "))));
-        }
-        let mut out = Exported::default();
-        for i in &self.items {
-            if let Some(e) = &i.bib {
-                if !out.text.is_empty() {
-                    out.text.push('\n');
-                }
-                out.text.push_str(&e.to_canonical_as(&i.key));
-                out.entries += 1;
-            } else {
-                let why = i.errors.iter().find(|e| e.file == BIB_FILE).map_or("it doesn't read", |e| e.message.as_str());
-                out.left.push((i.key.clone(), LeftOut::Unread(format!("{}/{BIB_FILE}: {why}", i.rel_dir()))));
-            }
-        }
-        out.left.extend(self.lost_outside().into_iter().map(|k| (k.to_string(), LeftOut::Elsewhere)));
-        Ok(out)
     }
 }
 

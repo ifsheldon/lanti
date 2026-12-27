@@ -106,8 +106,8 @@ impl Tally {
             words.push(t::library_already_in(name, notice::some_of(&keys)));
         }
         if !self.lost.is_empty() {
-            let fields: Vec<String> = by_kind(&self.lost).into_iter().map(|(field, n)| if n > 1 { format!("{} ({n})", lost_name(field)) } else { lost_name(field) }).collect();
-            words.push(t::library_lost_fields(notice::some_of(&fields)));
+            let kinds: Vec<(String, usize)> = by_kind(&self.lost).into_iter().map(|(field, n)| (lost_name(field), n)).collect();
+            words.push(t::library_lost_fields(notice::some_of(&notice::counted(&kinds))));
         }
         words
     }

@@ -3941,6 +3941,7 @@ library-selected-count = { $count ->
    *[other] حُدّد { $count } عنصر
 }
 library-export-bib = تصدير BibTeX…
+library-export-as = التصدير بصيغة { $format }
 library-exported-bib = { $count ->
     [zero] لم يُصدَّر أي مدخل إلى { $file }.
     [one] صُدّر مدخل واحد إلى { $file }.
@@ -3958,6 +3959,7 @@ library-bib-left-out = { $count ->
 }
 library-keys-and-more = { $keys } و{ $count } غيرها
 library-couldnt-export-bib = تعذّر تصدير BibTeX
+library-couldnt-export-items = تعذّر تصدير العناصر
 library-export-marked = PDF مع التعليقات التوضيحية…
 library-export-marked-menu = تصدير PDF مع التعليقات التوضيحية…
 library-export-marked-long = تصدير PDF مع التعليقات التوضيحية
@@ -4265,6 +4267,7 @@ library-folder-is-project = «{ $name }» مشروع بالفعل. افتحه و
 library-folder-open-project = فتح المشروع
 library-folder-own = «{ $name }» جزء من هذه المكتبة بالفعل.
 library-lost-fields = لم يُحتفظ به لعدم وجود مكان له في المكتبة: { $fields }
+library-format-lost = لا مكان في { $format } لما يلي: { $fields }
 library-zotero-title = استيراد من Zotero
 library-zotero-about = تُنسخ العناصر والملفات والملاحظات والتعليقات التوضيحية الموجودة لديك في Zotero إلى «{ $project }». لا يتغيّر شيء في Zotero.
 library-zotero-about-app = تُنسخ العناصر والملفات والملاحظات والتعليقات التوضيحية الموجودة لديك في Zotero إلى { $app }. لا يتغيّر شيء في Zotero.

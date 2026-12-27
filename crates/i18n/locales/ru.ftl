@@ -3765,6 +3765,7 @@ library-selected-count = { $count ->
    *[other] Выбрано { $count } записей
 }
 library-export-bib = Экспортировать BibTeX…
+library-export-as = Экспорт в { $format }
 library-exported-bib = { $count ->
     [one] { $count } запись экспортирована в { $file }.
     [few] { $count } записи экспортированы в { $file }.
@@ -3777,6 +3778,7 @@ library-bib-left-out = { $count ->
 }
 library-keys-and-more = { $keys } и ещё { $count }
 library-couldnt-export-bib = Не удалось экспортировать BibTeX
+library-couldnt-export-items = Не удалось экспортировать записи
 library-export-marked = PDF с аннотациями…
 library-export-marked-menu = Экспортировать PDF с аннотациями…
 library-export-marked-long = Экспортировать PDF с аннотациями
@@ -4067,6 +4069,7 @@ library-folder-is-project = «{ $name }» уже является проекто
 library-folder-open-project = Открыть проект
 library-folder-own = «{ $name }» уже входит в эту библиотеку.
 library-lost-fields = Не сохранено, потому что в библиотеке для этого нет места: { $fields }
+library-format-lost = В { $format } нет места для: { $fields }
 library-zotero-title = Импорт из Zotero
 library-zotero-about = Записи, файлы, заметки и аннотации из Zotero копируются в «{ $project }». В самом Zotero ничего не меняется.
 library-zotero-about-app = Записи, файлы, заметки и аннотации из Zotero копируются в { $app }. В самом Zotero ничего не меняется.

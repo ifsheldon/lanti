@@ -10,7 +10,7 @@ use shown_fields::{ABSTRACT, TYPE};
 use super::backend::{remember, trash};
 use super::field_editor::{self, AUTHORS, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
 use super::ingest::{by_hand, complete};
-use super::{errors, links};
+use super::{errors, export, links};
 use editing::{Editor, What};
 use crate::app::App;
 use crate::tokens;
@@ -236,6 +236,14 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
     let small = |b: Button| b.variant(ButtonVariant::Neutral).control_size(ControlSize::Small);
     let bib = small(Button::new(t::library_copy_bibtex())).on_press(super::copy_bibtex).build(k).key("library-copy-bib");
     let keys = small(Button::new(t::library_copy_keys())).on_press(super::copy_key).build(k).key("library-copy-keys");
+    let export = Button::new(t::export())
+        .label_with(|font, ink| row().gap(2.0).center_y().child(text(t::export()).font(font).color(ink)).child(icon(&ic::CHEVRON_DOWN, 12.0).color(ink)))
+        .variant(ButtonVariant::Neutral)
+        .control_size(ControlSize::Small)
+        .expanded(crate::own_menu::open_under(s, export::BUTTON))
+        .on_press(|s: &mut App| export::menu_under(s))
+        .build(k)
+        .key(export::BUTTON);
     // Read once every one of them is; else marking reads them all.
     let status = remember::all_read(s, items).map(|read| {
         small(Button::new(if read { t::library_mark_unread() } else { t::library_mark_read() })).icon(if read { &UNREAD } else { &READ }).on_press(super::toggle_read).build(k).key("library-read")
@@ -250,7 +258,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
         .py(16.0)
         .gap(12.0)
         .child(text(t::library_selected_count(n as u64)).font(rune::TextStyle::new(17.0, 600.0).lh(24.0)).color(c.text_strong))
-        .child(row().w_full().gap(8.0).flex_wrap().child(bib).child(keys).children(status).children(again))
+        .child(row().w_full().gap(8.0).flex_wrap().child(bib).child(keys).child(export).children(status).children(again))
         .children(trash.map(|t| row().w_full().child(t)))
 }
 

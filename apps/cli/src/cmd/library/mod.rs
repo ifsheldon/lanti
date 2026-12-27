@@ -140,7 +140,7 @@ pub enum LibCommand {
     Search(list::SearchArgs),
     /// Report every problem in the project, each with a stable code; exits 1 when there are errors.
     Check(check::CheckArgs),
-    /// The whole project's BibTeX: every item's entry, by key, in the canonical form.
+    /// The project's bibliography, by key: every item's, those with the keys given, or a collection's; as BibTeX in the canonical form, or as RIS, CSL JSON or EndNote XML.
     Bib(bib::BibArgs),
     /// Rename an item's citation key: its folder, the files named after it, the BibTeX key, lock.toml and the annotations' file names, together.
     Rename(rename::RenameArgs),

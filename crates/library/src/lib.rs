@@ -17,6 +17,7 @@
 
 pub mod annotate;
 pub mod annotation;
+pub mod bibliography;
 pub mod check;
 pub mod clone;
 pub mod collection;

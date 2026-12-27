@@ -401,6 +401,45 @@ fn bib_is_sorted_canonical_and_stable() {
     assert_eq!(err_in(&p, &root, &["bib"]), ("duplicate_key".into(), 4));
 }
 
+/// Some items by their keys, a collection with what is below it and linked into it, and other
+/// formats: what they can't hold is said, and with --strict nothing is written.
+#[test]
+fn bib_of_some_items_and_in_other_formats() {
+    let (p, root) = project("bib-some");
+    put(&p, "refs/ml/old/paper2017", &[("ref.bib", "@inproceedings{paper2017,\n  author = {Paper, Pat},\n  title = {Paper},\n  crossref = {proc2017},\n}\n")]);
+    put(&p, "refs/proc2017", &[("ref.bib", "@proceedings{proc2017,\n  title = {Proceedings},\n  year = {2017},\n}\n")]);
+    put(&p, "refs/note2020", &[("ref.bib", "@article{note2020,\n  author = {Note, Nat},\n  title = {Note},\n  year = {2020},\n  note = {mine},\n  annote = {private},\n}\n")]);
+    put(&p, "refs/bad2020", &[("ref.bib", "@article{bad2020,\n  title = {\n")]);
+    ok_in(&p, &root, &["link", "note2020", "--collection", "ml"]);
+    let of = |args: &[&str]| json_in(&p, &root, &[&["bib"], args].concat());
+    let ml = of(&["--collection", "ml"]);
+    assert_eq!(ml["keys"], serde_json::json!(["note2020", "paper2017"]));
+    // On its own the paper has what it took from the entry it named; beside it, it names it still.
+    let alone = of(&["PAPER2017"])["bib"].as_str().unwrap().to_string();
+    assert!(alone.contains("booktitle = {Proceedings}") && alone.contains("year = {2017}") && !alone.contains("crossref"), "{alone}");
+    let both = of(&["paper2017", "proc2017"])["bib"].as_str().unwrap().to_string();
+    assert!(both.contains("crossref = {proc2017}"), "{both}");
+    // Asked for by name, one that doesn't read is left out and named, as in the whole project's.
+    assert_eq!(of(&["bad2020", "note2020"])["skipped"], serde_json::json!(["bad2020"]));
+    assert_eq!(err_in(&p, &root, &["bib", "nobody2020"]), ("no_such_item".into(), 2));
+    assert_eq!(err_in(&p, &root, &["bib", "--collection", "nowhere"]), ("no_such_collection".into(), 2));
+
+    // Another format, by the file's name; what it can't hold is said, and --strict writes nothing.
+    let ris = p.join("some.ris");
+    let ris = ris.to_str().unwrap();
+    let j = of(&["paper2017", "-o", ris]);
+    assert_eq!((j["format"].as_str(), j["written"].as_bool()), (Some("ris"), Some(true)));
+    let text = std::fs::read_to_string(ris).unwrap();
+    assert!(text.contains("ID  - paper2017") && text.contains("Proceedings"), "{text}");
+    let before = std::fs::read(ris).unwrap();
+    put(&p, "refs/odd2020", &[("ref.bib", "@misc{odd2020,\n  title = {Odd},\n}\n")]);
+    assert_eq!(of(&["odd2020", "--to", "ris"])["lost"][0]["key"], "odd2020");
+    let strict = lib_in(&p, &root, &["bib", "odd2020", "--strict", "-o", ris, "--json"]);
+    let doc: serde_json::Value = serde_json::from_slice(&strict.stdout).unwrap();
+    assert_eq!((strict.status.code(), doc["written"].as_bool()), (Some(1), Some(false)));
+    assert_eq!(std::fs::read(ris).unwrap(), before);
+}
+
 /// An item with every kind of file, its key in each place a rename changes.
 fn full_item(p: &Path) -> PathBuf {
     put(p, "refs/coll/vaswani2017attention", &[

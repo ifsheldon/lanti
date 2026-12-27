@@ -5611,6 +5611,8 @@ library-selected-count = { $count ->
 }
 # Library view: command and project menu item: writes the whole project's .bib to a file chosen in a save dialog.
 library-export-bib = Export BibTeX…
+# Library view: title of the save dialog when some items, or a collection, are exported; { $format } is the format's name, such as BibTeX or RIS.
+library-export-as = Export as { $format }
 # Library view: confirmation pill after exporting; { $file } is the file's name.
 library-exported-bib = { $count ->
     [one] Exported { $count } entry to { $file }.
@@ -5625,6 +5627,8 @@ library-bib-left-out = { $count ->
 library-keys-and-more = { $keys } and { $count } more
 # Library view: error title when the .bib couldn't be written; why is under Details.
 library-couldnt-export-bib = Couldn’t export the BibTeX
+# Library view: error title when some items, or a collection, couldn't be exported to a file; why is under Details.
+library-couldnt-export-items = Couldn’t export the items
 # Library view: File > Export submenu item: a copy of the paper with its annotations drawn on it.
 library-export-marked = PDF with annotations…
 # Library view: the same in an item's right-click menu, under “Annotations”.
@@ -6114,6 +6118,8 @@ library-folder-open-project = Open project
 library-folder-own = “{ $name }” is part of this library already.
 # Library view: a notice after records were added (from BibTeX, RIS…): fields they had that the library doesn’t keep. $fields: the first few, each with how many records had it when there are several, or library-keys-and-more.
 library-lost-fields = Not kept, as the library has no place for it: { $fields }
+# Library view: after “Exported N entries to FILE.”, when the format the items were exported to can't hold everything: { $format } is its name, { $fields } the first few kinds of what isn't in the file, such as “Type (2), Notes”. Details lists every value.
+library-format-lost = { $format } has no place for: { $fields }
 # Import from Zotero: the dialog’s title.
 library-zotero-title = Import from Zotero
 # Import from Zotero: under the title. $project is the project’s name.

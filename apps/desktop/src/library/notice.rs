@@ -157,6 +157,11 @@ pub(super) fn hint(key: &'static str, words: &str, button: Option<(&str, impl Fn
     chrome::lifted(super::kit::over_page(p), k)
 }
 
+/// `kinds`, each with how many there are when that is more than one.
+pub(super) fn counted(kinds: &[(String, usize)]) -> Vec<String> {
+    kinds.iter().map(|(name, n)| if *n > 1 { format!("{name} ({n})") } else { name.clone() }).collect()
+}
+
 /// How many names a line of words has before "and n more".
 const NAMED: usize = 3;
 

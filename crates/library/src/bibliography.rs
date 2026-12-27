@@ -1,0 +1,162 @@
+//! A project's bibliography as one file (spec 4.4): the whole project's, some items', or a
+//! collection's, as BibTeX or in another format reference managers read.
+
+use crate::bibtex::{self, Entry};
+use crate::item::{BIB_FILE, Item};
+use crate::key;
+use crate::reffile::Lost;
+use crate::scan::Library;
+use crate::{Collection, Error, collection};
+use lanti_ref_formats::export::{self, Target};
+use lanti_ref_formats::{audit, bibtex_item};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+/// Which items are written.
+#[derive(Clone, Copy, Debug)]
+pub enum Which<'a> {
+    All,
+    /// Those with these citation keys.
+    Keys(&'a [String]),
+    /// Those in these folders: a key can be held by two.
+    Folders(&'a [PathBuf]),
+    /// Those in this collection and below it, by a link too.
+    In(&'a Collection),
+}
+
+/// What [`Library::export`] gives.
+#[derive(Debug, Default)]
+pub struct Exported {
+    pub text: String,
+    /// The items in it, in their order there: by key.
+    pub keys: Vec<String>,
+    /// The papers that should be in it and aren't, by their keys.
+    pub left: Vec<(String, LeftOut)>,
+    /// What the format has no place for, each by its item's place in `keys`.
+    pub lost: Vec<Lost>,
+}
+
+/// Why a paper isn't in the exported file.
+#[derive(Debug)]
+pub enum LeftOut {
+    /// Its `ref.bib` doesn't read: which, and what is wrong.
+    Unread(String),
+    /// Another project's, linked here, and it isn't there.
+    Elsewhere,
+}
+
+impl Library {
+    /// The entries of `which` as one file in `target`, by key: BibTeX in the canonical form, a blank
+    /// line between, each under its folder's name (the key's one source). Refused when two of the
+    /// folders hold one key (`duplicate_key`: a file can't have it twice), when a folder's name isn't
+    /// a key BibTeX can take (`invalid_key`: a space would break the file), naming the folders, and
+    /// when there is no such item or collection. All of a project or a collection is refused too when
+    /// a folder couldn't be read or isn't there (`io`): a file written before may have the items in
+    /// it, and would lose them.
+    pub fn export(&self, which: Which, target: Target) -> crate::Result<Exported> {
+        let items = self.chosen(which)?;
+        let mut keys = HashSet::new();
+        if let Some(two) = items.iter().find(|i| !keys.insert(i.key.to_ascii_lowercase())) {
+            let n = items.iter().filter(|i| key::same(&i.key, &two.key)).count();
+            return Err(Error::new("duplicate_key", format!("the key {} is held by {n} folders; one file can't have it twice", two.key)));
+        }
+        if target == Target::Bibtex {
+            let invalid: Vec<String> = items.iter().filter(|i| i.bib.is_some() && !key::is_valid(&i.key)).map(|i| i.rel_dir()).collect();
+            if !invalid.is_empty() {
+                return Err(Error::new("invalid_key", format!("{} isn't a valid citation key, which the .bib needs; `lib rename` gives it one", invalid.join(", "))));
+            }
+        }
+        let mut out = Exported::default();
+        let whole = self.whole(&items, target, &keys);
+        let mut written = Vec::new();
+        for i in &items {
+            let Some(own) = &i.bib else {
+                let why = i.errors.iter().find(|e| e.file == BIB_FILE).map_or("it doesn't read", |e| e.message.as_str());
+                out.left.push((i.key.clone(), LeftOut::Unread(format!("{}/{BIB_FILE}: {why}", i.rel_dir()))));
+                continue;
+            };
+            let e = whole.get(&i.dir).unwrap_or(own);
+            if target == Target::Bibtex {
+                if !out.text.is_empty() {
+                    out.text.push('\n');
+                }
+                out.text.push_str(&e.to_canonical_as(&i.key));
+            } else {
+                let mut item = bibtex_item::read(e);
+                let record = Some(out.keys.len());
+                item.set("citationKey", Some(i.key.as_str()));
+                out.lost.extend(audit::read(&item).into_iter().chain(export::loses(&item, target)).map(|loss| Lost { record, loss }));
+                written.push(item);
+            }
+            out.keys.push(i.key.clone());
+        }
+        if target != Target::Bibtex {
+            out.text = export::write(&written, &[], target);
+        }
+        let gone = match which {
+            Which::All => self.lost_outside(&Collection::default()),
+            Which::In(c) => self.lost_outside(c),
+            Which::Keys(_) | Which::Folders(_) => Vec::new(),
+        };
+        out.left.extend(gone.into_iter().map(|k| (k.to_string(), LeftOut::Elsewhere)));
+        Ok(out)
+    }
+
+    /// The items of `which`, by key.
+    fn chosen(&self, which: Which) -> crate::Result<Vec<&Item>> {
+        let mut items: Vec<&Item> = match which {
+            Which::Keys(keys) => {
+                let wanted: HashSet<String> = keys.iter().map(|k| k.to_ascii_lowercase()).collect();
+                let found: Vec<&Item> = self.items.iter().filter(|i| wanted.contains(&i.key.to_ascii_lowercase())).collect();
+                let there: HashSet<String> = found.iter().map(|i| i.key.to_ascii_lowercase()).collect();
+                if let Some(gone) = keys.iter().find(|k| !there.contains(&k.to_ascii_lowercase())) {
+                    self.find(gone)?;
+                }
+                found
+            }
+            Which::Folders(dirs) => {
+                let mut found: HashMap<&Path, &Item> = self.items.iter().map(|i| (i.dir.as_path(), i)).collect();
+                dirs.iter().map(|d| found.remove(d.as_path()).ok_or_else(|| Error::new("no_such_item", format!("{} isn't there any more", d.display())).at(d))).collect::<crate::Result<_>>()?
+            }
+            Which::All | Which::In(_) => {
+                if let Some(p) = self.problems.iter().find(|p| p.hides_items()) {
+                    return Err(p.error());
+                }
+                match which {
+                    Which::In(c) if !c.is_empty() => {
+                        if !self.collections.contains(c) {
+                            return Err(collection::missing(&self.project, c));
+                        }
+                        self.items.iter().filter(|i| i.place_in(c).is_some()).collect()
+                    }
+                    _ => self.items.iter().collect(),
+                }
+            }
+        };
+        items.sort_by(|a, b| a.key.cmp(&b.key));
+        Ok(items)
+    }
+
+    /// Of `items`, whose keys are `keys` in lower case, those whose `crossref` names an entry that
+    /// isn't written as they need it, by their folders, with what they have from it written into them:
+    /// another format has no such thing, and a `.bib` of some of the project may be without the one
+    /// named.
+    fn whole(&self, items: &[&Item], target: Target, keys: &HashSet<String>) -> HashMap<PathBuf, Entry> {
+        let named = |i: &Item| i.bib.as_ref()?.clean("crossref").filter(|k| !k.is_empty()).map(|k| k.to_ascii_lowercase());
+        let with = |i: &Item| {
+            let mut e = i.bib.clone()?;
+            e.key.clone_from(&i.key);
+            Some(e)
+        };
+        let wanting: Vec<(&Item, String)> = items.iter().filter_map(|i| Some((*i, named(i)?))).filter(|(_, k)| target != Target::Bibtex || !keys.contains(k)).collect();
+        if wanting.is_empty() {
+            return HashMap::new();
+        }
+        let by_key: HashMap<String, &Item> = self.items.iter().map(|i| (i.key.to_ascii_lowercase(), i)).collect();
+        let whole = |(i, parent): (&Item, String)| {
+            let parent = with(by_key.get(&parent)?)?;
+            Some((i.dir.clone(), bibtex::inherit(&[with(i)?, parent])?.into_iter().next()?))
+        };
+        wanting.into_iter().filter_map(whole).collect()
+    }
+}

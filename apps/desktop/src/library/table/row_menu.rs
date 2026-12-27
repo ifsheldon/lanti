@@ -7,7 +7,7 @@
 
 use crate::library::annotations::exchange;
 use crate::library::backend::{remember, trash};
-use crate::library::{clip, details, ingest, links};
+use crate::library::{clip, details, export, ingest, links};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use reader_i18n::t;
@@ -96,6 +96,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
         .group()
         .item(MenuItem::new("key", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
         .item(MenuItem::new("bib", t::library_copy_bibtex()))
+        .item(export::menu())
         .group()
         .item_if(crate::library::ON_DISK && all_links && out_of.is_none(), on_delete(MenuItem::new("unlink", t::library_remove_links()), true))
         .item_if(out_of.is_some(), on_delete(MenuItem::new("take-out", t::library_take_out(out_of.unwrap_or_default())), all_links))
@@ -141,6 +142,8 @@ pub fn open(s: &mut App, id: &str, at: At) {
             _ => {
                 if let Some(path) = picked.strip_prefix("link:") {
                     links::link_to(s, path);
+                } else {
+                    export::pick(s, picked, export::selection, tx);
                 }
             }
         }

@@ -3534,6 +3534,7 @@ library-copied-bibtex = { $count ->
 }
 library-selected-count = { $count } आइटम चुने गए
 library-export-bib = BibTeX निर्यात करें…
+library-export-as = { $format } के रूप में निर्यात करें
 library-exported-bib = { $count } प्रविष्टियाँ { $file } में निर्यात हुईं।
 library-bib-left-out = { $count ->
     [one] { $keys } छोड़ दिया गया: इसे पढ़ा नहीं जा सकता। कारण “विवरण” में है।
@@ -3541,6 +3542,7 @@ library-bib-left-out = { $count ->
 }
 library-keys-and-more = { $keys } और { $count } अन्य
 library-couldnt-export-bib = BibTeX निर्यात नहीं हो सका
+library-couldnt-export-items = आइटम निर्यात नहीं हो सके
 library-export-marked = एनोटेशन वाली PDF…
 library-export-marked-menu = एनोटेशन वाली PDF निर्यात करें…
 library-export-marked-long = एनोटेशन वाली PDF निर्यात करें
@@ -3799,6 +3801,7 @@ library-folder-is-project = “{ $name }” पहले से एक प्र
 library-folder-open-project = प्रोजेक्ट खोलें
 library-folder-own = “{ $name }” पहले से इसी लाइब्रेरी का हिस्सा है।
 library-lost-fields = लाइब्रेरी में इनकी जगह नहीं है, इसलिए नहीं रखे गए: { $fields }
+library-format-lost = { $format } में इनके लिए जगह नहीं है: { $fields }
 library-zotero-title = Zotero से आयात करें
 library-zotero-about = Zotero में मौजूद आपके आइटम, फ़ाइलें, नोट और एनोटेशन “{ $project }” में कॉपी होते हैं। Zotero में कुछ नहीं बदलता।
 library-zotero-about-app = Zotero में मौजूद आपके आइटम, फ़ाइलें, नोट और एनोटेशन { $app } में कॉपी होते हैं। Zotero में कुछ नहीं बदलता।

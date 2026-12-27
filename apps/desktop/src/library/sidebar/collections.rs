@@ -6,6 +6,7 @@
 use crate::library::backend::moves::{self, Carry, NewName, Todo};
 use crate::library::backend::trash;
 use crate::library::field_editor::Typed;
+use crate::library::export::{self, Scope};
 use crate::library::{Pick, State, clip, errors};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
@@ -211,7 +212,7 @@ pub fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx) {
 }
 
 /// The menu of the sidebar's collection `path`: New collection inside it, Rename, Cut, Copy,
-/// Paste into it (as links too), then Move to Trash last in the danger colour.
+/// Paste into it (as links too), Export, then Move to Trash last in the danger colour.
 pub fn menu(s: &mut App, path: &str, at: At) {
     let rows = Rows::new()
         .item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER))
@@ -221,6 +222,8 @@ pub fn menu(s: &mut App, path: &str, at: At) {
         .item(MenuItem::new("copy", t::copy()).icon(&ic::COPY))
         .item_if(clip::can_paste(s), MenuItem::new("paste", t::paste()))
         .item_if(clip::can_paste_link_in(s, true), MenuItem::new("paste-link", t::library_paste_link()))
+        .group()
+        .item(export::menu())
         .group()
         .item(MenuItem::new("trash", trash::words::MOVE.text()).icon(&ic::TRASH).danger())
         .done();
@@ -239,16 +242,19 @@ pub fn menu(s: &mut App, path: &str, at: At) {
             clip::paste_link_command(s, tx);
         }
         "trash" => trash::delete_collection(s, &path, tx),
-        _ => {}
+        _ => {
+            export::pick(s, picked, |_| Scope::Collection(path.clone()), tx);
+        }
     });
 }
 
-/// The menu of All items and the Collections heading: New collection at the top level, Paste there.
+/// The menu of All items and the Collections heading: New collection at the top level, Paste there,
+/// Export of the whole project.
 pub fn top_menu(s: &mut App, at: At) {
     if !crate::library::ON_DISK {
         return;
     }
-    let rows = Rows::new().item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER)).item_if(clip::can_paste(s), MenuItem::new("paste", t::paste())).item_if(clip::can_paste_link_in(s, false), MenuItem::new("paste-link", t::library_paste_link())).done();
+    let rows = Rows::new().item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER)).item_if(clip::can_paste(s), MenuItem::new("paste", t::paste())).item_if(clip::can_paste_link_in(s, false), MenuItem::new("paste-link", t::library_paste_link())).group().item(export::menu()).done();
     crate::own_menu::open(s, t::library_collections(), rows, at, move |s, picked, tx| match picked {
         "new" => start_new(s, tx, String::new()),
         "paste" => {
@@ -259,7 +265,9 @@ pub fn top_menu(s: &mut App, at: At) {
             crate::library::pick(s, Pick::All, tx);
             clip::paste_link_command(s, tx);
         }
-        _ => {}
+        _ => {
+            export::pick(s, picked, |_| Scope::Project, tx);
+        }
     });
 }
 

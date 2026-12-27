@@ -67,7 +67,7 @@ A command given several keys does the others when one fails: that one's `error` 
 
 # Hand back the result
 
-For a bibliography, use `lanti lib bib` to read the project's BibTeX.
+For a bibliography, use `lanti lib bib` to read the project's BibTeX, `lanti lib bib KEY…` or `--collection PATH` for some of it. `--to ris|csl-json|endnote-xml` writes another format and says what it can't hold.
 For a user's own `.bib` or RIS file, use `lanti lib file show|convert|rekey|edit|duplicates FILE`: it changes only what it names in a `.bib`, and says what a conversion loses. Try `rekey --dry-run` first; `\cite` in the paper doesn't follow.
 Write to an output path only if requested.
 After edits, run `lanti lib check --json` and distinguish pre-existing problems from new ones.

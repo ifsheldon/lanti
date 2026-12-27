@@ -380,7 +380,7 @@ fn new_file(output: Option<&str>, force: bool) -> Result<Option<&Path>, Fail> {
 }
 
 /// What a conversion loses, on stderr: each kind with how many records it is in, then each value.
-fn note_lost(lost: &[Lost], keys: &[String], total: usize) {
+pub(super) fn note_lost(lost: &[Lost], keys: &[String], total: usize) {
     if lost.is_empty() {
         return;
     }

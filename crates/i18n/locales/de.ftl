@@ -3575,6 +3575,7 @@ library-selected-count = { $count ->
    *[other] { $count } Einträge ausgewählt
 }
 library-export-bib = BibTeX exportieren …
+library-export-as = Als { $format } exportieren
 library-exported-bib = { $count ->
     [one] { $count } Eintrag nach { $file } exportiert.
    *[other] { $count } Einträge nach { $file } exportiert.
@@ -3585,6 +3586,7 @@ library-bib-left-out = { $count ->
 }
 library-keys-and-more = { $keys } und { $count } weitere
 library-couldnt-export-bib = BibTeX konnte nicht exportiert werden
+library-couldnt-export-items = Die Einträge konnten nicht exportiert werden
 library-export-marked = PDF mit Anmerkungen …
 library-export-marked-menu = PDF mit Anmerkungen exportieren …
 library-export-marked-long = PDF mit Anmerkungen exportieren
@@ -3867,6 +3869,7 @@ library-folder-is-project = „{ $name }“ ist bereits ein Projekt. Öffne es, 
 library-folder-open-project = Projekt öffnen
 library-folder-own = „{ $name }“ gehört schon zu dieser Bibliothek.
 library-lost-fields = Nicht übernommen, weil die Bibliothek keinen Platz dafür hat: { $fields }
+library-format-lost = { $format } hat keinen Platz für: { $fields }
 library-zotero-title = Aus Zotero importieren
 library-zotero-about = Kopiert deine Einträge, Dateien, Notizen und Anmerkungen aus Zotero nach „{ $project }“. In Zotero ändert sich nichts.
 library-zotero-about-app = Kopiert deine Einträge, Dateien, Notizen und Anmerkungen aus Zotero nach { $app }. In Zotero ändert sich nichts.
