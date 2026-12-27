@@ -9,6 +9,7 @@ pub mod picking;
 pub mod row_drag;
 pub mod row_menu;
 pub mod rows;
+pub mod tagging;
 pub mod unreadable;
 
 use super::reffile;

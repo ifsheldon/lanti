@@ -10,6 +10,7 @@ use shown_fields::{ABSTRACT, TYPE};
 use super::backend::{remember, trash};
 use super::field_editor::{self, AUTHORS, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
 use super::ingest::{by_hand, complete};
+use super::table::tagging;
 use super::{errors, export, links};
 use editing::{Editor, What};
 use crate::app::App;
@@ -248,6 +249,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
     let status = remember::all_read(s, items).map(|read| {
         small(Button::new(if read { t::library_mark_unread() } else { t::library_mark_read() })).icon(if read { &UNREAD } else { &READ }).on_press(super::toggle_read).build(k).key("library-read")
     });
+    let tags = super::ON_DISK.then(|| small(Button::new(t::library_edit_tags())).expanded(s.library.tagging.is_some()).on_press(|s: &mut App, tx: &mut Tx| tagging::open(s, tagging::Place::Button, tx)).build(k).key(tagging::BUTTON));
     let again = items.iter().any(|i| i.incomplete).then(|| small(Button::new(t::library_look_up_again())).on_press(complete::start).build(k).key("library-complete"));
     // The items themselves, as the row menu's; another project's are never this one's to delete.
     let trash = items.iter().any(|i| !i.outside).then(|| Button::new(trash::words::MOVE.text()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).icon(&ic::TRASH).on_press(trash::trash_targets).build(k).key("library-trash"));
@@ -258,7 +260,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
         .py(16.0)
         .gap(12.0)
         .child(text(t::library_selected_count(n as u64)).font(rune::TextStyle::new(17.0, 600.0).lh(24.0)).color(c.text_strong))
-        .child(row().w_full().gap(8.0).flex_wrap().child(bib).child(keys).child(export).children(status).children(again))
+        .child(row().w_full().gap(8.0).flex_wrap().child(bib).child(keys).child(export).children(tags).children(status).children(again))
         .children(trash.map(|t| row().w_full().child(t)))
 }
 

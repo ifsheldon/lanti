@@ -74,7 +74,7 @@ pub(super) fn usable(s: &App) -> bool {
 
 /// Something is being typed in it, but for the search.
 pub(super) fn typing(s: &App) -> bool {
-    editing::editing(s) || s.library.ingest.field.is_some() || s.library.collections.naming.is_some()
+    editing::editing(s) || s.library.ingest.field.is_some() || s.library.collections.naming.is_some() || s.library.tags.naming.is_some()
 }
 
 pub fn has_selection(s: &App) -> bool {

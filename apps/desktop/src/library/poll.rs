@@ -10,6 +10,7 @@ use super::first_run::tour;
 use super::ingest::{folder, zotero};
 use super::settings::{cli_and_skill, default_files};
 use super::sidebar::{collections, projects};
+use super::table::tagging;
 use super::state::{KEEP_SHOWN, Load, Pick};
 use crate::app::App;
 use rune::Tx;
@@ -54,6 +55,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= default_files::news();
     changed |= zotero::news();
     changed |= notice::poll(s, tx);
+    changed |= tagging::poll(s);
     undo::poll(s, tx);
     details::poll(s);
     #[cfg(not(target_arch = "wasm32"))]

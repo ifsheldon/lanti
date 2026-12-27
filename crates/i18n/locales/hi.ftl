@@ -3328,6 +3328,31 @@ library-annotations = { $count ->
 }
 library-add-tag = टैग जोड़ें
 library-remove-tag = टैग “{ $tag }” हटाएँ
+library-edit-tags = टैग…
+library-find-tag = टैग खोजें या जोड़ें
+library-new-tag = नया टैग “{ $tag }”
+library-rename-tag = टैग का नाम बदलें
+library-delete-tag = टैग मिटाएँ
+library-tagged = { $count ->
+    [one] { $count } आइटम में टैग “{ $tag }” जोड़ा गया।
+   *[other] { $count } आइटमों में टैग “{ $tag }” जोड़ा गया।
+}
+library-untagged = { $count ->
+    [one] { $count } आइटम से टैग “{ $tag }” हटाया गया।
+   *[other] { $count } आइटमों से टैग “{ $tag }” हटाया गया।
+}
+library-tag-renamed = { $count ->
+    [one] { $count } आइटम में टैग “{ $old }” का नाम “{ $new }” किया गया।
+   *[other] { $count } आइटमों में टैग “{ $old }” का नाम “{ $new }” किया गया।
+}
+library-tag-elsewhere = { $count ->
+    [one] दूसरे प्रोजेक्ट से लिंक किया गया { $count } आइटम नहीं बदला गया।
+   *[other] दूसरे प्रोजेक्ट से लिंक किए गए { $count } आइटम नहीं बदले गए।
+}
+library-couldnt-tag = { $count ->
+    [one] { $count } आइटम के टैग नहीं बदले जा सके
+   *[other] { $count } आइटमों के टैग नहीं बदले जा सके
+}
 library-couldnt-save = बदलाव सहेजा नहीं जा सका।
 library-braces = हर खुलने वाले कोष्ठक का एक बंद होने वाला कोष्ठक होना चाहिए।
 library-couldnt-reveal = फ़ोल्डर नहीं दिखाया जा सका

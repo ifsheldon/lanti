@@ -9,7 +9,7 @@ use crate::library::backend::remember;
 use crate::library::{TABLE, narrowed};
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::columns::{Column, Date, DateRange};
-use lanti_library::facet::{Facet, Picked};
+use lanti_library::facet::{Facet, Picked, Value};
 use reader_i18n::t;
 use rune::{El, Icon, TextEdit, Tx, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit};
@@ -111,6 +111,16 @@ impl Filters {
 
     pub fn picked_mut(&mut self, facet: Facet) -> Option<&mut Picked> {
         self.conditions.iter_mut().find_map(|c| if let Condition::Values(p) = c && p.facet == facet { Some(p) } else { None })
+    }
+
+    /// The tag `old` is called `new` now: one that is picked, still is.
+    pub fn rename_tag(&mut self, old: &str, new: &str) {
+        let Some(p) = self.picked_mut(Facet::Tags) else { return };
+        let new = Value::Text(new.to_string());
+        let there = p.values.contains(&new);
+        if let Some(at) = p.values.iter().position(|v| matches!(v, Value::Text(t) if t == old)) {
+            if there { drop(p.values.remove(at)) } else { p.values[at] = new }
+        }
     }
 
     fn range_mut(&mut self, column: Column) -> Option<&mut Range> {

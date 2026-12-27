@@ -3405,6 +3405,31 @@ library-annotations = { $count ->
 }
 library-add-tag = Aggiungi tag
 library-remove-tag = Rimuovi il tag “{ $tag }”
+library-edit-tags = Tag…
+library-find-tag = Cerca o aggiungi un tag
+library-new-tag = Nuovo tag “{ $tag }”
+library-rename-tag = Rinomina tag
+library-delete-tag = Elimina tag
+library-tagged = { $count ->
+    [one] Tag “{ $tag }” aggiunto a { $count } elemento.
+   *[other] Tag “{ $tag }” aggiunto a { $count } elementi.
+}
+library-untagged = { $count ->
+    [one] Tag “{ $tag }” rimosso da { $count } elemento.
+   *[other] Tag “{ $tag }” rimosso da { $count } elementi.
+}
+library-tag-renamed = { $count ->
+    [one] Tag “{ $old }” rinominato in “{ $new }” su { $count } elemento.
+   *[other] Tag “{ $old }” rinominato in “{ $new }” su { $count } elementi.
+}
+library-tag-elsewhere = { $count ->
+    [one] { $count } elemento collegato da un altro progetto non è stato modificato.
+   *[other] { $count } elementi collegati da un altro progetto non sono stati modificati.
+}
+library-couldnt-tag = { $count ->
+    [one] Impossibile modificare i tag di { $count } elemento
+   *[other] Impossibile modificare i tag di { $count } elementi
+}
 library-couldnt-save = Impossibile salvare la modifica.
 library-braces = Ogni parentesi graffa aperta richiede quella di chiusura.
 library-couldnt-reveal = Impossibile mostrare la cartella

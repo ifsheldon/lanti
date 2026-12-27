@@ -6,8 +6,8 @@ use super::backend::{self, remember, trash};
 use super::details::{self, editing, shown_fields};
 use super::first_run::{self, tour};
 use super::ingest::{self, by_hand, folder};
-use super::sidebar::collections;
-use super::table::{column_drag, columns, filters, row_drag};
+use super::sidebar::{collections, tags};
+use super::table::{column_drag, columns, filters, row_drag, tagging};
 use super::{Data, TABLE, drop_layer, links, notice, prefs, reffile, shelf, tabs, trace};
 use crate::windows;
 use lanti_library::{Collection, Item};
@@ -147,6 +147,10 @@ pub struct State {
     pub(super) drag: Option<drop_layer::Drag>,
     /// A collection's name being typed, and the sidebar collection that has the keyboard.
     pub(super) collections: collections::Collections,
+    /// A tag's new name being typed in the sidebar.
+    pub(super) tags: tags::Tags,
+    /// The list of tags open for the items selected (`tagging`).
+    pub(super) tagging: Option<tagging::Tagging>,
     /// Rows of the table being dragged, and what they are over (`row_drag`).
     pub(super) row_drag: Option<row_drag::RowDrag>,
     /// A copy or a link waiting for the dialog that says what it is (`links::explain`).
@@ -227,6 +231,8 @@ impl State {
             drop_named: None,
             drag: None,
             collections: collections::Collections::default(),
+            tags: tags::Tags::default(),
+            tagging: None,
             row_drag: None,
             explaining: None,
             reveal_after: None,
@@ -253,6 +259,7 @@ impl State {
         self.asked = Some(rune::time::Instant::now());
         self.pick = Pick::All;
         self.filters = filters::Filters::default();
+        self.tagging = None;
         self.table.reset_selection();
         self.backend.look(self.me, &path);
     }
@@ -375,6 +382,9 @@ impl State {
         self.visible = self.sorted.iter().copied().filter(|&i| filter.matches(&d.lib.items[i], || &d.rows[i], last_read, status) && found(i)).collect();
         if let Some(list) = &mut self.filters.list {
             list.take(filter.values(list.facet, &d.lib.items, &d.rows, last_read, status, found));
+        }
+        if let Some(t) = &mut self.tagging {
+            t.take(&d);
         }
         self.shown_at.clear();
         self.shown_at.resize(d.rows.len(), u32::MAX);

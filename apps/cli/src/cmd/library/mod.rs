@@ -84,6 +84,7 @@ pub mod show;
 pub mod skill;
 pub mod state_diag;
 pub mod store;
+pub mod tag;
 pub mod transfer;
 
 use crate::Global;
@@ -166,6 +167,8 @@ pub enum LibCommand {
     Delete(delete::DeleteArgs),
     /// Rename a collection, with everything in it.
     Collection(collection::CollectionArgs),
+    /// Tags of several items at once: give one to them, take it off, or rename or remove it in the whole project.
+    Tag(tag::TagArgs),
     /// Bring a Zotero library, or a folder of PDFs, into the project.
     Import(import::ImportArgs),
     /// Reference files (.bib, .ris and the rest) as files: look into one, convert it, change its keys and fields. Needs no project, and adds nothing to one.
@@ -201,6 +204,7 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Unlink(x) => transfer::unlink(x, at, g),
         LibCommand::Delete(x) => delete::run(x, at, g),
         LibCommand::Collection(x) => collection::run(x, at, g),
+        LibCommand::Tag(x) => tag::run(x, at, g),
         LibCommand::Import(x) => import::run(x, at, g),
         LibCommand::File(x) => file::run(x, g),
         LibCommand::Diag(x) => diag::diag(x, at, g),

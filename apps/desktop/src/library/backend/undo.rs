@@ -1,15 +1,15 @@
-//! What can be undone in the library, for a moment: a Delete (`trash`), and items taken out of a
-//! collection (`moves::TakeOut`). One list of both, the latest last, so that Ctrl/Cmd+Z takes back
+//! What can be undone in the library, for a moment: a Delete (`trash`), and what `moves` did that
+//! has a way back: items taken out of a collection, tags changed. One list of all, the latest last, so that Ctrl/Cmd+Z takes back
 //! what was done last. Each has its own time, which nothing after it cuts short, and its pill
-//! says what was done, with Undo and the time left; the latest of each kind shows.
+//! says what was done, with Undo and the time left; the latest Delete shows, and the latest of the rest.
 //!
 //! The list is the back end's ([`Undos`], in `backend::Backend`), for a Delete is out of view in every
 //! window; the pill and its Undo are the window's it was done in. When a Delete's time is up it
-//! is carried out (`Backend::pump_trash`). A take-out was done at once: only its Undo goes.
+//! is carried out (`Backend::pump_trash`). The rest was done at once: only its Undo goes.
 
 use crate::library::notice;
 use super::moved::Moved;
-use super::moves::{self, PutBack, Todo};
+use super::moves::{self, Todo};
 use super::trash::{self, Batch};
 use crate::app::App;
 use crate::chrome::Countdown;
@@ -22,7 +22,8 @@ use std::time::Duration;
 
 pub enum Done {
     Delete(Box<Batch>),
-    TakeOut(PutBack),
+    /// Done already; this takes it back.
+    Back(Box<Todo>),
 }
 
 pub struct Entry {
@@ -110,7 +111,7 @@ impl Undos {
         for e in &mut self.entries {
             match &mut e.done {
                 Done::Delete(b) => b.follow(moved),
-                Done::TakeOut(p) => p.follow(moved),
+                Done::Back(todo) => todo.follow(moved),
             }
         }
     }
@@ -133,7 +134,7 @@ fn take_back(s: &mut App, id: u64) {
     let Some(e) = s.library.backend.undo.borrow_mut().remove(id) else { return };
     match e.done {
         Done::Delete(b) => trash::undo(s, &b),
-        Done::TakeOut(p) => moves::run(s, Todo::PutBack(p)),
+        Done::Back(todo) => moves::run(s, *todo),
     }
 }
 

@@ -3533,6 +3533,36 @@ library-annotations = { $count ->
 }
 library-add-tag = Добавить метку
 library-remove-tag = Убрать метку «{ $tag }»
+library-edit-tags = Метки…
+library-find-tag = Найти или добавить метку
+library-new-tag = Новая метка «{ $tag }»
+library-rename-tag = Переименовать метку
+library-delete-tag = Удалить метку
+library-tagged = { $count ->
+    [one] Метка «{ $tag }» добавлена к { $count } записи.
+    [few] Метка «{ $tag }» добавлена к { $count } записям.
+   *[other] Метка «{ $tag }» добавлена к { $count } записям.
+}
+library-untagged = { $count ->
+    [one] Метка «{ $tag }» убрана с { $count } записи.
+    [few] Метка «{ $tag }» убрана с { $count } записей.
+   *[other] Метка «{ $tag }» убрана с { $count } записей.
+}
+library-tag-renamed = { $count ->
+    [one] Метка «{ $old }» переименована в «{ $new }» у { $count } записи.
+    [few] Метка «{ $old }» переименована в «{ $new }» у { $count } записей.
+   *[other] Метка «{ $old }» переименована в «{ $new }» у { $count } записей.
+}
+library-tag-elsewhere = { $count ->
+    [one] { $count } запись, связанная из другого проекта, не изменена.
+    [few] { $count } записи, связанные из другого проекта, не изменены.
+   *[other] { $count } записей, связанных из другого проекта, не изменены.
+}
+library-couldnt-tag = { $count ->
+    [one] Не удалось изменить метки { $count } записи
+    [few] Не удалось изменить метки { $count } записей
+   *[other] Не удалось изменить метки { $count } записей
+}
 library-couldnt-save = Не удалось сохранить изменение.
 library-braces = Каждой открывающей фигурной скобке нужна закрывающая.
 library-couldnt-reveal = Не удалось показать папку

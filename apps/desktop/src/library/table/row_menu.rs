@@ -6,6 +6,7 @@
 //! picked, as it says (interaction.md: destructive items go last).
 
 use crate::library::annotations::exchange;
+use super::tagging;
 use crate::library::backend::{remember, trash};
 use crate::library::{clip, details, export, ingest, links};
 use crate::app::App;
@@ -92,6 +93,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
         .item_if(crate::library::ON_DISK, MenuItem::new("cut", reader_i18n::t::cut()).shortcut_of("library-cut"))
         .item_if(crate::library::ON_DISK, MenuItem::new("copy", reader_i18n::t::copy()).shortcut_of("library-copy"))
         .item_if(crate::library::ON_DISK, links::add_to(s, &targets))
+        .item_if(crate::library::ON_DISK, MenuItem::new("tags", t::library_edit_tags()))
         .item_if(incomplete && crate::library::ON_DISK, MenuItem::new("complete", t::library_look_up_again()).icon(&ic::REFRESH))
         .group()
         .item(MenuItem::new("key", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
@@ -103,6 +105,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
         .item_if(crate::library::ON_DISK && ours, on_delete(MenuItem::new("trash", trash::words::MOVE.text()).icon(&ic::TRASH).danger(), links == 0))
         .done();
     let id = id.to_string();
+    let place = if let At::Point(x, y) = at { tagging::Place::At(x, y) } else { tagging::Place::Button };
     crate::own_menu::open(s, t::library_tab(), rows, at, move |s, picked, tx| {
         // The pick acts on the row the menu was for, whatever the cursor did meanwhile.
         if s.library.table.cursor() != Some(id.as_str()) && !s.library.table.is_selected(&id) {
@@ -124,6 +127,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
             }
             "complete" => ingest::complete::start(s, tx),
             "link-new" => links::link_to_new(s, tx),
+            "tags" => tagging::open(s, place, tx),
             "cut" => clip::cut_selection(s, tx),
             "copy" => clip::copy_selection(s, tx),
             "key" => crate::library::copy_key(s, tx),

@@ -7,6 +7,7 @@
 
 pub mod collections;
 pub mod projects;
+pub mod tags;
 
 use super::table::row_drag;
 use super::{Pick, State, drop_layer, ingest};
@@ -206,14 +207,19 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
         } else if !d.tags.is_empty() {
             side = side.child(el().h(8.0)).child(SidebarHeader::new(t::library_tags()).build(k).key("lib-tag-head"));
             for (tag, n) in &d.tags {
-                let tg = tag.clone();
+                if let Some(r) = tags::naming_row(st, tag, k) {
+                    side = side.child(r);
+                    continue;
+                }
+                let (tg, menu) = (tag.clone(), tag.clone());
                 side = side.child(
                     SidebarRow::new(tag.clone())
                         .detail(count(n.saturating_sub(hidden.tagged(tag))))
                         .selected(matches!(&st.pick, Pick::Tag(t) if t == tag))
                         .on_select(move |s: &mut App, tx: &mut Tx| super::pick(s, Pick::Tag(tg.clone()), tx))
                         .build(k)
-                        .key(format!("lib-t-{tag}")),
+                        .key(tags::row_key(tag))
+                        .on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| tags::menu(s, &menu, p.into())),
                 );
             }
         }

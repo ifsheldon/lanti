@@ -3354,6 +3354,31 @@ library-annotations = { $count ->
 }
 library-add-tag = Schlagwort hinzufügen
 library-remove-tag = Schlagwort „{ $tag }“ entfernen
+library-edit-tags = Schlagwörter …
+library-find-tag = Schlagwort suchen oder hinzufügen
+library-new-tag = Neues Schlagwort „{ $tag }“
+library-rename-tag = Schlagwort umbenennen
+library-delete-tag = Schlagwort löschen
+library-tagged = { $count ->
+    [one] Schlagwort „{ $tag }“ zu { $count } Eintrag hinzugefügt.
+   *[other] Schlagwort „{ $tag }“ zu { $count } Einträgen hinzugefügt.
+}
+library-untagged = { $count ->
+    [one] Schlagwort „{ $tag }“ von { $count } Eintrag entfernt.
+   *[other] Schlagwort „{ $tag }“ von { $count } Einträgen entfernt.
+}
+library-tag-renamed = { $count ->
+    [one] Schlagwort „{ $old }“ bei { $count } Eintrag in „{ $new }“ umbenannt.
+   *[other] Schlagwort „{ $old }“ bei { $count } Einträgen in „{ $new }“ umbenannt.
+}
+library-tag-elsewhere = { $count ->
+    [one] { $count } aus einem anderen Projekt verknüpfter Eintrag wurde nicht geändert.
+   *[other] { $count } aus einem anderen Projekt verknüpfte Einträge wurden nicht geändert.
+}
+library-couldnt-tag = { $count ->
+    [one] Schlagwörter von { $count } Eintrag konnten nicht geändert werden
+   *[other] Schlagwörter von { $count } Einträgen konnten nicht geändert werden
+}
 library-couldnt-save = Die Änderung konnte nicht gespeichert werden.
 library-braces = Zu jeder öffnenden geschweiften Klammer gehört eine schließende.
 library-couldnt-reveal = Ordner konnte nicht angezeigt werden

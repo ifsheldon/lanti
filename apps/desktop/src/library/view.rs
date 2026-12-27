@@ -12,7 +12,7 @@ use super::annotations::exchange;
 use super::backend::{remember, undo};
 use super::first_run::{self, welcome};
 use super::ingest::{self, by_hand, folder, zotero};
-use super::table::{self, filters, items, picking, row_drag, row_menu, rows, unreadable};
+use super::table::{self, filters, items, picking, row_drag, row_menu, rows, tagging, unreadable};
 use super::{Load, Pick, SEARCH, details, drop_layer, kit, links, notice, shelf, sidebar};
 use crate::app::App;
 use crate::tokens;
@@ -290,6 +290,7 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     layer.extend(row_drag::label(s, k));
     let below = layer.len();
     picking::layer(s, k, layer);
+    tagging::layer(s, k, layer);
     dialogs(s, k, layer);
     s.library.asks.set(layer.len() > below);
 }

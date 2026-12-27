@@ -7,6 +7,7 @@
 use crate::bibtex::{Entry, VENUES};
 use crate::item::{read_bib, read_metadata, write_bib, write_metadata};
 use crate::metadata::Metadata;
+use crate::tags::Change;
 use crate::{Error, Result, guard, kind, latex};
 use std::path::Path;
 
@@ -27,32 +28,27 @@ fn entry(dir: &Path, f: impl FnOnce(&mut Entry) -> Result<bool>) -> Result<()> {
 /// Add `tag` to the item in `dir` (trimmed; the file keeps its tags sorted and without
 /// repeats). An empty tag is an error.
 pub fn add_tag(dir: &Path, tag: &str) -> Result<()> {
-    let tag = tag.trim();
-    if tag.is_empty() {
-        return Err(Error::new("invalid_argument", "a tag can't be empty"));
-    }
-    metadata(dir, |m| {
-        let mut tags = m.tags();
-        if tags.iter().any(|t| t == tag) {
-            return false;
-        }
-        tags.push(tag.to_string());
-        m.set_tags(&tags);
-        true
-    })
+    retag(dir, &Change::add(tag)?).map(drop)
 }
 
 /// Take `tag` off the item in `dir`; nothing to do when it hasn't it.
 pub fn remove_tag(dir: &Path, tag: &str) -> Result<()> {
+    retag(dir, &Change::remove(tag)).map(drop)
+}
+
+/// Change the tags of the item in `dir`. What was done to it: nothing, when it was so already.
+pub fn retag(dir: &Path, change: &Change) -> Result<Change> {
+    let mut done = Change::default();
     metadata(dir, |m| {
-        let tags = m.tags();
-        let kept: Vec<String> = tags.iter().filter(|t| *t != tag).cloned().collect();
-        if kept.len() == tags.len() {
+        let (new, tags) = change.on(&m.tags());
+        done = new;
+        if done.is_empty() {
             return false;
         }
-        m.set_tags(&kept);
+        m.set_tags(&tags);
         true
-    })
+    })?;
+    Ok(done)
 }
 
 /// Mark the item in `dir` as having a key made before its data was known (completion, when the

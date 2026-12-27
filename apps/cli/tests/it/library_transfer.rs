@@ -221,6 +221,45 @@ fn a_link_into_another_project_is_warned_of_and_never_moves_its_item() {
     assert_eq!(ok(&a, &root, &["bib"])["skipped"], serde_json::json!(["smith2020deep"]));
 }
 
+/// `lib tag`: given, renamed into one that is there, taken off everywhere; a comment stays, and an
+/// item linked here from another project is left as it is there.
+#[test]
+fn tags_change_on_many_items_but_not_in_another_project() {
+    let (a, root) = project("tags-a");
+    let (b, _) = project("tags-b");
+    let item = |key: &str, meta: &str| {
+        put(&a, &format!("refs/{key}"), &[("ref.bib", &format!("@misc{{{key},\n  title = {{T}},\n}}\n")), ("metadata.toml", meta)]);
+    };
+    item("one2020", "# mine\ntags = [\"nlp\", \"survey\"]\n");
+    item("two2020", "tags = [\"NLP\"]\n");
+    item("three2020", "");
+    paper(&b, "refs", "smith2020deep", "10.1234/a");
+    put(&b, "refs/smith2020deep", &[("metadata.toml", "tags = [\"nlp\"]\n")]);
+    ok(&b, &root, &["link", "smith2020deep", "--to-project", a.to_str().unwrap()]);
+    let theirs = snapshot(&b);
+    let tags = |key: &str| std::fs::read_to_string(a.join("refs").join(key).join("metadata.toml")).unwrap();
+    let changed = |doc: &serde_json::Value| -> Vec<String> { doc["items"].as_array().unwrap().iter().map(|i| i["key"].as_str().unwrap().to_string()).collect() };
+
+    let before = snapshot(&a);
+    let doc = ok(&a, &root, &["tag", "add", " nlp ", "one2020", "THREE2020", "--dry-run"]);
+    assert_eq!((changed(&doc), snapshot(&a) == before), (vec!["three2020".to_string()], true));
+    let doc = ok(&a, &root, &["tag", "add", "nlp", "one2020", "three2020"]);
+    assert_eq!((doc["schema"].as_str(), changed(&doc)), (Some("lanti.lib-tag/1"), vec!["three2020".to_string()]));
+    assert!(tags("three2020").contains("tags = [\"nlp\"]"));
+
+    // Into one that is there: an item with both has it once.
+    let doc = ok(&a, &root, &["tag", "rename", "nlp", "survey"]);
+    assert_eq!((changed(&doc), doc["outside"].clone()), (vec!["one2020".to_string(), "three2020".to_string()], serde_json::json!(["smith2020deep"])));
+    assert_eq!(tags("one2020"), "# mine\ntags = [\"survey\"]\n");
+    assert!(tags("two2020").contains("\"NLP\""), "another tag by its case");
+
+    ok(&a, &root, &["tag", "remove", "survey", "three2020"]);
+    assert_eq!(changed(&ok(&a, &root, &["tag", "remove", "survey", "--all"])), ["one2020"]);
+    assert_eq!(err(&a, &root, &["tag", "remove", "survey", "--all"]), ("no_such_tag".into(), 2));
+    assert_eq!(err(&a, &root, &["tag", "add", "  ", "one2020"]), ("invalid_argument".into(), 2));
+    assert_eq!(snapshot(&b), theirs);
+}
+
 #[test]
 fn a_collection_taken_to_another_project_brings_what_it_shows() {
     let (a, root) = project("link-coll-a");

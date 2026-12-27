@@ -3405,6 +3405,31 @@ library-annotations = { $count ->
 }
 library-add-tag = Adicionar etiqueta
 library-remove-tag = Remover a etiqueta “{ $tag }”
+library-edit-tags = Etiquetas…
+library-find-tag = Buscar ou adicionar uma etiqueta
+library-new-tag = Nova etiqueta “{ $tag }”
+library-rename-tag = Renomear etiqueta
+library-delete-tag = Excluir etiqueta
+library-tagged = { $count ->
+    [one] Etiqueta “{ $tag }” adicionada a { $count } item.
+   *[other] Etiqueta “{ $tag }” adicionada a { $count } itens.
+}
+library-untagged = { $count ->
+    [one] Etiqueta “{ $tag }” removida de { $count } item.
+   *[other] Etiqueta “{ $tag }” removida de { $count } itens.
+}
+library-tag-renamed = { $count ->
+    [one] Etiqueta “{ $old }” renomeada para “{ $new }” em { $count } item.
+   *[other] Etiqueta “{ $old }” renomeada para “{ $new }” em { $count } itens.
+}
+library-tag-elsewhere = { $count ->
+    [one] { $count } item vinculado de outro projeto não foi alterado.
+   *[other] { $count } itens vinculados de outro projeto não foram alterados.
+}
+library-couldnt-tag = { $count ->
+    [one] Não foi possível alterar as etiquetas de { $count } item
+   *[other] Não foi possível alterar as etiquetas de { $count } itens
+}
 library-couldnt-save = Não foi possível salvar a alteração.
 library-braces = Toda chave de abertura precisa de uma de fechamento.
 library-couldnt-reveal = Não foi possível mostrar a pasta

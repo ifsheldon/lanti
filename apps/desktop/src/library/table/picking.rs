@@ -19,8 +19,8 @@ use std::collections::HashMap;
 
 /// How wide it is, how tall it gets, and a row of it (visual.md 7).
 pub const W: f32 = 320.0;
-const MAX_H: f32 = 400.0;
-const ROW_H: f32 = 28.0;
+pub(super) const MAX_H: f32 = 400.0;
+pub(super) const ROW_H: f32 = 28.0;
 
 const FIELD: &str = "library-pick-search";
 const LIST: &str = "library-pick-list";
@@ -251,26 +251,32 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
 
 /// The rows: thousands of authors, so only those in view are built.
 fn rows(l: &List, by: By, here: String, k: &Kit) -> El {
-    let (n, dark) = (l.shown.len(), k.dark);
+    let n = l.shown.len();
     if n == 0 {
         return row().w_full().h(ROW_H + 8.0).px(12.0).center_y().child(text(t::find_no_matches()).font(k.ty.ui).color(k.c.text_muted));
     }
-    let list = |s: &App, n: usize| s.library.filters.list.as_ref().and_then(|l| l.row(n)).map(|(i, _)| i);
-    let rows = col().w_full().growth(GrowthSpec::default()).virtual_rows(n, ROW_H, move |s: &App, n| list(s, n).map_or_else(|| format!("library-pick-gone-{n}"), key).into(), move |s: &App, n| {
-        let Some(l) = &s.library.filters.list else { return el() };
-        l.row(n).map_or_else(el, |(i, r)| row_el(i, r, l.at == n, crate::chrome::kit(dark)))
-    });
+    let key_of = |s: &App, n: usize| s.library.filters.list.as_ref().and_then(|l| l.row(n)).map(|(i, _)| key(i));
+    let row_of = |s: &App, n: usize, k: &Kit| s.library.filters.list.as_ref().and_then(|l| l.row(n).map(|(i, r)| row_el(i, r, l.at == n, k)));
+    list_box(LIST, by.name(), n, here, key_of, row_of, list_key, k)
+}
+
+/// A list of `n` rows to pick from, `here` the key of the one the keys are at: each row's key, and
+/// the row, by its place.
+#[expect(clippy::too_many_arguments, reason = "each is said once, by the two lists there are")]
+pub(super) fn list_box(id: &'static str, label: &str, n: usize, here: String, key_of: fn(&App, usize) -> Option<String>, row_of: fn(&App, usize, &Kit) -> Option<El>, on_key: fn(&mut App, &KeyEvent, &mut Tx) -> bool, k: &Kit) -> El {
+    let dark = k.dark;
+    let rows = col().w_full().growth(GrowthSpec::default()).virtual_rows(n, ROW_H, move |s: &App, n| key_of(s, n).unwrap_or_else(|| format!("{id}-gone-{n}")).into(), move |s: &App, n| row_of(s, n, crate::chrome::kit(dark)).unwrap_or_else(el));
     #[expect(clippy::cast_precision_loss, reason = "a height that is cut at MAX_H, far below where the count is inexact")]
     let h = (n as f32 * ROW_H + 8.0).min(MAX_H);
     let list = col()
-        .key(LIST)
+        .key(id)
         .role("listbox")
-        .label(by.name())
+        .label(label)
         .focusable(true)
         // The row the keys are at is marked.
         .focus_ring(0.0, 0.0, rune::Color::TRANSPARENT)
         .active_descendant(here)
-        .on_key(list_key)
+        .on_key(on_key)
         .w_full()
         .h(h)
         .shrink()
@@ -283,13 +289,22 @@ fn rows(l: &List, by: By, here: String, k: &Kit) -> El {
 }
 
 fn row_el(i: usize, r: &Row, here: bool, k: &Kit) -> El {
-    let c = &k.c;
     let on = r.picked();
+    option(&r.name, r.count(), Checkbox::new(on), here, k).checked(on).on_press(move |s: &mut App, tx: &mut Tx| {
+        if let Some(l) = list_mut(s) {
+            l.at = l.shown.iter().position(|x| *x == i).unwrap_or(l.at);
+        }
+        toggle(s, i, tx);
+    })
+}
+
+/// A row to pick: its check, its name and how many items have it.
+pub(super) fn option(name: &str, count: usize, check: Checkbox, here: bool, k: &Kit) -> El {
+    let c = &k.c;
     let e = row()
         .role("option")
-        .label(r.name.clone())
-        .description(t::library_items(r.count() as u64))
-        .checked(on)
+        .label(name)
+        .description(t::library_items(count as u64))
         .focus_selected(here)
         .w_full()
         .h(ROW_H)
@@ -298,14 +313,8 @@ fn row_el(i: usize, r: &Row, here: bool, k: &Kit) -> El {
         .center_y()
         .radius(k.radius.md)
         .preserve_focus_on_press(true)
-        .child(Checkbox::new(on).build(k).inert().a11y_hidden())
-        .child(text(r.name.clone()).font(k.ty.ui).color(c.text_base).truncate().grow(1.0).shrink().min_w(0.0).help_when_truncated(r.name.clone()))
-        .child(text(r.count().to_string()).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_faint))
-        .on_press(move |s: &mut App, tx: &mut Tx| {
-            if let Some(l) = list_mut(s) {
-                l.at = l.shown.iter().position(|x| *x == i).unwrap_or(l.at);
-            }
-            toggle(s, i, tx);
-        });
+        .child(check.build(k).inert().a11y_hidden())
+        .child(text(name.to_string()).font(k.ty.ui).color(c.text_base).truncate().grow(1.0).shrink().min_w(0.0).help_when_truncated(name.to_string()))
+        .child(text(count.to_string()).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_faint));
     if here { e.fill(c.hover) } else { e.hover(c.hover) }
 }

@@ -3451,6 +3451,31 @@ library-annotations = { $count ->
 }
 library-add-tag = Ajouter une étiquette
 library-remove-tag = Retirer l’étiquette « { $tag } »
+library-edit-tags = Étiquettes…
+library-find-tag = Rechercher ou ajouter une étiquette
+library-new-tag = Nouvelle étiquette « { $tag } »
+library-rename-tag = Renommer l’étiquette
+library-delete-tag = Supprimer l’étiquette
+library-tagged = { $count ->
+    [one] Étiquette « { $tag } » ajoutée à { $count } élément.
+   *[other] Étiquette « { $tag } » ajoutée à { $count } éléments.
+}
+library-untagged = { $count ->
+    [one] Étiquette « { $tag } » retirée de { $count } élément.
+   *[other] Étiquette « { $tag } » retirée de { $count } éléments.
+}
+library-tag-renamed = { $count ->
+    [one] Étiquette « { $old } » renommée en « { $new } » pour { $count } élément.
+   *[other] Étiquette « { $old } » renommée en « { $new } » pour { $count } éléments.
+}
+library-tag-elsewhere = { $count ->
+    [one] { $count } élément lié depuis un autre projet n’a pas été modifié.
+   *[other] { $count } éléments liés depuis un autre projet n’ont pas été modifiés.
+}
+library-couldnt-tag = { $count ->
+    [one] Impossible de modifier les étiquettes de { $count } élément
+   *[other] Impossible de modifier les étiquettes de { $count } éléments
+}
 library-couldnt-save = Impossible d’enregistrer la modification.
 library-braces = Chaque accolade ouvrante doit avoir une accolade fermante.
 library-couldnt-reveal = Impossible d’afficher le dossier

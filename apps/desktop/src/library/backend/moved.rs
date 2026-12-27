@@ -25,6 +25,8 @@ pub struct Moved {
     /// What each is called now, in its project: the items with another key or in another project,
     /// and the collections.
     pub names: Vec<((PathBuf, What), (PathBuf, What))>,
+    /// Tags with another name, in the project at the root (from, to).
+    pub tags: Vec<(PathBuf, String, String)>,
 }
 
 impl Moved {
@@ -121,7 +123,7 @@ impl Moved {
 impl Backend {
     /// All that remembers those of `moved` by their places goes on with them where they are now.
     pub(in crate::library) fn moved(&self, moved: Moved) {
-        if moved.folders.is_empty() && moved.names.is_empty() {
+        if moved.folders.is_empty() && moved.names.is_empty() && moved.tags.is_empty() {
             return;
         }
         self.undo.borrow_mut().follow(&moved);
@@ -172,6 +174,9 @@ pub fn take(s: &mut App, moved: &Moved) {
     if let Some((_, dir)) = &mut st.reveal_after {
         moved.follow(dir);
     }
+    if let Some(t) = &mut st.tagging {
+        t.follow(moved);
+    }
     for (root, folded) in &mut st.folded {
         *folded = std::mem::take(folded).into_iter().map(|mut f| (moved.follow_name(root, &mut f), f).1).collect();
     }
@@ -187,6 +192,17 @@ pub fn take(s: &mut App, moved: &Moved) {
         }
         if let Some(n) = &mut c.naming {
             moved.follow_all(&root, &mut n.link);
+        }
+        for (_, old, new) in moved.tags.iter().filter(|(at, ..)| *at == root) {
+            if let Pick::Tag(t) = &mut st.pick
+                && t == old
+            {
+                t.clone_from(new);
+            }
+            if let Some(n) = st.tags.naming.as_mut().filter(|n| n.old == *old) {
+                n.old.clone_from(new);
+            }
+            st.filters.rename_tag(old, new);
         }
     }
     reffile::follow_moved(s, moved);

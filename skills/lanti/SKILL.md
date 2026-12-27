@@ -50,7 +50,7 @@ Annotations go in the item's `annotation.jsonc` and the original PDF stays as it
 - An item is in one folder and can show in other collections by a link, a folder there holding only `link.toml`. `lanti lib link KEY --collection PATH` adds one, `lanti lib unlink KEY --collection PATH` takes the item out of a collection without deleting it. `lanti lib copy` makes a separate item with a new key instead.
 - `lanti lib delete KEY` moves an item to the system's trash, and `lanti lib delete PATH/` a collection with all in it. Only if asked; look first with `--dry-run`.
 - `lanti lib rename OLD NEW` changes a citation key everywhere in the project. Update the user's own draft separately, and only if asked.
-- Tags are in the item's `metadata.toml` and bibliographic data in its `ref.bib`. Edit those files directly. `lanti schema lib-file-metadata` describes the format. Keep keys and comments you don't know.
+- Tags are in the item's `metadata.toml` and bibliographic data in its `ref.bib`. Edit those files directly. `lanti schema lib-file-metadata` describes the format. Keep keys and comments you don't know. For many items at once use `lanti lib tag add TAG KEY...` or `lanti lib tag remove TAG KEY...`; `lanti lib tag rename OLD NEW` changes a tag in the whole project.
 
 # When a command fails
 

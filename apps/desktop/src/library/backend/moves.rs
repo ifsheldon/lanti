@@ -1,7 +1,8 @@
 //! What changes where items are, one at a time on a thread (each waits for whoever else writes the
 //! project; `lanti_library::transfer`, `link`, `rename` and `collection` do the work): a paste (`clip`), rows dragged onto a collection (`row_drag`), a link
 //! added, items taken out of a collection and put back (`links`), broken links removed, a citation
-//! key or a collection renamed (`editing`, `collections`: what is typed stays until it's done). One
+//! key or a collection renamed (`editing`, `collections`: what is typed stays until it's done), and
+//! tags given to several items or taken off them (`tagging`, `sidebar::tags`). One
 //! asked for while another runs waits for it. What came of it is said in the window that asked,
 //! tabs follow the items that moved, and the projects are read again: links tie an item to
 //! folders all over the project, which no single folder read again shows.
@@ -17,7 +18,9 @@ use super::undo::Done;
 use super::{Backend, News, remember};
 use crate::app::App;
 use crate::windows::Id;
+use lanti_library::index::{ReadItem, read_items};
 use lanti_library::link::Unlinked;
+use lanti_library::tags::{self, Change, Changed};
 use lanti_library::takeout::{self, Taken};
 use lanti_library::rename::{self, RenamePlan};
 use lanti_library::scan::Library;
@@ -79,6 +82,30 @@ pub enum Todo {
     Clear(PathBuf, Vec<PathBuf>),
     Key(NewKey),
     Name(NewName),
+    Tags(Retag),
+}
+
+/// Items' tags, changed.
+#[derive(Clone)]
+pub struct Retag {
+    /// The project shown, whose items they are or that has links to them.
+    pub root: PathBuf,
+    /// Each item's folder, and what changes there.
+    pub items: Vec<(PathBuf, Change)>,
+    pub how: How,
+}
+
+#[derive(Clone)]
+pub enum How {
+    Added(String),
+    Removed(String),
+    /// Renamed or removed in the whole project, but for `outside` items: another project's, linked
+    /// here.
+    RemovedAll { tag: String, outside: usize },
+    /// `fresh`: no item had the new name before.
+    Renamed { old: String, new: String, fresh: bool, outside: usize },
+    /// Undone; with the name that one tag has for another again.
+    Back(Option<(String, String)>),
 }
 
 /// An item's citation key, renamed.
@@ -119,6 +146,8 @@ enum Outcome {
     Keyed(Result<(RenamePlan, rename::Renamed), Error>),
     /// Nothing renamed for a new collection.
     Named(Result<collection::Renamed, Error>),
+    /// With the items changed, read again.
+    Tagged(Changed, Vec<ReadItem>),
 }
 
 struct Going {
@@ -163,7 +192,7 @@ impl PutBack {
 
 impl Todo {
     /// What it is about is elsewhere now perhaps: it is done there.
-    fn follow(&mut self, moved: &Moved) {
+    pub fn follow(&mut self, moved: &Moved) {
         match self {
             Todo::Carry(c) => c.follow(moved),
             Todo::TakeOut(TakeOut { root, what: Out::Of(keys, collection), .. }) => {
@@ -201,6 +230,9 @@ impl Todo {
                 }
                 moved.follow_all(&n.root, &mut n.link);
             }
+            Todo::Tags(r) => r.items.iter_mut().for_each(|(dir, _)| {
+                moved.follow(dir);
+            }),
         }
     }
 
@@ -217,8 +249,8 @@ impl Todo {
             Todo::PutBack(p) => vec![&p.root],
             Todo::Clear(root, _) => vec![root],
             Todo::Name(n) => vec![&n.root],
-            // The item alone is read again (`Backend::keyed`).
-            Todo::Key(_) => Vec::new(),
+            // The items alone are read again (`Backend::keyed`, `tagged`).
+            Todo::Key(_) | Todo::Tags(_) => Vec::new(),
         }
     }
 }
@@ -351,6 +383,13 @@ impl Todo {
                     Some(old) => collection::rename(&project, old, &n.name),
                 }
             })()),
+            Todo::Tags(r) => {
+                let changed = tags::change(&r.items);
+                let dirs: Vec<PathBuf> = changed.done.iter().map(|(dir, _)| dir.clone()).collect();
+                // One that can't be read now is reported by the watcher's next look.
+                let read = Project::open(&r.root, crate::brand::PROJECT_FILE).map_or_default(|p| read_items(&p, &dirs));
+                Outcome::Tagged(changed, read)
+            }
         }
     }
 
@@ -369,6 +408,7 @@ impl Todo {
             Todo::Clear(_, links) => Outcome::Cleared(links.iter().map(|l| (l.clone(), e.clone())).collect()),
             Todo::Key(_) => Outcome::Keyed(Err(e.clone())),
             Todo::Name(_) => Outcome::Named(Err(e.clone())),
+            Todo::Tags(r) => Outcome::Tagged(Changed { done: Vec::new(), failed: r.items.iter().map(|(dir, _)| (dir.clone(), e.clone())).collect() }, Vec::new()),
         }
     }
 }
@@ -418,7 +458,8 @@ impl Backend {
                 self.unlinked(g.window, &unlinked);
                 if !took.is_empty() {
                     let words = t::library_taken_out(took.len() as u64, &out.place);
-                    self.undo.borrow_mut().push(g.window, Done::TakeOut(PutBack { root: out.root.clone(), took }), words);
+                    let back = Todo::PutBack(PutBack { root: out.root.clone(), took });
+                    self.undo.borrow_mut().push(g.window, Done::Back(Box::new(back)), words);
                 }
                 if !failed.is_empty() {
                     self.fail(g.window, t::library_couldnt_take_out(failed.len() as u64, &out.place), whys(&failed));
@@ -436,6 +477,7 @@ impl Backend {
             }
             (Todo::Key(k), Outcome::Keyed(r)) => self.keyed(g.window, k, r),
             (Todo::Name(n), Outcome::Named(r)) => self.named(g.window, n, r),
+            (Todo::Tags(r), Outcome::Tagged(changed, read)) => self.tagged(g.window, r, changed, read),
             _ => {}
         }
         // The next one's turn: not before it was told where things are now.
@@ -455,7 +497,7 @@ impl Backend {
             remember::keep(self, renamed.kept);
             self.own([p.from.clone(), p.to.clone()]);
             let name = |key: &String| (k.root.clone(), What::Item(key.clone()));
-            self.moved(Moved { folders: vec![(p.from.clone(), p.to.clone())], files: p.moves, names: vec![(name(&k.old), name(&k.new))] });
+            self.moved(Moved { folders: vec![(p.from.clone(), p.to.clone())], files: p.moves, names: vec![(name(&k.old), name(&k.new))], ..Moved::default() });
             self.reload(&k.root, &[p.from, p.to.clone()]);
             // Links to it follow; those that couldn't are said.
             self.unlinked(to, &renamed.unlinked);
@@ -475,6 +517,42 @@ impl Backend {
             self.unlinked(to, &done.unlinked);
         });
         self.tell(to, News::Named(n.clone(), done));
+    }
+
+    /// Items' tags are others: read again already, said with Undo, and a tag's new name followed.
+    fn tagged(&self, to: Id, r: &Retag, Changed { done, failed }: Changed, read: Vec<ReadItem>) {
+        let n = done.len() as u64;
+        let renamed = match &r.how {
+            How::Renamed { old, new, .. } => Some((old, new)),
+            How::Back(Some((old, new))) => Some((old, new)),
+            _ => None,
+        };
+        if n > 0 {
+            if let Some((old, new)) = renamed {
+                self.moved(Moved { tags: vec![(r.root.clone(), old.clone(), new.clone())], ..Moved::default() });
+            }
+            self.apply(&r.root, read);
+        }
+        let (words, back, outside) = match &r.how {
+            How::Added(tag) => (t::library_tagged(n, tag), None, 0),
+            How::Removed(tag) => (t::library_untagged(n, tag), None, 0),
+            How::RemovedAll { tag, outside } => (t::library_untagged(n, tag), None, *outside),
+            How::Renamed { old, new, fresh, outside } => (t::library_tag_renamed(n, old, new), fresh.then(|| (new.clone(), old.clone())), *outside),
+            How::Back(_) => (String::new(), None, 0),
+        };
+        let left = (outside > 0).then(|| t::library_tag_elsewhere(outside as u64));
+        if n > 0 && !matches!(r.how, How::Back(_)) {
+            let words = notice::sentences(&[words].into_iter().chain(left).collect::<Vec<_>>());
+            let items = done.into_iter().map(|(dir, c)| (dir, c.back())).collect();
+            let back = Todo::Tags(Retag { root: r.root.clone(), items, how: How::Back(back) });
+            self.undo.borrow_mut().push(to, Done::Back(Box::new(back)), words);
+        } else if let Some(left) = left {
+            self.tell(to, News::Notice(left, None));
+        }
+        if !failed.is_empty() {
+            let failed: Vec<(String, Error)> = failed.into_iter().map(|(dir, e)| (crate::library::name_of(&dir), e)).collect();
+            self.fail(to, t::library_couldnt_tag(failed.len() as u64), whys(&failed));
+        }
     }
 
     fn fail(&self, to: Id, title: String, details: String) {

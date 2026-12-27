@@ -3688,6 +3688,41 @@ library-annotations = { $count ->
 }
 library-add-tag = إضافة وسم
 library-remove-tag = إزالة الوسم «{ $tag }»
+library-edit-tags = الوسوم…
+library-find-tag = ابحث عن وسم أو أضف وسمًا
+library-new-tag = وسم جديد «{ $tag }»
+library-rename-tag = إعادة تسمية الوسم
+library-delete-tag = حذف الوسم
+library-tagged = { $count ->
+    [one] أُضيف الوسم «{ $tag }» إلى عنصر واحد.
+    [two] أُضيف الوسم «{ $tag }» إلى عنصرين.
+    [few] أُضيف الوسم «{ $tag }» إلى { $count } عناصر.
+   *[other] أُضيف الوسم «{ $tag }» إلى { $count } عنصرًا.
+}
+library-untagged = { $count ->
+    [one] أُزيل الوسم «{ $tag }» من عنصر واحد.
+    [two] أُزيل الوسم «{ $tag }» من عنصرين.
+    [few] أُزيل الوسم «{ $tag }» من { $count } عناصر.
+   *[other] أُزيل الوسم «{ $tag }» من { $count } عنصرًا.
+}
+library-tag-renamed = { $count ->
+    [one] أُعيدت تسمية الوسم «{ $old }» إلى «{ $new }» في عنصر واحد.
+    [two] أُعيدت تسمية الوسم «{ $old }» إلى «{ $new }» في عنصرين.
+    [few] أُعيدت تسمية الوسم «{ $old }» إلى «{ $new }» في { $count } عناصر.
+   *[other] أُعيدت تسمية الوسم «{ $old }» إلى «{ $new }» في { $count } عنصرًا.
+}
+library-tag-elsewhere = { $count ->
+    [one] لم يتغيّر عنصر واحد مرتبط من مشروع آخر.
+    [two] لم يتغيّر عنصران مرتبطان من مشروع آخر.
+    [few] لم تتغيّر { $count } عناصر مرتبطة من مشروع آخر.
+   *[other] لم يتغيّر { $count } عنصرًا مرتبطًا من مشروع آخر.
+}
+library-couldnt-tag = { $count ->
+    [one] تعذّر تغيير وسوم عنصر واحد
+    [two] تعذّر تغيير وسوم عنصرين
+    [few] تعذّر تغيير وسوم { $count } عناصر
+   *[other] تعذّر تغيير وسوم { $count } عنصرًا
+}
 library-couldnt-save = تعذّر حفظ التغيير.
 library-braces = كل قوس معقوف مفتوح يحتاج إلى قوس إغلاق.
 library-couldnt-reveal = تعذّر عرض المجلد

@@ -5214,6 +5214,41 @@ library-annotations = { $count ->
 library-add-tag = Add tag
 # Library view: accessible name of the × on a tag chip.
 library-remove-tag = Remove tag “{ $tag }”
+# Library view: row menu item, and button with several items selected: opens a list of the project's tags to give to the items or take off them.
+library-edit-tags = Tags…
+# Library view: placeholder of the search field over that list of tags; a name that isn't there yet makes a new tag.
+library-find-tag = Search or add a tag
+# Library view: last row of that list, for what was typed when no tag has that name: makes the tag { $tag } and gives it to the items.
+library-new-tag = New tag “{ $tag }”
+# Library view: menu item of a tag in the sidebar: its new name is typed in the row. The name of another tag makes the two one.
+library-rename-tag = Rename tag
+# Library view: menu item of a tag in the sidebar: takes it off every item of the project. The items stay.
+library-delete-tag = Delete tag
+# Library view: pill with Undo after a tag was given to items; those that had it already aren't counted.
+library-tagged = { $count ->
+    [one] Added the tag “{ $tag }” to { $count } item.
+   *[other] Added the tag “{ $tag }” to { $count } items.
+}
+# Library view: pill with Undo after a tag was taken off items, some or all of the project's.
+library-untagged = { $count ->
+    [one] Removed the tag “{ $tag }” from { $count } item.
+   *[other] Removed the tag “{ $tag }” from { $count } items.
+}
+# Library view: pill with Undo after a tag was given another name everywhere in the project.
+library-tag-renamed = { $count ->
+    [one] Renamed the tag “{ $old }” to “{ $new }” on { $count } item.
+   *[other] Renamed the tag “{ $old }” to “{ $new }” on { $count } items.
+}
+# Library view: after library-tag-renamed or library-untagged, when a tag was renamed or deleted in the whole project: items that are another project's, linked here, keep the tag as it was.
+library-tag-elsewhere = { $count ->
+    [one] { $count } item linked from another project wasn’t changed.
+   *[other] { $count } items linked from another project weren’t changed.
+}
+# Library view: error title; which items and why is under Details.
+library-couldnt-tag = { $count ->
+    [one] Couldn’t change the tags of { $count } item
+   *[other] Couldn’t change the tags of { $count } items
+}
 # Library view: under a field or the tag field when the change couldn't be written to the item's files (the text stays).
 library-couldnt-save = Couldn’t save the change.
 # Library view: under a field whose text has an opening brace without its closing one (BibTeX needs them paired).
