@@ -3138,6 +3138,28 @@ library-untagged = { $count } 件からタグ「{ $tag }」を外しました。
 library-tag-renamed = { $count } 件のタグ「{ $old }」を「{ $new }」に変更しました。
 library-tag-elsewhere = 別のプロジェクトからリンクされた { $count } 件は変更していません。
 library-couldnt-tag = { $count } 件のタグを変更できませんでした
+library-relate = 互いに関連付ける
+library-unrelate = 関連付けを解除
+library-related = 関連
+library-add-related = 追加…
+library-find-related = タイトル、著者、キーで検索
+library-remove-related = 「{ $title }」との関連付けを解除
+library-related-now = { $count } 件を互いに関連付けました。
+library-unrelated-now = { $count } 件の関連付けを解除しました。
+library-relate-most = 一度に関連付けられるのは { $count } 件までです。
+library-couldnt-relate = 関連付けを変更できませんでした
+library-missing-related = このプロジェクトにない関連項目：{ $names }
+library-missing-related-about = アプリの外で移動、名前変更、または削除されました。
+library-forget-related = これらの関連付けを削除
+library-project-file-wrong = 「{ $file }」に { $count } か所の間違いがあります
+library-project-file-line = { $line } 行目：{ $what }
+library-fault-conflict = Git の競合マーカーが残っています。今は両方の内容を読み込んでいます。必要なものを残し、<<<<<<<、=======、>>>>>>> の行を削除してください。
+library-fault-syntax = ここから先を読み取れません。引用符、カンマ、括弧が抜けていることがよくあります。読み取れた分は使われています。
+library-fault-name = 名前は引用符で囲んだ文字列にしてください：name = "My research"。今は使われていません。
+library-fault-refs = 文献フォルダはリストにしてください：refs = ["refs"]。文字列でないものは使われません。
+library-fault-outside = 「{ $folder }」はプロジェクトの中のフォルダにしてください。今は使われていません。
+library-fault-related = 関連は引用キーのリストを並べたものにしてください：related = [["one", "other"]]。それ以外は使われません。
+library-why-project-file = 「{ $file }」に間違いがあり、書かれている内容が失われるおそれがあります。先に直してください。
 library-couldnt-save = 変更を保存できませんでした。
 library-braces = 開き波括弧には閉じ波括弧が必要です。
 library-couldnt-reveal = フォルダを表示できませんでした
@@ -3586,6 +3608,7 @@ library-zotero-unread-files = { $count } 個のファイルを読み取れませ
 library-zotero-keys-changed = { $count } 件の引用キーが変わりました
 library-zotero-marks-lost = { $count } 件の注釈の位置がわかりませんでした
 library-zotero-unlinked = { $count } 件のリンクを作成できませんでした
+library-zotero-unrelated = { $count } 件の関連付けを保存できませんでした
 library-zotero-notes-failed = { $count } 件のメモを読み込めませんでした
 library-zotero-key-now = { $old } は { $key } になりました
 library-zotero-there = ライブラリでの引用キー：{ $key }
@@ -3593,6 +3616,7 @@ library-zotero-file-missing = 「{ $name }」はこのコンピュータにあ�
 library-zotero-file-unread = 「{ $name }」を読み取れませんでした
 library-zotero-file-marks = 「{ $name }」の注釈 { $count } 件の位置がわかりませんでした
 library-zotero-file-unlinked = 「{ $name }」にリンクを作成できませんでした
+library-zotero-item-unrelated = 関連付けを保存できませんでした
 library-zotero-problems = 確認が必要な項目
 
 cert-command = 証明書で署名…

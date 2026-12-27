@@ -5239,7 +5239,7 @@ library-tag-renamed = { $count ->
     [one] Renamed the tag “{ $old }” to “{ $new }” on { $count } item.
    *[other] Renamed the tag “{ $old }” to “{ $new }” on { $count } items.
 }
-# Library view: after library-tag-renamed or library-untagged, when a tag was renamed or deleted in the whole project: items that are another project's, linked here, keep the tag as it was.
+# Library view: after library-tag-renamed, library-untagged, library-related-now or library-unrelated-now: items that are another project’s, linked here, are left as they were.
 library-tag-elsewhere = { $count ->
     [one] { $count } item linked from another project wasn’t changed.
    *[other] { $count } items linked from another project weren’t changed.
@@ -5249,6 +5249,62 @@ library-couldnt-tag = { $count ->
     [one] Couldn’t change the tags of { $count } item
    *[other] Couldn’t change the tags of { $count } items
 }
+# Library view: row menu item and button with several items selected: makes every two of them related, so that each lists the others under “Related” in its details.
+library-relate = Relate items
+# Library view: the opposite of library-relate: no two of the selected items are related any more. The items stay.
+library-unrelate = Unrelate items
+# Library view: heading in the details pane over the items the selected one is related to; also the name of that part in the choice of fields.
+library-related = Related
+# Library view: small button under library-related: opens a list of the project's items to relate this one to.
+library-add-related = Add…
+# Library view: placeholder of the search field over that list.
+library-find-related = Search by title, author or key
+# Library view: tooltip of the × beside a related item: the two are no longer related. The item named { $title } stays in the project.
+library-remove-related = Unrelate “{ $title }”
+# Library view: pill with Undo after items (two or more) were related to each other.
+library-related-now = { $count ->
+    [one] { $count } item is related now.
+   *[other] { $count } items are related to each other now.
+}
+# Library view: pill with Undo after items were unrelated from each other.
+library-unrelated-now = { $count ->
+    [one] { $count } item is no longer related.
+   *[other] { $count } items are no longer related.
+}
+# Library view: pill after “Relate items” was chosen with more items selected than can be related at once ({ $count } is that limit). Nothing was done.
+library-relate-most = { $count ->
+    [one] At most { $count } item can be related at once.
+   *[other] At most { $count } items can be related at once.
+}
+# Library view: error title when which items are related couldn't be written to the project's file; why is under Details.
+library-couldnt-relate = Couldn’t change which items are related
+# Library view: in the strip over the table: the project's file relates items that aren't in the project. $names is their citation keys (“smith2019” or “smith2019, doe2020 and 3 more”).
+library-missing-related = Related items that aren’t in this project: { $names }
+# Library view: under that line.
+library-missing-related-about = They were moved, renamed or deleted outside the app.
+# Library view: that strip's button: takes the items that are gone out of the project's file. No item is deleted.
+library-forget-related = Remove these relations
+# Library view: in the strip over the table: the project's settings file { $file } (“lanti.toml”), which people edit by hand, has mistakes. The lines under it say which.
+library-project-file-wrong = { $count ->
+    [one] “{ $file }” has a mistake in it
+   *[other] “{ $file }” has { $count } mistakes in it
+}
+# Library view: a line under that: where in the file, and what is wrong there (one of the library-fault messages).
+library-project-file-line = Line { $line }: { $what }
+# Library view: what is wrong in the project's file: Git left its conflict markers in it.
+library-fault-conflict = Git’s conflict markers are still there, and both sides are read. Keep what should stay and delete the lines with <<<<<<<, ======= and >>>>>>>.
+# Library view: what is wrong in the project's file: a program can't read it there (TOML syntax). Everything before it, and what can still be made out after it, is used.
+library-fault-syntax = It can’t be read from here on: often a quotation mark, a comma or a bracket is missing. What can be made out is used.
+# Library view: what is wrong in the project's file. Keep the example as it is.
+library-fault-name = The name must be text in quotation marks: name = "My research". It isn’t used.
+# Library view: what is wrong in the project's file. Keep the example as it is.
+library-fault-refs = The reference folders must be a list: refs = ["refs"]. What isn’t text in it isn’t used.
+# Library view: what is wrong in the project's file: one of its reference folders, { $folder }, leads out of the project or isn't a path.
+library-fault-outside = “{ $folder }” must be a folder inside the project. It isn’t used.
+# Library view: what is wrong in the project's file. Keep the example as it is.
+library-fault-related = Related items must be lists of citation keys: related = [["one", "other"]]. What isn’t isn’t used.
+# Library view: why something couldn't be written to the project's settings file { $file } (“lanti.toml”): the file has a mistake a person must put right first.
+library-why-project-file = “{ $file }” has a mistake in it, and what’s written there could be lost. Correct it first.
 # Library view: under a field or the tag field when the change couldn't be written to the item's files (the text stays).
 library-couldnt-save = Couldn’t save the change.
 # Library view: under a field whose text has an opening brace without its closing one (BibTeX needs them paired).
@@ -6247,6 +6303,11 @@ library-zotero-unlinked = { $count ->
     [one] { $count } link to an item couldn’t be made
    *[other] { $count } links to items couldn’t be made
 }
+# Library view: line in the summary after an import from Zotero: these items were related to others there, and it couldn't be written to the project's file here.
+library-zotero-unrelated = { $count ->
+    [one] What { $count } item is related to couldn’t be written
+   *[other] What { $count } items are related to couldn’t be written
+}
 # Import from Zotero: a line: notes that belong to no item.
 library-zotero-notes-failed = { $count ->
     [one] { $count } note couldn’t be imported
@@ -6267,6 +6328,8 @@ library-zotero-file-marks = { $count ->
 }
 # Import from Zotero: under an item’s title in the list. $name is the collection’s name.
 library-zotero-file-unlinked = Couldn’t be linked in “{ $name }”
+# Library view: in the list of items to look at after an import from Zotero, beside an item's title: what it is related to there couldn't be written here.
+library-zotero-item-unrelated = What it’s related to couldn’t be written
 # Import from Zotero: what the screen reader calls the list of items that didn’t come in whole.
 library-zotero-problems = Items to look at
 

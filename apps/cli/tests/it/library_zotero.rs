@@ -28,6 +28,8 @@ CREATE TABLE collections (collectionID INTEGER PRIMARY KEY, collectionName TEXT,
 CREATE TABLE collectionItems (collectionID INT, itemID INT);
 CREATE TABLE deletedItems (itemID INTEGER PRIMARY KEY);
 CREATE TABLE deletedCollections (collectionID INTEGER PRIMARY KEY);
+CREATE TABLE relationPredicates (predicateID INTEGER PRIMARY KEY, predicate TEXT);
+CREATE TABLE itemRelations (itemID INT, predicateID INT, object TEXT);
 INSERT INTO libraries VALUES (1, 'user'), (2, 'feed');
 INSERT INTO creatorTypes VALUES (1, 'author');
 ";
@@ -221,6 +223,23 @@ fn what_an_import_missed_comes_with_the_next() {
 
 /// An identifier in its field and again in Extra, where Zotero's own plugins and older versions
 /// put it: the item comes in whole, and a second, different one stays with the remarks.
+#[test]
+fn what_is_related_there_is_related_here() {
+    let (dir, root) = project("zotero-related");
+    let z = Zotero::new(&tmp("zotero-related-src"));
+    for (id, key) in [(1, "one"), (2, "two"), (3, "three")] {
+        z.item(id, "book", &[("title", key), ("citationKey", key)], None);
+    }
+    z.item(4, "book", &[("title", "Trashed"), ("citationKey", "gone")], None);
+    z.sql("INSERT INTO deletedItems VALUES (4); INSERT INTO relationPredicates VALUES (1, 'dc:relation'), (2, 'dc:replaces')");
+    for (from, to) in [(1, 2), (2, 1), (1, 3), (3, 1), (2, 3), (3, 2), (1, 4)] {
+        z.sql(&format!("INSERT INTO itemRelations VALUES ({from}, 1, 'http://zotero.org/users/local/abc/items/KEY{to:05}')"));
+    }
+    import(&dir, &root, &z, &[]);
+    let file = snapshot(&dir).into_iter().find(|(p, _)| !format!("{p:?}").contains("refs") && format!("{p:?}").contains(".toml")).unwrap();
+    assert!(String::from_utf8_lossy(&file.1).contains("  [\"one\", \"three\", \"two\"],\n]"), "{file:?}");
+}
+
 #[test]
 fn an_identifier_given_twice_loses_nothing() {
     let (dir, root) = project("zotero-twice");

@@ -3563,6 +3563,44 @@ library-couldnt-tag = { $count ->
     [few] Не удалось изменить метки { $count } записей
    *[other] Не удалось изменить метки { $count } записей
 }
+library-relate = Связать записи
+library-unrelate = Убрать связь
+library-related = Связанные
+library-add-related = Добавить…
+library-find-related = Поиск по названию, автору или ключу
+library-remove-related = Убрать связь с «{ $title }»
+library-related-now = { $count ->
+    [one] Связана { $count } запись.
+    [few] Связаны между собой { $count } записи.
+   *[other] Связаны между собой { $count } записей.
+}
+library-unrelated-now = { $count ->
+    [one] { $count } запись больше не связана.
+    [few] { $count } записи больше не связаны.
+   *[other] { $count } записей больше не связаны.
+}
+library-relate-most = { $count ->
+    [one] За раз можно связать не больше { $count } записи.
+    [few] За раз можно связать не больше { $count } записей.
+   *[other] За раз можно связать не больше { $count } записей.
+}
+library-couldnt-relate = Не удалось изменить связи записей
+library-missing-related = Связанные записи, которых нет в этом проекте: { $names }
+library-missing-related-about = Их переместили, переименовали или удалили вне приложения.
+library-forget-related = Убрать эти связи
+library-project-file-wrong = { $count ->
+    [one] В файле «{ $file }» { $count } ошибка
+    [few] В файле «{ $file }» { $count } ошибки
+   *[other] В файле «{ $file }» { $count } ошибок
+}
+library-project-file-line = Строка { $line }: { $what }
+library-fault-conflict = Там остались метки конфликта Git, и читаются обе стороны. Оставьте нужное и удалите строки с <<<<<<<, ======= и >>>>>>>.
+library-fault-syntax = Отсюда файл не читается: часто не хватает кавычки, запятой или скобки. Используется то, что удалось разобрать.
+library-fault-name = Название должно быть текстом в кавычках: name = "My research". Оно не используется.
+library-fault-refs = Папки с литературой должны быть списком: refs = ["refs"]. Всё, что в нём не текст, не используется.
+library-fault-outside = «{ $folder }» должна быть папкой внутри проекта. Она не используется.
+library-fault-related = Связанные записи должны быть списками ключей цитирования: related = [["one", "other"]]. Остальное не используется.
+library-why-project-file = В файле «{ $file }» ошибка, и записанное в нём может потеряться. Сначала исправьте её.
 library-couldnt-save = Не удалось сохранить изменение.
 library-braces = Каждой открывающей фигурной скобке нужна закрывающая.
 library-couldnt-reveal = Не удалось показать папку
@@ -4171,6 +4209,11 @@ library-zotero-unlinked = { $count ->
     [few] Не удалось создать { $count } ссылки
    *[other] Не удалось создать { $count } ссылок
 }
+library-zotero-unrelated = { $count ->
+    [one] Не удалось сохранить связи { $count } записи
+    [few] Не удалось сохранить связи { $count } записей
+   *[other] Не удалось сохранить связи { $count } записей
+}
 library-zotero-notes-failed = { $count ->
     [one] Не удалось импортировать { $count } заметку
     [few] Не удалось импортировать { $count } заметки
@@ -4186,6 +4229,7 @@ library-zotero-file-marks = { $count ->
    *[other] Не удалось разместить { $count } аннотаций в «{ $name }»
 }
 library-zotero-file-unlinked = Не удалось создать ссылку в «{ $name }»
+library-zotero-item-unrelated = Не удалось сохранить её связи
 library-zotero-problems = Записи, на которые стоит взглянуть
 
 cert-command = Подписать сертификатом…

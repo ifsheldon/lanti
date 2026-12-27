@@ -1,6 +1,6 @@
 //! `lib check`: every problem in the project.
 
-use super::common::{ProjectDoc, ended, project, project_doc};
+use super::common::{ProjectDoc, ended, find_project, project_doc};
 use super::{ProjectArgs, schema};
 use crate::Global;
 use crate::out::{Fail, line, print_json};
@@ -19,7 +19,7 @@ pub struct CheckArgs {
 
 #[derive(Serialize, JsonSchema)]
 pub struct ProblemDoc {
-    /// Errors: `unparseable`, `key_mismatch`, `invalid_key`, `duplicate_key`, `hash_mismatch`, `annotation_invalid`, `annotation_unknown_file`, `left_half_way`, `unreadable`. Warnings: `file_missing`, `annotation_unlocated`, `asset_not_locked`, `attachment_not_locked`, `refs_missing`, `refs_nested`, `reserved_key`, `link_broken`, `link_outside`, `link_key_mismatch`.
+    /// Errors: `unparseable`, `key_mismatch`, `invalid_key`, `duplicate_key`, `hash_mismatch`, `annotation_invalid`, `annotation_unknown_file`, `left_half_way`, `unreadable`, `invalid_project`. Warnings: `file_missing`, `annotation_unlocated`, `asset_not_locked`, `attachment_not_locked`, `refs_missing`, `refs_nested`, `reserved_key`, `link_broken`, `link_outside`, `link_key_mismatch`, `related_missing`.
     code: String,
     /// `error` or `warning`.
     severity: String,
@@ -45,7 +45,7 @@ pub struct LibCheckDoc {
 }
 
 pub(super) fn check_cmd(a: &CheckArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
-    let p = project(at)?;
+    let p = find_project(at)?;
     let lib = scan::scan(&p);
     let problems = check::check(&lib, CheckOptions { hashes: !a.no_hash });
     let errors = problems.iter().filter(|p| p.severity == Severity::Error).count();

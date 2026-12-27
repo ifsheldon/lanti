@@ -2,7 +2,8 @@
 //! project; `lanti_library::transfer`, `link`, `rename` and `collection` do the work): a paste (`clip`), rows dragged onto a collection (`row_drag`), a link
 //! added, items taken out of a collection and put back (`links`), broken links removed, a citation
 //! key or a collection renamed (`editing`, `collections`: what is typed stays until it's done), and
-//! tags given to several items or taken off them (`tagging`, `sidebar::tags`). One
+//! tags given to several items or taken off them (`tagging`, `sidebar::tags`), and items related to
+//! each other or no longer (`related`). One
 //! asked for while another runs waits for it. What came of it is said in the window that asked,
 //! tabs follow the items that moved, and the projects are read again: links tie an item to
 //! folders all over the project, which no single folder read again shows.
@@ -20,6 +21,7 @@ use crate::app::App;
 use crate::windows::Id;
 use lanti_library::index::{ReadItem, read_items};
 use lanti_library::link::Unlinked;
+use lanti_library::related;
 use lanti_library::tags::{self, Change, Changed};
 use lanti_library::takeout::{self, Taken};
 use lanti_library::rename::{self, RenamePlan};
@@ -83,6 +85,27 @@ pub enum Todo {
     Key(NewKey),
     Name(NewName),
     Tags(Retag),
+    Relate(Relate),
+}
+
+/// Which items of the project at `root` are related, changed (`related`).
+#[derive(Clone)]
+pub struct Relate {
+    pub root: PathBuf,
+    pub how: Between,
+    /// How many of those selected were left out: another project's.
+    pub outside: usize,
+}
+
+#[derive(Clone)]
+pub enum Between {
+    /// Every two of these related.
+    Joined(Vec<String>),
+    /// No two of them.
+    Parted(Vec<String>),
+    /// Relations to items that aren't there, taken out.
+    Forgot,
+    Back(related::Change),
 }
 
 /// Items' tags, changed.
@@ -148,6 +171,7 @@ enum Outcome {
     Named(Result<collection::Renamed, Error>),
     /// With the items changed, read again.
     Tagged(Changed, Vec<ReadItem>),
+    Related(Result<related::Change, Error>),
 }
 
 struct Going {
@@ -233,6 +257,27 @@ impl Todo {
             Todo::Tags(r) => r.items.iter_mut().for_each(|(dir, _)| {
                 moved.follow(dir);
             }),
+            Todo::Relate(r) => {
+                let now = |key: &String| match moved.what(&r.root, &What::Item(key.clone())) {
+                    Some((there, What::Item(now))) if *there == *r.root => Some(now),
+                    _ => None,
+                };
+                match &mut r.how {
+                    Between::Joined(keys) | Between::Parted(keys) => keys.iter_mut().for_each(|k| {
+                        if let Some(now) = now(k) {
+                            *k = now;
+                        }
+                    }),
+                    Between::Back(change) => {
+                        for k in change.keys() {
+                            if let Some(now) = now(&k) {
+                                change.rename(&k, &now);
+                            }
+                        }
+                    }
+                    Between::Forgot => {}
+                }
+            }
         }
     }
 
@@ -249,6 +294,7 @@ impl Todo {
             Todo::PutBack(p) => vec![&p.root],
             Todo::Clear(root, _) => vec![root],
             Todo::Name(n) => vec![&n.root],
+            Todo::Relate(r) => vec![&r.root],
             // The items alone are read again (`Backend::keyed`, `tagged`).
             Todo::Key(_) | Todo::Tags(_) => Vec::new(),
         }
@@ -390,6 +436,12 @@ impl Todo {
                 let read = Project::open(&r.root, crate::brand::PROJECT_FILE).map_or_default(|p| read_items(&p, &dirs));
                 Outcome::Tagged(changed, read)
             }
+            Todo::Relate(r) => Outcome::Related(read(&r.root).and_then(|mut lib| match &r.how {
+                Between::Joined(keys) => related::relate(&mut lib, keys, false),
+                Between::Parted(keys) => related::unrelate(&mut lib, keys, false),
+                Between::Forgot => related::forget_missing(&mut lib),
+                Between::Back(change) => related::apply(&mut lib, change),
+            })),
         }
     }
 
@@ -409,6 +461,7 @@ impl Todo {
             Todo::Key(_) => Outcome::Keyed(Err(e.clone())),
             Todo::Name(_) => Outcome::Named(Err(e.clone())),
             Todo::Tags(r) => Outcome::Tagged(Changed { done: Vec::new(), failed: r.items.iter().map(|(dir, _)| (dir.clone(), e.clone())).collect() }, Vec::new()),
+            Todo::Relate(_) => Outcome::Related(Err(e.clone())),
         }
     }
 }
@@ -478,6 +531,7 @@ impl Backend {
             (Todo::Key(k), Outcome::Keyed(r)) => self.keyed(g.window, k, r),
             (Todo::Name(n), Outcome::Named(r)) => self.named(g.window, n, r),
             (Todo::Tags(r), Outcome::Tagged(changed, read)) => self.tagged(g.window, r, changed, read),
+            (Todo::Relate(r), Outcome::Related(changed)) => self.related(g.window, r, changed),
             _ => {}
         }
         // The next one's turn: not before it was told where things are now.
@@ -553,6 +607,25 @@ impl Backend {
             let failed: Vec<(String, Error)> = failed.into_iter().map(|(dir, e)| (crate::library::name_of(&dir), e)).collect();
             self.fail(to, t::library_couldnt_tag(failed.len() as u64), whys(&failed));
         }
+    }
+
+    /// Items are related, or no longer: said with Undo.
+    fn related(&self, to: Id, r: &Relate, changed: Result<related::Change, Error>) {
+        let change = match changed {
+            Ok(c) if c.is_empty() => return,
+            Ok(c) => c,
+            Err(e) => return self.fail(to, t::library_couldnt_relate().to_string(), why(&e)),
+        };
+        let words = match &r.how {
+            Between::Joined(keys) => t::library_related_now(keys.len() as u64),
+            Between::Parted(_) => t::library_unrelated_now(change.keys().len() as u64),
+            // What said they were there goes.
+            Between::Forgot | Between::Back(_) => return,
+        };
+        let left = (r.outside > 0).then(|| t::library_tag_elsewhere(r.outside as u64));
+        let words = notice::sentences(&[words].into_iter().chain(left).collect::<Vec<_>>());
+        let back = Todo::Relate(Relate { root: r.root.clone(), how: Between::Back(change.back()), outside: 0 });
+        self.undo.borrow_mut().push(to, Done::Back(Box::new(back)), words);
     }
 
     fn fail(&self, to: Id, title: String, details: String) {

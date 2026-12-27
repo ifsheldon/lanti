@@ -14,6 +14,7 @@ use lanti_library::ingest::Staged;
 use lanti_library::ingest::dup::{Index, Rule};
 use lanti_library::item::{self, ASSETS_DIR, BIB_FILE};
 use lanti_library::parallel::{at_once, par_map};
+use lanti_library::related::{self, Change};
 use lanti_library::{AnnotationFile, Error, Item, Library, Lock, Metadata, Result, clone, guard};
 use lanti_ref_formats::text::collapse_ws;
 use reader_core::Document;
@@ -103,8 +104,8 @@ pub struct Report {
     pub error: Option<Error>,
 }
 
-/// Web addresses and related items: neither has a place in the entry.
-fn links_file(job: &ItemJob, plan: &Plan) -> Option<String> {
+/// Web addresses: more than one has no place in the entry.
+fn links_file(job: &ItemJob) -> Option<String> {
     let line = |s: &str| collapse_ws(s).replace(['[', ']'], "");
     let mut out = String::new();
     if !job.links.is_empty() {
@@ -112,16 +113,6 @@ fn links_file(job: &ItemJob, plan: &Plan) -> Option<String> {
         for (title, url) in &job.links {
             let title = if title.is_empty() { url } else { title };
             writeln!(out, "- [{}](<{}>)", line(title), url.replace(['<', '>', '\n'], "")).unwrap_or_default();
-        }
-    }
-    let related: Vec<&String> = job.related.iter().filter_map(|r| plan.keys.get(r)).collect();
-    if !related.is_empty() {
-        if !out.is_empty() {
-            out.push('\n');
-        }
-        out.push_str("# Related\n\n");
-        for k in related {
-            writeln!(out, "- [@{k}]").unwrap_or_default();
         }
     }
     (!out.is_empty()).then_some(out)
@@ -184,7 +175,7 @@ fn make<'a>(run: &Run, at: usize, job: &'a ItemJob, out: &mut Outcome) -> Result
         left.extend(run.note(&assets, &n.name, n, "", &mut out.problems)?);
         out.notes += 1;
     }
-    if let Some(l) = links_file(job, run.plan) {
+    if let Some(l) = links_file(job) {
         std::fs::create_dir_all(&assets).map_err(|e| Error::io(&assets, e))?;
         write_atomic(&assets.join("links.md"), l.as_bytes())?;
     }
@@ -543,6 +534,21 @@ fn picture(p: &LoosePicture) -> Result<()> {
     if rest == text { Ok(()) } else { write_atomic(&p.note, rest.as_bytes()) }
 }
 
+/// What the items brought in are related to in Zotero, related here. Those that aren't in are left out.
+fn relate(plan: &Plan, lib: &mut Library, items: &mut [Outcome]) {
+    let pairs = |job: &ItemJob| job.related.iter().filter_map(|r| plan.keys.get(r)).filter(|k| **k != job.key).map(|k| (job.key.clone(), k.clone())).collect::<Vec<_>>();
+    let add: Vec<(String, String)> = plan.items.iter().flat_map(pairs).collect();
+    if add.is_empty() {
+        return;
+    }
+    if let Err(e) = related::apply(lib, &Change { add, remove: Vec::new() }) {
+        let theirs: HashSet<&str> = plan.items.iter().filter(|j| !pairs(j).is_empty()).map(|j| j.link.as_str()).collect();
+        for out in items.iter_mut().filter(|o| matches!(o.status, Status::Imported) && theirs.contains(o.link.as_str())) {
+            out.problems.push(Problem::new("relate_failed", format!("what it is related to in Zotero isn't written here: {}", e.message)));
+        }
+    }
+}
+
 /// Carry out `plan` in the project `lib` was read from. `progress` is called as
 /// items are ready to go in; `stop` ends the import between two items, and what is in by then
 /// stays: importing again goes on from there.
@@ -565,6 +571,7 @@ pub fn run(plan: &Plan, data: &Data, lib: &mut Library, by: Option<&str>, stop: 
     let done = AtomicUsize::new(made.len());
     report.stopped = error.is_some() || made.len() < plan.items.len();
     report.items.extend(made);
+    relate(plan, lib, &mut report.items);
     report.error = error;
     if report.stopped {
         return report;

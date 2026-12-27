@@ -95,6 +95,9 @@ pub struct LibShowDoc {
     /// Every BibTeX field as plain text (LaTeX resolved), by name.
     fields: BTreeMap<String, String>,
     tags: Vec<String>,
+    /// The items it is related to, by key (`related` of the project file).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    related: Vec<String>,
     /// metadata.toml's tracked asset patterns.
     track: Vec<String>,
     added: Option<String>,
@@ -137,6 +140,7 @@ pub(super) fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
         web_page: e.and_then(lanti_library::ids::web_page),
         fields: e.map_or_default(|e| e.fields.iter().map(|f| (f.name.clone(), f.value.clean())).collect()),
         tags: i.tags.clone(),
+        related: if i.outside { Vec::new() } else { p.config.related.of(&i.key) },
         track: i.track.clone(),
         added: i.added.clone(),
         incomplete: i.incomplete,
@@ -167,6 +171,7 @@ pub(super) fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
     field("linked in", Some(doc.linked_in.join(", ")));
     field("outside", doc.outside.clone());
     field("tags", Some(doc.tags.join(", ")));
+    field("related", Some(doc.related.join(", ")));
     field("added", doc.added.clone());
     field("incomplete", doc.incomplete.then(|| "yes: ingest couldn't fetch its bibliographic data".to_string()));
     for a in &doc.attachments {

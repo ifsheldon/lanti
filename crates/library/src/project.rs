@@ -1,63 +1,21 @@
-//! A project: a folder with the marker file at its root (spec 2). The marker holds two things:
+//! A project: a folder with the marker file at its root (spec 2). The marker holds:
 //!
 //! ```toml
 //! name = "My research"   # optional: how the app shows the project
 //! refs = ["refs"]        # the reference directories, relative to the root
+//! related = [            # optional: groups of items that are related (`crate::related`)
+//!   ["bohm2022", "bohm2024"],
+//! ]
 //! ```
-//! Without `refs` the reference directory is `refs`. The marker file's name comes from the caller
+//! Without `refs` the reference directory is `refs`. [`crate::marker`] reads it, however much of it
+//! can be read. The marker file's name comes from the caller
 //! (the product's name is spelled in one place, `brand.rs`).
 
-use crate::fsio::{is_safe_relative, read_opt, write_atomic};
+use crate::fsio::{read_opt, write_atomic};
+pub use crate::marker::{DEFAULT_REFS, ProjectConfig};
 use crate::{Error, Result, guard};
 use std::path::{Path, PathBuf};
-use toml_edit::{DocumentMut, Item, Value};
-
-pub const DEFAULT_REFS: &str = "refs";
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ProjectConfig {
-    pub name: Option<String>,
-    /// Relative to the root, `/`-separated.
-    pub refs: Vec<String>,
-}
-
-impl ProjectConfig {
-    pub fn parse(src: &str) -> std::result::Result<Self, String> {
-        let doc: DocumentMut = src.parse().map_err(|e: toml_edit::TomlError| e.message().to_string())?;
-        let name = match doc.get("name") {
-            None => None,
-            Some(i) => Some(i.as_str().ok_or("name must be text")?.to_string()),
-        };
-        let refs = match doc.get("refs") {
-            None => vec![DEFAULT_REFS.to_string()],
-            Some(Item::Value(Value::Array(a))) => {
-                let mut refs = Vec::new();
-                for v in a.iter() {
-                    let r = v.as_str().ok_or("refs must be a list of folder paths")?.trim_end_matches('/').to_string();
-                    if !is_safe_relative(&r) {
-                        return Err(format!("refs: {r:?} must be a folder inside the project"));
-                    }
-                    if !refs.contains(&r) {
-                        refs.push(r);
-                    }
-                }
-                refs
-            }
-            Some(_) => return Err("refs must be a list of folder paths".into()),
-        };
-        Ok(Self { name, refs })
-    }
-
-    /// The marker file's text for a new project.
-    fn to_toml(&self) -> String {
-        let mut doc = DocumentMut::new();
-        if let Some(n) = &self.name {
-            doc.insert("name", toml_edit::value(n.as_str()));
-        }
-        doc.insert("refs", toml_edit::value(self.refs.iter().map(String::as_str).collect::<toml_edit::Array>()));
-        doc.to_string()
-    }
-}
+use toml_edit::DocumentMut;
 
 #[derive(Clone, Debug)]
 pub struct Project {
@@ -86,8 +44,7 @@ impl Project {
         let root = absolute(root)?;
         let path = root.join(marker);
         let text = read_opt(&path)?.ok_or_else(|| Error::new("not_a_project", format!("no {marker} in {}", root.display())).at(&root))?;
-        let config = ProjectConfig::parse(&text).map_err(|e| Error::new("invalid_project", e).at(&path))?;
-        Ok(Project { root, marker: marker.to_string(), config })
+        Ok(Project { root, marker: marker.to_string(), config: ProjectConfig::parse(&text) })
     }
 
     /// The project `start` is in: the nearest folder from `start` up that holds the marker file,
@@ -151,6 +108,16 @@ fn gitignore_rule(refs: &str) -> String {
     format!("/{refs}/**/*.pdf")
 }
 
+/// The marker file's text for a new project.
+fn marker_text(name: Option<&str>) -> String {
+    let mut doc = DocumentMut::new();
+    if let Some(n) = name {
+        doc.insert("name", toml_edit::value(n));
+    }
+    doc.insert("refs", toml_edit::value([DEFAULT_REFS].into_iter().collect::<toml_edit::Array>()));
+    doc.to_string()
+}
+
 /// Plan a new project at `root`. An error when the marker is there already (the project exists)
 /// or `root` lies inside another project's reference directory (it would be a collection).
 pub fn plan_init(root: &Path, marker: &str, opts: &InitOptions) -> Result<InitPlan> {
@@ -168,7 +135,6 @@ pub fn plan_init(root: &Path, marker: &str, opts: &InitOptions) -> Result<InitPl
     {
         return Err(Error::new("inside_project", format!("{} is inside the reference directory of the project at {}", root.display(), outer.root.display())).at(&root));
     }
-    let config = ProjectConfig { name: opts.name.clone(), refs: vec![DEFAULT_REFS.to_string()] };
     let mut create_dirs = Vec::new();
     if !root.exists() {
         create_dirs.push(root.clone());
@@ -178,7 +144,7 @@ pub fn plan_init(root: &Path, marker: &str, opts: &InitOptions) -> Result<InitPl
         create_dirs.push(refs);
     }
     let gitignore = opts.gitignore.then(|| ignoring(&root)).transpose()?;
-    Ok(InitPlan { marker_path, marker_text: config.to_toml(), create_dirs, gitignore, root })
+    Ok(InitPlan { marker_path, marker_text: marker_text(opts.name.as_deref()), create_dirs, gitignore, root })
 }
 
 /// The `.gitignore` of `root` with the rule for the PDFs in it.

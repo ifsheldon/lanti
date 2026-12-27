@@ -5,7 +5,8 @@
 //! `unparseable`, `key_mismatch`, `invalid_key`, `duplicate_key`, `hash_mismatch`,
 //! `annotation_invalid`, `annotation_unknown_file`; `unreadable`: a folder or an item's file can't be
 //! read; `left_half_way`: a hidden folder or file that a move or rename stopped half way left, which
-//! may be all there is of an item or a collection.
+//! may be all there is of an item or a collection; `invalid_project`: something in the project file
+//! isn't used, or it isn't TOML somewhere.
 //! Warnings (the state is legitimate but wants a look):
 //! - `file_missing`: `lock.toml` lists a file that isn't on disk. Attachments may be left out of
 //!   version control and fetched later by their URL and hash (spec 4.6), so a clone without its
@@ -21,7 +22,8 @@
 //!   on this computer. Nothing is lost, and nothing looks for the item;
 //! - `link_outside`: a link leads into another project: this one shared on its own won't have the
 //!   item;
-//! - `link_key_mismatch`: a link gives one key and leads to an item with another.
+//! - `link_key_mismatch`: a link gives one key and leads to an item with another;
+//! - `related_missing`: the project file relates an item the project hasn't got.
 //!
 //! An item of another project is checked there, not here.
 
@@ -173,6 +175,8 @@ pub fn check(lib: &Library, opts: CheckOptions) -> Vec<Problem> {
     for p in &lib.problems {
         out.push(Problem { code: p.why.code(), severity: if p.why == Passed::Unreadable { Severity::Error } else { Severity::Warning }, key: None, path: rel(&p.path), message: p.message.clone() });
     }
+    out.extend(lib.project.config.faults.iter().map(|f| Problem { code: "invalid_project", severity: Severity::Error, key: None, path: lib.project.marker.clone(), message: f.to_string() }));
+    out.extend(crate::related::missing(lib).into_iter().map(|k| Problem { code: "related_missing", severity: Severity::Warning, path: lib.project.marker.clone(), message: format!("{k} is related to others there, but the project has no such item: `lib unrelate {k}` takes it out"), key: Some(k) }));
     for group in lib.duplicates() {
         let dirs: Vec<String> = group.iter().map(|i| i.rel_dir()).collect();
         for i in &group[1..] {

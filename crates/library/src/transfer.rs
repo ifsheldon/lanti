@@ -48,7 +48,7 @@ use crate::rename;
 use crate::scan::{self, Library};
 use crate::takeout;
 use crate::tree::{Renamed, entries_of, move_file, refuse_symlinks, regular, stamps, survey, taken};
-use crate::{Collection, Error, Result, guard, key};
+use crate::{Collection, Error, Result, guard, key, related};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -163,7 +163,8 @@ pub struct Report {
     pub left: Vec<PathBuf>,
     /// Links in the source project that lead into another one now: their item moved there.
     pub now_outside: Vec<PathBuf>,
-    /// Links that couldn't be copied, moved or made right after a move.
+    /// Links that couldn't be copied, moved or made right after a move; and a project's file, when
+    /// what the items are related to couldn't be written there.
     pub bad_links: Vec<Unlinked>,
     /// Files of the collections themselves (beside the items) that couldn't be copied or moved.
     pub bad_files: Vec<(PathBuf, Error)>,
@@ -903,8 +904,21 @@ impl<'a> Run<'a> {
         self.report.named.retain(|(from, ..)| !left.contains(from));
         if !self.dry {
             self.report.kept = self.kept();
+            let bad = self.relations();
+            self.report.bad_links.extend(bad);
         }
         self.report
+    }
+
+    /// Items related to each other in the one project are in the other too, those it had already
+    /// among them; one that left isn't related to anything where it was.
+    fn relations(&self) -> Vec<Unlinked> {
+        let Some(dst) = self.dst.as_deref().filter(|_| self.mode != Mode::Link) else { return Vec::new() };
+        let there = self.report.landed(self.mode).map(|(r, _)| (&r.key, &r.new_key));
+        let had = self.report.items.iter().filter_map(|r| if let Status::Duplicate { key, .. } = &r.status { Some((&r.key, key)) } else { None });
+        let brought = related::brought(&self.src.project, &dst.project, there.chain(had));
+        let left = self.report.landed(self.mode).filter(|(_, moved)| *moved).map(|(r, _)| &r.key);
+        brought.into_iter().chain(related::gone(&self.src.project, left)).collect()
     }
 
     /// For what is kept of the items: one moved within its project has its project and key still.

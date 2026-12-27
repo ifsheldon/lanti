@@ -21,6 +21,7 @@ pub const COLLECTIONS: &str = ".collections";
 pub const TAGS: &str = ".tags";
 pub const FILES: &str = ".files";
 pub const ANNOTATIONS: &str = ".annotations";
+pub const RELATED: &str = ".related";
 pub const ABSTRACT: &str = "abstract";
 
 /// The usual ones, in the pane's order.
@@ -28,7 +29,7 @@ const USUAL: [&str; 6] = ["author", "year", VENUE, "doi", "url", KEY];
 /// What the app knows of the item, read only: each says what the table's column does.
 pub const KNOWN: [(&str, Column); 4] = [(TYPE, Column::ItemType), (".added", Column::Added), (".modified", Column::Modified), (".last-read", Column::LastRead)];
 /// The pane's parts under the fields.
-const PARTS: [&str; 4] = [ABSTRACT, TAGS, FILES, ANNOTATIONS];
+const PARTS: [&str; 5] = [ABSTRACT, TAGS, FILES, ANNOTATIONS, RELATED];
 /// BibTeX fields to pick for an item without them yet: shown empty, to be filled in place.
 const OTHERS: [&str; 21] = [
     "editor", "month", "volume", "number", "pages", "publisher", "address", "edition", "series", "chapter", "school", "institution", "organization", "type", "howpublished", "isbn", "issn",
@@ -100,6 +101,7 @@ pub fn name(id: &str) -> Cow<'static, str> {
         TAGS => t::library_tags(),
         FILES => t::library_files(),
         ANNOTATIONS => t::library_col_annotations(),
+        RELATED => t::library_related(),
         _ => match KNOWN.iter().find(|(k, _)| *k == id) {
             Some((_, c)) => columns::name(*c),
             None => return Cow::Owned(field_label(id)),

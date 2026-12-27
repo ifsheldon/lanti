@@ -6,6 +6,7 @@ pub mod columns;
 pub mod filters;
 pub mod items;
 pub mod picking;
+pub mod relating;
 pub mod row_drag;
 pub mod row_menu;
 pub mod rows;

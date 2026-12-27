@@ -13,6 +13,9 @@ lanti-ref-formats = { path = "../ref-formats" }
 # metadata.toml, lock.toml, the project marker and the project registry: edits keep the
 # person's comments, order and keys this version doesn't know.
 toml_edit = "0.25"
+# The marker file read past a mistake in it, which `toml_edit` can't: Git's conflict markers, a
+# missing quote. The same project's parser, in the workspace already.
+toml = { version = "1.2", default-features = false, features = ["std", "parse"] }
 # Tracked asset patterns in metadata.toml.
 regex = "1"
 # Folding diacritics (Müller -> muller) for citation keys and search.

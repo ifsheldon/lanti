@@ -3430,6 +3430,40 @@ library-couldnt-tag = { $count ->
     [one] Não foi possível alterar as etiquetas de { $count } item
    *[other] Não foi possível alterar as etiquetas de { $count } itens
 }
+library-relate = Relacionar itens
+library-unrelate = Remover a relação
+library-related = Relacionados
+library-add-related = Adicionar…
+library-find-related = Buscar por título, autor ou chave
+library-remove-related = Remover a relação com “{ $title }”
+library-related-now = { $count ->
+    [one] { $count } item agora está relacionado.
+   *[other] { $count } itens agora estão relacionados entre si.
+}
+library-unrelated-now = { $count ->
+    [one] { $count } item não está mais relacionado.
+   *[other] { $count } itens não estão mais relacionados.
+}
+library-relate-most = { $count ->
+    [one] No máximo { $count } item pode ser relacionado de uma vez.
+   *[other] No máximo { $count } itens podem ser relacionados de uma vez.
+}
+library-couldnt-relate = Não foi possível alterar as relações
+library-missing-related = Itens relacionados que não estão neste projeto: { $names }
+library-missing-related-about = Foram movidos, renomeados ou apagados fora do app.
+library-forget-related = Remover estas relações
+library-project-file-wrong = { $count ->
+    [one] “{ $file }” tem um erro
+   *[other] “{ $file }” tem { $count } erros
+}
+library-project-file-line = Linha { $line }: { $what }
+library-fault-conflict = Os marcadores de conflito do Git ainda estão lá, e os dois lados são lidos. Mantenha o que deve ficar e apague as linhas com <<<<<<<, ======= e >>>>>>>.
+library-fault-syntax = Não dá para ler a partir daqui: costuma faltar uma aspa, uma vírgula ou um colchete. O que dá para entender é usado.
+library-fault-name = O nome deve ser um texto entre aspas: name = "My research". Ele não é usado.
+library-fault-refs = As pastas de referências devem ser uma lista: refs = ["refs"]. O que não for texto nela não é usado.
+library-fault-outside = “{ $folder }” deve ser uma pasta dentro do projeto. Ela não é usada.
+library-fault-related = Os itens relacionados devem ser listas de chaves de citação: related = [["one", "other"]]. O resto não é usado.
+library-why-project-file = “{ $file }” tem um erro, e o que está escrito nele poderia se perder. Corrija-o primeiro.
 library-couldnt-save = Não foi possível salvar a alteração.
 library-braces = Toda chave de abertura precisa de uma de fechamento.
 library-couldnt-reveal = Não foi possível mostrar a pasta
@@ -4007,6 +4041,10 @@ library-zotero-unlinked = { $count ->
     [one] Não foi possível criar { $count } link
    *[other] Não foi possível criar { $count } links
 }
+library-zotero-unrelated = { $count ->
+    [one] Não foi possível salvar as relações de { $count } item
+   *[other] Não foi possível salvar as relações de { $count } itens
+}
 library-zotero-notes-failed = { $count ->
     [one] Não foi possível importar { $count } nota
    *[other] Não foi possível importar { $count } notas
@@ -4020,6 +4058,7 @@ library-zotero-file-marks = { $count ->
    *[other] Não foi possível posicionar { $count } anotações de “{ $name }”
 }
 library-zotero-file-unlinked = Não foi possível criar o link em “{ $name }”
+library-zotero-item-unrelated = Não foi possível salvar as relações dele
 library-zotero-problems = Itens para conferir
 
 cert-command = Assinar com um certificado…

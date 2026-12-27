@@ -207,7 +207,7 @@ pub fn run() {
     let leaving = app.handle();
     let watched = mark.parent().map(Path::to_path_buf).into_iter().collect::<Vec<_>>();
     let named = move || std::fs::read_to_string(&mark).is_ok_and(|m| m == me);
-    let watcher = platform::watch(&watched, move |_| {
+    let watcher = platform::watch(&watched, None, move |_| {
         if !named() {
             leaving.quit();
         }

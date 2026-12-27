@@ -95,7 +95,17 @@ pub(crate) fn registry() -> Result<Registry, Fail> {
     Registry::load(&p).map_err(fail)
 }
 
+/// The project a command works on, with a warning for each thing wrong in its project file: what
+/// isn't used of it may be what the person is after.
 pub(crate) fn project(at: &ProjectArgs) -> Result<Project, Fail> {
+    let p = find_project(at)?;
+    for f in &p.config.faults {
+        warn(format!("{}: {f}", brand::PROJECT_FILE));
+    }
+    Ok(p)
+}
+
+pub(super) fn find_project(at: &ProjectArgs) -> Result<Project, Fail> {
     if let Some(p) = &at.project {
         return Project::open(p, brand::PROJECT_FILE).map_err(fail);
     }
@@ -233,7 +243,7 @@ pub(super) fn summary(i: &Item) -> ItemSummary {
     }
 }
 
-/// A link, or a file beside a collection's items, that couldn't be copied, moved or made right.
+/// A link, or a file beside a collection's items, that couldn't be copied, moved or made right; or the project file, when what is related there couldn't be.
 #[derive(Serialize, JsonSchema)]
 pub struct BadLinkDoc {
     pub(super) path: String,
@@ -249,7 +259,8 @@ pub(super) fn bad_links(root: &Path, bad: &[Unlinked]) -> Vec<BadLinkDoc> {
 /// else hears of them, and doesn't take it for not done (3) and do it again.
 pub(super) fn warn_of_links(bad: &[BadLinkDoc], dry_run: bool, first_exit: &mut Option<u8>) {
     for b in bad {
-        warn(format!("the link {} {}: {}", b.path, if dry_run { "wouldn't be right" } else { "isn't right" }, b.message));
+        let what = if b.path == brand::PROJECT_FILE { "what is related in" } else { "the link" };
+        warn(format!("{what} {} {}: {}", b.path, if dry_run { "wouldn't be right" } else { "isn't right" }, b.message));
     }
     if !bad.is_empty() && first_exit.is_none() {
         let links = if bad.len() == 1 { "1 link".to_string() } else { format!("{} links", bad.len()) };

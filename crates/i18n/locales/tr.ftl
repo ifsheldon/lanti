@@ -3329,6 +3329,28 @@ library-untagged = “{ $tag }” etiketi { $count } öğeden kaldırıldı.
 library-tag-renamed = { $count } öğede “{ $old }” etiketinin adı “{ $new }” yapıldı.
 library-tag-elsewhere = Başka bir projeden bağlanan { $count } öğe değiştirilmedi.
 library-couldnt-tag = { $count } öğenin etiketleri değiştirilemedi
+library-relate = Ögeleri ilişkilendir
+library-unrelate = İlişkiyi kaldır
+library-related = İlgili
+library-add-related = Ekle…
+library-find-related = Başlık, yazar veya anahtarla ara
+library-remove-related = “{ $title }” ile ilişkiyi kaldır
+library-related-now = { $count } öge artık birbiriyle ilişkili.
+library-unrelated-now = { $count } öge artık ilişkili değil.
+library-relate-most = Tek seferde en çok { $count } öge ilişkilendirilebilir.
+library-couldnt-relate = İlişkiler değiştirilemedi
+library-missing-related = Bu projede olmayan ilişkili ögeler: { $names }
+library-missing-related-about = Uygulama dışında taşınmış, yeniden adlandırılmış veya silinmişler.
+library-forget-related = Bu ilişkileri kaldır
+library-project-file-wrong = “{ $file }” içinde { $count } hata var
+library-project-file-line = Satır { $line }: { $what }
+library-fault-conflict = Git’in çakışma işaretleri hâlâ duruyor ve iki taraf da okunuyor. Kalması gerekeni tutun, <<<<<<<, ======= ve >>>>>>> satırlarını silin.
+library-fault-syntax = Buradan sonrası okunamıyor: genellikle bir tırnak, virgül veya köşeli ayraç eksiktir. Anlaşılabilen kısım kullanılıyor.
+library-fault-name = Ad, tırnak içinde bir metin olmalı: name = "My research". Kullanılmıyor.
+library-fault-refs = Kaynak klasörleri bir liste olmalı: refs = ["refs"]. Metin olmayanlar kullanılmaz.
+library-fault-outside = “{ $folder }” projenin içinde bir klasör olmalı. Kullanılmıyor.
+library-fault-related = İlişkili ögeler atıf anahtarı listeleri olmalı: related = [["one", "other"]]. Diğerleri kullanılmaz.
+library-why-project-file = “{ $file }” içinde bir hata var ve içindekiler kaybolabilir. Önce onu düzeltin.
 library-couldnt-save = Değişiklik kaydedilemedi.
 library-braces = Her açılan süslü parantezin bir kapanışı olmalı.
 library-couldnt-reveal = Klasör gösterilemedi
@@ -3780,6 +3802,7 @@ library-zotero-unread-files = { $count } dosya okunamadı
 library-zotero-keys-changed = { $count } atıf anahtarı değişti
 library-zotero-marks-lost = { $count } ek açıklama yerleştirilemedi
 library-zotero-unlinked = { $count } bağlantı oluşturulamadı
+library-zotero-unrelated = { $count } ögenin ilişkileri kaydedilemedi
 library-zotero-notes-failed = { $count } not içe aktarılamadı
 library-zotero-key-now = { $old } artık { $key }
 library-zotero-there = Kitaplıkta { $key } olarak var
@@ -3787,6 +3810,7 @@ library-zotero-file-missing = “{ $name }” bu bilgisayarda değildi
 library-zotero-file-unread = “{ $name }” okunamadı
 library-zotero-file-marks = “{ $name }” içindeki { $count } ek açıklama yerleştirilemedi
 library-zotero-file-unlinked = “{ $name }” içinde bağlantı oluşturulamadı
+library-zotero-item-unrelated = İlişkileri kaydedilemedi
 library-zotero-problems = Bakılması gereken öğeler
 
 cert-command = Sertifikayla imzala…

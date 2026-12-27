@@ -3379,6 +3379,40 @@ library-couldnt-tag = { $count ->
     [one] Schlagwörter von { $count } Eintrag konnten nicht geändert werden
    *[other] Schlagwörter von { $count } Einträgen konnten nicht geändert werden
 }
+library-relate = Als zugehörig markieren
+library-unrelate = Zugehörigkeit aufheben
+library-related = Zugehörig
+library-add-related = Hinzufügen …
+library-find-related = Nach Titel, Autor oder Schlüssel suchen
+library-remove-related = „{ $title }“ nicht mehr als zugehörig führen
+library-related-now = { $count ->
+    [one] { $count } Eintrag ist jetzt als zugehörig markiert.
+   *[other] { $count } Einträge sind jetzt einander zugehörig.
+}
+library-unrelated-now = { $count ->
+    [one] { $count } Eintrag ist nicht mehr zugehörig.
+   *[other] { $count } Einträge sind nicht mehr zugehörig.
+}
+library-relate-most = { $count ->
+    [one] Höchstens { $count } Eintrag kann auf einmal als zugehörig markiert werden.
+   *[other] Höchstens { $count } Einträge können auf einmal als zugehörig markiert werden.
+}
+library-couldnt-relate = Die zugehörigen Einträge konnten nicht geändert werden
+library-missing-related = Zugehörige Einträge, die nicht in diesem Projekt sind: { $names }
+library-missing-related-about = Sie wurden außerhalb der App bewegt, umbenannt oder gelöscht.
+library-forget-related = Diese Zuordnungen entfernen
+library-project-file-wrong = { $count ->
+    [one] „{ $file }“ enthält einen Fehler
+   *[other] „{ $file }“ enthält { $count } Fehler
+}
+library-project-file-line = Zeile { $line }: { $what }
+library-fault-conflict = Die Konfliktmarkierungen von Git stehen noch da, und beide Seiten werden gelesen. Behalte, was bleiben soll, und lösche die Zeilen mit <<<<<<<, ======= und >>>>>>>.
+library-fault-syntax = Ab hier ist die Datei nicht lesbar: Oft fehlt ein Anführungszeichen, ein Komma oder eine Klammer. Was sich erkennen lässt, wird verwendet.
+library-fault-name = Der Name muss Text in Anführungszeichen sein: name = "My research". Er wird nicht verwendet.
+library-fault-refs = Die Literaturordner müssen eine Liste sein: refs = ["refs"]. Was darin kein Text ist, wird nicht verwendet.
+library-fault-outside = „{ $folder }“ muss ein Ordner im Projekt sein. Er wird nicht verwendet.
+library-fault-related = Zugehörige Einträge müssen Listen von Zitierschlüsseln sein: related = [["one", "other"]]. Anderes wird nicht verwendet.
+library-why-project-file = „{ $file }“ enthält einen Fehler, und was dort steht, könnte verloren gehen. Korrigiere ihn zuerst.
 library-couldnt-save = Die Änderung konnte nicht gespeichert werden.
 library-braces = Zu jeder öffnenden geschweiften Klammer gehört eine schließende.
 library-couldnt-reveal = Ordner konnte nicht angezeigt werden
@@ -3956,6 +3990,10 @@ library-zotero-unlinked = { $count ->
     [one] { $count } Verknüpfung konnte nicht angelegt werden
    *[other] { $count } Verknüpfungen konnten nicht angelegt werden
 }
+library-zotero-unrelated = { $count ->
+    [one] Die zugehörigen Einträge von { $count } Eintrag konnten nicht gespeichert werden
+   *[other] Die zugehörigen Einträge von { $count } Einträgen konnten nicht gespeichert werden
+}
 library-zotero-notes-failed = { $count ->
     [one] { $count } Notiz konnte nicht importiert werden
    *[other] { $count } Notizen konnten nicht importiert werden
@@ -3969,6 +4007,7 @@ library-zotero-file-marks = { $count ->
    *[other] { $count } Anmerkungen in „{ $name }“ konnten nicht zugeordnet werden
 }
 library-zotero-file-unlinked = Konnte in „{ $name }“ nicht verknüpft werden
+library-zotero-item-unrelated = Die zugehörigen Einträge konnten nicht gespeichert werden
 library-zotero-problems = Einträge zum Prüfen
 
 cert-command = Mit Zertifikat signieren…

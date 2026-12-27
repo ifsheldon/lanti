@@ -61,7 +61,8 @@ impl Watch {
         self.changes.forget();
     }
 
-    /// Watch the project just read (its reference directories), replacing any watcher before.
+    /// Watch the project just read (its reference directories, and its own file), replacing any
+    /// watcher before.
     pub fn start(&mut self, d: &Index) {
         let dirs = changes::dirs(d);
         if self.watcher.is_some() && self.dirs == dirs {
@@ -70,9 +71,10 @@ impl Watch {
         (self.watcher, self.reading) = (None, None);
         self.dirs.clone_from(&dirs);
         let dirs: Vec<PathBuf> = dirs.into_iter().map(|(p, _)| p).collect();
+        let file = d.lib.project.marker_path();
         let gather = self.changes.begin();
         self.starting = Some(Job::spawn("library-watch", move || {
-            let made = platform::watch(&dirs, move |paths| {
+            let made = platform::watch(&dirs, Some(&file), move |paths| {
                 if gather.add(paths) {
                     crate::library::wake();
                 }

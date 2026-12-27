@@ -3723,6 +3723,48 @@ library-couldnt-tag = { $count ->
     [few] تعذّر تغيير وسوم { $count } عناصر
    *[other] تعذّر تغيير وسوم { $count } عنصرًا
 }
+library-relate = إنشاء صلة بين العناصر
+library-unrelate = إلغاء الصلة بين العناصر
+library-related = ذات صلة
+library-add-related = إضافة…
+library-find-related = ابحث بالعنوان أو المؤلف أو المفتاح
+library-remove-related = إلغاء الصلة بـ«{ $title }»
+library-related-now = { $count ->
+    [one] أصبح { $count } عنصر ذا صلة.
+    [two] أصبحت بين { $count } عنصرين صلة.
+    [few] أصبحت بين { $count } عناصر صلة.
+   *[other] أصبحت بين { $count } عنصرًا صلة.
+}
+library-unrelated-now = { $count ->
+    [one] لم تعد لـ{ $count } عنصر صلة.
+    [two] لم تعد بين { $count } عنصرين صلة.
+    [few] لم تعد بين { $count } عناصر صلة.
+   *[other] لم تعد بين { $count } عنصرًا صلة.
+}
+library-relate-most = { $count ->
+    [one] يمكن إنشاء صلة لـ{ $count } عنصر كحد أقصى في المرة الواحدة.
+    [two] يمكن إنشاء صلة بين { $count } عنصرين كحد أقصى في المرة الواحدة.
+    [few] يمكن إنشاء صلة بين { $count } عناصر كحد أقصى في المرة الواحدة.
+   *[other] يمكن إنشاء صلة بين { $count } عنصر كحد أقصى في المرة الواحدة.
+}
+library-couldnt-relate = تعذّر تغيير الصلات بين العناصر
+library-missing-related = عناصر ذات صلة غير موجودة في هذا المشروع: { $names }
+library-missing-related-about = نُقلت أو أُعيدت تسميتها أو حُذفت خارج التطبيق.
+library-forget-related = إزالة هذه الصلات
+library-project-file-wrong = { $count ->
+    [one] يوجد خطأ في «{ $file }»
+    [two] يوجد { $count } خطأ في «{ $file }»
+    [few] توجد { $count } أخطاء في «{ $file }»
+   *[other] يوجد { $count } خطأ في «{ $file }»
+}
+library-project-file-line = السطر { $line }: { $what }
+library-fault-conflict = ما زالت علامات تعارض Git موجودة، ويُقرأ الطرفان معًا. أبقِ ما يجب أن يبقى واحذف الأسطر التي فيها <<<<<<< و======= و>>>>>>>.
+library-fault-syntax = تتعذّر القراءة من هنا: غالبًا ما تنقص علامة اقتباس أو فاصلة أو قوس. ويُستخدم ما أمكن فهمه.
+library-fault-name = يجب أن يكون الاسم نصًا بين علامتي اقتباس: name = "My research". ولذلك لا يُستخدم.
+library-fault-refs = يجب أن تكون مجلدات المراجع قائمة: refs = ["refs"]. وما ليس نصًا فيها لا يُستخدم.
+library-fault-outside = يجب أن يكون «{ $folder }» مجلدًا داخل المشروع. ولذلك لا يُستخدم.
+library-fault-related = يجب أن تكون العناصر ذات الصلة قوائم من مفاتيح الاستشهاد: related = [["one", "other"]]. وما عدا ذلك لا يُستخدم.
+library-why-project-file = يوجد خطأ في «{ $file }»، وقد يضيع ما هو مكتوب فيه. صحّحه أولًا.
 library-couldnt-save = تعذّر حفظ التغيير.
 library-braces = كل قوس معقوف مفتوح يحتاج إلى قوس إغلاق.
 library-couldnt-reveal = تعذّر عرض المجلد
@@ -4395,6 +4437,12 @@ library-zotero-unlinked = { $count ->
     [many] تعذّر إنشاء { $count } رابطًا إلى عناصر
    *[other] تعذّر إنشاء { $count } رابط إلى عناصر
 }
+library-zotero-unrelated = { $count ->
+    [one] تعذّرت كتابة صلات { $count } عنصر
+    [two] تعذّرت كتابة صلات { $count } عنصرين
+    [few] تعذّرت كتابة صلات { $count } عناصر
+   *[other] تعذّرت كتابة صلات { $count } عنصرًا
+}
 library-zotero-notes-failed = { $count ->
     [one] تعذّر استيراد ملاحظة واحدة
     [two] تعذّر استيراد ملاحظتين
@@ -4414,6 +4462,7 @@ library-zotero-file-marks = { $count ->
    *[other] تعذّر تحديد مواضع { $count } تعليق توضيحي في «{ $name }»
 }
 library-zotero-file-unlinked = تعذّر وضع رابط إليه في «{ $name }»
+library-zotero-item-unrelated = تعذّرت كتابة العناصر ذات الصلة به
 library-zotero-problems = عناصر تحتاج إلى نظرة
 
 cert-command = التوقيع بشهادة…

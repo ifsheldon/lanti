@@ -125,7 +125,7 @@ impl Metadata {
         if old.is_some_and(|a| a.iter().map(Value::as_str).eq(items.iter().map(|i| Some(i.as_str())))) {
             return;
         }
-        let arr = old.and_then(|a| toml_list::changed(a, items)).unwrap_or_else(|| {
+        let arr = old.and_then(|a| toml_list::changed(a, items.len(), |v| items.iter().position(|i| Some(i.as_str()) == v.as_str()), |i| Value::from(items.get(i).map_or_default(String::as_str)))).unwrap_or_else(|| {
             let mut arr = Array::new();
             for it in items {
                 match old.and_then(|a| a.iter().find(|v| v.as_str() == Some(it.as_str()))) {

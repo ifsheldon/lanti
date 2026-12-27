@@ -3430,6 +3430,40 @@ library-couldnt-tag = { $count ->
     [one] Impossibile modificare i tag di { $count } elemento
    *[other] Impossibile modificare i tag di { $count } elementi
 }
+library-relate = Correla elementi
+library-unrelate = Rimuovi correlazione
+library-related = Correlati
+library-add-related = Aggiungi…
+library-find-related = Cerca per titolo, autore o chiave
+library-remove-related = Rimuovi la correlazione con “{ $title }”
+library-related-now = { $count ->
+    [one] { $count } elemento è ora correlato.
+   *[other] { $count } elementi sono ora correlati tra loro.
+}
+library-unrelated-now = { $count ->
+    [one] { $count } elemento non è più correlato.
+   *[other] { $count } elementi non sono più correlati.
+}
+library-relate-most = { $count ->
+    [one] Si può correlare al massimo { $count } elemento alla volta.
+   *[other] Si possono correlare al massimo { $count } elementi alla volta.
+}
+library-couldnt-relate = Impossibile modificare le correlazioni
+library-missing-related = Elementi correlati che non sono in questo progetto: { $names }
+library-missing-related-about = Sono stati spostati, rinominati o eliminati fuori dall’app.
+library-forget-related = Rimuovi queste correlazioni
+library-project-file-wrong = { $count ->
+    [one] “{ $file }” contiene un errore
+   *[other] “{ $file }” contiene { $count } errori
+}
+library-project-file-line = Riga { $line }: { $what }
+library-fault-conflict = Ci sono ancora i marcatori di conflitto di Git, e vengono lette entrambe le parti. Tieni ciò che deve restare ed elimina le righe con <<<<<<<, ======= e >>>>>>>.
+library-fault-syntax = Da qui in poi non si legge: spesso mancano virgolette, una virgola o una parentesi. Viene usato ciò che si riesce a capire.
+library-fault-name = Il nome deve essere un testo tra virgolette: name = "My research". Non viene usato.
+library-fault-refs = Le cartelle dei riferimenti devono essere un elenco: refs = ["refs"]. Ciò che non è testo non viene usato.
+library-fault-outside = “{ $folder }” deve essere una cartella dentro il progetto. Non viene usata.
+library-fault-related = Gli elementi correlati devono essere elenchi di chiavi di citazione: related = [["one", "other"]]. Il resto non viene usato.
+library-why-project-file = “{ $file }” contiene un errore e ciò che vi è scritto potrebbe andare perso. Correggilo prima.
 library-couldnt-save = Impossibile salvare la modifica.
 library-braces = Ogni parentesi graffa aperta richiede quella di chiusura.
 library-couldnt-reveal = Impossibile mostrare la cartella
@@ -4007,6 +4041,10 @@ library-zotero-unlinked = { $count ->
     [one] Impossibile creare { $count } collegamento
    *[other] Impossibile creare { $count } collegamenti
 }
+library-zotero-unrelated = { $count ->
+    [one] Impossibile salvare le correlazioni di { $count } elemento
+   *[other] Impossibile salvare le correlazioni di { $count } elementi
+}
 library-zotero-notes-failed = { $count ->
     [one] Impossibile importare { $count } nota
    *[other] Impossibile importare { $count } note
@@ -4020,6 +4058,7 @@ library-zotero-file-marks = { $count ->
    *[other] Impossibile posizionare { $count } annotazioni di “{ $name }”
 }
 library-zotero-file-unlinked = Impossibile creare il collegamento in “{ $name }”
+library-zotero-item-unrelated = Impossibile salvare le sue correlazioni
 library-zotero-problems = Elementi da controllare
 
 cert-command = Firma con un certificato…

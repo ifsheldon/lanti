@@ -7,8 +7,8 @@ use super::details::{self, editing, shown_fields};
 use super::first_run::{self, tour};
 use super::ingest::{self, by_hand, folder};
 use super::sidebar::{collections, tags};
-use super::table::{column_drag, columns, filters, row_drag, tagging};
-use super::{Data, TABLE, drop_layer, links, notice, prefs, reffile, shelf, tabs, trace};
+use super::table::{column_drag, columns, filters, relating, row_drag, tagging};
+use super::{Data, TABLE, drop_layer, links, notice, prefs, reffile, related, shelf, tabs, trace};
 use crate::windows;
 use lanti_library::{Collection, Item};
 use lanti_library::columns::Column;
@@ -151,6 +151,11 @@ pub struct State {
     pub(super) tags: tags::Tags,
     /// The list of tags open for the items selected (`tagging`).
     pub(super) tagging: Option<tagging::Tagging>,
+    /// The list open to relate the item selected to others (`relating`), those it is related to, and
+    /// what the project relates that it hasn't got.
+    pub(super) relating: Option<relating::Relating>,
+    pub(super) related: related::Found,
+    pub(super) missing: related::Missing,
     /// Rows of the table being dragged, and what they are over (`row_drag`).
     pub(super) row_drag: Option<row_drag::RowDrag>,
     /// A copy or a link waiting for the dialog that says what it is (`links::explain`).
@@ -233,6 +238,9 @@ impl State {
             collections: collections::Collections::default(),
             tags: tags::Tags::default(),
             tagging: None,
+            relating: None,
+            related: related::Found::default(),
+            missing: related::Missing::default(),
             row_drag: None,
             explaining: None,
             reveal_after: None,
@@ -260,6 +268,7 @@ impl State {
         self.pick = Pick::All;
         self.filters = filters::Filters::default();
         self.tagging = None;
+        self.relating = None;
         self.table.reset_selection();
         self.backend.look(self.me, &path);
     }
@@ -386,6 +395,9 @@ impl State {
         if let Some(t) = &mut self.tagging {
             t.take(&d);
         }
+        if let Some(r) = &mut self.relating {
+            r.take(&d, &self.sorted, |dir| trash.hides(dir));
+        }
         self.shown_at.clear();
         self.shown_at.resize(d.rows.len(), u32::MAX);
         for (at, &i) in self.visible.iter().enumerate() {
@@ -395,6 +407,14 @@ impl State {
         trash::recount(&trash, &mut self.out, &d, self.data_rev);
         if self.backend.trace {
             trace(format_args!("library filtered {} of {} in {:.2} ms", self.visible.len(), d.rows.len(), t0.elapsed().as_secs_f64() * 1000.0));
+        }
+    }
+
+    /// What the list to relate items from has: it opened, or something was typed in it.
+    pub(super) fn look_relating(&mut self) {
+        if let (Some(r), Some(d)) = (&mut self.relating, &self.data) {
+            let trash = self.backend.trash.borrow();
+            r.take(d, &self.sorted, |dir| trash.hides(dir));
         }
     }
 

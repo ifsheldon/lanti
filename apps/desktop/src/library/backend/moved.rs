@@ -177,6 +177,9 @@ pub fn take(s: &mut App, moved: &Moved) {
     if let Some(t) = &mut st.tagging {
         t.follow(moved);
     }
+    if let Some(r) = &mut st.relating {
+        r.follow(moved);
+    }
     for (root, folded) in &mut st.folded {
         *folded = std::mem::take(folded).into_iter().map(|mut f| (moved.follow_name(root, &mut f), f).1).collect();
     }

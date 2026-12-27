@@ -273,6 +273,10 @@ struct ProjectFormat {
     /// link to one; other folders are collections. Folders starting with `.` and symbolic links to folders are skipped.
     #[serde(default)]
     refs: Option<Vec<String>>,
+    /// Groups of the project's own items, by their citation keys: every two in a group are
+    /// related. Last in the file. `lib relate` and `lib unrelate` write it.
+    #[serde(default)]
+    related: Option<Vec<Vec<String>>>,
 }
 
 /// `projects.toml` in the app's config folder: the projects the app knows, in the order it shows

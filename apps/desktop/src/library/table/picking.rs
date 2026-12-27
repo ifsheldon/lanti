@@ -253,16 +253,21 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
 fn rows(l: &List, by: By, here: String, k: &Kit) -> El {
     let n = l.shown.len();
     if n == 0 {
-        return row().w_full().h(ROW_H + 8.0).px(12.0).center_y().child(text(t::find_no_matches()).font(k.ty.ui).color(k.c.text_muted));
+        return no_match(k);
     }
     let key_of = |s: &App, n: usize| s.library.filters.list.as_ref().and_then(|l| l.row(n)).map(|(i, _)| key(i));
     let row_of = |s: &App, n: usize, k: &Kit| s.library.filters.list.as_ref().and_then(|l| l.row(n).map(|(i, r)| row_el(i, r, l.at == n, k)));
     list_box(LIST, by.name(), n, here, key_of, row_of, list_key, k)
 }
 
+/// In the rows' place, when what is typed finds none.
+pub(super) fn no_match(k: &Kit) -> El {
+    row().w_full().h(ROW_H + 8.0).px(12.0).center_y().child(text(t::find_no_matches()).font(k.ty.ui).color(k.c.text_muted))
+}
+
 /// A list of `n` rows to pick from, `here` the key of the one the keys are at: each row's key, and
 /// the row, by its place.
-#[expect(clippy::too_many_arguments, reason = "each is said once, by the two lists there are")]
+#[expect(clippy::too_many_arguments, reason = "each is said once, by the lists there are")]
 pub(super) fn list_box(id: &'static str, label: &str, n: usize, here: String, key_of: fn(&App, usize) -> Option<String>, row_of: fn(&App, usize, &Kit) -> Option<El>, on_key: fn(&mut App, &KeyEvent, &mut Tx) -> bool, k: &Kit) -> El {
     let dark = k.dark;
     let rows = col().w_full().growth(GrowthSpec::default()).virtual_rows(n, ROW_H, move |s: &App, n| key_of(s, n).unwrap_or_else(|| format!("{id}-gone-{n}")).into(), move |s: &App, n| row_of(s, n, crate::chrome::kit(dark)).unwrap_or_else(el));

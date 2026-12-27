@@ -79,6 +79,7 @@ pub mod list;
 pub mod ocr;
 pub mod offered;
 pub mod paths;
+pub mod relate;
 pub mod rename;
 pub mod show;
 pub mod skill;
@@ -169,6 +170,10 @@ pub enum LibCommand {
     Collection(collection::CollectionArgs),
     /// Tags of several items at once: give one to them, take it off, or rename or remove it in the whole project.
     Tag(tag::TagArgs),
+    /// Relate items to each other: each shows the others beside it. The project file says which (`related`).
+    Relate(relate::RelateArgs),
+    /// Take back that items are related: those named, to each other; or one item, to every other.
+    Unrelate(relate::UnrelateArgs),
     /// Bring a Zotero library, or a folder of PDFs, into the project.
     Import(import::ImportArgs),
     /// Reference files (.bib, .ris and the rest) as files: look into one, convert it, change its keys and fields. Needs no project, and adds nothing to one.
@@ -205,6 +210,8 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Delete(x) => delete::run(x, at, g),
         LibCommand::Collection(x) => collection::run(x, at, g),
         LibCommand::Tag(x) => tag::run(x, at, g),
+        LibCommand::Relate(x) => relate::relate(x, at, g),
+        LibCommand::Unrelate(x) => relate::unrelate(x, at, g),
         LibCommand::Import(x) => import::run(x, at, g),
         LibCommand::File(x) => file::run(x, g),
         LibCommand::Diag(x) => diag::diag(x, at, g),

@@ -8,7 +8,7 @@
 //! `ref.bib` keeps every byte but the key's; `lock.toml` keeps its formatting (`toml_edit`).
 //! Others write to the item meanwhile (a note, an edit by hand), so the plan is a preview:
 //! [`RenamePlan::apply`] works it out again under the locks.
-//! The links to the item follow it ([`crate::link::relink`]).
+//! The links to the item follow it ([`crate::link::relink`]), and what it is related to ([`crate::related`]).
 //! A rename is the person choosing the key, so `metadata.toml`'s `provisional-key` goes with it.
 
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
@@ -17,7 +17,7 @@ use crate::link;
 use crate::project::Project;
 use crate::scan::{self, Library};
 use crate::tree::{self, folded, listed, rename_fresh};
-use crate::{Error, Result, fsio, guard, key};
+use crate::{Error, Result, fsio, guard, key, related};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
@@ -36,7 +36,8 @@ pub struct RenamePlan {
 /// What [`RenamePlan::apply`] did besides what the plan says.
 #[derive(Debug)]
 pub struct Renamed {
-    /// The links that couldn't be made right, with why.
+    /// The links that couldn't be made right, with why; the project's file too, when what the item is
+    /// related to couldn't be written there.
     pub unlinked: Vec<link::Unlinked>,
     pub kept: Vec<Kept>,
 }
@@ -213,7 +214,9 @@ impl RenamePlan {
             rename_item(&self.from, &self.to, &self.moves, &self.writes)?;
         }
         let of = |key: &str| Of::new(&self.project.root, key);
-        Ok(Renamed { unlinked: link::relink(&now.links, &[(self.from.clone(), self.to.clone())]), kept: vec![Kept::Moved { from: of(&self.old), to: of(&self.new) }] })
+        let mut unlinked = link::relink(&now.links, &[(self.from.clone(), self.to.clone())]);
+        unlinked.extend(related::renamed(&self.project, &self.old, &self.new));
+        Ok(Renamed { unlinked, kept: vec![Kept::Moved { from: of(&self.old), to: of(&self.new) }] })
     }
 }
 

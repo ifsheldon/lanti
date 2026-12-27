@@ -4,9 +4,7 @@
 
 use lanti_library::ingest::PdfReader;
 use lanti_library::net::Net;
-#[cfg(not(target_arch = "wasm32"))]
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The network ingest goes through: canned replies under `LANTI_NET_FAKE`, else the real one.
 pub fn net() -> Net {
@@ -18,8 +16,9 @@ pub fn pdf() -> &'static dyn PdfReader {
     &lanti_library_pdf::PdfEngine
 }
 
-/// A watcher on `dirs` (recursively; one that isn't there, on it appearing), calling `changed` with the paths each change touched, or
-/// none when the system lost track and everything must be read again. Dropping it stops it.
+/// A watcher on `dirs` (recursively; one that isn't there, on it appearing) and on the one
+/// file `file`, calling `changed` with the paths each change touched, or none when the system lost track
+/// and everything must be read again. Dropping it stops it.
 #[cfg(not(target_arch = "wasm32"))]
 pub struct Watcher(#[expect(dead_code, reason = "held so that dropping the Watcher stops it")] rune_fs_watch::Watcher);
 
@@ -40,28 +39,42 @@ fn to_watch(dir: &Path) -> Option<(&Path, bool)> {
     if dir.is_dir() { Some((dir, true)) } else { dir.ancestors().skip(1).find(|d| d.is_dir()).map(|d| (d, false)) }
 }
 
-pub fn watch(dirs: &[PathBuf], changed: impl Fn(Option<Vec<PathBuf>>) + Send + 'static) -> Result<Watcher, String> {
+pub fn watch(dirs: &[PathBuf], file: Option<&Path>, changed: impl Fn(Option<Vec<PathBuf>>) + Send + 'static) -> Result<Watcher, String> {
     #[cfg(not(target_arch = "wasm32"))]
     {
         use rune_fs_watch::{RecursiveMode, Watcher as W};
+        // The file's folder is the project's, where a build may write at any moment: what else is
+        // in it doesn't wake the app, but for what `dirs` are in, or are to be.
+        let (these, this) = (dirs.to_vec(), file.map(Path::to_path_buf));
+        let ours = move |p: &PathBuf| this.as_ref().is_none_or(|f| p == f || p.parent() != f.parent()) || these.iter().any(|d| d.starts_with(p));
         let handler = move |e: rune_fs_watch::Result<rune_fs_watch::WatchEvent>| match e {
             Ok(ev) if ev.rescan || ev.paths.is_empty() => changed(None),
-            Ok(ev) => changed(Some(ev.paths)),
+            Ok(mut ev) => {
+                ev.paths.retain(&ours);
+                if !ev.paths.is_empty() {
+                    changed(Some(ev.paths));
+                }
+            }
             Err(_) => changed(None),
         };
         let native = cfg!(any(target_os = "linux", target_os = "windows", target_os = "macos"));
         let mut w = if native { W::new(handler) } else { W::new_polling(handler, POLL) }.map_err(|e| e.to_string())?;
+        let mut watched = Vec::new();
         for d in dirs {
             if let Some((d, whole)) = to_watch(d) {
                 let mode = if whole { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
                 w.watch(d, mode).map_err(|e| e.to_string())?;
+                watched.push(d);
             }
+        }
+        if let Some(d) = file.and_then(Path::parent).filter(|d| !watched.contains(d)) {
+            w.watch(d, RecursiveMode::NonRecursive).map_err(|e| e.to_string())?;
         }
         Ok(Watcher(w))
     }
     #[cfg(target_arch = "wasm32")]
     {
-        let _ = (dirs, changed);
+        let _ = (dirs, file, changed);
         Err("no watcher here".into())
     }
 }

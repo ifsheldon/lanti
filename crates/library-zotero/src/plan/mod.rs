@@ -38,10 +38,12 @@ pub struct Options {
 /// Something that couldn't come in as it was, and the item came in without it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Problem {
-    /// `missing_file`, `unreadable_file`, `key_changed`, `annotation_skipped`, `link_failed`.
+    /// `missing_file`, `unreadable_file`, `key_changed`, `annotation_skipped`, `link_failed`,
+    /// `relate_failed`.
     pub code: &'static str,
     pub message: String,
-    /// The file it is about, as it is called; for a link, the collection. Empty for a changed key.
+    /// The file it is about, as it is called; for a link, the collection. Empty for a changed key
+    /// and for what it is related to.
     pub file: String,
 }
 

@@ -125,7 +125,7 @@ fn data() -> Data {
         item
     };
     let items = texts(|all| all.iter().filter(|t| t.language.as_deref().is_none_or(|l| l == tag)).map(item).collect());
-    let config = lanti_library::project::ProjectConfig { name: None, refs: vec![REFS.to_string()] };
+    let config = lanti_library::project::ProjectConfig::new(None, vec![REFS.to_string()]);
     let project = Project { root: PathBuf::from(ROOT), marker: crate::brand::PROJECT_FILE.to_string(), config };
     Data::new(Library { project, items, problems: Vec::new(), collections: Vec::new(), links: Vec::new() })
 }

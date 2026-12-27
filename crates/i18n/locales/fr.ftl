@@ -3476,6 +3476,40 @@ library-couldnt-tag = { $count ->
     [one] Impossible de modifier les étiquettes de { $count } élément
    *[other] Impossible de modifier les étiquettes de { $count } éléments
 }
+library-relate = Associer les éléments
+library-unrelate = Dissocier les éléments
+library-related = Associés
+library-add-related = Ajouter…
+library-find-related = Rechercher par titre, auteur ou clé
+library-remove-related = Dissocier « { $title } »
+library-related-now = { $count ->
+    [one] { $count } élément est maintenant associé.
+   *[other] { $count } éléments sont maintenant associés entre eux.
+}
+library-unrelated-now = { $count ->
+    [one] { $count } élément n’est plus associé.
+   *[other] { $count } éléments ne sont plus associés.
+}
+library-relate-most = { $count ->
+    [one] Au plus { $count } élément peut être associé à la fois.
+   *[other] Au plus { $count } éléments peuvent être associés à la fois.
+}
+library-couldnt-relate = Impossible de modifier les associations
+library-missing-related = Éléments associés absents de ce projet : { $names }
+library-missing-related-about = Ils ont été déplacés, renommés ou supprimés en dehors de l’app.
+library-forget-related = Retirer ces associations
+library-project-file-wrong = { $count ->
+    [one] « { $file } » contient une erreur
+   *[other] « { $file } » contient { $count } erreurs
+}
+library-project-file-line = Ligne { $line } : { $what }
+library-fault-conflict = Les marqueurs de conflit de Git sont encore là, et les deux côtés sont lus. Gardez ce qui doit rester et supprimez les lignes contenant <<<<<<<, ======= et >>>>>>>.
+library-fault-syntax = La lecture bloque à partir d’ici : il manque souvent un guillemet, une virgule ou un crochet. Ce qui peut être compris est utilisé.
+library-fault-name = Le nom doit être un texte entre guillemets : name = "My research". Il n’est pas utilisé.
+library-fault-refs = Les dossiers de références doivent former une liste : refs = ["refs"]. Ce qui n’y est pas du texte n’est pas utilisé.
+library-fault-outside = « { $folder } » doit être un dossier à l’intérieur du projet. Il n’est pas utilisé.
+library-fault-related = Les éléments associés doivent être des listes de clés de citation : related = [["one", "other"]]. Le reste n’est pas utilisé.
+library-why-project-file = « { $file } » contient une erreur, et ce qui y est écrit pourrait être perdu. Corrigez-la d’abord.
 library-couldnt-save = Impossible d’enregistrer la modification.
 library-braces = Chaque accolade ouvrante doit avoir une accolade fermante.
 library-couldnt-reveal = Impossible d’afficher le dossier
@@ -4053,6 +4087,10 @@ library-zotero-unlinked = { $count ->
     [one] { $count } lien n’a pas pu être créé
    *[other] { $count } liens n’ont pas pu être créés
 }
+library-zotero-unrelated = { $count ->
+    [one] Les associations de { $count } élément n’ont pas pu être enregistrées
+   *[other] Les associations de { $count } éléments n’ont pas pu être enregistrées
+}
 library-zotero-notes-failed = { $count ->
     [one] { $count } note n’a pas pu être importée
    *[other] { $count } notes n’ont pas pu être importées
@@ -4066,6 +4104,7 @@ library-zotero-file-marks = { $count ->
    *[other] { $count } annotations de « { $name } » n’ont pas pu être placées
 }
 library-zotero-file-unlinked = Le lien n’a pas pu être créé dans « { $name } »
+library-zotero-item-unrelated = Ses associations n’ont pas pu être enregistrées
 library-zotero-problems = Éléments à vérifier
 
 cert-command = Signer avec un certificat…

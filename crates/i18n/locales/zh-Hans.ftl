@@ -3111,6 +3111,28 @@ library-untagged = 已从 { $count } 个条目去掉标签“{ $tag }”。
 library-tag-renamed = 已把 { $count } 个条目的标签“{ $old }”改为“{ $new }”。
 library-tag-elsewhere = 从别的项目链接来的 { $count } 个条目没有改。
 library-couldnt-tag = 有 { $count } 个条目无法修改标签
+library-relate = 互相关联
+library-unrelate = 解除关联
+library-related = 相关
+library-add-related = 添加…
+library-find-related = 按标题、作者或引用键搜索
+library-remove-related = 解除与“{ $title }”的关联
+library-related-now = 已互相关联 { $count } 个条目。
+library-unrelated-now = 已解除 { $count } 个条目的关联。
+library-relate-most = 一次最多关联 { $count } 个条目。
+library-couldnt-relate = 无法修改关联
+library-missing-related = 关联的条目不在这个项目里：{ $names }
+library-missing-related-about = 它们在应用之外被移动、改名或删除了。
+library-forget-related = 清除这些关联
+library-project-file-wrong = “{ $file }”里有 { $count } 处写错了
+library-project-file-line = 第 { $line } 行：{ $what }
+library-fault-conflict = Git 的冲突标记还在，现在两边的内容都算。留下该留的，再把 <<<<<<<、=======、>>>>>>> 这几行删掉。
+library-fault-syntax = 从这里开始读不懂了，多半是少了引号、逗号或括号。读得懂的部分照用。
+library-fault-name = 名字要写成引号里的文字：name = "My research"。现在没有用它。
+library-fault-refs = 文献文件夹要写成一个列表：refs = ["refs"]。里面不是文字的不算。
+library-fault-outside = “{ $folder }”要是项目里面的一个文件夹。现在没有用它。
+library-fault-related = 关联要写成几组引用键：related = [["one", "other"]]。不是这样的不算。
+library-why-project-file = “{ $file }”里有写错的地方，现在写进去可能会弄丢里面的内容。请先把它改好。
 library-couldnt-save = 无法保存更改。
 library-braces = 每个左花括号都需要对应的右花括号。
 library-couldnt-reveal = 无法显示文件夹
@@ -3559,6 +3581,7 @@ library-zotero-unread-files = { $count } 个文件无法读取
 library-zotero-keys-changed = { $count } 个引用键有改动
 library-zotero-marks-lost = { $count } 条标注找不到位置
 library-zotero-unlinked = { $count } 个链接无法建立
+library-zotero-unrelated = { $count } 个条目的关联无法保存
 library-zotero-notes-failed = { $count } 条笔记无法导入
 library-zotero-key-now = { $old } 改成了 { $key }
 library-zotero-there = 文献库里的引用键是 { $key }
@@ -3566,6 +3589,7 @@ library-zotero-file-missing = “{ $name }”不在这台电脑上
 library-zotero-file-unread = “{ $name }”无法读取
 library-zotero-file-marks = “{ $name }”里有 { $count } 条标注找不到位置
 library-zotero-file-unlinked = 无法在“{ $name }”里建立链接
+library-zotero-item-unrelated = 它的关联无法保存
 library-zotero-problems = 需要留意的条目
 
 cert-command = 使用证书签名…

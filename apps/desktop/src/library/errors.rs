@@ -29,6 +29,7 @@ pub fn why_io(path: &Path, e: std::io::Error) -> String {
 pub fn known(e: &Error) -> Option<String> {
     match e.code {
         jobs::PANICKED => return Some(t::library_why_broke(crate::i18n::display_name())),
+        "invalid_project" => return e.path.as_deref().map(|p| t::library_why_project_file(name(p))),
         "project_busy" => return Some(t::library_why_busy().to_string()),
         "not_a_pdf" => return e.path.as_deref().filter(|p| p.is_file()).map(|p| t::drive_not_pdf(name(p))),
         "read_only_file" => return e.path.as_deref().map(|p| t::library_why_read_only_file(name(p))),

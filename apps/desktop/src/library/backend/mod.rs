@@ -370,6 +370,14 @@ impl Backend {
     pub(super) fn reload(&self, root: &Path, dirs: &[PathBuf]) {
         let Some(project) = self.open.borrow().get(root).and_then(|o| o.data.as_ref()).map(|d| d.lib.project.clone()) else { return };
         if !dirs.is_empty() {
+            // An item's new key, or its going, is in the project file too, where it is related:
+            // with it, or the old key would be one that is missing until the watcher says.
+            if !project.config.related.is_empty()
+                && let Ok(now) = Project::open(root, &project.marker)
+                && let Some(d) = self.open.borrow_mut().get_mut(root).and_then(|o| o.data.as_mut())
+            {
+                Rc::make_mut(d).lib.project.config = now.config;
+            }
             self.apply(root, read_items(&project, dirs));
         }
     }

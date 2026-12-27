@@ -3353,6 +3353,40 @@ library-couldnt-tag = { $count ->
     [one] { $count } आइटम के टैग नहीं बदले जा सके
    *[other] { $count } आइटमों के टैग नहीं बदले जा सके
 }
+library-relate = आइटम आपस में संबंधित करें
+library-unrelate = आइटम का संबंध हटाएँ
+library-related = संबंधित
+library-add-related = जोड़ें…
+library-find-related = शीर्षक, लेखक या कुंजी से खोजें
+library-remove-related = “{ $title }” से संबंध हटाएँ
+library-related-now = { $count ->
+    [one] { $count } आइटम अब संबंधित है।
+   *[other] { $count } आइटम अब आपस में संबंधित हैं।
+}
+library-unrelated-now = { $count ->
+    [one] { $count } आइटम अब संबंधित नहीं है।
+   *[other] { $count } आइटम अब संबंधित नहीं हैं।
+}
+library-relate-most = { $count ->
+    [one] एक बार में अधिकतम { $count } आइटम संबंधित किया जा सकता है।
+   *[other] एक बार में अधिकतम { $count } आइटम संबंधित किए जा सकते हैं।
+}
+library-couldnt-relate = संबंधित आइटम बदले नहीं जा सके
+library-missing-related = संबंधित आइटम जो इस प्रोजेक्ट में नहीं हैं: { $names }
+library-missing-related-about = इन्हें ऐप के बाहर ले जाया गया, इनका नाम बदला गया या इन्हें हटाया गया।
+library-forget-related = ये संबंध हटाएँ
+library-project-file-wrong = { $count ->
+    [one] “{ $file }” में एक गलती है
+   *[other] “{ $file }” में { $count } गलतियाँ हैं
+}
+library-project-file-line = पंक्ति { $line }: { $what }
+library-fault-conflict = Git के टकराव के निशान अब भी मौजूद हैं और दोनों पक्ष पढ़े जा रहे हैं। जो रहना चाहिए उसे रखें और <<<<<<<, ======= और >>>>>>> वाली पंक्तियाँ हटा दें।
+library-fault-syntax = यहाँ से आगे पढ़ा नहीं जा सकता: अक्सर कोई उद्धरण चिह्न, अल्पविराम या कोष्ठक छूट जाता है। जो समझ आता है, उसका उपयोग होता है।
+library-fault-name = नाम उद्धरण चिह्नों में लिखा पाठ होना चाहिए: name = "My research". इसका उपयोग नहीं हो रहा।
+library-fault-refs = संदर्भ फ़ोल्डर एक सूची होने चाहिए: refs = ["refs"]. उसमें जो पाठ नहीं है, उसका उपयोग नहीं होता।
+library-fault-outside = “{ $folder }” प्रोजेक्ट के अंदर का फ़ोल्डर होना चाहिए। इसका उपयोग नहीं हो रहा।
+library-fault-related = संबंधित आइटम उद्धरण कुंजियों की सूचियाँ होने चाहिए: related = [["one", "other"]]. बाकी का उपयोग नहीं होता।
+library-why-project-file = “{ $file }” में गलती है और उसमें लिखी बातें खो सकती हैं। पहले उसे ठीक करें।
 library-couldnt-save = बदलाव सहेजा नहीं जा सका।
 library-braces = हर खुलने वाले कोष्ठक का एक बंद होने वाला कोष्ठक होना चाहिए।
 library-couldnt-reveal = फ़ोल्डर नहीं दिखाया जा सका
@@ -3885,6 +3919,10 @@ library-zotero-unlinked = { $count ->
     [one] { $count } लिंक नहीं बनाया जा सका
    *[other] { $count } लिंक नहीं बनाए जा सके
 }
+library-zotero-unrelated = { $count ->
+    [one] { $count } आइटम के संबंध सहेजे नहीं जा सके
+   *[other] { $count } आइटम के संबंध सहेजे नहीं जा सके
+}
 library-zotero-notes-failed = { $count ->
     [one] { $count } नोट आयात नहीं हो सका
    *[other] { $count } नोट आयात नहीं हो सके
@@ -3895,6 +3933,7 @@ library-zotero-file-missing = “{ $name }” इस कंप्यूटर �
 library-zotero-file-unread = “{ $name }” पढ़ी नहीं जा सकी
 library-zotero-file-marks = “{ $name }” में { $count } एनोटेशन की जगह नहीं मिली
 library-zotero-file-unlinked = “{ $name }” में लिंक नहीं बनाया जा सका
+library-zotero-item-unrelated = इसके संबंध सहेजे नहीं जा सके
 library-zotero-problems = देखने लायक आइटम
 
 cert-command = प्रमाणपत्र से हस्ताक्षर करें…

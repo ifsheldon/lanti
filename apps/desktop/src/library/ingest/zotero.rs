@@ -405,6 +405,7 @@ fn summary(r: &Report) -> Summary {
     say(problems("unreadable_file"), Tone::Warning, t::library_zotero_unread_files);
     say(problems("annotation_skipped"), Tone::Warning, t::library_zotero_marks_lost);
     say(problems("link_failed"), Tone::Warning, t::library_zotero_unlinked);
+    say(problems("relate_failed"), Tone::Warning, t::library_zotero_unrelated);
     say(problems("key_changed"), Tone::Plain, t::library_zotero_keys_changed);
     say(count(|s| matches!(s, Status::Duplicate(_))), Tone::Plain, t::library_zotero_duplicates);
     say(count(|s| matches!(s, Status::Completed)), Tone::Plain, t::library_zotero_completed);
@@ -446,6 +447,7 @@ fn about(p: &Problem, same: usize) -> Option<(u8, String)> {
         "unreadable_file" => (3, t::library_zotero_file_unread(&p.file)),
         "annotation_skipped" => (4, t::library_zotero_file_marks(same as u64, &p.file)),
         "link_failed" => (5, t::library_zotero_file_unlinked(&p.file)),
+        "relate_failed" => (6, t::library_zotero_item_unrelated().to_string()),
         _ => return None,
     })
 }

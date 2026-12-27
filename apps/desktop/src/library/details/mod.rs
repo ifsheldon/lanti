@@ -11,7 +11,7 @@ use super::backend::{remember, trash};
 use super::field_editor::{self, AUTHORS, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
 use super::ingest::{by_hand, complete};
 use super::table::tagging;
-use super::{errors, export, links};
+use super::{errors, export, links, related};
 use editing::{Editor, What};
 use crate::app::App;
 use crate::tokens;
@@ -192,6 +192,9 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
     if item.annotation_count > 0 && f.shows(shown_fields::ANNOTATIONS, true) {
         out = out.child(text(t::library_annotations(item.annotation_count as u64)).font(k.ty.ui).color(c.text_muted));
     }
+    if related::has(s, item) && f.shows(shown_fields::RELATED, true) {
+        out = out.child(section(shown_fields::RELATED, related::section(s, item, k), k));
+    }
     out
 }
 
@@ -251,6 +254,9 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
     });
     let tags = super::ON_DISK.then(|| small(Button::new(t::library_edit_tags())).expanded(s.library.tagging.is_some()).on_press(|s: &mut App, tx: &mut Tx| tagging::open(s, tagging::Place::Button, tx)).build(k).key(tagging::BUTTON));
     let again = items.iter().any(|i| i.incomplete).then(|| small(Button::new(t::library_look_up_again())).on_press(complete::start).build(k).key("library-complete"));
+    let o = related::offers(s, items);
+    let relate = [(o.relate, t::library_relate(), "library-relate", true), (o.unrelate, t::library_unrelate(), "library-unrelate", false)];
+    let relate = relate.into_iter().filter(|(offered, ..)| *offered).map(|(_, words, key, on)| small(Button::new(words)).on_press(move |s: &mut App| related::relate(s, on)).build(k).key(key));
     // The items themselves, as the row menu's; another project's are never this one's to delete.
     let trash = items.iter().any(|i| !i.outside).then(|| Button::new(trash::words::MOVE.text()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).icon(&ic::TRASH).on_press(trash::trash_targets).build(k).key("library-trash"));
     col()
@@ -260,7 +266,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
         .py(16.0)
         .gap(12.0)
         .child(text(t::library_selected_count(n as u64)).font(rune::TextStyle::new(17.0, 600.0).lh(24.0)).color(c.text_strong))
-        .child(row().w_full().gap(8.0).flex_wrap().child(bib).child(keys).child(export).children(tags).children(status).children(again))
+        .child(row().w_full().gap(8.0).flex_wrap().child(bib).child(keys).child(export).children(tags).children(status).children(again).children(relate))
         .children(trash.map(|t| row().w_full().child(t)))
 }
 

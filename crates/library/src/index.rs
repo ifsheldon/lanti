@@ -140,12 +140,14 @@ impl Index {
 
     /// The item folders that changes at `paths` touched, or `None` when the change is the
     /// collections' own (a folder that isn't an item made or removed) or a reference directory
-    /// came or went: then only a scan will do. A path in one of `own`, the folders the caller
-    /// itself renamed or removed, is that item's, never a collection removed.
+    /// came or went, or the project file changed: then only a scan will do. A path in one of
+    /// `own`, the folders the caller itself renamed or removed, is that item's, never a
+    /// collection removed.
     pub fn affected<'a>(&self, own: impl Iterator<Item = &'a Path> + Clone, paths: &[PathBuf]) -> Option<Vec<PathBuf>> {
         let known: HashSet<&Path> = self.lib.items.iter().map(|i| i.dir.as_path()).collect();
         let places = Places::new(&self.lib.project);
-        if places.refs_changed(&self.lib) {
+        let marker = self.lib.project.marker_path();
+        if places.refs_changed(&self.lib) || paths.contains(&marker) {
             return None;
         }
         let mut out: Vec<PathBuf> = Vec::new();

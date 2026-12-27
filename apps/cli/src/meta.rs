@@ -111,7 +111,7 @@ pub const META: &[CmdMeta] = &[
     m("printers", "render", false, false, &["printers"]),
     m("scan", "transform", true, true, &["scan-event", "scan-devices", "scan-status"]),
     CmdMeta { name: "redact", category: "transform", writes: true, streams: false, experimental: true, outputs: &["write"] },
-    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-relocate", "lib-export", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-delete", "lib-collection-rename", "lib-tag", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates"]),
+    m("lib", "library", true, false, &["lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-relocate", "lib-export", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-delete", "lib-collection-rename", "lib-tag", "lib-relate", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates"]),
     m("skill", "library", true, false, &["lib-skill"]),
     m("default-app", "library", true, false, &["lib-default-app"]),
     m("paths", "library", false, false, &["lib-paths"]),
@@ -242,6 +242,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "lib-unlink" => schema_for!(cmd::library::transfer::LibUnlinkDoc),
         "lib-collection-rename" => schema_for!(cmd::library::collection::LibCollectionRenameDoc),
         "lib-tag" => schema_for!(cmd::library::tag::LibTagDoc),
+        "lib-relate" => schema_for!(cmd::library::relate::LibRelateDoc),
         "lib-import" => schema_for!(cmd::library::import::LibImportDoc),
         "lib-connector" => schema_for!(cmd::library::connector::LibConnectorDoc),
         "lib-file-show" => schema_for!(cmd::library::file::LibFileShowDoc),
@@ -266,7 +267,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
 /// Every schema name the CLI emits.
 pub const SCHEMAS: &[&str] = &[
     "info", "standards", "synctex", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "words", "chars", "hidden", "search", "find", "grep", "ocr", "render", "diff",
-    "textdiff", "write", "certificate", "certificates", "pkcs11-tokens", "signatures", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "print-job", "printers", "takeoff", "scale", "overlay", "replace-pages", "plugin", "lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-delete", "lib-collection-rename", "lib-tag", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates", "lib-annotate", "lib-annotate-export", "lib-annotate-import", "lib-annotations", "lib-relocate", "lib-export", "lib-skill", "lib-default-app", "lib-paths", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-link", "lib-file-project", "lib-file-registry", "batch", "commands", "update", "error",
+    "textdiff", "write", "certificate", "certificates", "pkcs11-tokens", "signatures", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "print-job", "printers", "takeoff", "scale", "overlay", "replace-pages", "plugin", "lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-delete", "lib-collection-rename", "lib-tag", "lib-relate", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates", "lib-annotate", "lib-annotate-export", "lib-annotate-import", "lib-annotations", "lib-relocate", "lib-export", "lib-skill", "lib-default-app", "lib-paths", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-link", "lib-file-project", "lib-file-registry", "batch", "commands", "update", "error",
 ];
 
 /// `reader.error/1`, on stderr.

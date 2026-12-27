@@ -17,7 +17,7 @@ use crate::project::Project;
 use crate::scan::{self, Library};
 use crate::takeout;
 use crate::tree::Moves;
-use crate::{Collection, Error, Item, Result, collection, guard};
+use crate::{Collection, Error, Item, Result, collection, guard, related};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -59,7 +59,8 @@ pub struct Deleted {
     pub folders: Vec<(PathBuf, Result<()>)>,
     /// Items moved out of the collections before they went (from, to).
     pub rescued: Vec<(PathBuf, PathBuf)>,
-    /// Links that lead nowhere now: to an item that went or moved.
+    /// Links that lead nowhere now: to an item that went or moved. The project's file too, when what
+    /// an item was related to couldn't be taken out of it.
     pub unlinked: Vec<Unlinked>,
     pub kept: Vec<Kept>,
 }
@@ -190,6 +191,10 @@ impl Plan {
         let links = link::by_item(&now.links);
         let gone = out.items.iter().filter(|(_, _, went)| went.is_ok()).filter_map(|(dir, ..)| links.get(dir.as_path()));
         out.unlinked.extend(gone.flatten().filter(|l| link::is_link(&l.dir)).filter_map(|l| Some((l.dir.clone(), link::remove(&l.dir).err()?))));
+        // And what it was related to; but for a key another folder has by mistake.
+        let went: HashSet<&Path> = out.items.iter().filter(|(_, _, went)| went.is_ok()).map(|(dir, ..)| dir.as_path()).collect();
+        let still: HashSet<_> = now.items.iter().filter(|d| !went.contains(d.as_path())).filter_map(|d| d.file_name()).collect();
+        out.unlinked.extend(related::gone(&self.project, out.items.iter().filter(|(dir, _, went)| went.is_ok() && !dir.file_name().is_some_and(|n| still.contains(n))).map(|(_, key, _)| key)));
         Ok(out)
     }
 }

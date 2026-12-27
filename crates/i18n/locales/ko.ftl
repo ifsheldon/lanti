@@ -3129,6 +3129,28 @@ library-untagged = 항목 { $count }개에서 “{ $tag }” 태그를 제거했
 library-tag-renamed = 항목 { $count }개의 “{ $old }” 태그를 “{ $new }”(으)로 변경했습니다.
 library-tag-elsewhere = 다른 프로젝트에서 링크된 항목 { $count }개는 변경하지 않았습니다.
 library-couldnt-tag = 항목 { $count }개의 태그를 변경할 수 없음
+library-relate = 서로 관련 항목으로 지정
+library-unrelate = 관련 항목 지정 해제
+library-related = 관련 항목
+library-add-related = 추가…
+library-find-related = 제목, 저자, 키로 검색
+library-remove-related = “{ $title }”와(과)의 관련 해제
+library-related-now = 항목 { $count }개를 서로 관련 항목으로 지정했습니다.
+library-unrelated-now = 항목 { $count }개의 관련 지정을 해제했습니다.
+library-relate-most = 한 번에 최대 { $count }개까지 관련 항목으로 지정할 수 있습니다.
+library-couldnt-relate = 관련 항목을 변경할 수 없음
+library-missing-related = 이 프로젝트에 없는 관련 항목: { $names }
+library-missing-related-about = 앱 밖에서 이동되었거나 이름이 바뀌었거나 삭제되었습니다.
+library-forget-related = 이 관련 지정 제거
+library-project-file-wrong = “{ $file }”에 잘못된 곳이 { $count }군데 있습니다
+library-project-file-line = { $line }행: { $what }
+library-fault-conflict = Git 충돌 표시가 남아 있으며 양쪽을 모두 읽습니다. 남길 내용을 두고 <<<<<<<, =======, >>>>>>> 줄을 지우세요.
+library-fault-syntax = 여기부터 읽을 수 없습니다. 따옴표, 쉼표, 괄호가 빠진 경우가 많습니다. 알아볼 수 있는 내용은 사용합니다.
+library-fault-name = 이름은 따옴표로 묶은 텍스트여야 합니다: name = "My research". 지금은 사용되지 않습니다.
+library-fault-refs = 참고문헌 폴더는 목록이어야 합니다: refs = ["refs"]. 텍스트가 아닌 것은 사용되지 않습니다.
+library-fault-outside = “{ $folder }”은(는) 프로젝트 안의 폴더여야 합니다. 지금은 사용되지 않습니다.
+library-fault-related = 관련 항목은 인용 키 목록들이어야 합니다: related = [["one", "other"]]. 그 밖의 것은 사용되지 않습니다.
+library-why-project-file = “{ $file }”에 잘못된 곳이 있어 그 안의 내용이 사라질 수 있습니다. 먼저 고치세요.
 library-couldnt-save = 변경 사항을 저장할 수 없습니다.
 library-braces = 여는 중괄호마다 닫는 중괄호가 있어야 합니다.
 library-couldnt-reveal = 폴더를 표시할 수 없습니다
@@ -3577,6 +3599,7 @@ library-zotero-unread-files = 파일 { $count }개를 읽을 수 없습니다
 library-zotero-keys-changed = 인용 키 { $count }개가 바뀌었습니다
 library-zotero-marks-lost = 주석 { $count }개의 위치를 찾을 수 없습니다
 library-zotero-unlinked = 링크 { $count }개를 만들 수 없습니다
+library-zotero-unrelated = 항목 { $count }개의 관련 지정을 저장할 수 없습니다
 library-zotero-notes-failed = 메모 { $count }개를 가져올 수 없습니다
 library-zotero-key-now = { $old } → { $key }
 library-zotero-there = 라이브러리의 인용 키: { $key }
@@ -3584,6 +3607,7 @@ library-zotero-file-missing = “{ $name }” 파일이 이 컴퓨터에 없습�
 library-zotero-file-unread = “{ $name }” 파일을 읽을 수 없습니다
 library-zotero-file-marks = “{ $name }”에 있는 주석 { $count }개의 위치를 찾을 수 없습니다
 library-zotero-file-unlinked = “{ $name }”에 링크를 만들 수 없습니다
+library-zotero-item-unrelated = 관련 지정을 저장할 수 없습니다
 library-zotero-problems = 확인할 항목
 
 cert-command = 인증서로 서명…

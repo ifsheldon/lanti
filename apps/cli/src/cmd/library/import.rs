@@ -88,7 +88,8 @@ pub struct ImportLibraryDoc {
 
 #[derive(Serialize, JsonSchema)]
 pub struct ImportProblemDoc {
-    /// `missing_file`, `unreadable_file`, `key_changed`, `annotation_skipped` or `link_failed`.
+    /// `missing_file`, `unreadable_file`, `key_changed`, `annotation_skipped`, `link_failed` or
+    /// `relate_failed`.
     code: String,
     message: String,
 }

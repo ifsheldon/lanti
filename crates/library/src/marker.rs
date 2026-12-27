@@ -1,0 +1,206 @@
+//! The marker file read (spec 2): what the project says of itself. A person edits it by hand, and Git
+//! leaves its conflict markers in it, so it is read as far as it goes: an entry that is wrong isn't
+//! used, the others are, and what is wrong is said with its line ([`Fault`]). The project opens
+//! either way. Written, though, it is only when all of its syntax was understood ([`crate::related`]).
+//!
+//! `related` is kept last in the file: it changes most, so a conflict is mostly at the end, where
+//! what comes before it is read all the same.
+
+use crate::fsio::is_safe_relative;
+use crate::related::Related;
+use std::fmt;
+use toml::Spanned;
+use toml::de::{DeTable, DeValue};
+
+pub const DEFAULT_REFS: &str = "refs";
+
+/// What the marker file says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProjectConfig {
+    pub name: Option<String>,
+    /// Relative to the root, `/`-separated.
+    pub refs: Vec<String>,
+    pub related: Related,
+    /// What in the file is wrong; empty for a sound one.
+    pub faults: Vec<Fault>,
+}
+
+/// Something wrong in the marker file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fault {
+    /// Counted from 1.
+    pub line: usize,
+    pub wrong: Wrong,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Wrong {
+    /// Git's conflict markers: both sides are read.
+    Conflict,
+    /// It isn't TOML there, and how.
+    Syntax(String),
+    /// `name` isn't text.
+    Name,
+    /// `refs` isn't a list of texts.
+    Refs,
+    /// One of `refs` isn't a folder inside the project.
+    RefsOutside(String),
+    /// `related` isn't a list of lists of keys, or one in it isn't.
+    Related,
+}
+
+impl Fault {
+    /// Nothing can be written to the file before a person has put this right: a program changing
+    /// what it didn't understand would lose what they wrote.
+    pub fn is_syntax(&self) -> bool {
+        matches!(self.wrong, Wrong::Conflict | Wrong::Syntax(_))
+    }
+}
+
+impl fmt::Display for Fault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "line {}: ", self.line)?;
+        match &self.wrong {
+            Wrong::Conflict => write!(f, "Git's conflict markers are still there, and both sides are read; keep what should stay and delete the lines of <<<<<<<, ======= and >>>>>>>"),
+            Wrong::Syntax(why) => write!(f, "{}; the rest is read as far as it can be", why.trim_end().replace('\n', ", ")),
+            Wrong::Name => write!(f, "name must be text (name = \"My research\"); it isn't used"),
+            Wrong::Refs => write!(f, "refs must be a list of folder paths (refs = [\"{DEFAULT_REFS}\"]); what isn't one isn't used"),
+            Wrong::RefsOutside(r) => write!(f, "refs: {r:?} must be a folder inside the project; it isn't used"),
+            Wrong::Related => write!(f, "related must be a list of lists of citation keys (related = [[\"one\", \"other\"]]); what isn't one isn't used"),
+        }
+    }
+}
+
+/// The line of byte `at` of `src`, counted from 1.
+fn line(src: &str, at: usize) -> usize {
+    1 + src.bytes().take(at).filter(|b| *b == b'\n').count()
+}
+
+/// The texts of a list, and where the values are that aren't text.
+fn texts<'a>(list: &'a [Spanned<DeValue<'_>>]) -> (Vec<(&'a str, usize)>, Vec<usize>) {
+    let (mut out, mut bad) = (Vec::new(), Vec::new());
+    for v in list {
+        match v.get_ref().as_str() {
+            Some(t) => out.push((t, v.span().start)),
+            None => bad.push(v.span().start),
+        }
+    }
+    (out, bad)
+}
+
+/// `src` without Git's conflict markers, as each side has it, its lines where they were; and the
+/// line of the first marker. `None` where there is none.
+fn sides(src: &str) -> Option<(usize, [String; 2])> {
+    #[derive(Clone, Copy, PartialEq)]
+    enum At {
+        Both,
+        Ours,
+        /// What both came from, between them where Git is set to show it (`diff3`).
+        Base,
+        Theirs,
+    }
+    let mut at = At::Both;
+    let mut first = None;
+    let (mut ours, mut theirs) = (String::new(), String::new());
+    for (n, l) in src.split_inclusive('\n').enumerate() {
+        let marks = |m: &str| l.strip_prefix(m).is_some_and(|rest| rest.trim_end_matches(['\r', '\n']).is_empty() || rest.starts_with(' '));
+        let marker = if marks("<<<<<<<") {
+            Some(At::Ours)
+        } else if marks("|||||||") {
+            Some(At::Base)
+        } else if marks("=======") {
+            Some(At::Theirs)
+        } else if marks(">>>>>>>") {
+            Some(At::Both)
+        } else {
+            None
+        };
+        if let Some(now) = marker {
+            at = now;
+            first.get_or_insert(n + 1);
+        }
+        for (side, text) in [(At::Ours, &mut ours), (At::Theirs, &mut theirs)] {
+            text.push_str(if marker.is_none() && (at == At::Both || at == side) { l } else { "\n" });
+        }
+    }
+    Some((first?, [ours, theirs]))
+}
+
+impl ProjectConfig {
+    /// A new project's.
+    pub fn new(name: Option<String>, refs: Vec<String>) -> ProjectConfig {
+        ProjectConfig { name, refs, related: Related::default(), faults: Vec::new() }
+    }
+
+    /// The marker file, as much of it as can be read.
+    pub fn parse(src: &str) -> ProjectConfig {
+        let read = Self::one(src);
+        if read.faults.iter().all(|f| !f.is_syntax()) {
+            return read;
+        }
+        let Some((line, [ours, theirs])) = sides(src) else { return read };
+        let (mut read, other) = (Self::one(&ours), Self::one(&theirs));
+        read.name = read.name.or(other.name);
+        for r in other.refs {
+            if !read.refs.contains(&r) {
+                read.refs.push(r);
+            }
+        }
+        read.related = Related::new(read.related.groups().iter().chain(other.related.groups()).cloned().collect());
+        for f in other.faults {
+            if !read.faults.contains(&f) {
+                read.faults.push(f);
+            }
+        }
+        read.faults.insert(0, Fault { line, wrong: Wrong::Conflict });
+        read
+    }
+
+    fn one(src: &str) -> ProjectConfig {
+        let (table, errors) = DeTable::parse_recoverable(src);
+        let table = table.get_ref();
+        // The first: those after it mostly come of it.
+        let mut faults: Vec<Fault> = errors.first().map(|e| Fault { line: line(src, e.span().map_or(0, |s| s.start)), wrong: Wrong::Syntax(e.message().to_string()) }).into_iter().collect();
+        let mut wrong = |at: usize, wrong| faults.push(Fault { line: line(src, at), wrong });
+        let name = table.get("name").and_then(|v| {
+            let name = v.get_ref().as_str();
+            if name.is_none() {
+                wrong(v.span().start, Wrong::Name);
+            }
+            name.map(str::to_string)
+        });
+        let refs = table.get("refs").and_then(|v| {
+            let Some(list) = v.get_ref().as_array() else {
+                wrong(v.span().start, Wrong::Refs);
+                return None;
+            };
+            let (given, bad) = texts(list);
+            bad.into_iter().for_each(|at| wrong(at, Wrong::Refs));
+            let mut refs = Vec::new();
+            for (r, at) in given {
+                let r = r.trim_end_matches('/').to_string();
+                if !is_safe_relative(&r) {
+                    wrong(at, Wrong::RefsOutside(r));
+                } else if !refs.contains(&r) {
+                    refs.push(r);
+                }
+            }
+            // An empty list says so; one with nothing right in it doesn't.
+            (!refs.is_empty() || list.is_empty()).then_some(refs)
+        });
+        let mut groups = Vec::new();
+        if let Some(v) = table.get("related") {
+            match v.get_ref().as_array() {
+                Some(list) => {
+                    for g in list {
+                        let (keys, bad) = g.get_ref().as_array().map_or_else(|| (Vec::new(), vec![g.span().start]), |g| texts(g));
+                        bad.into_iter().for_each(|at| wrong(at, Wrong::Related));
+                        groups.push(keys.into_iter().map(|(k, _)| k.to_string()).collect());
+                    }
+                }
+                None => wrong(v.span().start, Wrong::Related),
+            }
+        }
+        ProjectConfig { name, refs: refs.unwrap_or_else(|| vec![DEFAULT_REFS.to_string()]), related: Related::new(groups), faults }
+    }
+}

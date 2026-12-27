@@ -12,8 +12,8 @@ use super::annotations::exchange;
 use super::backend::{remember, undo};
 use super::first_run::{self, welcome};
 use super::ingest::{self, by_hand, folder, zotero};
-use super::table::{self, filters, items, picking, row_drag, row_menu, rows, tagging, unreadable};
-use super::{Load, Pick, SEARCH, details, drop_layer, kit, links, notice, shelf, sidebar};
+use super::table::{self, filters, items, picking, relating, row_drag, row_menu, rows, tagging, unreadable};
+use super::{Load, Pick, SEARCH, details, drop_layer, kit, links, notice, project_file, shelf, sidebar};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -107,7 +107,7 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
         Some(_) if st.visible.is_empty() && !pending => no_match(s, k),
         Some(_) => items::items(s, k, dark, table_w),
     };
-    let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(unreadable::strip(s, k)).children(links::strip(s, k)).children(st.data.as_ref().and_then(|_| filters::strip(s, k))).child(main);
+    let list = col().key("library-list").grow(1.0).h_full().min_w(0.0).children(unreadable::strip(s, k)).children(project_file::strip(s, k)).children(links::strip(s, k)).children(project_file::missing(s, k)).children(st.data.as_ref().and_then(|_| filters::strip(s, k))).child(main);
     // A right-click where there's no row or header: the list's own menu.
     middle = middle.child(list.on_secondary_press(|s: &mut App, p: rune::PointerPress, _tx: &mut Tx| row_menu::open_blank(s, p.into())));
     // The details pane once there are items to pick.
@@ -291,6 +291,7 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let below = layer.len();
     picking::layer(s, k, layer);
     tagging::layer(s, k, layer);
+    relating::layer(s, k, layer);
     dialogs(s, k, layer);
     s.library.asks.set(layer.len() > below);
 }

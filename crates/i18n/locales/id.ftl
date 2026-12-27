@@ -3138,6 +3138,28 @@ library-untagged = Tag “{ $tag }” dihapus dari { $count } item.
 library-tag-renamed = Tag “{ $old }” diganti namanya menjadi “{ $new }” pada { $count } item.
 library-tag-elsewhere = { $count } item yang ditautkan dari proyek lain tidak diubah.
 library-couldnt-tag = Tag { $count } item tidak dapat diubah
+library-relate = Hubungkan item
+library-unrelate = Putuskan hubungan item
+library-related = Terkait
+library-add-related = Tambah…
+library-find-related = Cari menurut judul, penulis, atau kunci
+library-remove-related = Putuskan hubungan dengan “{ $title }”
+library-related-now = { $count } item kini saling terkait.
+library-unrelated-now = { $count } item tidak lagi terkait.
+library-relate-most = Paling banyak { $count } item dapat dihubungkan sekaligus.
+library-couldnt-relate = Tidak dapat mengubah item terkait
+library-missing-related = Item terkait yang tidak ada di proyek ini: { $names }
+library-missing-related-about = Item ini dipindahkan, diganti namanya, atau dihapus di luar aplikasi.
+library-forget-related = Hapus hubungan ini
+library-project-file-wrong = Ada { $count } kesalahan di “{ $file }”
+library-project-file-line = Baris { $line }: { $what }
+library-fault-conflict = Penanda konflik Git masih ada, dan kedua sisi dibaca. Simpan yang seharusnya tetap ada dan hapus baris dengan <<<<<<<, =======, dan >>>>>>>.
+library-fault-syntax = Tidak dapat dibaca mulai dari sini: sering kali tanda kutip, koma, atau kurung kurang. Yang masih dapat dipahami tetap dipakai.
+library-fault-name = Nama harus berupa teks dalam tanda kutip: name = "My research". Nama ini tidak dipakai.
+library-fault-refs = Folder referensi harus berupa daftar: refs = ["refs"]. Isi yang bukan teks tidak dipakai.
+library-fault-outside = “{ $folder }” harus berupa folder di dalam proyek. Folder ini tidak dipakai.
+library-fault-related = Item terkait harus berupa daftar kunci sitasi: related = [["one", "other"]]. Selain itu tidak dipakai.
+library-why-project-file = Ada kesalahan di “{ $file }”, dan isinya bisa hilang. Perbaiki dahulu.
 library-couldnt-save = Tidak dapat menyimpan perubahan.
 library-braces = Setiap kurung kurawal buka perlu kurung tutup.
 library-couldnt-reveal = Tidak dapat menampilkan folder
@@ -3581,6 +3603,7 @@ library-zotero-unread-files = { $count } file tidak dapat dibaca
 library-zotero-keys-changed = { $count } kunci sitasi berubah
 library-zotero-marks-lost = { $count } anotasi tidak dapat ditempatkan
 library-zotero-unlinked = { $count } tautan tidak dapat dibuat
+library-zotero-unrelated = Hubungan { $count } item tidak dapat disimpan
 library-zotero-notes-failed = { $count } catatan tidak dapat diimpor
 library-zotero-key-now = { $old } sekarang { $key }
 library-zotero-there = Di pustaka sebagai { $key }
@@ -3588,6 +3611,7 @@ library-zotero-file-missing = “{ $name }” tidak ada di komputer ini
 library-zotero-file-unread = “{ $name }” tidak dapat dibaca
 library-zotero-file-marks = { $count } anotasi di “{ $name }” tidak dapat ditempatkan
 library-zotero-file-unlinked = Tidak dapat ditautkan di “{ $name }”
+library-zotero-item-unrelated = Hubungannya tidak dapat disimpan
 library-zotero-problems = Item yang perlu dilihat
 
 cert-command = Tandatangani dengan sertifikat…

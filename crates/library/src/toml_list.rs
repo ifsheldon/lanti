@@ -1,8 +1,9 @@
-//! A list of text in a TOML file changed in place, when the person has laid it out over several
-//! lines: what they wrote stays where it is, comments and all. `toml_edit` keeps a comment as part
-//! of whatever comes after it, so the one at the end of a line would go with the next line's
-//! value; here each stays with the line it is on.
+//! A list in a TOML file (of texts, or of lists of them) changed in place, when the person has laid
+//! it out over several lines: what they wrote stays where it is, comments and all. `toml_edit` keeps
+//! a comment as part of whatever comes after it, so the one at the end of a line would go with the
+//! next line's value; here each stays with the line it is on.
 
+use std::collections::HashSet;
 use toml_edit::{Array, Decor, Value};
 
 struct Entry {
@@ -37,11 +38,11 @@ fn after(d: &Decor) -> &str {
     d.suffix().and_then(|p| p.as_str()).unwrap_or_default()
 }
 
-/// `old` with the texts of `items` (each once), those it has where they are, in its order, and a
-/// new one before the first that comes after it in `items`. A value that goes takes the comment on
-/// its line along; whole-line comments stay. `None` for a list on one line: that one is written
-/// anew.
-pub(crate) fn changed(old: &Array, items: &[String]) -> Option<Array> {
+/// `old` with `n` values: which of them one it has is, `place` says, and `make` makes one. Those it
+/// has stay where they are, in its order, and a new one goes before the first that comes after it
+/// of the `n`. A value that goes takes the comment on its line along; whole-line comments stay.
+/// `None` for a list on one line: that one is written anew.
+pub(crate) fn changed(old: &Array, n: usize, place: impl Fn(&Value) -> Option<usize>, make: impl Fn(usize) -> Value) -> Option<Array> {
     let last = old.trailing().as_str().unwrap_or_default();
     if !starts_line(last) && !old.iter().any(|v| starts_line(before(v.decor(), true)) || starts_line(after(v.decor()))) {
         return None;
@@ -69,8 +70,11 @@ pub(crate) fn changed(old: &Array, items: &[String]) -> Option<Array> {
         (e.tail, end) = at_first_break(&end);
     }
 
-    let place = |v: &Value| items.iter().position(|i| Some(i.as_str()) == v.as_str());
-    let mut kept: Vec<(usize, Entry)> = Vec::with_capacity(items.len());
+    // As the values are, or a comment where there are none.
+    let noted = || end.lines().skip(1).find(|l| l.trim_start().starts_with('#')).map(|l| l.chars().take_while(|c| c.is_whitespace()).collect());
+    let indent = entries.iter().find_map(|e| e.lead.rsplit_once('\n').map(|(_, i)| i.to_string())).or_else(noted).unwrap_or_else(|| "    ".into());
+    let mut kept: Vec<(usize, Entry)> = Vec::with_capacity(n);
+    let mut had = HashSet::new();
     // The lead of values that went, for what comes after them.
     let mut left: Option<String> = None;
     let onto = |left: Option<String>, next: String| match left {
@@ -81,7 +85,7 @@ pub(crate) fn changed(old: &Array, items: &[String]) -> Option<Array> {
     for mut e in entries {
         e.lead = onto(left.take(), e.lead);
         match place(&e.value) {
-            Some(at) if kept.iter().all(|(k, _)| *k != at) => kept.push((at, e)),
+            Some(at) if had.insert(at) => kept.push((at, e)),
             _ => left = Some(e.lead),
         }
     }
@@ -96,12 +100,8 @@ pub(crate) fn changed(old: &Array, items: &[String]) -> Option<Array> {
         end.insert(0, '\n');
     }
 
-    let indent = kept.iter().find_map(|(_, e)| e.lead.rsplit_once('\n').map(|(_, i)| i.to_string())).unwrap_or_else(|| "    ".into());
     let line = format!("\n{indent}");
-    for (at, text) in items.iter().enumerate() {
-        if kept.iter().any(|(k, _)| *k == at) {
-            continue;
-        }
+    for at in (0..n).filter(|at| !had.contains(at)) {
         let i = kept.iter().position(|(k, _)| *k > at).unwrap_or(kept.len());
         let none = kept.is_empty();
         let lead = match kept.get_mut(i) {
@@ -124,11 +124,10 @@ pub(crate) fn changed(old: &Array, items: &[String]) -> Option<Array> {
             }
             None => line.clone(),
         };
-        kept.insert(i, (at, Entry { lead, value: Value::from(text.as_str()), tail: String::new() }));
+        kept.insert(i, (at, Entry { lead, value: make(at), tail: String::new() }));
     }
 
     let mut out = String::from("[");
-    let n = kept.len();
     for (i, (_, e)) in kept.iter().enumerate() {
         let comma = if i + 1 < n || old.trailing_comma() || old.is_empty() { "," } else { "" };
         out.extend([e.lead.as_str(), e.value.to_string().trim(), comma, e.tail.as_str()]);
@@ -137,7 +136,7 @@ pub(crate) fn changed(old: &Array, items: &[String]) -> Option<Array> {
     out.push(']');
     // Read back: a slip here must not write a file that doesn't read.
     match out.parse::<Value>() {
-        Ok(Value::Array(a)) if a.len() == items.len() => Some(a),
+        Ok(Value::Array(a)) if a.len() == n => Some(a),
         _ => None,
     }
 }

@@ -8,7 +8,7 @@
 use crate::library::annotations::exchange;
 use super::tagging;
 use crate::library::backend::{remember, trash};
-use crate::library::{clip, details, export, ingest, links};
+use crate::library::{clip, details, export, ingest, links, related};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use reader_i18n::t;
@@ -74,6 +74,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
     let bare = !many && !item.outside && item.wants_pdf() && crate::library::ON_DISK;
     let page = (!many).then(|| crate::library::web_page(item)).flatten();
     let incomplete = targets.iter().any(|i| i.incomplete);
+    let [(relate, relate_row), (unrelate, unrelate_row)] = related::rows(related::offers(s, &targets));
     let rows = Rows::new()
         .item_if(has && !many, MenuItem::new("open", t::library_open()).icon(&ic::FILE_DOCUMENT))
         .item_if(bare, MenuItem::new("add-pdf", t::library_add_pdf()).icon(&ic::PLUS))
@@ -99,6 +100,9 @@ pub fn open(s: &mut App, id: &str, at: At) {
         .item(MenuItem::new("key", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
         .item(MenuItem::new("bib", t::library_copy_bibtex()))
         .item(export::menu())
+        .group()
+        .item_if(relate, relate_row)
+        .item_if(unrelate, unrelate_row)
         .group()
         .item_if(crate::library::ON_DISK && all_links && out_of.is_none(), on_delete(MenuItem::new("unlink", t::library_remove_links()), true))
         .item_if(out_of.is_some(), on_delete(MenuItem::new("take-out", t::library_take_out(out_of.unwrap_or_default())), all_links))
@@ -128,6 +132,8 @@ pub fn open(s: &mut App, id: &str, at: At) {
             "complete" => ingest::complete::start(s, tx),
             "link-new" => links::link_to_new(s, tx),
             "tags" => tagging::open(s, place, tx),
+            "relate" => related::relate(s, true),
+            "unrelate" => related::relate(s, false),
             "cut" => clip::cut_selection(s, tx),
             "copy" => clip::copy_selection(s, tx),
             "key" => crate::library::copy_key(s, tx),
