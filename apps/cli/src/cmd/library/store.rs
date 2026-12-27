@@ -12,6 +12,7 @@
 use super::common::warn;
 use crate::brand;
 use crate::out::Fail;
+use lanti_library::reading::reading_status;
 use lanti_library::{Item, Kept};
 use lanti_state::{ReadingStatus, Store};
 use std::cell::OnceCell;
@@ -63,7 +64,7 @@ impl Remember {
 }
 
 /// Each item's reading status as the app shows it (spec 8), for `lib list` and `lib shelf`: the store's rows read
-/// once, and its rule (`lanti_state::reading_status`) applied per item.
+/// once, and its rule ([`reading_status`]) applied per item.
 pub struct Statuses {
     /// By hash.
     kept: HashMap<String, lanti_state::AttachmentState>,
@@ -107,7 +108,7 @@ impl Statuses {
     pub fn of(&self, item: &Item) -> Option<ReadingStatus> {
         let hash = item.main_hash()?;
         let added = item.added.as_deref().and_then(lanti_library::time::parse_utc);
-        Some(lanti_state::reading_status(self.kept.get(hash).map(|k| k.status), added, self.at))
+        Some(reading_status(self.kept.get(hash).map(|k| k.status), added, self.at))
     }
 
     /// When the item's main attachment was last opened (Unix seconds).

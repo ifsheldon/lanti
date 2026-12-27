@@ -13,7 +13,7 @@ use crate::Collection;
 use crate::item::{Item, is_item};
 use crate::key;
 use crate::link::{self, LINK_FILE, Link, State};
-use crate::parallel::par_map;
+use lanti_files::parallel::par_map;
 use crate::project::Project;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;

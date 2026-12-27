@@ -19,7 +19,8 @@
 
 use crate::fsio::{self, read_opt};
 use crate::link::same_dir;
-use crate::{Error, Result, dirs, guard};
+use crate::{Error, Result, guard};
+use lanti_files::dirs;
 use std::path::{Path, PathBuf};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
 

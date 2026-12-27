@@ -151,7 +151,7 @@ pub(crate) fn survey(src: &Path) -> Result<Survey> {
 }
 
 /// Copy the folder `src` into the new folder `dst` (made already), file by file
-/// ([`crate::clone::copy_file`]). What isn't copied is given back ([`Survey::skipped`]); when
+/// ([`lanti_files::clone::copy_file`]). What isn't copied is given back ([`Survey::skipped`]); when
 /// `moving` it is an error instead, as the original would be removed without it.
 pub(crate) fn copy_tree(src: &Path, dst: &Path, moving: bool) -> Result<Vec<String>> {
     let s = survey(src)?;
@@ -166,7 +166,7 @@ pub(crate) fn copy_tree(src: &Path, dst: &Path, moving: bool) -> Result<Vec<Stri
     }
     for f in &s.files {
         let from = src.join(f);
-        crate::clone::copy_file(&from, &dst.join(f)).map_err(|e| Error::io(&from, e))?;
+        lanti_files::clone::copy_file(&from, &dst.join(f)).map_err(|e| Error::io(&from, e))?;
     }
     Ok(s.skipped)
 }
@@ -212,7 +212,7 @@ pub fn into_place(from: &Path, to: &Path) -> Result<()> {
         return std::fs::rename(&*near, to).map_err(io);
     }
     let copy = near.join("copy");
-    crate::clone::copy_file(from, &copy).and_then(|_| crate::fsio::sync(&copy)).and_then(|()| std::fs::rename(&copy, to)).map_err(io)
+    lanti_files::clone::copy_file(from, &copy).and_then(|_| crate::fsio::sync(&copy)).and_then(|()| std::fs::rename(&copy, to)).map_err(io)
 }
 
 /// Every file and folder in the tree `dir`, with its size and time: whether a copy of it is still
@@ -241,7 +241,7 @@ pub(crate) fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
         return Ok(());
     }
     // Leaves nothing when it fails; what is at `to` after it is ours to take away.
-    crate::clone::copy_file(from, to)?;
+    lanti_files::clone::copy_file(from, to)?;
     crate::fsio::sync(to)
         .and_then(|()| (lock::hash_file(from)? == lock::hash_file(to)?).ok_or_else(|| std::io::Error::other("its copy on the other disk doesn't have its bytes")))
         .and_then(|()| std::fs::remove_file(from))

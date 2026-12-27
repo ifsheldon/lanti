@@ -99,7 +99,7 @@ pub fn focused(settings_open: bool) {
 }
 
 fn kept() -> Result<Kept, String> {
-    lanti_state::app_state_dir(brand::BUNDLE_ID).map(Kept::new).ok_or_else(|| "no home folder".to_string())
+    lanti_files::dirs::app_state_dir(brand::BUNDLE_ID).map(Kept::new).ok_or_else(|| "no home folder".to_string())
 }
 
 /// What PDF's row sets with, where the system lets an app: the app that had them is kept. A no to

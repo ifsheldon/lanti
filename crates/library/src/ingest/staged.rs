@@ -47,7 +47,7 @@ pub fn looks_like_pdf(path: &Path) -> Result<bool> {
 /// meanwhile. Synced before the item's folder is renamed into place, as before: a crash then
 /// never leaves a listed attachment without its bytes.
 pub fn copy_hashing(src: &Path, dst: &Path) -> std::io::Result<String> {
-    crate::clone::copy_file(src, dst)?;
+    lanti_files::clone::copy_file(src, dst)?;
     crate::fsio::sync(dst)?;
     lock::hash_file(dst)
 }

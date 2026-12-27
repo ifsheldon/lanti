@@ -96,7 +96,7 @@ fn change(a: &DefaultAppArgs, app: App) -> Result<(), Fail> {
     if cfg!(target_os = "macos") {
         note("macOS may ask you to confirm each change: answer it on the screen (2 minutes each)");
     }
-    let state = lanti_state::app_state_dir(brand::BUNDLE_ID).ok_or_else(|| Fail::io("no home folder to find the app's state folder in"))?;
+    let state = lanti_files::dirs::app_state_dir(brand::BUNDLE_ID).ok_or_else(|| Fail::io("no home folder to find the app's state folder in"))?;
     let kept = Kept::new(state);
     for k in &a.set {
         if kept.take(app, k).map_err(|e| Fail::unsupported(format!(".{}: {e}", k.ext)))? == Answer::Declined {

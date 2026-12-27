@@ -1777,6 +1777,7 @@ dependencies = [
  "jpeg-encoder",
  "lanti-connector",
  "lanti-default-app",
+ "lanti-files",
  "lanti-library",
  "lanti-library-pdf",
  "lanti-library-zotero",
@@ -1817,6 +1818,7 @@ name = "lanti-connector"
 version = "0.1.1"
 dependencies = [
  "blake3",
+ "lanti-files",
  "lanti-library",
  "serde_json",
 ]
@@ -1844,6 +1846,7 @@ dependencies = [
  "kurbo",
  "lanti-connector",
  "lanti-default-app",
+ "lanti-files",
  "lanti-library",
  "lanti-library-pdf",
  "lanti-library-zotero",
@@ -1903,11 +1906,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lanti-files"
+version = "0.1.1"
+
+[[package]]
 name = "lanti-library"
 version = "0.1.1"
 dependencies = [
  "blake3",
  "jiff",
+ "lanti-files",
  "pinyin",
  "reader-core",
  "ref-formats",
@@ -1940,6 +1948,7 @@ dependencies = [
 name = "lanti-library-zotero"
 version = "0.1.1"
 dependencies = [
+ "lanti-files",
  "lanti-library",
  "lanti-library-pdf",
  "reader-core",
@@ -1975,6 +1984,7 @@ dependencies = [
 name = "lanti-skill"
 version = "0.1.1"
 dependencies = [
+ "lanti-files",
  "lanti-library",
 ]
 
@@ -1982,6 +1992,7 @@ dependencies = [
 name = "lanti-state"
 version = "0.1.1"
 dependencies = [
+ "lanti-files",
  "lanti-library",
  "rusqlite",
 ]

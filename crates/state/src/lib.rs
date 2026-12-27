@@ -17,8 +17,6 @@ mod schema;
 
 pub use schema::VERSION as SCHEMA_VERSION;
 
-pub use lanti_library::dirs::app_state_dir;
-
 /// The store's own codes, beside `io` and `invalid_argument`: `corrupt` (not a database, or not this
 /// store's, or a page that doesn't read: move it aside and start again); `locked` (another process
 /// kept it busy writing for longer than a statement waits, about two seconds); `newer_schema` (a
@@ -26,11 +24,12 @@ pub use lanti_library::dirs::app_state_dir;
 /// database engine).
 pub use lanti_library::{Error, Result};
 
-pub use lanti_library::reading::{RECENT_SEARCHES, ReadingStatus, reading_status};
+pub use lanti_library::reading::ReadingStatus;
 
 use engine::{Db, Val};
+use lanti_files::dirs::app_state_dir;
 use lanti_library::kept::{Kept, Of};
-use lanti_library::reading::read_elsewhere;
+use lanti_library::reading::{RECENT_SEARCHES, read_elsewhere, reading_status};
 use lanti_library::time::now;
 use std::fs::File;
 use std::path::{Path, PathBuf};

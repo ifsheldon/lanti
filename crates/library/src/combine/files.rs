@@ -495,7 +495,7 @@ impl Plan {
                 std::fs::create_dir_all(p).map_err(|e| Error::io(p, e))?;
             }
             // Before the original goes to the trash.
-            crate::clone::copy_file(from, &at).and_then(|_| fsio::sync(&at)).map_err(|e| Error::io(from, e))?;
+            lanti_files::clone::copy_file(from, &at).and_then(|_| fsio::sync(&at)).map_err(|e| Error::io(from, e))?;
         }
         self.writes.iter().try_for_each(|(name, text)| fsio::write_atomic(&to.join(name), text.as_bytes()))
     }

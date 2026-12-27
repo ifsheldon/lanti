@@ -39,7 +39,7 @@ use toml_edit::{DocumentMut, Item, Table, Value};
 
 mod every;
 
-pub use lanti_library::dirs::SETTINGS_FILE as FILE;
+pub use lanti_files::dirs::SETTINGS_FILE as FILE;
 const VERSION: i64 = 1;
 
 /// What each known setting holds (`problems`). `shortcuts` is checked by the keymap.

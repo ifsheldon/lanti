@@ -8,6 +8,7 @@ description = "Bringing a Zotero library into a project: its database read, its 
 
 [dependencies]
 lanti-library = { path = "../library" }
+lanti-files = { path = "../files" }
 lanti-library-pdf = { path = "../library-pdf" }
 # Zotero's item model and its BibTeX export: an item becomes `ref.bib` through them.
 ref-formats = { path = "../ref-formats" }

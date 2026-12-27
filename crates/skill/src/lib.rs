@@ -7,7 +7,7 @@
 //! ([`refresh`], which the app calls when it starts); without it the file is the person's own,
 //! and is never written or removed unless they say so.
 
-use lanti_library::dirs::{self, var};
+use lanti_files::dirs::{self, var};
 use lanti_library::{Error, Result, fsio};
 use std::path::{Path, PathBuf};
 

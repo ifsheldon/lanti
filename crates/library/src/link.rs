@@ -236,7 +236,7 @@ pub fn relink<'a>(links: impl IntoIterator<Item = &'a Link>, moved: &[(PathBuf, 
     let links: Vec<&Link> = links.into_iter().collect();
     let moved = Moves::of(moved);
     // Several at a time: each is one small file synced, 4 s for 1000 links one after another.
-    crate::parallel::at_once(&links, |l| relink_one(l, &moved).err()).into_iter().flatten().collect()
+    lanti_files::parallel::at_once(&links, |l| relink_one(l, &moved).err()).into_iter().flatten().collect()
 }
 
 fn relink_one(l: &Link, moved: &Moves<'_>) -> std::result::Result<(), Unlinked> {

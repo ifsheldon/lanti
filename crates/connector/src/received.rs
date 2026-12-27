@@ -4,7 +4,7 @@ use crate::http::{Body, Head, Reply};
 use crate::session::{Held, lock};
 use lanti_library::ingest::web;
 use lanti_library::lock::HASH_PREFIX;
-use lanti_library::private_dir::PrivateDir;
+use lanti_files::private_dir::PrivateDir;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::fs::File;

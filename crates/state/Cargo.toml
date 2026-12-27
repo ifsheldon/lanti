@@ -10,6 +10,7 @@ description = "The app's frequently changing state outside any project: reading 
 # Reading status and its rule (shared with the app in a browser, which has no store), the form of a
 # content hash, the clock.
 lanti-library = { path = "../library" }
+lanti-files = { path = "../files" }
 # The database engine: SQLite itself (spec 8), a native library, used only in src/engine.rs.
 # SQLite because the app and a CLI command must share the file at once (its WAL mode lets them),
 # it checkpoints and restarts its own log, it refuses a file it can't read without writing to it,

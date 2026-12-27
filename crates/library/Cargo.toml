@@ -7,6 +7,8 @@ license = "AGPL-3.0-or-later"
 description = "The reference library: projects, collections and items on disk, their files, citation keys, checks, renames and ingest. No UI; the network only behind its traits."
 
 [dependencies]
+# What it needs of files that knows nothing of references: the app's folders, copies, many at once.
+lanti-files = { path = "../files" }
 # BibTeX, the Zotero item and its schema, the reference files' readers and the BibTeX export:
 # the reference formats, a crate of their own so others can use them without the library.
 ref-formats = { path = "../ref-formats" }

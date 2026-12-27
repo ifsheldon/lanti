@@ -118,7 +118,7 @@ impl Default for Form {
 
 /// The documents folder's `<app name>` (spec 10.1).
 fn default_folder() -> Option<PathBuf> {
-    lanti_library::dirs::documents_dir().map(|d| d.join(crate::brand::NAME))
+    lanti_files::dirs::documents_dir().map(|d| d.join(crate::brand::NAME))
 }
 
 fn home() -> Option<PathBuf> {

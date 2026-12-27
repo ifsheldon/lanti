@@ -223,7 +223,7 @@ impl Ingest<'_> {
                 Err(e) => out[at] = Some(Err(e.into())),
             }
         }
-        let written = crate::parallel::at_once(&named, |(_, n, opts)| if opts.dry_run { Ok(None) } else { write(n).map(Some) });
+        let written = lanti_files::parallel::at_once(&named, |(_, n, opts)| if opts.dry_run { Ok(None) } else { write(n).map(Some) });
         let mut failed: Vec<PathBuf> = Vec::new();
         for ((at, mut n, opts), written) in named.into_iter().zip(written) {
             let own = n.new.stage.take();

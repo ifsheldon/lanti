@@ -7,7 +7,7 @@ use crate::note::{Names, to_markdown};
 use crate::plan::{FileJob, NoteJob, Plan, Problem, TextJob, cited};
 use crate::source::{Annotation as Mark, Attachment, Data};
 use lanti_library::annotate::id_seed;
-use lanti_library::clone::copy_file;
+use lanti_files::clone::copy_file;
 use lanti_library::fsio::write_atomic;
 use lanti_library::ingest::copy_hashing;
 use lanti_library::item::ASSETS_DIR;

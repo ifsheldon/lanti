@@ -28,7 +28,7 @@
 //! ([`crate::guard::projects`]) and as they are then. Copying files can take minutes, so it is done
 //! without holding them: what was copied in the last quarter of a second is put in place
 //! together, and the app's own folder work waits for that alone. Files are copied by
-//! [`crate::clone::copy_file`] (a clone where the file system makes one). Links are never
+//! [`lanti_files::clone::copy_file`] (a clone where the file system makes one). Links are never
 //! followed: a link inside an item is not copied (it could point out of the project), and an item
 //! holding one isn't moved across file systems; a collection or target reached through a link is
 //! refused, as ingest refuses one (spec 7).
@@ -711,7 +711,7 @@ impl<'a> Run<'a> {
             let made = if *there || to.parent() == at.parent() || leads_to(at, to) { Ok(()) } else { link::create(at, to) };
             made.and_then(|()| if moving && *at != l.dir { link::remove(&l.dir) } else { Ok(()) }).err().map(|e| (l.dir.clone(), e))
         };
-        self.report.bad_links.extend(crate::parallel::at_once(&first, make).into_iter().flatten());
+        self.report.bad_links.extend(lanti_files::parallel::at_once(&first, make).into_iter().flatten());
         self.report.bad_links.extend(again.iter().filter_map(make));
     }
 
@@ -818,7 +818,7 @@ impl<'a> Run<'a> {
                 let ready = self.room(&dst.dir).and_then(|()| if self.mode == Mode::Move { self.hold() } else { Ok(()) });
                 let went = ready.and_then(|()| {
                     let went = match self.mode {
-                        Mode::Copy | Mode::Link => crate::clone::copy_file(&from, &to).map(drop),
+                        Mode::Copy | Mode::Link => lanti_files::clone::copy_file(&from, &to).map(drop),
                         Mode::Move => move_file(&from, &to),
                     };
                     went.map_err(|e| Error::io(&from, e))

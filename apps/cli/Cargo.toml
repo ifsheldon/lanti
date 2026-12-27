@@ -49,6 +49,8 @@ similar = "2"
 lanti-library = { path = "../../crates/library", features = ["net"] }
 lanti-library-pdf = { path = "../../crates/library-pdf" }
 ref-formats = { path = "../../crates/ref-formats" }
+# The app's folders, as the app finds them.
+lanti-files = { path = "../../crates/files" }
 lanti-connector = { path = "../../crates/connector" }
 # `lib import zotero`.
 lanti-library-zotero = { path = "../../crates/library-zotero" }

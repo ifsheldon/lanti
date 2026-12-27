@@ -13,6 +13,7 @@ doctest = false
 
 [dependencies]
 lanti-library = { path = "../library" }
+lanti-files = { path = "../files" }
 
 # Non-default lints for our own code (docs/dev/rust.md says what each guards against and why
 # the popular ones left out are). `warn`, not `deny`: CI's clippy runs with `-D warnings`, and a

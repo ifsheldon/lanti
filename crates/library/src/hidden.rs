@@ -2,17 +2,18 @@
 //! an item or a file, and what a killed program left under them is known by them.
 
 use crate::{Error, Result};
+use lanti_files::clone::COPYING;
+use lanti_files::temp::{self, temp_in};
 use std::collections::BTreeSet;
 use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 /// What a name starts with that is only ever a copy or half a download's. Each is a folder made for
 /// it, so its time says when: on macOS and Windows a file's copy has the file's own, and one just
 /// copied would look years old.
-const COPIES: &[&str] = &[".adding-", ".copying-"];
+const COPIES: &[&str] = &[".adding-", COPYING];
 /// What the name of an item's folder starts with while it moves, and what a name ends in between
 /// two that differ in case alone. It may be all there is of what has it, so nothing takes it away.
 const MOVING: &str = ".moving-";
@@ -20,10 +21,8 @@ const RENAMING: &str = ".renaming";
 
 /// Whether a move or a rename that stopped half way left something under `name`.
 pub(crate) fn is_left_half_way(name: &str) -> bool {
-    name.starts_with('.') && name.ends_with(RENAMING) || name.starts_with(MOVING) && name.ends_with(".tmp")
+    name.starts_with('.') && name.ends_with(RENAMING) || name.starts_with(MOVING) && name.ends_with(temp::END)
 }
-
-static TEMP: AtomicU64 = AtomicU64::new(0);
 
 /// The folders [`sweep`] has been through.
 static SWEPT: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
@@ -38,18 +37,13 @@ fn sweep(dir: &Path) {
     for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let name = e.file_name();
         if let Some(n) = name.to_str()
-            && n.ends_with(".tmp")
+            && n.ends_with(temp::END)
             && COPIES.iter().any(|p| n.starts_with(p))
             && old(&e)
         {
             remove_path(e.path());
         }
     }
-}
-
-/// A hidden name in `dir` no one else uses: a scan never takes it for an item or a file.
-pub(crate) fn temp_in(dir: &Path, what: &str) -> PathBuf {
-    dir.join(format!(".{what}-{}-{}.tmp", std::process::id(), TEMP.fetch_add(1, Ordering::Relaxed)))
 }
 
 /// The name in `dir` of the item folder `name` while it moves.

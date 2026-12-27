@@ -5,7 +5,7 @@
 //! Zotero that was killed leaves a journal beside it which only a writer may replay; in both
 //! cases a copy in a private temporary folder is read instead ([`open`]).
 
-use lanti_library::private_dir::PrivateDir;
+use lanti_files::private_dir::PrivateDir;
 use lanti_library::{Error, Result};
 use ref_formats::schema::is_date_field;
 use rusqlite::types::ValueRef;

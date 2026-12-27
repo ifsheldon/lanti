@@ -57,7 +57,7 @@ struct PathDoc {
 
 /// The settings file.
 pub(crate) fn settings() -> Option<PathBuf> {
-    lanti_library::dirs::app_config_dir(brand::BUNDLE_ID).map(|d| d.join(lanti_library::dirs::SETTINGS_FILE))
+    lanti_files::dirs::app_config_dir(brand::BUNDLE_ID).map(|d| d.join(lanti_files::dirs::SETTINGS_FILE))
 }
 
 fn find(name: Name, at: &ProjectArgs) -> Result<PathBuf, Fail> {

@@ -88,6 +88,8 @@ reader-mcp = { path = "../../crates/mcp", features = ["ws", "pdf"], optional = t
 # The interface's words in every language (crates/i18n).
 reader-i18n = { path = "../../crates/i18n" }
 lanti-library = { path = "../../crates/library" }
+# The app's folders, as the CLI finds them, and the same thing done to many files at once.
+lanti-files = { path = "../../crates/files" }
 # An annotation's place and quote from the page (the library's annotations in the reader).
 lanti-library-pdf = { path = "../../crates/library-pdf" }
 # The system's trash, for Delete (a browser has none: it says so).
