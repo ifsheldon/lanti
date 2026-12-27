@@ -158,14 +158,15 @@ impl Engine {
         let Some(m) = style.macros.get(c.index) else { return };
         self.element(c.place, &c.look, Kind::Group, &[], false, &[], |e, _| {
             // The call and the macro are a level each: what is `normal` looks just past the first,
-            // and a sort key's date leaves the call's own affixes.
-            e.group(&c.look, |e| {
-                e.t.date_macro |= m.has_date && e.t.sorting();
-                e.group(&Look::default(), |e| {
-                    e.run(&m.nodes);
-                    e.t.date_macro &= !m.has_date;
-                });
+            // a sort key's date leaves the call's own affixes, and the call's level stays when
+            // nothing came of the macro.
+            e.open(&c.look);
+            e.t.date_macro |= m.has_date && e.t.sorting();
+            e.group(&Look::default(), |e| {
+                e.run(&m.nodes);
+                e.t.date_macro &= !m.has_date;
             });
+            e.close();
         });
     }
 
