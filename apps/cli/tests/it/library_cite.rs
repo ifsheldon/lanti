@@ -40,6 +40,8 @@ fn entries_are_laid_out_in_a_style() {
     assert_eq!(cite(&["--bibliography", "he2016", "--style", "IEEE"]), ieee);
     // Each in its own language, with no field that says which.
     let gb = cite(&["--bibliography", "--style", "GB-T-7714—2025（顺序编码，双语）"]);
+    // By its name, which has a slash.
+    assert_eq!(cite(&["--bibliography", "--style", "GB/T 7714—2025（顺序编码，双语）"]), gb);
     let lines: Vec<&str> = gb.lines().collect();
     assert!(lines.len() == 2 && lines[0].contains("Ren S，et al") && lines[1].contains("王五，等"), "{gb}");
 

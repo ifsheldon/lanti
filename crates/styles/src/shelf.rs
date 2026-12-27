@@ -116,7 +116,9 @@ impl Styles {
             let xml = std::fs::read_to_string(path).map_err(|e| Error::new("io", format!("{name}: {e}")))?;
             return self.ready(describe(&xml, path)?, Some(xml));
         }
-        let name = short_id(name.trim());
+        // Only an address is cut to its end: names have a `/` too (GB/T 7714).
+        let name = name.trim();
+        let name = if ["http://", "https://"].iter().any(|s| name.get(..s.len()).is_some_and(|n| n.eq_ignore_ascii_case(s))) { short_id(name) } else { name };
         let own = self.files();
         if let Some((e, xml, _)) = own.iter().find(|(e, ..)| e.id.eq_ignore_ascii_case(name)) {
             return self.ready(e.clone(), Some(xml.clone()));
@@ -165,6 +167,13 @@ impl Styles {
             let near = pack.languages().into_iter().find(|l| l.split('-').next() == Some(bare))?;
             pack.locale(near)
         })
+    }
+
+    /// What the style `xml` is, and which of the person's own [`Self::add`] would put it in the place of.
+    pub fn stands_for(&self, xml: &str, path: &Path) -> Result<(Entry, Option<Entry>)> {
+        let e = describe(xml, path)?;
+        let before = self.files().into_iter().find(|(o, old, _)| o.id == e.id && old != xml);
+        Ok((e, before.map(|(o, ..)| o)))
     }
 
     /// Puts a style with the person's own. `path`: where it was, for the name of one without an id.

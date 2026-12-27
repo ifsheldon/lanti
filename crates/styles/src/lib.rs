@@ -13,7 +13,7 @@ pub mod render;
 mod shelf;
 
 pub use check::{Problem, check};
-pub use find::{Filter, search};
+pub use find::{COMMON, Filter, search};
 pub use lanti_csl::Format;
 pub use pack::{Entry, Kind, Pack};
 pub use shelf::{Added, Style, Styles};

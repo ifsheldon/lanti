@@ -40,6 +40,8 @@ pub struct List {
     pub entries: Vec<(usize, String)>,
     /// The style has no list of references: these are its citations, one for each entry.
     pub citations: bool,
+    /// An entry's lines after its first are set in.
+    pub hanging: bool,
 }
 
 /// Styles whose subtitles begin with a capital though their titles are left as they are
@@ -125,6 +127,26 @@ impl Sheet {
         Ok(Self { engine, format: how.format, notes, data, count: entries.len() })
     }
 
+    /// The style writes each entry in the entry's own language.
+    pub fn by_language(&self) -> bool {
+        self.engine.by_language()
+    }
+
+    /// Its citations are footnotes.
+    pub fn notes(&self) -> bool {
+        self.notes
+    }
+
+    /// One citation of these entries, by their places, as [`Self::citation`].
+    pub fn cite(&mut self, which: impl IntoIterator<Item = usize>) -> String {
+        self.citation(which.into_iter().map(|item| Cite { item, ..Cite::default() }).collect())
+    }
+
+    /// One citation of all of them, as [`Self::citation_text`].
+    pub fn cite_all(&mut self) -> String {
+        self.citation_text((0..self.count).map(|item| Cite { item, ..Cite::default() }).collect())
+    }
+
     /// A citation in the text or in a note, by itself.
     pub fn citation(&mut self, cites: Vec<Cite>) -> String {
         self.engine.alone(&Citation { cites, ..Citation::default() })
@@ -140,7 +162,7 @@ impl Sheet {
     pub fn list(&mut self) -> List {
         match self.engine.bibliography() {
             Some(b) => self.references(b),
-            None => self.citations(),
+            None => self.one_by_one(),
         }
     }
 
@@ -152,11 +174,12 @@ impl Sheet {
             Format::Markdown => format!("{}\n", b.entries.iter().map(|e| e.trim()).collect::<Vec<_>>().join("\n\n")),
             Format::Text => b.entries.concat(),
         };
-        List { text, entries: b.ids.into_iter().zip(b.entries.into_iter().map(|e| e.trim().to_owned())).collect(), citations: false }
+        List { text, entries: b.ids.into_iter().zip(b.entries.into_iter().map(|e| e.trim().to_owned())).collect(), citations: false, hanging: b.hanging }
     }
 
-    fn citations(&mut self) -> List {
-        let entries: Vec<(usize, String)> = (0..self.count).map(|i| (i, self.citation(vec![Cite { item: i, ..Cite::default() }]))).collect();
+    /// A citation for each entry, one after the other.
+    pub fn one_by_one(&mut self) -> List {
+        let entries: Vec<(usize, String)> = (0..self.count).map(|i| (i, self.cite([i]))).collect();
         let all = || entries.iter().map(|(_, t)| t.as_str());
         let numbered = |sep: &str| all().enumerate().map(|(i, t)| format!("{}. {t}{sep}", i + 1)).collect::<String>();
         let join = |sep| all().collect::<Vec<_>>().join(sep);
@@ -177,7 +200,7 @@ impl Sheet {
             }
             (Format::Rtf, false) => format!("{{\\rtf \n{}\n}}", join("\\\n")),
         };
-        List { text, entries, citations: true }
+        List { text, entries, citations: true, hanging: false }
     }
 
     /// The entries in one `<div>`, with what a page needs to show them as the style has them.
