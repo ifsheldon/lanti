@@ -2,7 +2,7 @@
 //! form submits (one HTTP stack in the binary). No cookies, the generic User-Agent, timeouts
 //! on every phase, and limits on every body read.
 
-use super::{Address, DownloadOptions, Downloaded, NetError, NetErrorKind, Resolved, USER_AGENT};
+use super::{Address, DownloadOptions, Downloaded, NetError, NetErrorKind, Resolved};
 use crate::ids::Identifier;
 use std::io::{Read, Write};
 use std::net::IpAddr;
@@ -13,6 +13,10 @@ use reader_core::url::{SubmitUrlError, check_submit_url};
 use ureq::http::Uri;
 use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
 use ureq::unversioned::transport::{ConnectionDetails, Connector, DefaultConnector, NextTimeout};
+
+/// The generic User-Agent every request carries: what the client is, nothing about the person,
+/// the machine or the project.
+const USER_AGENT: &str = concat!("lanti-library/", env!("CARGO_PKG_VERSION"));
 
 /// Connecting (DNS, TCP, TLS) takes at most this.
 const CONNECT: Duration = Duration::from_secs(15);
@@ -178,7 +182,7 @@ impl super::Downloader for HttpDownloader {
         if r.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.trim().parse::<u64>().ok()).is_some_and(|n| n > opts.max_bytes) {
             return Err(too_large());
         }
-        let file_name = r.headers().get("content-disposition").and_then(|v| v.to_str().ok()).and_then(super::disposition_file_name);
+        let file_name = r.headers().get("content-disposition").and_then(|v| v.to_str().ok()).and_then(disposition_file_name);
         let mut out = std::fs::File::create(to).map_err(NetError::disk)?;
         // One byte past the limit tells "exactly the limit" from "over it".
         let mut reader = r.body_mut().with_config().limit(opts.max_bytes + 1).reader();
@@ -202,4 +206,17 @@ impl super::Downloader for HttpDownloader {
         reader_core::private::sync_file(&out).map_err(NetError::disk)?;
         Ok(Downloaded { bytes: n, hash: hash.finalize(), file_name })
     }
+}
+
+/// `filename="…"` (or `filename=…`) in a `Content-Disposition` header, its last path part.
+fn disposition_file_name(header: &str) -> Option<String> {
+    let at = header.to_ascii_lowercase().find("filename=")?;
+    // Lowercasing ASCII keeps every byte where it was: `at` is a place in `header` too.
+    let v = header.get(at + 9..)?.trim_start();
+    let name = match v.strip_prefix('"') {
+        Some(q) => q.split('"').next()?,
+        None => v.split(';').next()?.trim(),
+    };
+    let name = name.rsplit(['/', '\\']).next()?.trim();
+    (!name.is_empty()).then(|| name.to_string())
 }

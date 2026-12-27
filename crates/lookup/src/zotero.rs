@@ -23,7 +23,8 @@
 use super::{NetError, NetErrorKind, Recognized, RecognizerInput};
 use serde_json::{Map, Value, json};
 
-pub const URL: &str = "https://services.zotero.org/recognizer/recognize";
+#[cfg(feature = "net")]
+const URL: &str = "https://services.zotero.org/recognizer/recognize";
 
 /// A number as Zotero's client writes it: rounded to 1/10000, whole numbers without a fraction.
 #[expect(clippy::cast_possible_truncation, reason = "only a whole number under 1e15 is cast, which an i64 holds exactly")]
@@ -116,7 +117,7 @@ static LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::ne
 /// undocumented for us, so many PDFs at once go one at a time and no faster than this (spec 7.1);
 /// a hundred PDFs take five minutes of waiting at most.
 #[cfg(feature = "net")]
-pub const GAP: std::time::Duration = std::time::Duration::from_secs(3);
+const GAP: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// The most of a reply read: a reply is a few kilobytes.
 #[cfg(feature = "net")]

@@ -132,7 +132,7 @@ pub fn parse_arxiv(s: &str) -> Option<String> {
 }
 
 /// arXiv's DOIs (`10.48550/arXiv.1706.03762`) name an arXiv paper.
-pub fn arxiv_of_doi(doi: &str) -> Option<String> {
+pub(crate) fn arxiv_of_doi(doi: &str) -> Option<String> {
     let id = strip_prefix_ci(doi, "10.48550/arxiv.")?;
     arxiv_re().is_match(id).then(|| id.to_string())
 }

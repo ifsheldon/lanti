@@ -1,20 +1,23 @@
-//! The network, behind three narrow traits (spec 7, 16): recognise a PDF (Zotero's recogniser),
-//! resolve an identifier to BibTeX ([`lookup`], Zotero's translators in Rust), download a file. Ingest is written only
-//! against these; which implementation stands behind them is chosen once, by [`Net::from_env`]:
+//! What a paper is, and its file, from the network (spec 7, 16): the identifiers people type and
+//! entries carry ([`ids`]), and three narrow traits: recognise a PDF ([`Recognizer`], Zotero's
+//! service), resolve an identifier to BibTeX ([`Resolver`], Zotero's translators in Rust), download
+//! a file ([`Downloader`]). The library is written only against these; which implementation stands
+//! behind them is chosen once, by [`Net::from_env`]:
 //!
-//! - `LANTI_NET_FAKE=DIR`: [`fake::Fake`], canned replies from a folder, for tests. Nothing
-//!   touches the network.
-//! - otherwise, with the `net` feature: the real ones ([`zotero::ZoteroRecognizer`],
-//!   [`http::HttpFetch`], [`http::HttpDownloader`]);
+//! - `LANTI_NET_FAKE=DIR`: canned replies from a folder (`fake.rs` says how it is laid out), for
+//!   tests. Nothing touches the network.
+//! - otherwise, with the `net` feature: the real ones;
 //! - otherwise every call fails as `unavailable`.
 
-pub mod fake;
+mod fake;
 pub mod ids;
-pub mod lookup;
-pub mod zotero;
+mod lookup;
+mod zotero;
 
 #[cfg(feature = "net")]
-pub mod http;
+mod http;
+#[cfg(not(feature = "net"))]
+mod unavailable;
 
 use crate::ids::Identifier;
 use ref_formats::bibtex::Entry;
@@ -22,11 +25,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Selects the fake and names its folder.
-pub const ENV_FAKE: &str = "LANTI_NET_FAKE";
-
-/// The generic User-Agent every request carries: what the client is, nothing about the person,
-/// the machine or the project.
-pub const USER_AGENT: &str = concat!("lanti-library/", env!("CARGO_PKG_VERSION"));
+const ENV_FAKE: &str = "LANTI_NET_FAKE";
 
 /// Why a call failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,7 +42,7 @@ pub enum NetErrorKind {
     Unavailable,
     /// The person switched it off (the app's settings): nothing was sent.
     SwitchedOff,
-    /// What came can't be written to this computer's disk ([`NetError::disk`]).
+    /// What came can't be written to this computer's disk.
     Disk,
 }
 
@@ -75,10 +74,12 @@ impl NetError {
         Self { kind, message: message.into(), os_error: None }
     }
 
-    pub fn disk(e: std::io::Error) -> Self {
+    fn disk(e: std::io::Error) -> Self {
         Self { os_error: e.raw_os_error(), ..Self::new(NetErrorKind::Disk, format!("the download can't be written: {e}")) }
     }
 }
+
+impl std::error::Error for NetError {}
 
 impl std::fmt::Display for NetError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -251,7 +252,7 @@ pub enum Address {
 
 impl Address {
     /// Refuse `http://`, and redirects to it.
-    pub fn https_only(self) -> bool {
+    fn https_only(self) -> bool {
         self != Address::Given
     }
 }
@@ -306,42 +307,7 @@ impl Net {
 
     #[cfg(not(feature = "net"))]
     fn real() -> Net {
+        use unavailable::Unavailable;
         Net { recognizer: Box::new(Unavailable), resolver: Box::new(Unavailable), downloader: Box::new(Unavailable) }
     }
-}
-
-/// Every call fails: a build without the network.
-pub struct Unavailable;
-
-const NO_NET: &str = "this build has no network";
-
-impl Recognizer for Unavailable {
-    fn recognize(&self, _: &RecognizerInput) -> Result<Option<Recognized>, NetError> {
-        Err(NetError::new(NetErrorKind::Unavailable, NO_NET))
-    }
-}
-
-impl Resolver for Unavailable {
-    fn resolve(&self, _: &Identifier) -> Result<Resolved, NetError> {
-        Err(NetError::new(NetErrorKind::Unavailable, NO_NET))
-    }
-}
-
-impl Downloader for Unavailable {
-    fn download(&self, _: &str, _: &DownloadOptions, _: &Path) -> Result<Downloaded, NetError> {
-        Err(NetError::new(NetErrorKind::Unavailable, NO_NET))
-    }
-}
-
-/// `filename="…"` (or `filename=…`) in a `Content-Disposition` header, its last path part.
-pub fn disposition_file_name(header: &str) -> Option<String> {
-    let at = header.to_ascii_lowercase().find("filename=")?;
-    // Lowercasing ASCII keeps every byte where it was: `at` is a place in `header` too.
-    let v = header.get(at + 9..)?.trim_start();
-    let name = match v.strip_prefix('"') {
-        Some(q) => q.split('"').next()?,
-        None => v.split(';').next()?.trim(),
-    };
-    let name = name.rsplit(['/', '\\']).next()?.trim();
-    (!name.is_empty()).then(|| name.to_string())
 }

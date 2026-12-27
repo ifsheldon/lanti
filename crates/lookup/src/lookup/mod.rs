@@ -7,8 +7,8 @@
 //! Two rules of ours on top (spec 7): no access date, so the same identifier always gives the
 //! same bytes; and a preprint is dated by its first version, read from its id, not by its latest.
 //!
-//! Every request goes through one [`Fetch`]: the real one ([`super::http::HttpFetch`]) or the
-//! fake's canned replies ([`super::fake`]). A lookup makes one to three requests (an ISBN up
+//! Every request goes through one [`Fetch`]: the real one (`http::HttpFetch`) or the
+//! fake's canned replies (`fake`). A lookup makes one to three requests (an ISBN up
 //! to seven); each may take 10 s and the whole lookup 20 s. There's no throttling here: the
 //! app's queue sends one lookup at a time, and a burst from elsewhere (a script adding a hundred arXiv ids) would send
 //! arXiv one request each as fast as the answers come, faster than the one every 3 s arXiv asks
