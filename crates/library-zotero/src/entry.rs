@@ -4,7 +4,7 @@
 //! Zotero is lost. BibTeX styles pass over fields they don't know.
 
 use crate::source::{Creator, Item};
-use lanti_library::bibtex::Entry;
+use lanti_library::bibtex::{Entry, Part};
 use lanti_library::ids;
 use ref_formats::bibtex_item::{FIELDS, NUMBERS};
 use ref_formats::date::str_to_date;
@@ -43,7 +43,11 @@ fn person(c: &Creator) -> String {
 
 /// Zotero's rich text as its BibTeX export reads it: the export writes small capitals only for a
 /// tag the editor doesn't make, and puts every `<span>` it doesn't know into the title as text.
-/// `nocase` can go: the export braces what must keep its capitals.
+/// `nocase` can go from what has capitals only: the export braces that. Around small letters it is
+/// braces ([`KEPT`]).
+/// Where braces go that the export mustn't escape: no text has these characters.
+const KEPT: [char; 2] = ['\u{FDD5}', '\u{FDD6}'];
+
 fn plain_spans(v: &str) -> String {
     let (mut out, mut rest, mut open) = (String::with_capacity(v.len()), v, Vec::new());
     while let Some((before, tag)) = rest.split_once('<') {
@@ -55,11 +59,18 @@ fn plain_spans(v: &str) -> String {
             continue;
         };
         if tag.starts_with("span ") && (tag.contains("nocase") || tag.contains("small-caps")) {
-            let caps = tag.contains("small-caps");
-            out.push_str(if caps { "<sc>" } else { "" });
-            open.push(caps);
-        } else if tag == "/span" && !open.is_empty() {
-            out.push_str(if open.pop() == Some(true) { "</sc>" } else { "" });
+            let small = |w: &str| w.chars().any(char::is_lowercase) && !w.chars().any(char::is_uppercase);
+            let (start, end) = if tag.contains("small-caps") {
+                ("<sc>", "</sc>")
+            } else if after.split('<').next().is_some_and(|t| t.split_whitespace().any(small)) {
+                ("\u{FDD5}", "\u{FDD6}")
+            } else {
+                ("", "")
+            };
+            out.push_str(start);
+            open.push(end);
+        } else if tag == "/span" && let Some(end) = open.pop() {
+            out.push_str(end);
         } else {
             // Someone else's tag, or no tag at all.
             out.push('<');
@@ -92,6 +103,13 @@ pub fn of(item: &Item, keywords: Vec<String>) -> (Entry, Option<String>) {
     let mut e = ref_formats::to_bibtex(&z);
     e.key = String::new();
     complete(&mut e, item);
+    for part in e.fields.iter_mut().flat_map(|f| &mut f.value.parts) {
+        if let Part::Braced(t) = part
+            && t.contains(KEPT)
+        {
+            *t = t.replace(KEPT[0], "{").replace(KEPT[1], "}");
+        }
+    }
     (e, key)
 }
 
