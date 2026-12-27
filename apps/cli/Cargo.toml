@@ -55,6 +55,8 @@ lanti-library-zotero = { path = "../../crates/library-zotero" }
 lanti-state = { path = "../../crates/state" }
 # `lib delete`.
 lanti-trash = { path = "../../crates/trash" }
+# `skill`.
+lanti-skill = { path = "../../crates/skill" }
 # `default-app`.
 lanti-default-app = { path = "../../crates/default-app" }
 

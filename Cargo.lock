@@ -1780,6 +1780,7 @@ dependencies = [
  "lanti-library",
  "lanti-library-pdf",
  "lanti-library-zotero",
+ "lanti-skill",
  "lanti-state",
  "lanti-trash",
  "libc",
@@ -1846,6 +1847,7 @@ dependencies = [
  "lanti-library",
  "lanti-library-pdf",
  "lanti-library-zotero",
+ "lanti-skill",
  "lanti-state",
  "lanti-trash",
  "libc",
@@ -1967,6 +1969,13 @@ dependencies = [
  "windows-numerics",
  "windows-registry",
  "zstd",
+]
+
+[[package]]
+name = "lanti-skill"
+version = "0.1.1"
+dependencies = [
+ "lanti-library",
 ]
 
 [[package]]

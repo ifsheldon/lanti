@@ -4,7 +4,7 @@
 //! The macOS app carries the command (`Contents/Helpers`), and installing it makes a link to it in
 //! `~/.local/bin`: the app and the command are then always the same version. Linux's and Windows'
 //! installers put the command on the PATH themselves, so only the skill is offered there. The skill
-//! is `lanti_library::skill`'s, which `skill install` puts in the same places.
+//! is `lanti_skill`'s, which `skill install` puts in the same places.
 //!
 //! Everything here is off the main thread: what a terminal finds is asked of the person's shell,
 //! which reads its settings first (0.05 to 1 s).
@@ -13,7 +13,7 @@ use crate::library::backend::jobs::guarded;
 use crate::library::notice::{self, Action};
 use crate::library::{errors, first_run};
 use crate::app::App;
-use lanti_library::skill;
+use lanti_skill as skill;
 use reader_i18n::t;
 use rune::{El, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
@@ -341,7 +341,7 @@ mod system {
 
     /// `~/.local/bin`: the person's own, so no administrator is needed (`/usr/local/bin` does).
     pub fn bin_dir() -> Option<PathBuf> {
-        lanti_library::skill::home().map(|h| h.join(".local/bin"))
+        lanti_skill::home().map(|h| h.join(".local/bin"))
     }
 
     fn link_path() -> Option<PathBuf> {

@@ -92,6 +92,8 @@ lanti-library = { path = "../../crates/library" }
 lanti-library-pdf = { path = "../../crates/library-pdf" }
 # The system's trash, for Delete (a browser has none: it says so).
 lanti-trash = { path = "../../crates/trash" }
+# The skill for AI agents, which the welcome and the settings install.
+lanti-skill = { path = "../../crates/skill" }
 tracing = "0.1.44"
 # Embeddable Rune PDF viewport widget, layout, tile engine, and optional GPU page compositor.
 reader-rune-view = { path = "../../crates/rune-view", default-features = false }

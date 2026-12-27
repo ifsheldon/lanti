@@ -1,11 +1,11 @@
 //! `skill`: the instructions agents read to use this command line, installed for them
-//! (`lanti_library::skill`). The app's settings do the same.
+//! (`lanti_skill`). The app's settings do the same.
 
 use super::{fail, schema};
 use crate::Global;
 use crate::out::{Fail, line, print_json};
 use clap::{Args, Subcommand};
-use lanti_library::skill;
+use lanti_skill as skill;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::PathBuf;

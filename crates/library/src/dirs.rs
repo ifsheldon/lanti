@@ -6,12 +6,12 @@
 use std::path::PathBuf;
 
 /// The folder an environment variable names: `None` when it is unset or empty.
-pub(crate) fn var(name: &str) -> Option<PathBuf> {
+pub fn var(name: &str) -> Option<PathBuf> {
     std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
 }
 
 /// The person's home folder.
-pub(crate) fn home() -> Option<PathBuf> {
+pub fn home() -> Option<PathBuf> {
     if cfg!(windows) { var("USERPROFILE").or_else(|| var("HOME")) } else { var("HOME") }
 }
 
