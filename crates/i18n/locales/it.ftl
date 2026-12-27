@@ -3709,6 +3709,106 @@ library-copied-bibtex = { $count ->
     [one] BibTeX copiato.
    *[other] BibTeX di { $count } elementi copiato.
 }
+library-style-choose = Scegli uno stile di citazione
+library-style-search = Cerca tra oltre 11.000 stili
+library-style-all-formats = Tutti i formati
+library-style-all-subjects = Tutte le discipline
+library-style-kind-author-date = Autore e data
+library-style-kind-numeric = Numeri
+library-style-kind-note = Note a piè di pagina
+library-style-kind-author = Solo autore
+library-style-kind-label = Etichette
+library-style-count = { $count ->
+    [one] { $count } stile
+    [many] { $count } stili
+   *[other] { $count } stili
+}
+library-style-used = Già usati
+library-style-own = Aggiunti da te
+library-style-common = Comuni
+library-style-same-as = Uguale a { $style }
+library-style-unusable = Questo stile non si può usare. Scegline un altro.
+library-style-in-text = Nel testo
+library-style-sample-two = La questione è già stata studiata{ $first }, anche in altri lavori{ $second }.
+library-style-sample-one = La questione è già stata studiata{ $citation }.
+library-style-language = Lingua
+library-style-language-set = Lingua: { $language }, stabilita dallo stile
+library-style-language-each = Lingua: quella di ogni elemento, “等” in cinese, “et al.” in inglese
+library-style-use = Usa questo stile
+library-style-add = Aggiungi un tuo stile…
+library-style-added = { $style } aggiunto
+library-style-doubts = { $count ->
+    [one] { $count } elemento sconosciuto viene ignorato:
+    [many] { $count } elementi sconosciuti vengono ignorati:
+   *[other] { $count } elementi sconosciuti vengono ignorati:
+}
+library-style-line = Riga { $line }: { $problem }.
+library-style-fix = Correggilo e aggiungi di nuovo il file.
+library-style-too-large = Il file è troppo grande per essere uno stile di citazione
+library-style-couldnt-add = Impossibile aggiungere { $file }
+library-style-replace-ask = Sostituire il tuo stile { $style }?
+library-style-replace-about = Questo file ha lo stesso id. Quello aggiunto prima verrà sovrascritto.
+library-style-replace = Sostituisci
+library-style-replaced = { $style } sostituito
+library-style-remove = Rimuovi questo stile
+library-style-removed = { $style } rimosso. Il file è nel cestino del sistema.
+library-style-removed-recycle = { $style } rimosso. Il file è nel Cestino.
+library-style-couldnt-remove = Impossibile rimuovere { $style }
+library-style-change = Cambia stile…
+library-create-bibliography = Crea bibliografia…
+library-bib-create = Crea una bibliografia
+library-bib-list = Bibliografia
+library-bib-citations = Citazioni
+library-cite-without-year = { $count ->
+    [one] { $count } senza anno
+    [many] { $count } senza anno
+   *[other] { $count } senza anno
+}
+library-cite-no-year = Senza anno
+library-cite-add-year = Aggiungilo
+library-cite-save = Salva
+library-cite-saved = Bibliografia salvata in { $file }.
+library-cite-copied = Copiato
+library-cite-nothing = Nessuno di questi elementi può essere citato: i dati non sono leggibili.
+library-couldnt-cite = Impossibile creare la bibliografia
+library-copy-bibliography = Copia bibliografia
+library-copy-citation = Copia citazione
+library-copy-reference = Copia questo riferimento
+library-copied-references = { $count ->
+    [one] { $count } riferimento copiato: { $style }
+    [many] { $count } riferimenti copiati: { $style }
+   *[other] { $count } riferimenti copiati: { $style }
+}
+library-copied-citation = Citazione copiata: { $style }
+library-cite-settings = Citazioni
+library-cite-default = Stile predefinito
+library-cite-default-about = Ecco come appare: { $sample }
+library-subject-anthropology = Antropologia
+library-subject-astronomy = Astronomia
+library-subject-biology = Biologia
+library-subject-botany = Botanica
+library-subject-chemistry = Chimica
+library-subject-communications = Comunicazione
+library-subject-engineering = Ingegneria
+library-subject-geography = Geografia
+library-subject-geology = Geologia
+library-subject-history = Storia
+library-subject-humanities = Scienze umane
+library-subject-law = Diritto
+library-subject-linguistics = Linguistica
+library-subject-literature = Letteratura
+library-subject-math = Matematica
+library-subject-medicine = Medicina
+library-subject-philosophy = Filosofia
+library-subject-physics = Fisica
+library-subject-political-science = Scienze politiche
+library-subject-psychology = Psicologia
+library-subject-science = Scienze
+library-subject-social-science = Scienze sociali
+library-subject-sociology = Sociologia
+library-subject-theology = Teologia
+library-subject-zoology = Zoologia
+library-subject-general = Generale
 library-selected-count = { $count ->
     [one] { $count } elemento selezionato
    *[other] { $count } elementi selezionati

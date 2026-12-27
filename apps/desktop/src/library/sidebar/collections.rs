@@ -7,7 +7,7 @@ use crate::library::backend::moves::{self, Carry, NewName, Todo};
 use crate::library::backend::trash;
 use crate::library::field_editor::Typed;
 use crate::library::export::{self, Scope};
-use crate::library::{Pick, State, clip, errors};
+use crate::library::{Pick, State, citing, clip, errors};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::collection::{self, NameProblem};
@@ -223,6 +223,7 @@ pub fn menu(s: &mut App, path: &str, at: At) {
         .item_if(clip::can_paste(s), MenuItem::new("paste", t::paste()))
         .item_if(clip::can_paste_link_in(s, true), MenuItem::new("paste-link", t::library_paste_link()))
         .group()
+        .item(citing::scope_row())
         .item(export::menu())
         .group()
         .item(MenuItem::new("trash", trash::words::MOVE.text()).icon(&ic::TRASH).danger())
@@ -243,7 +244,9 @@ pub fn menu(s: &mut App, path: &str, at: At) {
         }
         "trash" => trash::delete_collection(s, &path, tx),
         _ => {
-            export::pick(s, picked, |_| Scope::Collection(path.clone()), tx);
+            if !citing::picked(s, picked, |_| Scope::Collection(path.clone())) {
+                export::pick(s, picked, |_| Scope::Collection(path.clone()), tx);
+            }
         }
     });
 }
@@ -254,7 +257,7 @@ pub fn top_menu(s: &mut App, at: At) {
     if !crate::library::ON_DISK {
         return;
     }
-    let rows = Rows::new().item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER)).item_if(clip::can_paste(s), MenuItem::new("paste", t::paste())).item_if(clip::can_paste_link_in(s, false), MenuItem::new("paste-link", t::library_paste_link())).group().item(export::menu()).done();
+    let rows = Rows::new().item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER)).item_if(clip::can_paste(s), MenuItem::new("paste", t::paste())).item_if(clip::can_paste_link_in(s, false), MenuItem::new("paste-link", t::library_paste_link())).group().item(citing::scope_row()).item(export::menu()).done();
     crate::own_menu::open(s, t::library_collections(), rows, at, move |s, picked, tx| match picked {
         "new" => start_new(s, tx, String::new()),
         "paste" => {
@@ -266,7 +269,9 @@ pub fn top_menu(s: &mut App, at: At) {
             clip::paste_link_command(s, tx);
         }
         _ => {
-            export::pick(s, picked, |_| Scope::Project, tx);
+            if !citing::picked(s, picked, |_| Scope::Project) {
+                export::pick(s, picked, |_| Scope::Project, tx);
+            }
         }
     });
 }

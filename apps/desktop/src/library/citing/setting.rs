@@ -1,0 +1,49 @@
+//! The default style, one row in Settings ▸ General, with a citation made in it.
+
+use super::picker::{self, Why};
+use super::rich::Rich;
+use super::sheet::{self, In};
+use super::slot::Slot;
+use crate::app::App;
+use crate::settings::{section, setting_with};
+use crate::tokens;
+use lanti_library::Entry;
+use reader_i18n::t;
+use rune::{El, Tx, icon, row, text};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
+use rune_theme_opencode::icons as ic;
+use std::sync::Arc;
+
+/// By the style and the entry it is shown by.
+pub type Laying = Slot<(In, Option<String>), Result<(String, Option<Rich>), String>>;
+
+pub fn poll(s: &mut App) -> bool {
+    let changed = s.library.citing.setting.poll();
+    if s.settings.open {
+        let of = super::usual();
+        let entries: Arc<[Entry]> = super::sample(s, 1);
+        let key = (of.clone(), entries.first().map(|e| e.key.clone()));
+        s.library.citing.setting.want(key, || move || sheet::titled(&of, &entries));
+    }
+    changed
+}
+
+pub fn view(s: &App, k: &Kit) -> Option<El> {
+    let tk = tokens::tokens(k.dark);
+    let laid = s.library.citing.setting.last();
+    let shown = laid.and_then(|r| r.as_ref().ok());
+    let title = shown.map(|(t, _)| t.clone()).unwrap_or_default();
+    let about = match laid {
+        Some(Err(_)) => Rich::plain(t::library_style_unusable()),
+        _ => Rich::filled(&t::library_cite_default_about("\u{1}"), &[shown.and_then(|(_, r)| r.clone()).unwrap_or_default()]),
+    };
+    let about = about.el(k.ty.small, tk.text_muted).wrap();
+    let button = Button::new(title.clone())
+        .label_with(move |font, ink| row().gap(4.0).center_y().child(text(title).font(font).color(ink).truncate().max_w(260.0)).child(icon(&ic::CHEVRON_DOWN, 12.0).color(ink)))
+        .variant(ButtonVariant::Neutral)
+        .control_size(ControlSize::Small)
+        .on_press(|s: &mut App, tx: &mut Tx| picker::open(s, Why::Default, tx))
+        .build(k)
+        .key("library-default-style");
+    Some(section(k, "citations", Some(t::library_cite_settings()), vec![setting_with(k, "citation-style", t::library_cite_default(), Some(about), Some(button))]))
+}

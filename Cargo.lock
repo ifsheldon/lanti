@@ -1934,6 +1934,7 @@ dependencies = [
  "lanti-library-zotero",
  "lanti-skill",
  "lanti-state",
+ "lanti-styles",
  "lanti-trash",
  "libc",
  "objc2",

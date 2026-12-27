@@ -5741,6 +5741,185 @@ library-copied-bibtex = { $count ->
     [one] Copied the BibTeX.
    *[other] Copied the BibTeX of { $count } items.
 }
+# Citation styles: the picker’s title, and what assistive technology calls the button that opens it.
+library-style-choose = Choose a citation style
+# Citation styles: the picker’s search field.
+library-style-search = Search over 11,000 styles
+# Citation styles: the filter by how a style cites, while it filters nothing; also the first item of its menu.
+library-style-all-formats = All formats
+# Citation styles: the filter by subject (biology, law…), while it filters nothing; also the first item of its menu.
+library-style-all-subjects = All subjects
+# Citation styles: a format, one that cites as (Smith, 2020).
+library-style-kind-author-date = Author and date
+# Citation styles: a format, one that cites by a number: [1].
+library-style-kind-numeric = Numbers
+# Citation styles: a format, one that cites in footnotes.
+library-style-kind-note = Footnotes
+# Citation styles: a format, one that cites by the author alone: (Smith).
+library-style-kind-author = Author only
+# Citation styles: a format, one that cites by a short label made of the names and the year: [Smi20].
+library-style-kind-label = Labels
+# Citation styles: how many styles the search finds.
+library-style-count = { $count ->
+    [one] { $count } style
+   *[other] { $count } styles
+}
+# Citation styles: heading over the styles used before.
+library-style-used = Used before
+# Citation styles: heading over the styles the person added from files.
+library-style-own = Added by you
+# Citation styles: heading over the styles most people use.
+library-style-common = Common
+# Citation styles: under a style that is laid out exactly as another; { $style } is that one’s name.
+library-style-same-as = Same as { $style }
+# Citation styles: in place of the text when a style can’t be used (its file is broken or gone).
+library-style-unusable = This style can’t be used here. Choose another one.
+# Citation styles: in the preview, heading over a sentence that shows how the style cites.
+library-style-in-text = In the text
+# Citation styles: in the preview, a sentence that cites two papers. They are the person’s own: it claims nothing about them. { $first } and { $second } are the citations, each with the space before it when it needs one: write no space before them.
+library-style-sample-two = This question has been studied before{ $first }, and by others too{ $second }.
+# Citation styles: in the preview, a sentence that cites one paper. { $citation } is the citation, or the mark of a footnote, with the space before it when it needs one: write no space before it.
+library-style-sample-one = This question has been studied before{ $citation }.
+# Citation styles: label of the button that chooses the language a style writes in (its “and”, its months), and its menu’s name.
+library-style-language = Language
+# Citation styles: in place of the language button, for a style that is always in one language; { $language } is its name.
+library-style-language-set = Language: { $language }, set by the style
+# Citation styles: in place of the language button, for a style that writes each paper in the paper’s own language: Chinese ones end a long list of authors with 等, English ones with et al.
+library-style-language-each = Language: each item’s own, “等” for Chinese and “et al.” for English
+# Citation styles: the picker’s main button.
+library-style-use = Use this style
+# Citation styles: button under the list, which chooses a .csl file.
+library-style-add = Add your own style…
+# Citation styles: under the list, after adding a style from a file; { $style } is its name.
+library-style-added = Added { $style }
+# Citation styles: under “Added …”, when the file has things no style has (a misspelt name); the first few follow, one on each line.
+library-style-doubts = { $count ->
+    [one] { $count } thing in it isn’t known and is passed over:
+   *[other] { $count } things in it aren’t known and are passed over:
+}
+# Citation styles: what is wrong in a style’s file and on which line; { $problem } is in English, with the names CSL has for its parts.
+library-style-line = Line { $line }: { $problem }.
+# Citation styles: after what is wrong in a style’s file.
+library-style-fix = Fix it and add the file again.
+# Citation styles: why a chosen file wasn’t added: far larger than any style.
+library-style-too-large = The file is too large to be a citation style
+# Citation styles: error title; { $file } is the file’s name.
+library-style-couldnt-add = Couldn’t add { $file }
+# Citation styles: question when a file has the same id as a style added before; { $style } is that one’s name.
+library-style-replace-ask = Replace your style { $style }?
+# Citation styles: under that question.
+library-style-replace-about = This file has the same id. The one you added before will be overwritten.
+# Citation styles: the button that answers that question with yes.
+library-style-replace = Replace
+library-style-replaced = Replaced { $style }
+# Citation styles: tooltip of the button on a style the person added.
+library-style-remove = Remove this style
+# Citation styles: under the list, after removing a style; { $style } is its name.
+library-style-removed = Removed { $style }. Its file is in the Trash.
+# Citation styles: the same on Windows, whose trash is the Recycle Bin.
+library-style-removed-recycle = Removed { $style }. Its file is in the Recycle Bin.
+# Citation styles: error title; { $style } is the style’s name.
+library-style-couldnt-remove = Couldn’t remove { $style }
+# Library view: button in the pill after copying a reference: chooses another style and copies again in it.
+library-style-change = Change style…
+# Library view: command and menu item that opens the window with the list of references of the selected items, a collection or the project.
+library-create-bibliography = Create bibliography…
+# Bibliography window: its title.
+library-bib-create = Create a bibliography
+# Bibliography window: the choice of the list of references, beside library-bib-citations; a heading in the style picker; and the name offered for the file it is saved in.
+library-bib-list = Bibliography
+# Bibliography window: the choice of the citations as they stand in the text, one for each item, beside library-bib-list.
+library-bib-citations = Citations
+# Bibliography window: after “N items” at its foot: how many of them have no year.
+library-cite-without-year = { $count ->
+    [one] { $count } without a year
+   *[other] { $count } without a year
+}
+# Bibliography window: under an entry whose item has no year; library-cite-add-year follows.
+library-cite-no-year = No year
+# Bibliography window: link after “No year”: goes to the item, its year ready for typing.
+library-cite-add-year = Add it
+# Bibliography window: button that opens a menu of formats to save the list in.
+library-cite-save = Save
+# Library view: confirmation pill after saving a bibliography; { $file } is the file’s name.
+library-cite-saved = Saved the bibliography to { $file }.
+# Bibliography window: what the Copy button says for a moment once it has.
+library-cite-copied = Copied
+# Library view: why no bibliography could be made: none of the items’ files can be read.
+library-cite-nothing = None of these items can be cited: their details can’t be read.
+# Library view: error title when copying, saving or printing references failed; why is under Details.
+library-couldnt-cite = Couldn’t create the bibliography
+# Library view: command and menu item: copies the selected items’ references, laid out in the citation style.
+library-copy-bibliography = Copy bibliography
+# Library view: command and menu item: copies one citation of the selected items, as it stands in the text: (He et al., 2016).
+library-copy-citation = Copy citation
+# Library view: tooltip of the button beside the formatted reference in the details pane.
+library-copy-reference = Copy this reference
+# Library view: confirmation pill after copying references; { $style } is the citation style’s name.
+library-copied-references = { $count ->
+    [one] Copied { $count } reference in { $style }
+   *[other] Copied { $count } references in { $style }
+}
+# Library view: confirmation pill after copying a citation; { $style } is the citation style’s name.
+library-copied-citation = Copied the citation in { $style }
+# Settings, General: heading of the section on citation styles.
+library-cite-settings = Citations
+# Settings, General: the citation style used where a project names none.
+library-cite-default = Default style
+# Settings, General: under “Default style”; { $sample } is a citation in it.
+library-cite-default-about = It looks like this: { $sample }
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-anthropology = Anthropology
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-astronomy = Astronomy
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-biology = Biology
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-botany = Botany
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-chemistry = Chemistry
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-communications = Communication
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-engineering = Engineering
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-geography = Geography
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-geology = Geology
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-history = History
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-humanities = Humanities
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-law = Law
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-linguistics = Linguistics
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-literature = Literature
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-math = Mathematics
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-medicine = Medicine
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-philosophy = Philosophy
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-physics = Physics
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-political-science = Political science
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-psychology = Psychology
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-science = Science
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-social-science = Social sciences
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-sociology = Sociology
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-theology = Theology
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-zoology = Zoology
+# Citation styles: a subject styles are filed under, in a menu that filters them by it.
+library-subject-general = General
 # Library view: heading of the details pane while several items are selected.
 library-selected-count = { $count ->
     [one] { $count } item selected

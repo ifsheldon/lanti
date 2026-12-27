@@ -828,6 +828,7 @@ fn table() -> Vec<Command> {
         plain("File", msg::LIBRARY_IMPORT_FOLDER, crate::library::hooks::commands::import_folder).id_("library-import-folder").when(|s| crate::library::hooks::ON_DISK && crate::library::hooks::commands::can_add(s)),
         plain("File", msg::LIBRARY_IMPORT_ZOTERO, crate::library::hooks::commands::import_zotero).id_("library-import-zotero").when(crate::library::hooks::commands::can_add),
         plain("File", msg::LIBRARY_EXPORT_BIB, crate::library::hooks::commands::export_bib).id_("library-export-bib").when(crate::library::hooks::commands::can_add),
+        plain("File", msg::LIBRARY_CREATE_BIBLIOGRAPHY, crate::library::hooks::commands::create_bibliography).id_("library-create-bibliography").when(|s| crate::library::hooks::ON_DISK && crate::library::hooks::commands::can_create_bibliography(s)),
         plain("File", msg::SCAN_NEW, crate::scan::new_document).needs(Needs::Scanner),
         plain("File", msg::MERGE_PDFS, crate::edit::split_merge::open_merge).pinned_always("merge-pdfs", &crate::toolbox::MERGE),
         plain("File", msg::CREATE_PDF_FROM_IMAGES, crate::edit::split_merge::create_from_images).pinned_always("create-pdf-from-images", &crate::toolbox::FROM_IMAGES),
@@ -1005,6 +1006,8 @@ fn table() -> Vec<Command> {
         item("Edit", msg::LIBRARY_SEARCH, same("mod+f"), crate::library::hooks::commands::search).after_standard().when(crate::library::hooks::commands::can_search),
         plain("Edit", msg::LIBRARY_COPY_KEY, crate::library::hooks::commands::copy_key).after_standard().when(crate::library::hooks::commands::has_selection),
         plain("Edit", msg::LIBRARY_COPY_BIBTEX, crate::library::hooks::commands::copy_bibtex).after_standard().when(crate::library::hooks::commands::has_selection),
+        item("Edit", msg::LIBRARY_COPY_BIBLIOGRAPHY, same("mod+shift+c"), crate::library::hooks::commands::copy_bibliography).id_("library-copy-bibliography").after_standard().when(|s| crate::library::hooks::ON_DISK && crate::library::hooks::commands::has_selection(s)),
+        item("Edit", msg::LIBRARY_COPY_CITATION, per("cmd+alt+c", "ctrl+alt+c", "ctrl+alt+c"), crate::library::hooks::commands::copy_citation).id_("library-copy-citation").after_standard().when(|s| crate::library::hooks::ON_DISK && crate::library::hooks::commands::has_selection(s)),
         // Delete and Backspace, with the table (not a field) taking the keys.
         item("Edit", crate::library::hooks::commands::MOVE, same("backspace, delete"), crate::library::hooks::commands::delete).id_("library-delete").after_standard().when(crate::library::hooks::commands::can_delete),
         item("Edit", msg::LIBRARY_FILE_DELETE, same("backspace, delete"), crate::library::hooks::reference_file::delete).id_("file-delete").after_standard().when(crate::library::hooks::reference_file::can_delete),

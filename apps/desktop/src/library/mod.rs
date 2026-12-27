@@ -74,6 +74,8 @@ mod actions;
 mod annotations;
 mod ask;
 mod backend;
+#[cfg_attr(target_arch = "wasm32", path = "../off/library_citing.rs")]
+mod citing;
 mod clip;
 mod details;
 mod drop_layer;

@@ -109,6 +109,9 @@ const KNOWN: &[(&str, Kind)] = &[
     ("library.download-pdfs", Kind::Switch),
     // `switch` or `stay`: after a drop on another project (src/library/first_run).
     ("library.drop-other-project", Kind::Text),
+    // The citation style used last, and its language (library/citing).
+    ("library.citation-style", Kind::Text),
+    ("library.citation-language", Kind::Text),
     ("library.stay-in-background", Kind::Switch),
     // Whether a dialog says what a copy, or a link, is before one is made (library/links.rs).
     ("library.explain-copies", Kind::Switch),

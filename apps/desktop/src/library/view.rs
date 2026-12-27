@@ -13,7 +13,7 @@ use super::backend::{remember, undo};
 use super::first_run::{self, welcome};
 use super::ingest::{self, by_hand, folder, zotero};
 use super::table::{self, filters, items, picking, relating, row_drag, row_menu, rows, tagging, unreadable};
-use super::{Load, Pick, SEARCH, details, drop_layer, kit, links, merging, notice, project_file, shelf, sidebar};
+use super::{Load, Pick, SEARCH, citing, details, drop_layer, kit, links, merging, notice, project_file, shelf, sidebar};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -305,7 +305,7 @@ fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>, window_w: f32) {
     if ingest::asks(s) {
         return ingest::dialogs::quitting(s, k, layer);
     }
-    if links::explain(s, k, layer) || merging::dialog(s, k, layer, window_w) {
+    if links::explain(s, k, layer) || merging::dialog(s, k, layer, window_w) || citing::dialog(s, k, layer, window_w) {
         return;
     }
     zotero::layer(s, k, layer);

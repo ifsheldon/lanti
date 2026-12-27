@@ -153,6 +153,7 @@ lanti-default-app = { path = "../../crates/default-app", optional = true }
 # Import from Zotero (src/library/import.rs): reads Zotero's own database, so with the same SQLite,
 # and only where there is a disk to read it from.
 lanti-library-zotero = { path = "../../crates/library-zotero" }
+lanti-styles = { path = "../../crates/styles" }
 # The desktop also decodes compressed audio in Rust: a clip a document carries plays from its
 # bytes through `AudioClipPlayer` on macOS, Windows and Linux (PulseAudio/PipeWire/ALSA) with no
 # temporary file. Native media, spelling, SVG rasterisation and shell integration stay out
