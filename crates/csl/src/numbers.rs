@@ -95,6 +95,12 @@ pub fn long_label(short: &str) -> Option<&'static str> {
     LABELS.iter().find(|(s, _)| *s == short).map(|(_, l)| *l)
 }
 
+/// What CSL has names for as a place in a work. Another (`series 2`) is written as it was typed, or its
+/// number would stand there alone.
+const LOCATORS: [&str; 29] = [
+    "act", "appendix", "article-locator", "book", "canon", "chapter", "column", "elocation", "equation", "figure", "folio", "issue", "line", "note", "opus", "page", "paragraph", "part", "rule", "scene", "section", "sub-verbo", "supplement", "surah", "table", "timestamp", "title-locator", "verse", "volume",
+];
+
 /// A place in a work as a person types it, `p. 5`, `chapter 3` or `5`: what it counts, and where.
 pub fn locator(typed: &str) -> (&'static str, &str) {
     let typed = typed.trim();
@@ -103,7 +109,7 @@ pub fn locator(typed: &str) -> (&'static str, &str) {
         return ("sub-verbo", at.trim());
     }
     let end = typed.find(|c: char| c == '.' || c.is_whitespace() || c.is_ascii_digit()).unwrap_or(typed.len());
-    let end = if typed.starts_with('§') { '§'.len_utf8() } else { end };
+    let end = if typed.starts_with(['§', '¶']) { typed.find(|c| !matches!(c, '§' | '¶')).unwrap_or(end) } else { end };
     let (word, rest) = typed.split_at_checked(end).unwrap_or((typed, ""));
     let at = rest.strip_prefix('.').unwrap_or(rest).trim();
     if word.is_empty() || at.is_empty() {
@@ -111,7 +117,12 @@ pub fn locator(typed: &str) -> (&'static str, &str) {
     }
     let word = word.to_lowercase();
     let one = word.strip_suffix('s').unwrap_or(&word);
-    let named = |w: &str| LABELS.iter().find(|(s, l)| s.strip_suffix('.') == Some(w) || *l == w || l.strip_suffix("-locator") == Some(w)).map(|(_, l)| *l);
+    // Short forms are doubled for several (`nn. 3-4`, `§§ 12-13`).
+    let one = match one {
+        "ll" | "nn" | "vv" | "§§" | "¶¶" => one.get(..one.len() / 2).unwrap_or(one),
+        w => w,
+    };
+    let named = |w: &str| LABELS.iter().find(|(s, l)| s.strip_suffix('.') == Some(w) || *l == w || l.strip_suffix("-locator") == Some(w)).map(|(_, l)| l.trim_end_matches(','));
     // Ways of writing it that styles don't have.
     let other = |w: &str| {
         Some(match w {
@@ -121,6 +132,8 @@ pub fn locator(typed: &str) -> (&'static str, &str) {
             "sect" | "§" => "section",
             "tab" => "table",
             "ln" => "line",
+            "v" => "verse",
+            "¶" => "paragraph",
             "footnote" | "fn" => "note",
             "time" | "timestamp" => "timestamp",
             "act" => "act",
@@ -131,7 +144,7 @@ pub fn locator(typed: &str) -> (&'static str, &str) {
             _ => return None,
         })
     };
-    named(&word).or_else(|| named(one)).or_else(|| other(&word)).or_else(|| other(one)).map_or(("page", typed), |l| (l, at))
+    named(&word).or_else(|| named(one)).or_else(|| other(&word)).or_else(|| other(one)).filter(|l| LOCATORS.contains(l)).map_or(("page", typed), |l| (l, at))
 }
 
 fn short_label(long: &str) -> Option<&'static str> {
@@ -214,7 +227,7 @@ fn value(before: &str, label: &str, text: &str, joining: &str, at: Option<usize>
 
 impl Engine {
     /// What a numeric field holds, taken apart the first time the cite asks.
-    pub fn parsed(&mut self, variable: &str) -> &mut Parsed {
+    pub(crate) fn parsed(&mut self, variable: &str) -> &mut Parsed {
         // Asking for the words that join numbers counts as something written, as in citeproc-js.
         self.t.renders = true;
         if !self.t.numbers.get(variable).is_some_and(|p| !p.values.is_empty()) {
@@ -489,7 +502,7 @@ impl Engine {
     }
 
     /// One range in a text, in the style's form of ranges (`PageRangeMangler`).
-    pub fn span(&self, text: &str, kind: &str, format: Option<&str>, year: bool) -> String {
+    pub(crate) fn span(&self, text: &str, kind: &str, format: Option<&str>, year: bool) -> String {
         // The style's own language says what joins a range, whatever language the entry is in.
         let term = |l: &crate::locale::Locale| l.term(&format!("{kind}-range-delimiter"), "long", None, None).unwrap_or_default().to_owned();
         let main = term(&self.locales[self.main]);
@@ -545,7 +558,7 @@ impl Engine {
     }
 
     /// Writes a numeric field, each of its numbers as one that may join its neighbours.
-    pub fn write_number(&mut self, variable: &str, look: &Look, numeral: Numeral) {
+    pub(crate) fn write_number(&mut self, variable: &str, look: &Look, numeral: Numeral) {
         self.parsed(variable);
         let Some(mut p) = self.t.numbers.remove(variable) else { return };
         let kind = if variable == "page-first" { "page" } else { variable };

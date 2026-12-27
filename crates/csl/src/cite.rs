@@ -15,7 +15,7 @@ use crate::names::NameState;
 use crate::punct::{Brackets, adjust};
 use crate::queue::{How, Piece, untagged};
 use crate::registry::Keys;
-use crate::style::{Area as Laid, Collapse, Mode, Position};
+use crate::style::{Area as Laid, Collapse, Error, Mode, Position};
 
 /// What of a citation is written.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -65,8 +65,17 @@ pub struct Restore {
     own: bool,
 }
 
-/// What stands for a cite the style writes nothing for, as in citeproc-js.
-pub const NOTHING: &str = "[CSL STYLE ERROR: reference with no printed form.]";
+/// What stands for a whole citation the style writes nothing for, as in citeproc-js.
+const NO_FORM: &str = "[NO_PRINTED_FORM]";
+
+/// Whether the style wrote nothing for a citation's first cite, or for any: the text says so in English,
+/// as citeproc-js' does.
+pub fn nothing(citation: &str) -> bool {
+    citation == NO_FORM || citation.contains(NOTHING)
+}
+
+/// The same for one cite.
+const NOTHING: &str = "[CSL STYLE ERROR: reference with no printed form.]";
 static LABEL: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(r"^((?:vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|para|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|vol)\.)\s+(.*)").ok()
 });
@@ -100,7 +109,7 @@ fn spaced_suffix(s: &str) -> String {
 impl Engine {
     /// The layout for an entry's language, if the style has one of its own for it, and that language.
     /// `any`: also when it is the style's own language.
-    pub fn layout_for(&self, item: &Item, area: &Laid, any: bool) -> Option<(usize, usize)> {
+    pub(crate) fn layout_for(&self, item: &Item, area: &Laid, any: bool) -> Option<(usize, usize)> {
         if area.layouts.len() < 2 {
             return None;
         }
@@ -118,7 +127,8 @@ impl Engine {
         })
     }
 
-    pub fn cite_start(&mut self, item: &Rc<Item>, cite: Option<Rc<Cite>>, request: Option<Config>) -> Restore {
+    pub(crate) fn cite_start(&mut self, item: &Rc<Item>, cite: Option<Rc<Cite>>, request: Option<Config>) -> Restore {
+        self.refill();
         let t = &mut self.t;
         t.item = Rc::clone(item);
         t.letters = item.language.as_deref().map(crate::case::Letters::of);
@@ -171,7 +181,7 @@ impl Engine {
         Restore { names, own }
     }
 
-    pub fn cite_end(&mut self, index: usize, restore: Restore) {
+    pub(crate) fn cite_end(&mut self, index: usize, restore: Restore) {
         if let Some(e) = self.registry.entries.get_mut(index) {
             if let Some(c) = restore.names {
                 e.config.names = c.names;
@@ -258,7 +268,7 @@ impl Engine {
 
     /// The cite an entry has with these settings, to see whether another's is the same; the settings
     /// become what came of them (`getAmbiguousCite`).
-    pub fn ambiguous(&mut self, item: &Rc<Item>, base: Option<&mut Config>, visual: bool) -> String {
+    pub(crate) fn ambiguous(&mut self, item: &Rc<Item>, base: Option<&mut Config>, visual: bool) -> String {
         let groups = self.t.groups.clone();
         let was = (self.t.area, self.t.plain, self.t.just_looking);
         let mut cite = Cite { item: item.index, position: Position::Subsequent, near: true, ..Cite::default() };
@@ -310,7 +320,7 @@ impl Engine {
         let style = Rc::clone(&self.style);
         let Some(main) = style.citation.main() else { return String::new() };
         if main.nodes.is_empty() {
-            return "[NO_PRINTED_FORM]".to_owned();
+            return NO_FORM.to_owned();
         }
         self.t.area = Area::Citation;
         self.t.brackets = Brackets::new(style.note);
@@ -429,7 +439,7 @@ impl Engine {
             Piece::Num(_) => String::new(),
         };
         if s.is_empty() {
-            return "[NO_PRINTED_FORM]".to_owned();
+            return NO_FORM.to_owned();
         }
         if !cites.first().is_some_and(|c| c.author_only) {
             for d in main.look.decor.iter().filter(|d| !d.normal()) {
@@ -512,17 +522,33 @@ impl Engine {
         list.into_iter().map(|(_, c)| c).collect()
     }
 
-    /// One citation by itself, its cites' positions as they are given (`makeCitationCluster`).
-    pub fn alone(&mut self, c: &Citation) -> String {
+    /// One citation by itself, its cites' positions as they are given (`makeCitationCluster`). Zotero writes
+    /// its citations with [`Self::citations`], which has an author's cites together where the style wants it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Endless`], as of all that writes: the style takes more than any needs.
+    pub fn alone(&mut self, c: &Citation) -> Result<String, Error> {
         let cites = c.cites.iter().map(|c| self.ready(c.clone())).collect();
         let cites = if c.unsorted { cites } else { self.sorted(cites, false) };
         let cites: Vec<Rc<Cite>> = cites.into_iter().map(Rc::new).collect();
-        self.cluster(&cites, c, c.part)
+        let out = self.whole(&cites, c);
+        self.within(out)
     }
 
     /// The citations of a text, in its order: each knows what was cited before it
     /// (`processCitationCluster`).
-    pub fn citations(&mut self, list: &[Citation]) -> Vec<String> {
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::alone`].
+    pub fn citations(&mut self, list: &[Citation]) -> Result<Vec<String>, Error> {
+        // This text is another one.
+        for i in take(&mut self.registry.noted) {
+            if let Some(e) = self.registry.entries.get_mut(i) {
+                (e.cited, e.first_note) = Default::default();
+            }
+        }
         let style = Rc::clone(&self.style);
         let mut all: Vec<Vec<Cite>> = Vec::with_capacity(list.len());
         for c in list {
@@ -532,7 +558,8 @@ impl Engine {
         if style.mode == Mode::Position {
             self.place(list, &mut all);
         }
-        list.iter().zip(all).map(|(c, cites)| self.whole(&cites.into_iter().map(Rc::new).collect::<Vec<_>>(), c)).collect()
+        let out = list.iter().zip(all).map(|(c, cites)| self.whole(&cites.into_iter().map(Rc::new).collect::<Vec<_>>(), c)).collect();
+        self.within(out)
     }
 
     /// Which cites repeat one before: those in the text and those in notes apart.
@@ -545,6 +572,7 @@ impl Engine {
                 if !seen.contains(&c.item) {
                     seen.push(c.item);
                     if let Some(e) = self.registry.entries.get_mut(c.item) {
+                        self.registry.noted.push(c.item);
                         e.cited += 1;
                         e.first_note = e.first_note.or(note);
                     }
@@ -636,7 +664,16 @@ impl Engine {
     }
 
     /// The bibliography of all the entries (`makeBibliography`).
-    pub fn bibliography(&mut self) -> Option<Bibliography> {
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::alone`].
+    pub fn bibliography(&mut self) -> Result<Option<Bibliography>, Error> {
+        let out = self.references();
+        self.within(out)
+    }
+
+    fn references(&mut self) -> Option<Bibliography> {
         let style = Rc::clone(&self.style);
         let area = style.bibliography.as_ref()?;
         let main = area.main()?;

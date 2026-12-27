@@ -87,13 +87,17 @@ fn web(s: &str) -> bool {
 }
 
 impl Engine {
-    pub fn run(&mut self, nodes: &[Node]) {
+    pub(crate) fn run(&mut self, nodes: &[Node]) {
         for n in nodes {
             self.node(n);
         }
     }
 
     fn node(&mut self, n: &Node) {
+        self.spend(1, 0);
+        if self.spent() {
+            return;
+        }
         match n {
             Node::Text(t) => {
                 let of = if let What::Variable(v) = &t.what { std::slice::from_ref(v) } else { &[] };
@@ -130,7 +134,7 @@ impl Engine {
         }
     }
 
-    pub fn names(&mut self, n: &Names) {
+    pub(crate) fn names(&mut self, n: &Names) {
         self.element(n.place, &n.look, Kind::Names, &n.variables, false, &[], |e, left| {
             if n.name.is_none() {
                 e.t.stood_in = true;
@@ -153,7 +157,7 @@ impl Engine {
         });
     }
 
-    pub fn call(&mut self, c: &Call) {
+    pub(crate) fn call(&mut self, c: &Call) {
         let style = Rc::clone(&self.style);
         let Some(m) = style.macros.get(c.index) else { return };
         self.element(c.place, &c.look, Kind::Group, &[], false, &[], |e, _| {
@@ -542,7 +546,7 @@ impl Engine {
     }
 
     /// Titles, and the other fields that have a short form (`getOutputFunction`).
-    pub fn titled(&mut self, t: &Text, v: &str) {
+    pub(crate) fn titled(&mut self, t: &Text, v: &str) {
         let item = Rc::clone(&self.t.item);
         let short = if t.short && !v.ends_with("-short") { item.text(&format!("{v}-short")) } else { None };
         let full = item.text(v);

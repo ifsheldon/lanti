@@ -8,7 +8,7 @@ use std::rc::Rc;
 use crate::blob::Look;
 use crate::engine::{Area, Config, Engine};
 use crate::item::Item;
-use crate::style::{Key, KeyOf, NAMES, Place, Style, Text, What};
+use crate::style::{Error, Key, KeyOf, NAMES, Place, Style, Text, What};
 
 pub type Keys = Vec<Option<String>>;
 
@@ -36,6 +36,8 @@ pub struct Registry {
     by_cite: HashMap<String, usize>,
     /// The entries in the bibliography's order.
     pub order: Vec<usize>,
+    /// Those cited in the text that was written last.
+    pub noted: Vec<usize>,
 }
 
 /// A number as digits that sort as it does (`CSL.Util.padding`).
@@ -53,7 +55,11 @@ fn padded(s: &str) -> String {
 
 impl Engine {
     /// The entries to write, all at once (`updateItems`).
-    pub fn set_entries(&mut self, items: Vec<Item>) {
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::alone`].
+    pub fn set_entries(&mut self, items: Vec<Item>) -> Result<(), Error> {
         self.registry = Registry::default();
         self.names = crate::names::NameReg::default();
         for (index, mut item) in items.into_iter().enumerate() {
@@ -95,10 +101,11 @@ impl Engine {
             }
         }
         self.registry.order = order;
+        self.within(())
     }
 
     /// The order of two entries in the bibliography.
-    pub fn by_keys(&self, a: usize, b: usize) -> Ordering {
+    pub(crate) fn by_keys(&self, a: usize, b: usize) -> Ordering {
         let e = &self.registry.entries;
         let (Some(x), Some(y)) = (e.get(a), e.get(b)) else { return a.cmp(&b) };
         let sort = self.style.bibliography.as_ref().map_or(&[][..], |b| &b.sort);
@@ -106,7 +113,7 @@ impl Engine {
     }
 
     /// Compares keys one by one; one without a key goes last.
-    pub fn compare(&self, a: &Keys, b: &Keys, down: impl Fn(usize) -> bool) -> Ordering {
+    pub(crate) fn compare(&self, a: &Keys, b: &Keys, down: impl Fn(usize) -> bool) -> Ordering {
         for (i, (x, y)) in a.iter().zip(b).enumerate() {
             let o = match (x, y) {
                 (None, None) => Ordering::Equal,
@@ -123,7 +130,7 @@ impl Engine {
     }
 
     /// The keys an entry is sorted by.
-    pub fn sort_keys(&mut self, index: usize, area: Area) -> Keys {
+    pub(crate) fn sort_keys(&mut self, index: usize, area: Area) -> Keys {
         let style = Rc::clone(&self.style);
         let of = match area {
             Area::BibliographySort => style.bibliography.as_ref(),
@@ -197,14 +204,14 @@ impl Engine {
     }
 
     /// The number a style with numbers gives an entry.
-    pub fn number_of(&self, index: usize) -> Option<usize> {
+    pub(crate) fn number_of(&self, index: usize) -> Option<usize> {
         let n = self.registry.entries.get(index)?.seq;
         let down = self.t.area != Area::BibliographySort && numbered_down(&self.style);
         Some(if down { self.registry.entries.len() + 1 - n } else { n })
     }
 
     /// The label a style makes of names and the year: `Doe99` (`getCitationLabel`).
-    pub fn citation_label(&self) -> String {
+    pub(crate) fn citation_label(&self) -> String {
         let item = &self.t.item;
         if let Some(l) = item.text("citation-label") {
             return l.to_owned();

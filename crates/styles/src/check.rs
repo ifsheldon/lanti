@@ -79,6 +79,11 @@ fn distance(a: &str, b: &str) -> usize {
 /// What is wrong with the style, by line, [`MOST`] of it at most; nothing for a sound one. `styles`: where the one is that
 /// it may be another name of.
 pub fn check(xml: &str, styles: &Styles) -> Vec<Problem> {
+    let head = lanti_csl::head(xml);
+    // Before it is parsed here: that is what it would take minutes over.
+    if let Err(e @ Bad::TooMuch) = &head {
+        return vec![Problem { line: 1, message: e.to_string(), fatal: true }];
+    }
     let doc = match Document::parse(xml) {
         Ok(d) => d,
         Err(e) => return vec![Problem { line: usize::try_from(e.pos().row).unwrap_or(1), message: format!("the XML breaks off here: {e}"), fatal: true }],
@@ -91,7 +96,7 @@ pub fn check(xml: &str, styles: &Styles) -> Vec<Problem> {
     let info = |name: &str| root.children().find(|n| n.tag_name().name() == "info").and_then(|i| i.children().find(|n| n.tag_name().name() == name)).and_then(|n| n.text()).is_some_and(|t| !t.trim().is_empty());
     let macros: HashMap<&str, Node> = root.children().rev().filter(|m| m.tag_name().name() == "macro").filter_map(|m| Some((m.attribute("name")?, m))).collect();
     let style = Style { id: String::new(), title: String::new(), xml: xml.to_owned(), locale: None, parent: None };
-    match lanti_csl::head(xml).and_then(|h| if h.parent.is_some() { Ok(Some(h)) } else { usable(&style).map(|()| None) }) {
+    match head.and_then(|h| if h.parent.is_some() { Ok(Some(h)) } else { usable(&style).map(|()| None) }) {
         Ok(None) => {}
         Ok(Some(h)) => {
             if let Some(message) = h.parent.and_then(|p| styles.lacks_parent(&h.id, &p)) {

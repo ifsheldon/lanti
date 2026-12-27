@@ -86,6 +86,12 @@ struct List {
     cut: u8,
 }
 
+/// `et al.` typed as a part of a name: there are more after it.
+fn typed(p: &Person) -> bool {
+    let rest = p.dropping.strip_prefix("et").map(|r| if r.starts_with("al") { r } else { chars::rest(r) }).and_then(|r| r.strip_prefix("al"));
+    rest.is_some_and(|r| r.chars().count() == 1 && !r.starts_with(|c: char| c.is_ascii_lowercase()))
+}
+
 fn plain(l: Option<&Look>) -> Look {
     l.map_or_else(Look::default, |l| Look { prefix: String::new(), suffix: String::new(), ..l.clone() })
 }
@@ -126,7 +132,7 @@ impl Engine {
     }
 
     /// `<names>` begins (`NameOutput.init`).
-    pub fn names_start(&mut self, variables: Vec<String>) {
+    pub(crate) fn names_start(&mut self, variables: Vec<String>) {
         self.t.name_top = 0;
         self.t.name_kids.clear();
         if self.t.term_predecessor {
@@ -143,7 +149,7 @@ impl Engine {
     }
 
     /// Other people stand in for those of the names around them (`reinit`).
-    pub fn names_instead(&mut self, variables: Vec<String>) {
+    pub(crate) fn names_instead(&mut self, variables: Vec<String>) {
         if self.t.substituting() {
             self.t.names.offset = 0;
             if variables.iter().any(|v| !self.t.item.people(v).is_empty()) {
@@ -278,7 +284,7 @@ impl Engine {
     }
 
     /// Writes the names found for `<names>` (`outputNames`).
-    pub fn names_end(&mut self, names: &Names) {
+    pub(crate) fn names_end(&mut self, names: &Names) {
         let variables = std::mem::take(&mut self.t.names.variables);
         let default;
         let name = match &names.name {
@@ -299,7 +305,8 @@ impl Engine {
             if !people.is_empty() {
                 self.t.names.offset += 1;
             }
-            let count = people.len();
+            // `Smith, Doe and others` are three at least.
+            let count = people.len() + usize::from(people.last().is_some_and(typed));
             if most > 0 && count > 50 && count > most + 2 {
                 let last = people.pop();
                 people.truncate(most + 1);
@@ -385,7 +392,7 @@ impl Engine {
     }
 
     /// A label's words (`castLabel`).
-    pub fn label_text(&mut self, l: &Label, term: &str, plural: usize) -> String {
+    pub(crate) fn label_text(&mut self, l: &Label, term: &str, plural: usize) -> String {
         let t = self.term(term, l.form.as_deref().unwrap_or("long"), Some(plural), None).unwrap_or_default();
         if self.t.strip_periods > 0 || l.look.decor.contains(&Decor::StripPeriods) { t.replace('.', "") } else { t }
     }
@@ -554,6 +561,9 @@ impl Engine {
                     out.push(w);
                 }
             } else if let Some(b) = self.institution(&way.names.institution, p, &way.delimiter) {
+                if typed(p) {
+                    l.cut = 1;
+                }
                 out.push(b);
             }
         }
@@ -636,10 +646,10 @@ impl Engine {
         let s = self.shown(p, sorting);
         let p = &s.p;
         let bare = |s: &str| if sorting { s.replacen(['\'', '\u{2019}'], "", 1) } else { s.to_owned() };
-        // "et al." typed as a part of the last name.
-        let typed = p.dropping.strip_prefix("et").map(|r| if r.starts_with("al") { r } else { chars::rest(r) }).and_then(|r| r.strip_prefix("al"));
-        let mut dropping = if typed.is_some_and(|r| r.chars().count() == 1 && !r.starts_with(|c: char| c.is_ascii_lowercase())) {
-            *cut = if way.opts.last == Some(true) { 2 } else { 1 };
+        let mut dropping = if typed(p) {
+            // Where a list too long has its last name after an ellipsis, citeproc-js puts this one there. It isn't
+            // the last.
+            *cut = 1;
             None
         } else {
             self.piece(&bare(&p.dropping), &way.given)
@@ -862,7 +872,9 @@ impl Engine {
         };
         let rule = self.style.given_rule;
         let Some((all, same)) = self.names.families.get(&k.family).and_then(|f| Some((f.initials.len(), f.initials.get(&k.initials)?.len()))) else {
-            return level;
+            // `Smith, .` has nothing to add. What was asked for is said to be done, or telling two such
+            // apart would ask for it again for ever, as citeproc-js does.
+            return if rule == GivenRule::ByCite { level.max(base) } else { level };
         };
         if rule == GivenRule::ByCite && level <= base {
             return base;
@@ -888,7 +900,7 @@ impl Engine {
     }
 
     /// Given names as initials, or only their abbreviations evened out (`initializeWith`).
-    pub fn initials(&self, name: &str, with: &str, only_even: bool) -> String {
+    pub(crate) fn initials(&self, name: &str, with: &str, only_even: bool) -> String {
         if name.is_empty() {
             return String::new();
         }
@@ -981,7 +993,7 @@ impl Engine {
     }
 
     /// What stands between the parts of a sort key, whichever of the two comes before letters.
-    pub const fn sort_sep(&self) -> &'static str {
+    pub(crate) const fn sort_sep(&self) -> &'static str {
         "|"
     }
 }

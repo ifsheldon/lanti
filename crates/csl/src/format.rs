@@ -137,8 +137,8 @@ impl Format {
             Self::Html => html(s, out),
             Self::Rtf => rtf(s, out),
             Self::Markdown => {
-                for c in s.chars() {
-                    if matches!(c, '\\' | '*' | '_' | '`' | '[' | ']' | '<' | '>') {
+                for (i, c) in s.char_indices() {
+                    if matches!(c, '\\' | '*' | '_' | '`' | '[' | ']' | '<' | '>') || c == '&' && s.get(i + 1..).is_some_and(entity) {
                         out.push('\\');
                     }
                     out.push(c);
@@ -172,7 +172,6 @@ impl Format {
                 Decor::LeftMargin => ("\n    <div class=\"csl-left-margin\">", "</div>"),
                 Decor::RightInline => ("<div class=\"csl-right-inline\">", "</div>\n  "),
                 Decor::Indent => ("<div class=\"csl-indent\">", "</div>\n  "),
-                Decor::Url | Decor::Doi => return format!("<a href=\"{}\">{s}</a>", address(d, &s).replace('"', "&#34;")),
                 _ => return s,
             },
             Self::Rtf => match d {
@@ -209,20 +208,39 @@ impl Format {
                 Decor::Entry => ("", "\n"),
                 Decor::Block | Decor::Indent => ("  \n", ""),
                 Decor::LeftMargin => ("", " "),
-                Decor::Url | Decor::Doi => {
-                    let to = address(d, &s.replace('\\', "")).replace('(', "%28").replace(')', "%29").replace(' ', "%20").replace('<', "%3C").replace('>', "%3E");
-                    return format!("[{s}]({to})");
-                }
                 _ => return s,
             },
         };
         format!("{before}{s}{after}")
     }
 
+    /// `text`, which is `raw` as the format has it, as a link to where `raw` leads.
+    pub fn link(self, d: Decor, raw: &str, text: String) -> String {
+        let to = address(d, raw);
+        match self {
+            Self::Html => format!("<a href=\"{}\">{text}</a>", to.replace('&', "&#38;").replace('<', "&#60;").replace('>', "&#62;").replace('"', "&#34;")),
+            Self::Markdown => {
+                let to: String = to.chars().map(|c| match c {
+                    '(' | ')' | '<' | '>' | '\\' | '\0'..=' ' | '\u{7f}' => format!("%{:02X}", u32::from(c)),
+                    c => c.to_string(),
+                }).collect();
+                format!("[{text}]({to})")
+            }
+            Self::Rtf | Self::Text => text,
+        }
+    }
+
     fn quoted(self, open: &str, s: &str, close: &str) -> String {
         // The marks are the style's own words: citeproc-js puts them in a page as they are, tags and all.
         format!("{}{s}{}", self.escape(open), self.escape(close))
     }
+}
+
+/// Whether what is after an `&` makes a character of it: `lt;`, `#38;`.
+fn entity(after: &str) -> bool {
+    let name = after.trim_start_matches('#');
+    let end = name.find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(name.len());
+    end > 0 && name.get(end..).is_some_and(|s| s.starts_with(';'))
 }
 
 /// Markdown's marks must touch what they hold: a space at either end stays outside.

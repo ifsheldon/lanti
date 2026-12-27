@@ -128,6 +128,76 @@ fn a_style_writes_text_and_never_a_page() {
     assert!(!page.contains("<script") && !page.contains("<img") && page.contains("Content-Security-Policy"), "{page}");
 }
 
+/// The same of what a group puts between a number and the text after it, which went in as it was; in RTF
+/// it could name a field that fetches a picture.
+#[test]
+fn what_follows_a_number_is_text_too() {
+    let (p, root) = project("cite-number");
+    put(&p, "refs/k", &[("ref.bib", "@article{k,\n  title = {T},\n  volume = {3},\n  year = {2020},\n}\n")]);
+    let evil = "&lt;script&gt;alert(1)&lt;/script&gt;{\\field INCLUDEPICTURE}";
+    let body = format!("<layout><group delimiter=\"{evil}\"><number variable=\"volume\"/><text variable=\"title\"/></group></layout>");
+    put(&p, "", &[("evil.csl", &format!("<style xmlns=\"http://purl.org/net/xbiblio/csl\" version=\"1.0\" class=\"in-text\"><info><id>evil</id><title>E</title></info><citation>{body}</citation><bibliography>{body}</bibliography></style>"))]);
+    for (format, bare) in [("html", "<script"), ("rtf", "{\\field")] {
+        for what in ["--bibliography", "k"] {
+            let out = ok(&p, &root, &["cite", "--style", "evil.csl", "--format", format, what]);
+            assert!(out.contains("INCLUDEPICTURE") && !out.replace("\\{", "").contains(bare), "{format}: {out}");
+        }
+    }
+}
+
+/// Nor may one keep the program for ever, or bring it down: macros that each call the next one twice, a
+/// chain of them, an element with more attributes than the parser gets through, a title marked up
+/// thousands deep, and keys that sort in a circle.
+#[test]
+fn a_style_comes_to_an_end() {
+    let (p, root) = project("cite-end");
+    let style = |attributes: &str, macros: &str| {
+        let area = "<layout><names variable=\"author\"/><text macro=\"m0\"/></layout>";
+        format!("<style xmlns=\"http://purl.org/net/xbiblio/csl\" version=\"1.0\" class=\"in-text\" {attributes}><info><id>s</id><title>S</title></info>{macros}<macro name=\"end\"><text variable=\"title\"/></macro><citation disambiguate-add-names=\"true\" et-al-min=\"2\" et-al-use-first=\"1\">{area}</citation><bibliography>{area}</bibliography></style>")
+    };
+    let next = |i: usize, n: usize| if i + 1 < n { format!("m{}", i + 1) } else { "end".to_string() };
+    let twice: String = (0..40).map(|i| format!("<macro name=\"m{i}\"><text macro=\"{0}\"/><text macro=\"{0}\"/></macro>", next(i, 40))).collect();
+    // The last first, and each asked for by the sort before the one that calls it.
+    let chain: String = (0..5000).map(|i| format!("<macro name=\"m{i}\"><text macro=\"{}\"/></macro>", next(i, 5000))).collect();
+    let keys: String = (0..5000).rev().map(|i| format!("<key macro=\"m{i}\"/>")).collect();
+    let attributes: String = (0..40_000).map(|i| format!("a{i}=\"\" ")).collect();
+    put(&p, "", &[("twice.csl", &style("", &twice)), ("chain.csl", &style("", &chain).replace("<layout>", &format!("<sort>{keys}</sort><layout>"))), ("wide.csl", &style(&attributes, "")), ("good.csl", &style("", "<macro name=\"m0\"><text macro=\"end\"/></macro>"))]);
+    let deep = format!("{}x{}", "<i>".repeat(5000), "</i>".repeat(5000));
+    for (key, title) in [("9", deep.as_str()), ("10", "x"), ("1a", "x")] {
+        put(&p, &format!("refs/{key}"), &[("ref.bib", &format!("@book{{{key},\n  author = {{Doe, Jane and Roe, R{key}}},\n  title = {{{title}}},\n  year = {{2020}},\n}}\n"))]);
+    }
+    for bad in ["twice.csl", "chain.csl", "wide.csl"] {
+        for args in [&["cite", "--bibliography", "--style", bad][..], &["style", "check", bad]] {
+            let o = lib(&p, &root, args);
+            assert!(o.status.code().is_some_and(|c| c != 0), "{bad}: {}", String::from_utf8_lossy(&o.stderr));
+        }
+    }
+    assert!(ok(&p, &root, &["cite", "--bibliography", "--style", "good.csl"]).contains("Doe"));
+}
+
+/// Two authors told apart by a given name of which nothing is left once its period is gone went on for ever;
+/// particles, suffixes, a year before the common era and a number were lost on the way to other programs.
+#[test]
+fn names_and_dates_survive() {
+    let (p, root) = project("cite-names");
+    for (key, fields) in [
+        ("a", "author = {Smith, .}, year = {2020}"),
+        ("b", "author = {Smith, J.}, year = {2020}"),
+        ("c", "author = {van der Maaten, Laurens and King, Jr., Martin Luther}, year = {-44}"),
+        ("d", "author = {Doe, J. and others}, number = {TR-12}, year = {2020}, month = jun, datetext = {May 2020}"),
+    ] {
+        put(&p, &format!("refs/{key}"), &[("ref.bib", &format!("@phdthesis{{{key}, title = {{T}}, {fields}}}\n"))]);
+    }
+    assert!(ok(&p, &root, &["cite", "a", "b", "--style", "modern-language-association"]).contains("J. Smith"));
+    assert!(ok(&p, &root, &["cite", "--bibliography", "d", "--style", "apa"]).contains("Doe, J. et al. (2020)"));
+    let json = ok(&p, &root, &["bib", "c", "--to", "csl-json", "--strict"]);
+    std::fs::write(p.join("c.json"), json).unwrap();
+    let back = ok(&p, &root, &["file", "convert", "c.json", "--to", "bibtex"]);
+    assert!(back.contains("author = {van der Maaten, Laurens and King, Jr., Martin Luther}") && back.contains("year = {-44}"), "{back}");
+    let ris = ok(&p, &root, &["bib", "c", "d", "--to", "ris"]);
+    assert!(["PY  - -0044", "IS  - TR-12", "DA  - 2020/06//"].iter().all(|l| ris.contains(l)), "{ris}");
+}
+
 #[test]
 fn styles_are_found_by_name() {
     let (p, root) = project("cite-find");

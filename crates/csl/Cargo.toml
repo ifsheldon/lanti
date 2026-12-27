@@ -4,6 +4,7 @@ version = "0.1.2"
 edition.workspace = true
 rust-version.workspace = true
 license = "AGPL-3.0-or-later"
+publish = false
 description = "Citations and bibliographies in a CSL style: a port of citeproc-js, the formatter Zotero uses, with the parts of CSL-M that the Chinese styles need. No network, no files of its own, no UI."
 
 [dependencies]

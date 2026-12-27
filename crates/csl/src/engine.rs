@@ -10,7 +10,7 @@ use icu_collator::{Collator, CollatorBorrowed, CollatorPreferences};
 use icu_locale_core::Locale as Tag;
 use roxmltree::Document;
 
-use crate::blob::{Blob, Decor};
+use crate::blob::Blob;
 use crate::case::Letters;
 use crate::format::Format;
 use crate::item::{Cite, Item};
@@ -238,7 +238,34 @@ pub struct Engine {
     /// The forms of dates, by the date and the language.
     pub(crate) dates: HashMap<(usize, usize), Rc<DateLook>>,
     pub(crate) t: Tmp,
+    pub(crate) budget: Budget,
 }
+
+/// What a run of an entry through its layout may still take. A style is anyone's, and 40 macros that each call the
+/// next one twice would never end.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Budget {
+    steps: usize,
+    bytes: usize,
+    /// It was used up once: nothing the style writes is of use then.
+    spent: bool,
+}
+
+/// The most one run takes. Of all the styles there are none takes more than 300 steps, or writes a kilobyte.
+const STEPS: usize = 20_000;
+const BYTES: usize = 4 << 20;
+
+/// What each run gives back of it: 1000 entries that each take the most would be a minute's work, and
+/// gigabytes.
+const STEPS_BACK: usize = 2_000;
+const BYTES_BACK: usize = 256 << 10;
+
+impl Budget {
+    const NEW: Self = Self { steps: STEPS, bytes: BYTES, spent: false };
+}
+
+/// The most languages a style has layouts for: each has all of its words.
+const LANGUAGES: usize = 32;
 
 /// The words of a language as the CSL project writes them, by its name: the whole XML.
 pub type Words<'a> = &'a dyn Fn(&str) -> Option<String>;
@@ -273,6 +300,9 @@ impl Engine {
         let areas = [Some(&style.citation), style.bibliography.as_ref()];
         for l in areas.into_iter().flatten().flat_map(|a| &a.layouts).filter_map(|l| l.locales.first()) {
             if locales.iter().all(|x| x.lang != l.best) {
+                if locales.len() >= LANGUAGES {
+                    return Err(Error::Languages);
+                }
                 locales.push(locale(root, words, l, false)?);
             }
         }
@@ -290,7 +320,36 @@ impl Engine {
             names: NameReg::default(),
             dates: HashMap::new(),
             t: Tmp::default(),
+            budget: Budget::NEW,
         })
+    }
+
+    /// An entry begins.
+    pub(crate) fn refill(&mut self) {
+        let b = &mut self.budget;
+        b.steps = STEPS.min(b.steps + STEPS_BACK);
+        b.bytes = BYTES.min(b.bytes + BYTES_BACK);
+    }
+
+    /// Whether the style took more than it may; it writes nothing more.
+    pub(crate) const fn spent(&self) -> bool {
+        self.budget.spent
+    }
+
+    pub(crate) fn spend(&mut self, steps: usize, bytes: usize) {
+        let b = &mut self.budget;
+        b.spent |= steps > b.steps || bytes > b.bytes;
+        (b.steps, b.bytes) = (b.steps.saturating_sub(steps), b.bytes.saturating_sub(bytes));
+    }
+
+    /// What a text costs with what is put around it.
+    pub(crate) fn spend_on(&mut self, look: &crate::blob::Look, text: &str) {
+        self.spend(0, text.len() + look.prefix.len() + look.suffix.len() + look.delimiter.as_ref().map_or(0, String::len));
+    }
+
+    /// `made`, unless the style took more than it may.
+    pub(crate) fn within<T>(&self, made: T) -> Result<T, Error> {
+        if self.budget.spent { Err(Error::Endless) } else { Ok(made) }
     }
 
     /// Whether the style has a layout of its own for some languages (CSL-M), and so needs each
@@ -299,12 +358,12 @@ impl Engine {
         self.locales.len() > 1
     }
 
-    pub fn locale(&self) -> &Locale {
+    pub(crate) fn locale(&self) -> &Locale {
         &self.locales[self.lang]
     }
 
     /// A term; that there is one counts as something written.
-    pub fn term(&mut self, name: &str, form: &str, plural: Option<usize>, gender: Option<Gender>) -> Option<String> {
+    pub(crate) fn term(&mut self, name: &str, form: &str, plural: Option<usize>, gender: Option<Gender>) -> Option<String> {
         let t = self.locales[self.lang].term(name, form, plural, gender).map(str::to_owned);
         if t.as_ref().is_some_and(|t| !t.is_empty()) {
             self.t.renders = true;
@@ -313,11 +372,11 @@ impl Engine {
     }
 
     /// Whether a title may be put in title case: only English is.
-    pub fn title_language(&self) -> bool {
+    pub(crate) fn title_language(&self) -> bool {
         self.t.item.language.as_ref().map_or_else(|| self.locales[self.main].lang.as_str(), |l| l.as_str()).get(..2).is_some_and(|l| l.eq_ignore_ascii_case("en"))
     }
 
-    pub fn long_ordinal(&mut self, num: i64, gender: Option<Gender>) -> String {
+    pub(crate) fn long_ordinal(&mut self, num: i64, gender: Option<Gender>) -> String {
         let name = format!("long-ordinal-{num:02}");
         match self.term(&name, "long", Some(0), gender) {
             Some(t) if !t.is_empty() => t,
@@ -325,24 +384,20 @@ impl Engine {
         }
     }
 
-    pub fn set_offset(&mut self, id: usize) {
+    pub(crate) fn set_offset(&mut self, id: usize) {
         let offset = self.t.offset;
         if let Some(e) = self.registry.entries.get_mut(id) {
             e.offset = offset;
         }
     }
 
-    pub fn has_decor(look: &[Decor], d: Decor) -> bool {
-        look.contains(&d)
-    }
-
     /// What stands between two cites.
-    pub fn layout_delimiter(&self) -> &str {
+    pub(crate) fn layout_delimiter(&self) -> &str {
         self.own_area().main().and_then(|l| l.look.delimiter.as_deref()).unwrap_or_default()
     }
 
     /// The area the settings are read from: a sort key's is the one it sorts.
-    pub fn own_area(&self) -> &crate::style::Area {
+    pub(crate) fn own_area(&self) -> &crate::style::Area {
         match (self.t.area, &self.style.bibliography) {
             (Area::Bibliography | Area::BibliographySort, Some(b)) => b,
             _ => &self.style.citation,
@@ -357,7 +412,7 @@ fn locale(style: roxmltree::Node<'_, '_>, words: Words<'_>, spec: &Spec, main: b
     let base = words(&spec.base).or_else(|| words("en-US")).ok_or(Error::NoLocale)?;
     let best = if spec.best == spec.base { None } else { words(&spec.best) };
     for xml in [Some(base), best].into_iter().flatten() {
-        let doc = Document::parse(&xml).map_err(|e| Error::Xml(e.to_string()))?;
+        let doc = Document::parse(&xml).map_err(|e| Error::Words(e.to_string()))?;
         out.lay(doc.root_element());
     }
     let own: Vec<_> = style.children().filter(|n| n.tag_name().name() == "locale").collect();

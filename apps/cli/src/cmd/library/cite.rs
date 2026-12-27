@@ -125,7 +125,7 @@ pub struct LibCiteDoc {
     /// `citation`, `bibliography`, or `citations`: each item's by itself, with --each or in a style that has no list of references.
     kind: String,
     entries: Vec<CitedDoc>,
-    /// Items left out: their ref.bib doesn't read, or they are another project's, linked here, and aren't there.
+    /// Items left out: their ref.bib doesn't read, they are another project's, linked here, and aren't there, or the style writes nothing for them (Chicago's list has no place for a paper without a year).
     skipped: Vec<String>,
     /// The file written, with -o.
     output: Option<String>,
@@ -183,10 +183,10 @@ pub(super) fn run(a: &CiteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail
     }
     let mut sheet = Sheet::new(&style, &entries, How { format: format.into(), lang, addresses: a.urls }).map_err(failed)?;
     let key = |i: usize| entries.get(i).map(|e| e.key.clone()).unwrap_or_default();
-    let (kind, text, cited) = if listed {
-        let list = if a.each { sheet.one_by_one() } else { sheet.list() };
+    let (kind, text, cited, out) = if listed {
+        let list = if a.each { sheet.one_by_one() } else { sheet.list() }.map_err(failed)?;
         let cited = list.entries.into_iter().map(|(i, text)| CitedDoc { keys: vec![key(i)], text }).collect::<Vec<_>>();
-        (if list.citations { "citations" } else { "bibliography" }, list.text, cited)
+        (if list.citations { "citations" } else { "bibliography" }, list.text, cited, list.left)
     } else {
         // In the order given, which a style that doesn't sort keeps.
         let place: HashMap<String, usize> = entries.iter().enumerate().map(|(i, e)| (e.key.to_ascii_lowercase(), i)).collect();
@@ -201,9 +201,18 @@ pub(super) fn run(a: &CiteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail
             .iter()
             .map(|&item| Cite { item, label: label.into(), locator: locator.into(), prefix: a.prefix.clone().unwrap_or_default(), suffix: a.suffix.clone().unwrap_or_default(), suppress_author: a.suppress_author, ..Cite::default() })
             .collect();
-        let text = sheet.citation_text(cites);
-        ("citation", text.clone(), vec![CitedDoc { keys: order.into_iter().map(key).collect(), text }])
+        let (text, out) = sheet.citation_text(cites).map_err(failed)?;
+        let there = order.into_iter().filter(|i| !out.contains(i)).map(key).collect();
+        ("citation", text.clone(), vec![CitedDoc { keys: there, text }], out)
     };
+    let mut skipped: Vec<String> = left.into_iter().map(|(key, _)| key).collect();
+    for key in out.iter().map(|i| key(*i)) {
+        warn(format!("left out {key}: {} writes nothing for it; it may lack something the style needs, such as the year", style.title));
+        skipped.push(key);
+    }
+    if out.len() == entries.len() {
+        return Err(Fail::of("nothing_to_cite", format!("{} writes nothing for {}", style.title, if out.len() == 1 { "this item" } else { "any of these items" })));
+    }
     if let Some(o) = to_file {
         crate::confine::write(o)?;
         // A file by itself says what it is written in; a part of a page is what stdout gives.
@@ -221,7 +230,7 @@ pub(super) fn run(a: &CiteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail
             format: format.id().into(),
             kind: kind.into(),
             entries: cited,
-            skipped: left.into_iter().map(|(key, _)| key).collect(),
+            skipped,
             output: to_file.map(str::to_owned),
             text: to_file.is_none().then_some(text),
         })?;

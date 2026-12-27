@@ -23,7 +23,7 @@ mod registry;
 mod style;
 mod title;
 
-pub use cite::{Bibliography, Citation, NOTHING, Part};
+pub use cite::{Bibliography, Citation, Part, nothing};
 pub use engine::{Engine, Options, Shorten, Words};
 pub use format::Format;
 pub use numbers::locator;

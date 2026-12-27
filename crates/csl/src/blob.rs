@@ -82,6 +82,11 @@ impl Decor {
         matches!(self.attr(), Attr::Display | Attr::Entry)
     }
 
+    /// What it is on leads somewhere.
+    pub const fn link(self) -> bool {
+        matches!(self, Self::Url | Self::Doi)
+    }
+
     pub const fn quotes(self) -> bool {
         matches!(self, Self::Quotes | Self::InnerQuotes)
     }

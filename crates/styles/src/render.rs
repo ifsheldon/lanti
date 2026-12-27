@@ -7,9 +7,10 @@
 
 use crate::shelf::{Style, Styles, unusable};
 use crate::{Result, abbreviations};
-use lanti_csl::{Bibliography, Citation, Cite, Engine, Format, Options};
+use lanti_csl::{Bibliography, Citation, Cite, Engine, Format, Options, nothing};
 use ref_formats::bibtex::Entry;
 use ref_formats::cite;
+use std::collections::HashSet;
 use std::fmt::Write as _;
 
 /// How entries are laid out, beside the style.
@@ -25,6 +26,8 @@ pub struct How<'a> {
 /// A style with the entries it lays out.
 pub struct Sheet {
     engine: Engine,
+    /// The style's, for what goes wrong with it.
+    id: String,
     format: Format,
     notes: bool,
     /// Each entry's data as web pages carry it, for other programs to find there; only for HTML.
@@ -38,6 +41,8 @@ pub struct List {
     pub text: String,
     /// What each entry of it is, in its order: which of the entries given, and its text.
     pub entries: Vec<(usize, String)>,
+    /// Those the style writes nothing for, by their places: Chicago's list leaves out what has no year.
+    pub left: Vec<usize>,
     /// The style has no list of references: these are its citations, one for each entry.
     pub citations: bool,
     /// An entry's lines after its first are set in.
@@ -57,9 +62,13 @@ fn engine(style: &Style, lang: &str, format: Format) -> std::result::Result<Engi
     Engine::new(&style.xml, &Styles::words, lang, forced, format, options)
 }
 
-/// Whether the engine takes the style.
+/// Whether the engine takes the style, and gets to the end of an entry with it.
 pub(crate) fn usable(style: &Style) -> std::result::Result<(), lanti_csl::Error> {
-    engine(style, "en-US", Format::Text).map(|_| ())
+    let mut e = engine(style, "en-US", Format::Text)?;
+    let entry = serde_json::json!({ "id": "1", "type": "article-journal", "title": "A title", "container-title": "A journal", "author": [{ "family": "Doe", "given": "Jane" }], "issued": { "date-parts": [[2020, 1, 1]] }, "volume": "1", "page": "1-9" });
+    e.set_entries(vec![lanti_csl::Item::read(&entry, false)])?;
+    e.alone(&Citation { cites: vec![Cite::default()], ..Citation::default() })?;
+    e.bibliography().map(|_| ())
 }
 
 /// How an entry is read for a style.
@@ -122,9 +131,9 @@ impl Sheet {
             })
         };
         let (items, data) = read.into_iter().unzip();
-        engine.set_entries(items);
+        engine.set_entries(items).map_err(|e| unusable(&e).of(&style.id))?;
         let notes = lanti_csl::head(&style.xml).is_ok_and(|h| h.notes);
-        Ok(Self { engine, format: how.format, notes, data, count: entries.len() })
+        Ok(Self { engine, id: style.id.clone(), format: how.format, notes, data, count: entries.len() })
     }
 
     /// The style writes each entry in the entry's own language.
@@ -137,31 +146,47 @@ impl Sheet {
         self.notes
     }
 
-    /// One citation of these entries, by their places, as [`Self::citation`].
-    pub fn cite(&mut self, which: impl IntoIterator<Item = usize>) -> String {
-        self.citation(which.into_iter().map(|item| Cite { item, ..Cite::default() }).collect())
+    /// The citation of one entry, by its place; empty when the style writes nothing for it.
+    pub fn cite(&mut self, item: usize) -> Result<String> {
+        Ok(self.citation(vec![Cite { item, ..Cite::default() }])?.0)
     }
 
     /// One citation of all of them, as [`Self::citation_text`].
-    pub fn cite_all(&mut self) -> String {
+    pub fn cite_all(&mut self) -> Result<(String, Vec<usize>)> {
         self.citation_text((0..self.count).map(|item| Cite { item, ..Cite::default() }).collect())
     }
 
-    /// A citation in the text or in a note, by itself.
-    pub fn citation(&mut self, cites: Vec<Cite>) -> String {
-        self.engine.alone(&Citation { cites, ..Citation::default() })
+    /// A citation in the text or in a note, by itself, and the entries the style writes nothing for:
+    /// they aren't in it. The engine would put an error in English there, for a paper to be printed with.
+    fn citation(&mut self, mut cites: Vec<Cite>) -> Result<(String, Vec<usize>)> {
+        let mut write = |cites: &[Cite]| {
+            let text = self.engine.citations(&[Citation { cites: cites.to_vec(), ..Citation::default() }]).map_err(|e| unusable(&e).of(&self.id))?.concat();
+            // It is said of the first alone; another is passed over without a word.
+            Ok::<_, crate::Error>(if nothing(&text) { String::new() } else { text })
+        };
+        let alone: Vec<bool> = if cites.len() > 1 { cites.iter().map(|c| Ok(!write(std::slice::from_ref(c))?.is_empty())).collect::<Result<_>>()? } else { Vec::new() };
+        let mut left: Vec<usize> = cites.iter().zip(&alone).filter(|(_, there)| !**there).map(|(c, _)| c.item).collect();
+        if !left.is_empty() {
+            cites.retain(|c| !left.contains(&c.item));
+        }
+        let text = if cites.is_empty() { String::new() } else { write(&cites)? };
+        if text.trim().is_empty() {
+            left.extend(cites.iter().map(|c| c.item));
+        }
+        Ok((text, left))
     }
 
-    /// A citation as a whole text of the format: RTF needs something around it.
-    pub fn citation_text(&mut self, cites: Vec<Cite>) -> String {
-        let text = self.citation(cites);
-        if self.format == Format::Rtf { format!("{{\\rtf {text}}}") } else { text }
+    /// A citation as a whole text of the format (RTF needs something around it), and the entries that
+    /// aren't in it, for the style writes nothing for them.
+    pub fn citation_text(&mut self, cites: Vec<Cite>) -> Result<(String, Vec<usize>)> {
+        let (text, left) = self.citation(cites)?;
+        Ok((if self.format == Format::Rtf && !text.is_empty() { format!("{{\\rtf {text}}}") } else { text }, left))
     }
 
     /// The list of references; a style without one lists a citation for each entry.
-    pub fn list(&mut self) -> List {
-        match self.engine.bibliography() {
-            Some(b) => self.references(b),
+    pub fn list(&mut self) -> Result<List> {
+        match self.engine.bibliography().map_err(|e| unusable(&e).of(&self.id))? {
+            Some(b) => Ok(self.references(b)),
             None => self.one_by_one(),
         }
     }
@@ -174,12 +199,15 @@ impl Sheet {
             Format::Markdown => format!("{}\n", b.entries.iter().map(|e| e.trim()).collect::<Vec<_>>().join("\n\n")),
             Format::Text => b.entries.concat(),
         };
-        List { text, entries: b.ids.into_iter().zip(b.entries.into_iter().map(|e| e.trim().to_owned())).collect(), citations: false, hanging: b.hanging }
+        let there: HashSet<usize> = b.ids.iter().copied().collect();
+        let left = (0..self.count).filter(|i| !there.contains(i)).collect();
+        List { text, left, entries: b.ids.into_iter().zip(b.entries.into_iter().map(|e| e.trim().to_owned())).collect(), citations: false, hanging: b.hanging }
     }
 
     /// A citation for each entry, one after the other.
-    pub fn one_by_one(&mut self) -> List {
-        let entries: Vec<(usize, String)> = (0..self.count).map(|i| (i, self.cite([i]))).collect();
+    pub fn one_by_one(&mut self) -> Result<List> {
+        let (entries, left): (Vec<_>, Vec<_>) = (0..self.count).map(|i| Ok((i, self.cite(i)?))).collect::<Result<Vec<_>>>()?.into_iter().partition(|(_, t)| !t.trim().is_empty());
+        let left = left.into_iter().map(|(i, _)| i).collect();
         let all = || entries.iter().map(|(_, t)| t.as_str());
         let numbered = |sep: &str| all().enumerate().map(|(i, t)| format!("{}. {t}{sep}", i + 1)).collect::<String>();
         let join = |sep| all().collect::<Vec<_>>().join(sep);
@@ -200,7 +228,7 @@ impl Sheet {
             }
             (Format::Rtf, false) => format!("{{\\rtf \n{}\n}}", join("\\\n")),
         };
-        List { text, entries, citations: true, hanging: false }
+        Ok(List { text, entries, left, citations: true, hanging: false })
     }
 
     /// The entries in one `<div>`, with what a page needs to show them as the style has them.

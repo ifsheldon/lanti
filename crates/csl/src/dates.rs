@@ -231,13 +231,13 @@ fn part(d: &Date, end: bool, unit: Unit) -> Option<i64> {
 
 impl Engine {
     /// A date's form in the language in use, made once.
-    pub fn date_look(&mut self, d: &DateNode) -> Rc<DateLook> {
+    pub(crate) fn date_look(&mut self, d: &DateNode) -> Rc<DateLook> {
         let (style, locale) = (d, &self.locales[self.lang]);
         Rc::clone(self.dates.entry((d.id, self.lang)).or_insert_with(|| Rc::new(DateLook::new(style, locale).unwrap_or_else(|| DateLook { look: d.look.clone(), parts: Vec::new() }))))
     }
 
     /// The date as a key: digits that sort as the date does, a range by both its ends (`dateAsSortKey`).
-    pub fn date_key(&mut self, variable: &str, units: &[Unit]) {
+    pub(crate) fn date_key(&mut self, variable: &str, units: &[Unit]) {
         let item = Rc::clone(&self.t.item);
         let Some(d) = item.date(variable).filter(|d| d.from[0].is_some_and(|y| y != 0)) else { return };
         let mut s = String::with_capacity(18);
@@ -289,7 +289,7 @@ impl Engine {
     }
 
     /// Writes a date (`CSL.Node.date`, `CSL.Node["date-part"]`).
-    pub fn date(&mut self, form: &DateLook, variable: Option<&str>) {
+    pub(crate) fn date(&mut self, form: &DateLook, variable: Option<&str>) {
         let Some(variable) = variable else { return };
         let item = Rc::clone(&self.t.item);
         let own = item.date(variable);
@@ -426,7 +426,7 @@ impl Engine {
     }
 
     /// The letter after the year of an entry that is told from another by it.
-    pub fn year_suffix(&mut self, look: &Look, in_date: bool) -> bool {
+    pub(crate) fn year_suffix(&mut self, look: &Look, in_date: bool) -> bool {
         let Some(n) = self.registry.entries.get(self.t.item.index).and_then(|e| e.config.year_suffix) else { return false };
         if in_date {
             self.t.done_year_suffix = true;

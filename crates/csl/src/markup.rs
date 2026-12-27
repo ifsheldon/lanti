@@ -263,6 +263,10 @@ const fn attr(kind: Kind) -> Attr {
     }
 }
 
+/// The most tags and marks inside one another that count: nothing people write has more than a few, and
+/// each is a level of everything that walks the text after.
+const DEEPEST: usize = 50;
+
 /// Makes blobs of the tags and quotation marks in a text blob. `layout`: the decorations of the
 /// whole citation or bibliography.
 pub fn read(blob: &mut Blob, q: &Quotes, layout: &[Decor]) {
@@ -327,8 +331,15 @@ pub fn read(blob: &mut Blob, q: &Quotes, layout: &[Decor]) {
             k.push(done);
         }
     };
+    // Opened past the deepest, and left out.
+    let mut past = 0usize;
     for (tag, s) in p.tags.iter().zip(texts) {
-        if let Some((kind, _)) = q.opener(tag) {
+        let opener = q.opener(tag);
+        if opener.is_some() && stack.len() > DEEPEST {
+            past += 1;
+        } else if opener.is_none() && past > 0 {
+            past -= 1;
+        } else if let Some((kind, _)) = opener {
             let around = stack.last().map(|t| t.alldecor.clone()).unwrap_or_default();
             let on = attr(kind);
             let now = looks.iter().rev().find(|d| d.attr() == on).or_else(|| around.iter().rev().chain(layout.iter().rev()).find(|d| d.attr() == on));

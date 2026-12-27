@@ -78,6 +78,15 @@ fn spaces(s: &str, aside: bool) -> Option<String> {
     Some(out)
 }
 
+/// The texts of the blobs as they are, one after another.
+fn written(blobs: &[Blob]) -> String {
+    let of = |b: &Blob| match &b.body {
+        Body::Text(s) => format!("{}{s}{}", b.prefix, b.suffix),
+        Body::Many(kids) => format!("{}{}{}", b.prefix, written(kids), b.suffix),
+    };
+    blobs.iter().map(of).collect()
+}
+
 const ROMAN: [&str; 4] = [",i,ii,iii,iv,v,vi,vii,viii,ix", ",x,xx,xxx,xl,l,lx,lxx,lxxx,xc", ",c,cc,ccc,cd,d,dc,dcc,dccc,cm", ",m,mm,mmm,mmmm,mmmmm"];
 
 pub fn roman(num: i64) -> String {
@@ -105,7 +114,8 @@ pub fn letters(num: i64) -> String {
 
 impl Engine {
     /// Opens a level: what is written until it is closed goes in it.
-    pub fn open(&mut self, look: &Look) {
+    pub(crate) fn open(&mut self, look: &Look) {
+        self.spend_on(look, "");
         let mut b = if self.t.date_macro && self.t.sorting() { Blob::default() } else { Blob::new(Body::default(), look) };
         if let Some(top) = self.t.stack.last() {
             b.alldecor.extend_from_slice(&top.alldecor);
@@ -116,11 +126,11 @@ impl Engine {
         self.t.stack.push(b);
     }
 
-    pub fn open_empty(&mut self) {
+    pub(crate) fn open_empty(&mut self) {
         self.open(&Look::default());
     }
 
-    pub fn close(&mut self) {
+    pub(crate) fn close(&mut self) {
         let Some(mut b) = self.t.stack.pop() else { return };
         if !self.t.just_looking {
             self.t.brackets.update(&mut b.suffix);
@@ -129,7 +139,7 @@ impl Engine {
     }
 
     /// The pieces of the level that is open.
-    pub fn level(&mut self) -> &mut Vec<Blob> {
+    pub(crate) fn level(&mut self) -> &mut Vec<Blob> {
         match self.t.stack.last_mut() {
             Some(Blob { body: Body::Many(k), .. }) => k,
             _ => &mut self.t.root,
@@ -137,12 +147,12 @@ impl Engine {
     }
 
     /// Takes back the last piece.
-    pub fn take_last(&mut self) -> Option<Blob> {
+    pub(crate) fn take_last(&mut self) -> Option<Blob> {
         self.level().pop()
     }
 
     /// Puts a piece in the open level, whatever the cite leaves out.
-    pub fn put(&mut self, b: Blob) {
+    pub(crate) fn put(&mut self, b: Blob) {
         match self.t.stack.last_mut() {
             Some(top) => top.push(b),
             None => self.t.root.push(b),
@@ -151,8 +161,12 @@ impl Engine {
 
     /// Writes a text. Nothing is written while a sort key's macro holds a date, nor for a cite that
     /// leaves this out.
-    pub fn write(&mut self, s: &str, look: &Look, how: How) -> bool {
+    pub(crate) fn write(&mut self, s: &str, look: &Look, how: How) -> bool {
         if !how.aside && (self.t.date_macro || self.t.muted()) {
+            return false;
+        }
+        self.spend_on(look, s);
+        if self.spent() {
             return false;
         }
         let evened = spaces(s, how.aside);
@@ -194,12 +208,12 @@ impl Engine {
         true
     }
 
-    pub fn write_plain(&mut self, s: &str) -> bool {
+    pub(crate) fn write_plain(&mut self, s: &str) -> bool {
         self.write(s, &Look::default(), How::default())
     }
 
     /// Writes a piece already made, as it is.
-    pub fn write_blob(&mut self, b: Blob) -> bool {
+    pub(crate) fn write_blob(&mut self, b: Blob) -> bool {
         if self.t.date_macro || self.t.muted() {
             return false;
         }
@@ -208,7 +222,7 @@ impl Engine {
     }
 
     /// Writes a piece already made, in one of this look.
-    pub fn write_in(&mut self, b: Blob, look: &Look) -> bool {
+    pub(crate) fn write_in(&mut self, b: Blob, look: &Look) -> bool {
         if self.t.date_macro || self.t.muted() {
             return false;
         }
@@ -218,12 +232,12 @@ impl Engine {
     }
 
     /// A text as a piece of something else.
-    pub fn aside(&mut self, s: &str, look: &Look) -> Option<Blob> {
+    pub(crate) fn aside(&mut self, s: &str, look: &Look) -> Option<Blob> {
         self.write(s, look, ASIDE);
         self.take_last()
     }
 
-    pub fn cased(&self, c: case::Case, s: &str) -> String {
+    pub(crate) fn cased(&self, c: case::Case, s: &str) -> String {
         let l = &self.locales[self.lang];
         let small = self.title_language().then_some(l.small.as_ref().or(self.locales[self.main].small.as_ref())).flatten();
         case::apply(c, s, self.t.letters.unwrap_or(l.letters), small)
@@ -233,7 +247,7 @@ impl Engine {
         if self.t.sorting() { out.push_str(s) } else { self.format.escape_to(s, out) }
     }
 
-    pub fn escaped(&self, s: &str) -> String {
+    pub(crate) fn escaped(&self, s: &str) -> String {
         let mut out = String::with_capacity(s.len());
         self.escape_to(s, &mut out);
         out
@@ -260,14 +274,14 @@ impl Engine {
     }
 
     /// All that was written, as text and numbers still to be joined; nothing is left.
-    pub fn finish(&mut self) -> Vec<Piece> {
+    pub(crate) fn finish(&mut self) -> Vec<Piece> {
         self.t.stack.clear();
         let all = take(&mut self.t.root);
         self.pieces(all, None)
     }
 
     /// The same as one text.
-    pub fn finish_text(&mut self) -> String {
+    pub(crate) fn finish_text(&mut self) -> String {
         let p = self.finish();
         match self.join(p, "", None) {
             Piece::Text(s) => s,
@@ -275,7 +289,7 @@ impl Engine {
         }
     }
 
-    pub fn pieces(&mut self, blobs: Vec<Blob>, parent: Option<&mut Blob>) -> Vec<Piece> {
+    pub(crate) fn pieces(&mut self, blobs: Vec<Blob>, parent: Option<&mut Blob>) -> Vec<Piece> {
         let mut out: Vec<Piece> = Vec::new();
         if blobs.is_empty() {
             return out;
@@ -288,6 +302,8 @@ impl Engine {
         if let Some(l) = parent.as_ref().and_then(|p| p.locale) {
             self.lang = l;
         }
+        // Where a link leads is what was written, not what the format makes of it.
+        let leads = parent.as_ref().filter(|p| p.decor.iter().any(|d| d.link())).map(|_| written(&blobs)).unwrap_or_default();
         // What the last piece had around it decides for the whole; only `normal` asks.
         let asks = parent.as_ref().is_some_and(|p| p.decor.iter().any(|d| d.normal()));
         let mut last_all: Vec<Decor> = Vec::new();
@@ -328,11 +344,11 @@ impl Engine {
                         && parent.is_some()
                         && inner.len() > 1
                     {
-                        let mut seen = false;
+                        let (mut seen, d) = (false, self.escaped(d));
                         for p in &mut inner {
                             match p {
                                 Piece::Num(_) => seen = true,
-                                Piece::Text(s) if seen => s.insert_str(0, d),
+                                Piece::Text(s) if seen => s.insert_str(0, &d),
                                 Piece::Text(_) => {}
                             }
                         }
@@ -406,7 +422,9 @@ impl Engine {
             Piece::Text(mut s) => {
                 if !self.t.plain {
                     for d in parent.decor.iter().filter(|d| !d.outer()) {
-                        if !self.idle(*d, &last_all) {
+                        if d.link() {
+                            s = self.format.link(*d, &leads, s);
+                        } else if !self.idle(*d, &last_all) {
                             s = self.decorate(*d, s);
                         }
                     }
@@ -432,7 +450,7 @@ impl Engine {
 
     /// Joins pieces to one text, numbers in runs (`renderBlobs`). A number alone in a citation
     /// stays one, with its parent's look, to be joined to the next cite's.
-    pub fn join(&mut self, mut pieces: Vec<Piece>, delimiter: &str, parent: Option<&Blob>) -> Piece {
+    pub(crate) fn join(&mut self, mut pieces: Vec<Piece>, delimiter: &str, parent: Option<&Blob>) -> Piece {
         if let (Some(p), [Piece::Num(b)]) = (parent, pieces.as_mut_slice())
             && self.t.area == Area::Citation
             && !self.t.just_looking
@@ -493,6 +511,9 @@ impl Engine {
             Numeral::Ordinal => self.locales[self.lang].ordinal(n.num, n.gender),
             Numeral::LongOrdinal => self.long_ordinal(n.num, n.gender),
         };
+        // Before the format makes anything of it, or its own words would be changed with the number's.
+        let text = b.case.map_or_else(|| text.clone(), |c| self.cased(c, &text));
+        let text = if self.t.strip_periods > 0 { strip_periods(&text) } else { text };
         let shown = if text.contains('<') { chars::len(&untagged(&text)) } else { chars::len(&text) };
         let counting = self.t.counting;
         let mut s = if text.bytes().all(|b| b.is_ascii_alphanumeric()) {
@@ -511,12 +532,6 @@ impl Engine {
             all
         };
         self.t.counting = counting;
-        if let Some(c) = b.case {
-            s = self.cased(c, &s);
-        }
-        if self.t.strip_periods > 0 {
-            s = strip_periods(&s);
-        }
         if !self.t.plain {
             for d in &b.decor {
                 if !self.idle(*d, &b.alldecor) {

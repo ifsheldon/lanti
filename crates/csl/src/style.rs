@@ -9,10 +9,13 @@ use crate::case::Case;
 use crate::locale::{Attrs, Locale, Spec, attrs, resolve};
 
 /// Why a style can't be used.
+#[non_exhaustive]
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Error {
     /// The XML can't be read.
     Xml(String),
+    /// More attributes on an element, or namespaces, than any style has.
+    TooMuch,
     /// It is no citation style.
     NotAStyle,
     /// A style of CSL 0.8, from before 2010.
@@ -27,12 +30,19 @@ pub enum Error {
     TooDeep,
     /// No locale file, not even the American English one.
     NoLocale,
+    /// The words of a language can't be read.
+    Words(String),
+    /// Writing one entry takes more than any style needs: macros that call each other over and over.
+    Endless,
+    /// More languages of its own than any style has.
+    Languages,
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Xml(e) => write!(f, "the style's XML can't be read: {e}"),
+            Self::TooMuch => f.write_str("an element in it has more attributes, or it more namespaces, than any style"),
             Self::NotAStyle => f.write_str("this isn't a citation style"),
             Self::Old => f.write_str("this style is written in CSL 0.8, which was replaced in 2010; look for a newer version of it"),
             Self::Dependent(id) => write!(f, "this style takes its format from another one: {id}"),
@@ -40,6 +50,9 @@ impl std::fmt::Display for Error {
             Self::Loop(m) => write!(f, "the style's macro {m} uses itself"),
             Self::TooDeep => f.write_str("the style is nested too deep"),
             Self::NoLocale => f.write_str("there is no locale file for the style"),
+            Self::Words(e) => write!(f, "the words of the style's language can't be read: {e}"),
+            Self::Endless => f.write_str("the style takes far too long to write an entry; its macros call each other over and over"),
+            Self::Languages => f.write_str("the style has layouts for too many languages"),
         }
     }
 }
@@ -659,6 +672,10 @@ struct Compiler<'a, 'i> {
     given: Option<Look>,
     names_level: usize,
     depth: usize,
+    /// The deepest `depth` has been since the macro that is open began.
+    deepest: usize,
+    /// How many levels each macro has, by its place.
+    heights: HashMap<usize, usize>,
 }
 
 fn elements<'a, 'i>(n: Xml<'a, 'i>) -> impl Iterator<Item = Xml<'a, 'i>> {
@@ -687,9 +704,57 @@ pub fn missing_macros(xml: &str) -> Result<Vec<String>> {
 }
 
 pub fn head(xml: &str) -> Result<Head> {
-    let doc = Document::parse(xml).map_err(|e| Error::Xml(e.to_string()))?;
+    let doc = document(xml)?;
     let root = check(&doc)?;
     Ok(head_of(root))
+}
+
+/// The most attributes an element has, and the most namespaces a file: the parser compares each with every
+/// other, and 200,000 take it minutes. The largest style there is has 20.
+const MOST_ATTRIBUTES: usize = 1_000;
+const MOST_NAMESPACES: usize = 100;
+
+/// The XML read, or refused before the parser would take minutes over it. By one look at the tags;
+/// whether it is XML otherwise is the parser's to say. (The library's own files of marks have the
+/// same guard, `xfdf.rs`: this crate stands alone.)
+fn document(xml: &str) -> Result<Document<'_>> {
+    let mut prefixes: HashSet<&str> = HashSet::new();
+    let mut rest = xml;
+    while let Some((_, tag)) = rest.split_once('<') {
+        let past = |end: &str| tag.split_once(end).map_or("", |t| t.1);
+        rest = match tag {
+            t if t.starts_with("!--") => past("-->"),
+            t if t.starts_with("![CDATA[") => past("]]>"),
+            t if t.starts_with('?') => past("?>"),
+            t if t.starts_with(['!', '/']) => past(">"),
+            _ => {
+                let mut left = tag;
+                let mut attributes = 0;
+                loop {
+                    let Some(at) = left.find(['=', '>', '"', '\'']) else { break "" };
+                    let (before, from) = left.split_at(at);
+                    let mut next = from.chars();
+                    match next.next() {
+                        Some('=') => {
+                            attributes += 1;
+                            let name = before.trim_end();
+                            let name = name.rsplit(char::is_whitespace).next().unwrap_or(name);
+                            if let Some(prefix) = name.strip_prefix("xmlns") {
+                                prefixes.insert(prefix);
+                            }
+                            left = next.as_str();
+                        }
+                        Some(q @ ('"' | '\'')) => left = next.as_str().split_once(q).map_or("", |t| t.1),
+                        _ => break next.as_str(),
+                    }
+                    if attributes > MOST_ATTRIBUTES || prefixes.len() > MOST_NAMESPACES {
+                        return Err(Error::TooMuch);
+                    }
+                }
+            }
+        };
+    }
+    Document::parse(xml).map_err(|e| Error::Xml(e.to_string()))
 }
 
 fn check<'a, 'i>(doc: &'a Document<'i>) -> Result<Xml<'a, 'i>> {
@@ -751,6 +816,8 @@ impl Style {
             given: None,
             names_level: 0,
             depth: 0,
+            deepest: 0,
+            heights: HashMap::new(),
         };
         let citation = child(root, "citation").ok_or(Error::NoCitation)?;
         c.style.citation = c.area(citation)?;
@@ -769,7 +836,7 @@ impl Style {
     }
 
     pub fn parse(xml: &str) -> std::result::Result<Document<'_>, Error> {
-        let doc = Document::parse(xml).map_err(|e| Error::Xml(e.to_string()))?;
+        let doc = document(xml)?;
         check(&doc)?;
         Ok(doc)
     }
@@ -784,7 +851,8 @@ impl<'a, 'i> Compiler<'a, 'i> {
         self.names = own.or(&style_names);
         self.most_names = most.max(own.most());
         let text = |k| get(&a, k).map(str::to_owned);
-        let float = |k| get(&a, k).and_then(|v| v.parse().ok()).unwrap_or(1.0);
+        // Lines, which `inf` and `1e300` aren't.
+        let float = |k| get(&a, k).and_then(|v| v.parse().ok()).filter(|n| (0.0..=100.0).contains(n)).unwrap_or(1.0);
         let on = |k| get(&a, k) == Some("true");
         let mut area = Area {
             names: self.names.clone(),
@@ -920,6 +988,9 @@ impl<'a, 'i> Compiler<'a, 'i> {
             if self.open.contains(&name) {
                 return Err(Error::Loop(name.to_owned()));
             }
+            // As deep as when it was read: a chain of macros, each named before the one that calls it, would
+            // get past the limit.
+            self.reach(self.depth + self.heights.get(&i).copied().unwrap_or(0))?;
             return Ok(i);
         }
         let Some(&n) = self.macros.get(name) else {
@@ -936,7 +1007,10 @@ impl<'a, 'i> Compiler<'a, 'i> {
         self.open.push(name);
         let level = std::mem::replace(&mut self.level, 2);
         let substitute = std::mem::replace(&mut self.substitute, 0);
+        let before = std::mem::replace(&mut self.deepest, self.depth);
         let nodes = self.kids(n);
+        self.heights.insert(i, self.deepest - self.depth.min(self.deepest));
+        self.deepest = self.deepest.max(before);
         self.level = level;
         self.substitute = substitute;
         self.open.pop();
@@ -947,11 +1021,14 @@ impl<'a, 'i> Compiler<'a, 'i> {
         Ok(i)
     }
 
+    fn reach(&mut self, depth: usize) -> Result<()> {
+        self.deepest = self.deepest.max(depth);
+        if depth > DEEP { Err(Error::TooDeep) } else { Ok(()) }
+    }
+
     fn kids(&mut self, n: Xml<'a, 'i>) -> Result<Vec<Node>> {
         self.depth += 1;
-        if self.depth > DEEP {
-            return Err(Error::TooDeep);
-        }
+        self.reach(self.depth)?;
         let mut out = Vec::new();
         for k in elements(n) {
             out.extend(self.node(k)?);
@@ -1032,9 +1109,7 @@ impl<'a, 'i> Compiler<'a, 'i> {
                         _ => continue,
                     };
                     self.depth += 1;
-                    if self.depth > DEEP {
-                        return Err(Error::TooDeep);
-                    }
+                    self.reach(self.depth)?;
                     branches.push(Branch { test, kids: self.kids(b)? });
                     self.depth -= 1;
                 }

@@ -190,10 +190,10 @@ impl Engine {
         let id = |i: usize| self.registry.entries.get(i).map_or("", |e| e.item.id.as_str());
         most.sort_by(|a, b| {
             let (x, y) = (id(a.1), id(b.1));
-            a.0.cmp(&b.0).then_with(|| match (x.parse::<u64>(), y.parse::<u64>()) {
-                (Ok(x), Ok(y)) => x.cmp(&y),
-                _ => x.cmp(y),
-            })
+            // Numbers before the rest: by their size among themselves and as text beside others, 9, 10 and 1a
+            // would go round in a circle, and sorting by no order panics.
+            let key = |id: &str| id.parse::<u64>().map_or((1, 0), |n| (0, n));
+            a.0.cmp(&b.0).then_with(|| key(x).cmp(&key(y))).then_with(|| x.cmp(y))
         });
         t.names_most = most.first().and_then(|m| m.2);
         if ids.len() > 1 {
@@ -207,7 +207,7 @@ impl Engine {
     }
 
     /// Tells the entries of a group apart as the style does.
-    pub fn tell_apart(&mut self, group: usize) {
+    pub(crate) fn tell_apart(&mut self, group: usize) {
         let style = Rc::clone(&self.style);
         let by_cite = style.given_rule == GivenRule::ByCite;
         let mut modes = Vec::new();
@@ -228,12 +228,18 @@ impl Engine {
         if by_cite && style.add_given {
             t.givens_most = Some(2);
         }
+        // Each entry is written once for each it might be mistaken for, and for each name there is to add.
+        // Past that nothing comes of it any more: they stay as they are.
+        let n = self.registry.groups.get(group).map_or(0, Vec::len);
+        let mut left = 50_000 + 2 * n * n + 10 * n * t.names_most.unwrap_or(0);
         while !t.lists.is_empty() {
             t.set = 0;
             t.name = 0;
             t.clashes = [1, 0];
             while let Some((_, list)) = t.lists.first().filter(|l| !l.1.is_empty()) {
                 let list = list.clone();
+                let Some(l) = left.checked_sub(list.len()) else { return };
+                left = l;
                 let most = t.more(style.add_names);
                 self.scan(&mut t, &list);
                 match t.modes.get(t.mode) {

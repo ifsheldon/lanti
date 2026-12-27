@@ -43,7 +43,10 @@ struct Term {
 impl Term {
     fn set(&mut self, f: Form) {
         self.forms.retain(|x| x.gender != f.gender || x.form != f.form);
-        self.forms.push(f);
+        // There are 15: five forms in three genders. Each is compared with all.
+        if self.forms.len() < 100 {
+            self.forms.push(f);
+        }
     }
 
     fn form(&self, gender: Option<Gender>, form: &str) -> Option<&Form> {
