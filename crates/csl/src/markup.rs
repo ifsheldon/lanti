@@ -61,10 +61,6 @@ impl Quotes {
         FIXED.into_iter().chain(self.local()).find(|(o, ..)| *o == tag).map(|(_, k, c)| (k, c))
     }
 
-    fn is_closer(&self, tag: &str) -> bool {
-        CLOSERS.contains(&tag) || self.local().any(|(.., c)| c == tag)
-    }
-
     /// The length of the tag or mark that `s` begins with.
     fn tag(&self, s: &str) -> Option<usize> {
         let fixed = || FIXED.iter().map(|(o, ..)| *o);
@@ -226,7 +222,7 @@ impl Pieces {
 /// The look a tag gives, where `now` is the one its attribute has around it.
 const fn flip(kind: Kind, now: Option<Decor>, double_first: bool) -> Decor {
     match (kind, now) {
-        (Kind::NoCase | Kind::NoDecor, _) => Decor::NoDecor,
+        (Kind::NoCase | Kind::NoDecor, _) => Decor::Bare,
         (Kind::Caps, Some(Decor::SmallCaps)) => Decor::FullCaps,
         (Kind::Caps, _) => Decor::SmallCaps,
         (Kind::Italic, Some(Decor::Italic | Decor::Oblique)) => Decor::Upright,
@@ -339,7 +335,7 @@ pub fn read(blob: &mut Blob, q: &Quotes, layout: &[Decor]) {
             let look = flip(kind, now.copied(), double_first);
             looks.push(look);
             let mut b = Blob { alldecor: around, ..Blob::default() };
-            if look == Decor::NoDecor {
+            if look == Decor::Bare {
                 for d in b.alldecor.iter().rev().chain(layout.iter().rev()) {
                     let plain = match d.attr() {
                         Attr::Weight => Decor::Regular,

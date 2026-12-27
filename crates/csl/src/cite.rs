@@ -9,7 +9,7 @@ use regex::Regex;
 
 use crate::blob::{Body, Decor, Look};
 use crate::chars::{ends_romanesque, space, starts_romanesque};
-use crate::engine::{Area, Config, Context, Engine};
+use crate::engine::{Area, Config, Engine};
 use crate::item::{Cite, Item};
 use crate::names::NameState;
 use crate::punct::{Brackets, adjust};
@@ -318,7 +318,10 @@ impl Engine {
         self.t.cite_layouts.clear();
         self.t.root.clear();
         self.t.groups.clear();
-        let mut prefix = main.look.prefix.clone() + &if c.prefix.is_empty() { String::new() } else { spaced_prefix(&c.prefix) };
+        let mut prefix = main.look.prefix.clone();
+        if !c.prefix.is_empty() {
+            prefix.push_str(&spaced_prefix(&c.prefix));
+        }
         self.t.brackets.update(&mut prefix);
         let mut cites = cites.to_vec();
         if let Some(first) = cites.first_mut().filter(|_| part != Part::Whole) {
@@ -348,7 +351,7 @@ impl Engine {
                 if starts {
                     splice.clear();
                 } else if b.suffix.ends_with(marks) {
-                    splice = splice.find(' ').and_then(|i| splice.get(i..)).unwrap_or_default().to_owned();
+                    splice.drain(..splice.find(' ').unwrap_or(splice.len()));
                 }
             }
             joints.push((splice, plain));
@@ -361,7 +364,7 @@ impl Engine {
         if suffix.starts_with(ending) {
             suffix = suffix.get(..1).unwrap_or_default();
         }
-        let mut suffix = spaced_suffix(&c.suffix) + suffix;
+        let mut suffix = [spaced_suffix(&c.suffix).as_str(), suffix].concat();
         self.t.brackets.update(&mut suffix);
         let mut blobs = take(&mut self.t.root);
         for b in &mut blobs {
@@ -387,7 +390,7 @@ impl Engine {
             if pieces.is_empty() && !silent {
                 if at == 0 {
                     let end = if last == 0 { main.look.suffix.as_str() } else { "" };
-                    pieces.push(Piece::Text(self.escaped(&main.look.prefix) + NOTHING + &self.escaped(end)));
+                    pieces.push(Piece::Text([self.escaped(&main.look.prefix).as_str(), NOTHING, &self.escaped(end)].concat()));
                 } else if at == last {
                     let end = self.escaped(&main.look.suffix);
                     match out.last_mut() {
@@ -402,7 +405,7 @@ impl Engine {
             let mut buffer = vec![first];
             for p in rest {
                 buffer.push(match p {
-                    Piece::Text(t) => Piece::Text(splice.clone() + &t),
+                    Piece::Text(t) => Piece::Text([splice.as_str(), &t].concat()),
                     n @ Piece::Num(_) => n,
                 });
             }
@@ -580,7 +583,7 @@ impl Engine {
                             prev.as_ref().and_then(|(p, them)| {
                                 if p.note == here.note {
                                     let end = if p.part == Part::Author { two_before.and_then(|t| all.get(t)?.last()) } else { them.last() };
-                                    end.or(them.last()).filter(|e| e.item == id).and(them.first())
+                                    end.or_else(|| them.last()).filter(|e| e.item == id).and_then(|_| them.first())
                                 } else {
                                     them.first().filter(|f| f.item == id && p.note + 1 >= here.note && (p.note == 0 || in_note.get(&p.note) == Some(&1)))
                                 }
@@ -685,10 +688,5 @@ impl Engine {
         self.t.overridden = false;
         out.offset = self.registry.entries.iter().map(|e| e.offset).max().unwrap_or(0);
         Some(out)
-    }
-
-    /// The groups' state for a run that starts anew.
-    pub fn fresh_groups(&mut self) {
-        self.t.groups = vec![Context::default()];
     }
 }

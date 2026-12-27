@@ -2,7 +2,6 @@
 //! (`localeSet`).
 
 use std::collections::HashMap;
-use std::sync::LazyLock;
 
 use regex::Regex;
 use roxmltree::Node;
@@ -315,14 +314,13 @@ impl Locale {
     }
 
     /// The pattern of what joins two numbers; `kept`: a hyphen the entry marks isn't one.
-    pub fn joints(&self, kept: bool) -> &Regex {
-        static PLAIN: LazyLock<Regex> = LazyLock::new(|| Regex::new("&").unwrap_or_else(|_| unreachable!()));
-        self.joints.as_ref().map_or(&PLAIN, |(all, but)| if kept { but } else { all })
+    pub fn joints(&self, kept: bool) -> Option<&Regex> {
+        self.joints.as_ref().map(|(all, but)| if kept { but } else { all })
     }
 
     /// `1st`: the number with its ending.
     pub fn ordinal(&self, num: i64, gender: Option<Gender>) -> String {
-        let s = num.to_string();
+        let mut s = num.to_string();
         let mut suffix;
         if let Some(o) = &self.ordinals {
             suffix = self.term("ordinal", "long", Some(0), gender);
@@ -347,7 +345,8 @@ impl Locale {
             };
             suffix = self.term(&format!("ordinal-0{which}"), "long", None, gender);
         }
-        s + suffix.unwrap_or_default()
+        s.push_str(suffix.unwrap_or_default());
+        s
     }
 }
 

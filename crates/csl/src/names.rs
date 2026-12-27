@@ -967,7 +967,7 @@ impl Engine {
                     continue;
                 }
                 match tags.get_mut(i) {
-                    Some(t) if t.contains('-') => *t = merged(&t.replacen('-', "", 1), with) + "-",
+                    Some(t) if t.contains('-') => *t = [merged(&t.replacen('-', "", 1), with).as_str(), "-"].concat(),
                     Some(t) => *t = merged(t, with),
                     None => end.push_str(with),
                 }
@@ -975,7 +975,9 @@ impl Engine {
                 s.insert(0, ' ');
             }
         }
-        interleaved(strings, tags) + &end
+        let mut out = interleaved(strings, tags);
+        out.push_str(&end);
+        out
     }
 
     /// What stands between the parts of a sort key, whichever of the two comes before letters.

@@ -443,8 +443,6 @@ pub enum Demote {
 /// A style.
 #[derive(Debug, Default)]
 pub struct Style {
-    pub id: String,
-    pub title: String,
     /// Its citations are notes.
     pub note: bool,
     pub default_locale: Option<String>,
@@ -657,7 +655,6 @@ struct Compiler<'a, 'i> {
     substitute: usize,
     family: Option<Look>,
     given: Option<Look>,
-    et_al: Option<(Look, Option<String>)>,
     names_level: usize,
     depth: usize,
 }
@@ -713,7 +710,7 @@ impl Style {
             return Err(Error::Dependent(p));
         }
         let a = attrs(root);
-        let mut style = Self { id: head.id, title: head.title, note: get(&a, "class") == Some("note"), default_locale: head.default_locale, keep_hyphen: true, ..Self::default() };
+        let mut style = Self { note: get(&a, "class") == Some("note"), default_locale: head.default_locale, keep_hyphen: true, ..Self::default() };
         style.sort_locale = get(&a, "default-locale-sort").map(str::to_owned);
         style.keep_hyphen = get(&a, "initialize-with-hyphen") != Some("false");
         style.page_range = get(&a, "page-range-format").map(str::to_owned);
@@ -740,7 +737,6 @@ impl Style {
             substitute: 0,
             family: None,
             given: None,
-            et_al: None,
             names_level: 0,
             depth: 0,
         };
@@ -859,7 +855,7 @@ impl<'a, 'i> Compiler<'a, 'i> {
     fn key(&mut self, n: Xml<'a, 'i>) -> Result<Key> {
         let a = attrs(n);
         let num = |k| get(&a, k).and_then(crate::chars::parse_int).and_then(|n| usize::try_from(n).ok());
-        let own = NameOpts { min: num("names-min").or(num("et-al-min")), first: num("names-use-first").or(num("et-al-use-first")), last: get(&a, "names-use-last").or(get(&a, "et-al-use-last")).map(|v| v == "true"), ..NameOpts::default() };
+        let own = NameOpts { min: num("names-min").or_else(|| num("et-al-min")), first: num("names-use-first").or_else(|| num("et-al-use-first")), last: get(&a, "names-use-last").or_else(|| get(&a, "et-al-use-last")).map(|v| v == "true"), ..NameOpts::default() };
         self.most_names = self.most_names.max(own.most());
         self.level = 1;
         self.substitute = 0;
@@ -1044,8 +1040,7 @@ impl<'a, 'i> Compiler<'a, 'i> {
             _ => Match::All,
         };
         if let Some(c) = child(n, "conditions") {
-            let each: Vec<Xml<'a, 'i>> = elements(c).filter(|c| c.tag_name().name() == "condition").collect();
-            let tests = each.into_iter().map(|c| Test::Of(matching(c), self.tests_of(c))).collect();
+            let tests = elements(c).filter(|c| c.tag_name().name() == "condition").map(|c| Test::Of(matching(c), self.tests_of(c))).collect();
             return (matching(c), tests);
         }
         (matching(n), self.tests_of(n))
@@ -1198,7 +1193,7 @@ impl<'a, 'i> Compiler<'a, 'i> {
 }
 
 fn label(a: &Attrs) -> Label {
-    let term = get(a, "variable").or(get(a, "term")).map(|t| if t == "sub verbo" { "sub-verbo" } else { t }.to_owned());
+    let term = get(a, "variable").or_else(|| get(a, "term")).map(|t| if t == "sub verbo" { "sub-verbo" } else { t }.to_owned());
     Label { look: look(a), term, form: get(a, "form").map(str::to_owned), plural: plural(a) }
 }
 

@@ -2,8 +2,6 @@
 //!
 //! A port of citeproc-js by Frank Bennett (CPAL 1.0 or AGPL 3), whose names stand in the comments.
 
-#![allow(dead_code)]
-
 mod blob;
 mod case;
 mod chars;
@@ -29,4 +27,4 @@ pub use cite::{Bibliography, Citation, Part};
 pub use engine::{Engine, Options, Shorten, Words};
 pub use format::Format;
 pub use item::{Cite, Date, Item, Person};
-pub use style::{Error, Position};
+pub use style::{Error, Head, Position, head};

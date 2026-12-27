@@ -154,7 +154,7 @@ impl Engine {
             self.t.et_al_last = None;
             self.close();
             let s = self.finish_text();
-            out.push((!s.is_empty()).then(|| s.replace(' ', self.sort_sep()) + self.sort_sep()));
+            out.push((!s.is_empty()).then(|| [s.replace(' ', self.sort_sep()).as_str(), self.sort_sep()].concat()));
         }
         self.lang = self.main;
         self.cite_end(index, restore);
@@ -248,10 +248,4 @@ impl Engine {
 /// Whether the bibliography is sorted by its own numbers, the last first.
 fn numbered_down(style: &Style) -> bool {
     style.bibliography.as_ref().is_some_and(|b| b.sort.iter().any(|k| k.descending && matches!(k.of, KeyOf::CitationNumber)))
-}
-
-impl Style {
-    pub fn sorts_cites_by_number(&self) -> bool {
-        self.citation.sort.iter().any(|k| matches!(k.of, KeyOf::CitationNumber))
-    }
 }

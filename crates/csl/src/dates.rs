@@ -244,11 +244,12 @@ impl Engine {
         for end in [false, true] {
             for unit in [Unit::Year, Unit::Month, Unit::Day] {
                 let n = part(d, end, unit).filter(|_| units.contains(&unit)).unwrap_or(0);
-                s.push_str(&match unit {
+                let digits = match unit {
                     Unit::Year if n < 0 => format!("0{}", 9999 + n),
                     Unit::Year => format!("1{n:04}"),
                     _ => format!("{n:02}"),
-                });
+                };
+                s.push_str(&digits);
             }
         }
         self.t.dated_key = true;

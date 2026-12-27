@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use icu_collator::options::{AlternateHandling, CollatorOptions, Strength};
 use icu_collator::preferences::CollationNumericOrdering;
-use icu_collator::{Collator, CollatorPreferences};
+use icu_collator::{Collator, CollatorBorrowed, CollatorPreferences};
 use icu_locale_core::Locale as Tag;
 use roxmltree::Document;
 
@@ -160,8 +160,6 @@ pub struct Tmp {
     /// `<names>` without a form only said whose names those around it write.
     pub stood_in: bool,
 
-    /// Open levels of the columns.
-    pub first_column: bool,
     pub other_column: bool,
 }
 
@@ -255,7 +253,7 @@ fn collator(lang: &str) -> Option<Collator> {
         let tag: Tag = lang.parse().ok()?;
         let mut p = CollatorPreferences::from(&tag);
         p.numeric_ordering = Some(CollationNumericOrdering::True);
-        Collator::try_new(p, options).ok().map(|c| c.static_to_owned())
+        Collator::try_new(p, options).ok().map(CollatorBorrowed::static_to_owned)
     };
     make(lang).or_else(|| make("en-US"))
 }

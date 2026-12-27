@@ -36,7 +36,7 @@ pub enum Decor {
     /// The text is a DOI, whose link is made of it.
     Doi,
     /// Text the entry says keeps its own look.
-    NoDecor,
+    Bare,
 }
 
 /// The attribute a decoration is a value of.
@@ -68,7 +68,7 @@ impl Decor {
             Self::Block | Self::LeftMargin | Self::RightInline | Self::Indent => Attr::Display,
             Self::Entry => Attr::Entry,
             Self::Url | Self::Doi => Attr::Link,
-            Self::NoDecor => Attr::Class,
+            Self::Bare => Attr::Class,
         }
     }
 

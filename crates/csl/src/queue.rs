@@ -542,7 +542,8 @@ pub fn untagged(s: &str) -> String {
             }
         }
     }
-    out + rest
+    out.push_str(rest);
+    out
 }
 
 /// Which numbers follow one another (`checkNext` and `checkLast`).

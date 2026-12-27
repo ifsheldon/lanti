@@ -161,7 +161,7 @@ fn value(before: &str, label: &str, text: &str, joining: &str, at: Option<usize>
     }
     // A hyphen loses its spaces.
     if out.joining.contains('-') {
-        out.joining = out.joining.trim().to_owned();
+        out.joining.retain(|c| !c.is_whitespace());
     }
     match NUMBER.as_ref().and_then(|p| p.captures(text)) {
         Some(m) => {
@@ -261,7 +261,7 @@ impl Engine {
         }
         let and = l.term("and", "long", None, None).unwrap_or("and");
         let symbol = l.term("and", "symbol", None, None).filter(|s| *s != and).unwrap_or("&");
-        let (mut parts, mut joints) = joints(&s, l.joints(kept));
+        let (mut parts, mut joints) = l.joints(kept).map_or_else(|| (vec![s.clone()], Vec::new()), |p| joints(&s, p));
         if kept && let Some(first) = joints.first().cloned() {
             // Its pattern finds only the first, and gives it twice.
             for (i, j) in joints.iter_mut().enumerate() {
