@@ -352,7 +352,8 @@ pub fn dialog(s: &App, w: &Window, k: &Kit, layer: &mut Vec<El>, window_w: f32) 
         if let Some(r) = w.read.as_ref().filter(|r| !r.left.is_empty()) {
             words.push(sheet::unread(&r.left));
         }
-        if !l.skipped.is_empty() {
+        // With no line at all it stands in the middle.
+        if !l.skipped.is_empty() && !l.lines.is_empty() {
             words.push(sheet::skipped(&l.skipped));
         }
         text(words.join(" · ")).role("status").font(k.ty.small.features(crate::chrome::TNUM)).color(tk.text_muted).wrap().shrink().min_w(0.0)

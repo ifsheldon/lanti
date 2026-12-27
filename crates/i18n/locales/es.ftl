@@ -3684,6 +3684,7 @@ library-style-own = Añadidos por ti
 library-style-common = Habituales
 library-style-same-as = Igual que { $style }
 library-style-unusable = Este estilo no se puede usar. Elige otro.
+library-style-missing = No existe el estilo «{ $style }». Si lo añadió otra persona, pídele el archivo y añádelo.
 library-style-in-text = En el texto
 library-style-sample-two = Esta cuestión ya se ha estudiado{ $first }, también en otros trabajos{ $second }.
 library-style-sample-one = Esta cuestión ya se ha estudiado{ $citation }.
@@ -3710,6 +3711,10 @@ library-style-replace-ask = ¿Reemplazar tu estilo { $style }?
 library-style-replace-about = Este archivo tiene el mismo id. El que añadiste antes se sobrescribirá.
 library-style-replace = Reemplazar
 library-style-replaced = { $style } reemplazado
+library-style-replaced-many = { $count ->
+    [one] { $count } estilo reemplazado
+   *[other] { $count } estilos reemplazados
+}
 library-style-remove = Quitar este estilo
 library-style-removed = { $style } quitado. Su archivo está en la papelera del sistema.
 library-style-removed-recycle = { $style } quitado. Su archivo está en la Papelera de reciclaje.

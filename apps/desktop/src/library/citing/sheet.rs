@@ -50,7 +50,7 @@ impl In {
             Some(root) => styles().of_project(root, &self.style),
             None => styles().find(&self.style),
         };
-        found.map_err(|e| e.message)
+        found.map_err(|e| if e.code == "no_such_style" { t::library_style_missing(&self.style) } else { e.message })
     }
 
     pub fn sheet(&self, style: &Style, entries: &[Entry], format: Format) -> Result<Sheet, String> {
@@ -191,13 +191,15 @@ fn sentence(sheet: &mut Sheet, n: usize) -> lanti_styles::Result<(Rich, Option<R
     Ok((Rich::filled(&t::library_style_sample_two("\u{1}", "\u{2}"), &[cited(0)?, cited(1)?]), None))
 }
 
-fn keys_of(entries: &[Entry], places: &[usize]) -> Vec<String> {
-    places.iter().filter_map(|i| Some(entries.get(*i)?.key.clone())).collect()
+/// What the entries at these places are called.
+fn titles_of(entries: &[Entry], places: &[usize]) -> Vec<String> {
+    places.iter().filter_map(|i| entries.get(*i)).map(|e| e.title().filter(|t| !t.trim().is_empty()).unwrap_or_else(|| e.key.clone())).collect()
 }
 
-/// That the style writes nothing for these: Chicago's list has no place for a paper without a year.
-pub fn skipped(keys: &[String]) -> String {
-    t::library_cite_skipped(keys.len() as u64, notice::some_of(keys))
+/// That the style writes nothing for the papers of these titles: Chicago's list has no place for one
+/// without a year.
+pub fn skipped(titles: &[String]) -> String {
+    t::library_cite_skipped(titles.len() as u64, notice::some_titles(titles))
 }
 
 /// That these weren't read, by their keys.
@@ -225,7 +227,7 @@ pub fn laid(of: &In, entries: &[Entry], what: What) -> Result<Laid, String> {
         hanging: list.hanging,
         no_year: entries.iter().map(|e| e.year().is_none_or(|y| y.trim().is_empty())).collect(),
         keys: entries.iter().map(|e| e.key.clone()).collect(),
-        skipped: keys_of(entries, &list.left),
+        skipped: titles_of(entries, &list.left),
     })
 }
 
@@ -328,7 +330,7 @@ pub fn forms(of: &In, read: &Read, whole: Whole) -> Result<Forms, String> {
         (done(html.join()), done(rtf.join()), plain)
     });
     let ((html, _), (rtf, _), (plain, out)) = (html?, rtf?, plain?);
-    let skipped = keys_of(entries, &out);
+    let skipped = titles_of(entries, &out);
     // Nothing goes over what the clipboard has.
     if skipped.len() == entries.len() {
         return Err(self::skipped(&skipped));

@@ -60,7 +60,7 @@ fn copy(s: &mut App, _tx: &mut Tx) {
 }
 
 pub fn view(s: &App, item: &Item, k: &Kit, dark: bool) -> Option<El> {
-    item.bib.as_ref()?;
+    let bib = item.bib.as_ref()?;
     let tk = tokens::tokens(dark);
     let laying = &s.library.citing.entry;
     let font = TextStyle::new(13.0, 400.0).lh(20.0);
@@ -74,7 +74,7 @@ pub fn view(s: &App, item: &Item, k: &Kit, dark: bool) -> Option<El> {
     let line = |one: &One, ink| one.line.as_ref().map(|l| l.el(super::rich::numbers(std::slice::from_ref(l), font), one.hanging, font, ink));
     let instead = |words: String| text(words).font(k.ty.ui).color(tk.text_muted).wrap().w_full();
     let words = match (now, last) {
-        (Some(Ok(one)), _) => line(one, tk.text_strong).unwrap_or_else(|| instead(sheet::skipped(std::slice::from_ref(&item.key)))),
+        (Some(Ok(one)), _) => line(one, tk.text_strong).unwrap_or_else(|| instead(sheet::skipped(&[bib.title().unwrap_or_else(|| item.key.clone())]))),
         (Some(Err(why)), _) => instead(super::unusable(why)),
         (None, Some(Ok(one))) => line(one, rune::Color::TRANSPARENT).map_or_else(|| el().h(20.0), El::a11y_hidden),
         (None, _) => el().h(20.0),

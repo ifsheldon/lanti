@@ -211,7 +211,6 @@ pub fn open(s: &mut App, why: Why, tx: &mut Tx) {
         changed: sheet::changes(),
     };
     s.library.citing.picker = Some(p);
-    s.library.citing.adding.quiet();
     // One's own may have changed since, from the command line too.
     super::read_known(s);
     refresh(s, None);
@@ -220,7 +219,7 @@ pub fn open(s: &mut App, why: Why, tx: &mut Tx) {
 
 fn close(s: &mut App) {
     s.library.citing.picker = None;
-    s.library.citing.adding.quiet();
+    add::closed(s);
 }
 
 /// The keyboard to the search field, from a button that did its work or is gone.

@@ -3880,6 +3880,7 @@ library-style-own = Добавленные вами
 library-style-common = Популярные
 library-style-same-as = Как { $style }
 library-style-unusable = Этот стиль нельзя использовать. Выберите другой.
+library-style-missing = Стиля «{ $style }» нет. Если его добавил кто-то другой, попросите файл и добавьте его.
 library-style-in-text = В тексте
 library-style-sample-two = Этот вопрос уже изучался{ $first }, в том числе в других работах{ $second }.
 library-style-sample-one = Этот вопрос уже изучался{ $citation }.
@@ -3908,6 +3909,11 @@ library-style-replace-ask = Заменить ваш стиль { $style }?
 library-style-replace-about = У этого файла тот же id. Добавленный раньше будет перезаписан.
 library-style-replace = Заменить
 library-style-replaced = Стиль { $style } заменён
+library-style-replaced-many = { $count ->
+    [one] Заменён { $count } стиль
+    [few] Заменено { $count } стиля
+   *[other] Заменено { $count } стилей
+}
 library-style-remove = Удалить этот стиль
 library-style-removed = Стиль { $style } удалён. Его файл в системной корзине.
 library-style-removed-recycle = Стиль { $style } удалён. Его файл в корзине.

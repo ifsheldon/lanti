@@ -57,14 +57,21 @@ impl Adding {
         self.job.is_some()
     }
 
-    /// The picker opens or closes: what was said is over.
+    /// Another project shows: what was said is over.
     pub fn quiet(&mut self) {
         (self.said, self.over) = (Vec::new(), false);
     }
 
+    /// The person goes on to something else: what they have seen is over, but not a question, and
+    /// what went well needs no more words. What stood behind it is still to be said.
+    fn seen(&mut self) {
+        if let Some(i) = self.first().filter(|i| !matches!(self.said.get(*i), Some(Came::Asks { .. }))) {
+            self.said.remove(i);
+        }
+        self.said.retain(|c| !c.plain());
+    }
+
     fn want(&mut self, all: impl IntoIterator<Item = Todo>) {
-        // What wasn't answered yet stays to be.
-        self.said.retain(|c| matches!(c, Came::Asks { .. }));
         self.next.extend(all);
         self.go();
     }
@@ -145,6 +152,7 @@ fn put_away(id: String) -> Came {
 
 /// `files`, one after the other.
 fn add(s: &mut App, files: impl IntoIterator<Item = PathBuf>, tx: &mut Tx) {
+    s.library.citing.adding.seen();
     s.library.citing.adding.want(files.into_iter().map(|file| Todo::Add { file, over: false }));
     // Enter is for the style it stands at by then, not for the button again.
     to_search(tx);
@@ -180,6 +188,7 @@ pub fn dropped(s: &mut App, paths: &[PathBuf], tx: &mut Tx) {
 }
 
 pub fn remove(s: &mut App, id: String, tx: &mut Tx) {
+    s.library.citing.adding.seen();
     s.library.citing.adding.want([Todo::Remove(id)]);
     to_search(tx);
 }
@@ -205,19 +214,67 @@ pub fn poll(s: &mut App) -> bool {
             picker::reread(s, stand);
         }
     }
-    if open { s.library.citing.adding.said.push(came) } else { say(s, came) }
+    s.library.citing.adding.said.push(came);
+    if !open {
+        tell(s);
+    }
     true
 }
 
-/// Over the library: the picker was closed before it was done.
-fn say(s: &mut App, came: Came) {
-    let words = came.words();
-    let (title, why) = match came {
-        Came::Added { .. } | Came::Removed { .. } => return notice::show(s, words, None),
-        Came::Asks { file, .. } => (t::library_style_couldnt_add(name_of(&file)), format!("{words} {}", t::library_style_replace_about())),
-        Came::Refused { why, .. } | Came::NotRemoved { why, .. } => (words, why),
+/// The picker closes: what it hadn't come to say is said over the library.
+pub fn closed(s: &mut App) {
+    let a = &mut s.library.citing.adding;
+    a.over = false;
+    if let Some(shown) = a.first() {
+        a.said.remove(shown);
+    }
+    a.said.retain(|c| !c.plain());
+    tell(s);
+}
+
+/// Over the library, all of it at once when the last is done: one word there takes another's place.
+fn tell(s: &mut App) {
+    let a = &mut s.library.citing.adding;
+    if a.busy() {
+        return;
+    }
+    let (well, ill): (Vec<Came>, Vec<Came>) = std::mem::take(&mut a.said).into_iter().partition(|c| matches!(c, Came::Added { .. } | Came::Removed { .. }));
+    if let Some(words) = together(&well).map(|(words, _)| words).or_else(|| well.last().map(Came::words)) {
+        notice::show(s, words, None);
+    }
+    let mut failed: Vec<(String, String, String)> = ill
+        .into_iter()
+        .filter_map(|c| {
+            let words = c.words();
+            Some(match c {
+                Came::Asks { file, .. } => (name_of(&file), t::library_style_couldnt_add(name_of(&file)), format!("{words} {}", t::library_style_replace_about())),
+                Came::Refused { file, why } => (file, words, why),
+                Came::NotRemoved { title, why } => (title, words, why),
+                Came::Added { .. } | Came::Removed { .. } => return None,
+            })
+        })
+        .collect();
+    let (title, details) = match failed.len() {
+        0 => return,
+        1 => {
+            let Some((_, title, why)) = failed.pop() else { return };
+            (title, why)
+        }
+        _ => {
+            let names: Vec<String> = failed.iter().map(|(name, ..)| name.clone()).collect();
+            (t::library_style_couldnt_add(notice::some_of(&names)), failed.iter().map(|(_, title, why)| format!("{title}\n{why}")).collect::<Vec<_>>().join("\n\n"))
+        }
     };
-    s.library.failed = Some(Failed { title, details: Some(why), shown: false });
+    s.library.failed = Some(Failed { title, details: Some(details), shown: false });
+}
+
+/// Several styles added, or put in others' places: how many, and which.
+fn together(said: &[Came]) -> Option<(String, String)> {
+    let added: Vec<(String, bool)> = said.iter().filter_map(|c| if let Came::Added { title, over, .. } = c { Some((title.clone(), *over)) } else { None }).collect();
+    let count = added.len() as u64;
+    let words = if added.iter().all(|(_, over)| *over) { t::library_style_replaced_many } else { t::library_style_added_many };
+    let names: Vec<String> = added.into_iter().map(|(title, _)| title).collect();
+    (count > 1).then(|| (words(count), notice::some_of(&names)))
 }
 
 fn dismiss(s: &mut App, tx: &mut Tx) {
@@ -279,10 +336,9 @@ pub fn card(a: &Adding, k: &Kit) -> Option<El> {
         Came::Asks { .. } => (&ic::WARNING, tk.warning, tk.text_strong),
         Came::Refused { .. } | Came::NotRemoved { .. } => (&ic::WARNING, tk.danger, tk.danger),
     };
-    let added: Vec<String> = a.said.iter().filter_map(|c| if let Came::Added { title, .. } = c { Some(title.clone()) } else { None }).collect();
     // Only once nothing else is left to be said of any.
-    let together = came.plain() && added.len() > 1;
-    let (title, about) = if together { (t::library_style_added_many(added.len() as u64), Some(notice::some_of(&added))) } else { (came.words(), came.about()) };
+    let several = together(&a.said).filter(|_| came.plain());
+    let (title, about) = several.map_or_else(|| (came.words(), came.about()), |(words, names)| (words, Some(names)));
     let small = TextStyle::new(12.0, 400.0).lh(18.0);
     let words = col()
         .grow(1.0)

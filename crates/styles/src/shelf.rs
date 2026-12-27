@@ -261,7 +261,7 @@ impl Styles {
             Some((o, xml, _)) => (Some(xml), o.locale),
             None => (pack.style(now)?, pack.entry(now).and_then(|p| p.locale)),
         };
-        let xml = xml.ok_or_else(|| Error::new("no_such_style", no_parent(&e.id, parent)))?;
+        let xml = xml.ok_or_else(|| Error::new("no_parent_style", no_parent(&e.id, parent)))?;
         Ok(Style { id: e.id, title: e.title, xml, locale: e.locale.or(of_parent), parent: Some(parent.to_owned()) })
     }
 

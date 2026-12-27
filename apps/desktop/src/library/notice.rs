@@ -177,9 +177,21 @@ pub(super) fn counted(kinds: &[(String, usize)]) -> Vec<String> {
 
 /// How many names a line of words has before "and n more".
 const NAMED: usize = 3;
+/// How many characters of a title.
+const LONG: usize = 60;
 
 /// `names`, the first few of them and how many more.
 pub(super) fn some_of(names: &[String]) -> String {
-    let first = names.iter().take(NAMED).cloned().collect::<Vec<_>>().join(", ");
+    some_by(names, ", ")
+}
+
+/// The same for papers' titles: commas are in many, and some fill a line by themselves.
+pub(super) fn some_titles(titles: &[String]) -> String {
+    let short: Vec<String> = titles.iter().map(|t| if t.chars().count() > LONG { format!("{}…", t.chars().take(LONG).collect::<String>().trim_end()) } else { t.clone() }).collect();
+    some_by(&short, "; ")
+}
+
+fn some_by(names: &[String], between: &str) -> String {
+    let first = names.iter().take(NAMED).cloned().collect::<Vec<_>>().join(between);
     if names.len() > NAMED { t::library_keys_and_more(first, names.len() - NAMED) } else { first }
 }

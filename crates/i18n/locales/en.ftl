@@ -5774,6 +5774,8 @@ library-style-common = Common
 library-style-same-as = Same as { $style }
 # Citation styles: in place of the text when a style can’t be used (its file is broken or gone).
 library-style-unusable = This style can’t be used here. Choose another one.
+# Citation styles: under library-style-unusable, when the project names a style that is neither the app’s nor the person’s own; { $style } is what the project calls it.
+library-style-missing = There is no style “{ $style }”. If it’s somebody’s own, ask them for its file and add it.
 # Citation styles: in the preview, heading over a sentence that shows how the style cites.
 library-style-in-text = In the text
 # Citation styles: in the preview, a sentence that cites two papers. They are the person’s own: it claims nothing about them. { $first } and { $second } are the citations, each with the space before it when it needs one: write no space before them.
@@ -5817,6 +5819,11 @@ library-style-replace-about = This file has the same id. The one you added befor
 # Citation styles: the button that answers that question with yes.
 library-style-replace = Replace
 library-style-replaced = Replaced { $style }
+# Citation styles: the same for several files at once; their names follow.
+library-style-replaced-many = { $count ->
+    [one] Replaced { $count } style
+   *[other] Replaced { $count } styles
+}
 # Citation styles: tooltip of the button on a style the person added.
 library-style-remove = Remove this style
 # Citation styles: under the list, after removing a style; { $style } is its name.
@@ -5852,7 +5859,7 @@ library-cite-saved = Saved the bibliography to { $file }.
 library-cite-copied = Copied
 # Library view: why no bibliography could be made: none of the items’ files can be read.
 library-cite-nothing = None of these items can be cited: their details can’t be read.
-# Library view: some items have no place in a list or citation in this style, for example papers without a year in Chicago’s; { $keys } is the first citation keys.
+# Library view: some items have no place in a list or citation in this style, for example papers without a year in Chicago’s; { $keys } is the first titles.
 library-cite-skipped = { $count ->
     [one] This style leaves out { $keys }. It may lack something the style needs, such as the year.
    *[other] This style leaves out { $count } items ({ $keys }). They may lack something the style needs, such as the year.

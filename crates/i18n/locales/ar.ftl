@@ -4069,6 +4069,7 @@ library-style-own = أضفتها أنت
 library-style-common = شائعة
 library-style-same-as = مطابق لـ { $style }
 library-style-unusable = لا يمكن استخدام هذا النمط. اختر نمطًا آخر.
+library-style-missing = لا يوجد نمط باسم «{ $style }». إن كان شخص آخر قد أضافه، فاطلب منه الملف وأضفه.
 library-style-in-text = في النص
 library-style-sample-two = سبقت دراسة هذه المسألة{ $first }، وتناولتها أعمال أخرى أيضًا{ $second }.
 library-style-sample-one = سبقت دراسة هذه المسألة{ $citation }.
@@ -4101,6 +4102,13 @@ library-style-replace-ask = هل تريد استبدال نمطك { $style }؟
 library-style-replace-about = لهذا الملف المعرّف نفسه. سيُكتب فوق الملف الذي أضفته من قبل.
 library-style-replace = استبدال
 library-style-replaced = استُبدل { $style }
+library-style-replaced-many = { $count ->
+    [one] استُبدل نمط واحد
+    [two] استُبدل نمطان
+    [few] استُبدلت { $count } أنماط
+    [many] استُبدل { $count } نمطًا
+   *[other] استُبدل { $count } نمط
+}
 library-style-remove = إزالة هذا النمط
 library-style-removed = أُزيل { $style }. ملفه في سلة مهملات النظام.
 library-style-removed-recycle = أُزيل { $style }. ملفه في سلة المحذوفات.

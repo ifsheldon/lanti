@@ -3638,6 +3638,7 @@ library-style-own = आपकी जोड़ी हुई
 library-style-common = आम
 library-style-same-as = { $style } जैसी ही
 library-style-unusable = यह शैली काम नहीं कर सकती। कोई दूसरी चुनें।
+library-style-missing = “{ $style }” नाम की कोई शैली नहीं है। अगर इसे किसी और ने जोड़ा है, तो उनसे फ़ाइल लेकर जोड़ें।
 library-style-in-text = पाठ में
 library-style-sample-two = इस प्रश्न पर पहले भी अध्ययन हुआ है{ $first }, और दूसरे कामों में भी{ $second }।
 library-style-sample-one = इस प्रश्न पर पहले भी अध्ययन हुआ है{ $citation }।
@@ -3663,6 +3664,10 @@ library-style-replace-ask = आपकी शैली { $style } बदलें
 library-style-replace-about = इस फ़ाइल की id वही है। पहले जोड़ी गई फ़ाइल की जगह यह ले लेगी।
 library-style-replace = बदलें
 library-style-replaced = { $style } बदली गई
+library-style-replaced-many = { $count ->
+    [one] { $count } शैली बदली गई
+   *[other] { $count } शैलियाँ बदली गईं
+}
 library-style-remove = यह शैली हटाएँ
 library-style-removed = { $style } हटाई गई। उसकी फ़ाइल सिस्टम के ट्रैश में है।
 library-style-removed-recycle = { $style } हटाई गई। उसकी फ़ाइल रीसाइकल बिन में है।
