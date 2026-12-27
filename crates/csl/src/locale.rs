@@ -102,8 +102,9 @@ pub fn attrs(n: Node<'_, '_>) -> Attrs {
     n.attributes().map(|a| (a.name().to_owned(), twice(a.value().to_owned()))).collect()
 }
 
-/// Styles made on the web hold characters written out twice over, as `&amp;#8211;`.
+/// Styles made on the web hold characters written out twice over, as `&amp;#8211;` and `&amp;lt;sup&amp;gt;`.
 fn twice(s: String) -> String {
+    let s = if s.contains("&lt;") || s.contains("&gt;") { s.replace("&lt;", "<").replace("&gt;", ">") } else { s };
     let Some(at) = s.find("&#") else { return s };
     let (mut out, mut rest) = (s.get(..at).unwrap_or_default().to_owned(), s.get(at..).unwrap_or_default());
     while let Some(after) = rest.strip_prefix("&#") {

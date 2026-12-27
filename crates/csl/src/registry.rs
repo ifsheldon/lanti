@@ -8,7 +8,7 @@ use std::rc::Rc;
 use crate::blob::Look;
 use crate::engine::{Area, Config, Engine};
 use crate::item::Item;
-use crate::style::{Key, KeyOf, Place, Style, Text, What, is_name};
+use crate::style::{Key, KeyOf, NAMES, Place, Style, Text, What};
 
 pub type Keys = Vec<Option<String>>;
 
@@ -213,7 +213,7 @@ impl Engine {
             c.next().map(|f| f.to_uppercase().chain(c.flat_map(char::to_lowercase)).collect()).unwrap_or_default()
         };
         let mut label = String::new();
-        if let Some(people) = item.kinds_of_people().find(|(k, _)| is_name(k)).map(|(_, p)| p) {
+        if let Some(people) = NAMES.iter().map(|k| item.people(k)).find(|p| !p.is_empty()) {
             let sizes: &[usize] = match people.len() {
                 1 => &[4],
                 2 => &[2, 2],

@@ -308,6 +308,9 @@ impl Engine {
     fn cluster(&mut self, cites: &[Rc<Cite>], c: &Citation, part: Part) -> String {
         let style = Rc::clone(&self.style);
         let Some(main) = style.citation.main() else { return String::new() };
+        if main.nodes.is_empty() {
+            return "[NO_PRINTED_FORM]".to_owned();
+        }
         self.t.area = Area::Citation;
         self.t.brackets = Brackets::new(style.note);
         self.t.last_names = None;
@@ -634,7 +637,6 @@ impl Engine {
         let area = style.bibliography.as_ref()?;
         let main = area.main()?;
         self.t.area = Area::Bibliography;
-        self.t.brackets = Brackets::new(style.note);
         self.t.last_rendered_name = None;
         self.t.root.clear();
         self.t.groups.clear();
@@ -654,6 +656,8 @@ impl Engine {
             let Some(item) = self.registry.entries.get(i).map(|e| Rc::clone(&e.item)) else { continue };
             self.open(&look);
             self.t.term_predecessor = false;
+            // What one entry leaves open has nothing to do with the next.
+            self.t.brackets = Brackets::new(style.note);
             self.entry(&item, None, None);
             self.close();
             if let Some(kids) = self.t.root.first_mut().and_then(|b| b.kids_mut()) {

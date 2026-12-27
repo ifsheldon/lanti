@@ -479,13 +479,40 @@ pub fn is_date(v: &str) -> bool {
     matches!(v, "locator-date" | "issued" | "event-date" | "accessed" | "original-date" | "publication-date" | "available-date" | "submitted" | "alt-issued" | "alt-event")
 }
 
+/// Who may have made a work, the first of them first (`NAME_VARIABLES`).
+pub const NAMES: [&str; 28] = [
+    "author",
+    "chair",
+    "collection-editor",
+    "compiler",
+    "composer",
+    "container-author",
+    "contributor",
+    "curator",
+    "director",
+    "editor",
+    "editor-translator",
+    "editorial-director",
+    "executive-producer",
+    "guest",
+    "host",
+    "illustrator",
+    "interviewer",
+    "narrator",
+    "organizer",
+    "original-author",
+    "performer",
+    "producer",
+    "recipient",
+    "reviewed-author",
+    "script-writer",
+    "series-creator",
+    "translator",
+    "commenter",
+];
+
 pub fn is_name(v: &str) -> bool {
-    matches!(
-        v,
-        "author" | "chair" | "collection-editor" | "compiler" | "composer" | "container-author" | "contributor" | "curator" | "director" | "editor" | "editor-translator" | "editorial-director"
-            | "executive-producer" | "guest" | "host" | "illustrator" | "interviewer" | "narrator" | "organizer" | "original-author" | "performer" | "producer" | "recipient" | "reviewed-author"
-            | "script-writer" | "series-creator" | "translator" | "commenter"
-    )
+    NAMES.contains(&v)
 }
 
 pub fn is_numeric(v: &str) -> bool {
