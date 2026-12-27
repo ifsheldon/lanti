@@ -1,11 +1,11 @@
 name: Release
 
 # Builds the desktop app and the CLI for macOS, Linux and Windows from one commit, on GitHub's own
-# runners (macOS on the owner's Mac when asked, below). With `draft`, it then signs their checksums
+# runners (macOS and the compiling for Windows on the owner's when asked, below). With `draft`, it then signs their checksums
 # and leaves a draft release on GitHub, which the owner looks at and publishes: as the latest
 # release, never as a pre-release, because the apps read only the one marked Latest.
 #
-# - build-* run the repository's code, read-only, with no environment and no secret.
+# - compile-* and build-* run the repository's code, read-only, with no environment and no secret.
 # - sign-macos and draft run in the `release` environment, which holds the keys: Apple's for the
 #   one, RELEASE_SIGNING_KEY and RPM_SIGNING_KEY for the other. They check out only the release scripts and the files
 #   that name the product, check every artifact against the digest its build reported, and run none
@@ -16,8 +16,10 @@ name: Release
 # scripts/release-on-this-mac.sh then runs this workflow with `macos_runner`, `macos_sign_runner`
 # and `macos_check_runner`: the labels of runners it starts, each in a virtual machine that takes
 # one job, the macOS build, its signing or the check of what was signed, and is deleted after it.
-# So Apple's keys never reach a machine that ran the repository's code. No other workflow runs there
-# (ci.yml runs strangers' pull requests), so no label is written here.
+# So Apple's keys never reach a machine that ran the repository's code. scripts/build-on-this-linux.sh
+# does the same for compile-windows, the longest job here (`windows_x64_runner`, `windows_arm64_runner`),
+# and for trial.yml. No other workflow runs on them (ci.yml runs strangers' pull requests), so no label
+# is written here.
 on:
   workflow_dispatch:
     inputs:
@@ -34,6 +36,14 @@ on:
         type: string
         default: ""
       macos_check_runner:
+        description: Leave empty, too
+        type: string
+        default: ""
+      windows_x64_runner:
+        description: Leave empty, too (scripts/build-on-this-linux.sh)
+        type: string
+        default: ""
+      windows_arm64_runner:
         description: Leave empty, too
         type: string
         default: ""
@@ -75,47 +85,77 @@ jobs:
 
   # ---- Build: the repository's code; no environment, no secrets ---------------
 
-  build-linux-x64:
-    name: Linux x64
+  # The builds of one architecture's packages, at the same time (scripts/release-linux.sh). The static
+  # CLI's is a package by itself; the other two are binaries for build-linux.
+  compile-linux:
+    name: Linux ${{ matrix.arch }}, ${{ matrix.part }}
     needs: plan
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+        part: [app, cli, static]
     env: &build-env
       READER_VERSION: ${{ needs.plan.outputs.version }}
       READER_RELEASE_SEQUENCE: ${{ needs.plan.outputs.sequence }}
+    # A name for each: of one that the matrix's jobs share, only the last would be left.
     outputs:
-      digest: ${{ steps.upload.outputs.digest }}
+      x64-app: ${{ steps.digest.outputs.x64-app }}
+      x64-cli: ${{ steps.digest.outputs.x64-cli }}
+      x64-static: ${{ steps.digest.outputs.x64-static }}
+      arm64-app: ${{ steps.digest.outputs.arm64-app }}
+      arm64-cli: ${{ steps.digest.outputs.arm64-cli }}
+      arm64-static: ${{ steps.digest.outputs.arm64-static }}
     steps:
       - *checkout
       - &toolchain
         name: The pinned toolchain (rust-toolchain.toml)
         run: rustup toolchain install
       - name: Build
-        run: scripts/release-linux.sh "$RUNNER_TEMP/dist"
+        run: scripts/release-linux.sh --only ${{ matrix.part }} "$RUNNER_TEMP/dist"
       - id: upload
         uses: ./.github/release/upload
         with:
-          name: linux-x64
+          # What starts with "part-" isn't a release file, and the draft doesn't take it.
+          name: ${{ matrix.part != 'static' && 'part-' || '' }}linux-${{ matrix.arch }}-${{ matrix.part }}
           path: ${{ runner.temp }}/dist
+      - id: digest
+        run: echo "${{ matrix.arch }}-${{ matrix.part }}=${{ steps.upload.outputs.digest }}" >> "$GITHUB_OUTPUT"
 
-  build-linux-arm64:
-    name: Linux arm64
-    needs: plan
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 240
+  build-linux:
+    name: Linux ${{ matrix.arch }}
+    needs: [plan, compile-linux]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    strategy: &both
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
     env: *build-env
-    outputs:
-      digest: ${{ steps.upload.outputs.digest }}
+    outputs: &both-digests
+      x64: ${{ steps.digest.outputs.x64 }}
+      arm64: ${{ steps.digest.outputs.arm64 }}
     steps:
       - *checkout
       - *toolchain
-      - name: Build
-        run: scripts/release-linux.sh "$RUNNER_TEMP/dist"
+      - uses: ./.github/release/download
+        with:
+          pattern: part-linux-${{ matrix.arch }}-*
+          digests: >-
+            part-linux-${{ matrix.arch }}-app=${{ needs.compile-linux.outputs[format('{0}-app', matrix.arch)] }}
+            part-linux-${{ matrix.arch }}-cli=${{ needs.compile-linux.outputs[format('{0}-cli', matrix.arch)] }}
+      - name: Package
+        run: scripts/release-linux.sh --only package "$RUNNER_TEMP/in" "$RUNNER_TEMP/dist"
       - id: upload
         uses: ./.github/release/upload
         with:
-          name: linux-arm64
+          name: linux-${{ matrix.arch }}
           path: ${{ runner.temp }}/dist
+      - &arch-digest
+        id: digest
+        run: echo "${{ matrix.arch }}=${{ steps.upload.outputs.digest }}" >> "$GITHUB_OUTPUT"
 
   # The browser extension, for the macOS app to carry it to Safari (scripts/bundle-macos.sh).
   build-extension:
@@ -161,49 +201,59 @@ jobs:
           name: macos
           path: ${{ runner.temp }}/dist
 
-  build-windows-x64:
-    name: Windows x64
+  # Compiled apart from the packing, so another machine than GitHub's can do it, whose processor needn't
+  # be the one the files are for.
+  compile-windows:
+    name: Windows ${{ matrix.arch }}, compiled
     needs: plan
-    runs-on: windows-2025
+    runs-on: >-
+      ${{ matrix.arch == 'arm64' && (inputs.windows_arm64_runner || 'windows-11-arm')
+      || (inputs.windows_x64_runner || 'windows-2025') }}
     timeout-minutes: 240
-    env:
+    strategy: *both
+    env: &windows-env
       READER_VERSION: ${{ needs.plan.outputs.version }}
       READER_RELEASE_SEQUENCE: ${{ needs.plan.outputs.sequence }}
-      READER_WINDOWS_ARCH: x86_64
-    outputs:
-      digest: ${{ steps.upload.outputs.digest }}
+      READER_WINDOWS_ARCH: ${{ matrix.arch == 'arm64' && 'aarch64' || 'x86_64' }}
+    outputs: *both-digests
     steps:
       - *checkout
       - *toolchain
-      - &build-windows
-        name: Build
-        run: scripts/release-windows.sh "$(cygpath -u "$RUNNER_TEMP")/dist"
+      - name: Compile
+        run: scripts/release-windows.sh --compile "$(cygpath -u "$RUNNER_TEMP")/dist"
       - id: upload
         uses: ./.github/release/upload
         with:
-          name: windows-x64
+          name: part-windows-${{ matrix.arch }}
           path: ${{ runner.temp }}/dist
+      - *arch-digest
 
-  build-windows-arm64:
-    name: Windows arm64
-    needs: plan
-    runs-on: windows-11-arm
-    timeout-minutes: 240
-    env:
-      READER_VERSION: ${{ needs.plan.outputs.version }}
-      READER_RELEASE_SEQUENCE: ${{ needs.plan.outputs.sequence }}
-      READER_WINDOWS_ARCH: aarch64
-    outputs:
-      digest: ${{ steps.upload.outputs.digest }}
+  # On GitHub's own Windows of that processor: here the files first run, and the setup is installed.
+  build-windows:
+    name: Windows ${{ matrix.arch }}
+    needs: [plan, compile-windows]
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-2025' }}
+    timeout-minutes: 60
+    strategy: *both
+    env: *windows-env
+    outputs: *both-digests
     steps:
       - *checkout
       - *toolchain
-      - *build-windows
+      - uses: ./.github/release/download
+        with:
+          pattern: part-windows-${{ matrix.arch }}
+          digests: part-windows-${{ matrix.arch }}=${{ needs.compile-windows.outputs[matrix.arch] }}
+      - name: Package, install and uninstall
+        run: |
+          temp=$(cygpath -u "$RUNNER_TEMP")
+          scripts/release-windows.sh --package "$temp/in/part-windows-${{ matrix.arch }}" "$temp/dist"
       - id: upload
         uses: ./.github/release/upload
         with:
-          name: windows-arm64
+          name: windows-${{ matrix.arch }}
           path: ${{ runner.temp }}/dist
+      - *arch-digest
 
   audit:
     name: Known vulnerabilities
@@ -287,7 +337,7 @@ jobs:
 
   draft:
     name: Sign and draft
-    needs: [plan, audit, build-linux-x64, build-linux-arm64, sign-macos, verify-macos, build-windows-x64, build-windows-arm64]
+    needs: [plan, audit, compile-linux, build-linux, sign-macos, verify-macos, build-windows]
     if: ${{ inputs.draft && github.ref == 'refs/heads/lanti' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -313,11 +363,13 @@ jobs:
         with:
           pattern: "{linux,signed-macos,windows}*"
           digests: >-
-            linux-x64=${{ needs.build-linux-x64.outputs.digest }}
-            linux-arm64=${{ needs.build-linux-arm64.outputs.digest }}
+            linux-x64=${{ needs.build-linux.outputs.x64 }}
+            linux-arm64=${{ needs.build-linux.outputs.arm64 }}
+            linux-x64-static=${{ needs.compile-linux.outputs.x64-static }}
+            linux-arm64-static=${{ needs.compile-linux.outputs.arm64-static }}
             signed-macos=${{ needs.sign-macos.outputs.digest }}
-            windows-x64=${{ needs.build-windows-x64.outputs.digest }}
-            windows-arm64=${{ needs.build-windows-arm64.outputs.digest }}
+            windows-x64=${{ needs.build-windows.outputs.x64 }}
+            windows-arm64=${{ needs.build-windows.outputs.arm64 }}
       - name: Get rpm's tools
         run: |
           sudo apt-get update
