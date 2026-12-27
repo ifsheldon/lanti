@@ -315,18 +315,18 @@ fn open_bib(path: &Path, in_place: bool) -> Result<(RefFile, Source<'_>), Fail> 
     };
     let file = RefFile::read(&disk, path.extension().map(|e| e.to_string_lossy()).as_deref()).map_err(|e| fail(e.at(path)))?;
     if !file.is_bib() {
-        return Err(fail(Error::new("invalid_argument", format!("it is {}, and only .bib files are changed where they are", file.format.name)).at(path)).hint(format!("`{BIN} lib file convert` makes a .bib of it")));
+        return Err(fail(Error::new("invalid_argument", format!("it is {}, and only .bib files are changed where they are", file.format().name)).at(path)).hint(format!("`{BIN} lib file convert` makes a .bib of it")));
     }
     Ok((file, Source { path, disk, held }))
 }
 
 fn unread(f: &RefFile) -> Vec<UnreadDoc> {
-    f.unread.iter().map(|u| UnreadDoc { line: u.line, record: u.record, message: u.message.clone() }).collect()
+    f.unread().iter().map(|u| UnreadDoc { line: u.line, record: u.record, message: u.message.clone() }).collect()
 }
 
 /// Say on stderr what can't be read.
 fn note_unread(file: &Path, f: &RefFile, left: &str) {
-    for u in &f.unread {
+    for u in f.unread() {
         let at = u.line.map(|l| format!(":{l}")).or_else(|| u.record.map(|r| format!("#{r}"))).unwrap_or_default();
         warn(format!("{}{at}: can't be read, {left}: {}", file.display(), u.message));
     }
@@ -340,7 +340,7 @@ fn show(a: &FileShowArgs, g: &Global) -> Result<(), Fail> {
     let f = open(&a.file)?;
     let suggested = f.conventional_keys();
     let records: Vec<FileRecordDoc> = f
-        .entries
+        .entries()
         .iter()
         .zip(suggested)
         .enumerate()
@@ -357,11 +357,11 @@ fn show(a: &FileShowArgs, g: &Global) -> Result<(), Fail> {
         })
         .collect();
     if g.json {
-        return print_json(&LibFileShowDoc { schema: schema("lib-file-show"), file: shown(&a.file), format: f.format.id.into(), format_name: f.format.name.into(), unread: unread(&f), records });
+        return print_json(&LibFileShowDoc { schema: schema("lib-file-show"), file: shown(&a.file), format: f.format().id.into(), format_name: f.format().name.into(), unread: unread(&f), records });
     }
     note_unread(&a.file, &f, "left out");
-    line(format!("{}, {} {}", f.format.name, records.len(), if records.len() == 1 { "record" } else { "records" }))?;
-    for (e, r) in f.entries.iter().zip(&records) {
+    line(format!("{}, {} {}", f.format().name, records.len(), if records.len() == 1 { "record" } else { "records" }))?;
+    for (e, r) in f.entries().iter().zip(&records) {
         let who = short_people(e);
         let parts: Vec<&str> = [who.as_str(), r.year.as_deref().unwrap_or_default(), r.title.as_deref().unwrap_or_default()].into_iter().filter(|p| !p.is_empty()).collect();
         line(format!("{}\t{}", r.key.as_deref().unwrap_or("-"), parts.join(", ")))?;
@@ -415,7 +415,7 @@ fn convert(a: &FileConvertArgs, g: &Global) -> Result<(), Fail> {
     let output = to.filter(|_| written).map(shown);
     if g.json {
         let lost = c.lost.into_iter().map(|l| LostDoc::of(l.record.and_then(|r| c.keys.get(r).cloned()), l.loss)).collect();
-        print_json(&LibFileConvertDoc { schema: schema("lib-file-convert"), file: shown(&a.file), from: f.format.id.into(), to: target.id().into(), keys: c.keys, unread: unread(&f), lost, written, text: (written && to.is_none()).then_some(c.text), output })?;
+        print_json(&LibFileConvertDoc { schema: schema("lib-file-convert"), file: shown(&a.file), from: f.format().id.into(), to: target.id().into(), keys: c.keys, unread: unread(&f), lost, written, text: (written && to.is_none()).then_some(c.text), output })?;
     } else if let Some(o) = &output {
         note(format!("wrote {} records to {o} as {}", c.keys.len(), target.name()));
     } else if written {
@@ -468,11 +468,11 @@ fn put(source: &Source, f: &mut RefFile, new: String, output: Option<&str>, forc
 fn rekey(a: &FileRekeyArgs, g: &Global) -> Result<(), Fail> {
     let (mut f, source) = open_bib(&a.file, over_itself(&a.file, a.output.as_deref()) && !a.dry_run)?;
     let changes: Vec<(usize, String)> = if a.keys.is_empty() {
-        f.conventional_keys().into_iter().enumerate().filter(|(i, k)| f.entries.get(*i).is_some_and(|e| e.key != *k)).collect()
+        f.conventional_keys().into_iter().enumerate().filter(|(i, k)| f.entries().get(*i).is_some_and(|e| e.key != *k)).collect()
     } else {
         a.keys.iter().map(|(old, new)| Ok((place(&f, old)?, new.trim().to_string()))).collect::<Result<_, Fail>>()?
     };
-    let keys: Vec<RekeyDoc> = changes.iter().filter_map(|(i, new)| Some(RekeyDoc { old: f.entries.get(*i)?.key.clone(), new: new.clone() })).filter(|k| k.old != k.new).collect();
+    let keys: Vec<RekeyDoc> = changes.iter().filter_map(|(i, new)| Some(RekeyDoc { old: f.entries().get(*i)?.key.clone(), new: new.clone() })).filter(|k| k.old != k.new).collect();
     let new = f.rekeyed(&changes).map_err(fail)?;
     note_unread(&a.file, &f, "left as it is");
     let (output, text) = put(&source, &mut f, new, a.output.as_deref(), a.force, a.dry_run)?;
@@ -488,7 +488,7 @@ fn rekey(a: &FileRekeyArgs, g: &Global) -> Result<(), Fail> {
     if keys.is_empty() {
         note("every key is as it should be: nothing changed");
     } else {
-        note(format!("{} {} of {} keys{}", if a.dry_run { "would change" } else { "changed" }, keys.len(), f.entries.len(), if a.dry_run { "" } else { "; a paper's \\cite of an old one has to be changed there" }));
+        note(format!("{} {} of {} keys{}", if a.dry_run { "would change" } else { "changed" }, keys.len(), f.entries().len(), if a.dry_run { "" } else { "; a paper's \\cite of an old one has to be changed there" }));
     }
     Ok(())
 }
@@ -513,7 +513,7 @@ fn edit(a: &FileEditArgs, g: &Global) -> Result<(), Fail> {
     }
     if !a.delete.is_empty() {
         let gone: Vec<usize> = a.delete.iter().map(|k| place(&f, k)).collect::<Result<_, _>>()?;
-        let named: Vec<String> = f.left_dangling(&gone).into_iter().filter_map(|(i, field)| Some(format!("{}'s {field}", f.entries.get(i)?.key))).collect();
+        let named: Vec<String> = f.left_dangling(&gone).into_iter().filter_map(|(i, field)| Some(format!("{}'s {field}", f.entries().get(i)?.key))).collect();
         if !named.is_empty() && !a.force {
             return Err(Fail::of("invalid_argument", format!("{} would name no entry", named.join(", "))).hint("--force deletes it all the same"));
         }
@@ -548,7 +548,7 @@ fn duplicates(a: &FileDuplicatesArgs, g: &Global) -> Result<(), Fail> {
         .into_iter()
         .map(|s| SameDoc {
             rule: s.rule.map(|r| r.code().to_string()),
-            keys: s.entries.iter().filter_map(|i| f.entries.get(*i).map(|e| &e.key).filter(|k| !k.is_empty()).or_else(|| made.get(*i)).cloned()).collect(),
+            keys: s.entries.iter().filter_map(|i| f.entries().get(*i).map(|e| &e.key).filter(|k| !k.is_empty()).or_else(|| made.get(*i)).cloned()).collect(),
             records: s.entries.iter().map(|i| i + 1).collect(),
         })
         .collect();
@@ -567,6 +567,6 @@ fn duplicates(a: &FileDuplicatesArgs, g: &Global) -> Result<(), Fail> {
 
 /// The record of a reference file `lib add --only` names, by key or by number (from 1).
 pub fn record(f: &RefFile, wanted: &str) -> Result<usize, Fail> {
-    let by_number = || wanted.parse::<usize>().ok()?.checked_sub(1).filter(|i| *i < f.entries.len());
+    let by_number = || wanted.parse::<usize>().ok()?.checked_sub(1).filter(|i| *i < f.entries().len());
     f.find(wanted).or_else(by_number).map_or_else(|| place(f, wanted), Ok)
 }

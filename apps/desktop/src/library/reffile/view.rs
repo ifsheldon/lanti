@@ -128,7 +128,7 @@ fn convert_menu(s: &mut App) {
     if !super::commit(s) {
         return;
     }
-    let from = doc(s).and_then(Doc::file).map(|f| f.format.id);
+    let from = doc(s).and_then(Doc::file).map(|f| f.format().id);
     let rows = Target::ALL.into_iter().filter(|f| Some(f.id()) != from).fold(Rows::new(), |rows, f| rows.item(MenuItem::new(f.id(), f.name())));
     crate::own_menu::open(s, t::library_file_convert(), rows.done(), At::Under(CONVERT.into()), |s, picked, _| {
         if let Some(f) = Target::ALL.into_iter().find(|f| f.id() == picked) {
@@ -157,7 +157,7 @@ fn more_menu(s: &mut App) {
 /// The records that couldn't be read: where each is and why. The others show all the same.
 fn unread(d: &Doc, k: &Kit) -> Option<El> {
     let c = &k.c;
-    let bad = d.file().map(|f| &f.unread).filter(|u| !u.is_empty())?;
+    let bad = d.file().map(|f| f.unread()).filter(|u| !u.is_empty())?;
     let lines = bad.iter().map(|u| {
         let at = match (u.line, u.record) {
             (Some(n), _) => t::library_file_line(n as u64),
@@ -175,7 +175,7 @@ fn unread(d: &Doc, k: &Kit) -> Option<El> {
 fn becomes(d: &Doc, k: &Kit) -> Option<El> {
     let c = &k.c;
     let was = &d.origin.as_ref()?.shown.file;
-    let words = text(t::library_file_becomes(was.format.name)).font(k.ty.small).color(c.text_muted).wrap();
+    let words = text(t::library_file_becomes(was.format().name)).font(k.ty.small).color(c.text_muted).wrap();
     Some(kit::strip("file-becomes", icon(&ic::INFO, 16.0).color(c.icon_muted), words, k))
 }
 

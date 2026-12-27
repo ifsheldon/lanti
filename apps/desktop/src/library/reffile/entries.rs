@@ -39,7 +39,7 @@ pub fn delete_command(s: &mut App, _tx: &mut Tx) {
 pub(super) fn named_by(file: &RefFile, gone: &[usize]) -> Vec<String> {
     let mut by: Vec<usize> = file.left_dangling(gone).into_iter().map(|(i, _)| i).collect();
     by.dedup();
-    by.into_iter().filter_map(|i| file.entries.get(i)).map(|e| e.key.clone()).collect()
+    by.into_iter().filter_map(|i| file.entries().get(i)).map(|e| e.key.clone()).collect()
 }
 
 pub(super) fn delete(s: &mut App, id: u64, gone: &[usize]) {
@@ -59,7 +59,7 @@ pub(super) fn delete(s: &mut App, id: u64, gone: &[usize]) {
 pub(super) fn copy_keys(s: &mut App, tx: &mut Tx) {
     let Some(d) = doc(s) else { return };
     let Some(f) = d.file() else { return };
-    let keys: Vec<&str> = d.targets().into_iter().filter_map(|i| f.entries.get(i)).map(|e| e.key.as_str()).filter(|k| !k.is_empty()).collect();
+    let keys: Vec<&str> = d.targets().into_iter().filter_map(|i| f.entries().get(i)).map(|e| e.key.as_str()).filter(|k| !k.is_empty()).collect();
     if keys.is_empty() {
         return;
     }
@@ -81,7 +81,7 @@ pub fn copy_bibtex(s: &mut App, tx: &mut Tx) {
 
 /// Whether there is a project to add to.
 pub(super) fn can_add(s: &App) -> bool {
-    s.library.data.is_some() && !s.library.stale() && doc(s).and_then(Doc::file).is_some_and(|f| !f.entries.is_empty())
+    s.library.data.is_some() && !s.library.stale() && doc(s).and_then(Doc::file).is_some_and(|f| !f.entries().is_empty())
 }
 
 /// Add the entries selected to the project shown, in the collection picked there; with several
@@ -108,7 +108,7 @@ pub fn rekey_command(s: &mut App, _tx: &mut Tx) {
         return;
     }
     let Some((id, f)) = doc(s).and_then(|d| Some((d.id, d.file()?))) else { return };
-    let rows: Vec<ask::Rename> = f.conventional_keys().into_iter().enumerate().filter_map(|(entry, new)| f.entries.get(entry).filter(|e| e.key != new).map(|e| ask::Rename { entry, old: e.key.clone(), new, on: true })).collect();
+    let rows: Vec<ask::Rename> = f.conventional_keys().into_iter().enumerate().filter_map(|(entry, new)| f.entries().get(entry).filter(|e| e.key != new).map(|e| ask::Rename { entry, old: e.key.clone(), new, on: true })).collect();
     if rows.is_empty() {
         return notice::show(s, t::library_file_keys_fine().to_string(), None);
     }
@@ -128,5 +128,5 @@ pub fn duplicates_command(s: &mut App, _tx: &mut Tx) {
 
 /// A file with entries is showing (the commands above).
 pub fn has_entries(s: &App) -> bool {
-    doc(s).and_then(Doc::file).is_some_and(|f| !f.entries.is_empty())
+    doc(s).and_then(Doc::file).is_some_and(|f| !f.entries().is_empty())
 }

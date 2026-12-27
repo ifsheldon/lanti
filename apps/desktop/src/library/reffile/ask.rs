@@ -295,7 +295,7 @@ pub(in crate::library) fn lost_name(kind: &LossKind) -> String {
 
 fn lossy(w: &Writing, open: &[String], k: &Kit, layer: &mut Vec<El>) {
     let c = &k.c;
-    let keys = |record: Option<usize>| record.and_then(|i| w.file.entries.get(i)).map(|e| e.key.clone()).unwrap_or_default();
+    let keys = |record: Option<usize>| record.and_then(|i| w.file.entries().get(i)).map(|e| e.key.clone()).unwrap_or_default();
     let kinds = by_kind(&w.made.lost).into_iter().enumerate().map(|(i, (kind, count))| {
         let shown = open.iter().any(|o| o == kind.as_str());
         let sign = if shown { &ic::CHEVRON_DOWN } else { &ic::CHEVRON_RIGHT };
@@ -483,7 +483,7 @@ fn twins(s: &App, id: u64, tw: &Twins, k: &Kit, layer: &mut Vec<El>) {
     const COL_W: f32 = 220.0;
     let c = &k.c;
     let Some(f) = s.library.files.open.iter().find(|d| d.id == id).and_then(Doc::file) else { return };
-    let entries: Vec<(usize, &lanti_library::Entry)> = tw.entries.iter().filter_map(|&i| Some((i, f.entries.get(i)?))).collect();
+    let entries: Vec<(usize, &lanti_library::Entry)> = tw.entries.iter().filter_map(|&i| Some((i, f.entries().get(i)?))).collect();
     let mut names: Vec<&str> = Vec::new();
     for field in entries.iter().flat_map(|(_, e)| &e.fields) {
         if !names.contains(&field.name.as_str()) {

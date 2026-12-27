@@ -43,7 +43,7 @@ pub fn panel(s: &App, d: &Doc, k: &Kit, dark: bool) -> El {
     let c = &k.c;
     let pane = col().key("file-detail").role("complementary").label(t::library_details()).w(s.library.panes.detail).h_full().min_h(0.0).fill(tk.bg_surface).border_sides([0.0, 0.0, 0.0, 1.0], tk.border_weak);
     let many = d.targets().len();
-    let Some((at, e)) = d.selected().and_then(|i| Some((i, d.file()?.entries.get(i)?))) else {
+    let Some((at, e)) = d.selected().and_then(|i| Some((i, d.file()?.entries().get(i)?))) else {
         let words = if many > 1 { t::library_items(many as u64) } else { t::library_select_item().to_string() };
         return pane.child(col().w_full().grow(1.0).center().px(24.0).child(text(words).font(k.ty.ui).color(c.text_faint).wrap().align(rune::Align::Center)));
     };
@@ -149,7 +149,7 @@ impl Field for Editor {
     }
 
     fn next(&self, s: &mut App, back: bool, tx: &mut Tx) -> bool {
-        let Some(e) = doc(s).and_then(|d| d.file()?.entries.get(d.selected()?)) else { return false };
+        let Some(e) = doc(s).and_then(|d| d.file()?.entries().get(d.selected()?)) else { return false };
         let all: Vec<&str> = std::iter::once(KEY).chain(e.fields.iter().map(|f| f.name.as_str())).collect();
         let Some(next) = field_editor::beside(&all, &self.0, back).map(str::to_string) else { return false };
         if commit(s) {
@@ -164,7 +164,7 @@ fn start(s: &mut App, field: &str, tx: &mut Tx) {
         return;
     }
     let Some(d) = doc_mut(s) else { return };
-    let Some((at, e)) = d.selected().and_then(|i| Some((i, d.file()?.entries.get(i)?))) else { return };
+    let Some((at, e)) = d.selected().and_then(|i| Some((i, d.file()?.entries().get(i)?))) else { return };
     let typed = Typed::selected(source(e, field));
     d.field = Some(Editing { item: d.row_id(at), field: field.to_string(), typed });
     tx.focus_when_shown(field_key(field), false);
@@ -176,7 +176,7 @@ pub fn commit_in(s: &mut App, id: u64) -> bool {
     d.adding = None;
     let Some(f) = &d.field else { return true };
     let (field, typed) = (f.field.clone(), f.typed.words().to_string());
-    let Some((at, e)) = d.at(&f.item).and_then(|i| Some((i, d.file()?.entries.get(i)?))) else {
+    let Some((at, e)) = d.at(&f.item).and_then(|i| Some((i, d.file()?.entries().get(i)?))) else {
         d.field = None;
         return true;
     };
@@ -267,7 +267,7 @@ impl Field for Naming {
 
 /// The field just named, before it has a value: it is in the file once something is typed.
 fn pending(d: &Doc, k: &Kit) -> Option<El> {
-    let (f, e) = (d.field.as_ref()?, d.selected().and_then(|i| d.file()?.entries.get(i))?);
+    let (f, e) = (d.field.as_ref()?, d.selected().and_then(|i| d.file()?.entries().get(i))?);
     let new = f.field != KEY && e.get(&f.field).is_none();
     new.then(|| pair(None, field_label(&f.field), value(d, &f.field, field_label(&f.field), String::new(), k), k))
 }
@@ -277,7 +277,7 @@ fn add_menu(s: &mut App) {
         return;
     }
     let Some(d) = doc(s) else { return };
-    let Some(e) = d.selected().and_then(|i| d.file()?.entries.get(i)) else { return };
+    let Some(e) = d.selected().and_then(|i| d.file()?.entries().get(i)) else { return };
     let rows = USUAL.into_iter().filter(|n| e.get(n).is_none()).fold(Rows::new(), |r, n| r.item(MenuItem::new(n, field_label(n))));
     let rows = rows.group().item(MenuItem::new(".other", t::library_file_other_field())).done();
     crate::own_menu::open(s, t::library_file_add_field(), rows, At::Under(ADD.into()), |s, picked, tx| {

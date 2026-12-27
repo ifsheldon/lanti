@@ -51,11 +51,9 @@ enum Body {
 }
 
 pub struct RefFile {
-    pub format: &'static Format,
-    /// The records, each as the entry `ref.bib` would get, a macro of the file's written out.
-    /// Without a key when its record has none.
-    pub entries: Vec<Entry>,
-    pub unread: Vec<Unread>,
+    format: &'static Format,
+    entries: Vec<Entry>,
+    unread: Vec<Unread>,
     /// The same with what their `crossref` gives them, when any has one.
     whole: Option<Vec<Entry>>,
     body: Body,
@@ -124,6 +122,20 @@ impl RefFile {
         let loose = bibtex::parse_loose(&text);
         let entries = shown(&loose, text.contains('\r'));
         RefFile { format: Target::Bibtex.format(), whole: bibtex::inherit(&entries), entries, unread: broken(&loose), body: Body::Bib { text, coding, loose } }
+    }
+
+    pub fn format(&self) -> &'static Format {
+        self.format
+    }
+
+    /// The records, each as the entry `ref.bib` would get, a macro of the file's written out.
+    /// Without a key when its record has none.
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    pub fn unread(&self) -> &[Unread] {
+        &self.unread
     }
 
     /// The records with what they have from the entry their `crossref` names (its year, its
