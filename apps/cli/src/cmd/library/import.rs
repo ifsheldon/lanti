@@ -92,6 +92,9 @@ pub struct ImportProblemDoc {
     /// `relate_failed`.
     code: String,
     message: String,
+    /// What puts it right, where one command does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hint: Option<String>,
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -269,7 +272,11 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
     let mut problems: BTreeMap<String, usize> = BTreeMap::new();
     let mut results = Vec::with_capacity(report.items.len());
     let count = |f: fn(&zotero::Status) -> bool| report.items.iter().filter(|i| f(&i.status)).count();
-    let problem = |x: &zotero::Problem| ImportProblemDoc { code: x.kind.code().to_string(), message: x.message.clone() };
+    let problem = |x: &zotero::Problem| ImportProblemDoc {
+        code: x.kind.code().to_string(),
+        message: x.message.clone(),
+        hint: matches!(x.kind, zotero::ProblemKind::LinkFailed(_)).then(|| format!("`{BIN} lib link` links it")),
+    };
     for x in report.items.iter().flat_map(|i| &i.problems).chain(report.note_problems.iter().map(|(_, x)| x)) {
         *problems.entry(x.kind.code().to_string()).or_default() += 1;
     }
@@ -326,8 +333,8 @@ fn print_doc(doc: &LibImportDoc) -> Result<(), Fail> {
     for r in &doc.results {
         for x in &r.problems {
             warn(format!("{}: {}", r.key, x.message));
-            if x.code == "link_failed" {
-                note(format!("`{BIN} lib link` links it"));
+            if let Some(h) = &x.hint {
+                note(h);
             }
         }
         if let Some(e) = &r.error {

@@ -28,6 +28,9 @@ pub struct ProblemDoc {
     /// The file or folder, relative to the project root.
     path: String,
     message: String,
+    /// What puts it right, where one command does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hint: Option<String>,
 }
 
 /// `lanti.lib-check/1`
@@ -44,6 +47,15 @@ pub struct LibCheckDoc {
     problems: Vec<ProblemDoc>,
 }
 
+fn hint(p: &check::Problem) -> Option<String> {
+    let key = p.key.as_ref()?;
+    match p.code {
+        "reserved_key" => Some(format!("`{BIN} lib rename {key} NEW` gives it another")),
+        "related_missing" => Some(format!("`{BIN} lib unrelate {key}` takes it out")),
+        _ => None,
+    }
+}
+
 pub(super) fn check_cmd(a: &CheckArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = find_project(at)?;
     let lib = scan::scan(&p);
@@ -56,17 +68,13 @@ pub(super) fn check_cmd(a: &CheckArgs, at: &ProjectArgs, g: &Global) -> Result<(
         errors,
         warnings: problems.len() - errors,
         hashes: !a.no_hash,
-        problems: problems.iter().map(|p| ProblemDoc { code: p.code.to_string(), severity: p.severity.as_str().to_string(), key: p.key.clone(), path: p.path.clone(), message: p.message.clone() }).collect(),
+        problems: problems.iter().map(|p| ProblemDoc { code: p.code.to_string(), severity: p.severity.as_str().to_string(), key: p.key.clone(), path: p.path.clone(), message: p.message.clone(), hint: hint(p) }).collect(),
     };
     if g.json {
         print_json(&doc)?;
     } else {
         for pr in &doc.problems {
-            let cure = match (pr.code.as_str(), &pr.key) {
-                ("reserved_key", Some(k)) => format!("; `{BIN} lib rename {k} NEW` gives it another"),
-                ("related_missing", Some(k)) => format!("; `{BIN} lib unrelate {k}` takes it out"),
-                _ => String::new(),
-            };
+            let cure = pr.hint.as_ref().map_or_default(|h| format!("; {h}"));
             line(format!("{}[{}] {}: {}{cure}", pr.severity, pr.code, pr.path, pr.message))?;
         }
         line(format!("{} items, {} errors, {} warnings", doc.items, doc.errors, doc.warnings))?;
