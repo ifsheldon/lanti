@@ -70,36 +70,6 @@ pub enum What {
     Collection(Collection),
 }
 
-impl What {
-    /// What `arg` names in `lib`: with a `/` in it a collection; else the item of that key
-    /// (`@KEY` too), or the collection of that name at the top. One that is both is refused.
-    pub fn named(lib: &Library, arg: &str) -> Result<What> {
-        if arg.contains('/') {
-            let parts = lib.collection(arg)?;
-            if parts.is_empty() {
-                return Err(invalid(format!("`{arg}` is the whole project: name the collections and items in it")));
-            }
-            return match find_collection(lib, &parts) {
-                Err(e) if arg.starts_with('@') && e.code == "no_such_collection" => Err(invalid(format!("`{arg}` is a file of an item, and this takes items (KEY or @KEY) and collections"))),
-                found => found.map(|_| What::Collection(parts)),
-            };
-        }
-        let k = arg.trim_prefix('@');
-        // What can't be a collection's path isn't one.
-        let coll = lib.collection(arg).ok().filter(|c| lib.collections.contains(c));
-        match (lib.is_taken(k), coll) {
-            (true, Some(_)) => Err(invalid(format!("{arg} is both an item and a collection: `{arg}/` names the collection, `@{arg}` the item"))),
-            (true, None) => Ok(What::Item(k.to_string())),
-            (false, Some(c)) => Ok(What::Collection(c)),
-            (false, None) => Err(match lib.find(k) {
-                // A folder that can't be read: it may be in there.
-                Err(e) if e.code != "no_such_item" => e,
-                _ => Error::new("no_such_item", format!("no item or collection {arg} in the project at {}", lib.project.root.display())),
-            }),
-        }
-    }
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct Options {
     /// The collection at the target it all goes into (folders below a reference directory);
@@ -215,6 +185,12 @@ fn find_collection(lib: &Library, parts: &Collection) -> Result<Source> {
         return Err(collection::missing(&lib.project, parts));
     }
     Ok(Source { parts: parts.clone(), roots })
+}
+
+/// Whether `parts` is a collection of `lib`'s project that can be copied, moved or deleted: why not
+/// when it isn't there, is an item, or is reached through a link.
+pub fn check_collection(lib: &Library, parts: &Collection) -> Result<()> {
+    find_collection(lib, parts).map(drop)
 }
 
 /// The item `k` names, which has to be in the collection `from` (or below it) when one is given.

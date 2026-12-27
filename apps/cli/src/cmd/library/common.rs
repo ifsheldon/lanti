@@ -10,7 +10,8 @@ pub(super) use lanti_library::project::rel;
 use lanti_library::item::is_own_file;
 use lanti_library::link::Unlinked;
 use lanti_library::listing::short_people;
-use lanti_library::{Collection, Entry, Item, Library, Person, Project, Registry, scan};
+use lanti_library::transfer::{self, What};
+use lanti_library::{Collection, Entry, Error, Item, Library, Person, Project, Registry, scan};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -124,6 +125,35 @@ pub(super) fn global_project() -> Result<Project, Fail> {
 /// `--collection` where something is put: none is the top.
 pub(super) fn given_collection(path: Option<&str>) -> Result<Collection, Fail> {
     Collection::parse(path.unwrap_or_default()).map_err(fail)
+}
+
+/// What `arg` names in `lib`: with a `/` in it a collection; else the item of that key
+/// (`@KEY` too), or the collection of that name at the top. One that is both is refused.
+pub(super) fn what_named(lib: &Library, arg: &str) -> lanti_library::Result<What> {
+    let invalid = |m: String| Error::new("invalid_argument", m);
+    if arg.contains('/') {
+        let parts = lib.collection(arg)?;
+        if parts.is_empty() {
+            return Err(invalid(format!("`{arg}` is the whole project: name the collections and items in it")));
+        }
+        return match transfer::check_collection(lib, &parts) {
+            Err(e) if arg.starts_with('@') && e.code == "no_such_collection" => Err(invalid(format!("`{arg}` is a file of an item, and this takes items (KEY or @KEY) and collections"))),
+            found => found.map(|()| What::Collection(parts)),
+        };
+    }
+    let k = arg.trim_prefix('@');
+    // What can't be a collection's path isn't one.
+    let coll = lib.collection(arg).ok().filter(|c| lib.collections.contains(c));
+    match (lib.is_taken(k), coll) {
+        (true, Some(_)) => Err(invalid(format!("{arg} is both an item and a collection: `{arg}/` names the collection, `@{arg}` the item"))),
+        (true, None) => Ok(What::Item(k.to_string())),
+        (false, Some(c)) => Ok(What::Collection(c)),
+        (false, None) => Err(match lib.find(k) {
+            // A folder that can't be read: it may be in there.
+            Err(e) if e.code != "no_such_item" => e,
+            _ => Error::new("no_such_item", format!("no item or collection {arg} in the project at {}", lib.project.root.display())),
+        }),
+    }
 }
 
 pub(super) fn path_str(p: &Path) -> String {

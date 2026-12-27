@@ -4,7 +4,7 @@
 //! The source is the project `--project`/`--global`/the current folder picks, as for every
 //! command; the target is `--to-project DIR` or `--to-global`, else the source itself.
 
-use super::common::{BadLinkDoc, ErrorDoc, bad_links, ended, given_collection, global_project, rel, warn, warn_of_links};
+use super::common::{BadLinkDoc, ErrorDoc, bad_links, ended, given_collection, global_project, rel, warn, warn_of_links, what_named};
 use super::ingest::ExistingDoc;
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::out::{Fail, err_line, line, note, print_json, quiet};
@@ -238,7 +238,7 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
     let (mut what, mut results) = (Vec::new(), Vec::new());
     for w in &a.what {
         // One that names nothing is its own failure, the rest go ahead.
-        let named = if mode == Mode::Link { Ok(What::Item(w.clone())) } else { What::named(&src, w) };
+        let named = if mode == Mode::Link { Ok(What::Item(w.clone())) } else { what_named(&src, w) };
         let found = named.and_then(|n| if let What::Item(k) = &n { transfer::item_in(&src, k, from.as_ref()).map(|_| n) } else { Ok(n) });
         match found {
             Ok(n) => what.push(n),

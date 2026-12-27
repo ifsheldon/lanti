@@ -1,7 +1,7 @@
 //! `lib delete`: items and collections to the system's trash, where they can be taken back from
 //! (`lanti_library::delete` says the rules; the app's Delete is the same without its Undo).
 
-use super::common::{BadLinkDoc, ErrorDoc, bad_links, ended, rel, warn_of_links};
+use super::common::{BadLinkDoc, ErrorDoc, bad_links, ended, rel, warn_of_links, what_named};
 use super::{ProjectArgs, ProjectDoc, fail, project, project_doc, schema};
 use crate::Global;
 use crate::out::{Fail, line, print_json};
@@ -62,7 +62,7 @@ pub fn run(a: &DeleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let mut out = Report { p: &p, collections: Vec::new(), results: Vec::new(), first_exit: None };
     let mut dirs = Vec::<PathBuf>::new();
     for w in &a.what {
-        let found = What::named(&lib, w).and_then(|n| match n {
+        let found = what_named(&lib, w).and_then(|n| match n {
             What::Item(k) => {
                 let item = lib.find(&k)?;
                 delete::check_own(item)?;
