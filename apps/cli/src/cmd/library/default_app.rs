@@ -5,7 +5,7 @@ use super::schema;
 use crate::out::{Fail, line, note, print_json};
 use crate::{Global, brand};
 use clap::Args;
-use lanti_default_app::{Answer, App, CHOOSES, Kept, Kind, Status};
+use lanti_default_app::{Answer, App, CHOOSES, Error, Kept, Kind, Status};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -88,10 +88,18 @@ fn said_no(k: &Kind) -> Result<(), Fail> {
     Ok(())
 }
 
+fn why(k: &Kind, e: &Error) -> Fail {
+    let said = format!(".{}: {e}", k.ext);
+    match e {
+        Error::File { .. } => Fail::io(said),
+        Error::System(_) => Fail::unsupported(said),
+    }
+}
+
 fn change(a: &DefaultAppArgs, app: App) -> Result<(), Fail> {
     if CHOOSES {
         note("Windows lets only you choose: its Default apps is open on this app");
-        return lanti_default_app::choose(app).map_err(Fail::unsupported);
+        return lanti_default_app::choose(app).map_err(|e| Fail::unsupported(e.to_string()));
     }
     if cfg!(target_os = "macos") {
         note("macOS may ask you to confirm each change: answer it on the screen (2 minutes each)");
@@ -99,12 +107,12 @@ fn change(a: &DefaultAppArgs, app: App) -> Result<(), Fail> {
     let state = lanti_files::dirs::app_state_dir(brand::BUNDLE_ID).ok_or_else(|| Fail::io("no home folder to find the app's state folder in"))?;
     let kept = Kept::new(state);
     for k in &a.set {
-        if kept.take(app, k).map_err(|e| Fail::unsupported(format!(".{}: {e}", k.ext)))? == Answer::Declined {
+        if kept.take(app, k).map_err(|e| why(k, &e))? == Answer::Declined {
             return said_no(k);
         }
     }
     for k in &a.unset {
-        let answer = kept.give_back(app, k).map_err(|e| Fail::unsupported(format!(".{}: {e}", k.ext)))?;
+        let answer = kept.give_back(app, k).map_err(|e| why(k, &e))?;
         if answer == Answer::Declined {
             return said_no(k);
         }

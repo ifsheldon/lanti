@@ -83,6 +83,27 @@ pub enum Answer {
     Orphan,
 }
 
+/// What went wrong with asking for a kind of file, or with giving it back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Error {
+    /// A file couldn't be read or written: the one that says who had the files before ([`Kept`]), or
+    /// the one macOS is asked about.
+    File { path: PathBuf, why: String },
+    /// The system didn't do it, or can't: its own words where it has some.
+    System(String),
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Error::File { path, why } => write!(f, "{}: {why}", path.display()),
+            Error::System(why) => f.write_str(why),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
 /// Whether only the person can choose, in the system's settings, which [`choose`] opens.
 pub const CHOOSES: bool = cfg!(windows);
 
@@ -98,7 +119,7 @@ pub fn status(app: App, kind: &Kind) -> Status {
 
 /// The system's settings on this app's files, for the person to choose there. An error where
 /// there's no such page ([`CHOOSES`]).
-pub fn choose(app: App) -> Result<(), String> {
+pub fn choose(app: App) -> Result<(), Error> {
     system::choose(app)
 }
 
@@ -132,12 +153,12 @@ impl Kept {
 #[cfg(windows)]
 impl Kept {
     /// The system's settings open: the person chooses there.
-    pub fn take(&self, app: App, _: &Kind) -> Result<Answer, String> {
+    pub fn take(&self, app: App, _: &Kind) -> Result<Answer, Error> {
         choose(app).map(|()| Answer::Choosing)
     }
 
     /// The same.
-    pub fn give_back(&self, app: App, kind: &Kind) -> Result<Answer, String> {
+    pub fn give_back(&self, app: App, kind: &Kind) -> Result<Answer, Error> {
         self.take(app, kind)
     }
 }
@@ -146,28 +167,28 @@ impl Kept {
 impl Kept {
     /// One a line: the type, a tab, the system's name for the app. A file that doesn't read is an
     /// error: taken for an empty one, the next change would write over it.
-    fn read(&self) -> Result<BTreeMap<String, String>, String> {
-        let text = fsio::read_opt(&self.path).map_err(|e| self.why(&e))?.unwrap_or_default();
+    fn read(&self) -> Result<BTreeMap<String, String>, Error> {
+        let text = fsio::read_opt(&self.path).map_err(|e| self.why(e))?.unwrap_or_default();
         Ok(text.lines().filter_map(|l| l.split_once('\t')).map(|(e, a)| (e.to_string(), a.to_string())).collect())
     }
 
     /// The file changed by `f` as it is by then, held meanwhile: the app and the command line both
     /// write it. Not held while the system asks the person, who has two minutes.
-    fn change(&self, f: impl FnOnce(&mut BTreeMap<String, String>)) -> Result<(), String> {
-        let _held = guard::beside(&self.path).map_err(|e| self.why(&e))?;
+    fn change(&self, f: impl FnOnce(&mut BTreeMap<String, String>)) -> Result<(), Error> {
+        let _held = guard::beside(&self.path).map_err(|e| self.why(e))?;
         let mut all = self.read()?;
         f(&mut all);
         let text: String = all.iter().map(|(e, a)| format!("{e}\t{a}\n")).collect();
-        fsio::save(&self.path, text.as_bytes()).map_err(|e| self.why(&e))
+        fsio::save(&self.path, text.as_bytes()).map_err(|e| self.why(e))
     }
 
-    fn why(&self, e: &lanti_library::Error) -> String {
-        format!("{}: {}", self.path.display(), e.message)
+    fn why(&self, e: lanti_library::Error) -> Error {
+        Error::File { path: self.path.clone(), why: e.message }
     }
 
     /// This app opens files of `kind` from now on. The ones that did are kept first; when that
     /// can't be written down nothing changes, for there would be no way back.
-    pub fn take(&self, app: App, kind: &Kind) -> Result<Answer, String> {
+    pub fn take(&self, app: App, kind: &Kind) -> Result<Answer, Error> {
         if status(app, kind) == Status::Ours {
             return Ok(Answer::Done);
         }
@@ -184,7 +205,7 @@ impl Kept {
         })?;
         let set = set_each(system::types(kind).iter().map(|of| (*of, app.id)), kind);
         // Some versions answer that it is done and go on as before.
-        let set = set.and_then(|a| if a == Answer::Done && status(app, kind) != Status::Ours { Err("the system kept the app it had".into()) } else { Ok(a) });
+        let set = set.and_then(|a| if a == Answer::Done && status(app, kind) != Status::Ours { Err(Error::System("the system kept the app it had".into())) } else { Ok(a) });
         if set != Ok(Answer::Done) {
             // What wasn't taken isn't to be given back; the reason above is what matters.
             let not_taken: Vec<&str> = system::types(kind).iter().copied().filter(|of| !has(app, kind, of)).collect();
@@ -194,7 +215,7 @@ impl Kept {
     }
 
     /// The apps that had files of `kind` before open them again.
-    pub fn give_back(&self, app: App, kind: &Kind) -> Result<Answer, String> {
+    pub fn give_back(&self, app: App, kind: &Kind) -> Result<Answer, Error> {
         // Asked of each type: one may have been given back already, and the other not.
         let has = |of: &&str| has(app, kind, of);
         let types = system::types(kind);
@@ -216,7 +237,7 @@ impl Kept {
 
 /// Each type of `kind` opened with the app beside it, up to the first that isn't.
 #[cfg(not(windows))]
-fn set_each<'a>(each: impl Iterator<Item = (&'a str, &'a str)>, kind: &Kind) -> Result<Answer, String> {
+fn set_each<'a>(each: impl Iterator<Item = (&'a str, &'a str)>, kind: &Kind) -> Result<Answer, Error> {
     for (of, id) in each {
         let answer = system::set(kind, of, id)?;
         if answer != Answer::Done {

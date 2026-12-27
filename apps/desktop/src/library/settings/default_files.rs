@@ -106,7 +106,7 @@ fn kept() -> Result<Kept, String> {
 /// macOS' question is nothing to report: the row goes on saying which app has them.
 #[cfg(not(windows))]
 pub fn take_pdf() -> Result<(), String> {
-    kept()?.take(APP, &PDF).map(|_| ())
+    kept()?.take(APP, &PDF).map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// Each of `kinds` opened with this app, or given back; stops at the first that isn't done, so a no
@@ -123,7 +123,7 @@ fn change(kinds: Vec<&'static Kind>, on: bool) {
     spawn(move || {
         let mut note = None;
         for k in kinds {
-            let done = guarded(|| kept().and_then(|kept| if on { kept.take(APP, k) } else { kept.give_back(APP, k) }));
+            let done = guarded(|| kept().and_then(|kept| if on { kept.take(APP, k) } else { kept.give_back(APP, k) }.map_err(|e| e.to_string())));
             match done.unwrap_or_else(|e| Err(errors::why(&e))) {
                 Ok(Answer::Done) => continue,
                 Ok(Answer::Declined | Answer::Choosing) => {}

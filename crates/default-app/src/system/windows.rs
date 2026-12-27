@@ -1,7 +1,7 @@
 //! The registry says what is chosen; only the person changes it, in Settings' Default apps. The
 //! setup registers this app as one that can be chosen (`apps/setup/src/register.rs`).
 
-use super::{App, Kind, Status};
+use super::{App, Error, Kind, Status};
 use windows_registry::CURRENT_USER;
 
 pub fn installed(app: App) -> bool {
@@ -38,7 +38,7 @@ fn name(kind: &Kind) -> Option<String> {
 
 /// Default apps, on this app.
 #[expect(unsafe_code, reason = "the shell has no safe binding for it")]
-pub fn choose(app: App) -> Result<(), String> {
+pub fn choose(app: App) -> Result<(), Error> {
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
@@ -55,5 +55,5 @@ pub fn choose(app: App) -> Result<(), String> {
         opened
     };
     // ShellExecute's success is a value over 32.
-    if opened > 32 { Ok(()) } else { Err(format!("Default apps didn't open ({opened})")) }
+    if opened > 32 { Ok(()) } else { Err(Error::System(format!("Default apps didn't open ({opened})"))) }
 }

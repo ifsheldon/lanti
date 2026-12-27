@@ -5,7 +5,7 @@
 //! person before it changes anything, and the old call says it is done while the question is still
 //! up (seen on macOS 27).
 
-use super::{Answer, App, Kind, Status};
+use super::{Answer, App, Error, Kind, Status};
 use block2::RcBlock;
 use objc2_app_kit::NSWorkspace;
 use objc2_core_foundation::{CFArray, CFBundle, CFRetained, CFString, CFURL};
@@ -103,17 +103,17 @@ pub fn status(app: App, kind: &Kind) -> Status {
 
 /// Asks macOS, which asks the person; waits for the answer ([`ANSWER`]). One question at a time: the
 /// welcome can ask for PDF and for reference files at once.
-pub fn set(kind: &Kind, _: &str, id: &str) -> Result<Answer, String> {
+pub fn set(kind: &Kind, _: &str, id: &str) -> Result<Answer, Error> {
     static ASKING: Mutex<()> = Mutex::new(());
-    let app = places(id).next().ok_or("that app isn't installed")?;
+    let app = places(id).next().ok_or_else(|| Error::System("that app isn't installed".into()))?;
     let _turn = ASKING.lock().unwrap_or_else(PoisonError::into_inner);
     // An empty file of the kind, for macOS to take the type from, in a new folder only this person
     // can write, under a name no one can guess.
     let n = std::hash::RandomState::new().build_hasher().finish();
     let folder = std::env::temp_dir().join(format!("default-app-{n:016x}"));
-    std::fs::DirBuilder::new().mode(0o700).create(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    std::fs::DirBuilder::new().mode(0o700).create(&folder).map_err(|e| Error::File { path: folder.clone(), why: e.to_string() })?;
     let file = folder.join(format!("a.{}", kind.ext));
-    let result = std::fs::write(&file, "").map_err(|e| format!("{}: {e}", file.display())).and_then(|()| ask(&app, &file));
+    let result = std::fs::write(&file, "").map_err(|e| Error::File { path: file.clone(), why: e.to_string() }).and_then(|()| ask(&app, &file));
     drop(std::fs::remove_dir_all(&folder));
     result
 }
@@ -124,7 +124,7 @@ fn declined(e: &NSError) -> bool {
     e.domain().to_string() == "NSOSStatusErrorDomain" && e.code() == -128 || e.underlyingErrors().iter().any(|e| declined(&e))
 }
 
-fn ask(app: &Path, file: &Path) -> Result<Answer, String> {
+fn ask(app: &Path, file: &Path) -> Result<Answer, Error> {
     let url = |p: &Path| NSURL::fileURLWithPath(&NSString::from_str(&p.to_string_lossy()));
     let (tx, rx) = channel();
     let answered = RcBlock::new(move |e: *mut NSError| {
@@ -134,15 +134,15 @@ fn ask(app: &Path, file: &Path) -> Result<Answer, String> {
         let answer = match e {
             None => Ok(Answer::Done),
             Some(e) if declined(e) => Ok(Answer::Declined),
-            Some(e) => Err(e.localizedDescription().to_string()),
+            Some(e) => Err(Error::System(e.localizedDescription().to_string())),
         };
         // Nobody waits any more after `ANSWER`.
         drop(tx.send(answer));
     });
     NSWorkspace::sharedWorkspace().setDefaultApplicationAtURL_toOpenContentTypeOfFileAtURL_completionHandler(&url(app), &url(file), Some(&answered));
-    rx.recv_timeout(ANSWER).unwrap_or_else(|_| Err("macOS asks before it changes this, and got no answer".into()))
+    rx.recv_timeout(ANSWER).unwrap_or_else(|_| Err(Error::System("macOS asks before it changes this, and got no answer".into())))
 }
 
-pub fn choose(_app: App) -> Result<(), String> {
-    Err("macOS has no page for it: Get Info on such a file, then Open with".into())
+pub fn choose(_app: App) -> Result<(), Error> {
+    Err(Error::System("macOS has no page for it: Get Info on such a file, then Open with".into()))
 }
