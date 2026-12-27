@@ -4403,7 +4403,7 @@ mod tests {
         }
 
         // Leading-inset titlebar (traffic lights, row_pad = TOP_ROW_PAD): tab hit box reaches y=0
-        // while visual pill and leading menu button stay aligned below TOP_ROW_PAD.
+        // while visual pill and the search button stay aligned below TOP_ROW_PAD.
         // Passing height = 0.0 keeps caption_row == false on Linux so this always exercises TOP_ROW_PAD.
         let mut mac_app = crate::app::init();
         let mut m1 = crate::tab::Tab::new(40, std::path::PathBuf::from("a.pdf"));
@@ -4424,9 +4424,10 @@ mod tests {
         mac_rt.frame(SCALE_FRAME);
         let mac_t2 = mac_rt.presented("t-41").expect("mac tab 41").0;
         let mac_pill = mac_rt.presented("t-41/tab-pill").expect("mac tab 41 pill").0;
-        let mac_menu = mac_rt.presented("app-menu").expect("mac menu").0;
+        // The search at the row's end: on macOS the app has no menu button (`tab_bar`).
+        let mac_search = mac_rt.presented("search-tabs").expect("mac tab search").0;
         assert!(mac_t2[1].abs() <= 0.5, "mac insets: tab hit box must start at y=0: {mac_t2:?}");
-        assert!((mac_pill[1] - mac_menu[1]).abs() <= 0.5, "mac insets: visual pill y={} must align with menu button y={}", mac_pill[1], mac_menu[1]);
+        assert!((mac_pill[1] - mac_search[1]).abs() <= 0.5, "mac insets: visual pill y={} must align with the search button y={}", mac_pill[1], mac_search[1]);
         let mcx = mac_t2[0] + mac_t2[2] * 0.5;
         mac_rt.pointer_move(mcx, 0.5);
         mac_rt.pointer_down(mcx, 0.5);
