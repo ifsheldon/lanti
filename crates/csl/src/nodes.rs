@@ -603,6 +603,9 @@ impl Engine {
             if p.label_form.is_none() && !p.labelled {
                 p.label_form.clone_from(&l.form);
             }
+            if !p.labelled {
+                p.label_decor.clone_from(&l.look.decor);
+            }
             p.labelled = true;
             if matches!(of, "locator" | "number" | "page") && let Some(own) = p.label {
                 own.clone_into(&mut term);

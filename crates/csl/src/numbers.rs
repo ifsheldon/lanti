@@ -39,6 +39,7 @@ pub struct Parsed {
     pub label: Option<&'static str>,
     pub label_form: Option<String>,
     pub labelled: bool,
+    pub label_decor: Vec<crate::blob::Decor>,
 }
 
 const LABELS: [(&str, &str); 46] = [
@@ -450,7 +451,11 @@ impl Engine {
 
     /// One range in a text, in the style's form of ranges (`PageRangeMangler`).
     pub fn span(&self, text: &str, kind: &str, format: Option<&str>, year: bool) -> String {
-        let delimiter = self.locale().term(&format!("{kind}-range-delimiter"), "long", None, None).unwrap_or_default();
+        // The style's own language says what joins a range, whatever language the entry is in.
+        let term = |l: &crate::locale::Locale| l.term(&format!("{kind}-range-delimiter"), "long", None, None).unwrap_or_default().to_owned();
+        let main = term(&self.locales[self.main]);
+        let delimiter = if main == "-" { term(self.locale()) } else { main };
+        let delimiter = delimiter.as_str();
         let mut s = String::with_capacity(text.len());
         for c in text.chars() {
             let dash = c == '-' || c == '\u{2013}' || delimiter.contains(c) && !c.is_ascii_alphanumeric() && c != ' ';
@@ -523,14 +528,40 @@ impl Engine {
         }
         self.open(&outer);
         let master = p.values.first().map(|v| v.label.clone()).unwrap_or_default();
-        for v in &p.values {
-            if v.visible {
-                let form = if v.label == master { p.label_form.as_deref().unwrap_or("long") } else { p.label_form.as_deref().unwrap_or("short") };
+        let holds = self.locale().holds;
+        let labels: Vec<String> = p
+            .values
+            .iter()
+            .map(|v| {
+                if !holds && !v.visible {
+                    return String::new();
+                }
+                let form = p.label_form.as_deref().unwrap_or(if v.label == master { "long" } else { "short" });
                 let name = v.label.strip_prefix("var:").or_else(|| long_label(&v.label));
-                let label = name.and_then(|n| self.term(n, form, Some(usize::from(v.plural)), None)).filter(|l| !l.is_empty()).unwrap_or_else(|| v.label.clone());
-                self.write_plain(&(label + &v.label_space));
-            }
+                name.and_then(|n| self.term(n, form, Some(usize::from(v.plural)), None)).unwrap_or_default()
+            })
+            .collect();
+        let decor = Look { decor: std::mem::take(&mut p.label_decor), ..Look::default() };
+        let mut last: Option<&str> = None;
+        for (i, (v, label)) in p.values.iter().zip(&labels).enumerate() {
+            // `第%s卷`: what is before the number and after it.
+            let around = label.split_once("%s");
             let mut look = inner.clone();
+            match around {
+                Some((before, after)) if !before.is_empty() && !after.is_empty() => {
+                    look.prefix.push_str(before);
+                    look.suffix.insert_str(0, after);
+                }
+                _ if !v.visible => {}
+                Some((before, "")) if !before.is_empty() => {
+                    self.write(before, &decor, crate::queue::How::default());
+                }
+                Some((_, after)) if !after.is_empty() => {}
+                _ => {
+                    let label = if label.is_empty() { &v.label } else { label };
+                    self.write_plain(&format!("{label}{}", v.label_space));
+                }
+            }
             look.suffix.push_str(&v.joining.replacen("\\-", "-", 1));
             if v.joins {
                 let number = (digits(&v.value) && !v.value.starts_with('0') && v.value.len() < 16).then(|| parse_int(&v.value)).flatten();
@@ -554,9 +585,16 @@ impl Engine {
             } else {
                 self.write_plain_as(&format!("{}{}", v.particle, v.value), &look);
             }
+            if let Some(("", after)) = around.filter(|a| !a.1.is_empty())
+                && (*last.get_or_insert(&v.label) != v.label || i + 1 == p.values.len())
+            {
+                self.write(after, &decor, crate::queue::How::default());
+            }
+            last = Some(&v.label);
             self.t.term_predecessor = true;
         }
         self.close();
+        p.label_decor = decor.decor;
         self.t.numbers.insert(variable.to_owned(), p);
     }
 

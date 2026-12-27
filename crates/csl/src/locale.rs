@@ -92,12 +92,37 @@ pub struct Locale {
     pub static_order: Vec<String>,
     pub reverse_order: Vec<String>,
     pub never_short: Vec<String>,
+    /// Some term says where its number goes, as `第%s卷`.
+    pub holds: bool,
     /// What joins two numbers in this language, with the hyphen and without.
     joints: Option<(Regex, Regex)>,
 }
 
 pub fn attrs(n: Node<'_, '_>) -> Attrs {
-    n.attributes().map(|a| (a.name().to_owned(), a.value().to_owned())).collect()
+    n.attributes().map(|a| (a.name().to_owned(), twice(a.value().to_owned()))).collect()
+}
+
+/// Styles made on the web hold characters written out twice over, as `&amp;#8211;`.
+fn twice(s: String) -> String {
+    let Some(at) = s.find("&#") else { return s };
+    let (mut out, mut rest) = (s.get(..at).unwrap_or_default().to_owned(), s.get(at..).unwrap_or_default());
+    while let Some(after) = rest.strip_prefix("&#") {
+        let c = after.split_once(';').and_then(|(n, left)| {
+            let n = n.strip_prefix('x').map_or_else(|| n.parse().ok(), |h| u32::from_str_radix(h, 16).ok());
+            Some((char::from_u32(n?)?, left))
+        });
+        rest = if let Some((c, left)) = c {
+            out.push(c);
+            left
+        } else {
+            out.push_str("&#");
+            after
+        };
+        let next = rest.find("&#").unwrap_or(rest.len());
+        out.push_str(rest.get(..next).unwrap_or_default());
+        rest = rest.get(next..).unwrap_or_default();
+    }
+    out
 }
 
 fn words(s: &str, at: impl Fn(char) -> bool) -> Vec<String> {
@@ -223,6 +248,7 @@ impl Locale {
             let form = t.attribute("form").filter(|f| !f.is_empty()).unwrap_or("long").to_owned();
             let plural = t.children().any(|c| c.tag_name().name() == "multiple");
             let (one, many) = if plural { (part("single"), Some(part("multiple"))) } else { (said(t), None) };
+            self.holds |= one.contains("%s") || many.as_ref().is_some_and(|m| m.contains("%s"));
             self.terms.entry(name.to_owned()).or_default().set(Form { gender, form, one, many });
         }
         let supplement = self.terms.entry("supplement".to_owned()).or_default();
@@ -327,5 +353,5 @@ impl Locale {
 /// An element's words on one line; a gap alone is none.
 fn said(n: roxmltree::Node<'_, '_>) -> String {
     let s = n.text().unwrap_or_default();
-    if s.bytes().all(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n')) { String::new() } else { s.replace("\r\n", " ").replace(['\r', '\n'], " ") }
+    if s.bytes().all(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n')) { String::new() } else { twice(s.replace("\r\n", " ").replace(['\r', '\n'], " ")) }
 }
