@@ -5,7 +5,7 @@ use super::{Choice, Source, Stamps, collections_of, same_key};
 use crate::annotation::{Annotation, AnnotationFile, Json};
 use crate::item::{self, ANNOTATION_FILE, BIB_FILE, LOCK_FILE, METADATA_FILE, OCR_SUFFIX};
 use crate::lock::{self, LockEntry};
-use crate::merge::{Index, same};
+use crate::incoming::{Index, same};
 use crate::project::Project;
 use crate::tree::{self, folded, survey};
 use crate::{Collection, Entry, Error, Result, annotate, fsio, link, rename, scan, time};

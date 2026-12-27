@@ -8,9 +8,9 @@ use crate::{Result, Run, color, xfdf};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-/// What [`merge`] did.
+/// What [`bring_in`] did.
 #[derive(Debug, Default)]
-pub struct Merged {
+pub struct BroughtIn {
     /// The records added, as the file has them.
     pub added: Vec<Annotation>,
     /// How many were there already, the same.
@@ -21,9 +21,9 @@ pub struct Merged {
 
 /// Put `marks` (as [`xfdf::read_bytes`] gives them, their quotes filled in) among the item's, on its
 /// attachment `file`, and keep `hidden` (`AnnotationFile::hide`), in one write. A mark the file has already ([`Index`]) isn't added again, nor the one there changed.
-pub fn merge(item_dir: &Path, file: &str, marks: Vec<Annotation>, hidden: &[String], run: Run) -> Result<Merged> {
+pub fn bring_in(item_dir: &Path, file: &str, marks: Vec<Annotation>, hidden: &[String], run: Run) -> Result<BroughtIn> {
     annotate::with_file(item_dir, run, |f| {
-        let mut out = Merged::default();
+        let mut out = BroughtIn::default();
         let seed = annotate::id_seed();
         let mut index = Index::default();
         for (at, x) in f.annotations.iter().enumerate().filter(|(_, x)| x.file() == Some(file)) {

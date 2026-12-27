@@ -284,10 +284,10 @@ pub fn poll(s: &mut App) -> bool {
             }
             News::Imported { paper, done } => {
                 annotations::written(s, &paper.dir);
-                let n = done.merged.added.len();
+                let n = done.marks.added.len();
                 let mut words = vec![if n == 0 { t::library_no_new_annotations(&paper.key) } else { t::library_imported_annotations(n as u64, &paper.key) }];
-                if !done.merged.conflicts.is_empty() {
-                    words.push(t::library_annotations_differ_kept(done.merged.conflicts.len() as u64));
+                if !done.marks.conflicts.is_empty() {
+                    words.push(t::library_annotations_differ_kept(done.marks.conflicts.len() as u64));
                 }
                 let left = done.no_page + done.skipped.values().sum::<usize>();
                 if left > 0 {

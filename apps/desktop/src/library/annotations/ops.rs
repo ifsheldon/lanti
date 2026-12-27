@@ -267,7 +267,7 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
         records::requote(&mut after, under.as_deref(), &space);
     }
     // The list may be up to a watcher's poll (250 ms) behind another key's change, which stays.
-    let write = |dir: &Path| annotate::merge(dir, &id, &before, &after, &lanti_library::time::now_utc());
+    let write = |dir: &Path| annotate::carry_over(dir, &id, &before, &after, &lanti_library::time::now_utc());
     let Some(redraw) = change(s, i, write, |_| vec![Step::of(&id, Some(before.clone()), Some(after.clone()))]) else {
         // A note's bubble is closed by now: the words typed in it are given back with why. (A text
         // box stays open.)
@@ -313,7 +313,7 @@ fn rescale(s: &mut App, i: usize, pages: &[usize], scale: Option<&Scale>) -> Opt
         .collect();
     let n = changes.len();
     if n > 0 {
-        change(s, i, |dir| annotate::merge_many(dir, &changes, &lanti_library::time::now_utc()), |()| {
+        change(s, i, |dir| annotate::carry_over_many(dir, &changes, &lanti_library::time::now_utc()), |()| {
             changes.iter().map(|(b, a)| Step::of(a.id().unwrap_or_default(), Some(b.clone()), Some(a.clone()))).collect()
         })?;
         draw(s, i);

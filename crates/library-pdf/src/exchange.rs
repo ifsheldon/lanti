@@ -5,7 +5,7 @@ use crate::markup::{Layer, text_at};
 use crate::own::{Mark, Own, read};
 use crate::space::PageSpace;
 use crate::of_engine;
-use lanti_library::merge::{self, Index, Merged, close_in};
+use lanti_library::incoming::{self, BroughtIn, Index, close_in};
 use lanti_library::{Annotation, AnnotationFile, Error, Json, Result, Run, annotate, look, xfdf};
 use reader_core::Document;
 use reader_ops::edit::attachments::{AttachmentSpec, add_attachment, remove_attachment};
@@ -189,7 +189,7 @@ fn looks_same(a: &Annotation, b: &Annotation) -> bool {
 /// What bringing marks into an item's annotation file did.
 #[derive(Debug)]
 pub struct Imported {
-    pub merged: Merged,
+    pub marks: BroughtIn,
     /// Marks on pages the attachment doesn't have.
     pub no_page: usize,
     /// As in [`Brought`], for who asked to be told.
@@ -208,8 +208,8 @@ pub fn import(item_dir: &Path, file: &str, pdf: &Pdf, b: Brought, run: Run) -> R
     let before = annotate::read(item_dir)?;
     let no_page = fill_quotes(&pdf.doc, &mut marks);
     let hidden = keys_of(&read(&pdf.edit, &before.hidden(file)), &marks);
-    let merged = merge::merge(item_dir, file, marks, &hidden, run)?;
-    Ok(Imported { merged, no_page, pages_only, skipped, unread, hidden: hidden.len() })
+    let marks = incoming::bring_in(item_dir, file, marks, &hidden, run)?;
+    Ok(Imported { marks, no_page, pages_only, skipped, unread, hidden: hidden.len() })
 }
 
 /// Whether a copy to send carries its annotations' XFDF beside the marks drawn on its pages: with

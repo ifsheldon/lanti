@@ -283,13 +283,13 @@ pub fn modify(item_dir: &Path, id: &str, now: &str, f: impl FnOnce(&mut Annotati
 /// started from, `after` what it came to. Only the fields that differ between the two are
 /// written, onto the record as the file has it now, so a change another process made to another
 /// field since `before` was read stays. Sets `modified` to `now` (UTC).
-pub fn merge(item_dir: &Path, id: &str, before: &Annotation, after: &Annotation, now: &str) -> Result<Annotation> {
+pub fn carry_over(item_dir: &Path, id: &str, before: &Annotation, after: &Annotation, now: &str) -> Result<Annotation> {
     modify(item_dir, id, now, |a| carry(a, before, after))
 }
 
-/// [`merge`] for many annotations, each as it was and as it is to be, in one read and one write.
+/// [`carry_over`] for many annotations, each as it was and as it is to be, in one read and one write.
 /// One that is no longer in the file is passed over.
-pub fn merge_many(item_dir: &Path, changes: &[(Annotation, Annotation)], now: &str) -> Result<()> {
+pub fn carry_over_many(item_dir: &Path, changes: &[(Annotation, Annotation)], now: &str) -> Result<()> {
     locked(item_dir, |file| {
         for (before, after) in changes {
             if let Some(a) = before.id().and_then(|id| file.get_mut(id)) {
