@@ -508,8 +508,9 @@ pub fn leave_tab(s: &mut App) {
         let _ = super::text_box::commit(s);
     }
     // `mk.picked` holds a `(page, Ref)` of the outgoing tab only: flush its note bubble against
-    // that tab and drop the pick so the incoming tab cannot reuse its object id.
-    close_note(s);
+    // that tab and drop the pick so the incoming tab cannot reuse its object id. So is all else
+    // being typed on it: its fields lose the focus only when the incoming tab shows, and it is dropped.
+    let _ = super::commit_typing(s);
     s.edit.mk.picked = None;
 }
 

@@ -409,6 +409,7 @@ pub(crate) fn update_at_quit(s: &mut App, run_updater: impl FnOnce(bool) -> bool
     let relaunch = s.shared.restarting.get();
     let relaunched = run_updater(relaunch);
     if relaunch && !relaunched {
+        s.shared.restarting.set(false);
         s.save_session(true);
     }
 }

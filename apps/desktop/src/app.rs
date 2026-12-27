@@ -1195,7 +1195,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
 /// any tab has unsaved changes (`edit::on_close_request`), so this reflects all open tabs rather
 /// than only the active one.
 pub(crate) fn window_document_edited(s: &App) -> bool {
-    s.tabs.iter().any(|t| !t.start && t.edit.dirty())
+    s.tabs.iter().any(|t| !t.start && t.edit.dirty()) || !crate::library::hooks::none_unsaved(s)
 }
 
 /// Push `window_document_edited` to Rune when it changes. `Tx::set_document_edited` updates

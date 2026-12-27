@@ -187,8 +187,14 @@ pub fn show(s: &mut App) {
 /// To one of our tabs. What is being typed in a reference file is written, as on leaving a field.
 pub(super) fn go(s: &mut App, to: Front) {
     reffile::commit(s);
-    s.library.strip.front = to;
     if !s.library.strip.over {
+        // As on leaving a document's tab for another: what is typed on its page is in it before it is
+        // behind. What can't be (no font has it) keeps the page where it is.
+        if !crate::edit::commit_typing(s) {
+            return;
+        }
+        crate::edit::markup::leave_tab(s);
+        crate::link_preview::dismiss(s);
         s.library.strip.over = true;
         s.search_open = false;
         s.goto_open = false;
@@ -197,6 +203,7 @@ pub(super) fn go(s: &mut App, to: Front) {
             t.view.stop_scroll_motion();
         }
     }
+    s.library.strip.front = to;
 }
 
 /// Away from our tabs, to the document tab `App::activate` or an open goes to: true when
