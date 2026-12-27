@@ -128,7 +128,7 @@ pub enum TaskStatus {
     /// process opening the store while another still works on a task puts that task back too;
     /// nothing takes tasks yet but the CLI's `lib state take`.)
     Running,
-    /// Given up on ([`Store::fail_task`] with `retry: false`); listed until removed.
+    /// Given up on ([`Store::give_up_task`]); listed until removed.
     Failed,
 }
 
@@ -469,11 +469,19 @@ impl Store {
         found.ok_or_else(|| Error::new("no_such_task", format!("no task {id}")))
     }
 
-    /// The task failed with `error`: back in the queue at its old place (the queue is in id order)
-    /// when `retry`, else marked failed. Its attempt count stays as [`take_next`](Store::take_next) left it.
-    pub fn fail_task(&self, id: i64, error: &str, retry: bool) -> Result<()> {
-        let status = if retry { "pending" } else { "failed" };
-        let found = self.db.exec("UPDATE task SET status = ?2, last_error = ?3, updated_at = ?4 WHERE id = ?1", vec![id.into(), status.into(), error.into(), now().into()])? != 0;
+    /// The task failed with `error`, and is to be tried again: back in the queue at its old place
+    /// (the queue is in id order), its attempt count as [`take_next`](Store::take_next) left it.
+    pub fn retry_task(&self, id: i64, error: &str) -> Result<()> {
+        self.fail_task(id, error, TaskStatus::Pending)
+    }
+
+    /// The task failed with `error`, and isn't tried again: listed as failed.
+    pub fn give_up_task(&self, id: i64, error: &str) -> Result<()> {
+        self.fail_task(id, error, TaskStatus::Failed)
+    }
+
+    fn fail_task(&self, id: i64, error: &str, now_is: TaskStatus) -> Result<()> {
+        let found = self.db.exec("UPDATE task SET status = ?2, last_error = ?3, updated_at = ?4 WHERE id = ?1", vec![id.into(), now_is.as_str().into(), error.into(), now().into()])? != 0;
         found.ok_or_else(|| Error::new("no_such_task", format!("no task {id}")))
     }
 

@@ -243,7 +243,7 @@ pub fn run(a: &StateArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
             out(g, "done", json!({"id": id}))
         }
         StateCommand::Fail { id, error, give_up } => {
-            s.fail_task(*id, error, !give_up).map_err(fail)?;
+            if *give_up { s.give_up_task(*id, error) } else { s.retry_task(*id, error) }.map_err(fail)?;
             out(g, "fail", json!({"id": id}))
         }
         StateCommand::Search { query } => {
