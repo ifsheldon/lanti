@@ -50,8 +50,17 @@ setup="$out/$CLI-setup-$v-windows-$label.exe"
 portable="$out/$CLI-$v-windows-$label-portable.exe"
 rm -f "$cli" "$setup" "$portable" "$out/SHA256SUMS"
 SHELL_DLL="$LOWER-shell.dll"
+# Whether this Windows is of that architecture. Git's bash is an x64 program on ARM64 too, where `uname -m`
+# says x86_64.
+host=$(uname -m)
+case "$(uname -s)" in *-ARM64) host=aarch64 ;; esac
 native=
-if [ "$(uname -m)" = "$arch" ] || { [ "$arch" = aarch64 ] && [ "$(uname -m)" = arm64 ]; }; then native=1; fi
+if [ "$host" = "$arch" ]; then
+  native=1
+elif [ -n "$package" ] && [ "${CI:-}" = true ]; then
+  echo "What is packed is run and installed here, and this is $(uname -a), not $arch." >&2
+  exit 1
+fi
 
 stage=$(mktemp -d)
 payload=$(mktemp -d)
