@@ -74,6 +74,8 @@ struct Shared {
 }
 
 static SHARED: Mutex<Shared> = Mutex::new(Shared { found: None, busy: false, changing: Vec::new(), waiting: VecDeque::new(), failed: Vec::new(), tell: false });
+/// A job ended: the rows in Settings say what it left.
+static NEWS: crate::windows::News = crate::windows::News::new();
 
 fn shared() -> std::sync::MutexGuard<'static, Shared> {
     SHARED.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -110,6 +112,7 @@ fn work(job: Job) {
             sh.failed.extend(failed);
             sh.tell |= job.tell;
             drop(sh);
+            NEWS.tell();
             crate::library::wake();
         }
     });
@@ -184,17 +187,18 @@ pub fn start() {
     }
 }
 
-/// After the welcome's install: a notice when a step is left to the person.
+/// Whether a job ended; after the welcome's install, with a notice when a step is left to the person.
 pub fn poll(s: &mut App) -> bool {
+    let news = NEWS.take();
     let words = {
         let mut sh = shared();
         if !std::mem::take(&mut sh.tell) {
-            return false;
+            return news;
         }
         match sh.found.as_ref().and_then(|f| f.command.as_ref()) {
             _ if !sh.failed.is_empty() => t::library_tools_notice_failed().to_string(),
             Some(Command::NotOnPath { .. } | Command::Other { .. }) => t::library_tools_notice_path(command_name()),
-            _ => return false,
+            _ => return news,
         }
     };
     notice::show(s, words, Some(Action::Settings));
