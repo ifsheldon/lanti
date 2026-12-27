@@ -6,7 +6,7 @@ use crate::out::{Fail, line, print_json};
 use crate::{Global, brand};
 use clap::{Args, Subcommand};
 use lanti_library::item::{ANNOTATION_FILE, BIB_FILE, LOCK_FILE, METADATA_FILE};
-use lanti_library::{Entry, Project, fsio, item, key};
+use lanti_library::{Entry, Project, fsio, guard, item, key};
 use std::path::PathBuf;
 
 #[derive(Args, Debug)]
@@ -84,6 +84,7 @@ pub(super) fn diag(a: &DiagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
             line(s.map(|s| format!("arXiv:{} {}", s.versioned(), s.date)).unwrap_or_else(|| "no stamp".into()))
         }
         DiagCommand::Roundtrip { dir, write } => {
+            let _held = write.then(|| guard::item(dir)).transpose().map_err(fail)?;
             let mut results = Vec::new();
             let read = |name: &str| fsio::read_opt(&dir.join(name)).map_err(fail);
             if let Some(s) = read(BIB_FILE)? {
