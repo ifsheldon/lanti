@@ -7,7 +7,7 @@ use crate::link::{self, DS_STORE, LINK_FILE, Link, Unlinked, same_dir};
 use crate::moving::move_item;
 use crate::scan::Library;
 use crate::tree::taken;
-use crate::{Collection, Error, Item, Result, guard};
+use crate::{Collection, Error, Item, Result, Run, guard};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -35,12 +35,12 @@ pub struct TookOut {
 /// Take the items `keys` out of the collection `c` (exactly that one), without deleting any:
 /// an item's link there is removed; the item itself moves to the place of its first link, or to
 /// the top when it has none. One named twice is taken out once. `lib` is brought up to date first.
-pub fn take_out(lib: &mut Library, keys: &[String], c: &Collection, dry_run: bool) -> Result<TookOut> {
+pub fn take_out(lib: &mut Library, keys: &[String], c: &Collection, run: Run) -> Result<TookOut> {
     if c.is_empty() {
         return Err(Error::new("invalid_argument", "every item is in the project: name a collection to take it out of"));
     }
-    let _held = if dry_run { None } else { Some(guard::projects([lib.project.root.as_path()])?) };
-    if !dry_run {
+    let _held = run.is_real().then(|| guard::projects([lib.project.root.as_path()])).transpose()?;
+    if run.is_real() {
         lib.catch_up();
     }
     let lib = &*lib;
@@ -57,7 +57,7 @@ pub fn take_out(lib: &mut Library, keys: &[String], c: &Collection, dry_run: boo
             }
         };
         let mine = links.get(item.dir.as_path()).map_or(&[][..], Vec::as_slice);
-        let r = take_one(lib, item, mine, c, dry_run);
+        let r = take_one(lib, item, mine, c, run);
         if let Ok(Taken::ToLink { from, to, .. } | Taken::ToTop { from, to }) = &r {
             moved.push((from.clone(), to.clone()));
             // The link whose place it took.
@@ -65,7 +65,7 @@ pub fn take_out(lib: &mut Library, keys: &[String], c: &Collection, dry_run: boo
         }
         out.results.push((k.clone(), r.map(|t| (item.dir.clone(), t))));
     }
-    if !dry_run {
+    if run.is_real() {
         out.unlinked = link::relink(lib.links.iter().filter(|l| !gone.contains(&l.dir)), &moved);
     }
     Ok(out)
@@ -76,11 +76,11 @@ pub(crate) fn not_in(item: &Item, c: &Collection) -> Error {
 }
 
 /// `item` out of the collection `c`; `mine` are its links.
-fn take_one(lib: &Library, item: &Item, mine: &[&Link], c: &Collection, dry_run: bool) -> Result<Taken> {
+fn take_one(lib: &Library, item: &Item, mine: &[&Link], c: &Collection, run: Run) -> Result<Taken> {
     let not_there = || not_in(item, c);
     if item.outside || item.collection != *c {
         let l = mine.iter().find(|l| l.collection == *c).ok_or_else(not_there)?;
-        if !dry_run {
+        if run.is_real() {
             link::remove(&l.dir)?;
         }
         return Ok(Taken::Link(l.dir.clone()));
@@ -93,7 +93,7 @@ fn take_one(lib: &Library, item: &Item, mine: &[&Link], c: &Collection, dry_run:
         None => lib.project.refs_dirs().into_iter().find(|(n, _)| *n == item.refs).map(|(_, r)| r.join(name)).ok_or_else(not_there)?,
     };
     check_free(&to, next.map(|l| l.dir.as_path()))?;
-    if !dry_run {
+    if run.is_real() {
         move_item(&from, &to, next.map(|l| l.dir.as_path()))?;
     }
     Ok(match next {

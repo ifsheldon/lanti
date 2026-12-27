@@ -6,7 +6,7 @@ use crate::library::first_run::tour;
 use super::{Known, Step, draw, drawn_as, mode, mode_mut, read, refused, reload};
 use crate::app::App;
 use lanti_library::look::Passage;
-use lanti_library::{Annotation, Json, annotate};
+use lanti_library::{Annotation, Json, Run, annotate};
 use lanti_library_pdf::markup::{self as records, PageMap, Placing};
 use lanti_library_pdf::quote::passage;
 use lanti_library_pdf::space::PageSpace;
@@ -190,7 +190,7 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     markup.author = name;
     let a = records::record(&file, original, &markup, &space, quote, &created);
     let mut id = String::new();
-    let redraw = change(s, i, |dir| annotate::insert(dir, a, false), |a| {
+    let redraw = change(s, i, |dir| annotate::insert(dir, a, Run::Real), |a| {
         id = a.id().unwrap_or_default().to_string();
         vec![Step::of(&id, None, Some(a))]
     })?;
@@ -350,7 +350,7 @@ pub fn set_comment(s: &mut App, i: usize, id: &str, comment: &str) -> bool {
 pub fn remove(s: &mut App, i: usize, id: &str) {
     crate::documents::adopt(s, i);
     let at = drawn_as(s, i, id);
-    let Some(redraw) = change(s, i, |dir| annotate::remove(dir, id, false), |a| vec![Step::of(id, Some(a), None)]) else { return };
+    let Some(redraw) = change(s, i, |dir| annotate::remove(dir, id, Run::Real), |a| vec![Step::of(id, Some(a), None)]) else { return };
     if i == s.active && at.is_some() && s.edit.mk.picked == at {
         s.edit.mk.picked = None;
     }

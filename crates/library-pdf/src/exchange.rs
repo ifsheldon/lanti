@@ -208,7 +208,7 @@ pub fn import(item_dir: &Path, file: &str, pdf: &Pdf, b: Brought, run: Run) -> R
     let before = annotate::read(item_dir)?;
     let no_page = fill_quotes(&pdf.doc, &mut marks);
     let hidden = keys_of(&read(&pdf.edit, &before.hidden(file)), &marks);
-    let merged = merge::merge(item_dir, file, marks, &hidden, run == Run::Dry)?;
+    let merged = merge::merge(item_dir, file, marks, &hidden, run)?;
     Ok(Imported { merged, no_page, pages_only, skipped, unread, hidden: hidden.len() })
 }
 

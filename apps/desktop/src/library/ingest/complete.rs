@@ -19,7 +19,7 @@ use reader_i18n::t;
 use lanti_library::ingest::{AddError, Completed, Ingest};
 use lanti_library::net::NetErrorKind;
 use lanti_library::transfer::What;
-use lanti_library::{Project, scan};
+use lanti_library::{Project, Run, scan};
 use rune::Tx;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -94,7 +94,7 @@ impl Completing {
             match Project::open(&root, crate::brand::PROJECT_FILE) {
                 Ok(p) => {
                     let mut lib = scan::scan(&p);
-                    Ingest::new(&mut lib, network::services(&net, None)).complete(&key, false)
+                    Ingest::new(&mut lib, network::services(&net, None)).complete(&key, Run::Real)
                 }
                 Err(e) => Err(AddError::Failed(e)),
             }

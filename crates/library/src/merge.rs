@@ -4,7 +4,7 @@
 use crate::annotate;
 use crate::annotation::{Annotation, Json};
 use crate::look::nums;
-use crate::{Result, color, xfdf};
+use crate::{Result, Run, color, xfdf};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -20,10 +20,9 @@ pub struct Merged {
 }
 
 /// Put `marks` (as [`xfdf::read_bytes`] gives them, their quotes filled in) among the item's, on its
-/// attachment `file`, and keep `hidden` (`AnnotationFile::hide`), in one write; none with
-/// `dry_run`. A mark the file has already ([`Index`]) isn't added again, nor the one there changed.
-pub fn merge(item_dir: &Path, file: &str, marks: Vec<Annotation>, hidden: &[String], dry_run: bool) -> Result<Merged> {
-    annotate::with_file(item_dir, !dry_run, |f| {
+/// attachment `file`, and keep `hidden` (`AnnotationFile::hide`), in one write. A mark the file has already ([`Index`]) isn't added again, nor the one there changed.
+pub fn merge(item_dir: &Path, file: &str, marks: Vec<Annotation>, hidden: &[String], run: Run) -> Result<Merged> {
+    annotate::with_file(item_dir, run, |f| {
         let mut out = Merged::default();
         let seed = annotate::id_seed();
         let mut index = Index::default();

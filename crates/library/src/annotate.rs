@@ -10,7 +10,7 @@
 use crate::annotation::{Annotation, AnnotationFile, Json};
 use crate::item::ANNOTATION_FILE;
 use crate::look::Passage;
-use crate::{Error, Result, color, look};
+use crate::{Error, Result, Run, color, look};
 use std::path::Path;
 
 /// What an annotation made from a quote can be (spec 5.1): the marks on text, and a note, which
@@ -177,16 +177,16 @@ pub(crate) fn check_numbers(a: &Annotation) -> Result<()> {
 }
 
 /// Read the item's annotation file under the folder's lock ([`crate::guard::item`]), let `f` change it,
-/// and write it back when it changed (and `write` is set; a dry run reads under the lock and
-/// writes nothing), all before the lock is let go: the one way this crate changes the file, so
+/// and write it back when it changed, all before the lock is let go: the one way this crate changes the file, so
 /// that concurrent writers each see the others' changes. Waits while another writer holds the
 /// lock (a write takes milliseconds), `project_busy` when it doesn't let go. Nothing is written
 /// when `f` fails or leaves a number that isn't finite.
 pub fn locked<T>(item_dir: &Path, f: impl FnOnce(&mut AnnotationFile) -> Result<T>) -> Result<T> {
-    with_file(item_dir, true, f)
+    with_file(item_dir, Run::Real, f)
 }
 
-pub(crate) fn with_file<T>(item_dir: &Path, write: bool, f: impl FnOnce(&mut AnnotationFile) -> Result<T>) -> Result<T> {
+/// [`locked`], or a dry run of it, which reads under the lock too and writes nothing.
+pub(crate) fn with_file<T>(item_dir: &Path, run: Run, f: impl FnOnce(&mut AnnotationFile) -> Result<T>) -> Result<T> {
     let _lock = crate::guard::item(item_dir)?;
     let existing = crate::item::read_annotations(item_dir)?;
     let before = existing.as_ref().map(AnnotationFile::to_string);
@@ -195,7 +195,7 @@ pub(crate) fn with_file<T>(item_dir: &Path, write: bool, f: impl FnOnce(&mut Ann
     for a in &file.annotations {
         check_numbers(a)?;
     }
-    if write {
+    if run.is_real() {
         let after = file.to_string();
         if before.as_deref() != Some(after.as_str()) {
             crate::fsio::write_atomic(&item_dir.join(ANNOTATION_FILE), after.as_bytes())?;
@@ -205,9 +205,9 @@ pub(crate) fn with_file<T>(item_dir: &Path, write: bool, f: impl FnOnce(&mut Ann
 }
 
 /// [`insert`] for a mark made from a quote.
-pub fn add(item_dir: &Path, a: &TextAnnotation, dry_run: bool) -> Result<Annotation> {
+pub fn add(item_dir: &Path, a: &TextAnnotation, run: Run) -> Result<Annotation> {
     a.check()?;
-    insert(item_dir, a.to_annotation(""), dry_run)
+    insert(item_dir, a.to_annotation(""), run)
 }
 
 fn no_such(id: &str) -> Error {
@@ -215,14 +215,14 @@ fn no_such(id: &str) -> Error {
 }
 
 /// Remove the annotation `id`, with the comment lines above it: as it was.
-pub fn remove(item_dir: &Path, id: &str, dry_run: bool) -> Result<Annotation> {
-    with_file(item_dir, !dry_run, |file| file.remove(id).ok_or_else(|| no_such(id)))
+pub fn remove(item_dir: &Path, id: &str, run: Run) -> Result<Annotation> {
+    with_file(item_dir, run, |file| file.remove(id).ok_or_else(|| no_such(id)))
 }
 
 /// Remove every annotation in `ids` (one given twice counts once) in one read and one write:
 /// when one isn't in the file, an error and nothing written. In the order given.
-pub fn remove_many(item_dir: &Path, ids: &[&str], dry_run: bool) -> Result<Vec<Annotation>> {
-    with_file(item_dir, !dry_run, |file| {
+pub fn remove_many(item_dir: &Path, ids: &[&str], run: Run) -> Result<Vec<Annotation>> {
+    with_file(item_dir, run, |file| {
         let mut seen: Vec<&str> = Vec::new();
         for id in ids {
             if file.get(id).is_none() {
@@ -236,11 +236,10 @@ pub fn remove_many(item_dir: &Path, ids: &[&str], dry_run: bool) -> Result<Vec<A
     })
 }
 
-/// Add `a` (any kind, its place set by the caller) under a new id, which the result carries; with
-/// `dry_run` nothing is written.
-pub fn insert(item_dir: &Path, mut a: Annotation, dry_run: bool) -> Result<Annotation> {
+/// Add `a` (any kind, its place set by the caller) under a new id, which the result carries.
+pub fn insert(item_dir: &Path, mut a: Annotation, run: Run) -> Result<Annotation> {
     check_numbers(&a)?;
-    with_file(item_dir, !dry_run, |file| {
+    with_file(item_dir, run, |file| {
         a.set("id", Json::Str(new_id(file, id_seed())));
         file.insert(a.clone());
         Ok(a)
@@ -248,16 +247,16 @@ pub fn insert(item_dir: &Path, mut a: Annotation, dry_run: bool) -> Result<Annot
 }
 
 /// Change the annotation `id` with `f` under the item's lock, from the file as it is now, setting
-/// `modified` to `now`; with `dry_run` nothing is written. `f` works out the change from the
+/// `modified` to `now`. `f` works out the change from the
 /// record as it is (its place, colour, comment...) and touches only what it changes, so another
 /// process's change to the record since the caller last read it stays. Gives the record as it now
 /// is. When `f` fails nothing
 /// is written and its error is the inner one; the outer error is the file's (no such
 /// annotation, the file unreadable or not written). What `annotate edit` and `annotate move` on
 /// an item do.
-pub fn change<E>(item_dir: &Path, id: &str, now: &str, dry_run: bool, f: impl FnOnce(&mut Annotation) -> std::result::Result<(), E>) -> Result<std::result::Result<Annotation, E>> {
+pub fn change<E>(item_dir: &Path, id: &str, now: &str, run: Run, f: impl FnOnce(&mut Annotation) -> std::result::Result<(), E>) -> Result<std::result::Result<Annotation, E>> {
     let mut refused = None;
-    let r = with_file(item_dir, !dry_run, |file| {
+    let r = with_file(item_dir, run, |file| {
         let a = file.get_mut(id).ok_or_else(|| no_such(id))?;
         if let Err(e) = f(a) {
             refused = Some(e);
@@ -275,7 +274,7 @@ pub fn change<E>(item_dir: &Path, id: &str, now: &str, dry_run: bool, f: impl Fn
 
 /// Change the annotation `id` with `f`, setting `modified` to `now` (UTC).
 pub fn modify(item_dir: &Path, id: &str, now: &str, f: impl FnOnce(&mut Annotation)) -> Result<Annotation> {
-    let Ok(a) = change(item_dir, id, now, false, |a| {
+    let Ok(a) = change(item_dir, id, now, Run::Real, |a| {
         f(a);
         Ok::<(), std::convert::Infallible>(())
     })?;

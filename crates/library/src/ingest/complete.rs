@@ -10,7 +10,7 @@ use crate::ids::{self, EntryIds, Identifier};
 use crate::item;
 use crate::kept::{Kept, Of};
 use crate::net::{NetError, NetErrorKind, Recognized};
-use crate::{Error, key};
+use crate::{Error, Run, key};
 use std::path::PathBuf;
 
 /// What completing an item did (in a dry run: would do).
@@ -35,7 +35,7 @@ impl Ingest<'_> {
     /// `not_incomplete`; `unrecognized` (still nothing to go on), `unreadable`, `no_text`; the
     /// network's (`network`, `not_found`...: try again later); a duplicate, when what it turns out
     /// to be is another item already. Nothing is written on an error.
-    pub fn complete(&mut self, key: &str, dry_run: bool) -> std::result::Result<Completed, AddError> {
+    pub fn complete(&mut self, key: &str, run: Run) -> std::result::Result<Completed, AddError> {
         let pos = self.position(key)?;
         let item = self.lib.items[pos].clone();
         let (mut dir, key) = (item.dir.clone(), item.key.clone());
@@ -93,7 +93,10 @@ impl Ingest<'_> {
         entry.key.clone_from(&key);
         // Looking it up took its time: from here on the project and the item are held, and are
         // what they are now.
-        let (pos, held) = if dry_run { (pos, None) } else { self.hold(&item).map(|(pos, held)| (pos, Some(held)))? };
+        let (pos, held) = match run {
+            Run::Dry => (pos, None),
+            Run::Real => self.hold(&item).map(|(pos, held)| (pos, Some(held)))?,
+        };
         dir.clone_from(&self.lib.items[pos].dir);
         // Another item that is this paper: say so, change nothing (the person keeps one).
         if let Some((rule, other)) = self.index.by_ids(&ids, Some(pos)).map(|(r, p)| (r, &self.lib.items[p])) {
@@ -101,7 +104,10 @@ impl Ingest<'_> {
         }
         // What's found wins, but over what the person wrote meanwhile; a field the source hasn't
         // got stays.
-        let now = if dry_run { old.clone() } else { item::read_bib(&dir)?.1 };
+        let now = match run {
+            Run::Dry => old.clone(),
+            Run::Real => item::read_bib(&dir)?.1,
+        };
         if now.kind != old.kind {
             entry.kind.clone_from(&now.kind);
         }
@@ -115,7 +121,7 @@ impl Ingest<'_> {
         let (lib, index) = (&*self.lib, &self.index);
         let suggested = key::generate(Some(&entry), None, |k| !key::same(k, &key) && (index.is_taken(k) || parent.join(k).exists()));
         let possible = self.index.possible(&entry).iter().filter(|&&p| p != pos).map(|&p| lib.items[p].key.clone()).collect();
-        if !dry_run {
+        if run.is_real() {
             let mut meta = item::read_metadata(&dir)?;
             if !meta.incomplete() {
                 return Err(Error::new("not_incomplete", format!("{key} was completed meanwhile")).at(&dir).into());
@@ -129,7 +135,7 @@ impl Ingest<'_> {
             self.read_again(pos);
         }
         drop(held);
-        let kept = fetched.filter(|_| !dry_run).map(|bib| Kept::Fetched(Of::new(&self.lib.project.root, &key), bib)).into_iter().collect();
+        let kept = fetched.filter(|_| run.is_real()).map(|bib| Kept::Fetched(Of::new(&self.lib.project.root, &key), bib)).into_iter().collect();
         Ok(Completed { suggested_key: (!key::same(&suggested, &key)).then_some(suggested), key, dir, entry, kept, resolved, recognized, possible_duplicates: possible })
     }
 }

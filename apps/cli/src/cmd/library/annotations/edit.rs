@@ -25,7 +25,7 @@ use crate::input::Input;
 use crate::out::{BIN, Fail, line, print_json};
 use reader_core::Document;
 use lanti_library::annotate;
-use lanti_library::{Annotation, Json, time};
+use lanti_library::{Annotation, Json, Run, time};
 use lanti_library_pdf::markup as records;
 use lanti_library_pdf::space::PageSpace;
 use reader_ops::edit::annots::{self, Markup, Shape};
@@ -137,7 +137,7 @@ fn add_to(r: &ItemRef, a: &AnnotateAddArgs, g: &Global) -> Result<(), Fail> {
         _ => None,
     };
     let rec = records::record(&r.file, page, &m, &space, quote, &time::now_utc());
-    let done = annotate::insert(&r.item.dir, rec, a.files.write.dry_run).map_err(fail)?;
+    let done = annotate::insert(&r.item.dir, rec, Run::dry_if(a.files.write.dry_run)).map_err(fail)?;
     report(r, "add", &done, a.files.write.dry_run, g)
 }
 
@@ -244,7 +244,7 @@ fn edit_in(r: &ItemRef, a: &AnnotateEditArgs, g: &Global) -> Result<(), Fail> {
     let password = if drawn { a.files.password.get()? } else { None };
     // Worked out from the record as the file has it under the lock, changing only what was asked:
     // a change another process made to it since `record` read it stays.
-    let done = annotate::change(&r.item.dir, a.id.trim(), &time::now_utc(), a.files.write.dry_run, |x| {
+    let done = annotate::change(&r.item.dir, a.id.trim(), &time::now_utc(), Run::dry_if(a.files.write.dry_run), |x| {
         if let Some(c) = &a.color {
             let c = color(c, x.kind())?;
             x.set("color", Json::Str(records::hex(c)));
@@ -289,7 +289,7 @@ fn move_in(r: &ItemRef, a: &AnnotateMoveArgs, g: &Global) -> Result<(), Fail> {
     let password = a.files.password.get()?;
     // From where the record is under the lock, so a move another process made since stays the
     // start of this one.
-    let done = annotate::change(&r.item.dir, a.id.trim(), &time::now_utc(), a.files.write.dry_run, |x| {
+    let done = annotate::change(&r.item.dir, a.id.trim(), &time::now_utc(), Run::dry_if(a.files.write.dry_run), |x| {
         let (space, mut m, from) = placed(r, x, password)?;
         m.shape = if let Some(deg) = a.rotate {
             m.shape.rotated(deg).ok_or_else(|| Fail::usage(format!("a {} can't be turned", x.kind())))?
@@ -319,7 +319,7 @@ fn delete_in(r: &ItemRef, a: &AnnotateDeleteArgs, g: &Global) -> Result<(), Fail
     let dry = a.files.write.dry_run;
     // One read and one write under the item's lock: all of them or (an id gone meanwhile) none.
     let ids: Vec<&str> = a.ids.iter().map(|i| i.trim()).collect();
-    let done = annotate::remove_many(&r.item.dir, &ids, dry).map_err(fail)?;
+    let done = annotate::remove_many(&r.item.dir, &ids, Run::dry_if(dry)).map_err(fail)?;
     if g.json {
         return print_json(&LibAnnotateDoc::of(r, "delete", &done, dry));
     }

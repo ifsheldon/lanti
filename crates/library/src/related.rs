@@ -19,7 +19,7 @@ use crate::link::Unlinked;
 use crate::marker::{ProjectConfig, Wrong};
 use crate::project::Project;
 use crate::scan::Library;
-use crate::{Error, Item, Result, fsio, guard, key, toml_list};
+use crate::{Error, Item, Result, Run, fsio, guard, key, toml_list};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use toml_edit::{Array, DocumentMut, Value};
 
@@ -246,8 +246,8 @@ impl Change {
 
 /// The relations of the project as they are on disk changed by `f`, and written when it changes
 /// them; what changed. `invalid_project` when the marker file has to be put right by hand first.
-fn change(project: &Project, dry_run: bool, f: impl FnOnce(&mut Pairs)) -> Result<Change> {
-    let _held = (!dry_run).then(|| guard::projects([project.root.as_path()])).transpose()?;
+fn change(project: &Project, run: Run, f: impl FnOnce(&mut Pairs)) -> Result<Change> {
+    let _held = run.is_real().then(|| guard::projects([project.root.as_path()])).transpose()?;
     let path = project.marker_path();
     let text = fsio::read_opt(&path)?.unwrap_or_default();
     let config = ProjectConfig::parse(&text);
@@ -264,7 +264,7 @@ fn change(project: &Project, dry_run: bool, f: impl FnOnce(&mut Pairs)) -> Resul
         return Err(first(f.to_string()));
     }
     let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| first(e.message().to_string()))?;
-    if !dry_run {
+    if run.is_real() {
         write(&mut doc, &after.groups());
         fsio::write_atomic(&path, doc.to_string().as_bytes())?;
     }
@@ -329,8 +329,8 @@ fn own<'a>(lib: &'a Library, keys: &[String]) -> Result<Vec<&'a Item>> {
 }
 
 /// The project as it is now, its marker file too, held.
-fn hold(lib: &mut Library, dry_run: bool) -> Result<Option<guard::Projects>> {
-    if dry_run {
+fn hold(lib: &mut Library, run: Run) -> Result<Option<guard::Projects>> {
+    if run == Run::Dry {
         return Ok(None);
     }
     let held = guard::projects([lib.project.root.as_path()])?;
@@ -340,8 +340,8 @@ fn hold(lib: &mut Library, dry_run: bool) -> Result<Option<guard::Projects>> {
 }
 
 /// Every two of `keys` related. What changed: nothing, when they were.
-pub fn relate(lib: &mut Library, keys: &[String], dry_run: bool) -> Result<Change> {
-    let _held = hold(lib, dry_run)?;
+pub fn relate(lib: &mut Library, keys: &[String], run: Run) -> Result<Change> {
+    let _held = hold(lib, run)?;
     let items = own(lib, keys)?;
     if items.len() < 2 {
         return Err(Error::new("invalid_argument", "name two items at least: they are related to each other"));
@@ -350,28 +350,28 @@ pub fn relate(lib: &mut Library, keys: &[String], dry_run: bool) -> Result<Chang
         return Err(Error::new("invalid_argument", format!("{} items are too many to relate to each other: {MOST} at most", items.len())));
     }
     let group: Group = items.iter().map(|i| i.key.clone()).collect();
-    change(&lib.project, dry_run, |p| p.join(&group))
+    change(&lib.project, run, |p| p.join(&group))
 }
 
 /// No two of `keys` related any more, or a single one to nothing. A key of no item is one too: what
 /// is left of an item that went is taken out this way.
-pub fn unrelate(lib: &mut Library, keys: &[String], dry_run: bool) -> Result<Change> {
-    let _held = hold(lib, dry_run)?;
+pub fn unrelate(lib: &mut Library, keys: &[String], run: Run) -> Result<Change> {
+    let _held = hold(lib, run)?;
     for k in keys {
         if lib.project.config.related.of(k).is_empty() {
             // Its item, or why there is none.
             lib.find(k)?;
         }
     }
-    change(&lib.project, dry_run, |p| p.part(keys))
+    change(&lib.project, run, |p| p.part(keys))
 }
 
 /// `what` done: an undo, or relations another library has (Zotero's). Only between items the
 /// project has: one may have gone since.
 pub fn apply(lib: &mut Library, what: &Change) -> Result<Change> {
-    let _held = hold(lib, false)?;
+    let _held = hold(lib, Run::Real)?;
     let there: HashSet<String> = own_keys(lib);
-    change(&lib.project, false, |p| p.make(what, |k| there.contains(&folded(k))))
+    change(&lib.project, Run::Real, |p| p.make(what, |k| there.contains(&folded(k))))
 }
 
 /// The project's own items' keys, in lower case.
@@ -381,9 +381,9 @@ fn own_keys(lib: &Library) -> HashSet<String> {
 
 /// The relations to items the project hasn't got, taken out.
 pub fn forget_missing(lib: &mut Library) -> Result<Change> {
-    let _held = hold(lib, false)?;
+    let _held = hold(lib, Run::Real)?;
     let missing: HashSet<String> = missing(lib).iter().map(|k| folded(k)).collect();
-    change(&lib.project, false, |p| p.follow(|k| missing.contains(k).then_some(None)))
+    change(&lib.project, Run::Real, |p| p.follow(|k| missing.contains(k).then_some(None)))
 }
 
 /// Keys related that are no item's of the project's own, sorted. None where that can't be told: the
@@ -401,7 +401,7 @@ pub fn missing(lib: &Library) -> Vec<String> {
 
 /// A change that follows another: what couldn't be written, with why, as a link left wrong is.
 fn follow(project: &Project, f: impl FnOnce(&mut Pairs)) -> Option<Unlinked> {
-    change(project, false, f).err().map(|e| (project.marker_path(), e))
+    change(project, Run::Real, f).err().map(|e| (project.marker_path(), e))
 }
 
 /// What a caller that did it, and holds the project, tells: an item is called another key now.
@@ -418,7 +418,7 @@ pub(crate) fn gone<'a>(project: &Project, gone: impl IntoIterator<Item = &'a Str
 /// Several items are the one called `now`: it is related to all they were. What changed.
 pub(crate) fn merged<'a>(project: &Project, keys: impl IntoIterator<Item = &'a String>, now: &str) -> std::result::Result<Change, Unlinked> {
     let keys: HashSet<String> = keys.into_iter().map(|k| folded(k)).collect();
-    change(project, false, |p| p.follow(|k| keys.contains(k).then(|| Some(now.to_string())))).map_err(|e| (project.marker_path(), e))
+    change(project, Run::Real, |p| p.follow(|k| keys.contains(k).then(|| Some(now.to_string())))).map_err(|e| (project.marker_path(), e))
 }
 
 /// `what` done, for a caller that put the items it is about back.

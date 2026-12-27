@@ -7,7 +7,7 @@ use crate::Global;
 use crate::out::{Fail, line, note, print_json};
 use clap::Args;
 use lanti_library::related::{self, Change};
-use lanti_library::{Library, Result as LibResult};
+use lanti_library::{Library, Result as LibResult, Run};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -51,9 +51,9 @@ pub(super) fn unrelate(a: &UnrelateArgs, at: &ProjectArgs, g: &Global) -> Result
     run(&a.keys, a.dry_run, at, g, related::unrelate, if a.keys.len() == 1 { "it is related to nothing" } else { "no two of them are related" })
 }
 
-fn run(keys: &[String], dry_run: bool, at: &ProjectArgs, g: &Global, f: fn(&mut Library, &[String], bool) -> LibResult<Change>, nothing: &str) -> Result<(), Fail> {
+fn run(keys: &[String], dry_run: bool, at: &ProjectArgs, g: &Global, f: fn(&mut Library, &[String], Run) -> LibResult<Change>, nothing: &str) -> Result<(), Fail> {
     let p = project(at)?;
-    let Change { add, remove } = f(&mut read_all(&p), keys, dry_run).map_err(fail)?;
+    let Change { add, remove } = f(&mut read_all(&p), keys, Run::dry_if(dry_run)).map_err(fail)?;
     let doc = LibRelateDoc { schema: schema("lib-relate"), project: project_doc(&p), dry_run, related: add, unrelated: remove };
     if g.json {
         return print_json(&doc);

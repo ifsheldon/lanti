@@ -14,7 +14,7 @@ use lanti_library::ingest::{self, Action, AddError, AddOptions, Ingest, NewVersi
 use lanti_library::item::LOCK_FILE;
 use lanti_library::net::Net;
 use lanti_library::reffile::RefFile;
-use lanti_library::{Error, Item, Library, Project};
+use lanti_library::{Error, Item, Library, Project, Run};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::{BTreeSet, VecDeque};
@@ -415,7 +415,7 @@ pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fa
     let mut lib = super::read_all(&p);
     let net = Net::from_env();
     let mut ing = Ingest::new(&mut lib, services(&net));
-    let done = match ing.complete(&a.key, a.dry_run) {
+    let done = match ing.complete(&a.key, Run::dry_if(a.dry_run)) {
         Ok(d) => d,
         Err(AddError::Duplicate { rule, key, dir }) => {
             return Err(Fail::of("duplicate", format!("{} turns out to be {key}, which the project has already ({})", a.key, rule.describe())).file(&rel(&p.root, &dir)).hint(format!("keep one of them: move the other to the trash, or `{BIN} lib show {key}`")));

@@ -28,7 +28,7 @@ use lanti_library::takeout::{self, Taken};
 use lanti_library::rename;
 use lanti_library::scan::Library;
 use lanti_library::transfer::{self, ItemResult, Mode, Options, Report, Status, What};
-use lanti_library::{Collection, Error, Project, collection, delete};
+use lanti_library::{Collection, Error, Project, Run, collection, delete};
 use reader_i18n::t;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -391,7 +391,7 @@ impl Todo {
                 let mut dst = if c.from == c.to { None } else { Some(read(&c.to)?) };
                 transfer::transfer(&mut src, dst.as_mut(), &c.what, c.mode, &Options { collection: c.collection.clone(), from: c.out_of.clone(), dry_run: false })
             })()),
-            Todo::TakeOut(TakeOut { root, what: Out::Of(keys, collection), .. }) => match read(root).and_then(|mut lib| takeout::take_out(&mut lib, keys, collection, false)) {
+            Todo::TakeOut(TakeOut { root, what: Out::Of(keys, collection), .. }) => match read(root).and_then(|mut lib| takeout::take_out(&mut lib, keys, collection, Run::Real)) {
                 Ok(out) => {
                     let (mut took, mut failed) = (Vec::new(), Vec::new());
                     for (k, r) in out.results {
@@ -441,8 +441,8 @@ impl Todo {
                 Outcome::Tagged(changed, read)
             }
             Todo::Relate(r) => Outcome::Related(read(&r.root).and_then(|mut lib| match &r.how {
-                Between::Joined(keys) => related::relate(&mut lib, keys, false),
-                Between::Parted(keys) => related::unrelate(&mut lib, keys, false),
+                Between::Joined(keys) => related::relate(&mut lib, keys, Run::Real),
+                Between::Parted(keys) => related::unrelate(&mut lib, keys, Run::Real),
                 Between::Forgot => related::forget_missing(&mut lib),
                 Between::Back(change) => related::apply(&mut lib, change),
             })),

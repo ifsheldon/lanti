@@ -8,7 +8,7 @@ use crate::out::{BIN, Fail, line, print_json};
 use clap::Args;
 use lanti_library::annotate::{self, KINDS, TextAnnotation};
 use lanti_library::look::Passage;
-use lanti_library::{Annotation, time};
+use lanti_library::{Annotation, Run, time};
 use lanti_library_pdf::quote::{self, QuoteMatch};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -122,7 +122,7 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
         by: a.by.clone(),
         created: time::now_utc(),
     };
-    let added = annotate::add(&r.item.dir, &t, a.dry_run).map_err(fail)?;
+    let added = annotate::add(&r.item.dir, &t, Run::dry_if(a.dry_run)).map_err(fail)?;
     if g.json {
         return print_json(&doc_of(&[added]));
     }
