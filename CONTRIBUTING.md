@@ -19,8 +19,9 @@ here if you're not sure.
   follows, for people as much as for agents. What Lanti does and why is in
   [`docs/specs`](docs/specs/README.md), in Chinese; ask in the pull request if a translation of a part
   would help.
-- `crates/library`, `crates/library-pdf`, `crates/library-zotero`, `crates/ref-formats`,
-  `crates/state`, `crates/connector`, `crates/default-app`, `crates/trash`, the `library` folders of
+- `crates/library`, `crates/lookup`, `crates/files`, `crates/library-pdf`, `crates/library-zotero`,
+  `crates/ref-formats`, `crates/state`, `crates/connector`, `crates/default-app`, `crates/trash`,
+  `crates/skill`, the `library` folders of
   both apps, `apps/safari`, `extension/` and `site/` are ours. Most of the rest is Darkline's: a fix there is
   better sent to Darkline, and reaches us with the next merge.
 - Before opening a pull request, run:
