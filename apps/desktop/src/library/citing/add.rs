@@ -1,12 +1,13 @@
-//! One's own styles: a `.csl` file chosen or dropped is looked through, and either goes to them or
-//! is refused with the line that is wrong; one that would take another's place asks first. What
-//! came of it stands at the list's foot, where the file was asked for.
+//! One's own styles: `.csl` files chosen or dropped are looked through one after the other, and each
+//! goes to them or is refused with the line that is wrong; one that would take another's place asks
+//! first. What came of them stands at the list's foot, where they were asked for. The work goes on
+//! when the picker closes, and what came of it is said over the library then.
 
-use super::picker::{self, Picker};
+use super::picker::{self, to_search};
 use super::sheet;
 use crate::app::App;
 use crate::files;
-use crate::library::{errors, name_of};
+use crate::library::{Failed, errors, name_of, notice};
 use crate::library::backend::jobs::Job;
 use crate::tokens;
 use lanti_library::delete::Trash;
@@ -15,9 +16,10 @@ use reader_i18n::t;
 use rune::{El, TextStyle, Tx, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit};
 use rune_theme_opencode::icons as ic;
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
-/// How many things a style has that aren't known are named.
+/// How many things a style has that aren't known are named, and how many styles added at once.
 const NAMED: usize = 3;
 
 /// What came of a file.
@@ -33,10 +35,19 @@ enum Came {
     NotRemoved { title: String, why: String },
 }
 
+/// Something to be done with a style of the person's own.
+enum Todo {
+    /// `over`: one there already may go.
+    Add { file: PathBuf, over: bool },
+    Remove(String),
+}
+
 #[derive(Default)]
 pub struct Adding {
+    next: VecDeque<Todo>,
     job: Option<Job<Came>>,
-    said: Option<Came>,
+    /// What came of them, those that want an answer or a look first ([`Adding::first`]).
+    said: Vec<Came>,
     /// A style is being dragged over the picker.
     pub over: bool,
 }
@@ -44,6 +55,46 @@ pub struct Adding {
 impl Adding {
     pub fn busy(&self) -> bool {
         self.job.is_some()
+    }
+
+    /// The picker opens or closes: what was said is over.
+    pub fn quiet(&mut self) {
+        (self.said, self.over) = (Vec::new(), false);
+    }
+
+    fn want(&mut self, all: impl IntoIterator<Item = Todo>) {
+        // What wasn't answered yet stays to be.
+        self.said.retain(|c| matches!(c, Came::Asks { .. }));
+        self.next.extend(all);
+        self.go();
+    }
+
+    fn go(&mut self) {
+        if self.job.is_none() && let Some(todo) = self.next.pop_front() {
+            self.job = Some(Job::spawn("library-styles", move || match todo {
+                Todo::Add { file, over } => take(&file, over),
+                Todo::Remove(id) => put_away(id),
+            }));
+        }
+    }
+
+    /// Where in `said` the one is that shows: a question, then what is to be looked at, then the rest.
+    fn first(&self) -> Option<usize> {
+        let order = |c: &Came| match c {
+            Came::Asks { .. } => 0,
+            c if c.plain() => 2,
+            _ => 1,
+        };
+        self.said.iter().enumerate().min_by_key(|(_, c)| order(c)).map(|(i, _)| i)
+    }
+
+    /// The one that shows is done with; what went well is, all at once.
+    fn settle(&mut self) -> Option<Came> {
+        let shown = self.first().map(|i| self.said.remove(i))?;
+        if shown.plain() {
+            self.said.clear();
+        }
+        Some(shown)
     }
 }
 
@@ -79,103 +130,157 @@ fn take(file: &Path, over: bool) -> Came {
     }
 }
 
-fn start(s: &mut App, work: impl FnOnce() -> Came + Send + 'static) {
-    if let Some(p) = &mut s.library.citing.picker {
-        p.adding = Adding { job: Some(Job::spawn("library-styles", work)), ..Adding::default() };
+/// One of the person's own, to the system's trash.
+fn put_away(id: String) -> Came {
+    match sheet::styles().file(&id) {
+        Err(e) => Came::NotRemoved { title: id, why: e.message },
+        Ok((e, file)) => match lanti_trash::Trash.put(&file) {
+            Ok(()) => Came::Removed { title: e.title, gone: sheet::styles().find(&e.id).is_err().then_some(e.id) },
+            Err(why) => Came::NotRemoved { title: e.title, why: errors::why(&why) },
+        },
     }
+}
+
+/// `files`, one after the other.
+fn add(s: &mut App, files: impl IntoIterator<Item = PathBuf>, tx: &mut Tx) {
+    s.library.citing.adding.want(files.into_iter().map(|file| Todo::Add { file, over: false }));
+    // Enter is for the style it stands at by then, not for the button again.
+    to_search(tx);
 }
 
 /// "Add your own style…".
 pub fn ask(s: &mut App, tx: &mut Tx) {
     s.mark_dirty();
     let options = rune::FileDialogOptions { title: t::library_style_add().trim_end_matches('…').to_owned(), ..Default::default() }.filter("CSL", &["csl"]);
-    files::ask_open(tx, options, |s: &mut App, paths, _tx| {
-        if let Some(f) = paths.into_iter().next() {
-            start(s, move || take(&f, false));
+    files::ask_open(tx, options, |s: &mut App, paths, tx| {
+        if !paths.is_empty() {
+            add(s, paths, tx);
         }
     });
+}
+
+fn is_style(p: &Path) -> bool {
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case("csl"))
 }
 
 pub fn takes(paths: &[PathBuf]) -> bool {
-    paths.iter().any(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("csl")))
+    paths.iter().any(|p| is_style(p))
 }
 
 pub fn hovered(s: &mut App, over: bool, _tx: &mut Tx) {
-    if let Some(p) = &mut s.library.citing.picker {
-        p.adding.over = over;
-    }
+    s.library.citing.adding.over = over;
 }
 
-/// Files dropped on the picker: the first style among them.
+/// Files dropped on the picker: the styles among them.
 pub fn dropped(s: &mut App, paths: &[PathBuf], tx: &mut Tx) {
     hovered(s, false, tx);
-    if let Some(f) = paths.iter().find(|p| takes(std::slice::from_ref(p))).cloned() {
-        start(s, move || take(&f, false));
-    }
+    add(s, paths.iter().filter(|p| is_style(p)).cloned(), tx);
 }
 
-/// One of the person's own, to the system's trash.
-pub fn remove(s: &mut App, id: String) {
-    start(s, move || match sheet::styles().file(&id) {
-        Err(e) => Came::NotRemoved { title: id, why: e.message },
-        Ok((e, file)) => match lanti_trash::Trash.put(&file) {
-            Ok(()) => Came::Removed { title: e.title, gone: sheet::styles().find(&e.id).is_err().then_some(e.id) },
-            Err(why) => Came::NotRemoved { title: e.title, why: errors::why(&why) },
-        },
-    });
+pub fn remove(s: &mut App, id: String, tx: &mut Tx) {
+    s.library.citing.adding.want([Todo::Remove(id)]);
+    to_search(tx);
 }
 
 pub fn poll(s: &mut App) -> bool {
-    let Some(a) = s.library.citing.picker.as_mut().map(|p| &mut p.adding) else { return false };
+    let a = &mut s.library.citing.adding;
     let Some(r) = a.job.as_ref().and_then(Job::poll) else { return false };
     a.job = None;
-    a.said = match r {
-        Ok(came) => Some(came),
-        Err(e) => Some(Came::Refused { file: String::new(), why: errors::why(&e) }),
+    a.go();
+    let came = r.unwrap_or_else(|e| Came::Refused { file: String::new(), why: errors::why(&e) });
+    let open = s.library.citing.picker.is_some();
+    let (stand, gone) = match &came {
+        Came::Added { id, .. } => (Some(id.clone()), None),
+        Came::Removed { gone, .. } => (None, gone.clone()),
+        _ => (None, None),
     };
-    let (stand, gone) = match &a.said {
-        Some(Came::Added { id, .. }) => (Some(id.clone()), None),
-        Some(Came::Removed { gone, .. }) => (None, gone.clone()),
-        _ => return true,
-    };
-    sheet::changed();
-    if let Some(id) = gone {
-        super::gone(s, &id);
+    if matches!(came, Came::Added { .. } | Came::Removed { .. }) {
+        sheet::changed();
+        if let Some(id) = gone {
+            super::gone(s, &id);
+        }
+        if open {
+            picker::reread(s, stand);
+        }
     }
-    picker::reread(s, stand);
+    if open { s.library.citing.adding.said.push(came) } else { say(s, came) }
     true
 }
 
-fn dismiss(s: &mut App) {
-    if let Some(p) = &mut s.library.citing.picker {
-        p.adding.said = None;
-    }
-}
-
-fn replace(s: &mut App) {
-    let Some(p) = &mut s.library.citing.picker else { return };
-    if let Some(Came::Asks { file, .. }) = p.adding.said.take() {
-        start(s, move || take(&file, true));
-    }
-}
-
-/// What came of the last file, at the list's foot.
-pub fn card(p: &Picker, k: &Kit) -> Option<El> {
-    let tk = tokens::tokens(k.dark);
-    let (mark, title, about, asks) = match p.adding.said.as_ref()? {
-        Came::Added { title, over, doubts, .. } => {
-            let about = (!doubts.is_empty()).then(|| {
-                let first: Vec<String> = doubts.iter().take(NAMED).cloned().collect();
-                format!("{}\n{}", t::library_style_doubts(doubts.len() as u64), first.join("\n"))
-            });
-            ((&ic::CHECK, tk.success, tk.text_strong), if *over { t::library_style_replaced(title) } else { t::library_style_added(title) }, about, false)
-        }
-        Came::Asks { title, .. } => ((&ic::WARNING, tk.warning, tk.text_strong), t::library_style_replace_ask(title), Some(t::library_style_replace_about().to_owned()), true),
-        Came::Refused { file, why } => ((&ic::WARNING, tk.danger, tk.danger), t::library_style_couldnt_add(file), Some(why.clone()), false),
-        Came::Removed { title, .. } => ((&ic::CHECK, tk.success, tk.text_strong), if cfg!(windows) { t::library_style_removed_recycle(title) } else { t::library_style_removed(title) }, None, false),
-        Came::NotRemoved { title, why } => ((&ic::WARNING, tk.danger, tk.danger), t::library_style_couldnt_remove(title), Some(why.clone()), false),
+/// Over the library: the picker was closed before it was done.
+fn say(s: &mut App, came: Came) {
+    let words = came.words();
+    let (title, why) = match came {
+        Came::Added { .. } | Came::Removed { .. } => return notice::show(s, words, None),
+        Came::Asks { file, .. } => (t::library_style_couldnt_add(name_of(&file)), format!("{words} {}", t::library_style_replace_about())),
+        Came::Refused { why, .. } | Came::NotRemoved { why, .. } => (words, why),
     };
-    let (sign, sign_ink, ink) = mark;
+    s.library.failed = Some(Failed { title, details: Some(why), shown: false });
+}
+
+fn dismiss(s: &mut App, tx: &mut Tx) {
+    _ = s.library.citing.adding.settle();
+    to_search(tx);
+}
+
+fn replace(s: &mut App, tx: &mut Tx) {
+    if let Some(Came::Asks { file, .. }) = s.library.citing.adding.settle() {
+        s.library.citing.adding.want([Todo::Add { file, over: true }]);
+    }
+    to_search(tx);
+}
+
+impl Came {
+    /// It went well, and there is nothing more to it.
+    fn plain(&self) -> bool {
+        match self {
+            Came::Added { doubts, .. } => doubts.is_empty(),
+            Came::Removed { .. } => true,
+            Came::Asks { .. } | Came::Refused { .. } | Came::NotRemoved { .. } => false,
+        }
+    }
+
+    /// In a line.
+    fn words(&self) -> String {
+        match self {
+            Came::Added { title, over: true, .. } => t::library_style_replaced(title),
+            Came::Added { title, .. } => t::library_style_added(title),
+            Came::Asks { title, .. } => t::library_style_replace_ask(title),
+            Came::Refused { file, .. } => t::library_style_couldnt_add(file),
+            Came::Removed { title, .. } if cfg!(windows) => t::library_style_removed_recycle(title),
+            Came::Removed { title, .. } => t::library_style_removed(title),
+            Came::NotRemoved { title, .. } => t::library_style_couldnt_remove(title),
+        }
+    }
+
+    /// What there is to say beside it.
+    fn about(&self) -> Option<String> {
+        match self {
+            Came::Added { doubts, .. } => (!doubts.is_empty()).then(|| {
+                let first: Vec<&str> = doubts.iter().take(NAMED).map(String::as_str).collect();
+                format!("{}\n{}", t::library_style_doubts(doubts.len() as u64), first.join("\n"))
+            }),
+            Came::Asks { .. } => Some(t::library_style_replace_about().to_owned()),
+            Came::Refused { why, .. } | Came::NotRemoved { why, .. } => Some(why.clone()),
+            Came::Removed { .. } => None,
+        }
+    }
+}
+
+/// What came of the last files, at the list's foot: one at a time, but for those added together.
+pub fn card(a: &Adding, k: &Kit) -> Option<El> {
+    let tk = tokens::tokens(k.dark);
+    let came = a.said.get(a.first()?)?;
+    let asks = matches!(came, Came::Asks { .. });
+    let (sign, sign_ink, ink) = match came {
+        Came::Added { .. } | Came::Removed { .. } => (&ic::CHECK, tk.success, tk.text_strong),
+        Came::Asks { .. } => (&ic::WARNING, tk.warning, tk.text_strong),
+        Came::Refused { .. } | Came::NotRemoved { .. } => (&ic::WARNING, tk.danger, tk.danger),
+    };
+    let added: Vec<String> = a.said.iter().filter_map(|c| if let Came::Added { title, .. } = c { Some(title.clone()) } else { None }).collect();
+    // Only once nothing else is left to be said of any.
+    let together = came.plain() && added.len() > 1;
+    let (title, about) = if together { (t::library_style_added_many(added.len() as u64), Some(notice::some_of(&added))) } else { (came.words(), came.about()) };
     let small = TextStyle::new(12.0, 400.0).lh(18.0);
     let words = col()
         .grow(1.0)

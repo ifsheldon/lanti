@@ -10,6 +10,7 @@ mod add;
 mod entry;
 mod languages;
 mod picker;
+mod printing;
 mod rich;
 mod setting;
 mod sheet;
@@ -90,14 +91,16 @@ pub struct State {
     /// The styles there are, once the picker was opened.
     known: Option<Known>,
     reading: Option<Job<Result<Known, String>>>,
-    /// What was picked in a project whose file names another: until the app quits.
-    here: Option<Here>,
+    /// What was picked in projects whose files name another: until the app quits.
+    here: Vec<Here>,
     entry: entry::Laying,
     setting: setting::Laying,
     picker: Option<picker::Picker>,
     window: Option<window::Window>,
     copying: Option<Copying>,
     copied: Option<Copied>,
+    /// Not the picker's: it goes on when that closes.
+    adding: add::Adding,
 }
 
 impl State {
@@ -110,15 +113,17 @@ impl State {
         self.picker.as_ref().is_some_and(picker::Picker::composing)
     }
 
-    /// Another project shows: what is open is about the one before.
+    /// Another project shows: what is open is about the one before. What was copied stays: the pill
+    /// that says so does, with its "Change style…".
     pub fn close(&mut self) {
-        (self.picker, self.window, self.copied) = (None, None, None);
+        (self.picker, self.window) = (None, None);
+        self.adding.quiet();
         // The project's own file is among the styles.
         (self.known, self.reading) = (None, None);
     }
 
     fn busy(&self) -> bool {
-        self.reading.is_some() || self.copying.is_some() || self.entry.busy() || self.setting.busy() || self.picker.as_ref().is_some_and(picker::Picker::busy) || self.window.as_ref().is_some_and(window::Window::busy)
+        self.reading.is_some() || self.copying.is_some() || self.adding.busy() || self.entry.busy() || self.setting.busy() || self.picker.as_ref().is_some_and(picker::Picker::busy) || self.window.as_ref().is_some_and(window::Window::busy)
     }
 }
 
@@ -128,6 +133,11 @@ pub(super) fn loading(s: &App) -> bool {
 }
 
 // ---- Which style ----
+
+/// Why a style can't be used, under the words that say so: in English, as the command line has it.
+fn unusable(why: &str) -> String {
+    format!("{}\n{why}", t::library_style_unusable())
+}
 
 /// The style and language used last, for a project that names none.
 fn usual() -> In {
@@ -141,7 +151,7 @@ fn usual() -> In {
 fn now(s: &App) -> In {
     let usual = usual();
     let Some(p) = s.library.data.as_ref().map(|d| &d.lib.project) else { return usual };
-    let here = s.library.citing.here.as_ref().filter(|h| h.root == p.root);
+    let here = s.library.citing.here.iter().find(|h| h.root == p.root);
     let first = |picked: Option<&String>, named: &Option<String>, usual: String| picked.or(named.as_ref()).cloned().unwrap_or(usual);
     In {
         style: first(here.and_then(|h| h.style.as_ref()), &p.config.style, usual.style),
@@ -169,15 +179,15 @@ fn choose(s: &mut App, id: &str, lang: Option<&str>, why: picker::Why) {
     let project = s.library.data.as_ref().map(|d| &d.lib.project).filter(|_| why != picker::Why::Default);
     let (style_named, lang_named) = project.map_or((false, false), |p| (p.config.style.is_some(), p.config.locale.is_some()));
     if let Some(root) = project.map(|p| p.root.clone()).filter(|_| style_named || lang_named) {
-        let c = &mut s.library.citing;
-        let mut here = c.here.take().filter(|h| h.root == root).unwrap_or(Here { root, style: None, lang: None });
+        let all = &mut s.library.citing.here;
+        let mut here = all.iter().position(|h| h.root == root).map_or(Here { root, style: None, lang: None }, |i| all.swap_remove(i));
         if style_named {
             here.style = Some(id.to_owned());
         }
         if lang_named && let Some(l) = lang {
             here.lang = Some(l.to_owned());
         }
-        c.here = Some(here);
+        all.push(here);
     }
     if !style_named {
         crate::config::set(STYLE, Some(id));
@@ -204,7 +214,7 @@ fn gone(s: &mut App, id: &str) {
     if crate::config::string(STYLE).is_some_and(|now| now.eq_ignore_ascii_case(id)) {
         crate::config::set(STYLE, None::<&str>);
     }
-    if let Some(h) = &mut s.library.citing.here {
+    for h in &mut s.library.citing.here {
         h.style = h.style.take().filter(|now| !now.eq_ignore_ascii_case(id));
     }
 }
@@ -214,14 +224,22 @@ fn gone(s: &mut App, id: &str) {
 /// Two papers everyone knows, for a library with none to show a style by.
 const KNOWN_PAPERS: &str = "@article{turing1950, author={Turing, Alan M.}, title={Computing Machinery and Intelligence}, journal={Mind}, year={1950}, volume={59}, number={236}, pages={433--460}, doi={10.1093/mind/LIX.236.433}}\n@article{shannon1948, author={Shannon, Claude E.}, title={A Mathematical Theory of Communication}, journal={Bell System Technical Journal}, year={1948}, volume={27}, number={3}, pages={379--423}, doi={10.1002/j.1538-7305.1948.tb01338.x}}";
 
-/// Entries to show a style by: those selected, else the first that show, at most `n`.
-fn sample(s: &App, n: usize) -> Arc<[Entry]> {
-    let picked = super::targets(s);
-    let shown = || s.library.data.iter().flat_map(|d| s.library.visible.iter().filter_map(|&i| d.lib.items.get(i)));
-    let mut out: Vec<Entry> = picked.iter().filter_map(|i| i.bib.clone()).take(n).collect();
-    if out.is_empty() {
-        out = shown().filter_map(|i| i.bib.clone()).take(n.min(4)).collect();
+/// The items to show a style by: those selected, else the first that show, at most `n`.
+fn shown_by(s: &App, n: usize) -> Vec<PathBuf> {
+    let read = |i: &&lanti_library::Item| i.bib.is_some();
+    let picked: Vec<PathBuf> = super::targets(s).into_iter().filter(read).take(n).map(|i| i.dir.clone()).collect();
+    if !picked.is_empty() {
+        return picked;
     }
+    let shown = s.library.data.iter().flat_map(|d| s.library.visible.iter().filter_map(|&i| d.lib.items.get(i)));
+    shown.filter(read).take(n.min(4)).map(|i| i.dir.clone()).collect()
+}
+
+/// Their entries, as they are cited: with what they take over from those they refer to.
+fn sample(s: &App, n: usize) -> Arc<[Entry]> {
+    let dirs = shown_by(s, n);
+    let read = s.library.data.as_ref().filter(|_| !dirs.is_empty()).and_then(|d| d.lib.entries(Which::Folders(&dirs)).ok());
+    let mut out = read.map(|(entries, _)| entries).unwrap_or_default();
     if out.is_empty() {
         out = lanti_library::bibtex::parse_loose(KNOWN_PAPERS).entries.into_iter().map(|p| p.entry).take(n).collect();
     }
@@ -312,16 +330,14 @@ fn copy_done(s: &mut App, tx: &mut Tx) -> bool {
     if let Some(entries) = entries {
         c.copied = Some(Copied { entries, whole });
     }
+    let left = forms.left_out();
     tx.copy_formats(ClipboardOffer::new().html(forms.html).rtf(forms.rtf).text(forms.text));
     match asker {
         Asker::Window => window::copied(s),
         Asker::Details => s.library.copied = Some(entry::COPY),
         Asker::Command => {
             let mut words = vec![if whole == Whole::Together { t::library_copied_citation(&forms.title) } else { t::library_copied_references(forms.count as u64, &forms.title) }];
-            if !forms.left.is_empty() {
-                let keys: Vec<String> = forms.left.iter().map(|(k, _)| k.clone()).collect();
-                words.push(t::library_bib_left_out(keys.len() as u64, notice::some_of(&keys)));
-            }
+            words.extend(left);
             notice::show(s, notice::sentences(&words), Some(Action::ChangeStyle));
         }
     }
@@ -378,7 +394,9 @@ pub(super) fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= copy_done(s, tx);
     changed |= entry::poll(s);
     changed |= setting::poll(s);
+    changed |= add::poll(s);
     changed |= picker::poll(s);
+    changed |= window::saved(s);
     changed |= window::poll(s, tx);
     changed
 }

@@ -4078,6 +4078,13 @@ library-style-language-each = اللغة: لغة كل عنصر
 library-style-use = استخدام هذا النمط
 library-style-add = إضافة نمط خاص بك…
 library-style-added = أُضيف { $style }
+library-style-added-many = { $count ->
+    [one] أُضيف نمط واحد
+    [two] أُضيف نمطان
+    [few] أُضيفت { $count } أنماط
+    [many] أُضيف { $count } نمطًا
+   *[other] أُضيف { $count } نمط
+}
 library-style-doubts = { $count ->
     [zero] فيه { $count } أمر غير معروف يُتجاهل:
     [one] فيه أمر واحد ({ $count }) غير معروف يُتجاهل:
@@ -4117,6 +4124,20 @@ library-cite-save = حفظ
 library-cite-saved = حُفظت قائمة المراجع في { $file }.
 library-cite-copied = نُسخت
 library-cite-nothing = لا يمكن الاستشهاد بأي من هذه العناصر: تعذّرت قراءة بياناتها.
+library-cite-skipped = { $count ->
+    [one] يستبعد هذا النمط { $keys }. ربما تنقصه معلومة يحتاج إليها النمط، كالسنة.
+    [two] يستبعد هذا النمط عنصرين ({ $keys }). ربما تنقصهما معلومة يحتاج إليها النمط، كالسنة.
+    [few] يستبعد هذا النمط { $count } عناصر ({ $keys }). ربما تنقصها معلومة يحتاج إليها النمط، كالسنة.
+    [many] يستبعد هذا النمط { $count } عنصرًا ({ $keys }). ربما تنقصها معلومة يحتاج إليها النمط، كالسنة.
+   *[other] يستبعد هذا النمط { $count } عنصر ({ $keys }). ربما تنقصها معلومة يحتاج إليها النمط، كالسنة.
+}
+library-cite-unread = { $count ->
+    [one] استُبعد { $keys }: تعذّرت قراءته.
+    [two] استُبعد عنصران ({ $keys }): تعذّرت قراءتهما.
+    [few] استُبعدت { $count } عناصر ({ $keys }): تعذّرت قراءتها.
+    [many] استُبعد { $count } عنصرًا ({ $keys }): تعذّرت قراءتها.
+   *[other] استُبعد { $count } عنصر ({ $keys }): تعذّرت قراءتها.
+}
 library-couldnt-cite = تعذّر إنشاء قائمة المراجع
 library-copy-as = نسخ كـ
 library-copy-bibliography = نسخ المراجع

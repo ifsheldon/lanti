@@ -38,7 +38,7 @@ pub fn holds_quit(s: &mut App, how: Closing) -> bool {
 
 fn busy(s: &App) -> bool {
     let backend = &s.library.backend;
-    left(backend) > 0 || backend.moves.borrow().busy() || backend.deleting() || backend.exporting.borrow().busy() || backend.exchanging.borrow().busy() || backend.adding.borrow().busy() || s.library.first.making.is_some()
+    left(backend) > 0 || backend.moves.borrow().busy() || backend.deleting() || backend.exporting.borrow().busy() || backend.citing.borrow().busy() || backend.exchanging.borrow().busy() || backend.adding.borrow().busy() || s.library.first.making.is_some()
 }
 
 /// Items still coming in: papers being added, and an import's.

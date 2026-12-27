@@ -4,7 +4,7 @@
 use super::rich::{Line, Rich};
 use super::What;
 use crate::brand;
-use crate::library::errors;
+use crate::library::{errors, notice};
 use crate::library::export::Scope;
 use crate::library::sidebar::collections;
 use lanti_library::bibliography::{LeftOut, Which};
@@ -100,9 +100,9 @@ fn only_number(r: &Rich) -> bool {
 pub fn sample(of: &In, entries: &[Entry]) -> Option<Rich> {
     let entries = entries.get(..1)?;
     let mut sheet = of.sheet(&of.find().ok()?, entries, Format::Html).ok()?;
-    let mut out = Rich::read(&sheet.cite([0]));
+    let mut out = Rich::read(&sheet.cite(0).ok()?);
     if only_number(&out)
-        && let Some((_, first)) = sheet.list().entries.first()
+        && let Some((_, first)) = sheet.list().ok()?.entries.first()
     {
         if !out.is_empty() {
             out.text.push('\u{2002}');
@@ -120,14 +120,15 @@ pub fn titled(of: &In, entries: &[Entry]) -> Result<(String, Option<Rich>), Stri
 /// An entry as the list of references has it: for the details pane.
 pub struct One {
     pub title: String,
-    pub line: Line,
+    /// None: the style leaves it out of its list.
+    pub line: Option<Line>,
     pub hanging: bool,
 }
 
 pub fn one(of: &In, entry: Entry) -> Result<One, String> {
     let style = of.find()?;
-    let list = of.sheet(&style, &[entry], Format::Html)?.list();
-    let line = list.entries.first().map(|(i, e)| Line::read(*i, e)).unwrap_or_default();
+    let list = of.sheet(&style, &[entry], Format::Html)?.list().map_err(|e| e.message)?;
+    let line = list.entries.first().map(|(i, e)| Line::read(*i, e));
     Ok(One { title: style.title, line, hanging: list.hanging })
 }
 
@@ -154,6 +155,8 @@ pub struct Laid {
     /// Entries that have no year, by their places; and all of their keys.
     pub no_year: Vec<bool>,
     pub keys: Vec<String>,
+    /// The keys of those the style writes nothing for.
+    pub skipped: Vec<String>,
 }
 
 /// Whether the interface's language puts a space before a bracket.
@@ -163,27 +166,42 @@ fn spaced() -> bool {
 }
 
 /// A sentence that cites the first two entries, as the text of a paper would.
-fn sentence(sheet: &mut Sheet, n: usize) -> (Rich, Option<Rich>) {
+fn sentence(sheet: &mut Sheet, n: usize) -> lanti_styles::Result<(Rich, Option<Rich>)> {
     if sheet.notes() {
         let mark = Rich::read("<sup>1</sup>");
         let mut note = mark.clone();
         note.text.push(' ');
-        note.push(&Rich::read(&sheet.cite([0])));
-        return (Rich::filled(&t::library_style_sample_one("\u{1}"), &[mark]), Some(note));
+        note.push(&Rich::read(&sheet.cite(0)?));
+        return Ok((Rich::filled(&t::library_style_sample_one("\u{1}"), &[mark]), Some(note)));
     }
     let mut cited = |i: usize| {
-        let c = Rich::read(&sheet.cite([i]));
+        let c = Rich::read(&sheet.cite(i)?);
         if c.raised() || !spaced() {
-            return c;
+            return Ok(c);
         }
         let mut out = Rich::plain(" ");
         out.push(&c);
-        out
+        Ok::<_, lanti_styles::Error>(out)
     };
     if n < 2 {
-        return (Rich::filled(&t::library_style_sample_one("\u{1}"), &[cited(0)]), None);
+        return Ok((Rich::filled(&t::library_style_sample_one("\u{1}"), &[cited(0)?]), None));
     }
-    (Rich::filled(&t::library_style_sample_two("\u{1}", "\u{2}"), &[cited(0), cited(1)]), None)
+    Ok((Rich::filled(&t::library_style_sample_two("\u{1}", "\u{2}"), &[cited(0)?, cited(1)?]), None))
+}
+
+fn keys_of(entries: &[Entry], places: &[usize]) -> Vec<String> {
+    places.iter().filter_map(|i| Some(entries.get(*i)?.key.clone())).collect()
+}
+
+/// That the style writes nothing for these: Chicago's list has no place for a paper without a year.
+pub fn skipped(keys: &[String]) -> String {
+    t::library_cite_skipped(keys.len() as u64, notice::some_of(keys))
+}
+
+/// That these weren't read, by their keys.
+pub fn unread(left: &[(String, String)]) -> String {
+    let keys: Vec<String> = left.iter().map(|(k, _)| k.clone()).collect();
+    t::library_cite_unread(keys.len() as u64, notice::some_of(&keys))
 }
 
 pub fn laid(of: &In, entries: &[Entry], what: What) -> Result<Laid, String> {
@@ -193,7 +211,8 @@ pub fn laid(of: &In, entries: &[Entry], what: What) -> Result<Laid, String> {
         What::List => sheet.list(),
         What::Citations => sheet.one_by_one(),
     };
-    let (sentence, note) = if entries.is_empty() { <_>::default() } else { sentence(&mut sheet, entries.len()) };
+    let list = list.map_err(|e| e.message)?;
+    let (sentence, note) = if entries.is_empty() { <_>::default() } else { sentence(&mut sheet, entries.len()).map_err(|e| e.message)? };
     let tongue = if sheet.by_language() { Tongue::Each } else { style.locale.map_or(Tongue::Free, Tongue::Set) };
     Ok(Laid {
         title: style.title,
@@ -204,6 +223,7 @@ pub fn laid(of: &In, entries: &[Entry], what: What) -> Result<Laid, String> {
         hanging: list.hanging,
         no_year: entries.iter().map(|e| e.year().is_none_or(|y| y.trim().is_empty())).collect(),
         keys: entries.iter().map(|e| e.key.clone()).collect(),
+        skipped: keys_of(entries, &list.left),
     })
 }
 
@@ -256,7 +276,16 @@ pub struct Forms {
     pub rtf: String,
     pub text: String,
     pub count: usize,
-    pub left: Vec<(String, String)>,
+    left: Vec<(String, String)>,
+    skipped: Vec<String>,
+}
+
+impl Forms {
+    /// What isn't in it, and why, in as many sentences.
+    pub fn left_out(&self) -> Vec<String> {
+        let unread = (!self.left.is_empty()).then(|| unread(&self.left));
+        unread.into_iter().chain((!self.skipped.is_empty()).then(|| skipped(&self.skipped))).collect()
+    }
 }
 
 /// What is copied, or saved.
@@ -270,14 +299,15 @@ pub enum Whole {
     Together,
 }
 
-/// The whole text in one form.
-pub fn text(of: &In, style: &Style, entries: &[Entry], whole: Whole, format: Format) -> Result<String, String> {
+/// The whole text in one form, and the places of the entries that aren't in it.
+pub fn text(of: &In, style: &Style, entries: &[Entry], whole: Whole, format: Format) -> Result<(String, Vec<usize>), String> {
     let mut sheet = of.sheet(style, entries, format)?;
-    Ok(match whole {
-        Whole::List => sheet.list().text,
-        Whole::Citations => sheet.one_by_one().text,
-        Whole::Together => sheet.cite_all(),
-    })
+    let list = match whole {
+        Whole::List => sheet.list(),
+        Whole::Citations => sheet.one_by_one(),
+        Whole::Together => return sheet.cite_all().map_err(|e| e.message),
+    };
+    list.map(|l| (l.text, l.left)).map_err(|e| e.message)
 }
 
 pub fn forms(of: &In, read: &Read, whole: Whole) -> Result<Forms, String> {
@@ -295,6 +325,11 @@ pub fn forms(of: &In, read: &Read, whole: Whole) -> Result<Forms, String> {
         let done = |r: std::thread::Result<_>| r.unwrap_or_else(|p| std::panic::resume_unwind(p));
         (done(html.join()), done(rtf.join()), plain)
     });
-    let (html, rtf, plain) = (html?, rtf?, plain?);
-    Ok(Forms { title: style.title, html, rtf, text: plain.trim_end().to_owned(), count: entries.len(), left: left.clone() })
+    let ((html, _), (rtf, _), (plain, out)) = (html?, rtf?, plain?);
+    let skipped = keys_of(entries, &out);
+    // Nothing goes over what the clipboard has.
+    if skipped.len() == entries.len() {
+        return Err(self::skipped(&skipped));
+    }
+    Ok(Forms { title: style.title, html, rtf, text: plain.trim_end().to_owned(), count: entries.len() - skipped.len(), left: left.clone(), skipped })
 }

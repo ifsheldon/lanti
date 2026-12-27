@@ -3647,6 +3647,10 @@ library-style-language-each = भाषा: हर आइटम की अपन
 library-style-use = यह शैली इस्तेमाल करें
 library-style-add = अपनी शैली जोड़ें…
 library-style-added = { $style } जोड़ी गई
+library-style-added-many = { $count ->
+    [one] { $count } शैली जोड़ी गई
+   *[other] { $count } शैलियाँ जोड़ी गईं
+}
 library-style-doubts = { $count ->
     [one] इसमें { $count } चीज़ अनजान है और छोड़ दी जाएगी:
    *[other] इसमें { $count } चीज़ें अनजान हैं और छोड़ दी जाएँगी:
@@ -3678,6 +3682,14 @@ library-cite-save = सहेजें
 library-cite-saved = संदर्भ सूची { $file } में सहेजी गई।
 library-cite-copied = कॉपी हो गया
 library-cite-nothing = इनमें से किसी आइटम का उद्धरण नहीं हो सकता: इनका विवरण पढ़ा नहीं जा सका।
+library-cite-skipped = { $count ->
+    [one] यह शैली { $keys } को छोड़ देती है। शायद शैली के लिए ज़रूरी कोई जानकारी, जैसे वर्ष, नहीं है।
+   *[other] यह शैली { $count } आइटम छोड़ देती है ({ $keys })। शायद शैली के लिए ज़रूरी कोई जानकारी, जैसे वर्ष, नहीं है।
+}
+library-cite-unread = { $count ->
+    [one] { $keys } छोड़ दिया गया: इसे पढ़ा नहीं जा सकता।
+   *[other] { $count } आइटम छोड़ दिए गए ({ $keys }): इन्हें पढ़ा नहीं जा सकता।
+}
 library-couldnt-cite = संदर्भ सूची नहीं बनाई जा सकी
 library-copy-as = इस रूप में कॉपी करें
 library-copy-bibliography = संदर्भ सूची कॉपी करें

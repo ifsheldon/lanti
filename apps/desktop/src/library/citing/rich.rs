@@ -1,7 +1,7 @@
 //! Laid text on the screen: what the engine writes as HTML, as one text with its slants, weights and
 //! raised numbers, and an entry's number in a column of its own.
 
-use rune::{Color, El, Span, SpanStyle, TextStyle, col, row, text};
+use rune::{Align, Color, Direction, El, Span, SpanStyle, TextStyle, col, row, text};
 
 /// A piece's look, beside the text's own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -36,6 +36,19 @@ pub struct Line {
     pub item: usize,
     pub number: Option<Rich>,
     pub words: Rich,
+}
+
+/// Which way `text` reads, by its first letter, whatever the interface's language: an English entry
+/// in the Arabic interface begins on the left (`reading::view::direction` is a page's).
+fn direction(text: &str) -> Direction {
+    let rtl = |c: char| matches!(u32::from(c), 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF);
+    if text.chars().find(|c| c.is_alphabetic()).is_some_and(rtl) { Direction::Rtl } else { Direction::Ltr }
+}
+
+/// `line`, of these words, in its own direction, but where the interface's lines begin.
+pub fn beside(line: El, words: &str) -> El {
+    let own = direction(words);
+    if own == crate::i18n::direction() { line } else { line.dir(own).align(Align::End) }
 }
 
 /// A character of Chinese, Japanese or Korean, which have no italics: a slanted one is a fault to
@@ -202,7 +215,7 @@ impl Rich {
             }
             spans.push(s);
         }
-        text(self.text.clone()).font(font).color(ink).spans(spans).span_styles(raised)
+        text(self.text.clone()).font(font).color(ink).spans(spans).span_styles(raised).dir(direction(&self.text))
     }
 
     /// How wide it is on one line.
@@ -252,7 +265,7 @@ impl Line {
         let words = if hanging { words.hanging_indent(font.size * 2.0) } else { words };
         match &self.number {
             None => words.w_full(),
-            Some(n) => row().w_full().gap(8.0).items_start().child(col().w(numbers).items_end().child(n.el(font, ink).nowrap().selectable(true))).child(words),
+            Some(n) => row().w_full().gap(8.0).items_start().dir(direction(&self.words.text)).child(col().w(numbers).items_end().child(n.el(font, ink).nowrap().selectable(true))).child(words),
         }
     }
 }

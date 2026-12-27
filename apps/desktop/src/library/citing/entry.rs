@@ -66,18 +66,24 @@ pub fn view(s: &App, item: &Item, k: &Kit, dark: bool) -> Option<El> {
     let font = TextStyle::new(13.0, 400.0).lh(20.0);
     // The one before keeps its place, unseen, until this one is in: the fields below don't jump.
     let (now, last) = (laying.now(), laying.last());
-    let title = now.or(last).and_then(|r| r.as_ref().ok()).map(|o| o.title.clone()).unwrap_or_default();
+    let title = match now.or(last) {
+        Some(Ok(one)) => one.title.clone(),
+        Some(Err(_)) => super::now(s).style,
+        None => String::new(),
+    };
+    let line = |one: &One, ink| one.line.as_ref().map(|l| l.el(super::rich::numbers(std::slice::from_ref(l), font), one.hanging, font, ink));
+    let instead = |words: String| text(words).font(k.ty.ui).color(tk.text_muted).wrap().w_full();
     let words = match (now, last) {
-        (Some(Ok(one)), _) => one.line.el(super::rich::numbers(std::slice::from_ref(&one.line), font), one.hanging, font, tk.text_strong),
-        (Some(Err(_)), _) => text(t::library_style_unusable().to_owned()).font(k.ty.ui).color(tk.text_muted).wrap().w_full(),
-        (None, Some(Ok(one))) => one.line.el(super::rich::numbers(std::slice::from_ref(&one.line), font), one.hanging, font, rune::Color::TRANSPARENT).a11y_hidden(),
+        (Some(Ok(one)), _) => line(one, tk.text_strong).unwrap_or_else(|| instead(sheet::skipped(std::slice::from_ref(&item.key)))),
+        (Some(Err(why)), _) => instead(super::unusable(why)),
+        (None, Some(Ok(one))) => line(one, rune::Color::TRANSPARENT).map_or_else(|| el().h(20.0), El::a11y_hidden),
         (None, _) => el().h(20.0),
     };
     let ink = tk.text_muted;
     let style = row()
         .key(STYLE_BUTTON)
         .role("button")
-        .label(t::library_style_choose())
+        .label(format!("{}: {title}", t::library_style_choose()))
         .focusable(true)
         .h(24.0)
         .px(6.0)

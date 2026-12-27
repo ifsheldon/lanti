@@ -3737,6 +3737,10 @@ library-style-language-each = Idioma: o de cada item
 library-style-use = Usar este estilo
 library-style-add = Adicionar seu próprio estilo…
 library-style-added = { $style } adicionado
+library-style-added-many = { $count ->
+    [one] { $count } estilo adicionado
+   *[other] { $count } estilos adicionados
+}
 library-style-doubts = { $count ->
     [one] { $count } item desconhecido é ignorado:
     [many] { $count } itens desconhecidos são ignorados:
@@ -3770,6 +3774,14 @@ library-cite-save = Salvar
 library-cite-saved = Bibliografia salva em { $file }.
 library-cite-copied = Copiado
 library-cite-nothing = Nenhum destes itens pode ser citado: seus dados não podem ser lidos.
+library-cite-skipped = { $count ->
+    [one] Este estilo deixa { $keys } de fora. Talvez falte algum dado de que o estilo precisa, como o ano.
+   *[other] Este estilo deixa { $count } itens de fora ({ $keys }). Talvez falte algum dado de que o estilo precisa, como o ano.
+}
+library-cite-unread = { $count ->
+    [one] { $keys } ficou de fora: não pode ser lido.
+   *[other] { $count } itens ficaram de fora ({ $keys }): não podem ser lidos.
+}
 library-couldnt-cite = Não foi possível criar a bibliografia
 library-copy-as = Copiar como
 library-copy-bibliography = Copiar bibliografia

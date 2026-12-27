@@ -5,13 +5,13 @@ use super::picker::{self, Why, chip};
 use super::rich;
 use super::sheet::{self, In, Laid, Read, Source, Tongue, Whole};
 use super::slot::Slot;
-use super::{Asker, What, languages};
+use super::{Asker, What, languages, printing};
 use crate::app::App;
 use crate::library::backend::jobs::Job;
 use crate::library::export::Scope;
 use crate::library::{annotations, details, errors, go_to, kit, name_of, notice};
 use crate::own_menu::{self, At, Item as MenuItem, Rows};
-use crate::{brand, files, tokens};
+use crate::{files, tokens};
 use lanti_library::fsio;
 use lanti_styles::Format;
 use reader_i18n::t;
@@ -34,19 +34,6 @@ const SAID: Duration = Duration::from_secs(2);
 /// Before this nothing says that the papers are being read (interaction.md: no flash of a placeholder).
 const SLOW: Duration = Duration::from_millis(400);
 
-/// A list written out: to be said, or to be opened for printing.
-enum Out {
-    Saved(PathBuf),
-    Print(PathBuf),
-}
-
-/// What a file is written for.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum For {
-    Keeping,
-    Printing,
-}
-
 pub struct Window {
     what: What,
     /// The papers, being read from their files.
@@ -54,13 +41,18 @@ pub struct Window {
     read: Option<Read>,
     since: Instant,
     laid: Slot<(In, What), Laid>,
-    writing: Option<Job<Result<Out, String>>>,
+    /// The address of the page to print, once there is one.
+    printing: Option<Job<Result<String, String>>>,
+    /// The file being written: the back end has the work, which goes on when this window closes.
+    saving: Option<PathBuf>,
+    /// Copy was pressed before there was anything to copy.
+    copy: bool,
     copied: Option<Instant>,
 }
 
 impl Window {
     pub fn busy(&self) -> bool {
-        self.reading.is_some() || self.laid.busy() || self.writing.is_some()
+        self.reading.is_some() || self.laid.busy() || self.printing.is_some() || self.saving.is_some()
     }
 
     fn whole(&self) -> Whole {
@@ -80,7 +72,7 @@ pub fn open(s: &mut App, from: Source) {
         Source::Here(entries) => (Some(Read { entries, left: Vec::new() }), None),
         disk @ Source::Disk(..) => (None, Some(Job::spawn("library-cite", move || disk.read()))),
     };
-    s.library.citing.window = Some(Window { what: What::List, reading, read, since: Instant::now(), laid: Slot::default(), writing: None, copied: None });
+    s.library.citing.window = Some(Window { what: What::List, reading, read, since: Instant::now(), laid: Slot::default(), printing: None, saving: None, copy: false, copied: None });
     // For the menu of languages.
     if s.library.citing.known.is_none() && s.library.citing.reading.is_none() {
         super::read_known(s);
@@ -129,25 +121,42 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         let (entries, what) = (Arc::clone(&read.entries), w.what);
         w.laid.want((of.clone(), what), || move || sheet::laid(&of, &entries, what));
     }
-    if let Some(r) = w.writing.as_ref().and_then(Job::poll) {
-        w.writing = None;
+    if let Some(r) = w.printing.as_ref().and_then(Job::poll) {
+        w.printing = None;
         changed = true;
         match r.unwrap_or_else(|e| Err(errors::why(&e))) {
-            Ok(Out::Saved(path)) => {
-                // What was asked for is done: the window goes and the library says where it is.
-                close(s);
-                notice::show(s, t::library_cite_saved(name_of(&path)), None);
-            }
-            Ok(Out::Print(path)) => wrong = tx.open_path(&path).err().map(|e| e.to_string()),
+            // Not for the log: whoever has the address has the page.
+            Ok(url) => wrong = tx.open_url_redacted(&url).err().map(|e| e.to_string()),
             Err(why) => wrong = Some(why),
         }
+    }
+    let now = w.copy && w.read.is_some();
+    if now {
+        w.copy = false;
     }
     if let Some(why) = wrong {
         // The pill is under a dialog: the window goes.
         close(s);
         super::failed(s, why);
+    } else if now {
+        copy(s);
     }
     changed
+}
+
+/// A list is saved, or isn't: said in the window it was asked for in, or, closed, in another.
+pub fn saved(s: &mut App) -> bool {
+    let backend = &s.library.backend;
+    let Some((_, r)) = backend.citing.borrow_mut().poll(s.library.me, &backend.windows) else { return false };
+    // What was asked for is done, or the pill is under a dialog: the window goes either way.
+    if window_mut(s).is_some_and(|w| w.saving.is_some()) {
+        close(s);
+    }
+    match r.unwrap_or_else(|e| Err(errors::why(&e))) {
+        Ok(path) => notice::show(s, t::library_cite_saved(name_of(&path)), None),
+        Err(why) => super::failed(s, why),
+    }
+    true
 }
 
 pub fn copied(s: &mut App) {
@@ -159,35 +168,42 @@ pub fn copied(s: &mut App) {
 // ---- What the buttons do ----
 
 fn copy(s: &mut App) {
-    let Some((entries, whole)) = s.library.citing.window.as_ref().and_then(|w| Some((Arc::clone(&w.read.as_ref()?.entries), w.whole()))) else { return };
-    super::copy(s, Source::Here(entries), whole, Asker::Window);
+    let Some(w) = window_mut(s) else { return };
+    match &w.read {
+        Some(read) => {
+            let (entries, whole) = (Arc::clone(&read.entries), w.whole());
+            super::copy(s, Source::Here(entries), whole, Asker::Window);
+        }
+        None => w.copy = true,
+    }
 }
 
-/// Writes the list to `path` on a thread.
-fn write(s: &mut App, format: Format, path: PathBuf, why: For) {
+/// What writes the list whole, on a thread; HTML as a page, which `print` has print itself.
+fn whole_text(s: &App, format: Format, print: bool) -> Option<impl FnOnce() -> Result<String, String> + Send + 'static> {
     let of = super::now(s);
-    let Some(w) = window_mut(s) else { return };
-    let Some(entries) = w.read.as_ref().map(|r| Arc::clone(&r.entries)) else { return };
-    let whole = w.whole();
-    w.writing = Some(Job::spawn("library-cite", move || {
+    let w = s.library.citing.window.as_ref()?;
+    let (entries, whole) = (Arc::clone(&w.read.as_ref()?.entries), w.whole());
+    Some(move || {
+        let style = of.find()?;
+        let (words, _) = sheet::text(&of, &style, &entries, whole, format)?;
+        let lang = style.locale.as_deref().unwrap_or(&of.lang);
+        Ok(if format == Format::Html { lanti_styles::render::page(&style.title, &words, lang, print) } else { words })
+    })
+}
+
+/// Writes the list to `path`. Closing the window doesn't end it, and quitting waits for it.
+fn save(s: &mut App, format: Format, path: PathBuf) {
+    let Some(text) = whole_text(s, format, false) else { return };
+    if let Some(w) = window_mut(s) {
+        w.saving = Some(path.clone());
+    }
+    let job = Job::spawn("library-cite", move || {
         // Never over a library attachment (spec 4.6), as every save the app makes.
         annotations::guard(&path).map_err(|e| e.to_string())?;
-        let style = of.find()?;
-        let mut words = sheet::text(&of, &style, &entries, whole, format)?;
-        if format == Format::Html {
-            words = lanti_styles::render::page(&style.title, &words, &of.lang, why == For::Printing);
-        }
-        if why == For::Printing
-            && let Some(dir) = path.parent()
-        {
-            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        }
-        fsio::save(&path, words.as_bytes()).map_err(|e| errors::why(&e))?;
-        Ok(match why {
-            For::Keeping => Out::Saved(path),
-            For::Printing => Out::Print(path),
-        })
-    }));
+        fsio::save(&path, text()?.as_bytes()).map_err(|e| errors::why(&e))?;
+        Ok(path)
+    });
+    s.library.backend.citing.borrow_mut().add(s.library.me, t::library_couldnt_cite(), job);
 }
 
 /// The formats a list is saved in: its name, and the extension, which is the menu's id too.
@@ -200,15 +216,15 @@ fn save_menu(s: &mut App) {
         let Some(dir) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
         let title = t::library_bib_create().to_owned();
         let options = rune::FileDialogOptions { title, directory: Some(dir), file_name: Some(format!("{}.{ext}", t::library_bib_list())), ..Default::default() }.filter(name, &[ext]);
-        files::ask_save(tx, options, move |s, to, _tx| write(s, format, files::path_of(&to), For::Keeping));
+        files::ask_save(tx, options, move |s, to, _tx| save(s, format, files::path_of(&to)));
     });
 }
 
 /// Printing is the browser's: it lays out a page of text and has every system's print dialog.
-/// The page goes where only the person reads, not to the temporary folder all share.
 fn print(s: &mut App) {
-    if let Some(dir) = lanti_files::dirs::app_state_dir(brand::BUNDLE_ID) {
-        write(s, Format::Html, dir.join("print").join("bibliography.html"), For::Printing);
+    let Some(text) = whole_text(s, Format::Html, true) else { return };
+    if let Some(w) = window_mut(s) {
+        w.printing = Some(Job::spawn("library-cite", move || printing::serve(text()?).map_err(|e| e.to_string())));
     }
 }
 
@@ -276,9 +292,21 @@ fn line_of(s: &App, n: usize, numbers: f32, k: &Kit) -> Option<El> {
 fn body(w: &Window, side: f32, k: &Kit) -> El {
     let tk = tokens::tokens(k.dark);
     let ground = col().key("library-bib-body").w_full().grow(1.0).min_h(0.0).fill(tk.bg_surface).border_sides([1.0, 0.0, 1.0, 0.0], tk.border_weak);
+    let instead = |words: String| row().padding(side).child(text(words).font(k.ty.ui).color(tk.text_muted).wrap().shrink().min_w(0.0));
     let laid = match w.laid.now().or_else(|| w.laid.last()) {
+        Some(Err(why)) => return ground.child(instead(super::unusable(why))),
+        // Why there is nothing, where it would be: the numbers under it alone say too little.
+        Some(Ok(l)) if l.lines.is_empty() => {
+            let unread = w.read.as_ref().is_some_and(|r| !r.left.is_empty());
+            return ground.child(instead(if !l.skipped.is_empty() {
+                sheet::skipped(&l.skipped)
+            } else if unread {
+                t::library_cite_nothing().to_owned()
+            } else {
+                t::library_nothing_here_title().to_owned()
+            }));
+        }
         Some(Ok(l)) => l,
-        Some(Err(_)) => return ground.child(row().padding(side).child(text(t::library_style_unusable().to_owned()).font(k.ty.ui).color(tk.text_muted).wrap())),
         None if w.since.elapsed() >= SLOW => return ground.center().child(Spinner::new().size(16.0).color(crate::chrome::progress(k, k.c.icon_muted)).build(k)),
         None => return ground,
     };
@@ -296,7 +324,13 @@ pub fn dialog(s: &App, w: &Window, k: &Kit, layer: &mut Vec<El>, window_w: f32) 
     let side = if narrow { 16.0 } else { 24.0 };
     let title = text(t::library_bib_create().to_owned()).role("heading").font(TextStyle::new(17.0, 600.0).lh(24.0)).color(tk.text_strong);
 
-    let style = chip(laid.map(|l| l.title.clone()).unwrap_or_default(), false).on_press(|s: &mut App, tx: &mut Tx| picker::open(s, Why::Here, tx)).build(k).key("library-bib-style");
+    let named = match w.laid.last() {
+        Some(Ok(l)) => l.title.clone(),
+        // The name it was asked for by: it has no other.
+        Some(Err(_)) => super::now(s).style,
+        None => String::new(),
+    };
+    let style = chip(named, false).on_press(|s: &mut App, tx: &mut Tx| picker::open(s, Why::Here, tx)).build(k).key("library-bib-style");
     let tongue = laid.filter(|l| l.tongue == Tongue::Free).map(|_| {
         let now = super::now(s).lang;
         chip(languages::name(&now).to_owned(), own_menu::open_under(s, LANGUAGES)).on_press(move |s: &mut App| picker::languages_menu(s, LANGUAGES, &now, pick_language)).build(k).key(LANGUAGES)
@@ -310,18 +344,23 @@ pub fn dialog(s: &App, w: &Window, k: &Kit, layer: &mut Vec<El>, window_w: f32) 
     let choices = row().w_full().gap(8.0).center_y().px(side).pb(16.0).child(style).children(tongue).child(el().grow(1.0)).child(what.build(k));
 
     let counts = laid.map(|l| {
-        let (n, bare) = (l.keys.len(), l.no_year.iter().filter(|b| **b).count());
-        let mut words = vec![t::library_items(n as u64)];
+        let bare = l.lines.iter().filter(|line| l.no_year.get(line.item).copied().unwrap_or_default()).count();
+        let mut words = vec![t::library_items(l.lines.len() as u64)];
         if bare > 0 {
             words.push(t::library_cite_without_year(bare as u64));
         }
         if let Some(r) = w.read.as_ref().filter(|r| !r.left.is_empty()) {
-            let keys: Vec<String> = r.left.iter().map(|(k, _)| k.clone()).collect();
-            words.push(t::library_bib_left_out(keys.len() as u64, notice::some_of(&keys)));
+            words.push(sheet::unread(&r.left));
+        }
+        if !l.skipped.is_empty() {
+            words.push(sheet::skipped(&l.skipped));
         }
         text(words.join(" · ")).role("status").font(k.ty.small.features(crate::chrome::TNUM)).color(tk.text_muted).wrap().shrink().min_w(0.0)
     });
     let ready = laid.is_some_and(|l| !l.lines.is_empty());
+    // Copy has the keyboard from the start, and a button that is off can't: pressed before the papers
+    // are there, it waits for them.
+    let waits = w.laid.last().is_none();
     let print = Button::new(t::print()).variant(ButtonVariant::Ghost).disabled(!ready).on_press(print).build(k).key("library-bib-print");
     let save = Button::new(t::library_cite_save())
         .label_with(|font, ink| row().gap(4.0).center_y().child(text(t::library_cite_save().to_owned()).font(font).color(ink)).child(icon(&ic::CHEVRON_DOWN, 12.0).color(ink)))
@@ -332,7 +371,7 @@ pub fn dialog(s: &App, w: &Window, k: &Kit, layer: &mut Vec<El>, window_w: f32) 
         .build(k)
         .key(SAVE);
     let done = w.copied.is_some();
-    let copy = Button::new(if done { t::library_cite_copied() } else { t::copy() }).variant(ButtonVariant::Submit).icon(if done { &ic::CHECK } else { &ic::COPY }).disabled(!ready).on_press(copy).build(k).key("library-bib-copy").default_button().autofocus();
+    let copy = Button::new(if done { t::library_cite_copied() } else { t::copy() }).variant(ButtonVariant::Submit).icon(if done { &ic::CHECK } else { &ic::COPY }).disabled(!ready && !waits).on_press(copy).build(k).key("library-bib-copy").default_button().autofocus();
     let foot = row().w_full().gap(8.0).center_y().px(side).py(12.0).child(row().grow(1.0).shrink().min_w(0.0).children(counts)).child(print).child(save).child(copy);
 
     let head = row().w_full().px(side).pt(20.0).pb(12.0).child(title);

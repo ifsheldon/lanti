@@ -3584,6 +3584,7 @@ library-style-language-each = Dil: her öğenin kendi dili
 library-style-use = Bu stili kullan
 library-style-add = Kendi stilini ekle…
 library-style-added = { $style } eklendi
+library-style-added-many = { $count } stil eklendi
 library-style-doubts = İçindeki { $count } öğe bilinmiyor ve atlanıyor:
 library-style-line = Satır { $line }: { $problem }.
 library-style-fix = Düzeltip dosyayı yeniden ekle.
@@ -3609,6 +3610,14 @@ library-cite-save = Kaydet
 library-cite-saved = Kaynakça { $file } dosyasına kaydedildi.
 library-cite-copied = Kopyalandı
 library-cite-nothing = Bu öğelerin hiçbirine atıf yapılamıyor: bilgileri okunamıyor.
+library-cite-skipped = { $count ->
+    [one] Bu stil { $keys } kaydını dışarıda bırakıyor. Stilin gerektirdiği bir bilgi, örneğin yıl, eksik olabilir.
+   *[other] Bu stil { $count } öğeyi dışarıda bırakıyor ({ $keys }). Stilin gerektirdiği bir bilgi, örneğin yıl, eksik olabilir.
+}
+library-cite-unread = { $count ->
+    [one] { $keys } dışarıda bırakıldı: okunamıyor.
+   *[other] { $count } öğe dışarıda bırakıldı ({ $keys }): okunamıyorlar.
+}
 library-couldnt-cite = Kaynakça oluşturulamadı
 library-copy-as = Şu biçimde kopyala
 library-copy-bibliography = Kaynakçayı kopyala

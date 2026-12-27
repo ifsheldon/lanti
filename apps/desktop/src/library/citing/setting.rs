@@ -12,17 +12,21 @@ use reader_i18n::t;
 use rune::{El, Tx, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use rune_theme_opencode::icons as ic;
+use std::path::PathBuf;
 use std::sync::Arc;
 
-/// By the style and the entry it is shown by.
-pub type Laying = Slot<(In, Option<String>), (String, Option<Rich>)>;
+/// By the style, the item it is shown by, and the items' revision.
+pub type Laying = Slot<(In, Option<PathBuf>, u64), (String, Option<Rich>)>;
 
 pub fn poll(s: &mut App) -> bool {
     let changed = s.library.citing.setting.poll();
     if s.settings.open {
         let of = super::usual();
+        let key = (of.clone(), super::shown_by(s, 1).pop(), s.library.data_rev);
+        if s.library.citing.setting.wants(&key) {
+            return changed;
+        }
         let entries: Arc<[Entry]> = super::sample(s, 1);
-        let key = (of.clone(), entries.first().map(|e| e.key.clone()));
         s.library.citing.setting.want(key, || move || sheet::titled(&of, &entries));
     }
     changed
@@ -32,9 +36,13 @@ pub fn view(s: &App, k: &Kit) -> Option<El> {
     let tk = tokens::tokens(k.dark);
     let laid = s.library.citing.setting.last();
     let shown = laid.and_then(|r| r.as_ref().ok());
-    let title = shown.map(|(t, _)| t.clone()).unwrap_or_default();
+    let title = match laid {
+        Some(Ok((title, _))) => title.clone(),
+        Some(Err(_)) => super::usual().style,
+        None => String::new(),
+    };
     let about = match laid {
-        Some(Err(_)) => Rich::plain(t::library_style_unusable()),
+        Some(Err(why)) => Rich::plain(super::unusable(why)),
         _ => Rich::filled(&t::library_cite_default_about("\u{1}"), &[shown.and_then(|(_, r)| r.clone()).unwrap_or_default()]),
     };
     let about = about.el(k.ty.small, tk.text_muted).wrap();

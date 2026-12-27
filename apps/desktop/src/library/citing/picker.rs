@@ -3,7 +3,7 @@
 //! that cites and the list. What a row shows is laid out once it is in sight, a screenful at a
 //! time on a thread, and kept until the papers, the language or the style's file are others.
 
-use super::add::{self, Adding};
+use super::add;
 use super::rich::{self, Rich};
 use super::sheet::{self, In, Laid, Tongue};
 use super::slot::Slot;
@@ -90,8 +90,12 @@ pub struct Picker {
     /// The language was chosen here: it is remembered with the style.
     lang_chosen: bool,
     root: Option<PathBuf>,
+    /// The style in use, which heads the list wherever else it would be.
+    now: String,
     /// The style to stand at once the styles are read.
     first: String,
+    /// The keys were taken elsewhere since.
+    moved: bool,
     entries: Arc<[Entry]>,
     samples: RefCell<Samples>,
     /// Being laid out: the styles, and the language they are in.
@@ -99,7 +103,6 @@ pub struct Picker {
     preview: Slot<(String, String, u64), Laid>,
     /// One's own styles changed: what was laid out by them is laid out again.
     changed: u64,
-    pub(super) adding: Adding,
 }
 
 impl Picker {
@@ -108,7 +111,7 @@ impl Picker {
     }
 
     pub fn busy(&self) -> bool {
-        self.laying.is_some() || self.preview.busy() || self.adding.busy()
+        self.laying.is_some() || self.preview.busy()
     }
 
     fn style<'a>(&self, known: &'a sheet::Known) -> Option<&'a Named> {
@@ -148,7 +151,7 @@ impl Picker {
                 }
             };
             let project = known.project.filter(|_| hidden.is_none());
-            group(t::library_style_used(), &mut project.into_iter().chain(super::used().iter().filter_map(|id| place(id))));
+            group(t::library_style_used(), &mut project.into_iter().chain(place(&self.now)).chain(super::used().iter().filter_map(|id| place(id))));
             group(t::library_style_own(), &mut known.all.iter().enumerate().filter(|(_, e)| e.own).map(|(i, _)| i));
             // The Chinese standard's come first to those who write in Chinese, else last.
             let chinese = reader_i18n::Language::current().tag().starts_with("zh");
@@ -184,7 +187,9 @@ fn both(s: &mut App) -> Option<(&mut Picker, &sheet::Known)> {
 
 pub fn open(s: &mut App, why: Why, tx: &mut Tx) {
     let of = if why == Why::Default { super::usual() } else { super::now(s) };
-    let entries = super::sample(s, SHOWN);
+    // What was copied is what is copied again.
+    let copied = s.library.citing.copied.as_ref().filter(|_| why == Why::Again).map(|c| c.entries.iter().take(SHOWN).cloned().collect());
+    let entries = copied.unwrap_or_else(|| super::sample(s, SHOWN));
     let p = Picker {
         why,
         find: TextEdit::new(""),
@@ -196,15 +201,17 @@ pub fn open(s: &mut App, why: Why, tx: &mut Tx) {
         lang: of.lang,
         lang_chosen: false,
         root: of.root,
+        now: of.style.clone(),
         first: of.style,
+        moved: false,
         entries,
         samples: RefCell::default(),
         laying: None,
         preview: Slot::default(),
         changed: sheet::changes(),
-        adding: Adding::default(),
     };
     s.library.citing.picker = Some(p);
+    s.library.citing.adding.quiet();
     // One's own may have changed since, from the command line too.
     super::read_known(s);
     refresh(s, None);
@@ -213,11 +220,18 @@ pub fn open(s: &mut App, why: Why, tx: &mut Tx) {
 
 fn close(s: &mut App) {
     s.library.citing.picker = None;
+    s.library.citing.adding.quiet();
 }
 
-/// The style the keys are at.
+/// The keyboard to the search field, from a button that did its work or is gone.
+pub fn to_search(tx: &mut Tx) {
+    tx.focus(FIELD, false);
+}
+
+/// The style the keys were taken to; none while they are where they began, which the list read last
+/// may not have had.
 pub fn standing(s: &mut App) -> Option<String> {
-    let (p, known) = both(s)?;
+    let (p, known) = both(s).filter(|(p, _)| p.moved)?;
     p.style(known).map(|e| e.id.clone())
 }
 
@@ -235,6 +249,7 @@ pub(super) fn reread(s: &mut App, stand: Option<String>) {
         p.forget();
         if let Some(id) = stand {
             p.first = id;
+            p.moved = false;
             p.find = TextEdit::new("");
             (p.kind, p.field) = (None, None);
             p.rows.clear();
@@ -244,9 +259,8 @@ pub(super) fn reread(s: &mut App, stand: Option<String>) {
 }
 
 pub fn poll(s: &mut App) -> bool {
-    let mut changed = add::poll(s);
-    let Some((p, known)) = both(s) else { return changed };
-    changed |= p.preview.poll();
+    let Some((p, known)) = both(s) else { return false };
+    let mut changed = p.preview.poll();
     if let Some(r) = p.laying.as_ref().and_then(|l| l.job.poll())
         && let Some(l) = p.laying.take()
     {
@@ -278,6 +292,7 @@ pub fn poll(s: &mut App) -> bool {
 
 fn typed(s: &mut App, tx: &mut Tx) {
     if let Some((p, known)) = both(s) {
+        p.moved = true;
         p.look(known, None);
         let at = p.at;
         // From its heading on.
@@ -291,7 +306,7 @@ fn step(s: &mut App, by: isize, tx: &mut Tx) {
     while let Some(next) = at.checked_add_signed(by).filter(|n| *n < p.rows.len()) {
         at = next;
         if matches!(p.rows.get(at), Some(Row::Style(_))) {
-            p.at = at;
+            (p.at, p.moved) = (at, true);
             break;
         }
     }
@@ -454,7 +469,7 @@ fn row_of(s: &App, n: usize, k: &Kit) -> Option<El> {
         None => {
             let mut samples = p.samples.borrow_mut();
             match samples.had.get(&e.id) {
-                Some(Some(r)) => r.el(small, tk.text_muted),
+                Some(Some(r)) => rich::beside(r.el(small, tk.text_muted), &r.text),
                 Some(None) => text(t::library_style_unusable().to_owned()).font(small).color(tk.text_muted),
                 None => {
                     if !samples.wanted.contains(&e.id) {
@@ -467,9 +482,10 @@ fn row_of(s: &App, n: usize, k: &Kit) -> Option<El> {
         }
     };
     let name = text(e.title.clone()).font(TextStyle::new(13.0, 600.0).lh(20.0)).color(tk.text_strong).spans(marked(&e.title, &p.find.text, k.c.text_accent)).truncate().help_when_truncated(e.title.clone()).w_full();
+    let name = rich::beside(name, &e.title);
     let remove = (e.own && here).then(|| {
         let id = e.id.clone();
-        IconButton::new(&ic::TRASH).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_style_remove()).on_press(move |s: &mut App| add::remove(s, id.clone())).build(k).key(format!("library-style-remove-{n}"))
+        IconButton::new(&ic::TRASH).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_style_remove()).on_press(move |s: &mut App, tx: &mut Tx| add::remove(s, id.clone(), tx)).build(k).key(format!("library-style-remove-{n}"))
     });
     let r = row()
         .role("option")
@@ -484,7 +500,7 @@ fn row_of(s: &App, n: usize, k: &Kit) -> Option<El> {
         .preserve_focus_on_press(true)
         .on_press(move |s: &mut App| {
             if let Some(p) = picker_mut(s) {
-                p.at = n;
+                (p.at, p.moved) = (n, true);
             }
         })
         .on_double_press(accept)
@@ -536,7 +552,7 @@ fn preview(p: &Picker, k: &Kit) -> El {
     // The one before stays until this one is in: a few milliseconds.
     let laid = match p.preview.now().or_else(|| p.preview.last()) {
         None => return body,
-        Some(Err(_)) => return body.child(text(t::library_style_unusable().to_owned()).font(k.ty.ui).color(tk.text_muted).wrap()),
+        Some(Err(why)) => return body.child(text(super::unusable(why)).font(k.ty.ui).color(tk.text_muted).wrap()),
         Some(Ok(l)) => l,
     };
     let numbers = rich::numbers(&laid.lines, font);
@@ -583,7 +599,8 @@ pub fn dialog(s: &App, p: &Picker, k: &Kit, layer: &mut Vec<El>, window_w: f32) 
     let add = Button::new(t::library_style_add()).variant(ButtonVariant::Ghost).icon(&ic::PLUS).on_press(add::ask).build(k).key("library-style-add");
     let cancel = Button::new(t::cancel()).variant(ButtonVariant::Outline).on_press(close).build(k).key("library-style-cancel");
     let go = Button::new(t::library_style_use()).variant(ButtonVariant::Submit).shortcut("↩").on_press(accept).build(k).key("library-style-use").default_button();
-    let card = add::card(p, k);
+    let adding = &s.library.citing.adding;
+    let card = add::card(adding, k);
 
     let ground = |e: El| e.fill(tk.bg_surface).min_h(0.0).scroll(ScrollSpec::default());
     let body = if beside {
@@ -599,7 +616,7 @@ pub fn dialog(s: &App, p: &Picker, k: &Kit, layer: &mut Vec<El>, window_w: f32) 
         col().w_full().grow(1.0).min_h(0.0).child(row().w_full().px(16.0).pt(16.0).pb(12.0).child(title)).child(left).child(right.scroll_bar(k)).child(foot)
     };
     let body = body.key("library-style-body").on_drop_files(add::dropped).on_drop_hover(add::hovered).accepts_drag(|_: &App, paths: &[PathBuf]| add::takes(paths));
-    let body = body.children(p.adding.over.then(|| el().key("library-style-drop").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(12.0).border(2.0, k.c.border_focus)));
+    let body = body.children(adding.over.then(|| el().key("library-style-drop").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(12.0).border(2.0, k.c.border_focus)));
     let (width, height) = if beside { (920.0_f32, 600.0) } else { (window_w - 32.0, 680.0) };
     Dialog::new(DIALOG, t::library_style_choose()).header(false).close_button(false).width(width.min(window_w - 32.0)).height(height).open(true).on_close(close).child(body).build(k, layer);
 }

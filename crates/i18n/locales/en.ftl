@@ -5792,6 +5792,11 @@ library-style-use = Use this style
 library-style-add = Add your own style…
 # Citation styles: under the list, after adding a style from a file; { $style } is its name.
 library-style-added = Added { $style }
+# Citation styles: the same for several files at once; their names follow.
+library-style-added-many = { $count ->
+    [one] Added { $count } style
+   *[other] Added { $count } styles
+}
 # Citation styles: under “Added …”, when the file has things no style has (a misspelt name); the first few follow, one on each line.
 library-style-doubts = { $count ->
     [one] { $count } thing in it isn’t known and is passed over:
@@ -5847,6 +5852,16 @@ library-cite-saved = Saved the bibliography to { $file }.
 library-cite-copied = Copied
 # Library view: why no bibliography could be made: none of the items’ files can be read.
 library-cite-nothing = None of these items can be cited: their details can’t be read.
+# Library view: some items have no place in a list or citation in this style, for example papers without a year in Chicago’s; { $keys } is the first citation keys.
+library-cite-skipped = { $count ->
+    [one] This style leaves out { $keys }. It may lack something the style needs, such as the year.
+   *[other] This style leaves out { $count } items ({ $keys }). They may lack something the style needs, such as the year.
+}
+# Library view: items left out of a bibliography or citation for their files can’t be read; { $keys } is the first citation keys.
+library-cite-unread = { $count ->
+    [one] Left out { $keys }: it can’t be read.
+   *[other] Left out { $count } items ({ $keys }): they can’t be read.
+}
 # Library view: error title when copying, saving or printing references failed; why is under Details.
 library-couldnt-cite = Couldn’t create the bibliography
 # Library view: in an item’s menu, opens a menu of what to copy the item as: a bibliography, a citation, BibTeX.

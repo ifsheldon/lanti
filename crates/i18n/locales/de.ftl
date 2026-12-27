@@ -3685,6 +3685,10 @@ library-style-language-each = Sprache: die des Eintrags
 library-style-use = Diesen Stil verwenden
 library-style-add = Eigenen Stil hinzufügen …
 library-style-added = { $style } hinzugefügt
+library-style-added-many = { $count ->
+    [one] { $count } Stil hinzugefügt
+   *[other] { $count } Stile hinzugefügt
+}
 library-style-doubts = { $count ->
     [one] { $count } Angabe darin ist unbekannt und wird übergangen:
    *[other] { $count } Angaben darin sind unbekannt und werden übergangen:
@@ -3705,7 +3709,7 @@ library-style-change = Stil ändern …
 library-create-bibliography = Literaturverzeichnis erstellen …
 library-bib-create = Literaturverzeichnis erstellen
 library-bib-list = Literaturverzeichnis
-library-bib-citations = Zitate
+library-bib-citations = Zitationen
 library-cite-without-year = { $count ->
     [one] { $count } ohne Jahr
    *[other] { $count } ohne Jahr
@@ -3716,17 +3720,25 @@ library-cite-save = Speichern
 library-cite-saved = Literaturverzeichnis in { $file } gespeichert.
 library-cite-copied = Kopiert
 library-cite-nothing = Keiner dieser Einträge lässt sich zitieren: Ihre Angaben sind nicht lesbar.
+library-cite-skipped = { $count ->
+    [one] Dieser Stil lässt { $keys } weg. Vielleicht fehlt eine Angabe, die er braucht, etwa das Jahr.
+   *[other] Dieser Stil lässt { $count } Einträge weg ({ $keys }). Vielleicht fehlen Angaben, die er braucht, etwa das Jahr.
+}
+library-cite-unread = { $count ->
+    [one] { $keys } ausgelassen: Der Eintrag lässt sich nicht lesen.
+   *[other] { $count } Einträge ausgelassen ({ $keys }): Sie lassen sich nicht lesen.
+}
 library-couldnt-cite = Literaturverzeichnis konnte nicht erstellt werden
 library-copy-as = Kopieren als
 library-copy-bibliography = Literaturangaben kopieren
-library-copy-citation = Zitat kopieren
+library-copy-citation = Zitation kopieren
 library-copy-reference = Diese Literaturangabe kopieren
 library-copied-references = { $count ->
     [one] { $count } Literaturangabe kopiert: { $style }
    *[other] { $count } Literaturangaben kopiert: { $style }
 }
-library-copied-citation = Zitat kopiert: { $style }
-library-cite-settings = Zitate
+library-copied-citation = Zitation kopiert: { $style }
+library-cite-settings = Zitieren
 library-cite-default = Standardstil
 library-cite-default-about = So sieht er aus: { $sample }
 library-subject-anthropology = Anthropologie

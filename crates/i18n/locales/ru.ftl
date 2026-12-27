@@ -3889,6 +3889,11 @@ library-style-language-each = Язык: свой у каждой работы
 library-style-use = Использовать этот стиль
 library-style-add = Добавить свой стиль…
 library-style-added = Добавлен стиль { $style }
+library-style-added-many = { $count ->
+    [one] Добавлен { $count } стиль
+    [few] Добавлено { $count } стиля
+   *[other] Добавлено { $count } стилей
+}
 library-style-doubts = { $count ->
     [one] { $count } неизвестный элемент пропускается:
     [few] { $count } неизвестных элемента пропускаются:
@@ -3924,6 +3929,16 @@ library-cite-save = Сохранить
 library-cite-saved = Список литературы сохранён в { $file }.
 library-cite-copied = Скопировано
 library-cite-nothing = Эти работы нельзя процитировать: их данные не читаются.
+library-cite-skipped = { $count ->
+    [one] Этот стиль пропускает { $count } запись ({ $keys }). Возможно, не хватает нужных ему данных, например года.
+    [few] Этот стиль пропускает { $count } записи ({ $keys }). Возможно, не хватает нужных ему данных, например года.
+   *[other] Этот стиль пропускает { $count } записей ({ $keys }). Возможно, не хватает нужных ему данных, например года.
+}
+library-cite-unread = { $count ->
+    [one] Пропущена { $count } запись ({ $keys }): её не удаётся прочитать.
+    [few] Пропущены { $count } записи ({ $keys }): их не удаётся прочитать.
+   *[other] Пропущено { $count } записей ({ $keys }): их не удаётся прочитать.
+}
 library-couldnt-cite = Не удалось создать список литературы
 library-copy-as = Скопировать как
 library-copy-bibliography = Скопировать список литературы
@@ -3935,7 +3950,7 @@ library-copied-references = { $count ->
     [many] Скопировано { $count } записей: { $style }
    *[other] Скопировано { $count } записи: { $style }
 }
-library-copied-citation = Ссылка скопирована: { $style }
+library-copied-citation = Ссылка на источник скопирована: { $style }
 library-cite-settings = Цитирование
 library-cite-default = Стиль по умолчанию
 library-cite-default-about = Выглядит так: { $sample }
