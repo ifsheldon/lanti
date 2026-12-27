@@ -8,10 +8,12 @@
 //! must match: a quote names one passage, and "Attention" at a sentence start isn't
 //! "attention" in a heading.
 
+use crate::of_engine;
 use crate::space::PageSpace;
 use reader_core::{CancelToken, Document, FindEvent, FindRequest, Query, SearchOptions, TextPage};
 use lanti_library::annotate::CONTEXT_CHARS;
 use lanti_library::look::Passage;
+use lanti_library::{Error, Result};
 
 /// One place a quote matched.
 #[derive(Clone, Debug, PartialEq)]
@@ -27,29 +29,31 @@ pub struct QuoteMatch {
 
 const EXACT: SearchOptions = SearchOptions { case_sensitive: true, whole_word: false, ignore_diacritics: false, regex: false };
 
-fn query(quote: &str) -> Result<Query, String> {
-    Query::new(quote, EXACT).map_err(|e| e.message)
+fn query(quote: &str) -> Result<Query> {
+    Query::new(quote, EXACT).map_err(|e| Error::new("invalid_argument", e.message))
 }
 
 /// Whether `quote` has anything the search can look for. Text of invisible characters alone (a
 /// soft hyphen at a line's end, a zero-width space) has not, though it isn't blank to
 /// `str::trim`: [`find`] refuses it as an empty query.
-pub fn searchable(quote: &str) -> bool {
+pub(crate) fn searchable(quote: &str) -> bool {
     query(quote).is_ok()
 }
 
 /// Every place `quote` matches, in page order: on `pages` (0-based) only, or the whole document.
-pub fn find(doc: &Document, quote: &str, pages: Option<Vec<usize>>) -> Result<Vec<QuoteMatch>, String> {
+/// `invalid_argument` for a quote with nothing in it to look for; else a page that can't be read,
+/// under the engine's own code.
+pub fn find(doc: &Document, quote: &str, pages: Option<Vec<usize>>) -> Result<Vec<QuoteMatch>> {
     run(doc, query(quote)?, pages)
 }
 
 /// Every place a quote stored from another version of the document may be: the lines break elsewhere
 /// there, so spaces and hyphens don't count. `None`: it has nothing the search can look for.
-pub fn find_again(doc: &Document, quote: &str) -> Result<Option<Vec<QuoteMatch>>, String> {
+pub(crate) fn find_again(doc: &Document, quote: &str) -> Result<Option<Vec<QuoteMatch>>> {
     Query::across_layouts(quote, EXACT).ok().map(|q| run(doc, q, None)).transpose()
 }
 
-fn run(doc: &Document, query: Query, pages: Option<Vec<usize>>) -> Result<Vec<QuoteMatch>, String> {
+fn run(doc: &Document, query: Query, pages: Option<Vec<usize>>) -> Result<Vec<QuoteMatch>> {
     let mut req = FindRequest::new(query);
     req.pages = pages;
     req.max_matches = usize::MAX;
@@ -64,13 +68,13 @@ fn run(doc: &Document, query: Query, pages: Option<Vec<usize>>) -> Result<Vec<Qu
         }
         true
     })
-    .map_err(|e| e.message)?;
+    .map_err(of_engine)?;
     found.sort_by_key(|pm| pm.page);
     let mut out = Vec::new();
     for pm in found {
-        let tp = doc.text_page(pm.page).map_err(|e| e.message)?;
+        let tp = doc.text_page(pm.page).map_err(of_engine)?;
         let space = PageSpace::of(doc, pm.page);
-        for h in doc.resolve_matches(pm.page, &pm.matches).map_err(|e| e.message)? {
+        for h in doc.resolve_matches(pm.page, &pm.matches).map_err(of_engine)? {
             out.push(QuoteMatch { page: pm.page, quads: h.rects.iter().map(|r| space.quad([r.x0, r.y0, r.x1, r.y1].map(f64::from))).collect(), passage: passage(&tp, h.start..h.end) });
         }
     }

@@ -5,7 +5,7 @@
 //! words can appear more than once).
 
 use crate::markup::text_at;
-use crate::ocr;
+use crate::{ocr, of_engine};
 use crate::quote::{self, QuoteMatch};
 use crate::space::PageSpace;
 use reader_core::Document;
@@ -95,7 +95,7 @@ fn on_its_quote(doc: &Document, a: &Annotation, quote: &str) -> bool {
 /// against `doc`, the attachment as it is now. Changes `file` in memory; the caller writes it
 /// (or doesn't, for a dry run). Annotations without a quote (ink, a note placed by hand), or with
 /// one the search has nothing to look for in, aren't looked at.
-pub fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> Result<Vec<Relocation>, String> {
+fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> Result<Vec<Relocation>, Error> {
     // Per quote, its matches; `None` for one that can't be searched for.
     let mut cache: HashMap<String, Option<Vec<QuoteMatch>>> = HashMap::new();
     let mut out = Vec::new();
@@ -174,7 +174,7 @@ impl ItemRelocation {
 /// `invalid_pdf`, `truncated`, `encrypted`), at the file.
 fn open(dir: &Path, name: &str, password: Option<&str>) -> Result<Document, Error> {
     let path = dir.join(name);
-    let doc = Document::open_with_password(&path, password).map_err(|e| Error::new(e.code(), e.message).at(path))?;
+    let doc = Document::open_with_password(&path, password).map_err(|e| of_engine(e).at(path))?;
     ocr::apply(&doc, dir, name)?;
     Ok(doc)
 }
@@ -199,7 +199,7 @@ pub fn relocate_item(dir: &Path, password: Option<&str>, dry_run: bool) -> Resul
                 continue;
             }
             let doc = open(dir, &name, password)?;
-            let rs = relocate(&doc, file, &name).map_err(|e| Error::new("invalid_pdf", e).at(&path))?;
+            let rs = relocate(&doc, file, &name).map_err(|e| e.at(&path))?;
             out.results.extend(rs.into_iter().map(|r| (name.clone(), r)));
         }
         out.written = !dry_run && out.results.iter().any(|(_, r)| r.changed);

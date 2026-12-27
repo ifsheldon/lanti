@@ -94,7 +94,7 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
         Some(p) => Some(vec![p - 1]),
         None => None,
     };
-    let found = quote::find(doc, quote_text, pages).map_err(Fail::usage)?;
+    let found = quote::find(doc, quote_text, pages).map_err(fail)?;
     let doc_of = |added: &[Annotation]| LibAnnotateDoc { matches: found.iter().map(match_doc).collect(), ..LibAnnotateDoc::of(&r, "add", added, a.dry_run) };
     let where_ = a.page.map_or_else(|| "in the document".to_string(), |p| format!("on page {p}"));
     if found.len() != 1 {

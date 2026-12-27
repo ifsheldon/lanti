@@ -23,7 +23,7 @@ pub fn read(path: &Path) -> Option<ArxivStamp> {
 }
 
 /// The stamp among a page's lines.
-pub fn find(tp: &TextPage) -> Option<ArxivStamp> {
+pub(crate) fn find(tp: &TextPage) -> Option<ArxivStamp> {
     tp.lines.iter().find_map(|line| {
         let b = line.bbox;
         // Upright and in the left margin: a line many times taller than wide, ending in the

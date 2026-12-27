@@ -58,7 +58,7 @@ impl PageSpace {
     }
 
     /// A page-space point in user space, rounded to hundredths.
-    pub fn point_to_user(&self, x: f64, y: f64) -> [f64; 2] {
+    pub(crate) fn point_to_user(&self, x: f64, y: f64) -> [f64; 2] {
         let (x, y) = apply(&self.to_user, x, y);
         [(x * 100.0).round() / 100.0, (y * 100.0).round() / 100.0]
     }
@@ -70,7 +70,7 @@ impl PageSpace {
     }
 
     /// A user-space point in page space.
-    pub fn point_to_page(&self, x: f64, y: f64) -> [f64; 2] {
+    pub(crate) fn point_to_page(&self, x: f64, y: f64) -> [f64; 2] {
         let (x, y) = apply(&self.to_page, x, y);
         [x, y]
     }

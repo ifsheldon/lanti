@@ -1,6 +1,6 @@
 //! A PDF's own annotations (another program's, or the ones Lanti drew in a copy it exported) as
 //! records of the annotation file (spec 5.2), and those of them taken off the page because the
-//! annotation file has them now ([`hide_op`]).
+//! annotation file has them now.
 
 use crate::markup::{self, record};
 use crate::space::PageSpace;
@@ -240,7 +240,7 @@ pub fn hidden_places(doc: &Document, names: &[&str]) -> HashSet<(usize, usize)> 
 }
 
 /// The layer operation that takes them off the page, before the annotation file's are drawn.
-pub fn hide_op(doc: &EditDoc, names: &[&str]) -> Option<Op> {
+pub(crate) fn hide_op(doc: &EditDoc, names: &[&str]) -> Option<Op> {
     let items = hidden_refs(doc, names);
     (!items.is_empty()).then_some(Op::DeleteAnnots { items })
 }

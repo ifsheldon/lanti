@@ -48,7 +48,7 @@ const PLACES: [&str; 5] = ["rect", "quads", "ink", "line", "points"];
 
 /// A shape's place in the file's terms: `quads`, `ink` strokes, a `line`'s two ends, a polygon's
 /// `points`, or the `rect` of the rest (a note's is its icon).
-pub fn place_of(shape: &Shape, space: &PageSpace) -> (&'static str, Json) {
+fn place_of(shape: &Shape, space: &PageSpace) -> (&'static str, Json) {
     let flat = |pts: &mut dyn Iterator<Item = [f64; 2]>| Json::Arr(pts.flat_map(|p| space.point_to_user(p[0], p[1])).map(num).collect());
     let rect = |r: [f64; 4]| {
         let q = space.quad(r);

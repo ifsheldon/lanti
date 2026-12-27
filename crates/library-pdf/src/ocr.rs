@@ -130,7 +130,7 @@ fn page_of(line: &str) -> Option<usize> {
 
 /// Keep `records` in the OCR file of the attachment `name` of the item in `dir`, replacing what it
 /// had for those pages; pages where nothing was to be recognised aren't kept.
-pub fn save(dir: &Path, name: &str, records: Vec<PageOcr>) -> Result<()> {
+fn save(dir: &Path, name: &str, records: Vec<PageOcr>) -> Result<()> {
     let path = beside(dir, name);
     // Another program may be adding other pages to the file.
     let _held = guard::item(dir)?;
@@ -185,7 +185,7 @@ impl Keep {
         (self.dir, self.file) = (dir.to_path_buf(), file.to_string());
     }
 
-    /// Keep `records` beside it ([`save`]), unless it was replaced or moved meanwhile (`changed`).
+    /// Keep `records` beside it, replacing what was there for those pages, unless it was replaced or moved meanwhile (`changed`).
     pub fn save(&self, records: Vec<PageOcr>) -> Result<()> {
         let at = self.dir.join(&self.file);
         if self.was.is_none() || size_and_time(&at) != self.was {

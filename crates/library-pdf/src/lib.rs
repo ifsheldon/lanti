@@ -1,6 +1,6 @@
 //! The reference library's work that needs the PDF engine (`reader-core`), kept out of
 //! `lanti-library` so the library stays light. For adding papers: what the recogniser is sent from
-//! a PDF ([`recognize`]), which version of an arXiv paper it is ([`stamp`]) and what was recognised
+//! a PDF (`recognize`), which version of an arXiv paper it is ([`stamp`]) and what was recognised
 //! on its scanned pages ([`ocr`]). For annotations: where a quoted passage sits ([`quote`]), a
 //! page's two spaces ([`space`]), a record as the editor draws it and back ([`markup`]), a PDF's own
 //! as records ([`own`]), bringing marks in and sending them out ([`exchange`]), and finding them again
@@ -16,13 +16,20 @@ pub mod ocr;
 pub mod own;
 pub mod preview;
 pub mod quote;
-pub mod recognize;
+mod recognize;
 pub mod relocate;
 pub mod space;
 pub mod stamp;
 
+use lanti_library::Error;
 use lanti_library::ingest::{FirstLook, PdfReader, Relocated};
 use std::path::Path;
+
+/// The engine's error as the library's, under the same code (`io`, `invalid_pdf`, `truncated`,
+/// `encrypted`…).
+fn of_engine(e: reader_core::Error) -> Error {
+    Error::new(e.code(), e.message)
+}
 
 /// [`PdfReader`] on the engine.
 pub struct PdfEngine;
