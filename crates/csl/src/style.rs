@@ -22,7 +22,6 @@ pub enum Error {
     /// It has no layout for citations.
     NoCitation,
     /// It calls a macro it doesn't have.
-    NoMacro(String),
     /// The macro calls itself.
     Loop(String),
     /// Macros or groups inside one another past any use.
@@ -39,7 +38,6 @@ impl std::fmt::Display for Error {
             Self::Old => f.write_str("this style is written in CSL 0.8, which was replaced in 2010; look for a newer version of it"),
             Self::Dependent(id) => write!(f, "this style takes its format from another one: {id}"),
             Self::NoCitation => f.write_str("the style says nothing about citations"),
-            Self::NoMacro(m) => write!(f, "the style uses a macro it doesn't have: {m}"),
             Self::Loop(m) => write!(f, "the style's macro {m} uses itself"),
             Self::TooDeep => f.write_str("the style is nested too deep"),
             Self::NoLocale => f.write_str("there is no locale file for the style"),
@@ -470,6 +468,8 @@ pub struct Style {
     /// Writes the letter after the year itself.
     pub writes_year_suffix: bool,
     pub displays: bool,
+    /// Macros the style uses and doesn't have: they write nothing.
+    pub missing: Vec<String>,
     pub dates: usize,
 }
 
@@ -914,8 +914,13 @@ impl<'a, 'i> Compiler<'a, 'i> {
             }
             return Ok(i);
         }
-        let missing = || Error::NoMacro(name.to_owned());
-        let n = elements(self.root).find(|m| m.tag_name().name() == "macro" && m.attribute("name") == Some(name)).ok_or_else(missing)?;
+        let Some(n) = elements(self.root).find(|m| m.tag_name().name() == "macro" && m.attribute("name") == Some(name)) else {
+            if !self.style.missing.iter().any(|m| m == name) {
+                self.style.missing.push(name.to_owned());
+            }
+            self.style.macros.push(Macro::default());
+            return Ok(self.style.macros.len() - 1);
+        };
         let name = n.attribute("name").unwrap_or_default();
         let i = self.style.macros.len();
         self.style.macros.push(Macro::default());

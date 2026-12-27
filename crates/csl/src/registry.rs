@@ -142,6 +142,7 @@ impl Engine {
         let mut out = Vec::with_capacity(of.sort.len());
         for k in &of.sort {
             self.t.done_vars.clear();
+            self.t.dated_key = false;
             self.open_empty();
             let o = k.opts.or(&of.names);
             self.t.et_al_min = o.min.or(self.t.et_al_min);

@@ -574,7 +574,7 @@ impl Engine {
                 let all = self.joined(out.into_iter().map(Some), &way.delimiter, None)?;
                 self.open(&Look { delimiter: None, ..way.name.look.clone() });
                 self.put(all);
-                for b in way.et_al.of(n > 1) {
+                if let Some(b) = way.et_al.of(n > 1) {
                     self.put(b);
                 }
                 self.close();

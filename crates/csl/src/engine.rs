@@ -101,6 +101,8 @@ pub struct Tmp {
 
     /// In a macro that holds a date, run for a sort key: only its dates are written.
     pub date_macro: bool,
+    /// The key being made holds a date's digits: others after it must not be read as one number with them.
+    pub dated_key: bool,
     /// Something has been written before.
     pub term_predecessor: bool,
     pub term_predecessor_name: bool,

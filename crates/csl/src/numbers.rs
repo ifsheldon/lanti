@@ -547,6 +547,9 @@ impl Engine {
             // `第%s卷`: what is before the number and after it.
             let around = label.split_once("%s");
             let mut look = inner.clone();
+            if self.t.dated_key && self.t.sorting() && i == 0 {
+                look.prefix.insert(0, ' ');
+            }
             match around {
                 Some((before, after)) if !before.is_empty() && !after.is_empty() => {
                     look.prefix.push_str(before);
@@ -578,7 +581,6 @@ impl Engine {
                     }
                     None => {
                         b.body = Body::Text(format!("{}{}", v.particle, v.value));
-                        b.case = None;
                     }
                 }
                 self.write_blob(b);

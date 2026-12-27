@@ -251,6 +251,7 @@ impl Engine {
                 });
             }
         }
+        self.t.dated_key = true;
         self.put(Blob::text(s));
     }
 
