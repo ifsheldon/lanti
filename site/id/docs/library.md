@@ -26,6 +26,8 @@ Menekan Delete pada tautan di dalam koleksi hanya menghapus tautannya. Makalahny
 
 Tambahkan dan hapus tag di bagian detail di kanan. Klik tag di bagian kiri untuk menampilkan hanya makalah yang memilikinya.
 
+Untuk memberi tag pada beberapa makalah sekaligus, pilih makalahnya lalu pilih “Tag…”. Klik kanan tag di bagian kiri untuk mengganti namanya atau menghapusnya di seluruh proyek. Jika diberi nama tag lain, keduanya menjadi satu.
+
 ## Pencarian {#search}
 
 Tekan ⌘F (Ctrl+F di Windows dan Linux), lalu ketik: daftar menyempit selagi Anda mengetik. Pencarian mencakup judul, penulis, editor, tahun, nama jurnal atau konferensi, penerbit, tag, dan kunci sitasi. Jika Anda mengetik beberapa kata, semuanya harus cocok. Huruf besar-kecil dan tanda aksen tidak berpengaruh.
@@ -63,6 +65,16 @@ Klik judul kolom untuk mengurutkan, dan seret untuk memindahkan kolomnya.
 Klik bidang mana pun untuk mengubahnya. Perubahan tersimpan begitu Anda selesai. Klik kanan nama bidang untuk memilih mana yang ditampilkan.
 
 Jika beberapa makalah dipilih (Shift-klik, atau ⌘/Ctrl-klik), Anda dapat menyalin BibTeX atau kunci sitasinya sekaligus, atau menandai semuanya sudah dibaca.
+
+## Makalah terkait {#related}
+
+Pilih dua makalah atau lebih, lalu pilih “Hubungkan item” di menu klik kanan atau di bagian detail. Setelah itu masing-masing menampilkan yang lain di “Terkait”. Klik salah satu untuk membukanya, atau × di sampingnya untuk melepas hubungannya.
+
+## Makalah yang sama dua kali {#merge}
+
+Pilih salinan-salinannya, paling banyak lima, lalu klik kanan dan pilih “Gabungkan 2 item…”. Semuanya ditampilkan berdampingan, dengan hasil gabungannya di kanan. Klik sebuah nilai untuk memakainya, atau ketik sendiri.
+
+Semua PDF, catatan, anotasi, dan tag tetap disimpan, dan item aslinya dipindahkan ke tempat sampah. Anda punya beberapa detik untuk mengurungkannya. Kunci sitasi yang tidak dipilih tetap ada di bidang `ids`, dan biblatex masih menemukannya di sana.
 
 ## Beberapa proyek {#projects}
 

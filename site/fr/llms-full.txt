@@ -315,6 +315,8 @@ Supprimer un lien dans une collection avec la touche Suppr (Delete) ne retire qu
 
 Ajoutez et retirez des étiquettes dans les détails à droite. Cliquez sur une étiquette à gauche pour ne voir que les articles qui la portent.
 
+Pour étiqueter plusieurs articles d’un coup, sélectionnez-les et choisissez « Étiquettes… ». Faites un clic droit sur une étiquette à gauche pour la renommer ou la supprimer dans tout le projet. Donnez-lui le nom d’une autre et les deux n’en font plus qu’une.
+
 ### Recherche
 
 Appuyez sur ⌘F (Ctrl+F sous Windows et Linux) et tapez : la liste se réduit au fur et à mesure. La recherche porte sur les titres, les auteurs, les éditeurs scientifiques, les années, les revues et colloques, les maisons d’édition, les étiquettes et les clés de citation. Si vous tapez plusieurs mots, tous doivent correspondre. Les majuscules et les accents ne comptent pas.
@@ -352,6 +354,16 @@ Cliquez sur un en-tête pour trier, et glissez-le pour déplacer la colonne.
 Cliquez sur un champ pour le modifier. Il est enregistré dès que vous avez fini. Faites un clic droit sur le nom d’un champ pour choisir ceux qui s’affichent.
 
 Quand plusieurs articles sont sélectionnés (clic avec Shift, ou avec ⌘/Ctrl), vous pouvez copier d’un coup leur BibTeX ou leurs clés de citation, ou les marquer comme lus.
+
+### Articles associés
+
+Sélectionnez au moins deux articles et choisissez « Associer les éléments », dans le menu du clic droit ou dans les détails. Chacun affiche alors les autres sous « Associés ». Cliquez sur l’un d’eux pour y aller, ou sur son × pour défaire l’association.
+
+### Le même article en double
+
+Sélectionnez les exemplaires, cinq au plus, puis faites un clic droit et choisissez « Fusionner 2 éléments… ». Ils s’affichent côte à côte, avec l’article fusionné à droite. Cliquez sur une valeur pour l’utiliser, ou saisissez la vôtre.
+
+Tous les PDF, notes, annotations et étiquettes sont conservés, et les originaux vont dans la corbeille. Vous avez quelques secondes pour annuler. Les clés de citation que vous n’avez pas choisies restent dans le champ `ids`, où biblatex les retrouve.
 
 ### Plusieurs projets
 
@@ -461,6 +473,10 @@ La ligne de commande fait la même chose, et vous pouvez donc l’ajouter au scr
 ```sh
 lanti lib bib -o references.bib
 ```
+
+### Exporter quelques articles
+
+Faites un clic droit sur un article, sur plusieurs articles sélectionnés ou sur une collection, puis choisissez « Exporter » : BibTeX, RIS, CSL JSON ou EndNote XML. L’export d’une collection comprend les collections qu’elle contient.
 
 ### Dans votre texte
 
@@ -765,7 +781,7 @@ Les commandes que vous exécutez dans ce dossier, ou n’importe où en dessous,
 | `lanti lib search MOTS…` | Chercher dans les titres, auteurs, années, revues et colloques, étiquettes et clés de citation |
 | `lanti lib show KEY` | Tout sur un article |
 | `lanti lib shelf` | L’étagère de lecture : vos lectures en cours et les nouveautés |
-| `lanti lib bib` | Le BibTeX de tout le projet |
+| `lanti lib bib` | Le BibTeX de tout le projet, ou des seuls articles indiqués ; pour un autre format, `--to ris`, `csl-json` ou `endnote-xml` |
 | `lanti lib fetch` | Télécharger les PDF absents de cet ordinateur, et les vérifier |
 | `lanti lib complete KEY` | Relancer la recherche pour un élément à compléter |
 | `lanti lib rename ANCIENNE NOUVELLE` | Changer une clé de citation |
@@ -774,6 +790,9 @@ Les commandes que vous exécutez dans ce dossier, ou n’importe où en dessous,
 | `lanti lib link KEY… --collection CHEMIN` | Ajouter un lien dans une autre collection |
 | `lanti lib unlink KEY… --collection CHEMIN` | Retirer d’une collection sans supprimer |
 | `lanti lib delete KEY…` | Placer des articles ou des collections dans la corbeille |
+| `lanti lib tag add TAG KEY…` | Étiqueter plusieurs articles ; `tag rename` et `tag remove` modifient une étiquette |
+| `lanti lib relate KEY KEY…` | Associer des articles entre eux ; `unrelate` défait l’association |
+| `lanti lib merge KEY KEY…` | Fusionner les exemplaires d’un même article |
 | `lanti lib collection rename CHEMIN NOM` | Renommer une collection ; les liens vers son contenu suivent |
 | `lanti lib relocate KEY` | Retrouver la place des annotations après un changement de PDF |
 | `lanti lib export KEY --pdf -o FICHIER` | Exporter le PDF avec ses annotations |

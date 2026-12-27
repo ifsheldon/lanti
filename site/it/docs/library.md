@@ -26,6 +26,8 @@ Se premi Canc (Delete) su un collegamento in una raccolta, elimini solo il colle
 
 Aggiungi e rimuovi i tag nei dettagli a destra. Fai clic su un tag a sinistra per vedere solo gli articoli che lo hanno.
 
+Per dare un tag a più articoli insieme, selezionali e scegli “Tag…”. Fai clic destro su un tag a sinistra per rinominarlo o eliminarlo in tutto il progetto. Se gli dai il nome di un altro tag, i due diventano uno.
+
 ## Cercare {#search}
 
 Premi ⌘F (Ctrl+F su Windows e Linux) e scrivi: l’elenco si restringe man mano. La ricerca guarda titoli, autori, curatori, anni, riviste e convegni, editori, tag e chiavi di citazione. Se scrivi più parole, devono esserci tutte. Maiuscole e accenti non contano.
@@ -63,6 +65,16 @@ Fai clic su un’intestazione per ordinare, trascinala per spostare la colonna.
 Fai clic su un campo qualsiasi per modificarlo. Viene salvato appena hai finito. Fai clic destro sul nome di un campo per scegliere quali mostrare.
 
 Se selezioni più articoli (con Shift e clic, o ⌘/Ctrl e clic), puoi copiarne insieme il BibTeX o le chiavi di citazione, oppure segnarli come letti.
+
+## Articoli correlati {#related}
+
+Seleziona due o più articoli e scegli “Correla elementi”, nel menu del clic destro o nei dettagli. Ognuno elenca poi gli altri sotto “Correlati”. Fai clic su uno per aprirne la voce, o sulla sua × per togliere il legame.
+
+## Lo stesso articolo due volte {#merge}
+
+Seleziona le copie, al massimo cinque, fai clic destro e scegli “Unisci 2 elementi…”. Compaiono una accanto all’altra, con l’articolo unito a destra. Fai clic su un valore per usarlo, o scrivi il tuo.
+
+Tutti i PDF, le note, le annotazioni e i tag vengono conservati, e gli originali vanno nel cestino. Hai qualche secondo per annullare. Le chiavi di citazione che non hai scelto restano nel campo `ids`, dove biblatex continua a trovarle.
 
 ## Più progetti {#projects}
 

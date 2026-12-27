@@ -315,6 +315,8 @@ Pressing Delete on a link in a collection removes only the link. The paper stays
 
 Add and remove tags in the details on the right. Click a tag on the left to see only the papers that have it.
 
+To tag several papers at once, select them and choose “Tags…”. Right-click a tag on the left to rename or delete it in the whole project. Give it the name of another tag and the two become one.
+
 ### Search
 
 Press ⌘F (Ctrl+F on Windows and Linux) and type: the list narrows as you go. It looks at titles, authors, editors, years, venues, publishers, tags and citation keys. With several words, all of them have to match. Case and accents don’t matter.
@@ -352,6 +354,16 @@ Click a heading to sort, and drag it to move the column.
 Click any field to change it. It’s saved as soon as you’re done. Right-click a field’s name to choose which ones show.
 
 With several papers selected (Shift-click, or ⌘/Ctrl-click), you can copy their BibTeX or citation keys together, or mark them as read.
+
+### Related papers
+
+Select two or more papers and choose “Relate items”, in the right-click menu or in the details. Each then lists the others under “Related”. Click one to go to it, or its × to take the relation back.
+
+### The same paper twice
+
+Select the copies, up to five, then right-click and choose “Merge 2 items…”. They’re shown side by side, with the merged paper on the right. Click a value to use it, or type your own.
+
+Every PDF, note, annotation and tag is kept, and the originals go to the Trash. You have a few seconds to undo. The citation keys you didn’t choose are kept in the `ids` field, where biblatex still finds them.
 
 ### Several projects
 
@@ -461,6 +473,10 @@ The command line does the same, so you can put it in the script that builds your
 ```sh
 lanti lib bib -o references.bib
 ```
+
+### Export some papers
+
+Right-click a paper, several you’ve selected, or a collection, and choose “Export”: BibTeX, RIS, CSL JSON or EndNote XML. A collection’s export includes the collections inside it.
 
 ### In your writing
 
@@ -765,7 +781,7 @@ Commands you run in this folder, or anywhere below it, now use this project, muc
 | `lanti lib search WORDS…` | Search titles, authors, years, venues, tags and citation keys |
 | `lanti lib show KEY` | Everything about one paper |
 | `lanti lib shelf` | The reading shelf: what you’re reading and what’s new |
-| `lanti lib bib` | The whole project’s BibTeX |
+| `lanti lib bib` | The BibTeX of the whole project, or of the papers named; for another format, `--to ris`, `csl-json` or `endnote-xml` |
 | `lanti lib fetch` | Download PDFs that aren’t on this computer, and check them |
 | `lanti lib complete KEY` | Look up an item to be completed once more |
 | `lanti lib rename OLD NEW` | Change a citation key |
@@ -774,6 +790,9 @@ Commands you run in this folder, or anywhere below it, now use this project, muc
 | `lanti lib link KEY… --collection PATH` | Add a link in another collection |
 | `lanti lib unlink KEY… --collection PATH` | Take out of a collection without deleting |
 | `lanti lib delete KEY…` | Move papers or collections to the trash |
+| `lanti lib tag add TAG KEY…` | Tag several papers; `tag rename` and `tag remove` change a tag |
+| `lanti lib relate KEY KEY…` | Relate papers to each other; `unrelate` takes it back |
+| `lanti lib merge KEY KEY…` | Merge copies of one paper |
 | `lanti lib collection rename PATH NAME` | Rename a collection; links into it follow |
 | `lanti lib relocate KEY` | Find annotations again after the PDF changed |
 | `lanti lib export KEY --pdf -o FILE` | Export the PDF with its annotations |

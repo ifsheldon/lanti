@@ -22,7 +22,7 @@ Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, 
 | `lanti lib search KATA…` | Mencari judul, penulis, tahun, jurnal atau konferensi, tag, dan kunci sitasi |
 | `lanti lib show KEY` | Semua informasi tentang satu makalah |
 | `lanti lib shelf` | Rak baca: yang sedang Anda baca dan yang baru |
-| `lanti lib bib` | BibTeX seluruh proyek |
+| `lanti lib bib` | BibTeX seluruh proyek, atau hanya makalah yang disebutkan; untuk format lain, `--to ris`, `csl-json`, atau `endnote-xml` |
 | `lanti lib fetch` | Mengunduh PDF yang tidak ada di komputer ini, dan memeriksanya |
 | `lanti lib complete KEY` | Mencari sekali lagi detail item yang perlu dilengkapi |
 | `lanti lib rename LAMA BARU` | Mengubah kunci sitasi |
@@ -31,6 +31,9 @@ Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, 
 | `lanti lib link KEY… --collection KOLEKSI` | Menambahkan tautan di koleksi lain |
 | `lanti lib unlink KEY… --collection KOLEKSI` | Mengeluarkan dari koleksi tanpa menghapus |
 | `lanti lib delete KEY…` | Memindahkan makalah atau koleksi ke tempat sampah |
+| `lanti lib tag add TAG KEY…` | Memberi tag pada beberapa makalah; `tag rename` dan `tag remove` mengubah tag |
+| `lanti lib relate KEY KEY…` | Menghubungkan makalah satu sama lain; `unrelate` melepasnya |
+| `lanti lib merge KEY KEY…` | Menggabungkan salinan makalah yang sama |
 | `lanti lib collection rename KOLEKSI NAMA` | Mengganti nama koleksi; tautan ke dalamnya ikut menyesuaikan |
 | `lanti lib relocate KEY` | Mencari lagi letak anotasi setelah PDF berubah |
 | `lanti lib export KEY --pdf -o FILE` | Mengekspor PDF beserta anotasinya |

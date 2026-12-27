@@ -16,6 +16,10 @@
 lanti lib bib -o references.bib
 ```
 
+## 일부 논문 내보내기 {#export-some}
+
+논문 한 편이나 선택한 여러 편, 또는 컬렉션을 오른쪽 클릭하고 “내보내기”를 고르세요. BibTeX, RIS, CSL JSON, EndNote XML로 내보낼 수 있습니다. 컬렉션을 내보내면 그 안의 컬렉션도 포함됩니다.
+
 ## 글에서 인용하기 {#write}
 
 **LaTeX**

@@ -16,6 +16,10 @@ The command line does the same, so you can put it in the script that builds your
 lanti lib bib -o references.bib
 ```
 
+## Export some papers {#export-some}
+
+Right-click a paper, several you’ve selected, or a collection, and choose “Export”: BibTeX, RIS, CSL JSON or EndNote XML. A collection’s export includes the collections inside it.
+
 ## In your writing {#write}
 
 **LaTeX**

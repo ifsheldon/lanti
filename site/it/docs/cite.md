@@ -16,6 +16,10 @@ Dalla riga di comando si ottiene lo stesso risultato, quindi puoi metterlo nello
 lanti lib bib -o references.bib
 ```
 
+## Esportare alcuni articoli {#export-some}
+
+Fai clic destro su un articolo, su più articoli selezionati o su una raccolta, e scegli “Esporta”: BibTeX, RIS, CSL JSON o EndNote XML. L’esportazione di una raccolta comprende le raccolte al suo interno.
+
 ## Nel tuo testo {#write}
 
 **LaTeX**

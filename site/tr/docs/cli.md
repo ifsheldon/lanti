@@ -22,7 +22,7 @@ Artık bu klasörde veya altındaki herhangi bir yerde çalıştırdığınız k
 | `lanti lib search SÖZCÜKLER…` | Başlıklarda, yazarlarda, yıllarda, yayın yerlerinde, etiketlerde ve atıf anahtarlarında arar |
 | `lanti lib show KEY` | Bir makaleyle ilgili her şeyi gösterir |
 | `lanti lib shelf` | Okuma rafı: okuduklarınız ve yeniler |
-| `lanti lib bib` | Projenin tamamının BibTeX’i |
+| `lanti lib bib` | Projenin tamamının ya da yalnızca adı verilen makalelerin BibTeX’i; başka biçim için `--to ris`, `csl-json` veya `endnote-xml` |
 | `lanti lib fetch` | Bu bilgisayarda olmayan PDF’leri indirir ve denetler |
 | `lanti lib complete KEY` | Tamamlanacak bir öğenin bilgilerini yeniden arar |
 | `lanti lib rename ESKİ YENİ` | Atıf anahtarını değiştirir |
@@ -31,6 +31,9 @@ Artık bu klasörde veya altındaki herhangi bir yerde çalıştırdığınız k
 | `lanti lib link KEY… --collection YOL` | Başka bir koleksiyona bağlantı ekler |
 | `lanti lib unlink KEY… --collection YOL` | Silmeden koleksiyondan çıkarır |
 | `lanti lib delete KEY…` | Makaleleri veya koleksiyonları çöp sepetine taşır |
+| `lanti lib tag add TAG KEY…` | Birkaç makaleye etiket verir; `tag rename` ve `tag remove` bir etiketi değiştirir |
+| `lanti lib relate KEY KEY…` | Makaleleri birbiriyle ilişkilendirir; `unrelate` bunu geri alır |
+| `lanti lib merge KEY KEY…` | Aynı makalenin kopyalarını birleştirir |
 | `lanti lib collection rename YOL AD` | Koleksiyonu yeniden adlandırır; içindekilere giden bağlantılar da güncellenir |
 | `lanti lib relocate KEY` | PDF değiştikten sonra ek açıklamaların yerini yeniden bulur |
 | `lanti lib export KEY --pdf -o DOSYA` | PDF’yi ek açıklamalarıyla dışa aktarır |

@@ -22,7 +22,7 @@ lanti lib init --gitignore
 | `lanti lib search 단어…` | 제목, 저자, 연도, 게재지, 태그, 인용 키에서 검색 |
 | `lanti lib show KEY` | 논문 한 편의 모든 정보 |
 | `lanti lib shelf` | 읽기 책장: 읽고 있는 논문과 새 논문 |
-| `lanti lib bib` | 프로젝트 전체의 BibTeX |
+| `lanti lib bib` | 프로젝트 전체 또는 지정한 논문의 BibTeX. 다른 형식은 `--to ris`, `csl-json`, `endnote-xml` |
 | `lanti lib fetch` | 이 컴퓨터에 없는 PDF를 다운로드하고 확인 |
 | `lanti lib complete KEY` | 보완이 필요한 항목을 다시 조회 |
 | `lanti lib rename 이전키 새키` | 인용 키 변경 |
@@ -31,6 +31,9 @@ lanti lib init --gitignore
 | `lanti lib link KEY… --collection 경로` | 다른 컬렉션에 링크 추가 |
 | `lanti lib unlink KEY… --collection 경로` | 삭제하지 않고 컬렉션에서 빼기 |
 | `lanti lib delete KEY…` | 논문이나 컬렉션을 휴지통으로 이동 |
+| `lanti lib tag add TAG KEY…` | 여러 논문에 태그 붙이기. `tag rename`과 `tag remove`로 태그 변경 |
+| `lanti lib relate KEY KEY…` | 논문을 서로 관련 항목으로 지정. `unrelate`로 해제 |
+| `lanti lib merge KEY KEY…` | 같은 논문의 중복 항목 병합 |
 | `lanti lib collection rename 경로 이름` | 컬렉션 이름 변경. 그 안을 가리키는 링크도 함께 바뀜 |
 | `lanti lib relocate KEY` | PDF가 바뀐 뒤 주석의 위치 다시 찾기 |
 | `lanti lib export KEY --pdf -o 파일` | 주석이 포함된 PDF 내보내기 |

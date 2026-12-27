@@ -22,7 +22,7 @@ lanti lib init --gitignore
 | `lanti lib search 詞…` | 搜尋標題、作者、年份、期刊或會議、標籤和引用鍵 |
 | `lanti lib show KEY` | 一篇論文的全部資訊 |
 | `lanti lib shelf` | 閱讀架：正在讀的和新加入的 |
-| `lanti lib bib` | 整個專案的 BibTeX |
+| `lanti lib bib` | 整個專案的 BibTeX，給了鍵就只有那幾篇；要別的格式，加 `--to ris`、`csl-json` 或 `endnote-xml` |
 | `lanti lib fetch` | 下載不在這台電腦上的 PDF，並檢查是否正確 |
 | `lanti lib complete KEY` | 再查一次待補全的條目 |
 | `lanti lib rename 舊鍵 新鍵` | 更改引用鍵 |
@@ -31,6 +31,9 @@ lanti lib init --gitignore
 | `lanti lib link KEY… --collection 路徑` | 在另一個集合裡新增連結 |
 | `lanti lib unlink KEY… --collection 路徑` | 從集合裡移出，不刪除 |
 | `lanti lib delete KEY…` | 把論文或集合移到垃圾桶 |
+| `lanti lib tag add TAG KEY…` | 幫多篇一起加標籤；`tag rename` 和 `tag remove` 改名和去掉 |
+| `lanti lib relate KEY KEY…` | 讓多篇互相關聯；`unrelate` 解除 |
+| `lanti lib merge KEY KEY…` | 合併同一篇的幾份 |
 | `lanti lib collection rename 路徑 名稱` | 重新命名集合，指向裡面的連結會跟著改 |
 | `lanti lib relocate KEY` | PDF 更換後，重新尋找標注的位置 |
 | `lanti lib export KEY --pdf -o 檔案` | 匯出帶標注的 PDF |

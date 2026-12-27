@@ -122,7 +122,7 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search 詞…</code></td><td>搜尋標題、作者、年份、期刊或會議、標籤和引用鍵</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>一篇論文的全部資訊</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>閱讀架：正在讀的和新加入的</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>整個專案的 BibTeX</td></tr>
+<tr><td><code>lanti lib bib</code></td><td>整個專案的 BibTeX，給了鍵就只有那幾篇；要別的格式，加 <code>--to ris</code>、<code>csl-json</code> 或 <code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>下載不在這台電腦上的 PDF，並檢查是否正確</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>再查一次待補全的條目</td></tr>
 <tr><td><code>lanti lib rename 舊鍵 新鍵</code></td><td>更改引用鍵</td></tr>
@@ -131,6 +131,9 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib link KEY… --collection 路徑</code></td><td>在另一個集合裡新增連結</td></tr>
 <tr><td><code>lanti lib unlink KEY… --collection 路徑</code></td><td>從集合裡移出，不刪除</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>把論文或集合移到垃圾桶</td></tr>
+<tr><td><code>lanti lib tag add TAG KEY…</code></td><td>幫多篇一起加標籤；<code>tag rename</code> 和 <code>tag remove</code> 改名和去掉</td></tr>
+<tr><td><code>lanti lib relate KEY KEY…</code></td><td>讓多篇互相關聯；<code>unrelate</code> 解除</td></tr>
+<tr><td><code>lanti lib merge KEY KEY…</code></td><td>合併同一篇的幾份</td></tr>
 <tr><td><code>lanti lib collection rename 路徑 名稱</code></td><td>重新命名集合，指向裡面的連結會跟著改</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>PDF 更換後，重新尋找標注的位置</td></tr>
 <tr><td><code>lanti lib export KEY --pdf -o 檔案</code></td><td>匯出帶標注的 PDF</td></tr>

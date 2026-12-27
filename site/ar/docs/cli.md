@@ -22,7 +22,7 @@ lanti lib init --gitignore
 | `lanti lib search WORDS…` | البحث في العناوين والمؤلفين والسنوات وأماكن النشر والوسوم ومفاتيح الاستشهاد |
 | `lanti lib show KEY` | كل شيء عن ورقة واحدة |
 | `lanti lib shelf` | رف القراءة: ما تقرؤه وما هو جديد |
-| `lanti lib bib` | ‏BibTeX للمشروع كله |
+| `lanti lib bib` | ‏BibTeX للمشروع كله، أو للأوراق المذكورة فقط؛ ولصيغة أخرى استخدم `--to ris` أو `csl-json` أو `endnote-xml` |
 | `lanti lib fetch` | تنزيل ملفات PDF غير الموجودة على هذا الكمبيوتر والتحقق منها |
 | `lanti lib complete KEY` | البحث مرة أخرى عن عنصر بحاجة إلى إكمال |
 | `lanti lib rename OLD NEW` | تغيير مفتاح استشهاد |
@@ -31,6 +31,9 @@ lanti lib init --gitignore
 | `lanti lib link KEY… --collection PATH` | إضافة رابط في مجموعة أخرى |
 | `lanti lib unlink KEY… --collection PATH` | الإخراج من مجموعة دون حذف |
 | `lanti lib delete KEY…` | نقل أوراق أو مجموعات إلى سلة المهملات |
+| `lanti lib tag add TAG KEY…` | إضافة وسم إلى عدة أوراق؛ و`tag rename` و`tag remove` لتغيير وسم |
+| `lanti lib relate KEY KEY…` | إنشاء صلة بين أوراق؛ و`unrelate` لإزالتها |
+| `lanti lib merge KEY KEY…` | دمج نسخ الورقة الواحدة |
 | `lanti lib collection rename PATH NAME` | إعادة تسمية مجموعة، وتتبعها الروابط المؤدية إليها |
 | `lanti lib relocate KEY` | العثور من جديد على مواضع التعليقات التوضيحية بعد تغيّر ملف PDF |
 | `lanti lib export KEY --pdf -o FILE` | تصدير ملف PDF مع تعليقاته التوضيحية |

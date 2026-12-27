@@ -22,7 +22,7 @@ lanti lib init --gitignore
 | `lanti lib search 词…` | 按标题、作者、年份、刊物、标签、引用键搜索 |
 | `lanti lib show 键` | 一篇论文的全部信息 |
 | `lanti lib shelf` | 阅读架：正在读的和还没读的 |
-| `lanti lib bib` | 整个项目的 BibTeX |
+| `lanti lib bib` | 整个项目的 BibTeX，给了键就只有那几篇；要别的格式，加 `--to ris`、`csl-json` 或 `endnote-xml` |
 | `lanti lib fetch` | 下载不在这台电脑上的 PDF，并核对 |
 | `lanti lib complete 键` | 再查一次待补全的条目 |
 | `lanti lib rename 旧键 新键` | 改引用键 |
@@ -31,6 +31,9 @@ lanti lib init --gitignore
 | `lanti lib link 键… --collection 集合` | 在另一个集合里加链接 |
 | `lanti lib unlink 键… --collection 集合` | 从一个集合里移出，不删除 |
 | `lanti lib delete 键…` | 把文献或集合移到废纸篓 |
+| `lanti lib tag add 标签 键…` | 给几篇一起加标签；`tag rename` 和 `tag remove` 改名和去掉 |
+| `lanti lib relate 键 键…` | 让几篇互相关联；`unrelate` 解除 |
+| `lanti lib merge 键 键…` | 合并同一篇的几份 |
 | `lanti lib collection rename 集合 新名字` | 给集合改名，指向里面的链接跟着改 |
 | `lanti lib relocate 键` | 换了 PDF 以后，重新找标注的位置 |
 | `lanti lib export 键 --pdf -o 文件` | 导出带标注的 PDF |

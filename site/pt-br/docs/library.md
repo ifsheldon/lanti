@@ -26,6 +26,8 @@ Apertar Delete em um link dentro de uma coleção remove só o link. O artigo fi
 
 Adicione e remova etiquetas nos detalhes, à direita. Clique em uma etiqueta à esquerda para ver só os artigos que a têm.
 
+Para etiquetar vários artigos de uma vez, selecione-os e escolha “Etiquetas…”. Clique com o botão direito em uma etiqueta à esquerda para renomeá-la ou excluí-la no projeto inteiro. Dê a ela o nome de outra e as duas viram uma só.
+
 ## Busca {#search}
 
 Aperte ⌘F (Ctrl+F no Windows e no Linux) e digite: a lista vai diminuindo enquanto você escreve. A busca olha títulos, autores, organizadores, anos, periódicos e eventos, editoras, etiquetas e chaves de citação. Se você digitar várias palavras, todas precisam aparecer. Maiúsculas e acentos não fazem diferença.
@@ -63,6 +65,16 @@ Clique em um título para ordenar e arraste-o para mudar a coluna de lugar.
 Clique em qualquer campo para alterá-lo. A alteração é salva assim que você termina. Clique com o botão direito no nome de um campo para escolher quais aparecem.
 
 Com vários artigos selecionados (Shift e clique, ou ⌘/Ctrl e clique), você pode copiar o BibTeX ou as chaves de citação de todos juntos, ou marcá-los como lidos.
+
+## Artigos relacionados {#related}
+
+Selecione dois ou mais artigos e escolha “Relacionar itens”, no menu do botão direito ou nos detalhes. Cada um passa a listar os outros em “Relacionados”. Clique em um para ir até ele, ou no × para desfazer a relação.
+
+## O mesmo artigo duas vezes {#merge}
+
+Selecione as cópias, no máximo cinco, clique com o botão direito e escolha “Mesclar 2 itens…”. Elas aparecem lado a lado, com o artigo mesclado à direita. Clique em um valor para usá-lo ou digite o seu.
+
+Todos os PDFs, notas, anotações e etiquetas são mantidos, e os originais vão para o Lixo. Você tem alguns segundos para desfazer. As chaves de citação que você não escolheu ficam no campo `ids`, onde o biblatex continua a encontrá-las.
 
 ## Vários projetos {#projects}
 

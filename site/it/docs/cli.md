@@ -22,7 +22,7 @@ Da qui in poi i comandi che esegui in questa cartella, o in una qualsiasi al suo
 | `lanti lib search PAROLE…` | Cerca in titoli, autori, anni, riviste e convegni, tag e chiavi di citazione |
 | `lanti lib show KEY` | Tutto su un articolo |
 | `lanti lib shelf` | Lo scaffale di lettura: che cosa stai leggendo e che cosa c’è di nuovo |
-| `lanti lib bib` | Il BibTeX di tutto il progetto |
+| `lanti lib bib` | Il BibTeX di tutto il progetto, o dei soli articoli indicati; per un altro formato, `--to ris`, `csl-json` o `endnote-xml` |
 | `lanti lib fetch` | Scarica i PDF che non sono su questo computer e li controlla |
 | `lanti lib complete KEY` | Cerca di nuovo i dati di un elemento da completare |
 | `lanti lib rename VECCHIA NUOVA` | Cambia una chiave di citazione |
@@ -31,6 +31,9 @@ Da qui in poi i comandi che esegui in questa cartella, o in una qualsiasi al suo
 | `lanti lib link KEY… --collection PERCORSO` | Aggiunge un collegamento in un’altra raccolta |
 | `lanti lib unlink KEY… --collection PERCORSO` | Toglie da una raccolta senza eliminare |
 | `lanti lib delete KEY…` | Sposta articoli o raccolte nel cestino |
+| `lanti lib tag add TAG KEY…` | Dà un tag a più articoli; `tag rename` e `tag remove` modificano un tag |
+| `lanti lib relate KEY KEY…` | Mette in relazione degli articoli; `unrelate` annulla |
+| `lanti lib merge KEY KEY…` | Unisce le copie di uno stesso articolo |
 | `lanti lib collection rename PERCORSO NOME` | Rinomina una raccolta; i collegamenti al suo contenuto si aggiornano |
 | `lanti lib relocate KEY` | Ritrova la posizione delle annotazioni dopo che il PDF è cambiato |
 | `lanti lib export KEY --pdf -o FILE` | Esporta il PDF con le sue annotazioni |

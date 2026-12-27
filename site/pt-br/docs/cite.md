@@ -16,6 +16,10 @@ A linha de comando faz o mesmo, então você pode incluí-la no script que compi
 lanti lib bib -o references.bib
 ```
 
+## Exportar alguns artigos {#export-some}
+
+Clique com o botão direito em um artigo, em vários selecionados ou em uma coleção e escolha “Exportar”: BibTeX, RIS, CSL JSON ou EndNote XML. A exportação de uma coleção inclui as coleções dentro dela.
+
 ## No seu texto {#write}
 
 **LaTeX**

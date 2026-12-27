@@ -122,7 +122,7 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search WORDS…</code></td><td>البحث في العناوين والمؤلفين والسنوات وأماكن النشر والوسوم ومفاتيح الاستشهاد</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>كل شيء عن ورقة واحدة</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>رف القراءة: ما تقرؤه وما هو جديد</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>‏BibTeX للمشروع كله</td></tr>
+<tr><td><code>lanti lib bib</code></td><td>‏BibTeX للمشروع كله، أو للأوراق المذكورة فقط؛ ولصيغة أخرى استخدم <code>--to ris</code> أو <code>csl-json</code> أو <code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>تنزيل ملفات PDF غير الموجودة على هذا الكمبيوتر والتحقق منها</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>البحث مرة أخرى عن عنصر بحاجة إلى إكمال</td></tr>
 <tr><td><code>lanti lib rename OLD NEW</code></td><td>تغيير مفتاح استشهاد</td></tr>
@@ -131,6 +131,9 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib link KEY… --collection PATH</code></td><td>إضافة رابط في مجموعة أخرى</td></tr>
 <tr><td><code>lanti lib unlink KEY… --collection PATH</code></td><td>الإخراج من مجموعة دون حذف</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>نقل أوراق أو مجموعات إلى سلة المهملات</td></tr>
+<tr><td><code>lanti lib tag add TAG KEY…</code></td><td>إضافة وسم إلى عدة أوراق؛ و<code>tag rename</code> و<code>tag remove</code> لتغيير وسم</td></tr>
+<tr><td><code>lanti lib relate KEY KEY…</code></td><td>إنشاء صلة بين أوراق؛ و<code>unrelate</code> لإزالتها</td></tr>
+<tr><td><code>lanti lib merge KEY KEY…</code></td><td>دمج نسخ الورقة الواحدة</td></tr>
 <tr><td><code>lanti lib collection rename PATH NAME</code></td><td>إعادة تسمية مجموعة، وتتبعها الروابط المؤدية إليها</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>العثور من جديد على مواضع التعليقات التوضيحية بعد تغيّر ملف PDF</td></tr>
 <tr><td><code>lanti lib export KEY --pdf -o FILE</code></td><td>تصدير ملف PDF مع تعليقاته التوضيحية</td></tr>

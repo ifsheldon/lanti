@@ -26,6 +26,8 @@ Löschst du in einer Sammlung eine Verknüpfung, verschwindet nur die Verknüpfu
 
 Schlagwörter fügst du rechts in den Details hinzu und entfernst sie auch dort. Klicke links auf ein Schlagwort, um nur die Artikel zu sehen, die es haben.
 
+Um mehreren Artikeln auf einmal ein Schlagwort zu geben, wähle sie aus und dann „Schlagwörter …“. Mit einem Rechtsklick auf ein Schlagwort links kannst du es im ganzen Projekt umbenennen oder löschen. Gibst du ihm den Namen eines anderen, werden die beiden eins.
+
 ## Suche {#search}
 
 Drücke ⌘F (unter Windows und Linux Ctrl+F) und tippe: Die Liste wird mit jedem Buchstaben kürzer. Gesucht wird in Titeln, Autoren, Herausgebern, Jahren, Zeitschriften und Tagungen, Verlagen, Schlagwörtern und Zitierschlüsseln. Bei mehreren Wörtern müssen alle vorkommen. Groß- und Kleinschreibung und Akzente spielen keine Rolle.
@@ -63,6 +65,16 @@ Ein Klick auf den Spaltenkopf sortiert, durch Ziehen verschiebst du die Spalte.
 Klicke auf ein Feld, um es zu ändern. Gespeichert wird, sobald du fertig bist. Klicke mit der rechten Maustaste auf einen Feldnamen, um zu wählen, welche Felder zu sehen sind.
 
 Sind mehrere Artikel ausgewählt (Klick mit gedrückter Umschalttaste oder mit ⌘/Ctrl), kannst du ihr BibTeX oder ihre Zitierschlüssel zusammen kopieren oder sie als gelesen markieren.
+
+## Zugehörige Artikel {#related}
+
+Wähle zwei oder mehr Artikel aus und dann „Als zugehörig markieren“, im Kontextmenü oder in den Details. Jeder führt danach die anderen unter „Zugehörig“ auf. Ein Klick bringt dich hin, das × hebt die Verbindung wieder auf.
+
+## Derselbe Artikel doppelt {#merge}
+
+Wähle die Exemplare aus, höchstens fünf, und nach einem Rechtsklick „2 Einträge zusammenführen …“. Sie stehen dann nebeneinander, rechts der zusammengeführte Artikel. Klicke auf einen Wert, um ihn zu übernehmen, oder gib einen eigenen ein.
+
+Alle PDFs, Notizen, Anmerkungen und Schlagwörter bleiben erhalten, die ursprünglichen Einträge kommen in den Papierkorb. Ein paar Sekunden lang kannst du es rückgängig machen. Die nicht gewählten Zitierschlüssel stehen im Feld `ids`, wo biblatex sie weiterhin findet.
 
 ## Mehrere Projekte {#projects}
 

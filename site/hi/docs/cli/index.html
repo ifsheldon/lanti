@@ -122,7 +122,7 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search WORDS…</code></td><td>शीर्षक, लेखक, वर्ष, प्रकाशन, टैग और उद्धरण कुंजियों में खोजता है</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>एक पेपर के बारे में सब कुछ</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>पठन शेल्फ़: आप क्या पढ़ रहे हैं और नया क्या है</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>पूरे प्रोजेक्ट का BibTeX</td></tr>
+<tr><td><code>lanti lib bib</code></td><td>पूरे प्रोजेक्ट का या सिर्फ़ बताए गए पेपरों का BibTeX; दूसरे फ़ॉर्मैट के लिए <code>--to ris</code>, <code>csl-json</code> या <code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>जो PDF इस कंप्यूटर पर नहीं हैं उन्हें डाउनलोड करता है और जाँचता है</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>जिस आइटम को पूरा करना बाकी है, उसे एक बार फिर खोजता है</td></tr>
 <tr><td><code>lanti lib rename OLD NEW</code></td><td>उद्धरण कुंजी बदलता है</td></tr>
@@ -131,6 +131,9 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib link KEY… --collection PATH</code></td><td>दूसरे संग्रह में लिंक जोड़ता है</td></tr>
 <tr><td><code>lanti lib unlink KEY… --collection PATH</code></td><td>मिटाए बिना संग्रह से हटाता है</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>पेपर या संग्रह ट्रैश में डालता है</td></tr>
+<tr><td><code>lanti lib tag add TAG KEY…</code></td><td>कई पेपरों पर टैग लगाता है; <code>tag rename</code> और <code>tag remove</code> टैग बदलते हैं</td></tr>
+<tr><td><code>lanti lib relate KEY KEY…</code></td><td>पेपरों को आपस में संबंधित करता है; <code>unrelate</code> इसे हटाता है</td></tr>
+<tr><td><code>lanti lib merge KEY KEY…</code></td><td>एक ही पेपर की प्रतियाँ मर्ज करता है</td></tr>
 <tr><td><code>lanti lib collection rename PATH NAME</code></td><td>संग्रह का नाम बदलता है; उसके अंदर जाने वाले लिंक भी साथ बदलते हैं</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>PDF बदलने के बाद एनोटेशन की जगह फिर से ढूंढता है</td></tr>
 <tr><td><code>lanti lib export KEY --pdf -o FILE</code></td><td>एनोटेशन के साथ PDF निर्यात करता है</td></tr>

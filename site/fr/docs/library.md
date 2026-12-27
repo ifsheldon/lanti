@@ -26,6 +26,8 @@ Supprimer un lien dans une collection avec la touche Suppr (Delete) ne retire qu
 
 Ajoutez et retirez des étiquettes dans les détails à droite. Cliquez sur une étiquette à gauche pour ne voir que les articles qui la portent.
 
+Pour étiqueter plusieurs articles d’un coup, sélectionnez-les et choisissez « Étiquettes… ». Faites un clic droit sur une étiquette à gauche pour la renommer ou la supprimer dans tout le projet. Donnez-lui le nom d’une autre et les deux n’en font plus qu’une.
+
 ## Recherche {#search}
 
 Appuyez sur ⌘F (Ctrl+F sous Windows et Linux) et tapez : la liste se réduit au fur et à mesure. La recherche porte sur les titres, les auteurs, les éditeurs scientifiques, les années, les revues et colloques, les maisons d’édition, les étiquettes et les clés de citation. Si vous tapez plusieurs mots, tous doivent correspondre. Les majuscules et les accents ne comptent pas.
@@ -63,6 +65,16 @@ Cliquez sur un en-tête pour trier, et glissez-le pour déplacer la colonne.
 Cliquez sur un champ pour le modifier. Il est enregistré dès que vous avez fini. Faites un clic droit sur le nom d’un champ pour choisir ceux qui s’affichent.
 
 Quand plusieurs articles sont sélectionnés (clic avec Shift, ou avec ⌘/Ctrl), vous pouvez copier d’un coup leur BibTeX ou leurs clés de citation, ou les marquer comme lus.
+
+## Articles associés {#related}
+
+Sélectionnez au moins deux articles et choisissez « Associer les éléments », dans le menu du clic droit ou dans les détails. Chacun affiche alors les autres sous « Associés ». Cliquez sur l’un d’eux pour y aller, ou sur son × pour défaire l’association.
+
+## Le même article en double {#merge}
+
+Sélectionnez les exemplaires, cinq au plus, puis faites un clic droit et choisissez « Fusionner 2 éléments… ». Ils s’affichent côte à côte, avec l’article fusionné à droite. Cliquez sur une valeur pour l’utiliser, ou saisissez la vôtre.
+
+Tous les PDF, notes, annotations et étiquettes sont conservés, et les originaux vont dans la corbeille. Vous avez quelques secondes pour annuler. Les clés de citation que vous n’avez pas choisies restent dans le champ `ids`, où biblatex les retrouve.
 
 ## Plusieurs projets {#projects}
 

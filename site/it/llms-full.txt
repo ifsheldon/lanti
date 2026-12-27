@@ -315,6 +315,8 @@ Se premi Canc (Delete) su un collegamento in una raccolta, elimini solo il colle
 
 Aggiungi e rimuovi i tag nei dettagli a destra. Fai clic su un tag a sinistra per vedere solo gli articoli che lo hanno.
 
+Per dare un tag a più articoli insieme, selezionali e scegli “Tag…”. Fai clic destro su un tag a sinistra per rinominarlo o eliminarlo in tutto il progetto. Se gli dai il nome di un altro tag, i due diventano uno.
+
 ### Cercare
 
 Premi ⌘F (Ctrl+F su Windows e Linux) e scrivi: l’elenco si restringe man mano. La ricerca guarda titoli, autori, curatori, anni, riviste e convegni, editori, tag e chiavi di citazione. Se scrivi più parole, devono esserci tutte. Maiuscole e accenti non contano.
@@ -352,6 +354,16 @@ Fai clic su un’intestazione per ordinare, trascinala per spostare la colonna.
 Fai clic su un campo qualsiasi per modificarlo. Viene salvato appena hai finito. Fai clic destro sul nome di un campo per scegliere quali mostrare.
 
 Se selezioni più articoli (con Shift e clic, o ⌘/Ctrl e clic), puoi copiarne insieme il BibTeX o le chiavi di citazione, oppure segnarli come letti.
+
+### Articoli correlati
+
+Seleziona due o più articoli e scegli “Correla elementi”, nel menu del clic destro o nei dettagli. Ognuno elenca poi gli altri sotto “Correlati”. Fai clic su uno per aprirne la voce, o sulla sua × per togliere il legame.
+
+### Lo stesso articolo due volte
+
+Seleziona le copie, al massimo cinque, fai clic destro e scegli “Unisci 2 elementi…”. Compaiono una accanto all’altra, con l’articolo unito a destra. Fai clic su un valore per usarlo, o scrivi il tuo.
+
+Tutti i PDF, le note, le annotazioni e i tag vengono conservati, e gli originali vanno nel cestino. Hai qualche secondo per annullare. Le chiavi di citazione che non hai scelto restano nel campo `ids`, dove biblatex continua a trovarle.
 
 ### Più progetti
 
@@ -461,6 +473,10 @@ Dalla riga di comando si ottiene lo stesso risultato, quindi puoi metterlo nello
 ```sh
 lanti lib bib -o references.bib
 ```
+
+### Esportare alcuni articoli
+
+Fai clic destro su un articolo, su più articoli selezionati o su una raccolta, e scegli “Esporta”: BibTeX, RIS, CSL JSON o EndNote XML. L’esportazione di una raccolta comprende le raccolte al suo interno.
 
 ### Nel tuo testo
 
@@ -765,7 +781,7 @@ Da qui in poi i comandi che esegui in questa cartella, o in una qualsiasi al suo
 | `lanti lib search PAROLE…` | Cerca in titoli, autori, anni, riviste e convegni, tag e chiavi di citazione |
 | `lanti lib show KEY` | Tutto su un articolo |
 | `lanti lib shelf` | Lo scaffale di lettura: che cosa stai leggendo e che cosa c’è di nuovo |
-| `lanti lib bib` | Il BibTeX di tutto il progetto |
+| `lanti lib bib` | Il BibTeX di tutto il progetto, o dei soli articoli indicati; per un altro formato, `--to ris`, `csl-json` o `endnote-xml` |
 | `lanti lib fetch` | Scarica i PDF che non sono su questo computer e li controlla |
 | `lanti lib complete KEY` | Cerca di nuovo i dati di un elemento da completare |
 | `lanti lib rename VECCHIA NUOVA` | Cambia una chiave di citazione |
@@ -774,6 +790,9 @@ Da qui in poi i comandi che esegui in questa cartella, o in una qualsiasi al suo
 | `lanti lib link KEY… --collection PERCORSO` | Aggiunge un collegamento in un’altra raccolta |
 | `lanti lib unlink KEY… --collection PERCORSO` | Toglie da una raccolta senza eliminare |
 | `lanti lib delete KEY…` | Sposta articoli o raccolte nel cestino |
+| `lanti lib tag add TAG KEY…` | Dà un tag a più articoli; `tag rename` e `tag remove` modificano un tag |
+| `lanti lib relate KEY KEY…` | Mette in relazione degli articoli; `unrelate` annulla |
+| `lanti lib merge KEY KEY…` | Unisce le copie di uno stesso articolo |
 | `lanti lib collection rename PERCORSO NOME` | Rinomina una raccolta; i collegamenti al suo contenuto si aggiornano |
 | `lanti lib relocate KEY` | Ritrova la posizione delle annotazioni dopo che il PDF è cambiato |
 | `lanti lib export KEY --pdf -o FILE` | Esporta il PDF con le sue annotazioni |

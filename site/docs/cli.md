@@ -22,7 +22,7 @@ Commands you run in this folder, or anywhere below it, now use this project, muc
 | `lanti lib search WORDS…` | Search titles, authors, years, venues, tags and citation keys |
 | `lanti lib show KEY` | Everything about one paper |
 | `lanti lib shelf` | The reading shelf: what you’re reading and what’s new |
-| `lanti lib bib` | The whole project’s BibTeX |
+| `lanti lib bib` | The BibTeX of the whole project, or of the papers named; for another format, `--to ris`, `csl-json` or `endnote-xml` |
 | `lanti lib fetch` | Download PDFs that aren’t on this computer, and check them |
 | `lanti lib complete KEY` | Look up an item to be completed once more |
 | `lanti lib rename OLD NEW` | Change a citation key |
@@ -31,6 +31,9 @@ Commands you run in this folder, or anywhere below it, now use this project, muc
 | `lanti lib link KEY… --collection PATH` | Add a link in another collection |
 | `lanti lib unlink KEY… --collection PATH` | Take out of a collection without deleting |
 | `lanti lib delete KEY…` | Move papers or collections to the trash |
+| `lanti lib tag add TAG KEY…` | Tag several papers; `tag rename` and `tag remove` change a tag |
+| `lanti lib relate KEY KEY…` | Relate papers to each other; `unrelate` takes it back |
+| `lanti lib merge KEY KEY…` | Merge copies of one paper |
 | `lanti lib collection rename PATH NAME` | Rename a collection; links into it follow |
 | `lanti lib relocate KEY` | Find annotations again after the PDF changed |
 | `lanti lib export KEY --pdf -o FILE` | Export the PDF with its annotations |

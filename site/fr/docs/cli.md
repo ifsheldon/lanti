@@ -22,7 +22,7 @@ Les commandes que vous exécutez dans ce dossier, ou n’importe où en dessous,
 | `lanti lib search MOTS…` | Chercher dans les titres, auteurs, années, revues et colloques, étiquettes et clés de citation |
 | `lanti lib show KEY` | Tout sur un article |
 | `lanti lib shelf` | L’étagère de lecture : vos lectures en cours et les nouveautés |
-| `lanti lib bib` | Le BibTeX de tout le projet |
+| `lanti lib bib` | Le BibTeX de tout le projet, ou des seuls articles indiqués ; pour un autre format, `--to ris`, `csl-json` ou `endnote-xml` |
 | `lanti lib fetch` | Télécharger les PDF absents de cet ordinateur, et les vérifier |
 | `lanti lib complete KEY` | Relancer la recherche pour un élément à compléter |
 | `lanti lib rename ANCIENNE NOUVELLE` | Changer une clé de citation |
@@ -31,6 +31,9 @@ Les commandes que vous exécutez dans ce dossier, ou n’importe où en dessous,
 | `lanti lib link KEY… --collection CHEMIN` | Ajouter un lien dans une autre collection |
 | `lanti lib unlink KEY… --collection CHEMIN` | Retirer d’une collection sans supprimer |
 | `lanti lib delete KEY…` | Placer des articles ou des collections dans la corbeille |
+| `lanti lib tag add TAG KEY…` | Étiqueter plusieurs articles ; `tag rename` et `tag remove` modifient une étiquette |
+| `lanti lib relate KEY KEY…` | Associer des articles entre eux ; `unrelate` défait l’association |
+| `lanti lib merge KEY KEY…` | Fusionner les exemplaires d’un même article |
 | `lanti lib collection rename CHEMIN NOM` | Renommer une collection ; les liens vers son contenu suivent |
 | `lanti lib relocate KEY` | Retrouver la place des annotations après un changement de PDF |
 | `lanti lib export KEY --pdf -o FICHIER` | Exporter le PDF avec ses annotations |

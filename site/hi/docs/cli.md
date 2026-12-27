@@ -22,7 +22,7 @@ lanti lib init --gitignore
 | `lanti lib search WORDS…` | शीर्षक, लेखक, वर्ष, प्रकाशन, टैग और उद्धरण कुंजियों में खोजता है |
 | `lanti lib show KEY` | एक पेपर के बारे में सब कुछ |
 | `lanti lib shelf` | पठन शेल्फ़: आप क्या पढ़ रहे हैं और नया क्या है |
-| `lanti lib bib` | पूरे प्रोजेक्ट का BibTeX |
+| `lanti lib bib` | पूरे प्रोजेक्ट का या सिर्फ़ बताए गए पेपरों का BibTeX; दूसरे फ़ॉर्मैट के लिए `--to ris`, `csl-json` या `endnote-xml` |
 | `lanti lib fetch` | जो PDF इस कंप्यूटर पर नहीं हैं उन्हें डाउनलोड करता है और जाँचता है |
 | `lanti lib complete KEY` | जिस आइटम को पूरा करना बाकी है, उसे एक बार फिर खोजता है |
 | `lanti lib rename OLD NEW` | उद्धरण कुंजी बदलता है |
@@ -31,6 +31,9 @@ lanti lib init --gitignore
 | `lanti lib link KEY… --collection PATH` | दूसरे संग्रह में लिंक जोड़ता है |
 | `lanti lib unlink KEY… --collection PATH` | मिटाए बिना संग्रह से हटाता है |
 | `lanti lib delete KEY…` | पेपर या संग्रह ट्रैश में डालता है |
+| `lanti lib tag add TAG KEY…` | कई पेपरों पर टैग लगाता है; `tag rename` और `tag remove` टैग बदलते हैं |
+| `lanti lib relate KEY KEY…` | पेपरों को आपस में संबंधित करता है; `unrelate` इसे हटाता है |
+| `lanti lib merge KEY KEY…` | एक ही पेपर की प्रतियाँ मर्ज करता है |
 | `lanti lib collection rename PATH NAME` | संग्रह का नाम बदलता है; उसके अंदर जाने वाले लिंक भी साथ बदलते हैं |
 | `lanti lib relocate KEY` | PDF बदलने के बाद एनोटेशन की जगह फिर से ढूंढता है |
 | `lanti lib export KEY --pdf -o FILE` | एनोटेशन के साथ PDF निर्यात करता है |

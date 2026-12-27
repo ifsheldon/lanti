@@ -122,7 +122,7 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search PAROLE…</code></td><td>Cerca in titoli, autori, anni, riviste e convegni, tag e chiavi di citazione</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Tutto su un articolo</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>Lo scaffale di lettura: che cosa stai leggendo e che cosa c’è di nuovo</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>Il BibTeX di tutto il progetto</td></tr>
+<tr><td><code>lanti lib bib</code></td><td>Il BibTeX di tutto il progetto, o dei soli articoli indicati; per un altro formato, <code>--to ris</code>, <code>csl-json</code> o <code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>Scarica i PDF che non sono su questo computer e li controlla</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>Cerca di nuovo i dati di un elemento da completare</td></tr>
 <tr><td><code>lanti lib rename VECCHIA NUOVA</code></td><td>Cambia una chiave di citazione</td></tr>
@@ -131,6 +131,9 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib link KEY… --collection PERCORSO</code></td><td>Aggiunge un collegamento in un’altra raccolta</td></tr>
 <tr><td><code>lanti lib unlink KEY… --collection PERCORSO</code></td><td>Toglie da una raccolta senza eliminare</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>Sposta articoli o raccolte nel cestino</td></tr>
+<tr><td><code>lanti lib tag add TAG KEY…</code></td><td>Dà un tag a più articoli; <code>tag rename</code> e <code>tag remove</code> modificano un tag</td></tr>
+<tr><td><code>lanti lib relate KEY KEY…</code></td><td>Mette in relazione degli articoli; <code>unrelate</code> annulla</td></tr>
+<tr><td><code>lanti lib merge KEY KEY…</code></td><td>Unisce le copie di uno stesso articolo</td></tr>
 <tr><td><code>lanti lib collection rename PERCORSO NOME</code></td><td>Rinomina una raccolta; i collegamenti al suo contenuto si aggiornano</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>Ritrova la posizione delle annotazioni dopo che il PDF è cambiato</td></tr>
 <tr><td><code>lanti lib export KEY --pdf -o FILE</code></td><td>Esporta il PDF con le sue annotazioni</td></tr>

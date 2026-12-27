@@ -22,7 +22,7 @@ lanti lib init --gitignore
 | `lanti lib search СЛОВА…` | Ищет по названиям, авторам, годам, источникам (журналам, сборникам), меткам и ключам цитирования |
 | `lanti lib show KEY` | Показывает всё об одной статье |
 | `lanti lib shelf` | Показывает полку для чтения: что вы читаете и что нового |
-| `lanti lib bib` | Выводит BibTeX всего проекта |
+| `lanti lib bib` | Выводит BibTeX всего проекта или только указанных статей; для другого формата — `--to ris`, `csl-json` или `endnote-xml` |
 | `lanti lib fetch` | Загружает PDF, которых нет на этом компьютере, и проверяет их |
 | `lanti lib complete KEY` | Ещё раз ищет сведения для записи, которую нужно дополнить |
 | `lanti lib rename СТАРЫЙ НОВЫЙ` | Меняет ключ цитирования |
@@ -31,6 +31,9 @@ lanti lib init --gitignore
 | `lanti lib link KEY… --collection ПУТЬ` | Добавляет ссылку в другую коллекцию |
 | `lanti lib unlink KEY… --collection ПУТЬ` | Убирает из коллекции, не удаляя |
 | `lanti lib delete KEY…` | Перемещает статьи или коллекции в корзину |
+| `lanti lib tag add TAG KEY…` | Даёт метку нескольким статьям; `tag rename` и `tag remove` изменяют метку |
+| `lanti lib relate KEY KEY…` | Связывает статьи между собой; `unrelate` убирает связь |
+| `lanti lib merge KEY KEY…` | Объединяет копии одной статьи |
 | `lanti lib collection rename ПУТЬ ИМЯ` | Переименовывает коллекцию, ссылки в неё остаются верными |
 | `lanti lib relocate KEY` | Заново находит места аннотаций, если PDF изменился |
 | `lanti lib export KEY --pdf -o ФАЙЛ` | Экспортирует PDF вместе с аннотациями |

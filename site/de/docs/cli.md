@@ -22,7 +22,7 @@ Befehle, die du in diesem Ordner oder irgendwo darunter ausführst, verwenden je
 | `lanti lib search WÖRTER…` | In Titeln, Autoren, Jahren, Zeitschriften und Tagungen, Schlagwörtern und Zitierschlüsseln suchen |
 | `lanti lib show KEY` | Alles über einen Artikel |
 | `lanti lib shelf` | Das Leseregal: was du gerade liest und was neu ist |
-| `lanti lib bib` | Das BibTeX des ganzen Projekts |
+| `lanti lib bib` | Das BibTeX des ganzen Projekts oder nur der genannten Artikel; für ein anderes Format `--to ris`, `csl-json` oder `endnote-xml` |
 | `lanti lib fetch` | PDFs herunterladen, die nicht auf diesem Computer sind, und sie prüfen |
 | `lanti lib complete KEY` | Einen noch zu vervollständigenden Eintrag erneut nachschlagen |
 | `lanti lib rename ALT NEU` | Einen Zitierschlüssel ändern |
@@ -31,6 +31,9 @@ Befehle, die du in diesem Ordner oder irgendwo darunter ausführst, verwenden je
 | `lanti lib link KEY… --collection PFAD` | In einer anderen Sammlung eine Verknüpfung hinzufügen |
 | `lanti lib unlink KEY… --collection PFAD` | Aus einer Sammlung herausnehmen, ohne zu löschen |
 | `lanti lib delete KEY…` | Artikel oder Sammlungen in den Papierkorb legen |
+| `lanti lib tag add TAG KEY…` | Mehreren Artikeln ein Schlagwort geben; `tag rename` und `tag remove` ändern eines |
+| `lanti lib relate KEY KEY…` | Artikel als zugehörig markieren; `unrelate` hebt es auf |
+| `lanti lib merge KEY KEY…` | Mehrere Exemplare eines Artikels zusammenführen |
 | `lanti lib collection rename PFAD NAME` | Eine Sammlung umbenennen; Verknüpfungen dorthin werden angepasst |
 | `lanti lib relocate KEY` | Anmerkungen wiederfinden, nachdem sich das PDF geändert hat |
 | `lanti lib export KEY --pdf -o DATEI` | Das PDF mit seinen Anmerkungen exportieren |

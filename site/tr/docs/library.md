@@ -26,6 +26,8 @@ Koleksiyondaki bir bağlantının üzerinde Delete tuşuna basarsanız yalnızca
 
 Etiketleri sağdaki ayrıntılarda ekleyip kaldırabilirsiniz. Yalnızca bir etiketi taşıyan makaleleri görmek için solda o etiketi tıklayın.
 
+Birkaç makaleye birden etiket vermek için onları seçip “Etiketler…”i seçin. Soldaki bir etikete sağ tıklayarak onu bütün projede yeniden adlandırabilir veya silebilirsiniz. Başka bir etiketin adını verirseniz ikisi birleşir.
+
 ## Arama {#search}
 
 ⌘F’ye (Windows ve Linux’ta Ctrl+F) basıp yazın: liste siz yazdıkça daralır. Başlıklarda, yazarlarda, editörlerde, yıllarda, yayın yerlerinde, yayıncılarda, etiketlerde ve atıf anahtarlarında aranır. Birden çok sözcük yazarsanız hepsinin eşleşmesi gerekir. Büyük-küçük harf ve aksan farkı önemsizdir.
@@ -63,6 +65,16 @@ Sıralamak için başlığı tıklayın, sütunu taşımak için sürükleyin.
 Değiştirmek istediğiniz alanı tıklayın. İşiniz biter bitmez kaydedilir. Hangi alanların görüneceğini seçmek için bir alanın adına sağ tıklayın.
 
 Birkaç makale seçiliyken (Shift ile veya ⌘/Ctrl ile tıklayarak) BibTeX’lerini veya atıf anahtarlarını birlikte kopyalayabilir ya da makaleleri okundu olarak işaretleyebilirsiniz.
+
+## İlgili makaleler {#related}
+
+İki veya daha çok makale seçin, sonra sağ tık menüsünde ya da ayrıntılarda “Ögeleri ilişkilendir”i seçin. Bundan sonra her biri ötekileri “İlgili” altında listeler. Gitmek için birini, ilişkiyi kaldırmak için yanındaki × işaretini tıklayın.
+
+## Aynı makale iki kez {#merge}
+
+Kopyaları seçin (en çok beş), sağ tıklayıp “2 ögeyi birleştir…”i seçin. Yan yana gösterilirler, birleşmiş hâli sağdadır. Kullanmak istediğiniz değeri tıklayın veya kendiniz yazın.
+
+Bütün PDF’ler, notlar, ek açıklamalar ve etiketler korunur, asıl ögeler çöp sepetine gider. Geri almak için birkaç saniyeniz vardır. Seçmediğiniz atıf anahtarları `ids` alanında kalır, biblatex onları orada bulmaya devam eder.
 
 ## Birden çok proje {#projects}
 

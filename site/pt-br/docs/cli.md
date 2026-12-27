@@ -22,7 +22,7 @@ Os comandos que você executar nessa pasta, ou em qualquer pasta dentro dela, pa
 | `lanti lib search PALAVRAS…` | Busca em títulos, autores, anos, periódicos e eventos, etiquetas e chaves de citação |
 | `lanti lib show KEY` | Tudo sobre um artigo |
 | `lanti lib shelf` | A estante de leitura: o que você está lendo e o que há de novo |
-| `lanti lib bib` | O BibTeX do projeto inteiro |
+| `lanti lib bib` | O BibTeX do projeto inteiro, ou só dos artigos indicados; para outro formato, `--to ris`, `csl-json` ou `endnote-xml` |
 | `lanti lib fetch` | Baixa os PDFs que não estão neste computador e os confere |
 | `lanti lib complete KEY` | Busca mais uma vez os dados de um item a completar |
 | `lanti lib rename ANTIGA NOVA` | Muda uma chave de citação |
@@ -31,6 +31,9 @@ Os comandos que você executar nessa pasta, ou em qualquer pasta dentro dela, pa
 | `lanti lib link KEY… --collection CAMINHO` | Adiciona um link em outra coleção |
 | `lanti lib unlink KEY… --collection CAMINHO` | Tira de uma coleção sem apagar |
 | `lanti lib delete KEY…` | Move artigos ou coleções para o Lixo |
+| `lanti lib tag add TAG KEY…` | Etiqueta vários artigos; `tag rename` e `tag remove` alteram uma etiqueta |
+| `lanti lib relate KEY KEY…` | Relaciona artigos entre si; `unrelate` desfaz |
+| `lanti lib merge KEY KEY…` | Mescla as cópias de um mesmo artigo |
 | `lanti lib collection rename CAMINHO NOME` | Renomeia uma coleção; os links para dentro dela acompanham |
 | `lanti lib relocate KEY` | Localiza de novo as anotações depois que o PDF mudou |
 | `lanti lib export KEY --pdf -o ARQUIVO` | Exporta o PDF com as anotações |

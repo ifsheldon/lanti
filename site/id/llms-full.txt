@@ -315,6 +315,8 @@ Menekan Delete pada tautan di dalam koleksi hanya menghapus tautannya. Makalahny
 
 Tambahkan dan hapus tag di bagian detail di kanan. Klik tag di bagian kiri untuk menampilkan hanya makalah yang memilikinya.
 
+Untuk memberi tag pada beberapa makalah sekaligus, pilih makalahnya lalu pilih “Tag…”. Klik kanan tag di bagian kiri untuk mengganti namanya atau menghapusnya di seluruh proyek. Jika diberi nama tag lain, keduanya menjadi satu.
+
 ### Pencarian
 
 Tekan ⌘F (Ctrl+F di Windows dan Linux), lalu ketik: daftar menyempit selagi Anda mengetik. Pencarian mencakup judul, penulis, editor, tahun, nama jurnal atau konferensi, penerbit, tag, dan kunci sitasi. Jika Anda mengetik beberapa kata, semuanya harus cocok. Huruf besar-kecil dan tanda aksen tidak berpengaruh.
@@ -352,6 +354,16 @@ Klik judul kolom untuk mengurutkan, dan seret untuk memindahkan kolomnya.
 Klik bidang mana pun untuk mengubahnya. Perubahan tersimpan begitu Anda selesai. Klik kanan nama bidang untuk memilih mana yang ditampilkan.
 
 Jika beberapa makalah dipilih (Shift-klik, atau ⌘/Ctrl-klik), Anda dapat menyalin BibTeX atau kunci sitasinya sekaligus, atau menandai semuanya sudah dibaca.
+
+### Makalah terkait
+
+Pilih dua makalah atau lebih, lalu pilih “Hubungkan item” di menu klik kanan atau di bagian detail. Setelah itu masing-masing menampilkan yang lain di “Terkait”. Klik salah satu untuk membukanya, atau × di sampingnya untuk melepas hubungannya.
+
+### Makalah yang sama dua kali
+
+Pilih salinan-salinannya, paling banyak lima, lalu klik kanan dan pilih “Gabungkan 2 item…”. Semuanya ditampilkan berdampingan, dengan hasil gabungannya di kanan. Klik sebuah nilai untuk memakainya, atau ketik sendiri.
+
+Semua PDF, catatan, anotasi, dan tag tetap disimpan, dan item aslinya dipindahkan ke tempat sampah. Anda punya beberapa detik untuk mengurungkannya. Kunci sitasi yang tidak dipilih tetap ada di bidang `ids`, dan biblatex masih menemukannya di sana.
 
 ### Beberapa proyek
 
@@ -461,6 +473,10 @@ Baris perintah dapat melakukan hal yang sama, jadi Anda dapat memasukkannya ke s
 ```sh
 lanti lib bib -o references.bib
 ```
+
+### Ekspor sebagian makalah
+
+Klik kanan sebuah makalah, beberapa makalah yang dipilih, atau sebuah koleksi, lalu pilih “Ekspor”: BibTeX, RIS, CSL JSON, atau EndNote XML. Ekspor koleksi mencakup koleksi di dalamnya.
 
 ### Di tulisan Anda
 
@@ -765,7 +781,7 @@ Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, 
 | `lanti lib search KATA…` | Mencari judul, penulis, tahun, jurnal atau konferensi, tag, dan kunci sitasi |
 | `lanti lib show KEY` | Semua informasi tentang satu makalah |
 | `lanti lib shelf` | Rak baca: yang sedang Anda baca dan yang baru |
-| `lanti lib bib` | BibTeX seluruh proyek |
+| `lanti lib bib` | BibTeX seluruh proyek, atau hanya makalah yang disebutkan; untuk format lain, `--to ris`, `csl-json`, atau `endnote-xml` |
 | `lanti lib fetch` | Mengunduh PDF yang tidak ada di komputer ini, dan memeriksanya |
 | `lanti lib complete KEY` | Mencari sekali lagi detail item yang perlu dilengkapi |
 | `lanti lib rename LAMA BARU` | Mengubah kunci sitasi |
@@ -774,6 +790,9 @@ Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, 
 | `lanti lib link KEY… --collection KOLEKSI` | Menambahkan tautan di koleksi lain |
 | `lanti lib unlink KEY… --collection KOLEKSI` | Mengeluarkan dari koleksi tanpa menghapus |
 | `lanti lib delete KEY…` | Memindahkan makalah atau koleksi ke tempat sampah |
+| `lanti lib tag add TAG KEY…` | Memberi tag pada beberapa makalah; `tag rename` dan `tag remove` mengubah tag |
+| `lanti lib relate KEY KEY…` | Menghubungkan makalah satu sama lain; `unrelate` melepasnya |
+| `lanti lib merge KEY KEY…` | Menggabungkan salinan makalah yang sama |
 | `lanti lib collection rename KOLEKSI NAMA` | Mengganti nama koleksi; tautan ke dalamnya ikut menyesuaikan |
 | `lanti lib relocate KEY` | Mencari lagi letak anotasi setelah PDF berubah |
 | `lanti lib export KEY --pdf -o FILE` | Mengekspor PDF beserta anotasinya |

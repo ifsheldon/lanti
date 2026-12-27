@@ -315,6 +315,8 @@ extension/build.sh
 
 在右邊的詳細資訊裡加入和移除標籤。按左邊的標籤，就只顯示有這個標籤的論文。
 
+要幫多篇一起加標籤，選取它們，選「標籤…」。在左邊的標籤上按右鍵，可以在整個專案裡重新命名或刪除它；改成另一個標籤的名稱，兩個就合成一個。
+
 ### 搜尋
 
 按 ⌘F（Windows 和 Linux 上是 Ctrl+F）開始輸入，列表會隨著你打的字縮小範圍。搜尋的範圍包括標題、作者、編者、年份、期刊或會議、出版者、標籤和引用鍵。輸入幾個詞，就要每個詞都符合。不分大小寫，也不管重音符號。
@@ -352,6 +354,16 @@ extension/build.sh
 按任何一個欄位就能修改，改完就存好了。在欄位名稱上按右鍵，可以選擇要顯示哪些欄位。
 
 選取多篇論文時（按住 Shift 或 ⌘/Ctrl 再按），可以一起拷貝 BibTeX 或引用鍵，或者標為已讀。
+
+### 相關的論文
+
+選取兩篇或更多，在右鍵選單或詳細資訊裡選「互相關聯」。之後每一篇的「相關」裡都列著其他幾篇，按一下就過去，按 × 解除關聯。
+
+### 同一篇有兩份
+
+選取重複的幾份（最多五份），按右鍵，選「合併 2 個條目…」。它們會並排顯示，最右邊是合併後的樣子。按一個值就用它，也可以自己填。
+
+所有 PDF、筆記、標注和標籤都會保留，原來的條目移到垃圾桶，幾秒內可以復原。沒選上的引用鍵留在 `ids` 欄位裡，biblatex 照樣認得。
 
 ### 多個專案
 
@@ -461,6 +473,10 @@ PDF 裡要有這樣的連結才行。如果論文裡沒有，就什麼都不會�
 ```sh
 lanti lib bib -o references.bib
 ```
+
+### 匯出一部分
+
+在一篇論文、選取的多篇或一個集合上按右鍵，選「匯出」：BibTeX、RIS、CSL JSON 或 EndNote XML。匯出集合時，裡面的集合也包括在內。
 
 ### 在文章裡使用
 
@@ -765,7 +781,7 @@ lanti lib init --gitignore
 | `lanti lib search 詞…` | 搜尋標題、作者、年份、期刊或會議、標籤和引用鍵 |
 | `lanti lib show KEY` | 一篇論文的全部資訊 |
 | `lanti lib shelf` | 閱讀架：正在讀的和新加入的 |
-| `lanti lib bib` | 整個專案的 BibTeX |
+| `lanti lib bib` | 整個專案的 BibTeX，給了鍵就只有那幾篇；要別的格式，加 `--to ris`、`csl-json` 或 `endnote-xml` |
 | `lanti lib fetch` | 下載不在這台電腦上的 PDF，並檢查是否正確 |
 | `lanti lib complete KEY` | 再查一次待補全的條目 |
 | `lanti lib rename 舊鍵 新鍵` | 更改引用鍵 |
@@ -774,6 +790,9 @@ lanti lib init --gitignore
 | `lanti lib link KEY… --collection 路徑` | 在另一個集合裡新增連結 |
 | `lanti lib unlink KEY… --collection 路徑` | 從集合裡移出，不刪除 |
 | `lanti lib delete KEY…` | 把論文或集合移到垃圾桶 |
+| `lanti lib tag add TAG KEY…` | 幫多篇一起加標籤；`tag rename` 和 `tag remove` 改名和去掉 |
+| `lanti lib relate KEY KEY…` | 讓多篇互相關聯；`unrelate` 解除 |
+| `lanti lib merge KEY KEY…` | 合併同一篇的幾份 |
 | `lanti lib collection rename 路徑 名稱` | 重新命名集合，指向裡面的連結會跟著改 |
 | `lanti lib relocate KEY` | PDF 更換後，重新尋找標注的位置 |
 | `lanti lib export KEY --pdf -o 檔案` | 匯出帶標注的 PDF |

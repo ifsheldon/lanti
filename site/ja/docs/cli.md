@@ -22,7 +22,7 @@ lanti lib init --gitignore
 | `lanti lib search WORDS…` | タイトル、著者、年、掲載誌、タグ、引用キーを検索する |
 | `lanti lib show KEY` | 1本の論文の情報をすべて表示する |
 | `lanti lib shelf` | リーディングリストを表示する。読んでいる途中の論文と新しい論文です |
-| `lanti lib bib` | プロジェクト全体のBibTeXを出力する |
+| `lanti lib bib` | プロジェクト全体、または指定した論文のBibTeXを出力する。別の形式にするには`--to ris`、`csl-json`、`endnote-xml` |
 | `lanti lib fetch` | このコンピュータにないPDFをダウンロードし、確認する |
 | `lanti lib complete KEY` | 情報不足の項目をもう一度調べる |
 | `lanti lib rename OLD NEW` | 引用キーを変更する |
@@ -31,6 +31,9 @@ lanti lib init --gitignore
 | `lanti lib link KEY… --collection PATH` | 別のコレクションにリンクを追加する |
 | `lanti lib unlink KEY… --collection PATH` | 削除せずにコレクションから外す |
 | `lanti lib delete KEY…` | 論文やコレクションをゴミ箱に入れる |
+| `lanti lib tag add TAG KEY…` | 複数の論文にタグを付ける。`tag rename`と`tag remove`でタグを変更する |
+| `lanti lib relate KEY KEY…` | 論文を互いに関連付ける。`unrelate`で解除する |
+| `lanti lib merge KEY KEY…` | 重複した同じ論文を統合する |
 | `lanti lib collection rename PATH NAME` | コレクション名を変更する。中を指すリンクも追従します |
 | `lanti lib relocate KEY` | PDFが変わったあと、注釈の位置を探し直す |
 | `lanti lib export KEY --pdf -o FILE` | 注釈付きのPDFを書き出す |

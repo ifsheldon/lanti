@@ -16,6 +16,10 @@ La ligne de commande fait la même chose, et vous pouvez donc l’ajouter au scr
 lanti lib bib -o references.bib
 ```
 
+## Exporter quelques articles {#export-some}
+
+Faites un clic droit sur un article, sur plusieurs articles sélectionnés ou sur une collection, puis choisissez « Exporter » : BibTeX, RIS, CSL JSON ou EndNote XML. L’export d’une collection comprend les collections qu’elle contient.
+
 ## Dans votre texte {#write}
 
 **LaTeX**

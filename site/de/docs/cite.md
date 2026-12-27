@@ -16,6 +16,10 @@ Die Befehlszeile macht dasselbe, du kannst das also in das Skript aufnehmen, das
 lanti lib bib -o references.bib
 ```
 
+## Einige Artikel exportieren {#export-some}
+
+Klicke mit der rechten Maustaste auf einen Artikel, mehrere ausgewählte oder eine Sammlung und wähle „Exportieren“: BibTeX, RIS, CSL JSON oder EndNote XML. Bei einer Sammlung sind die Sammlungen darin mit dabei.
+
 ## In deinem Text {#write}
 
 **LaTeX**

@@ -122,7 +122,7 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search PALABRAS…</code></td><td>Busca en títulos, autores, años, publicaciones, etiquetas y claves de cita</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Todo sobre un artículo</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>El estante de lectura: lo que estás leyendo y lo nuevo</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>El BibTeX de todo el proyecto</td></tr>
+<tr><td><code>lanti lib bib</code></td><td>El BibTeX de todo el proyecto o solo de los artículos indicados; para otro formato, <code>--to ris</code>, <code>csl-json</code> o <code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>Descarga los PDF que no están en este ordenador y los comprueba</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>Vuelve a buscar los datos de un elemento por completar</td></tr>
 <tr><td><code>lanti lib rename ANTIGUA NUEVA</code></td><td>Cambia una clave de cita</td></tr>
@@ -131,6 +131,9 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib link KEY… --collection RUTA</code></td><td>Añade un enlace en otra colección</td></tr>
 <tr><td><code>lanti lib unlink KEY… --collection RUTA</code></td><td>Quita de una colección sin eliminar</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>Traslada artículos o colecciones a la papelera</td></tr>
+<tr><td><code>lanti lib tag add TAG KEY…</code></td><td>Etiqueta varios artículos; <code>tag rename</code> y <code>tag remove</code> cambian una etiqueta</td></tr>
+<tr><td><code>lanti lib relate KEY KEY…</code></td><td>Relaciona artículos entre sí; <code>unrelate</code> lo deshace</td></tr>
+<tr><td><code>lanti lib merge KEY KEY…</code></td><td>Combina las copias de un mismo artículo</td></tr>
 <tr><td><code>lanti lib collection rename RUTA NOMBRE</code></td><td>Renombra una colección; los enlaces que llevan a ella se actualizan</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>Vuelve a ubicar las anotaciones cuando ha cambiado el PDF</td></tr>
 <tr><td><code>lanti lib export KEY --pdf -o ARCHIVO</code></td><td>Exporta el PDF con sus anotaciones</td></tr>

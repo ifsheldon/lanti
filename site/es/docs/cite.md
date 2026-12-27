@@ -16,6 +16,10 @@ La línea de comandos hace lo mismo, así que puedes ponerlo en el script que co
 lanti lib bib -o references.bib
 ```
 
+## Exportar algunos artículos {#export-some}
+
+Haz clic derecho en un artículo, en varios seleccionados o en una colección, y elige «Exportar»: BibTeX, RIS, CSL JSON o EndNote XML. Al exportar una colección se incluyen las que contiene.
+
 ## En tu texto {#write}
 
 **LaTeX**

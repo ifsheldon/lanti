@@ -16,6 +16,10 @@
 lanti lib bib -o references.bib
 ```
 
+## 匯出一部分 {#export-some}
+
+在一篇論文、選取的多篇或一個集合上按右鍵，選「匯出」：BibTeX、RIS、CSL JSON 或 EndNote XML。匯出集合時，裡面的集合也包括在內。
+
 ## 在文章裡使用 {#write}
 
 **LaTeX**

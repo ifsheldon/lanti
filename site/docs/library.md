@@ -26,6 +26,8 @@ Pressing Delete on a link in a collection removes only the link. The paper stays
 
 Add and remove tags in the details on the right. Click a tag on the left to see only the papers that have it.
 
+To tag several papers at once, select them and choose “Tags…”. Right-click a tag on the left to rename or delete it in the whole project. Give it the name of another tag and the two become one.
+
 ## Search {#search}
 
 Press ⌘F (Ctrl+F on Windows and Linux) and type: the list narrows as you go. It looks at titles, authors, editors, years, venues, publishers, tags and citation keys. With several words, all of them have to match. Case and accents don’t matter.
@@ -63,6 +65,16 @@ Click a heading to sort, and drag it to move the column.
 Click any field to change it. It’s saved as soon as you’re done. Right-click a field’s name to choose which ones show.
 
 With several papers selected (Shift-click, or ⌘/Ctrl-click), you can copy their BibTeX or citation keys together, or mark them as read.
+
+## Related papers {#related}
+
+Select two or more papers and choose “Relate items”, in the right-click menu or in the details. Each then lists the others under “Related”. Click one to go to it, or its × to take the relation back.
+
+## The same paper twice {#merge}
+
+Select the copies, up to five, then right-click and choose “Merge 2 items…”. They’re shown side by side, with the merged paper on the right. Click a value to use it, or type your own.
+
+Every PDF, note, annotation and tag is kept, and the originals go to the Trash. You have a few seconds to undo. The citation keys you didn’t choose are kept in the `ids` field, where biblatex still finds them.
 
 ## Several projects {#projects}
 

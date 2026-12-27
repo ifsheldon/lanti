@@ -16,6 +16,10 @@
 lanti lib bib -o references.bib
 ```
 
+## تصدير بعض الأوراق {#export-some}
+
+انقر بالزر الأيمن ورقة أو عدة أوراق محددة أو مجموعة، واختر «تصدير»: BibTeX أو RIS أو CSL JSON أو EndNote XML. ويشمل تصدير المجموعة ما بداخلها من مجموعات.
+
 ## في ما تكتبه {#write}
 
 **LaTeX**

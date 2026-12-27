@@ -16,6 +16,10 @@ Komut satırı da aynısını yapar; komutu, yazınızı derleyen betiğe koyabi
 lanti lib bib -o references.bib
 ```
 
+## Bazı makaleleri dışa aktarma {#export-some}
+
+Bir makaleye, seçtiğiniz birkaç makaleye veya bir koleksiyona sağ tıklayıp “Dışa Aktar”ı seçin: BibTeX, RIS, CSL JSON veya EndNote XML. Koleksiyonla birlikte içindeki koleksiyonlar da aktarılır.
+
 ## Yazınızda {#write}
 
 **LaTeX**

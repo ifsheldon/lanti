@@ -122,7 +122,7 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search WORDS…</code></td><td>Search titles, authors, years, venues, tags and citation keys</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Everything about one paper</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>The reading shelf: what you’re reading and what’s new</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>The whole project’s BibTeX</td></tr>
+<tr><td><code>lanti lib bib</code></td><td>The BibTeX of the whole project, or of the papers named; for another format, <code>--to ris</code>, <code>csl-json</code> or <code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>Download PDFs that aren’t on this computer, and check them</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>Look up an item to be completed once more</td></tr>
 <tr><td><code>lanti lib rename OLD NEW</code></td><td>Change a citation key</td></tr>
@@ -131,6 +131,9 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib link KEY… --collection PATH</code></td><td>Add a link in another collection</td></tr>
 <tr><td><code>lanti lib unlink KEY… --collection PATH</code></td><td>Take out of a collection without deleting</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>Move papers or collections to the trash</td></tr>
+<tr><td><code>lanti lib tag add TAG KEY…</code></td><td>Tag several papers; <code>tag rename</code> and <code>tag remove</code> change a tag</td></tr>
+<tr><td><code>lanti lib relate KEY KEY…</code></td><td>Relate papers to each other; <code>unrelate</code> takes it back</td></tr>
+<tr><td><code>lanti lib merge KEY KEY…</code></td><td>Merge copies of one paper</td></tr>
 <tr><td><code>lanti lib collection rename PATH NAME</code></td><td>Rename a collection; links into it follow</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>Find annotations again after the PDF changed</td></tr>
 <tr><td><code>lanti lib export KEY --pdf -o FILE</code></td><td>Export the PDF with its annotations</td></tr>

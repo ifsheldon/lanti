@@ -122,7 +122,7 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search SÖZCÜKLER…</code></td><td>Başlıklarda, yazarlarda, yıllarda, yayın yerlerinde, etiketlerde ve atıf anahtarlarında arar</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Bir makaleyle ilgili her şeyi gösterir</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>Okuma rafı: okuduklarınız ve yeniler</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>Projenin tamamının BibTeX’i</td></tr>
+<tr><td><code>lanti lib bib</code></td><td>Projenin tamamının ya da yalnızca adı verilen makalelerin BibTeX’i; başka biçim için <code>--to ris</code>, <code>csl-json</code> veya <code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>Bu bilgisayarda olmayan PDF’leri indirir ve denetler</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>Tamamlanacak bir öğenin bilgilerini yeniden arar</td></tr>
 <tr><td><code>lanti lib rename ESKİ YENİ</code></td><td>Atıf anahtarını değiştirir</td></tr>
@@ -131,6 +131,9 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib link KEY… --collection YOL</code></td><td>Başka bir koleksiyona bağlantı ekler</td></tr>
 <tr><td><code>lanti lib unlink KEY… --collection YOL</code></td><td>Silmeden koleksiyondan çıkarır</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>Makaleleri veya koleksiyonları çöp sepetine taşır</td></tr>
+<tr><td><code>lanti lib tag add TAG KEY…</code></td><td>Birkaç makaleye etiket verir; <code>tag rename</code> ve <code>tag remove</code> bir etiketi değiştirir</td></tr>
+<tr><td><code>lanti lib relate KEY KEY…</code></td><td>Makaleleri birbiriyle ilişkilendirir; <code>unrelate</code> bunu geri alır</td></tr>
+<tr><td><code>lanti lib merge KEY KEY…</code></td><td>Aynı makalenin kopyalarını birleştirir</td></tr>
 <tr><td><code>lanti lib collection rename YOL AD</code></td><td>Koleksiyonu yeniden adlandırır; içindekilere giden bağlantılar da güncellenir</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>PDF değiştikten sonra ek açıklamaların yerini yeniden bulur</td></tr>
 <tr><td><code>lanti lib export KEY --pdf -o DOSYA</code></td><td>PDF’yi ek açıklamalarıyla dışa aktarır</td></tr>

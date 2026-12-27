@@ -16,6 +16,10 @@
 lanti lib bib -o references.bib
 ```
 
+## 一部の論文を書き出す {#export-some}
+
+論文、選択した複数の論文、またはコレクションを右クリックして「書き出す」を選びます。形式はBibTeX、RIS、CSL JSON、EndNote XMLです。コレクションを書き出すと、その中のコレクションも含まれます。
+
 ## 文章で引用する {#write}
 
 **LaTeX**

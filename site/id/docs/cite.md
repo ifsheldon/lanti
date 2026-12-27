@@ -16,6 +16,10 @@ Baris perintah dapat melakukan hal yang sama, jadi Anda dapat memasukkannya ke s
 lanti lib bib -o references.bib
 ```
 
+## Ekspor sebagian makalah {#export-some}
+
+Klik kanan sebuah makalah, beberapa makalah yang dipilih, atau sebuah koleksi, lalu pilih “Ekspor”: BibTeX, RIS, CSL JSON, atau EndNote XML. Ekspor koleksi mencakup koleksi di dalamnya.
+
 ## Di tulisan Anda {#write}
 
 **LaTeX**
