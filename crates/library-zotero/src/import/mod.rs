@@ -289,7 +289,7 @@ impl<'a> Here<'a> {
                 Ok(()) => out.links += 1,
                 Err(e) => {
                     let name = c.file_name().unwrap_or_default().to_string_lossy();
-                    out.problems.push(Problem::new(ProblemKind::LinkFailed(name.into_owned()), format!("it isn't linked in {} ({}): `lib link` does it", c.display(), e.message)));
+                    out.problems.push(Problem::new(ProblemKind::LinkFailed(name.into_owned()), format!("it isn't linked in {}: {}", c.display(), e.message)));
                 }
             }
         }

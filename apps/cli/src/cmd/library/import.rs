@@ -326,6 +326,9 @@ fn print_doc(doc: &LibImportDoc) -> Result<(), Fail> {
     for r in &doc.results {
         for x in &r.problems {
             warn(format!("{}: {}", r.key, x.message));
+            if x.code == "link_failed" {
+                note(format!("`{BIN} lib link` links it"));
+            }
         }
         if let Some(e) = &r.error {
             let name = if r.title.is_empty() { &r.zotero } else { &r.title };
