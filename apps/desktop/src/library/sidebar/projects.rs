@@ -3,7 +3,7 @@
 
 use crate::library::backend::jobs::Job;
 use crate::library::backend::{Known, trash};
-use crate::library::errors::{self, why, why_at};
+use crate::library::errors::{why, why_at};
 use crate::library::{Failed, Load, export, ingest, save_prefs, show};
 use crate::app::App;
 use lanti_library::guard;
@@ -164,7 +164,7 @@ pub struct Refused {
 impl Refused {
     /// `None` when `e` is something else, or about a file that isn't in `dir` (the registry's).
     pub fn new(e: &lanti_library::Error, dir: &Path) -> Option<Refused> {
-        if !e.is_denied() || errors::in_use(e) || !e.path.as_ref().is_some_and(|p| p.starts_with(dir)) {
+        if !e.is_denied() || e.is_in_use() || !e.path.as_ref().is_some_and(|p| p.starts_with(dir)) {
             return None;
         }
         let app = crate::i18n::display_name();

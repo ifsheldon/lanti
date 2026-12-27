@@ -48,6 +48,28 @@ impl Error {
         const EPERM: i32 = 1;
         cfg!(target_os = "macos") && self.os_error == Some(EPERM)
     }
+
+    /// Another program has the file open and doesn't share it, as many do on Windows: a sharing or
+    /// a lock violation (32, 33). A new version put in the file's place is refused as if for want of
+    /// permission instead ([`Error::is_denied`] says so too), so the file is asked.
+    pub fn is_in_use(&self) -> bool {
+        cfg!(windows) && (matches!(self.os_error, Some(32 | 33)) || (self.is_denied() && self.path.as_deref().is_some_and(held)))
+    }
+}
+
+/// Whether the file at `path` can't be replaced for another program's having it open: asked for
+/// the right to delete it, which changes nothing, the system says so.
+#[cfg(windows)]
+fn held(path: &Path) -> bool {
+    const DELETE: u32 = 0x0001_0000;
+    let mut o = std::fs::OpenOptions::new();
+    std::os::windows::fs::OpenOptionsExt::access_mode(&mut o, DELETE);
+    o.open(path).is_err_and(|e| e.raw_os_error() == Some(32))
+}
+
+#[cfg(not(windows))]
+fn held(_: &Path) -> bool {
+    false
 }
 
 impl fmt::Display for Error {
