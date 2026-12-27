@@ -10,6 +10,7 @@
 - [`ref-files.md`](plans/ref-files.md) 单独的文献文件（`.bib`、RIS 等）做完之后，还没试过和没定的事。
 - [`windows.md`](plans/windows.md) 多窗口做完之后，还没试过和没定的事。
 - [`release.md`](plans/release.md) 规划第一版怎么构建、签名、发布和更新。
+- [`right-click.md`](plans/right-click.md) 右键菜单：Zotero 的都有什么，我们的怎么分组、加哪些功能。[`related-and-merge.md`](plans/related-and-merge.md) 是其中的关联和合并。
 
 规则：
 
