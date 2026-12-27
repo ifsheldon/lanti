@@ -1845,6 +1845,7 @@ dependencies = [
  "glob",
  "jpeg-encoder",
  "lanti-connector",
+ "lanti-csl",
  "lanti-default-app",
  "lanti-files",
  "lanti-library",
@@ -1852,6 +1853,7 @@ dependencies = [
  "lanti-library-zotero",
  "lanti-skill",
  "lanti-state",
+ "lanti-styles",
  "lanti-trash",
  "libc",
  "lopdf",
@@ -2086,6 +2088,20 @@ dependencies = [
  "lanti-files",
  "lanti-library",
  "rusqlite",
+]
+
+[[package]]
+name = "lanti-styles"
+version = "0.1.1"
+dependencies = [
+ "brotli",
+ "brotli-decompressor",
+ "lanti-csl",
+ "ref-formats",
+ "regex",
+ "roxmltree",
+ "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]

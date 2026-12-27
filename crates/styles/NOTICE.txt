@@ -1,0 +1,19 @@
+Citation styles and languages (styles.pack)
+
+The styles and the language files in styles.pack come from:
+
+- the Citation Style Language project, https://citationstyles.org
+  https://github.com/citation-style-language/styles
+  https://github.com/citation-style-language/locales
+- the Chinese Zotero community
+  https://github.com/zotero-chinese/styles
+
+They are licensed under the Creative Commons Attribution-ShareAlike 3.0 Unported licence:
+https://creativecommons.org/licenses/by-sa/3.0/
+The files are carried unchanged, compressed together. The authors and contributors of each are named
+in its <info> element.
+
+Short forms of journals' names (journals.br)
+
+From the list of journals of MEDLINE, the National Library of Medicine's database, as Zotero carries
+it (https://github.com/zotero/zotero, resource/schema/abbreviations.json).

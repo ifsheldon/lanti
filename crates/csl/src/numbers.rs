@@ -95,6 +95,45 @@ pub fn long_label(short: &str) -> Option<&'static str> {
     LABELS.iter().find(|(s, _)| *s == short).map(|(_, l)| *l)
 }
 
+/// A place in a work as a person types it, `p. 5`, `chapter 3` or `5`: what it counts, and where.
+pub fn locator(typed: &str) -> (&'static str, &str) {
+    let typed = typed.trim();
+    // `sub verbo` has a space in it.
+    if let Some(at) = typed.strip_prefix("sub verbo ").or_else(|| typed.strip_prefix("s.v. ")) {
+        return ("sub-verbo", at.trim());
+    }
+    let end = typed.find(|c: char| c == '.' || c.is_whitespace() || c.is_ascii_digit()).unwrap_or(typed.len());
+    let end = if typed.starts_with('§') { '§'.len_utf8() } else { end };
+    let (word, rest) = typed.split_at_checked(end).unwrap_or((typed, ""));
+    let at = rest.strip_prefix('.').unwrap_or(rest).trim();
+    if word.is_empty() || at.is_empty() {
+        return ("page", typed);
+    }
+    let word = word.to_lowercase();
+    let one = word.strip_suffix('s').unwrap_or(&word);
+    let named = |w: &str| LABELS.iter().find(|(s, l)| s.strip_suffix('.') == Some(w) || *l == w || l.strip_suffix("-locator") == Some(w)).map(|(_, l)| *l);
+    // Ways of writing it that styles don't have.
+    let other = |w: &str| {
+        Some(match w {
+            "chap" | "chapt" => "chapter",
+            "pg" | "pag" => "page",
+            "eq" | "eqn" => "equation",
+            "sect" | "§" => "section",
+            "tab" => "table",
+            "ln" => "line",
+            "footnote" | "fn" => "note",
+            "time" | "timestamp" => "timestamp",
+            "act" => "act",
+            "scene" => "scene",
+            "canon" => "canon",
+            "elocation" => "elocation",
+            "surah" => "surah",
+            _ => return None,
+        })
+    };
+    named(&word).or_else(|| named(one)).or_else(|| other(&word)).or_else(|| other(one)).map_or(("page", typed), |l| (l, at))
+}
+
 fn short_label(long: &str) -> Option<&'static str> {
     let long = match long {
         "sub verbo" => "sub-verbo",

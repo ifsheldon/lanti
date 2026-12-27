@@ -24,6 +24,7 @@
 | 13、13.1、13.2、16 | 名字和工程，速度的标准，在哪里验收，测试 | [`engineering.md`](engineering.md) |
 | 13.3 | 官网 | [`website.md`](website.md) |
 | 13.4 | 发布 | [`release.md`](release.md) |
+| 17 | 引文样式 | [`citations.md`](citations.md) |
 
 ## 1. 术语
 

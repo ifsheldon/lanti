@@ -293,6 +293,12 @@ impl Engine {
         })
     }
 
+    /// Whether the style has a layout of its own for some languages (CSL-M), and so needs each
+    /// entry's.
+    pub fn by_language(&self) -> bool {
+        self.locales.len() > 1
+    }
+
     pub fn locale(&self) -> &Locale {
         &self.locales[self.lang]
     }

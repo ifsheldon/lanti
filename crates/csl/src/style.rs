@@ -21,7 +21,6 @@ pub enum Error {
     Dependent(String),
     /// It has no layout for citations.
     NoCitation,
-    /// It calls a macro it doesn't have.
     /// The macro calls itself.
     Loop(String),
     /// Macros or groups inside one another past any use.
@@ -674,6 +673,14 @@ pub struct Head {
     pub title: String,
     pub parent: Option<String>,
     pub default_locale: Option<String>,
+    /// It cites in notes.
+    pub notes: bool,
+}
+
+/// The macros the style calls and doesn't have: Zotero writes nothing for them.
+pub fn missing_macros(xml: &str) -> Result<Vec<String>> {
+    let doc = Style::parse(xml)?;
+    Style::read(doc.root_element(), "en-US").map(|s| s.missing)
 }
 
 pub fn head(xml: &str) -> Result<Head> {
@@ -697,7 +704,7 @@ fn head_of(root: Xml<'_, '_>) -> Head {
     let info = child(root, "info");
     let text = |name| info.and_then(|i| child(i, name)).and_then(|n| n.text()).unwrap_or_default().trim().to_owned();
     let parent = info.and_then(|i| elements(i).find(|l| l.tag_name().name() == "link" && l.attribute("rel") == Some("independent-parent"))).and_then(|l| l.attribute("href")).map(str::to_owned);
-    Head { id: text("id"), title: text("title"), parent, default_locale: root.attribute("default-locale").filter(|l| !l.is_empty()).map(crate::locale::normal) }
+    Head { id: text("id"), title: text("title"), parent, default_locale: root.attribute("default-locale").filter(|l| !l.is_empty()).map(crate::locale::normal), notes: root.attribute("class") == Some("note") }
 }
 
 impl Style {

@@ -26,5 +26,6 @@ mod title;
 pub use cite::{Bibliography, Citation, Part};
 pub use engine::{Engine, Options, Shorten, Words};
 pub use format::Format;
+pub use numbers::locator;
 pub use item::{Cite, Date, Item, Person};
-pub use style::{Error, Head, Position, head};
+pub use style::{Error, Head, Position, head, missing_macros};
