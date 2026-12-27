@@ -421,7 +421,11 @@ pub fn complete(a: &CompleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fa
             return Err(Fail::of("duplicate", format!("{} turns out to be {key}, which the project has already ({})", a.key, rule.describe())).file(&rel(&p.root, &dir)).hint(format!("keep one of them: move the other to the trash, or `{BIN} lib show {key}`")));
         }
         Err(AddError::OtherVersion { key, .. }) => return Err(Fail::of("duplicate", format!("{} turns out to be {key}, which the project has already", a.key))),
-        Err(AddError::Failed(e)) => return Err(fail(e)),
+        Err(AddError::Failed(e)) => {
+            let missing = e.code == "attachment_missing";
+            let f = fail(e);
+            return Err(if missing { f.hint(format!("`{BIN} lib fetch {}` downloads it", a.key)) } else { f });
+        }
     };
     super::store::Remember::default().keep(&done.kept);
     let doc = LibCompleteDoc {

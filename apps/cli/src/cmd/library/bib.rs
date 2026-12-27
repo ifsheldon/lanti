@@ -4,7 +4,7 @@ use super::common::{ProjectDoc, fail, project, project_doc, read_all, warn};
 use super::file::{LostDoc, TargetArg, note_lost};
 use super::{ProjectArgs, schema};
 use crate::Global;
-use crate::out::{Fail, emit, note, print_json};
+use crate::out::{BIN, Fail, emit, note, print_json};
 use clap::Args;
 use lanti_library::bibliography::{Exported, LeftOut, Which};
 use lanti_library::fsio;
@@ -71,7 +71,11 @@ pub(super) fn bib(a: &BibArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail>
         None if a.keys.is_empty() => Which::All,
         None => Which::Keys(&a.keys),
     };
-    let Exported { text, keys, left, lost } = lib.export(which, target).map_err(fail)?;
+    let Exported { text, keys, left, lost } = lib.export(which, target).map_err(|e| {
+        let bad_key = e.code == "invalid_key";
+        let f = fail(e);
+        if bad_key { f.hint(format!("`{BIN} lib rename OLD NEW` gives an item another key")) } else { f }
+    })?;
     for (key, why) in &left {
         warn(match why {
             LeftOut::Unread(why) => format!("left out {key}: {why}"),

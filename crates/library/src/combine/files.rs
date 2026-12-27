@@ -1,7 +1,7 @@
 //! What goes where in the folder of the one item, worked out before anything is written: which
 //! files are copied under what name, and the text of its own files.
 
-use super::{Choice, Source, Stamps, collections_of, fix_first, same_key};
+use super::{Choice, Source, Stamps, collections_of, same_key};
 use crate::annotation::{Annotation, AnnotationFile, Json};
 use crate::item::{self, ANNOTATION_FILE, BIB_FILE, LOCK_FILE, METADATA_FILE, OCR_SUFFIX};
 use crate::lock::{self, LockEntry};
@@ -247,7 +247,7 @@ impl<'a> Making<'a> {
             if !s.item.dir.join(LOCK_FILE).is_file() {
                 continue;
             }
-            let mut theirs = item::read_lock(&s.item.dir).map_err(fix_first)?;
+            let mut theirs = item::read_lock(&s.item.dir).map_err(Error::fix_first)?;
             let Some(all) = &mut out else {
                 // One waited for that another item has is that one's entry.
                 for e in theirs.entries() {
@@ -282,7 +282,7 @@ impl<'a> Making<'a> {
 
     /// `metadata.toml` of the one: the first item's, and what the others add.
     fn metadata(&mut self, has_pdf: bool) -> Result<String> {
-        let all: Vec<_> = self.in_order().map(|(i, s)| Ok((i, s, item::read_metadata(&s.item.dir).map_err(fix_first)?))).collect::<Result<_>>()?;
+        let all: Vec<_> = self.in_order().map(|(i, s)| Ok((i, s, item::read_metadata(&s.item.dir).map_err(Error::fix_first)?))).collect::<Result<_>>()?;
         let mut m = all.first().map(|(.., m)| m.clone()).unwrap_or_default();
         let tags: Vec<String> = all.iter().flat_map(|(.., m)| m.tags()).collect();
         if !tags.is_empty() {
@@ -354,7 +354,7 @@ impl<'a> Making<'a> {
         let seed = annotate::id_seed();
         let mut n = 0;
         for (i, s) in self.in_order() {
-            let Some(mut theirs) = item::read_annotations(&s.item.dir).map_err(fix_first)? else { continue };
+            let Some(mut theirs) = item::read_annotations(&s.item.dir).map_err(Error::fix_first)? else { continue };
             theirs.rename_file(|f| self.named.get(i, f).cloned());
             let Some(all) = &mut out else {
                 out = Some(theirs);

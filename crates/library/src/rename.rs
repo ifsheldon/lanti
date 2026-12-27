@@ -73,10 +73,6 @@ pub(crate) fn renamed(name: &str, old: &str, new: &str) -> Option<String> {
     (rest.starts_with('.') || version().is_some()).then(|| format!("{new}{rest}"))
 }
 
-fn fix_first(e: Error) -> Error {
-    Error { message: format!("{}; fix it first (`lib check`)", e.message), ..e }
-}
-
 /// Files to rename (old name, new name) and to rewrite (name, new text).
 pub(crate) type Rewrites = (Vec<(String, String)>, Vec<(String, String)>);
 
@@ -86,7 +82,7 @@ pub(crate) type Rewrites = (Vec<(String, String)>, Vec<(String, String)>);
 /// project (`transfer`), both work from it.
 pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
     // Read again: the files as they are now, not as the scan saw them.
-    let (src, _) = crate::item::read_bib(dir).map_err(fix_first)?;
+    let (src, _) = crate::item::read_bib(dir).map_err(Error::fix_first)?;
     let bib = bibtex_edit::rekey(&src, &bibtex::parse_loose(&src), &[(0, new.to_string())]).map_err(|e| Error::new("unparseable", e.to_string()).at(dir.join(BIB_FILE)))?;
     let mut writes = vec![(BIB_FILE.to_string(), bib)];
     let mut moves = Vec::new();
@@ -103,12 +99,12 @@ pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
         }
     }
     if dir.join(LOCK_FILE).is_file() {
-        let mut l = crate::item::read_lock(dir).map_err(fix_first)?;
+        let mut l = crate::item::read_lock(dir).map_err(Error::fix_first)?;
         if l.rename(|n| renamed(n, old, new)) > 0 {
             writes.push((LOCK_FILE.to_string(), l.to_string()));
         }
     }
-    if let Some(mut a) = crate::item::read_annotations(dir).map_err(fix_first)?
+    if let Some(mut a) = crate::item::read_annotations(dir).map_err(Error::fix_first)?
         && a.rename_file(|n| renamed(n, old, new)) > 0
     {
         writes.push((ANNOTATION_FILE.to_string(), a.to_string()));
@@ -162,7 +158,7 @@ fn changes(from: &Path, to: &Path, old: &str, new: &str) -> Result<Rewrites> {
     }
     let (moves, mut writes) = rewrites(from, old, new)?;
     if from.join(METADATA_FILE).is_file() {
-        let mut m = crate::item::read_metadata(from).map_err(fix_first)?;
+        let mut m = crate::item::read_metadata(from).map_err(Error::fix_first)?;
         if m.provisional_key() {
             m.set_provisional_key(false);
             writes.push((METADATA_FILE.to_string(), m.to_string()));
@@ -273,6 +269,6 @@ pub(crate) fn rename_item(from: &Path, to: &Path, moves: &[(String, String)], wr
     };
     all().map_err(|e| {
         let failed = undo(done);
-        if failed.is_empty() { e } else { e.also(format!("putting it back failed too: {}; `lib check` shows what is where", failed.join("; "))) }
+        if failed.is_empty() { e } else { e.half_done(format!("putting it back failed too: {}", failed.join("; "))) }
     })
 }

@@ -65,10 +65,6 @@ impl Source {
     }
 }
 
-fn fix_first(e: Error) -> Error {
-    Error { message: format!("{}; fix it first (`lib check`)", e.message), ..e }
-}
-
 /// The items in the folders `dirs`, in that order: two to [`MOST`], the project's own, each with a
 /// `ref.bib` that reads.
 pub fn read(project: &Project, dirs: &[PathBuf]) -> Result<Vec<Source>> {
@@ -85,7 +81,7 @@ pub fn read(project: &Project, dirs: &[PathBuf]) -> Result<Vec<Source>> {
         let stamps = stamps_of(dir)?;
         let item = places.load(dir).ok_or_else(|| Error::new("no_such_item", format!("no item is in {}", dir.display())).at(dir))?;
         delete::check_own(&item)?;
-        let (text, entry) = item.read_bib().map_err(fix_first)?;
+        let (text, entry) = item.read_bib().map_err(Error::fix_first)?;
         let entry = Entry::parse_one(&entry.to_canonical()).unwrap_or(entry);
         Ok(Source { item, entry, text, stamps })
     };

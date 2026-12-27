@@ -57,7 +57,7 @@ impl Ingest<'_> {
                 return Err(Error::new("unrecognized", format!("{key} has no identifier in its ref.bib and no PDF to recognise")).at(&dir).into());
             };
             if !item.files.contains(&name) {
-                return Err(Error::new("attachment_missing", format!("{key} has no identifier in its ref.bib, and its PDF {name} isn't on disk to recognise; `lib fetch {key}` downloads it")).at(dir.join(&name)).into());
+                return Err(Error::new("attachment_missing", format!("{key} has no identifier in its ref.bib, and its PDF {name} isn't on disk to recognise")).at(dir.join(&name)).into());
             }
             // An arXiv PDF names itself in its stamp, as at ingest: then the recogniser isn't asked.
             match self.look(&dir.join(&name), &name).map_err(|why| Error::new(why.reason, why.message).at(dir.join(&name)))? {

@@ -290,7 +290,7 @@ impl Merged {
     fn give_up(self, e: Error, trash: &impl Trash) -> Result<Finished> {
         match self.undo(trash) {
             Ok(left) => Err(left.into_iter().fold(e, |e, (dir, b)| e.also(format!("and {} couldn't be put back ({})", dir.display(), b.message)))),
-            Err(b) => Err(e.also(format!("and it couldn't be taken back ({}): `lib check` shows what is where", b.message))),
+            Err(b) => Err(e.half_done(format!("and it couldn't be taken back ({})", b.message))),
         }
     }
 }

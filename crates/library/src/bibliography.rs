@@ -63,7 +63,7 @@ impl Library {
         if target == Target::Bibtex {
             let invalid: Vec<String> = items.iter().filter(|i| i.bib.is_some() && !key::is_valid(&i.key)).map(|i| i.rel_dir()).collect();
             if !invalid.is_empty() {
-                return Err(Error::new("invalid_key", format!("{} isn't a valid citation key, which the .bib needs; `lib rename` gives it one", invalid.join(", "))));
+                return Err(Error::new("invalid_key", format!("{} isn't a valid citation key, which the .bib needs", invalid.join(", "))));
             }
         }
         let mut out = Exported::default();

@@ -33,6 +33,7 @@ impl Fail {
 /// The library's errors as the CLI's, with a hint where one helps.
 pub(crate) fn fail(e: lanti_library::Error) -> Fail {
     let hint = match e.code {
+        _ if e.half_done => Some(format!("`{BIN} lib check` shows what is where")),
         "not_a_project" => Some(format!("`{BIN} lib init` makes one here; --project DIR or --global picks another")),
         "no_such_item" => Some(format!("`{BIN} lib list` lists the keys")),
         "duplicate_key" => Some(format!("`{BIN} lib check` lists the problems")),

@@ -260,7 +260,7 @@ pub(crate) fn only<I: std::borrow::Borrow<Item>>(project: &Project, k: &str, mut
     if items.len() > 1 {
         let mut rel: Vec<String> = items.iter().map(|i| i.borrow().rel_dir()).collect();
         rel.sort();
-        return Err(crate::Error::new("duplicate_key", format!("the key {k} is held by {} folders: {}; `lib check` lists them", items.len(), rel.join(", "))));
+        return Err(crate::Error::new("duplicate_key", format!("the key {k} is held by {} folders: {}", items.len(), rel.join(", "))));
     }
     items.pop().ok_or_else(|| match problems.iter().find(|p| p.hides_items() && !p.made_by_adding) {
         // It may be in there.

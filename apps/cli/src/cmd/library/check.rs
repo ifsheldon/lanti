@@ -3,7 +3,7 @@
 use super::common::{ProjectDoc, ended, find_project, project_doc};
 use super::{ProjectArgs, schema};
 use crate::Global;
-use crate::out::{Fail, line, print_json};
+use crate::out::{BIN, Fail, line, print_json};
 use clap::Args;
 use lanti_library::check::{CheckOptions, Severity};
 use lanti_library::{check, scan};
@@ -62,7 +62,12 @@ pub(super) fn check_cmd(a: &CheckArgs, at: &ProjectArgs, g: &Global) -> Result<(
         print_json(&doc)?;
     } else {
         for pr in &doc.problems {
-            line(format!("{}[{}] {}: {}", pr.severity, pr.code, pr.path, pr.message))?;
+            let cure = match (pr.code.as_str(), &pr.key) {
+                ("reserved_key", Some(k)) => format!("; `{BIN} lib rename {k} NEW` gives it another"),
+                ("related_missing", Some(k)) => format!("; `{BIN} lib unrelate {k}` takes it out"),
+                _ => String::new(),
+            };
+            line(format!("{}[{}] {}: {}{cure}", pr.severity, pr.code, pr.path, pr.message))?;
         }
         line(format!("{} items, {} errors, {} warnings", doc.items, doc.errors, doc.warnings))?;
     }

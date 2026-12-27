@@ -13,13 +13,16 @@ pub struct Error {
     pub path: Option<PathBuf>,
     /// The system's own number for it, when the system said no (`io::Error::raw_os_error`).
     pub os_error: Option<i32>,
+    /// It stopped half way and couldn't be undone: the project has to be looked through for what is
+    /// where.
+    pub half_done: bool,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
 
 impl Error {
     pub fn new(code: &'static str, message: impl Into<String>) -> Self {
-        Self { code, message: message.into(), path: None, os_error: None }
+        Self { code, message: message.into(), path: None, os_error: None, half_done: false }
     }
 
     pub fn at(mut self, path: impl AsRef<Path>) -> Self {
@@ -31,6 +34,16 @@ impl Error {
     pub fn also(mut self, more: impl fmt::Display) -> Self {
         self.message = format!("{}; {more}", self.message);
         self
+    }
+
+    /// Undoing what was done before it went wrong failed as well, as `more` says.
+    pub(crate) fn half_done(self, more: impl fmt::Display) -> Self {
+        Self { half_done: true, ..self.also(more) }
+    }
+
+    /// Of an item's own file that has to be read before anything is done with the item.
+    pub(crate) fn fix_first(self) -> Self {
+        Self { message: format!("{}; fix it first", self.message), ..self }
     }
 
     pub fn io(path: impl AsRef<Path>, e: std::io::Error) -> Self {

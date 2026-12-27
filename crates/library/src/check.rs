@@ -84,7 +84,7 @@ fn check_item(item: &Item, opts: CheckOptions) -> Vec<Problem> {
     if !key::is_valid(&item.key) {
         out.push(problem("invalid_key", Error, item, None, format!("{:?} isn't a valid citation key (ASCII letters, digits, _ - and .)", item.key)));
     } else if key::is_reserved(&item.key) {
-        out.push(problem("reserved_key", Warning, item, None, format!("{} is a name Windows reserves: the folder can't exist there; `lib rename` gives it another", item.key)));
+        out.push(problem("reserved_key", Warning, item, None, format!("{} is a name Windows reserves: the folder can't exist there", item.key)));
     }
     if let Some(e) = &item.bib
         && e.key != item.key
@@ -176,7 +176,7 @@ pub fn check(lib: &Library, opts: CheckOptions) -> Vec<Problem> {
         out.push(Problem { code: p.why.code(), severity: if p.why == Passed::Unreadable { Severity::Error } else { Severity::Warning }, key: None, path: rel(&p.path), message: p.message.clone() });
     }
     out.extend(lib.project.config.faults.iter().map(|f| Problem { code: "invalid_project", severity: Severity::Error, key: None, path: lib.project.marker.clone(), message: f.to_string() }));
-    out.extend(crate::related::missing(lib).into_iter().map(|k| Problem { code: "related_missing", severity: Severity::Warning, path: lib.project.marker.clone(), message: format!("{k} is related to others there, but the project has no such item: `lib unrelate {k}` takes it out"), key: Some(k) }));
+    out.extend(crate::related::missing(lib).into_iter().map(|k| Problem { code: "related_missing", severity: Severity::Warning, path: lib.project.marker.clone(), message: format!("{k} is related to others there, but the project has no such item"), key: Some(k) }));
     for group in lib.duplicates() {
         let dirs: Vec<String> = group.iter().map(|i| i.rel_dir()).collect();
         for i in &group[1..] {
