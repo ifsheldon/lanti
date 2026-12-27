@@ -1,0 +1,51 @@
+name: Extension
+
+# The browser extension for the stores: a zip for Chrome and Edge, one for Firefox, and the sources that
+# Mozilla builds it from again. They are taken from the run's page and handed in by hand
+# (docs/plans/connector-stores.md): nothing is submitted from here, so there is no secret. Safari's is in
+# the macOS app, for which release.yml builds it with the same steps.
+on:
+  push:
+    branches: [lanti]
+    paths:
+      - extension/**
+      - zotero-pins/**
+      - .gitmodules
+      - apps/desktop/assets/icon/png/**
+      - LICENSE
+      - .github/extension/**
+      - .github/workflows/extension.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/extension
+      - name: Pack
+        run: |
+          extension/build.sh pack
+          cd target/extension/stores
+          { echo '```'; sha256sum -- *; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: lanti-connector
+          path: target/extension/stores
+          retention-days: 90
+          if-no-files-found: error

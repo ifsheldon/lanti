@@ -127,17 +127,7 @@ jobs:
       digest: ${{ steps.upload.outputs.digest }}
     steps:
       - *checkout
-      - name: Get Zotero's sources at our pins
-        run: |
-          pins() { git -C "$1" submodule update --init --checkout --depth 1 --recommend-shallow "${@:2}"; }
-          pins . zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
-          pins zotero-pins/zotero-connectors src/translate src/utilities src/zotero-schema
-          pins zotero-pins/zotero resource/schema/global
-      - name: Build
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends librsvg2-bin
-          extension/build.sh
+      - uses: ./.github/extension
       - id: upload
         uses: ./.github/release/upload
         with:

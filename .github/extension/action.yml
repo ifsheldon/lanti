@@ -1,0 +1,18 @@
+name: Build the browser extension
+description: Gets Zotero's sources at our pins and builds target/extension/{chrome,firefox,safari} from them, for the release's macOS app and for the stores.
+runs:
+  using: composite
+  steps:
+    - name: Get Zotero's sources at our pins
+      shell: bash
+      run: |
+        pins() { git -C "$1" submodule update --init --checkout --depth 1 --recommend-shallow "${@:2}"; }
+        pins . zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
+        pins zotero-pins/zotero-connectors src/translate src/utilities src/zotero-schema
+        pins zotero-pins/zotero resource/schema/global
+    - name: Build
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends librsvg2-bin
+        extension/build.sh

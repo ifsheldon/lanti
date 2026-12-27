@@ -4,6 +4,10 @@
 
 ## 要上传的文件
 
+先把 `extension/version.txt` 加一并推送。在 GitHub 的 [Actions → Extension](https://github.com/ifsheldon/lanti/actions/workflows/extension.yml) 打开那次提交的运行，下载 `lanti-connector`（留 90 天，过期了手动再跑一次），解压后是三个包。校验和写在运行的页面上。
+
+在本机也能构建，结果在 `target/extension/stores/`：
+
 ```sh
 extension/build.sh
 extension/build.sh pack
@@ -11,8 +15,8 @@ extension/build.sh pack
 
 | 商店 | 上传 | 源码 |
 |---|---|---|
-| Chrome、Edge | `target/extension/stores/lanti-connector-<版本>-chrome.zip` | 不用交 |
-| Firefox | `target/extension/stores/lanti-connector-<版本>-firefox.zip` | `lanti-connector-<版本>-source.zip`，里面的 `README.md` 写着怎么构建 |
+| Chrome、Edge | `lanti-connector-<版本>-chrome.zip` | 不用交 |
+| Firefox | `lanti-connector-<版本>-firefox.zip` | `lanti-connector-<版本>-source.zip`，里面的 `README.md` 写着怎么构建 |
 
 截图 1280×800，中英文各两张：选存到哪里，和存好以后。用测试文献库在 arXiv 的一篇论文上截，不用真的文献库。
 

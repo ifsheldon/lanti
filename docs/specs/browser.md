@@ -110,3 +110,6 @@
 - 扩展的版本号写在 `extension/version.txt`，和应用的分开。每次向商店提交前加一。
   - 理由：商店不收版本号没变的包，而只改扩展时应用的版本不变。
 - `extension/build.sh pack` 打出交给商店的包，和 Mozilla 要的源码包；从源码包构建，结果和交上去的一样。
+- 交给商店的包由 GitHub 构建（`.github/workflows/extension.yml`）：扩展有改动推到 `lanti` 时自动跑，也可以手动跑。给 Safari 的那份随 macOS 应用发布，用的是同一套步骤（`.github/extension`）。
+  - 理由：不靠某一台电脑上装了什么，谁都能从公开的提交构建出同样的包来核对。
+  - 只构建，不向商店提交，所以不用任何密钥。提交由所有者登录商店来做。
