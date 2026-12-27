@@ -5,7 +5,7 @@
 //! words can appear more than once).
 
 use crate::markup::text_at;
-use crate::{ocr, of_engine};
+use crate::ocr;
 use crate::quote::{self, QuoteMatch};
 use crate::space::PageSpace;
 use reader_core::Document;
@@ -170,16 +170,6 @@ impl ItemRelocation {
     }
 }
 
-/// The attachment `name` of the item at `dir`, with the words its OCR file has for its scanned
-/// pages: a mark on one is found by them. The engine's errors as the library's (`io`,
-/// `invalid_pdf`, `truncated`, `encrypted`), at the file.
-fn open(dir: &Path, name: &str, password: Option<&str>) -> Result<Document, Error> {
-    let path = dir.join(name);
-    let doc = Document::open_with_password(&path, password).map_err(|e| of_engine(e).at(path))?;
-    ocr::apply(&doc, dir, name)?;
-    Ok(doc)
-}
-
 /// Find the annotations on text of the item at `dir` again in every attachment they point at, as
 /// it is on disk now, and write the annotation file when something changed:
 /// what `lib relocate`, `lib add --new-version replace` and the app run after an attachment
@@ -199,7 +189,7 @@ pub fn relocate_item(dir: &Path, password: Option<&str>, run: Run) -> Result<Ite
                 out.missing.push(name);
                 continue;
             }
-            let doc = open(dir, &name, password)?;
+            let doc = ocr::open(dir, &name, password)?;
             out.results.extend(relocate(&doc, file, &name).map_err(|e| e.at(&path))?);
         }
         out.written = run == Run::Real && out.results.iter().any(|r| r.changed);

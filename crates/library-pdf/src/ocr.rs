@@ -6,6 +6,7 @@
 //!
 //! The words are kept to the hundredth of a point and the confidence to a thousandth.
 
+use crate::of_engine;
 use lanti_library::item::OCR_SUFFIX;
 use lanti_library::{Error, Result, fsio, guard};
 use reader_core::{Document, OcrLine, OcrPage, OcrRegion, OcrWord, Point, Quad, Rect};
@@ -207,6 +208,16 @@ pub struct Applied {
     pub pages: Vec<(usize, usize)>,
     /// Lines that can't be read.
     pub unread: usize,
+}
+
+/// The attachment `name` of the item at `dir`, with the words its OCR file has for its scanned
+/// pages: a mark on one is found by them, and has its text from them. The engine's errors as the
+/// library's (`io`, `invalid_pdf`, `truncated`, `encrypted`), at the file.
+pub(crate) fn open(dir: &Path, name: &str, password: Option<&str>) -> Result<Document> {
+    let path = dir.join(name);
+    let doc = Document::open_with_password(&path, password).map_err(|e| of_engine(e).at(path))?;
+    apply(&doc, dir, name)?;
+    Ok(doc)
 }
 
 /// The words of the OCR file of the attachment `name` joined to `doc`'s pages. Records that name a

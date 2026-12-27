@@ -4,7 +4,7 @@
 use crate::markup::{Layer, text_at};
 use crate::own::{Mark, Own, read};
 use crate::space::PageSpace;
-use crate::of_engine;
+use crate::{ocr, of_engine};
 use lanti_library::incoming::{self, BroughtIn, Index, close_in};
 use lanti_library::{Annotation, AnnotationFile, Error, Json, Result, Run, annotate, look, xfdf};
 use reader_core::Document;
@@ -104,6 +104,12 @@ impl Pdf {
     pub fn open(path: &Path, password: Option<&str>) -> Result<Pdf> {
         let doc = Document::open_with_password(path, password).map_err(|e| of_engine(e).at(path))?;
         Pdf::of(&doc, password).map_err(|e| e.at(path))
+    }
+
+    /// The attachment `file` of the item at `dir`, with what was recognised on its scanned pages:
+    /// a mark brought onto one gets its text from that.
+    pub fn attachment(dir: &Path, file: &str, password: Option<&str>) -> Result<Pdf> {
+        Pdf::of(&ocr::open(dir, file, password)?, password).map_err(|e| e.at(dir.join(file)))
     }
 
     /// One that is open already, with this password. What was recognised on its scanned pages

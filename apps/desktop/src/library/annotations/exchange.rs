@@ -210,7 +210,7 @@ pub fn all_xfdf(files: &[PathBuf]) -> bool {
 
 fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
     run(s, t::library_couldnt_import_annotations(), move || {
-        let pdf = Pdf::open(&paper.path(), None).map_err(|e| errors::why(&e))?;
+        let pdf = Pdf::attachment(&paper.dir, &paper.file, None).map_err(|e| errors::why(&e))?;
         let brought = match &from {
             From::Itself => {
                 let f = annotate::read(&paper.dir).map_err(|e| errors::why(&e))?;
