@@ -1,0 +1,93 @@
+//! `lib cite` and `lib style` end to end: entries laid out in the styles that come with the
+//! program, in the project's and in the person's own.
+
+use crate::common::*;
+use crate::library::{project, put};
+use std::path::Path;
+use std::process::{Command, Output};
+
+fn lib(cwd: &Path, root: &Path, args: &[&str]) -> Output {
+    Command::new(bin()).arg("lib").args(args).current_dir(cwd).env("RUNE_DIRS_ROOT", root).env("LANTI_NET_FAKE", root).output().unwrap()
+}
+
+fn ok(cwd: &Path, root: &Path, args: &[&str]) -> String {
+    let o = lib(cwd, root, args);
+    assert!(o.status.success(), "lib {args:?} failed: {}", String::from_utf8_lossy(&o.stderr));
+    String::from_utf8(o.stdout).unwrap()
+}
+
+fn marker(dir: &Path) -> std::path::PathBuf {
+    std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "toml")).unwrap()
+}
+
+/// Two papers, an English one and a Chinese one.
+fn papers(dir: &Path) {
+    put(dir, "refs/he2016", &[("ref.bib", "@article{he2016,\n  author = {He, Kaiming and Zhang, Xiangyu and Ren, Shaoqing and Sun, Jian},\n  title = {Learning with {MRI} \\emph{in vivo}},\n  journal = {Journal of Applied Physics},\n  year = {2016},\n  volume = {3},\n  pages = {770--778},\n  url = {https://example.org/x},\n}\n")]);
+    put(dir, "refs/zhang2020", &[("ref.bib", "@article{zhang2020,\n  author = {张三 and 李四 and 王五 and 赵六},\n  title = {图像识别研究},\n  journal = {计算机学报},\n  year = {2020},\n  volume = {43},\n  number = {5},\n  pages = {801--815},\n}\n")]);
+}
+
+#[test]
+fn entries_are_laid_out_in_a_style() {
+    let (p, root) = project("cite");
+    papers(&p);
+    let cite = |args: &[&str]| ok(&p, &root, &[&["cite"], args].concat());
+
+    assert_eq!(cite(&["he2016", "zhang2020"]), "(He et al., 2016; 张 et al., 2020)\n");
+    assert_eq!(cite(&["he2016", "--locator", "chap. 3", "--prefix", "see "]), "(see He et al., 2016, Chapter 3)\n");
+    assert_eq!(cite(&["he2016", "--suppress-author", "--locator", "5"]), "(2016, p. 5)\n");
+    // The address isn't given beside pages.
+    let ieee = "[1] K. He, X. Zhang, S. Ren, and J. Sun, “Learning with MRI in vivo,” Journal of Applied Physics, vol. 3, pp. 770–778, 2016.\n";
+    assert_eq!(cite(&["--bibliography", "he2016", "--style", "IEEE"]), ieee);
+    // Each in its own language, with no field that says which.
+    let gb = cite(&["--bibliography", "--style", "GB-T-7714—2025（顺序编码，双语）"]);
+    let lines: Vec<&str> = gb.lines().collect();
+    assert!(lines.len() == 2 && lines[0].contains("Ren S，et al") && lines[1].contains("王五，等"), "{gb}");
+
+    let html = cite(&["--bibliography", "he2016", "--format", "html"]);
+    assert!(html.contains("<i>in vivo</i>") && html.contains("class=\"Z3988\"") && html.contains("rft.volume=3"), "{html}");
+    cite(&["--bibliography", "-o", "out.rtf"]);
+    assert!(std::fs::read_to_string(p.join("out.rtf")).unwrap().starts_with("{\\rtf "));
+
+    let doc: serde_json::Value = serde_json::from_str(&cite(&["--bibliography", "--style", "bluebook-law-review", "--json"])).unwrap();
+    assert_eq!((doc["kind"].as_str(), doc["entries"].as_array().map(Vec::len)), (Some("citations"), Some(2)), "a style without a list of references");
+    assert_eq!(lib(&p, &root, &["cite", "he2016", "--style", "nope"]).status.code(), Some(2));
+}
+
+#[test]
+fn a_style_of_ones_own() {
+    let (p, root) = project("cite-own");
+    papers(&p);
+    let style = |term: &str| format!("<style xmlns=\"http://purl.org/net/xbiblio/csl\" version=\"1.0\" class=\"in-text\">\n<info><id>http://example.org/mine</id><title>Mine</title></info>\n<citation><layout prefix=\"{term}\"><text variable=\"title\"/></layout></citation>\n</style>\n");
+    put(&p, "", &[("mine.csl", &style("&lt;1&gt; ")), ("bad.csl", &style("x").replace("variable=\"title\"", "variable=\"titel\"").replace("</citation>", "<layout><text macro=\"gone\"/></layout></citation>"))]);
+    let cite = |args: &[&str]| ok(&p, &root, &[&["cite", "zhang2020"], args].concat());
+    assert_eq!(cite(&["--style", "mine.csl"]), "<1> 图像识别研究\n");
+
+    ok(&p, &root, &["style", "add", "mine.csl"]);
+    assert_eq!(ok(&p, &root, &["style", "list"]), "mine  Mine\n");
+    assert_eq!(cite(&["--style", "mine"]), "<1> 图像识别研究\n");
+    // The same id again, from an address.
+    put(&root, "download/example.org", &[("mine.csl", &style("2 "))]);
+    let doc: serde_json::Value = serde_json::from_str(&ok(&p, &root, &["style", "add", "https://example.org/mine.csl", "--json"])).unwrap();
+    assert_eq!(doc["added"], "replaced");
+    // The project names its own.
+    let file = marker(&p);
+    std::fs::write(&file, format!("{}style = \"mine\"\n", std::fs::read_to_string(&file).unwrap())).unwrap();
+    assert_eq!(cite(&[]), "2 图像识别研究\n");
+
+    let o = lib(&p, &root, &["style", "check", "bad.csl"]);
+    let said = String::from_utf8(o.stdout).unwrap();
+    assert!(o.status.code() == Some(1) && said.contains("bad.csl:3: there is no variable titel; is it title?") && said.contains("no macro gone"), "{said}");
+    std::fs::write(p.join("not.csl"), "<html/>").unwrap();
+    assert_eq!(lib(&p, &root, &["style", "add", "not.csl"]).status.code(), Some(4));
+    assert_eq!(lib(&p, &root, &["style", "remove", "apa"]).status.code(), Some(2), "it comes with the program");
+}
+
+#[test]
+fn styles_are_found_by_name() {
+    let (p, root) = project("cite-find");
+    let first = |words: &str| ok(&p, &root, &["style", "search", words]).lines().next().unwrap_or_default().to_string();
+    assert!(first("7714").starts_with("GB-T-7714—2025（顺序编码，双语）"));
+    assert!(first("apa").starts_with("apa  "));
+    assert!(first("jama").contains("(same as american-medical-association)"));
+    assert_eq!(lib(&p, &root, &["style", "search", "qqqqq"]).status.code(), Some(1));
+}

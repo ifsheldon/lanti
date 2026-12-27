@@ -62,6 +62,7 @@
 pub mod annotations;
 pub mod bib;
 pub mod check;
+pub mod cite;
 pub mod collection;
 mod common;
 pub mod connector;
@@ -86,6 +87,7 @@ pub mod show;
 pub mod skill;
 pub mod state_diag;
 pub mod store;
+pub mod style;
 pub mod tag;
 pub mod transfer;
 
@@ -145,6 +147,10 @@ pub enum LibCommand {
     Check(check::CheckArgs),
     /// The project's bibliography, by key: every item's, those with the keys given, or a collection's; as BibTeX in the canonical form, or as RIS, CSL JSON or EndNote XML.
     Bib(bib::BibArgs),
+    /// Items as citations or a list of references in a citation style: APA, IEEE, GB/T 7714 or any of some 11,000 others.
+    Cite(cite::CiteArgs),
+    /// The citation styles: find one, add your own, check a .csl file.
+    Style(style::StyleArgs),
     /// Rename an item's citation key: its folder, the files named after it, the BibTeX key, lock.toml and the annotations' file names, together.
     Rename(rename::RenameArgs),
     /// Add papers: PDFs (recognised and resolved online), DOIs, arXiv ids, ISBNs, URLs of PDFs, BibTeX. A paper the project has already is reported, not added again.
@@ -199,6 +205,8 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Search(x) => list::search_cmd(x, at, g),
         LibCommand::Check(x) => check::check_cmd(x, at, g),
         LibCommand::Bib(x) => bib::bib(x, at, g),
+        LibCommand::Cite(x) => cite::run(x, at, g),
+        LibCommand::Style(x) => style::run(x, g),
         LibCommand::Rename(x) => rename::rename_cmd(x, at, g),
         LibCommand::Add(x) => ingest::add(x, at, g),
         LibCommand::Fetch(x) => ingest::fetch(x, at, g),
