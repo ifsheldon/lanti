@@ -66,11 +66,12 @@ struct CopyDoc {
 
 pub fn run(a: &SkillArgs, g: &Global) -> Result<(), Fail> {
     let at = |dirs: &[PathBuf]| if dirs.is_empty() { skill::folders() } else { dirs.to_vec() };
+    let theirs = |force: bool| if force { skill::Theirs::Replace } else { skill::Theirs::Refuse };
     let copies = match &a.command {
         SkillCommand::Show => return line(skill::TEXT.trim_end()),
-        SkillCommand::Install { dirs, force, dry_run: false } => skill::install(&at(dirs), *force),
+        SkillCommand::Install { dirs, force, dry_run: false } => skill::install(&at(dirs), theirs(*force)),
         SkillCommand::Remove { dirs, dry_run: false } => skill::remove(&at(dirs)),
-        SkillCommand::Install { dirs, force, dry_run: true } => skill::could_install(&at(dirs), *force),
+        SkillCommand::Install { dirs, force, dry_run: true } => skill::could_install(&at(dirs), theirs(*force)),
         SkillCommand::Status { dirs } | SkillCommand::Remove { dirs, .. } => skill::status(&at(dirs)),
     }
     .map_err(fail)?;

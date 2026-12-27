@@ -41,6 +41,14 @@ impl State {
     }
 }
 
+/// What to do about a file of the person's own ([`State::Theirs`]) where the skill is to go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Theirs {
+    /// It is the error `skill_exists`, and nothing is written anywhere.
+    Refuse,
+    Replace,
+}
+
 /// One copy: its `SKILL.md` and what is there.
 #[derive(Debug, Clone)]
 pub struct Copy {
@@ -88,18 +96,17 @@ pub fn status(folders: &[PathBuf]) -> Result<Vec<Copy>> {
 }
 
 /// What [`install`] finds in `folders`, or its refusal: nothing is written.
-pub fn could_install(folders: &[PathBuf], force: bool) -> Result<Vec<Copy>> {
+pub fn could_install(folders: &[PathBuf], theirs: Theirs) -> Result<Vec<Copy>> {
     let found = status(folders)?;
-    match found.iter().find(|c| !force && c.state == State::Theirs) {
+    match found.iter().find(|c| theirs == Theirs::Refuse && c.state == State::Theirs) {
         Some(theirs) => Err(Error::new("skill_exists", "there is a skill of your own here, which was not replaced").at(&theirs.path)),
         None => Ok(found),
     }
 }
 
-/// Puts this version's skill in each of `folders`. The person's own file there is `skill_exists`,
-/// and then nothing is written, unless `force`.
-pub fn install(folders: &[PathBuf], force: bool) -> Result<Vec<Copy>> {
-    could_install(folders, force)?.into_iter().map(|c| if c.state == State::Current { Ok(c) } else { write(c) }).collect()
+/// Puts this version's skill in each of `folders`.
+pub fn install(folders: &[PathBuf], theirs: Theirs) -> Result<Vec<Copy>> {
+    could_install(folders, theirs)?.into_iter().map(|c| if c.state == State::Current { Ok(c) } else { write(c) }).collect()
 }
 
 /// Brings the copies installed before up to this version, and adds none.

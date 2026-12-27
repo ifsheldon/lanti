@@ -146,7 +146,7 @@ fn look() -> Found {
 fn install(tool: Tool) -> Result<(), String> {
     match tool {
         Tool::Command => system::link(),
-        Tool::Skill => skill::install(&skill::folders(), false).map(drop).map_err(|e| match (e.code, &e.path) {
+        Tool::Skill => skill::install(&skill::folders(), skill::Theirs::Refuse).map(drop).map_err(|e| match (e.code, &e.path) {
             ("skill_exists", Some(p)) => t::library_tools_skill_theirs(first_run::shown_path(p)),
             _ => errors::why_at(&e),
         }),
