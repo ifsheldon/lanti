@@ -18,7 +18,7 @@ mod received;
 mod service;
 mod session;
 
-use lanti_library::{Collection, Kept, Project};
+use lanti_library::{Collection, Kept, Project, collection};
 use lanti_library::ingest::Services;
 use service::Service;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
@@ -50,11 +50,10 @@ pub struct Place {
 }
 
 impl Place {
-    /// Whether the project (its marker file named `marker`) has the collection's folder, in any
-    /// of its reference directories; the top is always there.
+    /// Whether the project (its marker file named `marker`) has the collection; the top is always
+    /// there.
     pub fn on_disk(&self, marker: &str) -> bool {
-        let folder: PathBuf = self.collection.iter().collect();
-        self.collection.is_empty() || Project::open(&self.root, marker).is_ok_and(|p| p.refs_dirs().iter().any(|(_, refs)| refs.join(&folder).is_dir()))
+        self.collection.is_empty() || Project::open(&self.root, marker).is_ok_and(|p| collection::exists(&p, &self.collection))
     }
 }
 

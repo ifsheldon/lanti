@@ -274,6 +274,19 @@ pub fn create(project: &Project, parent: &Collection, name: &str) -> Result<Path
     Ok(new)
 }
 
+/// Whether the project has the collection `c`, by the same rules as [`target`]: in any reference
+/// directory, its name in another case being it, an item's folder or a symbolic link being none.
+/// The top is always there.
+pub fn exists(project: &Project, c: &Collection) -> bool {
+    let below = |refs: PathBuf| {
+        c.iter().try_fold(refs, |mut dir, p| {
+            dir.push(spelled(&dir, p).filter(|_| !p.starts_with('.'))?);
+            enterable(&dir).is_ok_and(|there| there).then_some(dir)
+        })
+    };
+    c.is_empty() || project.refs_dirs().into_iter().any(|(_, refs)| below(refs).is_some())
+}
+
 /// There is no collection `c` (`no_such_collection`).
 pub fn missing(project: &Project, c: &Collection) -> Error {
     Error::new("no_such_collection", format!("no collection {c} in the project at {}", project.root.display()))

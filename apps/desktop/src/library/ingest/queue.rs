@@ -451,9 +451,8 @@ fn add(shared: &Mutex<Shared>, net: &lanti_library::net::Net, open: &mut Option<
 /// deleted isn't made again by a paper that comes late.
 fn gone(project: &Project, job: &ToAdd) -> Option<lanti_library::Error> {
     let collection = &job.opts.collection;
-    let was = collection[..collection.len().saturating_sub(job.unmade)].join("/");
-    let on_disk = || project.refs_dirs().iter().any(|(_, refs)| refs.join(&was).is_dir());
-    let there = collection.is_empty() || (!trash::deleted(&project.root, &collection.to_string()) && on_disk());
+    let was: Collection = collection.iter().take(collection.len().saturating_sub(job.unmade)).cloned().collect();
+    let there = collection.is_empty() || (!trash::deleted(&project.root, &collection.to_string()) && lanti_library::collection::exists(project, &was));
     (!there).then(|| no_collection(&project.root, collection))
 }
 
