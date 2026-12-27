@@ -11,6 +11,7 @@ use super::detail::field_label;
 use super::{Doc, change, delete, failed, find, go_on, load, load_over, save, show, write_made};
 use crate::app::App;
 use crate::edit::Closing;
+use lanti_library::audit::LossKind;
 use lanti_library::edit::field_source;
 use lanti_library::export::Target;
 use lanti_library::reffile::{Converted, RefFile, by_kind};
@@ -281,29 +282,29 @@ fn changed(name: &str, k: &Kit, layer: &mut Vec<El>) {
 }
 
 /// A field a conversion loses, in words where it isn't one of the file's own.
-pub(in crate::library) fn lost_name(field: &str) -> String {
-    match field {
-        "comment" => t::library_file_lost_comments().to_string(),
-        "type" => t::library_col_item_type().to_string(),
-        "creator" => t::library_file_lost_people().to_string(),
+pub(in crate::library) fn lost_name(kind: &LossKind) -> String {
+    match kind {
+        LossKind::Comment => t::library_file_lost_comments().to_string(),
+        LossKind::Type => t::library_col_item_type().to_string(),
+        LossKind::Creator => t::library_file_lost_people().to_string(),
         // Its own name, as the file spells it: `AD`, `callNumber`.
-        f if f.chars().any(char::is_uppercase) => f.to_string(),
-        f => field_label(f),
+        k if k.as_str().chars().any(char::is_uppercase) => k.to_string(),
+        k => field_label(k.as_str()),
     }
 }
 
 fn lossy(w: &Writing, open: &[String], k: &Kit, layer: &mut Vec<El>) {
     let c = &k.c;
     let keys = |record: Option<usize>| record.and_then(|i| w.file.entries.get(i)).map(|e| e.key.clone()).unwrap_or_default();
-    let kinds = by_kind(&w.made.lost).into_iter().enumerate().map(|(i, (field, count))| {
-        let shown = open.iter().any(|o| o == field);
+    let kinds = by_kind(&w.made.lost).into_iter().enumerate().map(|(i, (kind, count))| {
+        let shown = open.iter().any(|o| o == kind.as_str());
         let sign = if shown { &ic::CHEVRON_DOWN } else { &ic::CHEVRON_RIGHT };
-        let own = field.to_string();
+        let own = kind.to_string();
         let words = t::library_items(count as u64);
         let head = row()
             .key(format!("file-lost-{i}"))
             .role("button")
-            .label(lost_name(field))
+            .label(lost_name(kind))
             .description(words.clone())
             .expanded(shown)
             .focusable(true)
@@ -323,11 +324,11 @@ fn lossy(w: &Writing, open: &[String], k: &Kit, layer: &mut Vec<El>) {
                 }
             })
             .child(icon(sign, 12.0).color(c.icon_muted))
-            .child(text(lost_name(field)).font(k.ty.ui).color(c.text_base).truncate().shrink().min_w(0.0))
+            .child(text(lost_name(kind)).font(k.ty.ui).color(c.text_base).truncate().shrink().min_w(0.0))
             .child(el().grow(1.0))
             .child(text(words).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_muted));
         let values = shown.then(|| {
-            let of = w.made.lost.iter().filter(|l| l.loss.field == field);
+            let of = w.made.lost.iter().filter(|l| l.loss.kind.as_str() == kind.as_str());
             let rest = of.clone().count().saturating_sub(VALUES);
             let rows = of.take(VALUES).map(|l| {
                 let became = l.loss.became.as_ref().map(|b| text(t::library_file_lost_became(b)).font(k.ty.small).color(c.text_muted).wrap_anywhere());

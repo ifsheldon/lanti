@@ -141,7 +141,7 @@ fn write(s: &mut App, root: PathBuf, scope: Scope, target: Target, path: PathBuf
         let values = lost.iter().map(|l| {
             let key = l.record.and_then(|i| keys.get(i)).map_or("", String::as_str);
             let became = l.loss.became.as_deref().map_or_default(|b| format!(" ({})", t::library_file_lost_became(b)));
-            format!("{key}: {}: {}{became}", lost_name(&l.loss.field), l.loss.value)
+            format!("{key}: {}: {}{became}", lost_name(&l.loss.kind), l.loss.value)
         });
         Ok(Written { path, entries: keys.len(), left, values: values.collect(), lost: by_kind(&lost).into_iter().map(|(f, n)| (lost_name(f), n)).collect(), format: target.name() })
     });

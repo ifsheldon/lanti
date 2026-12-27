@@ -11,6 +11,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use lanti_library::listing::short_people;
 use lanti_library::reffile::{self, Lost, RefFile};
 use lanti_library::{Entry, Error, Person, fsio, guard};
+use ref_formats::audit::LossKind;
 use ref_formats::export::Target;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -193,7 +194,7 @@ pub struct LostDoc {
 
 impl LostDoc {
     pub fn of(key: Option<String>, l: ref_formats::audit::Loss) -> LostDoc {
-        LostDoc { key, field: l.field, value: l.value, became: l.became }
+        LostDoc { key, field: l.kind.to_string(), value: l.value, became: l.became }
     }
 }
 
@@ -384,14 +385,14 @@ pub(super) fn note_lost(lost: &[Lost], keys: &[String], total: usize) {
     if lost.is_empty() {
         return;
     }
-    let kinds = reffile::by_kind(lost).into_iter().map(|(f, n)| if f == "comment" { format!("{n} comments") } else { format!("{f} of {n}") }).collect::<Vec<_>>().join(", ");
+    let kinds = reffile::by_kind(lost).into_iter().map(|(k, n)| if *k == LossKind::Comment { format!("{n} comments") } else { format!("{k} of {n}") }).collect::<Vec<_>>().join(", ");
     warn(format!("not kept, of {total} records: {kinds}"));
     for l in lost {
         let who = l.record.and_then(|r| keys.get(r)).map_or("the end", String::as_str);
         let value: String = l.loss.value.split_whitespace().collect::<Vec<_>>().join(" ");
         let short = value.get(..value.floor_char_boundary(100)).unwrap_or(&value);
         let more = if short.len() < value.len() { "…" } else { "" };
-        err_line(&format!("  {who}: {}: {short}{more}{}", l.loss.field, l.loss.became.as_ref().map_or_default(|b| format!(" -> {b}"))));
+        err_line(&format!("  {who}: {}: {short}{more}{}", l.loss.kind, l.loss.became.as_ref().map_or_default(|b| format!(" -> {b}"))));
     }
 }
 

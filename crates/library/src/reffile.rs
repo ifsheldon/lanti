@@ -12,7 +12,7 @@ use crate::bibtex::{self, Comment, Entry, Loose, Part};
 use crate::ingest::dup::{self, Same};
 use crate::ingest::{self, Input, Request};
 use crate::{Error, Result, fsio, guard, key};
-use ref_formats::audit::{self, Loss};
+use ref_formats::audit::{self, Loss, LossKind};
 use ref_formats::export::{self, Target};
 use ref_formats::{Coding, Format, Item, ReadError, Records, bibtex_edit, bibtex_item, decode_as_is, xml};
 use std::path::{Path, PathBuf};
@@ -240,7 +240,7 @@ impl RefFile {
             let k = match own {
                 Some(own) if target != Target::Bibtex => own,
                 Some(own) if own != new => {
-                    losses.push(Loss { field: "citationKey".into(), value: own, became: Some(new.clone()) });
+                    losses.push(Loss { kind: LossKind::Field("citationKey".into()), value: own, became: Some(new.clone()) });
                     new
                 }
                 _ => new,
@@ -255,7 +255,7 @@ impl RefFile {
         let last = self.entries.len();
         let comments: Vec<Comment> = self.comments().iter().filter(|c| c.entry >= last || chosen(c.entry)).map(|c| Comment { text: c.text.clone(), entry: places.iter().filter(|p| **p < c.entry).count() }).collect();
         if !target.has_comments() {
-            lost.extend(self.comments().iter().filter(|c| c.entry >= last || chosen(c.entry)).map(|c| Lost { record: (c.entry < last).then_some(c.entry), loss: Loss { field: "comment".into(), value: c.text.clone(), became: None } }));
+            lost.extend(self.comments().iter().filter(|c| c.entry >= last || chosen(c.entry)).map(|c| Lost { record: (c.entry < last).then_some(c.entry), loss: Loss { kind: LossKind::Comment, value: c.text.clone(), became: None } }));
         }
         let text = if target == Target::Bibtex {
             let entries = places.iter().zip(&keys).filter_map(|(i, k)| {
@@ -479,18 +479,18 @@ fn bib_text(entries: impl Iterator<Item = Entry>, comments: &[Comment]) -> Strin
 }
 
 /// What a conversion loses, by kind: the field, and how many records lose it.
-pub fn by_kind(lost: &[Lost]) -> Vec<(&str, usize)> {
-    let mut out: Vec<(&str, usize)> = Vec::new();
+pub fn by_kind(lost: &[Lost]) -> Vec<(&LossKind, usize)> {
+    let mut out: Vec<(&LossKind, usize)> = Vec::new();
     let mut seen: std::collections::HashSet<(&str, Option<usize>)> = std::collections::HashSet::new();
     for l in lost {
-        let field = l.loss.field.as_str();
         // Comments are counted each; a record's fields once.
-        if field != "comment" && !seen.insert((field, l.record)) {
+        if l.loss.kind != LossKind::Comment && !seen.insert((l.loss.kind.as_str(), l.record)) {
             continue;
         }
-        match out.iter_mut().find(|(f, _)| *f == field) {
+        // By name: a source's own `note` and an item's notes are one to who reads it.
+        match out.iter_mut().find(|(k, _)| k.as_str() == l.loss.kind.as_str()) {
             Some((_, n)) => *n += 1,
-            None => out.push((field, 1)),
+            None => out.push((&l.loss.kind, 1)),
         }
     }
     out

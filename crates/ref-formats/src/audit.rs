@@ -14,13 +14,53 @@ use crate::item::{Creator, Item};
 use crate::schema::base_field;
 use std::collections::{HashMap, HashSet};
 
+/// What kind of thing a conversion doesn't keep.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum LossKind {
+    /// The item's type.
+    Type,
+    /// A person or an institution, or the role they have.
+    Creator,
+    /// A keyword.
+    Tag,
+    /// A note.
+    Note,
+    /// A link to a file.
+    Attachment,
+    /// A comment of the file's.
+    Comment,
+    /// A field, by its name: the source's own (`AD`, `annote`) when it was lost in reading, Zotero's
+    /// (`callNumber`) in writing.
+    Field(String),
+}
+
+impl LossKind {
+    /// Its name: `type`, `creator`, `tag`, `note`, `attachment`, `comment`, or the field's.
+    pub fn as_str(&self) -> &str {
+        match self {
+            LossKind::Type => "type",
+            LossKind::Creator => "creator",
+            LossKind::Tag => "tag",
+            LossKind::Note => "note",
+            LossKind::Attachment => "attachment",
+            LossKind::Comment => "comment",
+            LossKind::Field(name) => name,
+        }
+    }
+}
+
+impl std::fmt::Display for LossKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// Something a conversion doesn't keep.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Loss {
-    /// What it is: the source's own name for it (`AD`, `annote`) when it was lost in reading,
-    /// Zotero's (`callNumber`, `creator`, `tag`, `note`, `attachment`, `type`) in writing, or
-    /// `comment`.
-    pub field: String,
+    /// What it is.
+    pub kind: LossKind,
     /// What the source has there.
     pub value: String,
     /// What it became, when something is left: a type that says less, a year without its month.
@@ -28,8 +68,12 @@ pub struct Loss {
 }
 
 impl Loss {
-    pub(crate) fn new(field: &str, value: &str, became: Option<&str>) -> Self {
-        Loss { field: field.to_string(), value: value.to_string(), became: became.map(str::to_string) }
+    fn field(name: &str, value: &str, became: Option<&str>) -> Self {
+        Loss::new(LossKind::Field(name.to_string()), value, became)
+    }
+
+    fn new(kind: LossKind, value: &str, became: Option<&str>) -> Self {
+        Loss { kind, value: value.to_string(), became: became.map(str::to_string) }
     }
 }
 
@@ -174,7 +218,7 @@ pub fn read(item: &Item) -> Vec<Loss> {
             continue;
         }
         if lost.insert((name, value.trim())) {
-            out.push(Loss::new(name, value.trim(), None));
+            out.push(Loss::field(name, value.trim(), None));
         }
     }
     out
@@ -186,7 +230,7 @@ pub fn written(before: &Item, after: &Item, key: bool) -> Vec<Loss> {
     let said = Said::of(after);
     let mut out = Vec::new();
     if before.item_type != after.item_type {
-        out.push(Loss::new("type", &before.item_type, Some(&after.item_type)));
+        out.push(Loss::new(LossKind::Type, &before.item_type, Some(&after.item_type)));
     }
     for (field, value) in before.fields() {
         if field == "citationKey" && !key {
@@ -204,7 +248,7 @@ pub fn written(before: &Item, after: &Item, key: bool) -> Vec<Loss> {
                 continue;
             }
             // A day or a month gone, though the year is there; or a word (`Spring 2020`).
-            out.push(Loss::new(field, value, there));
+            out.push(Loss::field(field, value, there));
             continue;
         }
         // In another field, or in a note, it is still in the record. A number of a digit or two
@@ -212,7 +256,7 @@ pub fn written(before: &Item, after: &Item, key: bool) -> Vec<Loss> {
         if squashed(value).len() >= 4 && said.has(value) {
             continue;
         }
-        out.push(Loss::new(field, value, there));
+        out.push(Loss::field(field, value, there));
     }
     // `KC` may be `K. C.` now, and `III` have moved: a name is known by its letters run together
     // and by its words in order.
@@ -235,14 +279,14 @@ pub fn written(before: &Item, after: &Item, key: bool) -> Vec<Loss> {
         }
         let same: Vec<&Creator> = known(c).iter().filter_map(|k| people.get(k)).flatten().copied().collect();
         if same.is_empty() {
-            out.push(Loss::new("creator", &format!("{name} ({})", c.kind), None));
+            out.push(Loss::new(LossKind::Creator, &format!("{name} ({})", c.kind), None));
         } else if !same.iter().any(|a| a.kind == c.kind) && !(before.item_type != after.item_type && c.kind == crate::schema::primary_creator(&before.item_type) && same.iter().any(|a| a.kind == crate::schema::primary_creator(&after.item_type))) {
-            out.push(Loss::new("creator", &format!("{name} ({})", c.kind), same.first().map(|a| format!("{name} ({})", a.kind)).as_deref()));
+            out.push(Loss::new(LossKind::Creator, &format!("{name} ({})", c.kind), same.first().map(|a| format!("{name} ({})", a.kind)).as_deref()));
         }
     }
-    let lists = [("tag", before.tags.clone()), ("note", before.notes.clone()), ("attachment", before.attachments.iter().map(|a| a.path.clone()).collect::<Vec<_>>())];
-    for (what, list) in lists {
-        out.extend(list.iter().filter(|v| !said.has(v)).map(|v| Loss::new(what, &unescape_html(v), None)));
+    let lists = [(LossKind::Tag, before.tags.clone()), (LossKind::Note, before.notes.clone()), (LossKind::Attachment, before.attachments.iter().map(|a| a.path.clone()).collect::<Vec<_>>())];
+    for (kind, list) in lists {
+        out.extend(list.iter().filter(|v| !said.has(v)).map(|v| Loss::new(kind.clone(), &unescape_html(v), None)));
     }
     out
 }

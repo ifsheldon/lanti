@@ -5,7 +5,7 @@ use super::staged::looks_like_pdf;
 use crate::bibtex::{self, Comment, Entry};
 use crate::ids::{self, Identifier};
 use crate::{Error, Result};
-use ref_formats::audit::{self, Loss};
+use ref_formats::audit::{self, Loss, LossKind};
 use ref_formats::export::{self, Target};
 use ref_formats::{ReadError, Records};
 use std::path::{Path, PathBuf};
@@ -191,7 +191,7 @@ pub fn losses(item: &ref_formats::Item) -> Vec<Loss> {
 /// The comments that adding the record `n` of the `of` in a `.bib` leaves out: those before it, and
 /// for the last one those after it.
 pub(crate) fn comments_lost(comments: &[Comment], n: usize, of: usize) -> Vec<Loss> {
-    comments.iter().filter(|c| c.entry.min(of.saturating_sub(1)) == n).map(|c| Loss { field: "comment".into(), value: c.text.clone(), became: None }).collect()
+    comments.iter().filter(|c| c.entry.min(of.saturating_sub(1)) == n).map(|c| Loss { kind: LossKind::Comment, value: c.text.clone(), became: None }).collect()
 }
 
 /// Every entry of a `.bib` text (`@string` macros written into the fields that use them; a
