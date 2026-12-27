@@ -47,6 +47,14 @@ impl Project {
         Ok(Project { root, marker: marker.to_string(), config: ProjectConfig::parse(&text) })
     }
 
+    /// The project at `root`, made there unless it is one already. One that is there must open.
+    pub fn open_or_make(root: &Path, marker: &str) -> Result<Project> {
+        if !root.join(marker).is_file() {
+            plan_init(root, marker, &InitOptions::default())?.apply()?;
+        }
+        Project::open(root, marker)
+    }
+
     /// The project `start` is in: the nearest folder from `start` up that holds the marker file,
     /// as git finds a repository.
     pub fn find(start: &Path, marker: &str) -> Result<Project> {

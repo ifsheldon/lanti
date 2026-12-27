@@ -5,8 +5,8 @@ use super::{ProjectArgs, schema};
 use crate::out::{Fail, line, print_json};
 use crate::{Global, brand};
 use clap::Args;
-use lanti_library::Registry;
 use lanti_library::project::{InitOptions, plan_init};
+use lanti_library::registry::{Adoption, AsGlobal, Damaged};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::PathBuf;
@@ -67,23 +67,20 @@ pub(super) fn init(a: &InitArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
         None => std::env::current_dir().map_err(|e| Fail::io(e.to_string()))?,
     };
     let plan = plan_init(&root, brand::PROJECT_FILE, &InitOptions { name: a.name.clone(), gitignore: a.gitignore }).map_err(fail)?;
-    // The registry is read before anything is written, so a broken one changes nothing.
     let reg = registry_path();
-    match &reg {
-        Some(p) => drop(Registry::load(p).map_err(fail)?),
-        None => warn("the app's config folder is unknown (HOME isn't set): the project isn't added to the known projects"),
+    let adoption = reg.as_deref().map(|p| Adoption::begin(p, Damaged::Refuse)).transpose().map_err(fail)?;
+    if adoption.is_none() {
+        warn("the app's config folder is unknown (HOME isn't set): the project isn't added to the known projects");
     }
     if a.set_global && reg.is_none() {
         return Err(Fail::io("can't set the global project: the app's config folder is unknown (HOME isn't set)"));
     }
     if !a.dry_run {
         plan.apply().map_err(fail)?;
-        if let Some(p) = &reg {
-            Registry::change(p, |r| {
-                r.add(&plan.root, a.name.as_deref())?;
-                if a.set_global { r.set_global(&plan.root) } else { Ok(()) }
-            })
-            .map_err(|e| fail(e).hint("the project itself is made: only the list of known projects lacks it, and opening it in the app adds it"))?;
+        if let Some(adoption) = adoption {
+            let global = if a.set_global { AsGlobal::Always } else { AsGlobal::No };
+            let added = adoption.finish(&plan.root, a.name.as_deref(), global);
+            added.map_err(|e| fail(e).hint("the project itself is made: only the list of known projects lacks it, and opening it in the app adds it"))?;
         }
     }
     let doc = LibInitDoc {

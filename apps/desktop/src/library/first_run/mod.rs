@@ -19,6 +19,7 @@ use super::{errors, links};
 use crate::app::App;
 use crate::tokens;
 use lanti_library::Error;
+use lanti_library::registry::{AsGlobal, Damaged};
 use lanti_library::transfer::Mode;
 use reader_i18n::t;
 use rune::{Align, El, TextEdit, Tx, col, row, text, text_input};
@@ -171,8 +172,10 @@ pub(super) fn complete(s: &mut App) -> bool {
     if had && s.library.global.as_ref() == Some(&dir) {
         return true;
     }
-    let (to, anew) = (dir.clone(), s.library.backend.known().unread);
-    let job = Job::spawn("library-project", move || projects::use_folder(&to, true, anew));
+    // The welcome has said that the list of projects doesn't read.
+    let damaged = if s.library.backend.known().unread { Damaged::PutAside } else { Damaged::Refuse };
+    let to = dir.clone();
+    let job = Job::spawn("library-project", move || projects::use_folder(&to, AsGlobal::Always, damaged));
     s.library.first.making = Some(Making { dir, had, job });
     false
 }
