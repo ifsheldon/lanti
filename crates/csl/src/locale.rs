@@ -140,6 +140,12 @@ pub struct Spec {
 
 const BASES: &str = "af-ZA ar bg-BG ca-AD cs-CZ da-DK de-DE el-GR en-US es-ES et-EE eu fa-IR fi-FI fr-FR he-IL hr-HR hu-HU is-IS it-IT ja-JP km-KH ko-KR lt-LT lv-LV mn-MN nb-NO nl-NL nn-NO pl-PL pt-PT ro-RO ru-RU sk-SK sl-SI sr-RS sv-SE th-TH tr-TR uk-UA vi-VN zh-CN";
 
+/// The locale that stands for the whole of `lang`'s language: `de-DE` for `de` and `de-LI`.
+pub fn primary(lang: &str) -> Option<&'static str> {
+    let bare = lang.split(['-', '_']).next().unwrap_or_default();
+    BASES.split(' ').find(|b| b.split('-').next().is_some_and(|b| b.eq_ignore_ascii_case(bare)))
+}
+
 pub fn resolve(lang: &str, default: &str) -> Spec {
     let lang = if lang.is_empty() { default } else { lang };
     let mut parts = lang.split(['-', '_']);

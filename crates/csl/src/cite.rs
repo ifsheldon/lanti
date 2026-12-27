@@ -65,7 +65,8 @@ pub struct Restore {
     own: bool,
 }
 
-const NOTHING: &str = "[CSL STYLE ERROR: reference with no printed form.]";
+/// What stands for a cite the style writes nothing for, as in citeproc-js.
+pub const NOTHING: &str = "[CSL STYLE ERROR: reference with no printed form.]";
 static LABEL: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(r"^((?:vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|para|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|vol)\.)\s+(.*)").ok()
 });

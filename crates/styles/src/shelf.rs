@@ -4,8 +4,10 @@ use crate::find::{Filter, fold, search};
 use crate::pack::{Entry, Kind, Pack};
 use crate::{Error, Result};
 use lanti_csl::Error as Bad;
+use std::collections::HashSet;
 use std::io::Read as _;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 /// The largest file read as a style: the longest there is has 0.4 MB.
 pub const LARGEST: u64 = 8 << 20;
@@ -41,9 +43,21 @@ pub struct Styles {
     own: Option<PathBuf>,
 }
 
-/// The end of a style's address, which it is asked for by.
+/// The end of a style's address, which it is asked for by. Without a `.csl`, which some end in: with it
+/// the name would be a file's.
 pub(crate) fn short_id(id: &str) -> &str {
-    id.trim_end_matches('/').rsplit('/').next().unwrap_or(id)
+    let end = id.trim_end_matches('/').rsplit('/').next().unwrap_or(id);
+    let stem = end.len().checked_sub(4).and_then(|at| end.split_at_checked(at));
+    stem.filter(|(_, e)| e.eq_ignore_ascii_case(".csl")).map_or(end, |(stem, _)| stem)
+}
+
+/// Ids are the same whatever the case: they are files' names, and some disks don't tell them apart.
+fn same(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b)
+}
+
+fn is_address(name: &str) -> bool {
+    ["http://", "https://"].iter().any(|s| name.get(..s.len()).is_some_and(|n| n.eq_ignore_ascii_case(s)))
 }
 
 /// A style's file: a plain file (a pipe would be waited for without end), and no larger than one can
@@ -65,14 +79,18 @@ pub fn read(path: &Path) -> std::io::Result<String> {
 
 /// Whether `name` is a `.csl` file's path, and not a style's name.
 pub fn is_file(name: &str) -> bool {
-    Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case("csl"))
+    !is_address(name) && Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case("csl"))
 }
 
 /// The id as a file's name: no system takes these characters.
 fn file_name(id: &str) -> String {
     let safe: String = id.chars().map(|c| if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '-' } else { c }).collect();
     let safe = safe.trim_matches(['.', ' ']);
-    format!("{}.csl", if safe.is_empty() { "style" } else { safe })
+    // Windows' names for its devices, with an extension too.
+    let stem = safe.split('.').next().unwrap_or_default().trim_end().to_ascii_uppercase();
+    let numbered = |s: &str| stem.strip_prefix(s).is_some_and(|n| n.chars().count() == 1 && n.chars().all(|c| matches!(c, '0'..='9' | '¹' | '²' | '³')));
+    let device = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL") || numbered("COM") || numbered("LPT");
+    format!("{}{}.csl", if device { "_" } else { "" }, if safe.is_empty() { "style" } else { safe })
 }
 
 /// `name` in `dir`, with a number when another file has it: one put there by hand may be another
@@ -133,7 +151,7 @@ fn project_file(root: &Path, name: &str) -> Result<(Entry, String)> {
 /// names have a `/` too (GB/T 7714).
 fn asked(name: &str) -> &str {
     let name = name.trim();
-    if ["http://", "https://"].iter().any(|s| name.get(..s.len()).is_some_and(|n| n.eq_ignore_ascii_case(s))) { short_id(name) } else { name }
+    if is_address(name) { short_id(name) } else { name }
 }
 
 /// What a style is called now, by its address or the name it had too.
@@ -171,8 +189,8 @@ impl Styles {
     pub fn all(&self) -> Result<Vec<Entry>> {
         let mut all = self.own();
         let packed = Pack::get()?.all();
-        let theirs: Vec<String> = all.iter().map(|e| e.id.clone()).collect();
-        all.extend(packed.into_iter().filter(|e| !theirs.contains(&e.id)));
+        let theirs: HashSet<String> = all.iter().map(|e| e.id.to_ascii_lowercase()).collect();
+        all.extend(packed.into_iter().filter(|e| !theirs.contains(&e.id.to_ascii_lowercase())));
         Ok(all)
     }
 
@@ -186,7 +204,7 @@ impl Styles {
         }
         let name = asked(name);
         let own = self.files();
-        if let Some((e, xml, _)) = own.iter().find(|(e, ..)| e.id.eq_ignore_ascii_case(name)) {
+        if let Some((e, xml, _)) = own.iter().find(|(e, ..)| same(&e.id, name)) {
             return self.ready(e.clone(), Some(xml.clone()));
         }
         let pack = Pack::get()?;
@@ -232,7 +250,7 @@ impl Styles {
             };
             return Ok(Style { id: e.id, title: e.title, xml, locale: e.locale, parent: None });
         };
-        let own = self.files().into_iter().find(|(o, ..)| o.id == parent && o.parent.is_none());
+        let own = self.files().into_iter().find(|(o, ..)| same(&o.id, parent) && o.parent.is_none());
         let now = pack.renamed(parent).unwrap_or(parent);
         let (xml, of_parent) = match own {
             Some((o, xml, _)) => (Some(xml), o.locale),
@@ -246,16 +264,17 @@ impl Styles {
     pub(crate) fn lacks_parent(&self, id: &str, parent: &str) -> Option<String> {
         let parent = short_id(parent);
         let pack = Pack::get().ok()?;
-        let there = pack.entry(pack.renamed(parent).unwrap_or(parent)).is_some_and(|e| e.parent.is_none()) || self.files().iter().any(|(o, ..)| o.id == parent && o.parent.is_none());
+        let there = pack.entry(pack.renamed(parent).unwrap_or(parent)).is_some_and(|e| e.parent.is_none()) || self.files().iter().any(|(o, ..)| same(&o.id, parent) && o.parent.is_none());
         (!there).then(|| no_parent(short_id(id), parent))
     }
 
-    /// The language styles are written in when `lang` is asked for: itself, else one near it. None when
-    /// there are no words for it.
+    /// The language styles are written in when `lang` is asked for: itself, else the one its language
+    /// mostly means (`de-DE` for `de`), else one near it. None when there are no words for it.
     pub fn language(lang: &str) -> Option<&'static str> {
         let all = Pack::get().ok()?.languages();
         let bare = |l: &str| l.split('-').next().unwrap_or_default().to_ascii_lowercase();
-        all.iter().find(|l| l.eq_ignore_ascii_case(lang)).or_else(|| all.iter().find(|l| bare(l) == bare(lang))).copied()
+        let there = |lang: &str| all.iter().find(|l| l.eq_ignore_ascii_case(lang));
+        there(lang).or_else(|| there(lanti_csl::primary(lang)?)).or_else(|| all.iter().find(|l| bare(l) == bare(lang))).copied()
     }
 
     /// The words of a language, for the engine: its own locale, else one of the same language.
@@ -266,7 +285,7 @@ impl Styles {
     /// What the style `xml` is, and which of the person's own [`Self::add`] would put it in the place of.
     pub fn stands_for(&self, xml: &str, path: &Path) -> Result<(Entry, Option<Entry>)> {
         let e = describe(xml, path)?;
-        let before = self.files().into_iter().find(|(o, old, _)| o.id == e.id && old != xml);
+        let before = self.files().into_iter().find(|(o, old, _)| same(&o.id, &e.id) && old != xml);
         Ok((e, before.map(|(o, ..)| o)))
     }
 
@@ -280,7 +299,7 @@ impl Styles {
         // One that can't be used isn't taken: its parent is there, and the engine reads it.
         self.ready(e.clone(), Some(xml.to_owned())).and_then(|s| crate::render::usable(&s).map_err(|e| unusable(&e)))?;
         let dir = self.own.as_ref().ok_or_else(|| Error::new("no_config_dir", "there is no folder for your styles on this computer"))?;
-        let before = self.files().into_iter().find(|(o, ..)| o.id == e.id);
+        let before = self.files().into_iter().find(|(o, ..)| same(&o.id, &e.id));
         if before.as_ref().is_some_and(|(_, old, _)| old == xml) {
             return Ok((e, Added::Same));
         }
@@ -288,14 +307,20 @@ impl Styles {
         std::fs::create_dir_all(dir).map_err(io)?;
         let to = before.as_ref().map_or_else(|| free(dir, &file_name(&e.id)), |(.., p)| p.clone());
         // Whole or not at all: a style half written is one that doesn't read.
-        let part = to.with_extension("part");
-        std::fs::write(&part, xml).and_then(|()| std::fs::rename(&part, &to)).map_err(io)?;
+        // Each writer's own, for the app and the command line may add at once.
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let part = to.with_extension(format!("{}-{}.part", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        if let Err(e) = std::fs::write(&part, xml).and_then(|()| std::fs::rename(&part, &to)) {
+            // Nothing to say of it beside why it wasn't written.
+            _ = std::fs::remove_file(&part);
+            return Err(io(e));
+        }
         Ok((e, if before.is_some() { Added::Replaced } else { Added::New }))
     }
 
     /// The file of one of the person's own, for the caller to take away.
     pub fn file(&self, id: &str) -> Result<(Entry, PathBuf)> {
-        let found = self.files().into_iter().find(|(e, ..)| e.id.eq_ignore_ascii_case(id));
+        let found = self.files().into_iter().find(|(e, ..)| same(&e.id, id));
         found.map(|(e, _, p)| (e, p)).ok_or_else(|| {
             let packed = Pack::get().is_ok_and(|p| p.entry(id).is_some());
             if packed { Error::new("style_comes_with", format!("{id} comes with the program and stays")) } else { Error::new("no_such_style", format!("you have no style {id}")) }

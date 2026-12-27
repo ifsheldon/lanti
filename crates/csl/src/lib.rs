@@ -23,9 +23,10 @@ mod registry;
 mod style;
 mod title;
 
-pub use cite::{Bibliography, Citation, Part};
+pub use cite::{Bibliography, Citation, NOTHING, Part};
 pub use engine::{Engine, Options, Shorten, Words};
 pub use format::Format;
 pub use numbers::locator;
 pub use item::{Cite, Date, Item, Person};
+pub use locale::primary;
 pub use style::{Error, Head, Position, head, missing_macros};
