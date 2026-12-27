@@ -168,9 +168,9 @@ fn numbers_ok(v: &Json) -> bool {
     }
 }
 
-/// Refuse an annotation with a number that isn't finite, before anything is written.
-pub(crate) fn check_numbers(a: &Annotation) -> Result<()> {
-    match a.fields.iter().find(|(_, v)| !numbers_ok(v)) {
+/// Refuse annotations with a number that isn't finite, before anything is written.
+pub(crate) fn check_numbers(list: &[Annotation]) -> Result<()> {
+    match list.iter().flat_map(|a| &a.fields).find(|(_, v)| !numbers_ok(v)) {
         Some((k, _)) => Err(Error::new("invalid_argument", format!("{k}: a number isn't finite (NaN or infinity)"))),
         None => Ok(()),
     }
@@ -192,9 +192,7 @@ pub(crate) fn with_file<T>(item_dir: &Path, run: Run, f: impl FnOnce(&mut Annota
     let before = existing.as_ref().map(AnnotationFile::to_string);
     let mut file = existing.unwrap_or_default();
     let out = f(&mut file)?;
-    for a in &file.annotations {
-        check_numbers(a)?;
-    }
+    check_numbers(&file.annotations)?;
     if run.is_real() {
         let after = file.to_string();
         if before.as_deref() != Some(after.as_str()) {
@@ -238,7 +236,7 @@ pub fn remove_many(item_dir: &Path, ids: &[&str], run: Run) -> Result<Vec<Annota
 
 /// Add `a` (any kind, its place set by the caller) under a new id, which the result carries.
 pub fn insert(item_dir: &Path, mut a: Annotation, run: Run) -> Result<Annotation> {
-    check_numbers(&a)?;
+    check_numbers(std::slice::from_ref(&a))?;
     with_file(item_dir, run, |file| {
         a.set("id", Json::Str(new_id(file, id_seed())));
         file.insert(a.clone());

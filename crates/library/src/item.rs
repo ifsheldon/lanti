@@ -516,6 +516,8 @@ pub fn write_lock(dir: &Path, l: &Lock) -> Result<()> {
     write_atomic(&dir.join(LOCK_FILE), l.to_string().as_bytes())
 }
 
+/// Refused (`invalid_argument`) with a number that isn't finite: it wouldn't read again.
 pub fn write_annotations(dir: &Path, a: &AnnotationFile) -> Result<()> {
+    crate::annotate::check_numbers(&a.annotations)?;
     write_atomic(&dir.join(ANNOTATION_FILE), a.to_string().as_bytes())
 }
