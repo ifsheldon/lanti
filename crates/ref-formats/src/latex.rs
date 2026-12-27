@@ -147,6 +147,20 @@ pub fn clean(s: &str) -> String {
     nfc(collapse_ws(&out))
 }
 
+/// An address or an identifier as LaTeX writes it, plain: `\_`, `{<}`, `{\textasciitilde}`,
+/// `$\sim$`. Not [`clean`], which is for prose: there `~` is a space and `--` a dash.
+pub fn plain(s: &str) -> String {
+    const NAMED: [(&str, &str); 6] = [(r"\textasciitilde", "~"), (r"\textunderscore", "_"), (r"\textless", "<"), (r"\textgreater", ">"), (r"\sim", "~"), (r"\url", "")];
+    let mut t = s.to_string();
+    if t.contains('\\') {
+        for (name, is) in NAMED {
+            t = t.replace(&format!("{name} "), is).replace(name, is);
+        }
+    }
+    t.retain(|c| !matches!(c, '\\' | '{' | '}' | '$'));
+    t.trim().to_string()
+}
+
 /// `s` in NFC: itself when it already is, as nearly all text is (the check is a table lookup a
 /// character, composing builds a new string).
 fn nfc(s: String) -> String {

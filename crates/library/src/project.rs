@@ -69,6 +69,16 @@ impl Project {
         self.config.name.clone().unwrap_or_else(|| self.root.file_name().map_or_default(|n| n.to_string_lossy().into_owned()))
     }
 
+    /// An error (`invalid_project`) when the marker file is wrong where it says the reference
+    /// directories: there may be more of them. What adds must know them all, for it would put papers in
+    /// the wrong one, and not see that the project has them; so must what is said to be everything.
+    pub fn refs_known(&self) -> Result<()> {
+        match self.config.faults.iter().find(|f| f.hides_refs) {
+            Some(f) => Err(Error::new("invalid_project", format!("{}: {f}. Put it right first: the project may have reference directories it doesn't tell of", self.marker)).at(self.marker_path())),
+            None => Ok(()),
+        }
+    }
+
     /// Each reference directory: its name as configured, and its path.
     pub fn refs_dirs(&self) -> Vec<(String, PathBuf)> {
         self.config.refs.iter().map(|r| (r.clone(), self.root.join(r))).collect()

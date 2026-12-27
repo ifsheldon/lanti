@@ -35,6 +35,7 @@ use super::ingest::{self, complete, zotero};
 use super::sidebar::projects;
 use super::{Failed, KnownProject, Load, clip, errors, export, notice, shelf, trace};
 use crate::windows::{Id, Windows};
+use lanti_library::combine::Source;
 use lanti_library::index::{Index, ReadItem, read_items};
 use lanti_library::listing::Listing;
 use lanti_library::whereabouts::Elsewhere;
@@ -43,6 +44,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 /// Something a window has to say, or to do with its tabs.
@@ -59,8 +61,8 @@ pub enum News {
     Keyed(moves::NewKey, Result<PathBuf, Error>),
     /// The collection this window named is there; or why not.
     Named(moves::NewName, Result<(), Error>),
-    /// The items this window merged are the one in this folder; or why not.
-    Merged(Result<PathBuf, Error>),
+    /// These items, which this window merged, are the one in this folder; or why not.
+    Merged(Arc<[Source]>, Result<PathBuf, Error>),
     /// Items and collections are elsewhere now.
     Moved(Rc<Moved>),
     /// Item folders gone to the trash.
@@ -197,7 +199,7 @@ impl Backend {
     /// For window `to`; when it has closed, for the one last used.
     pub(super) fn tell(&self, to: Id, n: News) {
         let to = if self.windows.is_open(to) { to } else { self.windows.last_used().unwrap_or(to) };
-        if matches!(n, News::Failed(_) | News::Keyed(_, Err(_)) | News::Named(_, Err(_)) | News::Merged(Err(_))) {
+        if matches!(n, News::Failed(_) | News::Keyed(_, Err(_)) | News::Named(_, Err(_)) | News::Merged(_, Err(_))) {
             self.refuse();
         }
         self.news.borrow_mut().entry(to).or_default().push_back(n);
@@ -254,7 +256,7 @@ impl Backend {
         let left = self.news.borrow_mut().remove(&id).unwrap_or_default();
         for n in left {
             // The rest was about its own tabs.
-            if matches!(n, News::Failed(_) | News::Notice(..) | News::Added(_) | News::Left(_) | News::Again(_) | News::Keyed(..) | News::Named(..) | News::Merged(_)) {
+            if matches!(n, News::Failed(_) | News::Notice(..) | News::Added(_) | News::Left(_) | News::Again(_) | News::Keyed(..) | News::Named(..) | News::Merged(..)) {
                 self.tell(to, n);
             }
         }

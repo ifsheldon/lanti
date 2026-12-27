@@ -8,7 +8,8 @@
 //! `ref.bib` keeps every byte but the key's; `lock.toml` keeps its formatting (`toml_edit`).
 //! Others write to the item meanwhile (a note, an edit by hand), so the plan is a preview:
 //! [`RenamePlan::apply`] works it out again under the locks.
-//! The links to the item follow it ([`crate::link::relink`]), and what it is related to ([`crate::related`]).
+//! The links to the item follow it ([`crate::link::relink`]), what it is related to ([`crate::related`]),
+//! and the `crossref` and `xref` of the project's other items.
 //! A rename is the person choosing the key, so `metadata.toml`'s `provisional-key` goes with it.
 
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
@@ -17,7 +18,7 @@ use crate::link;
 use crate::project::Project;
 use crate::scan::{self, Library};
 use crate::tree::{self, folded, listed, rename_fresh};
-use crate::{Error, Result, fsio, guard, key, related};
+use crate::{Error, Result, edit, fsio, guard, item, key, related};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
@@ -31,13 +32,15 @@ pub struct RenamePlan {
     /// Files in the folder rewritten: (name, new text).
     pub writes: Vec<(String, String)>,
     project: Project,
+    /// The items whose `crossref` or `xref` names it: they are to name the new key.
+    naming: Vec<PathBuf>,
 }
 
 /// What [`RenamePlan::apply`] did besides what the plan says.
 #[derive(Debug)]
 pub struct Renamed {
     /// The links that couldn't be made right, with why; the project's file too, when what the item is
-    /// related to couldn't be written there.
+    /// related to couldn't be written there, and an item whose `crossref` couldn't be.
     pub unlinked: Vec<link::Unlinked>,
     pub kept: Vec<Kept>,
 }
@@ -127,7 +130,8 @@ pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
     }
     let to = item.dir.with_file_name(new);
     let (moves, writes) = changes(&item.dir, &to, old, new)?;
-    Ok(RenamePlan { old: old.to_string(), new: new.to_string(), from: item.dir.clone(), to, moves, writes, project: lib.project.clone() })
+    let naming = lib.items.iter().filter(|i| !i.outside && i.dir != item.dir && i.bib.as_ref().is_some_and(|e| edit::names(e, old))).map(|i| i.dir.clone()).collect();
+    Ok(RenamePlan { old: old.to_string(), new: new.to_string(), from: item.dir.clone(), to, moves, writes, project: lib.project.clone(), naming })
 }
 
 fn taken(new: &str) -> Error {
@@ -216,6 +220,8 @@ impl RenamePlan {
         let of = |key: &str| Of::new(&self.project.root, key);
         let mut unlinked = link::relink(&now.links, &[(self.from.clone(), self.to.clone())]);
         unlinked.extend(related::renamed(&self.project, &self.old, &self.new));
+        // One gone meanwhile has nothing to change.
+        unlinked.extend(self.naming.iter().filter(|dir| item::is_item(dir)).filter_map(|dir| edit::name_anew(dir, &self.old, &self.new).err().map(|e| (dir.clone(), e))));
         Ok(Renamed { unlinked, kept: vec![Kept::Moved { from: of(&self.old), to: of(&self.new) }] })
     }
 }

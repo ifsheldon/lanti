@@ -160,8 +160,8 @@ impl Backend {
                 job.follow(&moved);
             }
             News::Notice(_, Some(action)) => action.follow(&moved),
-            News::Merged(Ok(dir)) => moved.follow(dir),
-            News::Failed(_) | News::Notice(_, None) | News::Keyed(..) | News::Named(..) | News::Merged(Err(_)) | News::Moved(_) | News::Trashed(_) => {}
+            News::Merged(_, Ok(dir)) => moved.follow(dir),
+            News::Failed(_) | News::Notice(_, None) | News::Keyed(..) | News::Named(..) | News::Merged(_, Err(_)) | News::Moved(_) | News::Trashed(_) => {}
         });
         let moved = Rc::new(moved);
         self.tell_others(None, || News::Moved(Rc::clone(&moved)));

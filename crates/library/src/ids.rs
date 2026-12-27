@@ -106,13 +106,6 @@ pub fn parse_doi(s: &str) -> Option<String> {
     doi.filter(|d| doi_re().is_match(d))
 }
 
-/// A DOI as LaTeX writes it, plain: DBLP's `10.1007/978-3-030-58452-8\_24`, a braced `{<}`, Zotero's
-/// `{\textless}`. Not `latex::clean`, which is for prose and makes a dash of `--`.
-fn doi_text(latex: &str) -> String {
-    let t = latex.replace("\\textless", "<").replace("\\textgreater", ">").replace("\\textunderscore", "_");
-    t.chars().filter(|c| !matches!(c, '\\' | '{' | '}' | '$')).collect()
-}
-
 /// The form DOIs are compared in: lowercase (DOIs are case-insensitive).
 pub fn doi_key(doi: &str) -> String {
     doi.to_ascii_lowercase()
@@ -264,9 +257,9 @@ fn is_web(text: &str) -> bool {
 
 /// The page on the web an entry's work has: the address it gives, else its DOI's, else arXiv's.
 pub fn web_page(e: &Entry) -> Option<String> {
-    let given = e.clean("url").map(|u| u.trim().to_string()).filter(|u| is_web(u));
+    let given = e.clean("url").filter(|u| is_web(u));
     given.or_else(|| {
-        let doi = e.get("doi").and_then(|d| doi_page(&doi_text(&d.latex())));
+        let doi = e.clean("doi").and_then(|d| doi_page(&d));
         doi.or_else(|| of_entry(e).arxiv.map(|(id, _)| format!("https://arxiv.org/abs/{id}")))
     })
 }
@@ -294,7 +287,7 @@ pub(crate) fn write_missing(e: &mut Entry, list: &[Identifier]) {
 pub fn of_entry(e: &Entry) -> EntryIds {
     let mut ids = EntryIds::default();
     let raw = |n: &str| e.get(n).map(super::bibtex::Value::latex).filter(|s| !s.trim().is_empty());
-    if let Some(d) = raw("doi").and_then(|d| parse_doi(&doi_text(&d))) {
+    if let Some(d) = e.clean("doi").and_then(|d| parse_doi(&d)) {
         if let Some(a) = arxiv_of_doi(&d) {
             ids.arxiv = Some(arxiv_key(&a));
         }

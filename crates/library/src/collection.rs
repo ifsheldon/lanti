@@ -226,8 +226,10 @@ pub(crate) fn enterable(dir: &Path) -> Result<bool> {
 /// is there in another case, or with its accents written another way, is that collection: the
 /// two would be one folder on macOS and Windows. One not there yet must be a name every system
 /// takes ([`check_name`]). Refused (`invalid_argument`) through a symbolic link, an item, a link
-/// to one or a file. Nothing is made.
+/// to one or a file, or while the reference directories may not all be known ([`Project::refs_known`]).
+/// Nothing is made.
 pub fn target(project: &Project, c: &Collection) -> Result<Place> {
+    project.refs_known()?;
     // Each reference directory, with as many of the folders as it has, spelled as they are.
     let has = |root: &Path| {
         let mut dir = root.to_path_buf();

@@ -99,6 +99,21 @@ fn a_mistake_in_the_project_file_leaves_the_rest() {
     assert_eq!(ok(&p, &root, &["list"])["items"].as_array().unwrap().len(), 3, "the usual folder");
     assert_eq!(ok(&p, &root, &["show", "a1"])["related"], serde_json::json!(["b1"]));
 
+    // Where papers go, and what all of them are, can't be told: none are added or exported.
+    let more = p.join("more.bib");
+    std::fs::write(&more, "@misc{more,\n  title = {More},\n}\n").unwrap();
+    let (add, bib) = (["add", more.to_str().unwrap()], ["bib", "-o", "all.bib"]);
+    for text in ["refs = \"papers\"\n", "refs = [\"refs\", \"books]\n", "refs = [\"refs\", \"../x\"]\n"] {
+        std::fs::write(&file, text).unwrap();
+        let added: serde_json::Value = serde_json::from_slice(&lib(&p, &root, &add).stdout).unwrap();
+        assert_eq!((added["results"][0]["error"]["code"].as_str(), code(&p, &root, &bib).as_str()), (Some("invalid_project"), "invalid_project"), "{text}");
+    }
+    // Elsewhere in the file, a mistake hides none.
+    for text in ["refs = [\"refs\"]\nname = \"x\n", "related = [[\"a1\", \"b1\"]\n"] {
+        std::fs::write(&file, text).unwrap();
+        ok(&p, &root, &bib);
+    }
+
     // Git's markers: both sides are read, and the file isn't written.
     let merge = "refs = [\"refs\"]\nrelated = [\n<<<<<<< HEAD\n  [\"a1\", \"b1\"],\n=======\n  [\"a1\", \"c1\"],\n>>>>>>> other\n]\n";
     assert_eq!(problems(merge), ["invalid_project line 3"]);

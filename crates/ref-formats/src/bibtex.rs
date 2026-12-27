@@ -120,6 +120,14 @@ pub struct Field {
     pub value: Value,
 }
 
+impl Field {
+    /// Its value as plain text: prose, or an address or an identifier, which has no dashes and spaces
+    /// written as `--` and `~`.
+    pub fn clean(&self) -> String {
+        if matches!(self.name.as_str(), "url" | "doi") { latex::plain(&self.value.latex()) } else { self.value.clean() }
+    }
+}
+
 /// One entry, its fields in source order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
@@ -732,7 +740,7 @@ impl Entry {
 
     /// A field as plain text, `None` when absent or empty.
     pub fn clean(&self, name: &str) -> Option<String> {
-        self.get(name).map(Value::clean).filter(|s| !s.is_empty())
+        self.fields.iter().find(|f| f.name.eq_ignore_ascii_case(name)).map(Field::clean).filter(|s| !s.is_empty())
     }
 
     /// Set a field to braced text, keeping its place (or adding it at the end).

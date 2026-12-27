@@ -544,7 +544,7 @@ impl Backend {
             (Todo::Name(n), Outcome::Named(r)) => self.named(g.window, n, r),
             (Todo::Tags(r), Outcome::Tagged(changed, read)) => self.tagged(g.window, r, changed, read),
             (Todo::Relate(r), Outcome::Related(changed)) => self.related(g.window, r, changed),
-            (Todo::Merge(m), Outcome::Merged(r)) => self.merged(g.window, &m.root, r),
+            (Todo::Merge(m), Outcome::Merged(r)) => self.merged(g.window, m, r),
             (Todo::Unmerge(one), Outcome::Unmerged(r)) => self.unmerged(g.window, one, r),
             _ => {}
         }

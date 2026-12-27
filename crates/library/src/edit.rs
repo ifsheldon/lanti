@@ -8,7 +8,7 @@ use crate::bibtex::{Entry, VENUES};
 use crate::item::{read_bib, read_metadata, write_bib, write_metadata};
 use crate::metadata::Metadata;
 use crate::tags::Change;
-use crate::{Error, Result, guard, kind, latex};
+use crate::{Error, Result, guard, key, kind, latex};
 use std::path::Path;
 
 /// Change `metadata.toml` with `f`, which says whether there is something to write.
@@ -86,6 +86,23 @@ pub fn set_kind(dir: &Path, kind: &str) -> Result<()> {
         }
         e.kind = kind.to_string();
         Ok(true)
+    })
+}
+
+/// The fields that name another entry by its key.
+const NAMING: [&str; 2] = ["crossref", "xref"];
+
+/// Whether `e` names the entry `key` as the one it is in.
+pub(crate) fn names(e: &Entry, key: &str) -> bool {
+    NAMING.iter().any(|f| e.clean(f).is_some_and(|k| key::same(&k, key)))
+}
+
+/// The item in `dir` names the entry `new` where it named `old`.
+pub(crate) fn name_anew(dir: &Path, old: &str, new: &str) -> Result<()> {
+    entry(dir, |e| {
+        let to: Vec<&str> = NAMING.into_iter().filter(|f| e.clean(f).is_some_and(|k| key::same(&k, old))).collect();
+        to.iter().for_each(|f| e.set(f, new));
+        Ok(!to.is_empty())
     })
 }
 

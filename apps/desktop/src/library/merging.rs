@@ -286,23 +286,30 @@ fn go(s: &mut App, tx: &mut Tx) {
     }
     (t.going, t.error) = (true, None);
     let sources = Arc::clone(&t.sources);
-    if let Some(root) = s.library.merging.as_ref().map(|m| m.root.clone()) {
+    if let Some(m) = &mut s.library.merging {
+        // Being read again, they would be found gone: that is for when they couldn't be merged.
+        if m.reading.take().is_some() {
+            m.rev = 0;
+        }
+        let root = m.root.clone();
         moves::start(s, Todo::Merge(Box::new(Merge { root, sources, choice })));
     }
 }
 
-/// They are one in the folder given, or why they aren't (`News::Merged`).
-pub fn landed(s: &mut App, r: Result<PathBuf, Error>, tx: &mut Tx) {
+/// `of` are one in the folder given, or why they aren't (`News::Merged`). The dialog may be gone by
+/// now, or be another's: the project that shows was changed.
+pub fn landed(s: &mut App, of: &Arc<[Source]>, r: Result<PathBuf, Error>, tx: &mut Tx) {
+    let ours = |m: &Merging| m.table.as_ref().is_some_and(|t| t.going && Arc::ptr_eq(&t.sources, of));
     let e = match r {
         Ok(dir) => {
-            if let Some(m) = s.library.merging.take() {
+            if let Some(m) = s.library.merging.take_if(|m| ours(m)) {
                 ingest::show_item(s, &m.root, &dir, tx);
             }
             return;
         }
         Err(e) => e,
     };
-    let Some(m) = &mut s.library.merging else { return couldnt(s, &e) };
+    let Some(m) = s.library.merging.as_mut().filter(|m| ours(m)) else { return couldnt(s, &e) };
     let Some(t) = &mut m.table else { return };
     t.going = false;
     if matches!(e.code, "changed" | "no_such_item") {

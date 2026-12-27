@@ -77,7 +77,8 @@ impl Finishing {
 
 impl Backend {
     /// Merged, or not: said in the window, the originals gone from the tables and the one there.
-    pub(super) fn merged(&self, to: Id, root: &Path, r: Result<Box<One>, Error>) {
+    pub(super) fn merged(&self, to: Id, m: &Merge, r: Result<Box<One>, Error>) {
+        let root = m.root.as_path();
         let done = r.map(|mut one| {
             self.own(one.dirs());
             let dir = one.merged.dir.clone();
@@ -94,7 +95,7 @@ impl Backend {
             self.reload(root, &dirs);
             dir
         });
-        self.tell(to, News::Merged(done));
+        self.tell(to, News::Merged(Arc::clone(&m.sources), done));
     }
 
     /// Taken back, or not: then it can be tried again.

@@ -88,7 +88,7 @@ struct Kept {
 /// An attachment of one of the items, on its way.
 struct Coming {
     main: bool,
-    /// Listed with its address alone: it was never downloaded.
+    /// The item's own PDF, listed with its address alone: it was never downloaded.
     waited_for: bool,
     of: usize,
     path: PathBuf,
@@ -153,7 +153,7 @@ impl<'a> Making<'a> {
                 let path = s.item.dir.join(&a.name);
                 let on_disk = a.on_disk && !path.is_symlink();
                 let hash = if on_disk { Some(hash_of(&path)?) } else { a.hash };
-                all.push(Coming { main: pdf == Some(of) && a.primary, waited_for: hash.is_none() && item::is_pdf_name(&a.name), of, path, name: a.name, hash, on_disk });
+                all.push(Coming { main: pdf == Some(of) && a.primary, waited_for: hash.is_none() && a.primary, of, path, name: a.name, hash, on_disk });
             }
         }
         // The main one's name is taken first, and one waited for comes when it is clear whether another is it.
@@ -161,7 +161,7 @@ impl<'a> Making<'a> {
         let main = format!("{}.pdf", self.key);
         let mut out: Vec<Kept> = Vec::new();
         for c in all {
-            let twin = |k: &Kept| if c.waited_for { k.name == main && k.hash.is_some() } else { k.of != c.of && c.hash.is_some() && k.hash == c.hash };
+            let twin = |k: &Kept| k.of != c.of && if c.waited_for { k.name == main && k.hash.is_some() } else { c.hash.is_some() && k.hash == c.hash };
             if let Some(k) = out.iter_mut().find(|k| twin(k)) {
                 if c.on_disk && !k.on_disk {
                     k.on_disk = true;
@@ -295,8 +295,8 @@ impl<'a> Making<'a> {
                 let t = match self.named.get(*i, &format!("assets/{t}")).and_then(|n| n.strip_prefix("assets/")) {
                     Some(now) => now.to_string(),
                     None if moved.is_empty() => t,
-                    // A path is matched as an expression too.
-                    None if t.contains(|c| "\\^$|?*+()[]{}".contains(c)) => format!("{moved}(?:{t})"),
+                    // A path is matched as an expression too, whole: a `^` of its own says nothing more.
+                    None if t.contains(|c| "\\^$|?*+()[]{}".contains(c)) => format!("{moved}(?:{})", t.trim_start_matches('^')),
                     None => format!("{moved}{t}"),
                 };
                 if !track.contains(&t) {

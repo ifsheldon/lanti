@@ -129,6 +129,17 @@ fn two_items_become_one_and_two_again() {
     assert_eq!(differ(&snapshot(&dir), &before), none);
     assert!(!bin.0.exists());
 
+    // Also when it and what it is related to were renamed since.
+    let mut merged = combine::plan(&p, &sources, &choice).unwrap().apply().unwrap();
+    for (from, to) in [("refs/other2020", "z1"), ("refs/reading/pre2018", "z2"), ("refs/z1", "other2020")] {
+        let (from, old) = (dir.join(from), Path::new(from).file_name().unwrap().to_str().unwrap());
+        lib(&["rename", old, to]);
+        merged.follow(&[(from.clone(), from.with_file_name(to))]);
+    }
+    assert!(merged.undo(&bin).unwrap().is_empty());
+    assert_eq!(differ(&snapshot(&dir), &before), none);
+    std::fs::remove_dir_all(&bin.0).unwrap();
+
     // With a trash that takes nothing, nothing is merged.
     let again = || combine::plan(&p, &combine::read(&p, &[dir.join("refs/nlp/pre2018"), dir.join("refs/reading/bert2019")]).unwrap(), &choice).unwrap().apply().unwrap();
     assert_eq!(again().finish(&Bin(bin.0.clone(), true)).unwrap_err().code, "trash");
@@ -152,4 +163,41 @@ fn two_items_become_one_and_two_again() {
     let now = snapshot(&dir);
     assert_eq!(plan.apply().unwrap_err().code, "changed");
     assert_eq!(differ(&snapshot(&dir), &now), none);
+}
+
+/// What a merge lost: the address of a second PDF not downloaded yet, a pattern written with `^`, and what
+/// another item has by its `crossref`.
+#[test]
+fn a_merge_keeps_what_was_only_pointed_at() {
+    let (dir, root) = project("merge-kept");
+    let far = "[[file]]\nname = \"proc1.pdf\"\nhash = \"HASH\"\n\n[[file]]\nname = \"supplement.pdf\"\nurl = \"https://example.org/s.pdf\"\n".replace("HASH", &format!("blake3:{}", blake3::hash(b"one").to_hex()));
+    put(&dir, "refs/proc1", &[("ref.bib", "@proceedings{proc1,\n  title = {The Proceedings},\n  year = {2020},\n}\n"), ("proc1.pdf", "one"), ("lock.toml", &far), ("assets/notes.md", "one")]);
+    put(&dir, "refs/proc2", &[("ref.bib", "@proceedings{proc2,\n  title = {The Proceedings},\n  year = {2020},\n  url = {https://example.org/~a/b--c.html},\n}\n"), ("metadata.toml", "track = [\"^data/.*\\\\.csv\"]\n"), ("assets/notes.md", "two")]);
+    put(&dir, "refs/paper", &[("ref.bib", "@inproceedings{paper,\n  title = {A Paper},\n  crossref = {proc2},\n}\n")]);
+    let lib = |args: &[&str]| {
+        let o = Command::new(bin()).arg("lib").args(args).current_dir(&dir).env("RUNE_DIRS_ROOT", &root).output().unwrap();
+        assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        String::from_utf8(o.stdout).unwrap()
+    };
+    let p = open(&dir);
+    let sources = combine::read(&p, &[dir.join("refs/proc1"), dir.join("refs/proc2")]).unwrap();
+    let mut choice = combine::suggest(&sources);
+    (choice.base, choice.key) = (0, 0);
+    combine::plan(&p, &sources, &choice).unwrap().apply().unwrap();
+    let one = dir.join("refs/proc1");
+    let lock = read(one.join("lock.toml"));
+    assert!(lock.contains("name = \"supplement.pdf\"\nurl = \"https://example.org/s.pdf\""), "{lock}");
+    let meta = read(one.join("metadata.toml"));
+    assert!(meta.contains("proc2/(?:data/"), "{meta}");
+    let whole = |what: &str| assert!(what.contains("The Proceedings") && what.contains("2020"), "{what}");
+    whole(&lib(&["bib", "paper", "--to", "ris"]));
+    whole(&lib(&["bib", "paper"]));
+    assert!(lib(&["show", "proc1", "--json"]).contains("\"web_page\":\"https://example.org/~a/b--c.html\""));
+
+    // Renamed, it is named by its new key.
+    lib(&["rename", "proc1", "proc9"]);
+    whole(&lib(&["bib", "paper"]));
+    std::fs::write(dir.join("refs/paper/ref.bib"), "@inproceedings{paper,\n  title = {A Paper},\n  crossref = {proc9},\n}\n").unwrap();
+    lib(&["rename", "proc9", "proc3"]);
+    assert!(read(dir.join("refs/paper/ref.bib")).contains("crossref = {proc3}"));
 }

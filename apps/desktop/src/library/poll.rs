@@ -98,7 +98,7 @@ fn heard(s: &mut App, tx: &mut Tx) -> bool {
             News::Again(job) => ingest::after_trash(s, *job),
             News::Keyed(k, r) => editing::keyed(s, &k, r, tx),
             News::Named(n, r) => collections::named(s, &n, r, tx),
-            News::Merged(r) => merging::landed(s, r, tx),
+            News::Merged(of, r) => merging::landed(s, &of, r, tx),
             News::Moved(w) => moved::take(s, &w),
             News::Trashed(dirs) => {
                 s.library.edits.trashed(&dirs);

@@ -138,7 +138,7 @@ pub(super) fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
         year: e.and_then(Entry::year),
         venue: e.and_then(Entry::venue),
         web_page: e.and_then(lanti_library::ids::web_page),
-        fields: e.map_or_default(|e| e.fields.iter().map(|f| (f.name.clone(), f.value.clean())).collect()),
+        fields: e.map_or_default(|e| e.fields.iter().map(|f| (f.name.clone(), f.clean())).collect()),
         tags: i.tags.clone(),
         related: if i.outside { Vec::new() } else { p.config.related.of(&i.key) },
         track: i.track.clone(),

@@ -119,6 +119,7 @@ impl Library {
                 dirs.iter().map(|d| found.remove(d.as_path()).ok_or_else(|| Error::new("no_such_item", format!("{} isn't there any more", d.display())).at(d))).collect::<crate::Result<_>>()?
             }
             Which::All | Which::In(_) => {
+                self.project.refs_known()?;
                 if let Some(p) = self.problems.iter().find(|p| p.hides_items()) {
                     return Err(p.error());
                 }
@@ -152,9 +153,13 @@ impl Library {
         if wanting.is_empty() {
             return HashMap::new();
         }
-        let by_key: HashMap<String, &Item> = self.items.iter().map(|i| (i.key.to_ascii_lowercase(), i)).collect();
-        let whole = |(i, parent): (&Item, String)| {
-            let parent = with(by_key.get(&parent)?)?;
+        // Also by the keys it had: those of the items that were merged into it.
+        let had = |i: &Item| i.bib.as_ref().and_then(|e| e.clean("ids")).unwrap_or_default().split(',').map(|k| k.trim().to_ascii_lowercase()).collect::<Vec<_>>();
+        let mut by_key: HashMap<String, &Item> = self.items.iter().flat_map(|i| had(i).into_iter().map(move |k| (k, i))).collect();
+        by_key.extend(self.items.iter().map(|i| (i.key.to_ascii_lowercase(), i)));
+        let whole = |(i, named): (&Item, String)| {
+            let mut parent = with(by_key.get(&named)?)?;
+            parent.key = named;
             Some((i.dir.clone(), bibtex::inherit(&[with(i)?, parent])?.into_iter().next()?))
         };
         wanting.into_iter().filter_map(whole).collect()

@@ -271,6 +271,8 @@ impl State {
         self.pick = Pick::All;
         self.filters = filters::Filters::default();
         self.tagging = None;
+        self.tags.naming = None;
+        self.collections.naming = None;
         self.relating = None;
         self.merging = None;
         self.table.reset_selection();
@@ -399,6 +401,7 @@ impl State {
         if let Some(t) = &mut self.tagging {
             t.take(&d);
         }
+        self.tags.naming.take_if(|n| !d.tags.iter().any(|(t, _)| *t == n.old));
         if let Some(r) = &mut self.relating {
             r.take(&d, &self.sorted, |dir| trash.hides(dir));
         }

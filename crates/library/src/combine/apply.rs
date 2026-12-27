@@ -8,7 +8,7 @@ use crate::link::{self, LINK_FILE, Unlinked};
 use crate::project::Project;
 use crate::related::{self, Change};
 use crate::tree::{Moves, into_place, taken};
-use crate::{Error, Result, fsio, guard, hidden, key, scan};
+use crate::{Error, Result, fsio, guard, hidden, item, key, scan};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -32,6 +32,8 @@ struct Aside {
 pub struct Merged {
     project: Project,
     pub key: String,
+    /// The key it was made with, which what `related` says of it calls it by.
+    first: String,
     pub dir: PathBuf,
     aside: Vec<Aside>,
     /// The links to the originals, which led to it before, with what each said.
@@ -73,6 +75,7 @@ impl Plan {
         let mut done = Merged {
             project: self.project.clone(),
             key: self.key.clone(),
+            first: self.key.clone(),
             dir: self.dir.clone(),
             aside: Vec::new(),
             links: Vec::new(),
@@ -194,6 +197,13 @@ impl Merged {
 
     /// Folders are elsewhere now (from, to): the one renamed, or a collection with what is in it.
     pub fn follow(&mut self, moves: &[(PathBuf, PathBuf)]) {
+        // An item it was, or they were, related to has another key: they are to be related to that. The
+        // one's own stays the one it was made with, which is what `undo` calls it by again.
+        for (from, to) in moves.iter().filter(|(from, to)| *from != self.dir && item::is_item(to)) {
+            if let Some((old, new)) = from.file_name().zip(to.file_name()).filter(|(old, new)| old != new) {
+                self.related.rename(&old.to_string_lossy(), &new.to_string_lossy());
+            }
+        }
         let moves = Moves::of(moves);
         // What was there and isn't goes where the folder it was in does: what is said of its own
         // place is of another item there, or of the one that took its place.
@@ -240,6 +250,9 @@ impl Merged {
             link::remove(&dir).unwrap_or_default();
         }
         let mut left = self.put_back();
+        if self.key != self.first {
+            left.extend(related::renamed(&self.project, &self.key, &self.first));
+        }
         left.extend(related::restore(&self.project, &std::mem::take(&mut self.related).back()));
         Ok(left)
     }

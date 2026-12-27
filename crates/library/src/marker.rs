@@ -31,6 +31,8 @@ pub struct Fault {
     /// Counted from 1.
     pub line: usize,
     pub wrong: Wrong,
+    /// The project may have reference directories that aren't among [`ProjectConfig::refs`] for it.
+    pub hides_refs: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -152,7 +154,7 @@ impl ProjectConfig {
                 read.faults.push(f);
             }
         }
-        read.faults.insert(0, Fault { line, wrong: Wrong::Conflict });
+        read.faults.insert(0, Fault { line, wrong: Wrong::Conflict, hides_refs: false });
         read
     }
 
@@ -160,8 +162,16 @@ impl ProjectConfig {
         let (table, errors) = DeTable::parse_recoverable(src);
         let table = table.get_ref();
         // The first: those after it mostly come of it.
-        let mut faults: Vec<Fault> = errors.first().map(|e| Fault { line: line(src, e.span().map_or(0, |s| s.start)), wrong: Wrong::Syntax(e.message().to_string()) }).into_iter().collect();
-        let mut wrong = |at: usize, wrong| faults.push(Fault { line: line(src, at), wrong });
+        let at = |e: &toml::de::Error| line(src, e.span().map_or(0, |s| s.start));
+        // A mistake elsewhere leaves the list as it is written: it was read whole, or there is none.
+        let said = src.lines().filter(|l| l.trim_start().strip_prefix("refs").is_some_and(|l| l.trim_start().starts_with('='))).count();
+        let hides_refs = match (said, table.get("refs").map(Spanned::span)) {
+            (0, None) => false,
+            (1, Some(s)) => errors.iter().any(|e| (line(src, s.start)..=line(src, s.end)).contains(&at(e))),
+            _ => true,
+        };
+        let mut faults: Vec<Fault> = errors.first().map(|e| Fault { line: at(e), wrong: Wrong::Syntax(e.message().to_string()), hides_refs }).into_iter().collect();
+        let mut wrong = |at: usize, wrong: Wrong| faults.push(Fault { line: line(src, at), hides_refs: matches!(wrong, Wrong::Refs | Wrong::RefsOutside(_)), wrong });
         let name = table.get("name").and_then(|v| {
             let name = v.get_ref().as_str();
             if name.is_none() {
