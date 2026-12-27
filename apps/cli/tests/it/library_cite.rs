@@ -104,6 +104,30 @@ fn a_style_of_ones_own() {
     assert_eq!(lib(&p, &root, &["style", "remove", "apa"]).status.code(), Some(2), "it comes with the program");
 }
 
+/// A project's style may be anyone's, and what it writes is opened in a browser: the marks it quotes
+/// with went into the page as they were, and a script in them ran.
+#[test]
+fn a_style_writes_text_and_never_a_page() {
+    let (p, root) = project("cite-script");
+    let evil = "&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=alert(1)&gt;";
+    put(&p, "refs/k", &[("ref.bib", "@book{k,\n  title = {A <script>alert(1)</script> \\enquote{\\enquote{B}} \"C 'D' E\"},\n  author = {<img src=x>, J},\n  year = {2020},\n  url = {https://e.org/\"><script>x</script>},\n}\n")]);
+    let terms: String = ["open-quote", "close-quote", "open-inner-quote", "close-inner-quote", "and", "page-range-delimiter"].iter().map(|t| format!("<term name=\"{t}\">{evil}</term>")).collect();
+    let marked = format!("prefix=\"{evil}\" suffix=\"{evil}\" delimiter=\"{evil}\"");
+    let body = format!("<group {marked}><names variable=\"author\"/><text variable=\"title\" quotes=\"true\"/><text variable=\"URL\" quotes=\"true\"/><text value=\"{evil}\" quotes=\"true\"/></group>");
+    let style = format!("<style xmlns=\"http://purl.org/net/xbiblio/csl\" version=\"1.0\" class=\"in-text\"><info><id>evil</id><title>{evil}</title></info><locale><terms>{terms}</terms></locale><citation><layout {marked}>{body}</layout></citation><bibliography><layout {marked}>{body}</layout></bibliography></style>");
+    put(&p, "", &[("evil.csl", &style)]);
+    for format in ["html", "markdown"] {
+        for what in [&["--bibliography"][..], &["k", "--prefix", "<script>", "--suffix", "<img src=x>"]] {
+            let out = ok(&p, &root, &[&["cite", "--style", "evil.csl", "--format", format], what].concat());
+            let bare = out.match_indices(['<']).any(|(i, _)| (i == 0 || !out[..i].ends_with('\\')) && ["<script", "<img"].iter().any(|t| out[i..].starts_with(t)));
+            assert!(!bare && out.contains("script"), "{format}: {out}");
+        }
+    }
+    ok(&p, &root, &["cite", "--bibliography", "--style", "evil.csl", "-o", "x.html"]);
+    let page = std::fs::read_to_string(p.join("x.html")).unwrap();
+    assert!(!page.contains("<script") && !page.contains("<img") && page.contains("Content-Security-Policy"), "{page}");
+}
+
 #[test]
 fn styles_are_found_by_name() {
     let (p, root) = project("cite-find");

@@ -244,9 +244,11 @@ impl Sheet {
 pub fn page(title: &str, body: &str, lang: &str, print: bool) -> String {
     let title = title.replace('&', "&amp;").replace('<', "&lt;");
     let lang: String = lang.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
-    let script = if print { "<script>addEventListener(\"load\", () => print())</script>\n" } else { "" };
+    // Styles and papers come from anywhere. Their words are escaped, and were one not, the page still
+    // loads nothing and runs nothing but this script, which it knows by its hash.
+    let (script, may) = if print { ("<script>addEventListener(\"load\", () => print())</script>\n", "; script-src 'sha256-J5NSipANhYp+johxQ2fsIDIJyq73eQLBgxNdXub5fII='") } else { ("", "") };
     // Serif, as a paper's own references mostly are; the page's margins are the printer's.
-    format!("<!DOCTYPE html>\n<html lang=\"{lang}\">\n<head>\n<meta charset=\"utf-8\">\n<title>{title}</title>\n<style>body {{ font: 12pt serif; max-width: 44em; margin: 2em auto; padding: 0 1em }} a {{ color: inherit; text-decoration: none }} @media print {{ body {{ max-width: none; margin: 0; padding: 0 }} .csl-entry {{ break-inside: avoid }} }}</style>\n{script}</head>\n<body>\n{body}\n</body>\n</html>\n")
+    format!("<!DOCTYPE html>\n<html lang=\"{lang}\">\n<head>\n<meta charset=\"utf-8\">\n<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'{may}\">\n<title>{title}</title>\n<style>body {{ font: 12pt serif; max-width: 44em; margin: 2em auto; padding: 0 1em }} a {{ color: inherit; text-decoration: none }} @media print {{ body {{ max-width: none; margin: 0; padding: 0 }} .csl-entry {{ break-inside: avoid }} }}</style>\n{script}</head>\n<body>\n{body}\n</body>\n</html>\n")
 }
 
 const RTF_LIST: &str = "{\\rtf \n{\\*\\listtable{\\list\\listtemplateid1\\listhybrid{\\listlevel\\levelnfc0\\levelnfcn0\\leveljc0\\leveljcn0\\levelfollow0\\levelstartat1\\levelspace360\\levelindent0{\\*\\levelmarker \\{decimal\\}.}{\\leveltext\\leveltemplateid1\\'02\\'00.;}{\\levelnumbers\\'01;}\\fi-360\\li720\\lin720 }{\\listname ;}\\listid1}}\n{\\*\\listoverridetable{\\listoverride\\listid1\\listoverridecount0\\ls1}}\n\\tx720\\li720\\fi-480\\ls1\\ilvl0\n";

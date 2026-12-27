@@ -210,7 +210,7 @@ impl Format {
                 Decor::Block | Decor::Indent => ("  \n", ""),
                 Decor::LeftMargin => ("", " "),
                 Decor::Url | Decor::Doi => {
-                    let to = address(d, &s.replace('\\', "")).replace('(', "%28").replace(')', "%29").replace(' ', "%20");
+                    let to = address(d, &s.replace('\\', "")).replace('(', "%28").replace(')', "%29").replace(' ', "%20").replace('<', "%3C").replace('>', "%3E");
                     return format!("[{s}]({to})");
                 }
                 _ => return s,
@@ -220,8 +220,8 @@ impl Format {
     }
 
     fn quoted(self, open: &str, s: &str, close: &str) -> String {
-        // As citeproc-js: only RTF needs its marks escaped.
-        if self == Self::Rtf { format!("{}{s}{}", self.escape(open), self.escape(close)) } else { format!("{open}{s}{close}") }
+        // The marks are the style's own words: citeproc-js puts them in a page as they are, tags and all.
+        format!("{}{s}{}", self.escape(open), self.escape(close))
     }
 }
 
