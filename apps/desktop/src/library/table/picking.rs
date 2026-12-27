@@ -9,7 +9,7 @@ use crate::library::{TABLE, narrowed, shown, table};
 use lanti_library::facet::{self, Counted, Facet, Value};
 use lanti_library::listing::Attached;
 use lanti_library::reading::ReadingStatus;
-use lanti_library::search::query_words;
+use lanti_library::search::Query;
 use reader_i18n::t;
 use rune::{El, GrowthSpec, Key, KeyEvent, ScrollSpec, TextEdit, Tx, col, el, row, text};
 use rune_kit::{Checkbox, Kit, Placement, Popover, ScrollBar, SegmentedControl};
@@ -101,8 +101,8 @@ impl List {
 
     /// The rows what is typed finds.
     fn look(&mut self) {
-        let words = query_words(&self.find.text);
-        self.shown = self.rows.iter().enumerate().filter(|(_, r)| facet::finds(self.facet, &r.name, &words)).map(|(i, _)| i).collect();
+        let query = Query::new(&self.find.text);
+        self.shown = self.rows.iter().enumerate().filter(|(_, r)| facet::finds(self.facet, &r.name, &query)).map(|(i, _)| i).collect();
     }
 
     fn row(&self, n: usize) -> Option<(usize, &Row)> {

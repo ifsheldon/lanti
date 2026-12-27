@@ -11,7 +11,7 @@ use crate::key::fold_search;
 use crate::listing::{Attached, Listing};
 use crate::names::{self, is_han};
 use crate::reading::ReadingStatus;
-use crate::search::Hay;
+use crate::search::{Hay, Query};
 use std::cmp::Reverse;
 use std::collections::HashMap;
 
@@ -272,15 +272,14 @@ fn texts(facet: Facet, items: &[Item], rows: &[Listing], picked: &[Value], count
     out
 }
 
-/// Whether what is typed over the list (`words`: [`crate::search::query_words`]) finds the value
-/// it shows as `name`, as the search finds an item: any case, no accents, Chinese by pinyin.
-pub fn finds(facet: Facet, name: &str, words: &[String]) -> bool {
-    if words.is_empty() {
+/// Whether what is typed over the list (`query`) finds the value it shows as `name`, as the search finds an item: any case, no accents, Chinese by pinyin.
+pub fn finds(facet: Facet, name: &str, query: &Query) -> bool {
+    if query.is_empty() {
         return true;
     }
     // A person's surname has a reading of its own (曾 is zeng).
     if facet == Facet::Authors && name.contains(is_han) {
-        return names::parse(name).iter().any(|p| Hay::of_person(p).matches(words));
+        return names::parse(name).iter().any(|p| Hay::of_person(p).matches(query));
     }
-    Hay::of_text(name).matches(words)
+    Hay::of_text(name).matches(query)
 }

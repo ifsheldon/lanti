@@ -10,7 +10,7 @@ use lanti_library::facet::{Facet, Picked, Value};
 use lanti_library::listing::{Attached, listing};
 use lanti_library::reading::ReadingStatus;
 use lanti_library::registry::KnownProject;
-use lanti_library::search::Filter;
+use lanti_library::search::{Filter, Query};
 use lanti_library::{Item, Library, Project, search};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -151,8 +151,8 @@ pub(super) fn list(a: &ListArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
     if let Some(parts) = collection.as_ref().filter(|c| !c.is_empty() && !lib.collections.contains(c)) {
         return Err(fail(lanti_library::collection::missing(&p, parts)));
     }
-    let words = |given: &[String]| given.iter().map(|t| search::query_words(t)).collect();
-    let filter = Filter { collection, tags: a.tags.clone(), author: words(&a.author), venue: words(&a.venue), publisher: words(&a.publisher), without: a.without.clone(), dates, picked: a.picked() };
+    let asked = |given: &[String]| given.iter().map(|t| Query::new(t)).collect();
+    let filter = Filter { collection, tags: a.tags.clone(), author: asked(&a.author), venue: asked(&a.venue), publisher: asked(&a.publisher), without: a.without.clone(), dates, picked: a.picked() };
     // The reading status, when the app's state store is there: wanted by --status, else only
     // reported (without it the items list all the same).
     let statuses = match super::store::Statuses::read(&[&p.root]) {
@@ -326,7 +326,8 @@ pub(super) fn search_cmd(a: &SearchArgs, at: &ProjectArgs, g: &Global) -> Result
         projects.push(SearchProject { root: path_str(&p.root), name: Some(p.display_name()), error: None });
         libs.push(read_all(&p));
     }
-    let hits: Vec<(&Library, &Item)> = libs.iter().flat_map(|l| l.items.iter().filter(|i| search::matches(i, &a.words)).map(move |i| (l, i))).collect();
+    let query = Query::of_words(&a.words);
+    let hits: Vec<(&Library, &Item)> = libs.iter().flat_map(|l| l.items.iter().filter(|i| search::matches(i, &query)).map(move |i| (l, i))).collect();
     if g.json {
         let items = hits.iter().map(|(l, i)| SearchHit { project: path_str(&l.project.root), item: summary(i) }).collect();
         return print_json(&LibSearchDoc { schema: schema("lib-search"), words: a.words.clone(), projects, count: hits.len(), items });

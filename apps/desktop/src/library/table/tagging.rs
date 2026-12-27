@@ -11,7 +11,7 @@ use crate::library::{TABLE, shown, table};
 use lanti_library::Item;
 use lanti_library::facet::{self, Facet};
 use lanti_library::index::Index;
-use lanti_library::search::query_words;
+use lanti_library::search::Query;
 use lanti_library::tags::{self, Change};
 use reader_i18n::t;
 use rune::{El, Key, KeyEvent, TextEdit, Tx, col, icon, row, text};
@@ -109,8 +109,8 @@ impl Tagging {
 
     /// The rows what is typed finds, and whether it is a new name.
     fn look(&mut self) {
-        let words = query_words(&self.find.text);
-        self.shown = self.rows.iter().enumerate().filter(|(_, r)| facet::finds(Facet::Tags, &r.name, &words)).map(|(i, _)| i).collect();
+        let query = Query::new(&self.find.text);
+        self.shown = self.rows.iter().enumerate().filter(|(_, r)| facet::finds(Facet::Tags, &r.name, &query)).map(|(i, _)| i).collect();
         self.new = tags::name(&self.find.text).ok().filter(|name| !self.rows.iter().any(|r| r.name == *name));
     }
 

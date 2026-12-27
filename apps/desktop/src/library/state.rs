@@ -376,7 +376,7 @@ impl State {
             return;
         };
         let t0 = rune::time::now();
-        let words = lanti_library::search::query_words(&self.search.text);
+        let query = lanti_library::search::Query::new(&self.search.text);
         let mut filter = Filter { dates: self.filters.dates(), picked: self.filters.picked(), ..Filter::default() };
         match &self.pick {
             Pick::All => {}
@@ -393,7 +393,7 @@ impl State {
         // Under a pending Delete of one collection, an item still in view elsewhere isn't in the
         // one picked any more, when that collection was all that put it there.
         let within = self.pick.parts().unwrap_or_default();
-        let found = |i: usize| lanti_library::search::hay_matches(&d.rows[i].hay, &words) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir)) && !trash.leaves(root, &d.lib.items[i], &within);
+        let found = |i: usize| d.rows[i].hay.matches(&query) && gone.is_none_or(|g| !g.hides(&d.lib.items[i].dir)) && !trash.leaves(root, &d.lib.items[i], &within);
         self.visible = self.sorted.iter().copied().filter(|&i| filter.matches(&d.lib.items[i], || &d.rows[i], last_read, status) && found(i)).collect();
         if let Some(list) = &mut self.filters.list {
             list.take(filter.values(list.facet, &d.lib.items, &d.rows, last_read, status, found));

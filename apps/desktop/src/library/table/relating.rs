@@ -7,7 +7,7 @@ use crate::app::App;
 use crate::library::backend::moved::Moved;
 use crate::library::{TABLE, related, shown, table};
 use lanti_library::index::Index;
-use lanti_library::search::{hay_matches, query_words};
+use lanti_library::search::Query;
 use reader_i18n::t;
 use rune::{El, Key, KeyEvent, TextEdit, Tx, col, row, text};
 use rune_kit::{Checkbox, Kit, Placement, Popover};
@@ -53,8 +53,8 @@ impl Relating {
     pub fn take(&mut self, d: &Index, sorted: &[usize], gone: impl Fn(&Path) -> bool) {
         let Some(item) = d.at(&self.item).and_then(|i| d.lib.items.get(i)) else { return self.shown.clear() };
         self.now = d.lib.project.config.related.of(&item.key).iter().map(|k| k.to_ascii_lowercase()).collect();
-        let words = query_words(&self.find.text);
-        let found = |i: &&usize| d.lib.items.get(**i).zip(d.rows.get(**i)).is_some_and(|(it, r)| !it.outside && it.dir != self.item && hay_matches(&r.hay, &words) && !gone(&it.dir));
+        let query = Query::new(&self.find.text);
+        let found = |i: &&usize| d.lib.items.get(**i).zip(d.rows.get(**i)).is_some_and(|(it, r)| !it.outside && it.dir != self.item && r.hay.matches(&query) && !gone(&it.dir));
         let (first, rest): (Vec<usize>, Vec<usize>) = sorted.iter().filter(found).partition(|&&i| d.lib.items.get(i).is_some_and(|it| self.first.contains(&it.dir)));
         self.shown = first.into_iter().chain(rest).collect();
     }

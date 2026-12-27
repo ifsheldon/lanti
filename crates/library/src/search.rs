@@ -29,6 +29,27 @@ use crate::listing::Listing;
 use crate::names::{Person, is_han};
 use crate::reading::ReadingStatus;
 
+/// The words looked for, folded as a [`Hay`] is: all of them have to be found.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Query(Vec<String>);
+
+impl Query {
+    /// The words of what is typed.
+    pub fn new(typed: &str) -> Query {
+        Query::of_words(typed.split_whitespace())
+    }
+
+    /// Of `words`, each as it is: one with a space in it is found only as a whole.
+    pub fn of_words(words: impl IntoIterator<Item = impl AsRef<str>>) -> Query {
+        Query(words.into_iter().map(|w| fold_search(w.as_ref())).collect())
+    }
+
+    /// There is nothing to look for: everything is found.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 /// What a list is narrowed to, in the app and by `lib list`; every condition given must hold.
 #[derive(Clone, Debug, Default)]
 pub struct Filter {
@@ -36,13 +57,12 @@ pub struct Filter {
     pub collection: Option<Collection>,
     /// Each of these tags, exactly.
     pub tags: Vec<String>,
-    /// What an author's or editor's name has in it, as search finds it: the words
-    /// ([`query_words`]) of each text asked for, any of which will do.
-    pub author: Vec<Vec<String>>,
+    /// What an author's or editor's name has in it, as search finds it: any of these will do.
+    pub author: Vec<Query>,
     /// The same of the venue.
-    pub venue: Vec<Vec<String>>,
+    pub venue: Vec<Query>,
     /// The same of the publisher.
-    pub publisher: Vec<Vec<String>>,
+    pub publisher: Vec<Query>,
     /// Lacking any of these: `author` (and editor), `venue`, `tags`, or a BibTeX field by name.
     pub without: Vec<String>,
     /// Date columns ([`Column::is_date`]) and the range each must be in: an item without that
@@ -123,15 +143,15 @@ impl Hay {
         Hay { text: fold_search(&p.search_text()), pinyin: pinyin.s.into_boxed_str() }
     }
 
-    /// Whether it matches what any one of these texts asks for, each its words.
-    fn matches_any(&self, asked: &[Vec<String>]) -> bool {
-        asked.iter().any(|words| self.matches(words))
+    /// Whether it matches any one of these.
+    fn matches_any(&self, asked: &[Query]) -> bool {
+        asked.iter().any(|q| self.matches(q))
     }
 
-    /// Whether every one of `words` (folded: [`query_words`]) is in the text, or names its
-    /// Chinese by pinyin (the module's rules).
-    pub fn matches(&self, words: &[String]) -> bool {
-        words.iter().all(|w| self.text.contains(w.as_str()) || (!self.pinyin.is_empty() && pinyin_matches(&self.pinyin, w)))
+    /// Whether every word asked for is in the text, or names its Chinese by pinyin (the module's
+    /// rules).
+    pub fn matches(&self, query: &Query) -> bool {
+        query.0.iter().all(|w| self.text.contains(w.as_str()) || (!self.pinyin.is_empty() && pinyin_matches(&self.pinyin, w)))
     }
 }
 
@@ -296,18 +316,7 @@ fn initials_from(run: &str, q: &[u8]) -> bool {
 }
 
 /// Whether every word is in the item's metadata (without case or diacritics, Chinese by pinyin).
-pub fn matches(item: &Item, words: &[String]) -> bool {
-    let words: Vec<String> = words.iter().map(|w| fold_search(w)).collect();
-    haystack(item).matches(&words)
-}
-
-/// A query's words, folded as the haystack is: what `hay_matches` takes.
-pub fn query_words(query: &str) -> Vec<String> {
-    query.split_whitespace().map(fold_search).collect()
-}
-
-/// Whether every one of `words` (folded: `query_words`) matches `hay` (a `haystack`, kept from
-/// before): `matches` for a list that searches the same items on every keystroke.
-pub fn hay_matches(hay: &Hay, words: &[String]) -> bool {
-    hay.matches(words)
+/// A list that searches the same items on every keystroke keeps their [`Hay`]s and asks those.
+pub fn matches(item: &Item, query: &Query) -> bool {
+    haystack(item).matches(query)
 }

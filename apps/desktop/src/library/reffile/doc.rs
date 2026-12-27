@@ -308,12 +308,12 @@ impl Doc {
             return;
         };
         let c = &c.now;
-        let words = search::query_words(&self.search.text);
+        let query = search::Query::new(&self.search.text);
         let order = match self.sort {
             Some((column, down)) => listing::sorted(&c.items, &c.rows, column, down, |_| None),
             None => (0..c.rows.len()).collect(),
         };
-        self.visible = order.into_iter().filter(|&i| search::hay_matches(&c.rows[i].hay, &words)).collect();
+        self.visible = order.into_iter().filter(|&i| c.rows[i].hay.matches(&query)).collect();
     }
 
     /// What the file holds now is `file`.
