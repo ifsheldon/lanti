@@ -218,15 +218,15 @@ pub fn export(a: &ExportArgs, g: &Global) -> Result<(), Fail> {
 
 // ---- annotate import ----
 
-/// The marks `a.file` brings, and what they were read from.
-fn read_marks(a: &ImportArgs, to: &ItemRef, password: Option<&str>) -> Result<(exchange::Brought, &'static str), Fail> {
+/// The marks `a.file` brings, and what they were read from. `pdf` is `to`'s, open.
+fn read_marks(a: &ImportArgs, to: &ItemRef, pdf: &Input, password: Option<&str>) -> Result<(exchange::Brought, &'static str), Fail> {
     if let Some(r) = item_ref::item_ref(&a.file) {
         let r = r?;
         if r.path != to.path {
             return Err(Fail::usage(format!("{} is another item's PDF", a.file)).hint(format!("`{BIN} annotate export {} -o FILE.xfdf` writes its annotations to a file to import", a.file)));
         }
         let hidden = annotate::read(&r.item.dir).map_err(fail)?;
-        let b = bring(&*Input::open(&r.path.to_string_lossy(), password)?, password, &hidden.hidden(&r.file), a.which)?;
+        let b = bring(pdf, password, &hidden.hidden(&r.file), a.which)?;
         let source = source_name(b.source);
         return Ok((b, source));
     }
@@ -244,8 +244,8 @@ fn read_marks(a: &ImportArgs, to: &ItemRef, password: Option<&str>) -> Result<(e
 pub fn import(a: &ImportArgs, g: &Global) -> Result<(), Fail> {
     let password = a.password.get()?;
     let r = item_named(&a.to)?;
-    let (brought, source) = read_marks(a, &r, password)?;
     let input = Input::open(&r.path.to_string_lossy(), password)?;
+    let (brought, source) = read_marks(a, &r, &input, password)?;
     let done = exchange::import(&r.item.dir, &r.file, &open(&input, password)?, brought, Run::dry_if(a.dry_run)).map_err(fail)?;
     let doc = LibAnnotateImportDoc {
         schema: schema("lib-annotate-import"),

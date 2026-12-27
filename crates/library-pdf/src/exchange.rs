@@ -107,9 +107,13 @@ impl Pdf {
     }
 
     /// The attachment `file` of the item at `dir`, with what was recognised on its scanned pages:
-    /// a mark brought onto one gets its text from that.
+    /// a mark brought onto one gets its text from that. When that can't be read, the marks come
+    /// without it: opening the PDF is where the person hears of it.
     pub fn attachment(dir: &Path, file: &str, password: Option<&str>) -> Result<Pdf> {
-        Pdf::of(&ocr::open(dir, file, password)?, password).map_err(|e| e.at(dir.join(file)))
+        let path = dir.join(file);
+        let doc = Document::open_with_password(&path, password).map_err(|e| of_engine(e).at(&path))?;
+        drop(ocr::apply(&doc, dir, file));
+        Pdf::of(&doc, password).map_err(|e| e.at(path))
     }
 
     /// One that is open already, with this password. What was recognised on its scanned pages
