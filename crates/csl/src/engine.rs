@@ -11,6 +11,7 @@ use icu_locale_core::Locale as Tag;
 use roxmltree::Document;
 
 use crate::blob::{Blob, Decor};
+use crate::case::Letters;
 use crate::format::Format;
 use crate::item::{Cite, Item};
 use crate::locale::{Gender, Locale, Spec, resolve};
@@ -129,6 +130,8 @@ pub struct Tmp {
     pub use_group_delimiter: bool,
     pub splice: String,
     pub last_names: Option<String>,
+    /// How the entry's language writes capitals.
+    pub letters: Option<Letters>,
     pub authors_wanted: bool,
     pub authors: Option<String>,
     pub years_used: Vec<String>,
@@ -152,6 +155,8 @@ pub struct Tmp {
     pub named: bool,
     pub last_rendered_name: Option<Vec<String>>,
     pub label_blob: Option<Blob>,
+    /// `<names>` without a form only said whose names those around it write.
+    pub stood_in: bool,
 
     /// Open levels of the columns.
     pub first_column: bool,
@@ -351,10 +356,8 @@ fn locale(style: roxmltree::Node<'_, '_>, words: Words<'_>, spec: &Spec, main: b
     }
     let own: Vec<_> = style.children().filter(|n| n.tag_name().name() == "locale").collect();
     let lang = |n: &roxmltree::Node<'_, '_>| n.attributes().find(|a| a.name() == "lang").map(|a| a.value().to_owned());
-    for want in [None, Some(&spec.bare), Some(&spec.base), Some(&spec.best)] {
-        if want == Some(&spec.best) && spec.best == spec.base {
-            break;
-        }
+    let best = (spec.best != spec.base).then_some(&spec.best);
+    for want in [None, Some(&spec.bare), Some(&spec.base)].into_iter().chain(best.map(Some)) {
         for n in own.iter().filter(|n| lang(n).as_ref() == want) {
             out.lay(*n);
         }

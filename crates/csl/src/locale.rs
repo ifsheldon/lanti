@@ -219,10 +219,10 @@ impl Locale {
             if gender.is_some() {
                 gendered.push(name.to_owned());
             }
-            let part = |p: &str| t.children().find(|c| c.tag_name().name() == p).and_then(|c| c.text()).unwrap_or_default().to_owned();
+            let part = |p: &str| t.children().find(|c| c.tag_name().name() == p).map(said).unwrap_or_default();
             let form = t.attribute("form").filter(|f| !f.is_empty()).unwrap_or("long").to_owned();
             let plural = t.children().any(|c| c.tag_name().name() == "multiple");
-            let (one, many) = if plural { (part("single"), Some(part("multiple"))) } else { (t.text().unwrap_or_default().to_owned(), None) };
+            let (one, many) = if plural { (part("single"), Some(part("multiple"))) } else { (said(t), None) };
             self.terms.entry(name.to_owned()).or_default().set(Form { gender, form, one, many });
         }
         let supplement = self.terms.entry("supplement".to_owned()).or_default();
@@ -322,4 +322,10 @@ impl Locale {
         }
         s + suffix.unwrap_or_default()
     }
+}
+
+/// An element's words on one line; a gap alone is none.
+fn said(n: roxmltree::Node<'_, '_>) -> String {
+    let s = n.text().unwrap_or_default();
+    if s.bytes().all(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n')) { String::new() } else { s.replace("\r\n", " ").replace(['\r', '\n'], " ") }
 }

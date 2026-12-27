@@ -269,7 +269,7 @@ impl Engine {
             self.t.names.use_last = self.t.et_al_last.or(Some(last));
             (self.t.et_al_min.filter(|n| *n > 0).or(opts.min), self.t.et_al_first.filter(|n| *n > 0).or(opts.first))
         };
-        let (min, first) = (min.unwrap_or(0), first.unwrap_or(1));
+        let (min, first) = (min.unwrap_or(0), first.unwrap_or(usize::MAX));
         if self.t.et_al_min.unwrap_or(0) == 0 {
             self.t.et_al_min = Some(min);
         }

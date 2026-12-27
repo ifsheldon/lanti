@@ -226,7 +226,7 @@ impl Engine {
     pub fn cased(&self, c: case::Case, s: &str) -> String {
         let l = &self.locales[self.lang];
         let small = self.title_language().then_some(l.small.as_ref().or(self.locales[self.main].small.as_ref())).flatten();
-        case::apply(c, s, l.letters, small)
+        case::apply(c, s, self.t.letters.unwrap_or(l.letters), small)
     }
 
     fn escape_to(&self, s: &str, out: &mut String) {
@@ -378,6 +378,11 @@ impl Engine {
             }
         }
         let Some(parent) = parent else {
+            if split > 1 {
+                let tail = out.split_off(split);
+                let start = self.join(out, "", None);
+                out = std::iter::once(start).filter(|p| !matches!(p, Piece::Text(s) if s.is_empty())).chain(tail).collect();
+            }
             return out;
         };
         if !parent.decor.is_empty() || !parent.suffix.is_empty() {

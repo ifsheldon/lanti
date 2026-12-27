@@ -389,7 +389,8 @@ impl Engine {
                     }
                     let delimiter = p.range.clone().filter(|r| !r.is_empty()).or_else(|| self.term("year-range-delimiter", "long", Some(0), None)).unwrap_or_default();
                     self.write_some(&delimiter, &Look::default());
-                    let mut b = Blob::default();
+                    // The end's parts stand apart as the date's own do.
+                    let mut b = Blob::new(Body::Many(Vec::new()), &Look { prefix: String::new(), suffix: String::new(), ..form.look.clone() });
                     for l in later.drain(..) {
                         b.push(l);
                     }
@@ -432,9 +433,8 @@ impl Engine {
         let successor = area.group_delimiter.as_ref().or(area.year_suffix_delimiter.as_ref()).cloned().unwrap_or_else(|| self.layout_delimiter().to_owned());
         let ranged = area.collapse == Collapse::YearSuffixRanged;
         let range = if ranged { self.term("citation-range-delimiter", "long", Some(0), None) } else { None };
-        let splice = if in_date { self.layout_delimiter().to_owned() } else { String::new() };
         let mut b = Blob::new(Body::default(), look);
-        b.num = Some(Box::new(Num { num: i64::try_from(n).unwrap_or(0), numeral: Numeral::Suffix, successor, range, splice, delimited: in_date, ..Num::default() }));
+        b.num = Some(Box::new(Num { num: i64::try_from(n).unwrap_or(0), numeral: Numeral::Suffix, successor, range, delimited: in_date, ..Num::default() }));
         self.write_blob(b)
     }
 }

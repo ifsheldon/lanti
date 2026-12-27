@@ -120,6 +120,7 @@ impl Engine {
     pub fn cite_start(&mut self, item: &Rc<Item>, cite: Option<Rc<Cite>>, request: Option<Config>) -> Restore {
         let t = &mut self.t;
         t.item = Rc::clone(item);
+        t.letters = item.language.as_deref().map(crate::case::Letters::of);
         t.renders = false;
         t.probably_rendered = false;
         t.numbers.clear();
@@ -222,7 +223,8 @@ impl Engine {
         }
         if let Some(l) = layout {
             self.run(&l.nodes);
-            if !citing {
+            let ends = area.layouts.iter().any(|l| !l.look.suffix.is_empty());
+            if !citing && ends {
                 let suffix = l.look.suffix.clone();
                 if let Some(top) = self.t.stack.last_mut() {
                     if style.displays {
@@ -233,10 +235,10 @@ impl Engine {
                         top.suffix = suffix;
                     }
                 }
-                if self.t.other_column {
-                    self.t.other_column = false;
-                    self.close();
-                }
+            }
+            if self.t.other_column {
+                self.t.other_column = false;
+                self.close();
             }
         }
         if own.is_some() {
@@ -272,10 +274,11 @@ impl Engine {
             b.names.clone_from(&self.t.settings.names);
             b.givens.clone_from(&self.t.settings.givens);
         }
+        let inside = self.locales[self.main].punct_in_quote;
         for b in &mut self.t.root {
             b.purge();
         }
-        adjust(&mut self.t.root, false);
+        adjust(&mut self.t.root, inside);
         let out = self.finish_text();
         (self.t.area, self.t.plain, self.t.just_looking) = was;
         self.t.groups = groups;
@@ -370,7 +373,7 @@ impl Engine {
                 f.prefix = prefix;
             }
         }
-        adjust(&mut blobs, false);
+        adjust(&mut blobs, self.locales[self.main].punct_in_quote);
         let last = blobs.len().saturating_sub(1);
         let mut out: Vec<Piece> = Vec::new();
         let silent = cites.last().is_some_and(|c| c.suppress_author);
@@ -536,13 +539,15 @@ impl Engine {
     /// Which cites repeat one before: those in the text and those in notes apart.
     fn place(&mut self, list: &[Citation], all: &mut [Vec<Cite>]) {
         let mut touched: Vec<usize> = Vec::new();
-        for cites in all.iter() {
+        for (cites, c) in all.iter().zip(list) {
+            let note = (c.note > 0).then_some(c.note);
             let mut seen: Vec<usize> = Vec::new();
             for c in cites {
                 if !seen.contains(&c.item) {
                     seen.push(c.item);
                     if let Some(e) = self.registry.entries.get_mut(c.item) {
                         e.cited += 1;
+                        e.first_note = e.first_note.or(note);
                     }
                 }
             }
@@ -666,10 +671,11 @@ impl Engine {
                     b.prefix.insert_str(0, &main.look.prefix);
                 }
             }
+            let inside = self.locales[self.main].punct_in_quote;
             for b in &mut self.t.root {
                 b.purge();
             }
-            adjust(&mut self.t.root, true);
+            adjust(&mut self.t.root, inside);
             let mut s = self.finish_text();
             if s.is_empty() && style.mode == Mode::Numeric {
                 let n = out.entries.len() + 1;

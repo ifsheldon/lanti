@@ -53,9 +53,9 @@ impl Person {
         [&self.non_dropping, &self.family, &self.given, &self.dropping, &self.suffix, &self.literal].map(String::as_str).concat()
     }
 
-    /// Whether it has a family name, and isn't an organisation.
+    /// Whether it isn't an organisation.
     pub const fn is_person(&self) -> bool {
-        !self.family.is_empty()
+        self.literal.is_empty()
     }
 }
 

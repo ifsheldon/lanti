@@ -148,6 +148,9 @@ impl Engine {
             self.t.et_al_first = o.first.or(self.t.et_al_first);
             self.t.et_al_last = o.last.or(self.t.et_al_last);
             self.key(k, &item);
+            self.t.et_al_min = None;
+            self.t.et_al_first = None;
+            self.t.et_al_last = None;
             self.close();
             let s = self.finish_text();
             out.push((!s.is_empty()).then(|| s.replace(' ', self.sort_sep()) + self.sort_sep()));

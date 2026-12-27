@@ -242,7 +242,7 @@ fn downward(b: &mut Blob, in_quote: bool) {
                     cut_first(suffix);
                 }
             }
-            if kid.suffix.ends_with(' ') && suffix.starts_with(' ') {
+            if kid.suffix.ends_with([' ', '\u{a0}']) && suffix.starts_with(' ') {
                 cut_first(suffix);
             }
             if let Some(c) = first(&kid.suffix).filter(|c| or_space(*c)) {

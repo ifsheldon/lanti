@@ -133,6 +133,7 @@ impl Engine {
     pub fn names(&mut self, n: &Names) {
         self.element(n.place, &n.look, Kind::Names, &n.variables, false, &[], |e, left| {
             if n.name.is_none() {
+                e.t.stood_in = true;
                 e.names_instead(left);
                 return;
             }
@@ -188,7 +189,7 @@ impl Engine {
                 Kind::Names => true,
                 _ => false,
             };
-            if again {
+            if again && !std::mem::take(&mut self.t.stood_in) {
                 self.again();
             }
             if kind != Kind::Group {

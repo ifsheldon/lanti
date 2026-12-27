@@ -501,7 +501,7 @@ fn get<'a>(a: &'a Attrs, k: &str) -> Option<&'a str> {
 }
 
 fn list(s: &str) -> impl Iterator<Item = &str> {
-    s.split(char::is_whitespace)
+    s.split_whitespace()
 }
 
 /// The decorations, in the order citeproc-js puts them on.
