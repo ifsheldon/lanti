@@ -53,6 +53,8 @@ fn entries_are_laid_out_in_a_style() {
     let doc: serde_json::Value = serde_json::from_str(&cite(&["--bibliography", "--style", "bluebook-law-review", "--json"])).unwrap();
     assert_eq!((doc["kind"].as_str(), doc["entries"].as_array().map(Vec::len)), (Some("citations"), Some(2)), "a style without a list of references");
     assert_eq!(lib(&p, &root, &["cite", "he2016", "--style", "nope"]).status.code(), Some(2));
+    assert_eq!(cite(&["--each"]), "(He et al., 2016)\n(张 et al., 2020)\n");
+    assert_eq!(lib(&p, &root, &["cite", "he2016", "--locale", "xx"]).status.code(), Some(2), "a language there are no words for");
 }
 
 #[test]
@@ -96,6 +98,9 @@ fn a_style_of_ones_own() {
     assert!(o.status.code() == Some(1) && said.contains("bad.csl:3: there is no variable titel; is it title?") && said.contains("no macro gone"), "{said}");
     std::fs::write(p.join("not.csl"), "<html/>").unwrap();
     assert_eq!(lib(&p, &root, &["style", "add", "not.csl"]).status.code(), Some(4));
+    // Taken, it would be among one's own and never read.
+    std::fs::write(p.join("huge.csl"), style("x").replace("example.org/mine", "example.org/huge") + &" ".repeat(8 << 20)).unwrap();
+    assert!(!lib(&p, &root, &["style", "add", "huge.csl"]).status.success() && !ok(&p, &root, &["style", "list"]).contains("huge"));
     assert_eq!(lib(&p, &root, &["style", "remove", "apa"]).status.code(), Some(2), "it comes with the program");
 }
 

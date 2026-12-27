@@ -9,6 +9,7 @@ use std::path::{Component, Path, PathBuf};
 
 /// The largest file read as a style: the longest there is has 0.4 MB.
 pub const LARGEST: u64 = 8 << 20;
+const TOO_LARGE: &str = "a style has 8 MB at most";
 
 /// A style ready to be used.
 #[derive(Clone, Debug)]
@@ -45,13 +46,17 @@ pub(crate) fn short_id(id: &str) -> &str {
     id.trim_end_matches('/').rsplit('/').next().unwrap_or(id)
 }
 
-/// A style's file: a plain file, and no larger than one can be. A project names it, and a project may
-/// be anyone's.
-fn read(path: &Path) -> std::io::Result<String> {
-    let large = || std::io::Error::other("a style has 8 MB at most");
+/// A style's file: a plain file (a pipe would be waited for without end), and no larger than one can
+/// be. A project names it, and a project may be anyone's.
+pub fn read(path: &Path) -> std::io::Result<String> {
+    use std::io::{Error, ErrorKind};
+    let large = || Error::new(ErrorKind::FileTooLarge, TOO_LARGE);
     let about = std::fs::metadata(path)?;
+    if about.is_dir() {
+        return Err(ErrorKind::IsADirectory.into());
+    }
     if !about.is_file() {
-        return Err(std::io::Error::other("it isn't a file"));
+        return Err(Error::other("it isn't a file"));
     }
     let mut text = String::new();
     let file = std::fs::File::open(path)?;
@@ -245,14 +250,17 @@ impl Styles {
         (!there).then(|| no_parent(short_id(id), parent))
     }
 
+    /// The language styles are written in when `lang` is asked for: itself, else one near it. None when
+    /// there are no words for it.
+    pub fn language(lang: &str) -> Option<&'static str> {
+        let all = Pack::get().ok()?.languages();
+        let bare = |l: &str| l.split('-').next().unwrap_or_default().to_ascii_lowercase();
+        all.iter().find(|l| l.eq_ignore_ascii_case(lang)).or_else(|| all.iter().find(|l| bare(l) == bare(lang))).copied()
+    }
+
     /// The words of a language, for the engine: its own locale, else one of the same language.
     pub(crate) fn words(lang: &str) -> Option<String> {
-        let pack = Pack::get().ok()?;
-        pack.locale(lang).or_else(|| {
-            let bare = lang.split('-').next()?;
-            let near = pack.languages().into_iter().find(|l| l.split('-').next() == Some(bare))?;
-            pack.locale(near)
-        })
+        Pack::get().ok()?.locale(Self::language(lang)?)
     }
 
     /// What the style `xml` is, and which of the person's own [`Self::add`] would put it in the place of.
@@ -264,6 +272,10 @@ impl Styles {
 
     /// Puts a style with the person's own. `path`: where it was, for the name of one without an id.
     pub fn add(&self, xml: &str, path: &Path) -> Result<(Entry, Added)> {
+        // It would be passed over among the person's own ever after.
+        if u64::try_from(xml.len()).is_ok_and(|n| n > LARGEST) {
+            return Err(Error::new("invalid_style", TOO_LARGE));
+        }
         let e = describe(xml, path)?;
         // One that can't be used isn't taken: its parent is there, and the engine reads it.
         self.ready(e.clone(), Some(xml.to_owned())).and_then(|s| crate::render::usable(&s).map_err(|e| unusable(&e)))?;

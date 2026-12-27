@@ -9,6 +9,7 @@ use clap::{Args, ValueEnum};
 use lanti_csl::{Cite, Format};
 use lanti_library::bibliography::{LeftOut, Which};
 use lanti_library::fsio;
+use lanti_styles::Styles;
 use lanti_styles::render::{How, Sheet, page};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -61,11 +62,14 @@ impl From<FormatArg> for Format {
 #[derive(Args, Debug)]
 pub struct CiteArgs {
     /// The items, by their citation keys: those given are one citation, `(Doe, 2009; Roe, 2012)`.
-    #[arg(value_name = "KEY", value_parser = super::item_ref::key_arg, required_unless_present_any = ["collection", "bibliography"])]
+    #[arg(value_name = "KEY", value_parser = super::item_ref::key_arg, required_unless_present_any = ["collection", "bibliography", "each"])]
     pub keys: Vec<String>,
     /// The list of references instead: of the items given, or of the whole project without any.
     #[arg(long)]
     pub bibliography: bool,
+    /// Each item's citation by itself, one after the other, instead of the list of references: of the items given, or of the whole project without any.
+    #[arg(long, conflicts_with = "bibliography")]
+    pub each: bool,
     /// The list of references of what is in this collection and those under it.
     #[arg(long, value_name = "PATH", conflicts_with = "keys")]
     pub collection: Option<String>,
@@ -76,16 +80,16 @@ pub struct CiteArgs {
     #[arg(long, value_name = "LANG")]
     pub locale: Option<String>,
     /// The place in the item cited: `"p. 5"`, `"chap. 3"`, `"fig. 2"`; a number alone is a page. For one item.
-    #[arg(long, value_name = "PLACE", conflicts_with_all = ["bibliography", "collection"])]
+    #[arg(long, value_name = "PLACE", conflicts_with_all = ["bibliography", "collection", "each"])]
     pub locator: Option<String>,
     /// Text before the citation, inside its brackets: `"see "`.
-    #[arg(long, value_name = "TEXT", conflicts_with_all = ["bibliography", "collection"])]
+    #[arg(long, value_name = "TEXT", conflicts_with_all = ["bibliography", "collection", "each"])]
     pub prefix: Option<String>,
     /// Text after it.
-    #[arg(long, value_name = "TEXT", conflicts_with_all = ["bibliography", "collection"])]
+    #[arg(long, value_name = "TEXT", conflicts_with_all = ["bibliography", "collection", "each"])]
     pub suffix: Option<String>,
     /// Leave the authors out, for a sentence that names them: `(2009)`.
-    #[arg(long, conflicts_with_all = ["bibliography", "collection"])]
+    #[arg(long, conflicts_with_all = ["bibliography", "collection", "each"])]
     pub suppress_author: bool,
     /// Give the web address of articles that have page numbers too.
     #[arg(long)]
@@ -118,7 +122,7 @@ pub struct LibCiteDoc {
     locale: String,
     /// `html`, `rtf`, `markdown` or `text`.
     format: String,
-    /// `citation`, `bibliography`, or `citations`: the style has no list of references, so each item's citation is listed.
+    /// `citation`, `bibliography`, or `citations`: each item's by itself, with --each or in a style that has no list of references.
     kind: String,
     entries: Vec<CitedDoc>,
     /// Items left out: their ref.bib doesn't read, or they are another project's, linked here, and aren't there.
@@ -131,7 +135,7 @@ pub struct LibCiteDoc {
 }
 
 pub(super) fn run(a: &CiteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
-    let listed = a.bibliography || a.collection.is_some();
+    let listed = a.bibliography || a.each || a.collection.is_some();
     if a.keys.len() > 1 && (a.locator.is_some() || a.prefix.is_some() || a.suffix.is_some() || a.suppress_author) {
         return Err(Fail::usage("--locator, --prefix, --suffix and --suppress-author are for one item"));
     }
@@ -145,7 +149,15 @@ pub(super) fn run(a: &CiteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail
         crate::confine::read(&if own { p.root.join(asked).to_string_lossy().into_owned() } else { asked.to_owned() })?;
     }
     let style = if own { own_styles().of_project(&p.root, asked) } else { own_styles().find(asked) }.map_err(failed)?;
-    let lang = a.locale.as_deref().or(p.config.locale.as_deref()).unwrap_or("en-US");
+    if let Some(l) = a.locale.as_deref().filter(|l| Styles::language(l).is_none()) {
+        return Err(Fail::usage(format!("--locale {l}: styles aren't written in that language here; en-GB, zh-CN and fr-FR are some they are")));
+    }
+    let lang = a.locale.as_deref().or(p.config.locale.as_deref()).map_or("en-US", |l| {
+        Styles::language(l).unwrap_or_else(|| {
+            warn(format!("styles aren't written in the project's language, {l}; this is in American English"));
+            "en-US"
+        })
+    });
     if let (Some(own), Some(asked)) = (&style.locale, &a.locale)
         && own != asked
     {
@@ -172,7 +184,7 @@ pub(super) fn run(a: &CiteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail
     let mut sheet = Sheet::new(&style, &entries, How { format: format.into(), lang, addresses: a.urls }).map_err(failed)?;
     let key = |i: usize| entries.get(i).map(|e| e.key.clone()).unwrap_or_default();
     let (kind, text, cited) = if listed {
-        let list = sheet.list();
+        let list = if a.each { sheet.one_by_one() } else { sheet.list() };
         let cited = list.entries.into_iter().map(|(i, text)| CitedDoc { keys: vec![key(i)], text }).collect::<Vec<_>>();
         (if list.citations { "citations" } else { "bibliography" }, list.text, cited)
     } else {

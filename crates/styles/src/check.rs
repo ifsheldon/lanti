@@ -4,6 +4,10 @@ use crate::render::usable;
 use crate::shelf::{Style, Styles};
 use lanti_csl::Error as Bad;
 use roxmltree::{Document, Node};
+use std::collections::HashMap;
+
+/// How many problems are looked for: whoever has so many has written something else than a style.
+pub const MOST: usize = 1000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Problem {
@@ -72,18 +76,20 @@ fn distance(a: &str, b: &str) -> usize {
     row.last().copied().unwrap_or(0)
 }
 
-/// Everything wrong with the style, by line; nothing for a sound one. `styles`: where the one is that
+/// What is wrong with the style, by line, [`MOST`] of it at most; nothing for a sound one. `styles`: where the one is that
 /// it may be another name of.
 pub fn check(xml: &str, styles: &Styles) -> Vec<Problem> {
     let doc = match Document::parse(xml) {
         Ok(d) => d,
         Err(e) => return vec![Problem { line: usize::try_from(e.pos().row).unwrap_or(1), message: format!("the XML breaks off here: {e}"), fatal: true }],
     };
-    let line = |n: Node| usize::try_from(doc.text_pos_at(n.range().start).row).unwrap_or(1);
+    // Where each line ends, once: the document would count them from the top for every problem.
+    let ends: Vec<usize> = xml.bytes().enumerate().filter(|(_, b)| *b == b'\n').map(|(i, _)| i).collect();
+    let line = |n: Node| ends.partition_point(|end| *end < n.range().start) + 1;
     let root = doc.root_element();
     let mut out = Vec::new();
     let info = |name: &str| root.children().find(|n| n.tag_name().name() == "info").and_then(|i| i.children().find(|n| n.tag_name().name() == name)).and_then(|n| n.text()).is_some_and(|t| !t.trim().is_empty());
-    let named = |name: &str| root.children().find(|m| m.tag_name().name() == "macro" && m.attribute("name") == Some(name));
+    let macros: HashMap<&str, Node> = root.children().rev().filter(|m| m.tag_name().name() == "macro").filter_map(|m| Some((m.attribute("name")?, m))).collect();
     let style = Style { id: String::new(), title: String::new(), xml: xml.to_owned(), locale: None, parent: None };
     match lanti_csl::head(xml).and_then(|h| if h.parent.is_some() { Ok(Some(h)) } else { usable(&style).map(|()| None) }) {
         Ok(None) => {}
@@ -95,7 +101,7 @@ pub fn check(xml: &str, styles: &Styles) -> Vec<Problem> {
         }
         Err(e) => {
             let at = match &e {
-                Bad::Loop(m) => named(m).map(line),
+                Bad::Loop(m) => macros.get(m.as_str()).map(|m| line(*m)),
                 _ => None,
             };
             out.push(Problem { line: at.unwrap_or_else(|| line(root)), message: e.to_string(), fatal: true });
@@ -104,26 +110,38 @@ pub fn check(xml: &str, styles: &Styles) -> Vec<Problem> {
             }
         }
     }
-    let mut say = |n: Node, message: String| out.push(Problem { line: line(n), message, fatal: false });
+    let say = |out: &mut Vec<Problem>, n: Node, message: String| {
+        if out.len() < MOST {
+            out.push(Problem { line: line(n), message, fatal: false });
+        }
+    };
     for need in ["id", "title"] {
         if !info(need) {
-            say(root, format!("the style's info has no {need}"));
+            say(&mut out, root, format!("the style's info has no {need}"));
         }
     }
-    let known = |n: &Node| n.is_element() && !n.ancestors().any(|a| a.tag_name().name() == "info");
-    for n in root.descendants().filter(known) {
+    // Down the tree, past what `info` has in it, which isn't laid out.
+    let mut next = vec![root];
+    while let Some(n) = next.pop() {
+        if out.len() >= MOST {
+            break;
+        }
+        if !n.is_element() || n.tag_name().name() == "info" {
+            continue;
+        }
+        next.extend(n.children().rev());
         let name = n.tag_name().name();
         if !ELEMENTS.contains(&name) {
-            say(n, unknown("element", name, ELEMENTS));
+            say(&mut out, n, unknown("element", name, ELEMENTS));
             continue;
         }
         for a in n.attributes().filter(|a| a.namespace().is_none()) {
             let words = || a.value().split_whitespace();
             match a.name() {
-                "macro" if named(a.value()).is_none() => say(n, format!("there is no macro {}: nothing is written here", a.value())),
-                "variable" | "is-numeric" | "is-uncertain-date" => words().filter(|v| !VARIABLES.contains(v)).for_each(|v| say(n, unknown("variable", v, VARIABLES))),
-                "type" if matches!(name, "if" | "else-if") => words().filter(|v| !TYPES.contains(v)).for_each(|v| say(n, unknown("type", v, TYPES))),
-                k if !ATTRIBUTES.contains(&k) => say(n, unknown("attribute", k, ATTRIBUTES)),
+                "macro" if !macros.contains_key(a.value()) => say(&mut out, n, format!("there is no macro {}: nothing is written here", a.value())),
+                "variable" | "is-numeric" | "is-uncertain-date" => words().filter(|v| !VARIABLES.contains(v)).take(MOST).for_each(|v| say(&mut out, n, unknown("variable", v, VARIABLES))),
+                "type" if matches!(name, "if" | "else-if") => words().filter(|v| !TYPES.contains(v)).take(MOST).for_each(|v| say(&mut out, n, unknown("type", v, TYPES))),
+                k if !ATTRIBUTES.contains(&k) => say(&mut out, n, unknown("attribute", k, ATTRIBUTES)),
                 _ => {}
             }
         }

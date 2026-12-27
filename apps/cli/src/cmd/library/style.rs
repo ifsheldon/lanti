@@ -9,7 +9,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use lanti_library::delete::Trash as _;
 use lanti_files::dirs;
 use lanti_library::net::{Address, DownloadOptions, Net};
-use lanti_styles::{Added, Entry, Error, Filter, Kind, LARGEST, Problem, Styles};
+use lanti_styles::{Added, Entry, Error, Filter, Kind, LARGEST, MOST, Problem, Styles};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -237,7 +237,7 @@ fn find(a: &StyleSearchArgs, g: &Global) -> Result<(), Fail> {
 fn text(from: &str) -> Result<(String, PathBuf), Fail> {
     if !(from.starts_with("https://") || from.starts_with("http://")) {
         crate::confine::read(from)?;
-        let text = std::fs::read_to_string(from).map_err(|e| Fail::io(e.to_string()).file(from))?;
+        let text = lanti_styles::read(Path::new(from)).map_err(|e| Fail::io(e.to_string()).file(from))?;
         return Ok((text, PathBuf::from(from)));
     }
     let tmp = reader_core::private::create_in(&std::env::temp_dir(), "style-", ".csl").map_err(|e| Fail::io(e.to_string()))?.0;
@@ -300,5 +300,9 @@ fn check(a: &StyleCheckArgs, g: &Global) -> Result<(), Fail> {
         }
         return Ok(());
     }
-    Err(Fail { reported: g.json, ..Fail::of("problems_found", if n == 1 { "1 problem".into() } else { format!("{n} problems") }) })
+    Err(Fail { reported: g.json, ..Fail::of("problems_found", match n {
+        1 => "1 problem".into(),
+        MOST.. => format!("{n} problems, and maybe more"),
+        _ => format!("{n} problems"),
+    }) })
 }

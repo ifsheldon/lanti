@@ -1,6 +1,6 @@
 //! A style read from its XML into what is run: citeproc-js' tokens, as a tree.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use roxmltree::{Document, Node as Xml};
 
@@ -637,7 +637,10 @@ impl DateLook {
 }
 
 struct Compiler<'a, 'i> {
-    root: Xml<'a, 'i>,
+    /// The first macro of each name.
+    macros: HashMap<&'a str, Xml<'a, 'i>>,
+    /// The names of those called that there aren't.
+    absent: HashSet<String>,
     style: Style,
     by_name: HashMap<(bool, &'a str), usize>,
     /// In a `<sort>`, whose macros are compiled apart: what names take over from those before them
@@ -731,7 +734,9 @@ impl Style {
         names.sort_separator.get_or_insert_with(|| ", ".to_owned());
         let default_locale = style.default_locale.clone().unwrap_or_else(|| locale.to_owned());
         let mut c = Compiler {
-            root,
+            // The first of a name stands: it is put in last.
+            macros: root.children().rev().filter(|m| m.tag_name().name() == "macro").filter_map(|m| Some((m.attribute("name")?, m))).collect(),
+            absent: HashSet::new(),
             style,
             by_name: HashMap::new(),
             sorting: false,
@@ -917,8 +922,8 @@ impl<'a, 'i> Compiler<'a, 'i> {
             }
             return Ok(i);
         }
-        let Some(n) = elements(self.root).find(|m| m.tag_name().name() == "macro" && m.attribute("name") == Some(name)) else {
-            if !self.style.missing.iter().any(|m| m == name) {
+        let Some(&n) = self.macros.get(name) else {
+            if self.absent.insert(name.to_owned()) {
                 self.style.missing.push(name.to_owned());
             }
             self.style.macros.push(Macro::default());
