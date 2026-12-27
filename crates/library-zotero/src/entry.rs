@@ -149,6 +149,17 @@ fn complete(e: &mut Entry, item: &Item) {
             e.set(&to, escape(&plain_spans(value)));
         }
     }
+    // The export has the series' editors among the book's, who are others to a citation style.
+    let of_series: Vec<String> = item.creators.iter().filter(|c| c.kind == "seriesEditor").map(person).collect();
+    if !of_series.is_empty() {
+        let editors: Vec<String> = item.creators.iter().filter(|c| c.kind == "editor").map(person).collect();
+        if editors.is_empty() {
+            e.remove("editor");
+        } else {
+            e.set("editor", editors.join(" and "));
+        }
+        e.set("serieseditor", of_series.join(" and "));
+    }
     // Zotero's export puts every other role in one `collaborator` field: a director and a
     // producer can't be told apart there. Each role has a field here.
     e.remove("collaborator");

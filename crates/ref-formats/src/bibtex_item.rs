@@ -14,13 +14,13 @@
 //! files and full journal names. The citation key it makes is kept only as a placeholder: ingest
 //! gives every item its own (spec 4.1).
 
-use crate::bibtex::{Entry, Field, Part, Value, balanced, is_key, opens_entry};
+use crate::bibtex::{Entry, Field, Part, Value, balanced, is_key, named_lines, opens_entry};
 use crate::date::{MONTHS_SHORT, str_to_date, str_to_iso};
 use crate::html::unescape_html;
 use crate::ids::clean_doi;
 use crate::item::{Attachment, Creator, Item};
 use crate::pattern::re;
-use crate::schema::{field_valid, primary_creator};
+use crate::schema::{creator_in_lower, field_in_lower, field_valid, primary_creator, specific_for_base, type_in_lower};
 use crate::{Format, Reader, Source, latex, names};
 use regex::Regex;
 use std::sync::OnceLock;
@@ -136,7 +136,17 @@ const MORE_FIELDS: &[(&str, &str)] = &[
     ("eventtitle", "conferenceName"),
     ("pagetotal", "numPages"),
     ("library", "callNumber"),
+    ("venue", "eventPlace"),
+    ("origdate", "originalDate"),
+    ("origpublisher", "originalPublisher"),
+    ("origlocation", "originalPlace"),
 ];
+
+/// BibLaTeX's names for the kinds of article that Zotero has types for.
+const ARTICLES: &[(&str, &str)] = &[("magazine", "magazineArticle"), ("newspaper", "newspaperArticle")];
+
+/// What Zotero has no field for, under the name its `Extra` knows it by.
+const EXTRA_FIELDS: &[(&str, &str)] = &[("origtitle", "original-title"), ("eventdate", "event-date")];
 
 /// The Zotero fields that share BibTeX's `number`: the first the item has is written.
 pub const NUMBERS: [&str; 4] = ["reportNumber", "issue", "seriesNumber", "patentNumber"];
@@ -222,12 +232,42 @@ pub fn zotero_type(kind: &str) -> Option<&'static str> {
     READ_TYPES.iter().find(|(b, _)| *b == kind).map(|(_, z)| *z)
 }
 
+/// The type of what an entry is: its own, unless that says little (`misc`, `article`) and
+/// `entrysubtype` says it.
+fn type_of(e: &Entry, arxiv: bool) -> &'static str {
+    let sub = e.get("entrysubtype").map(|v| latex::clean(&v.latex())).unwrap_or_default();
+    let own = zotero_type(&e.kind);
+    let of_sub = if own == Some("journalArticle") {
+        ARTICLES.iter().find(|(b, _)| b.eq_ignore_ascii_case(&sub)).map(|(_, z)| *z)
+    } else if own.is_none() {
+        type_in_lower(&sub)
+    } else {
+        None
+    };
+    of_sub.or(own).unwrap_or(if arxiv { "preprint" } else { "document" })
+}
+
+/// A note's text, its lines that name a field (`Original Date: 1920`) lines still.
+fn note_lines(tex: &str, text: impl Fn(&str) -> String) -> String {
+    named_lines(tex).iter().map(|l| text(l)).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
+}
+
+/// An address as it is typed, where it was escaped as text is (`a\_b`).
+fn plain_url(raw: &str) -> String {
+    ['_', '&', '%', '#', '~', '$'].iter().fold(raw.to_string(), |s, c| if s.contains('\\') { s.replace(&format!("\\{c}"), &c.to_string()) } else { s })
+}
+
 /// The entry as an item; the macros its file defines are written out already.
 pub(crate) fn read(e: &Entry) -> Item {
+    read_as(e, |_, tex| latex::clean(&markup(tex)))
+}
+
+/// [`read`], each field's LaTeX made text by `rich`.
+pub(crate) fn read_as(e: &Entry, rich: impl Fn(&str, &str) -> String) -> Item {
     let field = |name: &str| e.get(name).map(|v| v.latex().into_owned());
     let text = |name: &str| field(name).map(|t| latex::clean(&t)).filter(|t| !t.is_empty());
     let arxiv = ["archiveprefix", "eprinttype"].iter().any(|f| text(f).is_some_and(|t| t.eq_ignore_ascii_case("arxiv")));
-    let ty = zotero_type(&e.kind).unwrap_or(if arxiv { "preprint" } else { "document" });
+    let ty = type_of(e, arxiv);
     let mut item = Item::new(ty);
     match e.kind.as_str() {
         "mastersthesis" => item.set("type", Some("Master's Thesis")),
@@ -237,10 +277,10 @@ pub(crate) fn read(e: &Entry) -> Item {
     if !e.key.is_empty() {
         item.set("citationKey", Some(e.key.as_str()));
     }
-    let (mut publisher, mut place) = (None, None);
+    let (mut publisher, mut place, mut words) = (None, None, None);
     for f in &e.fields {
         let raw = f.value.latex().into_owned();
-        let value = latex::clean(&markup(&raw));
+        let value = rich(&f.name, &raw);
         if value.is_empty() {
             continue;
         }
@@ -259,7 +299,7 @@ pub(crate) fn read(e: &Entry) -> Item {
             continue;
         }
         match f.name.as_str() {
-            "url" => item.set("url", Some(raw.trim())),
+            "url" => item.set("url", Some(plain_url(raw.trim()))),
             "subtitle" | "booksubtitle" => {
                 let of = if f.name == "subtitle" { "title" } else { "publicationTitle" };
                 let main = item.get(of).unwrap_or_default().trim().to_string();
@@ -286,17 +326,26 @@ pub(crate) fn read(e: &Entry) -> Item {
             "institution" | "organization" => publisher = Some(value),
             "location" => place = Some(value),
             "number" => {
+                // A paper's is its proceedings' in their series.
                 let of = match ty {
-                    "report" => "reportNumber",
                     "book" | "bookSection" => "seriesNumber",
-                    "patent" => "patentNumber",
-                    _ => "issue",
+                    "conferencePaper" if e.get("series").is_some() && e.get("seriesnumber").is_none() => "seriesNumber",
+                    _ if field_valid("issue", ty) => "issue",
+                    _ => specific_for_base(ty, "number").into_iter().chain(["number", "seriesNumber"]).find(|f| field_valid(f, ty) && e.get(&f.to_lowercase()).is_none_or(|_| *f == "number")).unwrap_or("issue"),
                 };
                 item.set(of, Some(value));
             }
             // Read together, after the loop.
             "year" | "month" | "day" => {}
-            "date" => item.set("date", Some(value)),
+            // `~` (about then) and `--` are the date's own, not LaTeX's.
+            "date" | "datetext" => {
+                let v = if raw.contains(['\\', '{']) { value } else { raw.trim().to_string() };
+                if f.name == "date" {
+                    item.set("date", Some(v));
+                } else {
+                    words = Some(v);
+                }
+            }
             "pages" => {
                 // `--` was cleaned to an en dash.
                 let of = if matches!(ty, "book" | "thesis" | "manuscript") { "numPages" } else { "pages" };
@@ -306,7 +355,7 @@ pub(crate) fn read(e: &Entry) -> Item {
             "howpublished" => item.add_extra_named("Published", &value),
             // `extra` is what the export writes `note` from, so it goes back there. The
             // translator makes it a note of the item's, which CSL JSON has no place for.
-            "note" | "addendum" => item.add_extra(&value),
+            "note" | "addendum" => item.add_extra(&note_lines(&raw, |line| rich(&f.name, line))),
             "lastchecked" | "urldate" => item.set("accessDate", Some(value)),
             "keywords" | "keyword" => item.tags = value.split([',', ';']).map(str::trim).filter(|t| !t.is_empty()).map(str::to_string).collect(),
             "comment" | "annote" | "annotation" | "review" | "notes" => item.notes.push(value),
@@ -325,7 +374,17 @@ pub(crate) fn read(e: &Entry) -> Item {
             }
             name => {
                 if let Some((label, _)) = EXTRA_IDS.iter().find(|(_, b)| *b == name) {
+                    if field_valid(label, ty) {
+                        item.set(label, Some(value));
+                    } else {
+                        item.add_extra_named(label, &value);
+                    }
+                } else if let Some((_, label)) = EXTRA_FIELDS.iter().find(|(b, _)| *b == name) {
                     item.add_extra_named(label, &value);
+                } else if let Some(role) = creator_in_lower(name, ty) {
+                    creators(&mut item, &raw, role);
+                } else if let Some(own) = field_in_lower(name, ty).filter(|f| !item.has(f)) {
+                    item.set(own, Some(value));
                 }
             }
         }
@@ -343,11 +402,20 @@ pub(crate) fn read(e: &Entry) -> Item {
     if !item.has("date")
         && let Some(year) = text("year")
     {
+        // Before the common era.
+        let year = year.strip_prefix('-').map_or_else(|| year.clone(), |y| format!("-{y:0>4}"));
         // `month` is a macro (`jun`), a number or a name; `1~jan` has the day in it.
         let day = text("day").map_or_default(|d| format!(" {d}"));
         let whole = text("month").map(|m| if m.bytes().all(|b| b.is_ascii_digit()) { format!("{year}-{m}{}", day.replace(' ', "-")) } else { format!("{m}{day} {year}") });
-        // A year that isn't one (`in press`) is kept as it is.
-        item.set("date", Some(whole.and_then(|w| str_to_iso(&w)).unwrap_or(year)));
+        // A year that isn't one (`in press`) is kept as it is. One before the common era has a sign.
+        let bce = if year.starts_with('-') { "-" } else { "" };
+        item.set("date", Some(whole.and_then(|w| str_to_iso(w.replace(" -", " ").trim_start_matches('-'))).map_or(year, |d| format!("{bce}{d}"))));
+    }
+    // What the date said before it was taken apart (`Spring 2020`), unless the year was changed since.
+    if let Some(w) = words
+        && item.get("date").is_none_or(|d| str_to_date(d).year == str_to_date(&w).year)
+    {
+        item.set("date", Some(w));
     }
     item
 }
@@ -467,6 +535,9 @@ pub fn write(item: &Item) -> Entry {
         }
     }
     let mut out = Entry::new(&ty, &cite_key(item));
+    if let Some((sub, _)) = ARTICLES.iter().find(|(_, z)| *z == item.item_type) {
+        field(&mut out, "entrysubtype", sub, How::Raw);
+    }
     for (bib, zotero) in FIELDS {
         if *zotero == "type" && thesis_type_cleared {
             continue;

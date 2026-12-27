@@ -968,6 +968,28 @@ impl Entry {
     }
 }
 
+/// The text in lines, each with its white space run together: a new one only where it names a field
+/// (`Original Date: 1920`), as the lines of Zotero's `Extra` do. Elsewhere a line's end is a space.
+pub(crate) fn named_lines(s: &str) -> Vec<String> {
+    let named = |line: &str| {
+        line.split_once(':').is_some_and(|(name, value)| {
+            let name = name.trim_start();
+            name.len() > 1 && name.starts_with(|c: char| c.is_ascii_alphabetic()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || b" -_.".contains(&b)) && value.starts_with(|c: char| c.is_whitespace())
+        })
+    };
+    let mut lines: Vec<String> = Vec::new();
+    for line in s.lines().map(collapse_ws).filter(|l| !l.is_empty()) {
+        match lines.last_mut() {
+            Some(last) if !named(&line) => {
+                last.push(' ');
+                last.push_str(&line);
+            }
+            _ => lines.push(line),
+        }
+    }
+    lines
+}
+
 fn canonical_value(name: &str, v: &Value) -> String {
     let verbatim = VERBATIM.contains(&name);
     // White space at a literal's edge is part of a concatenation (`jan # " 1"`): kept as one
@@ -978,7 +1000,7 @@ fn canonical_value(name: &str, v: &Value) -> String {
         if verbatim {
             return s.to_string();
         }
-        let mut c = collapse_ws(s);
+        let mut c = if name == "note" { named_lines(s).join("\n") } else { collapse_ws(s) };
         if !single {
             if s.starts_with(|ch: char| ch.is_whitespace()) {
                 c.insert(0, ' ');

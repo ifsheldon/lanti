@@ -1,5 +1,5 @@
 //! Dates: what a record's words for one say, as Zotero reads and writes them
-//! (`Zotero.Date.strToDate`, `strToISO`, `formatDate`), and the day a number of days is.
+//! (`Zotero.Date.strToDate`, `strToISO`, `formatDate`, `parseEDTF`), and the day a number of days is.
 //!
 //! Derived from Zotero's utilities (`date.js`), Copyright © 2009 Center for History and New
 //! Media, George Mason University, Fairfax, Virginia, USA. Licensed under the GNU Affero General
@@ -11,13 +11,14 @@ use std::fmt::Write as _;
 use std::sync::OnceLock;
 
 /// What `Zotero.Date.strToDate` reads from a date: the year and the month (0-based), in the
-/// en-US locale the framework runs in. Only these two are used (BibTeX's `year` and `month`, an
-/// ISO date for a preprint).
+/// en-US locale the framework runs in.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Date {
     pub year: Option<String>,
     pub month: Option<u32>,
     pub day: Option<u32>,
+    /// What is left of the words (`Spring`).
+    pub part: Option<String>,
 }
 
 impl Date {
@@ -26,6 +27,10 @@ impl Date {
     /// clock's time are nothing more.
     pub fn says_all(&self, date: &str) -> bool {
         static CLOCK: OnceLock<Regex> = OnceLock::new();
+        // About then, or a span (`2021-22`).
+        if edtf(date).is_some_and(|d| d.circa || d.end.is_some()) {
+            return false;
+        }
         let date = run_together(date).unwrap_or_else(|| date.to_string());
         let date = crate::pattern::re(&CLOCK, r"[T ]\d{1,2}:\d{2}[^ ]*").replace(&date, "");
         let mut left = [self.year.clone(), self.month.map(|m| (m + 1).to_string()), self.day.map(|n| n.to_string())];
@@ -68,7 +73,7 @@ pub fn str_to_date(s: &str) -> Date {
     let year_re = crate::pattern::re(&YEAR, r"(?i)^(.*?)(?-u:\b)((?:circa |around |about |c\.? ?)?[0-9]{1,4}(?: ?B\.? ?C\.?(?: ?E\.?)?| ?C\.? ?E\.?| ?A\.? ?D\.?)|[0-9]{3,4})(?-u:\b)(.*?)$");
     // Put together only when it is compiled: once, not for every date read.
     let month_re = MONTH.get_or_init(|| crate::pattern::compile(&format!(r"(?i)(.*)(?:^|[^\p{{L}}])({})[^ ]*(?: (.*)$|$)", MONTHS_SHORT.join("|"))));
-    let day_re = crate::pattern::re(&DAY, r"(?i)(?-u:\b)([0-9]{1,2})(?-u:\b)(.*)");
+    let day_re = crate::pattern::re(&DAY, r"(?i)(?-u:\b)([0-9]{1,2})(?:st|nd|rd|th)?(?-u:\b)(.*)");
     let s = trim_internal(s);
     let mut date = Date::default();
     if s.is_empty() {
@@ -149,17 +154,155 @@ pub fn str_to_date(s: &str) -> Date {
         }
     }
     if date.day.is_none() {
-        for p in &parts {
+        for p in &mut parts {
             if let Some(m) = day_re.captures(p)
                 && let Some(d) = g(&m, 1).and_then(|d| d.parse::<u32>().ok())
                 && d <= 31
             {
                 date.day = Some(d);
+                let before = m.get(0).and_then(|w| p.get(..w.start())).unwrap_or_default();
+                let left = format!("{before} {}", g(&m, 2).unwrap_or_default());
+                *p = left;
                 break;
             }
         }
     }
+    let part = parts.join(" ");
+    let part = part.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+    date.part = Some(part.to_string()).filter(|p| !p.is_empty());
     date
+}
+
+/// A year, and the month (from 1) and the day it goes on with.
+pub type Ymd = (i64, Option<u32>, Option<u32>);
+
+/// A date in EDTF: the day or the two ends of a span, and whether it is only about then.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Edtf {
+    pub begin: Ymd,
+    pub end: Option<Ymd>,
+    pub circa: bool,
+}
+
+const BCE: &str = r"B\.?\s?C\.?(?:\s?E\.?)?";
+const CE: &str = r"C\.?\s?E\.?|A\.?\s?D\.?";
+
+/// Every dash a hyphen, since spans are written with all of them (`1995–1996`, `1995--1996`).
+fn hyphens(s: &str) -> String {
+    static R: OnceLock<Regex> = OnceLock::new();
+    let s = s.trim().replace(['\u{2013}', '\u{2014}', '\u{2212}'], "-");
+    if s.contains("--") { crate::pattern::re(&R, "--+").replace_all(&s, "-").into_owned() } else { s }
+}
+
+/// `circa 1995` without its `circa`.
+fn without_circa(s: &str) -> Option<&str> {
+    static R: OnceLock<Regex> = OnceLock::new();
+    crate::pattern::re(&R, r"(?i)^(?:~|circa |ca\.? ?|c\. ?|about |around )\s*").find(s).and_then(|m| s.get(m.end()..))
+}
+
+/// `_eraToEDTF`: years with their era (`429 BCE`, `AD 429`, `1000-900 BCE`) as signed ones. An era
+/// on one end of a span is both ends'.
+fn era(s: &str) -> Option<String> {
+    static SPAN: OnceLock<Regex> = OnceLock::new();
+    static YEAR: OnceLock<Regex> = OnceLock::new();
+    static BEFORE: OnceLock<Regex> = OnceLock::new();
+    let one = format!(r"(?:({CE})\s*)?([0-9]{{1,4}})(?:\s*({BCE}|{CE}))?");
+    let m = SPAN
+        .get_or_init(|| crate::pattern::compile(&format!(r"(?i)^{one}\s*-\s*([0-9]{{1,4}})(?:\s*({BCE}|{CE}))?$")))
+        .captures(s)
+        .or_else(|| YEAR.get_or_init(|| crate::pattern::compile(&format!("(?i)^{one}$"))).captures(s))?;
+    let g = |i: usize| m.get(i).map(|x| x.as_str());
+    let (first, last) = (g(1).or_else(|| g(3)), g(5));
+    // An era on both sides of one year says nothing, and neither era has a year zero.
+    if g(1).is_some() && g(3).is_some() || first.is_none() && last.is_none() || [g(2), g(4)].into_iter().flatten().any(|y| y.bytes().all(|b| b == b'0')) {
+        return None;
+    }
+    let before = BEFORE.get_or_init(|| crate::pattern::compile(&format!("(?i)^{BCE}$")));
+    let year = |y: &str, era: Option<&str>| format!("{}{y:0>4}", if era.is_some_and(|e| before.is_match(e)) { "-" } else { "" });
+    let begin = year(g(2)?, first.or(last));
+    Some(match g(4) {
+        Some(end) => format!("{begin}/{}", year(end, last.or(first))),
+        None => begin,
+    })
+}
+
+/// `parseEraYear`: a year with its era as a signed one.
+pub fn era_year(s: &str) -> Option<i64> {
+    era(&hyphens(s)).filter(|e| !e.contains('/'))?.parse().ok()
+}
+
+fn edtf_shaped(s: &str) -> bool {
+    static R: OnceLock<Regex> = OnceLock::new();
+    crate::pattern::re(&R, r"^-?[0-9]{4}[-0-9~?%]*(?:/-?[0-9]{4}[-0-9~?%]*)?$").is_match(s)
+}
+
+/// `looksLikeEDTF`: written as EDTF, or a year before the common era. [`str_to_date`] misreads
+/// those: one [`edtf`] can't read is better left as it is.
+pub fn looks_like_edtf(s: &str) -> bool {
+    static NEGATIVE: OnceLock<Regex> = OnceLock::new();
+    static ERA: OnceLock<Regex> = OnceLock::new();
+    static ERAS: OnceLock<Regex> = OnceLock::new();
+    let s = hyphens(s);
+    let s = without_circa(&s).unwrap_or(&s);
+    if edtf_shaped(s) || crate::pattern::re(&NEGATIVE, "(?:^|/)-[0-9]").is_match(s) {
+        return true;
+    }
+    // Words around the era (`January 10 200 BCE`) are for `str_to_date`.
+    ERA.get_or_init(|| crate::pattern::compile(&format!(r"(?i)[0-9]\s*(?:{BCE}|{CE})|(?:{CE})\s*[0-9]"))).is_match(s)
+        && ERAS.get_or_init(|| crate::pattern::compile(&format!("(?i){BCE}|{CE}"))).replace_all(s, "").chars().all(|c| c.is_ascii_digit() || c.is_whitespace() || "-tT:+zZ~?%/.".contains(c))
+}
+
+/// `parseEDTF`: the dates with a year, a month and a day, about or not, and the spans between two of
+/// them; with them the ways such are written elsewhere (`1995-96`, `ca. 1995`, `429 BCE`). Not a
+/// season, whose `2021-22` would be a span of years.
+pub fn edtf(s: &str) -> Option<Edtf> {
+    static SHORT: OnceLock<Regex> = OnceLock::new();
+    static YEARS: OnceLock<Regex> = OnceLock::new();
+    static DAY: OnceLock<Regex> = OnceLock::new();
+    let s = hyphens(s);
+    let (mut s, circa) = without_circa(&s).map_or_else(|| (s.clone(), false), |r| (r.to_string(), true));
+    if let Some(signed) = era(&s) {
+        s = signed;
+    }
+    if !s.starts_with(|c: char| c == '-' || c.is_ascii_digit()) || s.len() < 2 || s.contains(char::is_whitespace) {
+        return None;
+    }
+    // `-429`.
+    s = crate::pattern::re(&SHORT, r"(^|/)-([0-9]{1,3})([-~?%/]|$)").replace_all(&s, |m: &regex::Captures| format!("{}-{:0>4}{}", &m[1], &m[2], &m[3])).into_owned();
+    if let Some(m) = crate::pattern::re(&YEARS, "^([0-9]{4})-([0-9]{2}|[0-9]{4})$").captures(&s) {
+        let (from, to) = (m[1].parse::<i64>().ok()?, m[2].parse::<i64>().ok()?);
+        // Two digits up to 12 are a month.
+        let to = if m[2].len() == 4 { to } else if to > 12 { from / 100 * 100 + to } else { 0 };
+        if to > from {
+            s = format!("{from:04}/{to:04}");
+        }
+    }
+    if !edtf_shaped(&s) {
+        return None;
+    }
+    let day = |s: &str| -> Option<(Ymd, bool)> {
+        let m = crate::pattern::re(&DAY, "^(-?[0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?([~?%])?$").captures(s)?;
+        let part = |i: usize| m.get(i).and_then(|p| p.as_str().parse::<u32>().ok());
+        let (y, month, day) = (m[1].parse::<i64>().ok()?, part(2), part(3));
+        let days = match month {
+            Some(2) if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) => 29,
+            Some(2) => 28,
+            Some(4 | 6 | 9 | 11) => 30,
+            _ => 31,
+        };
+        (month.is_none_or(|m| (1..=12).contains(&m)) && day.is_none_or(|d| (1..=days).contains(&d))).then_some(((y, month, day), m.get(4).is_some()))
+    };
+    let (from, to) = s.split_once('/').map_or((s.as_str(), None), |(a, b)| (a, Some(b)));
+    let (begin, about) = day(from)?;
+    let end = match to {
+        Some(to) => Some(day(to)?),
+        None => None,
+    };
+    // Nothing that ends before it began.
+    if end.is_some_and(|(end, _)| end <= begin) {
+        return None;
+    }
+    Some(Edtf { begin, end: end.map(|(d, _)| d), circa: circa || about || end.is_some_and(|(_, c)| c) })
 }
 
 /// Days since 1970 as a year, a month and a day: Howard Hinnant's `civil_from_days`.

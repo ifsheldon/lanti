@@ -100,6 +100,12 @@ pub fn parse(latex_text: &str) -> Vec<Person> {
     split(latex_text).into_iter().map(person).collect()
 }
 
+/// Whether the names end with "and others".
+pub fn and_others(latex_text: &str) -> bool {
+    let t = latex_text.trim_end().as_bytes();
+    t.len() > 7 && t[t.len() - 6..].eq_ignore_ascii_case(b"others") && t[t.len() - 7].is_ascii_whitespace() && t[..t.len() - 7].trim_ascii_end().to_ascii_lowercase().ends_with(b" and")
+}
+
 /// The same names, each as it is written.
 pub fn split(latex_text: &str) -> Vec<&str> {
     // Where the white space looked at last ends: once for all of it, or 40 KB of blanks are looked
@@ -182,6 +188,12 @@ fn person(name: &str) -> Person {
             }
             // "Given von Last": von runs from the first lowercase word to the last one before the
             // final word.
+            if let [family, given] = ws.as_slice()
+                && [family, given].iter().all(|w| w.chars().all(is_han))
+            {
+                // `张 三`: in Chinese the family name is first.
+                return Person { family: (*family).to_string(), given: (*given).to_string(), ..Person::default() };
+            }
             let last = ws.len() - 1;
             match ws[..last].iter().position(|w| is_lower_word(w)) {
                 Some(first_von) => {
