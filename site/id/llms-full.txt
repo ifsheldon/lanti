@@ -509,7 +509,17 @@ The Transformer relies on attention alone @vaswani2017attention.
 The Transformer relies on attention alone [@vaswani2017attention].
 ```
 
-Tampilan sitasi ditentukan oleh alat-alat ini. Lanti tidak punya plugin untuk Word, LibreOffice, atau Google Docs, dan tidak memformat daftar pustaka sendiri.
+Tampilan sitasi ditentukan oleh alat-alat ini.
+
+### Di Word dan program lain
+
+Lanti juga dapat menulis sitasi dan daftar pustaka sendiri, dalam [lebih dari 11.000 gaya](https://lanti.reify.ing/id/docs/styles/). Salin, lalu tempelkan di Word, LibreOffice, Google Docs, atau email.
+
+Tidak ada plugin untuk program-program ini, jadi teks yang sudah ditempel tidak berubah sendiri. Jika Anda menulis dengan Markdown, Pandoc dapat membuat file Word dengan gaya `.csl` yang sama:
+
+```sh
+pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx
+```
 
 ### Melompat antara TeX dan PDF
 
@@ -537,6 +547,102 @@ Kunci boleh berisi huruf, angka, `_`, `-`, dan `.`, serta harus diawali huruf at
 Edit di bagian detail, atau buka `ref.bib` di folder item dengan editor apa pun. Lanti tidak menimpa perubahan Anda dengan data yang ditemukannya di internet.
 
 Kata dalam judul yang huruf besarnya harus dipertahankan perlu diapit kurung kurawal, seperti `{BERT}`. Begitulah aturan di BibTeX.
+
+## Gaya sitasi
+
+Gaya sitasi menentukan tampilan sitasi dan daftar pustaka: APA, IEEE, Nature, GB/T 7714, atau gaya yang diminta jurnal Anda. Lanti dilengkapi lebih dari 11.000 gaya. Tidak ada yang perlu diinstal, dan semuanya dapat dipakai tanpa internet.
+
+### Mencari gaya
+
+Di tempat memilih gaya, ketik sebagian namanya, misalnya `JAMA`, `7714`, atau `nature`. Makalah yang Anda pilih langsung tampil dalam gaya itu, baik di dalam teks maupun di daftar pustaka, sehingga Anda tahu apakah itu gaya yang dicari.
+
+Daftarnya juga dapat disaring menurut cara mengutip (penulis dan tahun, nomor, catatan kaki) dan bidang ilmu. Banyak jurnal memakai gaya yang sama dengan jurnal lain, dan daftar itu menyebutkan yang mana. Bahasa dipilih di bagian bawah, kecuali jika gayanya punya bahasa sendiri.
+
+Di baris perintah:
+
+```sh
+lanti lib style search jama
+```
+
+Setiap baris diawali dengan ID gaya. ID itulah yang ditulis setelah `--style`.
+
+### Membuat daftar pustaka
+
+Klik kanan makalah yang dipilih, atau sebuah koleksi, lalu buat daftar pustaka. Anda juga dapat membuatnya untuk seluruh proyek. Anda melihat seluruh isinya sebelum menyalin, mencetak, atau menyimpannya sebagai RTF, HTML, atau Markdown. RTF dapat dibuka di Word dan LibreOffice. Makalah tanpa tahun diberi tanda, dan Anda dapat melengkapinya dengan sekali klik.
+
+Untuk menyalin dengan cepat, pilih makalahnya, tekan ⇧⌘C (Ctrl+Shift+C) untuk daftar pustaka atau ⌥⌘C (Ctrl+Alt+C) untuk sitasi, lalu tempelkan di tulisan Anda. Huruf miringnya ikut terbawa. Gaya yang biasa Anda pakai dipilih di pengaturan.
+
+Teks yang sudah ditempel tidak berubah sendiri. Jika nanti Anda mengutip makalah lain, salin lagi daftar pustakanya.
+
+Baris perintah juga bisa melakukannya:
+
+```sh
+lanti lib cite --bibliography --style ieee -o references.rtf
+lanti lib cite vaswani2017attention --style apa --locator "p. 5"
+```
+
+Perintah pertama menulis daftar pustaka seluruh proyek ke sebuah file. Perintah kedua menampilkan `(Vaswani et al., 2017, p. 5)`. Selebihnya ada di [Baris perintah](https://lanti.reify.ing/id/docs/cli/#cite).
+
+### Satu gaya untuk satu proyek
+
+Tulis gayanya di `lanti.toml`, di folder proyek, dan semua orang yang mengerjakan proyek itu mendapat sitasi yang sama:
+
+```toml
+style = "apa"
+locale = "id-ID"
+```
+
+`locale` adalah bahasanya, dan boleh tidak ditulis. `style` juga bisa berupa file `.csl` di folder proyek, misalnya `my-journal.csl`.
+
+### GB/T 7714 dalam bahasa Tionghoa dan Inggris
+
+Cari `7714` dan pilih gaya yang namanya memuat “双语” (dua bahasa). Ada edisi 2025 dan 2015, masing-masing dengan nomor, penulis dan tahun, atau catatan. Karya berbahasa Tionghoa memakai “等”, dan yang berbahasa Inggris “et al.”:
+
+```text
+[1] Vaswani A，Shazeer N，Parmar N，et al. Attention Is All You Need[J]. Advances in Neural Information Processing Systems，2017，30：5998-6008.
+[2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
+```
+
+Lanti mengenali bahasanya dari judul, jadi tidak ada yang perlu diisi. Untuk memakai gaya ini di seluruh proyek, tulis ID-nya di `lanti.toml`:
+
+```toml
+style = "GB-T-7714—2025（顺序编码，双语）"
+```
+
+### Menambahkan gaya sendiri
+
+Jika jurnal atau universitas memberi Anda file `.csl`, seret file itu ke jendela tempat memilih gaya, atau tambahkan di bagian bawah daftar. Jika ada yang salah di dalamnya, Lanti memberi tahu apa yang salah dan di baris mana.
+
+Baris perintah menerima file atau alamat web:
+
+```sh
+lanti lib style add my-journal.csl
+```
+
+Gaya dengan ID yang sama menggantikan yang Anda tambahkan sebelumnya. `lanti lib style list` menampilkan gaya yang Anda tambahkan. Gaya dalam format lama, dari sebelum 2010, tidak dapat dipakai.
+
+### Mengubah gaya
+
+File `.csl` adalah teks biasa, jadi Anda dapat mengubahnya di editor teks apa pun, atau meminta agen AI melakukannya. Mulailah dari gaya yang mirip dengan yang Anda perlukan: semuanya ada di GitHub, dari [proyek CSL](https://github.com/citation-style-language/styles) dan [komunitas Zotero berbahasa Tionghoa](https://github.com/zotero-chinese/styles). Simpan dengan nama lain, lalu ubah `<title>` dan `<id>` di dalamnya agar gaya aslinya tetap ada. [Dokumentasi CSL](https://docs.citationstyles.org) menjelaskan apa saja yang dapat ditulis di file itu.
+
+Setiap kali selesai mengubah, periksa filenya dan lihat hasilnya:
+
+```sh
+lanti lib style check my-journal.csl
+lanti lib cite --bibliography --style ./my-journal.csl
+```
+
+`check` menyebutkan setiap kesalahan beserta barisnya:
+
+```text
+my-journal.csl:7: there is no variable titel; is it title?
+```
+
+Setelah benar, tambahkan ke Lanti, atau simpan di folder proyek dan tulis namanya di `lanti.toml`.
+
+### Siapa yang membuat gaya-gaya ini
+
+Gaya-gaya ini adalah karya [proyek Citation Style Language](https://citationstyles.org) dan komunitas Zotero berbahasa Tionghoa. Para penulisnya yang banyak itu membagikannya dengan lisensi [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Terima kasih kepada mereka semua.
 
 ## Folder proyek
 
@@ -867,6 +973,27 @@ File `.bib`, RIS, atau file referensi lain yang berdiri sendiri, tanpa proyek.
 | `lanti lib file duplicates FILE` | Makalah yang muncul lebih dari sekali di dalamnya |
 | `lanti default-app` | Aplikasi yang membuka PDF dan file referensi; `--set bib,ris` menjadikannya Lanti |
 
+### Sitasi dan daftar pustaka
+
+Makalah di pustaka Anda, ditulis dalam sebuah [gaya sitasi](https://lanti.reify.ing/id/docs/styles/).
+
+| Perintah | Fungsinya |
+|---|---|
+| `lanti lib cite KEY…` | Menampilkan sitasi, misalnya `(Vaswani et al., 2017)` |
+| `lanti lib cite KEY… --bibliography` | Menampilkan daftar pustaka makalah-makalah ini; tanpa kunci, seluruh proyek |
+| `lanti lib cite --collection KOLEKSI` | Menampilkan daftar pustaka sebuah koleksi |
+| `lanti lib style search KATA…` | Mencari gaya menurut nama; `--kind numeric` dan `--field biology` mempersempitnya |
+| `lanti lib style list` | Menampilkan gaya yang Anda tambahkan |
+| `lanti lib style add FILE` | Menambahkan gaya dari file `.csl` atau alamat web |
+| `lanti lib style remove ID` | Memindahkan gaya yang Anda tambahkan ke tempat sampah |
+| `lanti lib style check FILE` | Menyebutkan apa yang salah di file `.csl`, dan di baris mana |
+
+Tanpa `--style`, yang dipakai adalah gaya proyek, atau APA jika tidak ada. `--locale id-ID` menentukan bahasanya.
+
+Untuk satu makalah, `--locator "p. 5"` menunjukkan tempatnya, `--prefix` dan `--suffix` menambahkan kata di depan dan di belakang, dan `--suppress-author` menghilangkan nama penulis.
+
+`-o` menulis ke file: `.rtf`, `.html`, `.md`, atau `.txt`. Tanpa file, pilih formatnya dengan `--format`. Artikel yang punya nomor halaman tidak diberi alamat web, kecuali jika Anda menambahkan `--urls`.
+
 ### Isi makalah
 
 Di perintah mana pun yang menerima PDF, `@KEY` berarti makalah di pustaka Anda. Lokasi file juga bisa dipakai.
@@ -913,7 +1040,7 @@ Perintah yang disertakan dalam aplikasi diperbarui bersama aplikasinya. Jika And
 | Kode keluar | Artinya |
 |---|---|
 | 0 | Berhasil |
-| 1 | Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, `grep` tidak menemukan apa pun, `lib check` menemukan kesalahan, konversi dengan `--strict` akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki |
+| 1 | Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, `grep` tidak menemukan apa pun, `lib check` atau `lib style check` menemukan kesalahan, konversi dengan `--strict` akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki |
 | 2 | Opsi salah, atau proyek, item, atau koleksi itu tidak ada |
 | 3 | File tidak dapat dibaca atau ditulis, atau program lain terus mengubah proyek |
 | 4 | File rusak atau isinya tidak dapat dipahami |
@@ -935,6 +1062,7 @@ Tekan ⇧⌘P (Ctrl+Shift+P) untuk membuka “Semua perintah”, lalu ketik nama
 | Cari | ⌘F | Ctrl+F | Ctrl+F |
 | Tambahkan yang Anda salin: nomor, alamat, atau referensi | ⌘V | Ctrl+V | Ctrl+V |
 | Potong, salin makalah yang dipilih | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
+| Salin daftar pustaka, sitasi | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Ctrl+Alt+C | Ctrl+Shift+C, Ctrl+Alt+C |
 | Pilih semua | ⌘A | Ctrl+A | Ctrl+A |
 | Pindahkan ke Tempat Sampah | ⌫ | Delete | Delete |
 | Urungkan penghapusan, dalam 6 detik | ⌘Z | Ctrl+Z | Ctrl+Z |
@@ -993,6 +1121,7 @@ Makalah, anotasi, dan catatan Anda tetap di komputer Anda sendiri. Tidak ada aku
 | Anda menambahkan PDF yang tidak dapat dikenali Lanti sendiri: diseret, dari alamatnya, atau disimpan dari browser | Nama filenya, informasi yang tertanam di dalamnya, serta teks dan tata letak 5 halaman pertamanya | Layanan pengenalan Zotero |
 | Anda menambahkan makalah dengan DOI, ID arXiv, atau ISBN, atau sebuah PDF berhasil dikenali | Nomor itu | doi.org, arXiv, atau katalog perpustakaan |
 | Anda menambahkan makalah dari arXiv atau dari sebuah alamat | Permintaan untuk mengambil PDF-nya | Situs yang menyimpannya |
+| Anda menambahkan gaya sitasi dari sebuah alamat | Permintaan untuk mengambil gayanya | Situs yang menyimpannya |
 | Sekali sehari, untuk memeriksa versi baru | Versi yang Anda pakai | GitHub |
 | Pertama kali Anda mengenali teks di hasil pindaian (Windows dan Linux) | Permintaan untuk mengambil model pengenalan, tanpa apa pun dari file Anda | Server Darkline |
 
@@ -1104,7 +1233,7 @@ Kotak pencarian di pustaka hanya mencakup detailnya. Saat sebuah makalah terbuka
 
 ### Bisakah saya mengutip di Word?
 
-Tidak ada plugin untuk Word, LibreOffice, atau Google Docs. Anda dapat mengekspor BibTeX untuk alat yang dapat membacanya. [Mengutip](https://lanti.reify.ing/id/docs/cite/#write) menunjukkan caranya di LaTeX, Typst, dan Markdown.
+Bisa, dengan menempelkannya. Pilih makalahnya, salin sitasi atau daftar pustakanya dalam gaya yang Anda perlukan, lalu tempelkan. Tidak ada plugin untuk Word, LibreOffice, atau Google Docs, jadi teks yang sudah ditempel tidak berubah sendiri. Caranya ada di [Gaya sitasi](https://lanti.reify.ing/id/docs/styles/#bibliography). Untuk LaTeX, Typst, dan Markdown, lihat [Mengutip](https://lanti.reify.ing/id/docs/cite/#write).
 
 ### Apakah ada aplikasi untuk ponsel?
 

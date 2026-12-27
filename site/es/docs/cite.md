@@ -45,7 +45,17 @@ El Transformer se basa únicamente en la atención @vaswani2017attention.
 El Transformer se basa únicamente en la atención [@vaswani2017attention].
 ```
 
-El aspecto de las citas lo deciden estas herramientas. Lanti no tiene complementos para Word, LibreOffice ni Google Docs, y no da formato a la bibliografía.
+El aspecto de las citas lo deciden estas herramientas.
+
+## En Word y otros programas {#word}
+
+Lanti también puede escribir las citas y la bibliografía, en [más de 11 000 estilos](/es/docs/styles/). Cópialas y pégalas en Word, LibreOffice, Google Docs o un correo.
+
+No hay complementos para estos programas, así que lo que has pegado no cambia solo. Si escribes en Markdown, Pandoc puede crear el archivo de Word con los mismos estilos `.csl`:
+
+```sh
+pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx
+```
 
 ## Saltar entre TeX y el PDF {#synctex}
 

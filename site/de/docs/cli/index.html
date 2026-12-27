@@ -88,6 +88,7 @@
 <li><a href="/de/docs/library/">Bibliothek ordnen</a></li>
 <li><a href="/de/docs/read/">Lesen und anmerken</a></li>
 <li><a href="/de/docs/cite/">Zitieren</a></li>
+<li><a href="/de/docs/styles/">Zitierstile</a></li>
 </ul>
 <p>Dateien und Synchronisierung</p>
 <ul>
@@ -164,6 +165,23 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file duplicates DATEI</code></td><td>Artikel, die mehr als einmal darin stehen</td></tr>
 <tr><td><code>lanti default-app</code></td><td>Welche App PDFs und Literaturdateien öffnet; <code>--set bib,ris</code> legt Lanti dafür fest</td></tr>
 </tbody></table></div>
+<h2 id="cite"><a href="#cite">Zitate und Literaturverzeichnisse</a></h2>
+<p>Artikel aus deiner Bibliothek, ausgegeben in einem <a href="/de/docs/styles/">Zitierstil</a>.</p>
+<div class="table"><table>
+<thead><tr><th>Befehl</th><th>Was er tut</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib cite KEY…</code></td><td>Das Zitat, zum Beispiel <code>(Vaswani et al., 2017)</code></td></tr>
+<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>Das Literaturverzeichnis dieser Artikel; ohne Schlüssel das des ganzen Projekts</td></tr>
+<tr><td><code>lanti lib cite --collection PFAD</code></td><td>Das Literaturverzeichnis einer Sammlung</td></tr>
+<tr><td><code>lanti lib style search WÖRTER…</code></td><td>Einen Stil nach Namen suchen; <code>--kind numeric</code> und <code>--field biology</code> grenzen die Suche ein</td></tr>
+<tr><td><code>lanti lib style list</code></td><td>Die Stile, die du hinzugefügt hast</td></tr>
+<tr><td><code>lanti lib style add DATEI</code></td><td>Einen Stil aus einer <code>.csl</code>-Datei oder von einer Webadresse hinzufügen</td></tr>
+<tr><td><code>lanti lib style remove ID</code></td><td>Einen selbst hinzugefügten Stil in den Papierkorb legen</td></tr>
+<tr><td><code>lanti lib style check DATEI</code></td><td>Sagen, was in einer <code>.csl</code>-Datei nicht stimmt und in welcher Zeile</td></tr>
+</tbody></table></div>
+<p>Ohne <code>--style</code> gilt der Stil des Projekts, sonst APA. <code>--locale de-DE</code> legt die Sprache fest.</p>
+<p>Bei einem einzelnen Artikel nennt <code>--locator "p. 5"</code> die Stelle, <code>--prefix</code> und <code>--suffix</code> setzen Wörter davor und dahinter, und <code>--suppress-author</code> lässt die Autoren weg.</p>
+<p><code>-o</code> schreibt eine Datei: <code>.rtf</code>, <code>.html</code>, <code>.md</code> oder <code>.txt</code>. Ohne Datei wählst du das Format mit <code>--format</code>. Artikel mit Seitenzahlen bekommen keine Webadresse, außer du gibst <code>--urls</code> an.</p>
 <h2 id="pdf"><a href="#pdf">In einem Artikel</a></h2>
 <p>Überall, wo ein Befehl ein PDF erwartet, steht <code>@KEY</code> für einen Artikel in deiner Bibliothek. Der Pfad einer Datei geht auch.</p>
 <div class="table"><table>
@@ -202,7 +220,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Exit-Code</th><th>Bedeutung</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Es hat geklappt</td></tr>
-<tr><td>1</td><td>Der Befehl lief, und die Antwort ist nein: Der Artikel ist schon da oder lässt sich nicht zuordnen, <code>grep</code> hat nichts gefunden, <code>lib check</code> hat Fehler gefunden, eine Umwandlung mit <code>--strict</code> würde Angaben verlieren, oder etwas wurde umbenannt, verschoben oder gelöscht, aber eine Verknüpfung dorthin ließ sich nicht anpassen</td></tr>
+<tr><td>1</td><td>Der Befehl lief, und die Antwort ist nein: Der Artikel ist schon da oder lässt sich nicht zuordnen, <code>grep</code> hat nichts gefunden, <code>lib check</code> oder <code>lib style check</code> hat Fehler gefunden, eine Umwandlung mit <code>--strict</code> würde Angaben verlieren, oder etwas wurde umbenannt, verschoben oder gelöscht, aber eine Verknüpfung dorthin ließ sich nicht anpassen</td></tr>
 <tr><td>2</td><td>Falsche Optionen, oder das Projekt, den Eintrag oder die Sammlung gibt es nicht</td></tr>
 <tr><td>3</td><td>Eine Datei ließ sich nicht lesen oder schreiben, oder ein anderes Programm hat das Projekt ständig geändert</td></tr>
 <tr><td>4</td><td>Eine Datei ist beschädigt oder ergibt keinen Sinn</td></tr>
@@ -218,6 +236,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <li><a href="#init">Ein Projekt anlegen</a></li>
 <li><a href="#library">Deine Bibliothek</a></li>
 <li><a href="#ref-files">Literaturdateien</a></li>
+<li><a href="#cite">Zitate und Literaturverzeichnisse</a></li>
 <li><a href="#pdf">In einem Artikel</a></li>
 <li><a href="#paths">Einstellungen und Protokolle</a></li>
 <li><a href="#update">Aktualisieren</a></li>

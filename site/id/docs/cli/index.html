@@ -88,6 +88,7 @@
 <li><a href="/id/docs/library/">Menata pustaka</a></li>
 <li><a href="/id/docs/read/">Membaca dan memberi anotasi</a></li>
 <li><a href="/id/docs/cite/">Mengutip</a></li>
+<li><a href="/id/docs/styles/">Gaya sitasi</a></li>
 </ul>
 <p>File dan sinkronisasi</p>
 <ul>
@@ -164,6 +165,23 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>Makalah yang muncul lebih dari sekali di dalamnya</td></tr>
 <tr><td><code>lanti default-app</code></td><td>Aplikasi yang membuka PDF dan file referensi; <code>--set bib,ris</code> menjadikannya Lanti</td></tr>
 </tbody></table></div>
+<h2 id="cite"><a href="#cite">Sitasi dan daftar pustaka</a></h2>
+<p>Makalah di pustaka Anda, ditulis dalam sebuah <a href="/id/docs/styles/">gaya sitasi</a>.</p>
+<div class="table"><table>
+<thead><tr><th>Perintah</th><th>Fungsinya</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib cite KEY…</code></td><td>Menampilkan sitasi, misalnya <code>(Vaswani et al., 2017)</code></td></tr>
+<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>Menampilkan daftar pustaka makalah-makalah ini; tanpa kunci, seluruh proyek</td></tr>
+<tr><td><code>lanti lib cite --collection KOLEKSI</code></td><td>Menampilkan daftar pustaka sebuah koleksi</td></tr>
+<tr><td><code>lanti lib style search KATA…</code></td><td>Mencari gaya menurut nama; <code>--kind numeric</code> dan <code>--field biology</code> mempersempitnya</td></tr>
+<tr><td><code>lanti lib style list</code></td><td>Menampilkan gaya yang Anda tambahkan</td></tr>
+<tr><td><code>lanti lib style add FILE</code></td><td>Menambahkan gaya dari file <code>.csl</code> atau alamat web</td></tr>
+<tr><td><code>lanti lib style remove ID</code></td><td>Memindahkan gaya yang Anda tambahkan ke tempat sampah</td></tr>
+<tr><td><code>lanti lib style check FILE</code></td><td>Menyebutkan apa yang salah di file <code>.csl</code>, dan di baris mana</td></tr>
+</tbody></table></div>
+<p>Tanpa <code>--style</code>, yang dipakai adalah gaya proyek, atau APA jika tidak ada. <code>--locale id-ID</code> menentukan bahasanya.</p>
+<p>Untuk satu makalah, <code>--locator "p. 5"</code> menunjukkan tempatnya, <code>--prefix</code> dan <code>--suffix</code> menambahkan kata di depan dan di belakang, dan <code>--suppress-author</code> menghilangkan nama penulis.</p>
+<p><code>-o</code> menulis ke file: <code>.rtf</code>, <code>.html</code>, <code>.md</code>, atau <code>.txt</code>. Tanpa file, pilih formatnya dengan <code>--format</code>. Artikel yang punya nomor halaman tidak diberi alamat web, kecuali jika Anda menambahkan <code>--urls</code>.</p>
 <h2 id="pdf"><a href="#pdf">Isi makalah</a></h2>
 <p>Di perintah mana pun yang menerima PDF, <code>@KEY</code> berarti makalah di pustaka Anda. Lokasi file juga bisa dipakai.</p>
 <div class="table"><table>
@@ -202,7 +220,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Kode keluar</th><th>Artinya</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Berhasil</td></tr>
-<tr><td>1</td><td>Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, <code>grep</code> tidak menemukan apa pun, <code>lib check</code> menemukan kesalahan, konversi dengan <code>--strict</code> akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki</td></tr>
+<tr><td>1</td><td>Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, <code>grep</code> tidak menemukan apa pun, <code>lib check</code> atau <code>lib style check</code> menemukan kesalahan, konversi dengan <code>--strict</code> akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki</td></tr>
 <tr><td>2</td><td>Opsi salah, atau proyek, item, atau koleksi itu tidak ada</td></tr>
 <tr><td>3</td><td>File tidak dapat dibaca atau ditulis, atau program lain terus mengubah proyek</td></tr>
 <tr><td>4</td><td>File rusak atau isinya tidak dapat dipahami</td></tr>
@@ -218,6 +236,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <li><a href="#init">Membuat proyek</a></li>
 <li><a href="#library">Pustaka</a></li>
 <li><a href="#ref-files">File referensi</a></li>
+<li><a href="#cite">Sitasi dan daftar pustaka</a></li>
 <li><a href="#pdf">Isi makalah</a></li>
 <li><a href="#paths">Pengaturan dan log</a></li>
 <li><a href="#update">Pembaruan</a></li>

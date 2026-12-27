@@ -11,6 +11,7 @@ Press ⇧⌘P (Ctrl+Shift+P) for “All commands” and type a name to find anyt
 | Search | ⌘F | Ctrl+F | Ctrl+F |
 | Add what you copied: an identifier, address or reference | ⌘V | Ctrl+V | Ctrl+V |
 | Cut, copy the selected papers | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
+| Copy the bibliography, the citation | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Ctrl+Alt+C | Ctrl+Shift+C, Ctrl+Alt+C |
 | Select all | ⌘A | Ctrl+A | Ctrl+A |
 | Move to Trash | ⌫ | Delete | Delete |
 | Undo a deletion, within 6 seconds | ⌘Z | Ctrl+Z | Ctrl+Z |

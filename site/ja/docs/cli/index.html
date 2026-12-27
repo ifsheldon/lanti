@@ -89,6 +89,7 @@
 <li><a href="/ja/docs/library/">ライブラリを整理する</a></li>
 <li><a href="/ja/docs/read/">論文を読む、注釈を付ける</a></li>
 <li><a href="/ja/docs/cite/">引用する</a></li>
+<li><a href="/ja/docs/styles/">引用スタイル</a></li>
 </ul>
 <p>ファイルと同期</p>
 <ul>
@@ -165,6 +166,23 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>重複している論文を探す</td></tr>
 <tr><td><code>lanti default-app</code></td><td>PDFと文献ファイルを開くアプリを表示する。<code>--set bib,ris</code>でLantiに変更できます</td></tr>
 </tbody></table></div>
+<h2 id="cite"><a href="#cite">引用と参考文献リスト</a></h2>
+<p>ライブラリの論文を、<a href="/ja/docs/styles/">引用スタイル</a>に沿って出力するコマンドです。</p>
+<div class="table"><table>
+<thead><tr><th>コマンド</th><th>できること</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib cite KEY…</code></td><td><code>(Vaswani et al., 2017)</code>のような、本文中の引用</td></tr>
+<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>指定した論文の参考文献リスト。キーがなければプロジェクト全体</td></tr>
+<tr><td><code>lanti lib cite --collection PATH</code></td><td>コレクションの参考文献リスト</td></tr>
+<tr><td><code>lanti lib style search WORDS…</code></td><td>名前でスタイルを探す。<code>--kind numeric</code>や<code>--field biology</code>で絞り込める</td></tr>
+<tr><td><code>lanti lib style list</code></td><td>自分で追加したスタイル</td></tr>
+<tr><td><code>lanti lib style add FILE</code></td><td><code>.csl</code>ファイルかWebアドレスからスタイルを追加する</td></tr>
+<tr><td><code>lanti lib style remove ID</code></td><td>自分で追加したスタイルをゴミ箱に入れる</td></tr>
+<tr><td><code>lanti lib style check FILE</code></td><td><code>.csl</code>ファイルの間違いと、その行を示す</td></tr>
+</tbody></table></div>
+<p><code>--style</code>がなければプロジェクトのスタイル、それもなければAPAになります。言語は<code>--locale ja-JP</code>のように指定します。</p>
+<p>論文が1本だけのときは、<code>--locator "p. 5"</code>で引用箇所を示し、<code>--prefix</code>と<code>--suffix</code>で前後に言葉を足し、<code>--suppress-author</code>で著者を省けます。</p>
+<p><code>-o</code>でファイルに書き出します。<code>.rtf</code>、<code>.html</code>、<code>.md</code>、<code>.txt</code>が使えます。ファイルに書き出さないときは、<code>--format</code>で形式を選びます。ページ番号のある論文にはWebアドレスが付きません。付けるには<code>--urls</code>を加えます。</p>
 <h2 id="pdf"><a href="#pdf">論文の中身</a></h2>
 <p>PDFを指定するコマンドでは、<code>@KEY</code>と書くとライブラリの論文を指します。ファイルのパスも使えます。</p>
 <div class="table"><table>
@@ -203,7 +221,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>終了コード</th><th>意味</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>成功</td></tr>
-<tr><td>1</td><td>実行はできたが、答えは「いいえ」。論文がすでにある、または特定できない、<code>grep</code>で何も見つからない、<code>lib check</code>でエラーが見つかった、<code>--strict</code>付きの変換で情報が失われる、名前の変更・移動・削除はできたが、それを指すリンクを直せなかった</td></tr>
+<tr><td>1</td><td>実行はできたが、答えは「いいえ」。論文がすでにある、または特定できない、<code>grep</code>で何も見つからない、<code>lib check</code>か<code>lib style check</code>でエラーが見つかった、<code>--strict</code>付きの変換で情報が失われる、名前の変更・移動・削除はできたが、それを指すリンクを直せなかった</td></tr>
 <tr><td>2</td><td>オプションの間違い、または指定したプロジェクト、項目、コレクションがない</td></tr>
 <tr><td>3</td><td>ファイルの読み書きができない、またはほかのプログラムがプロジェクトを変更し続けている</td></tr>
 <tr><td>4</td><td>ファイルが壊れているか、内容を解釈できない</td></tr>
@@ -219,6 +237,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <li><a href="#init">プロジェクトを作る</a></li>
 <li><a href="#library">ライブラリ</a></li>
 <li><a href="#ref-files">文献ファイル</a></li>
+<li><a href="#cite">引用と参考文献リスト</a></li>
 <li><a href="#pdf">論文の中身</a></li>
 <li><a href="#paths">設定とログ</a></li>
 <li><a href="#update">アップデート</a></li>

@@ -11,6 +11,7 @@ Tekan ⇧⌘P (Ctrl+Shift+P) untuk membuka “Semua perintah”, lalu ketik nama
 | Cari | ⌘F | Ctrl+F | Ctrl+F |
 | Tambahkan yang Anda salin: nomor, alamat, atau referensi | ⌘V | Ctrl+V | Ctrl+V |
 | Potong, salin makalah yang dipilih | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
+| Salin daftar pustaka, sitasi | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Ctrl+Alt+C | Ctrl+Shift+C, Ctrl+Alt+C |
 | Pilih semua | ⌘A | Ctrl+A | Ctrl+A |
 | Pindahkan ke Tempat Sampah | ⌫ | Delete | Delete |
 | Urungkan penghapusan, dalam 6 detik | ⌘Z | Ctrl+Z | Ctrl+Z |

@@ -30,7 +30,7 @@ Kotak pencarian di pustaka hanya mencakup detailnya. Saat sebuah makalah terbuka
 
 ## Bisakah saya mengutip di Word? {#word}
 
-Tidak ada plugin untuk Word, LibreOffice, atau Google Docs. Anda dapat mengekspor BibTeX untuk alat yang dapat membacanya. [Mengutip](/id/docs/cite/#write) menunjukkan caranya di LaTeX, Typst, dan Markdown.
+Bisa, dengan menempelkannya. Pilih makalahnya, salin sitasi atau daftar pustakanya dalam gaya yang Anda perlukan, lalu tempelkan. Tidak ada plugin untuk Word, LibreOffice, atau Google Docs, jadi teks yang sudah ditempel tidak berubah sendiri. Caranya ada di [Gaya sitasi](/id/docs/styles/#bibliography). Untuk LaTeX, Typst, dan Markdown, lihat [Mengutip](/id/docs/cite/#write).
 
 ## Apakah ada aplikasi untuk ponsel? {#mobile}
 

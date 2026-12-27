@@ -18,6 +18,7 @@
 - [整理文献库](https://lanti.reify.ing/zh/docs/library.md): 集合、标签、搜索、表格的列、多个项目，以及拷贝和链接的区别
 - [阅读和标注](https://lanti.reify.ing/zh/docs/read.md): 阅读架、高亮和备注、分屏和多窗口、页面颜色、和别的 PDF 软件交换标注
 - [引用](https://lanti.reify.ing/zh/docs/cite.md): 引用键、BibTeX，以及在 LaTeX、Typst 和 Markdown 里引用
+- [引文样式](https://lanti.reify.ing/zh/docs/styles.md): 找样式，创建参考文献表，给项目定一种样式，中英文双语的 GB/T 7714，以及自己改样式
 
 ## 文件和同步
 

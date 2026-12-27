@@ -9,6 +9,7 @@ Deine Artikel, Anmerkungen und Notizen bleiben auf deinem eigenen Computer. Es g
 | Du fügst ein PDF hinzu, das Lanti nicht selbst zuordnen kann: hineingezogen, über seine Adresse oder im Browser gespeichert | Sein Dateiname, seine eingebetteten Angaben sowie Text und Layout der ersten 5 Seiten | Den Erkennungsdienst von Zotero |
 | Du fügst einen Artikel per DOI, arXiv-ID oder ISBN hinzu, oder ein PDF wurde zugeordnet | Diese Kennung | doi.org, arXiv oder Bibliothekskataloge |
 | Du fügst einen Artikel von arXiv oder über eine Adresse hinzu | Eine Anfrage nach dem PDF | Die Website, auf der es liegt |
+| Du fügst einen Zitierstil über eine Adresse hinzu | Eine Anfrage nach dem Stil | Die Website, auf der er liegt |
 | Einmal am Tag, um nach einer neuen Version zu suchen | Die Version, die du hast | GitHub |
 | Du lässt zum ersten Mal Text in einem Scan erkennen (Windows und Linux) | Eine Anfrage nach dem Erkennungsmodell, nichts aus deiner Datei | Den Server von Darkline |
 

@@ -11,6 +11,7 @@
 | 搜索 | ⌘F | Ctrl+F | Ctrl+F |
 | 粘贴编号、网址或文献来添加 | ⌘V | Ctrl+V | Ctrl+V |
 | 剪切、拷贝选中的论文 | ⌘X、⌘C | Ctrl+X、Ctrl+C | Ctrl+X、Ctrl+C |
+| 拷贝参考文献表、引用 | ⇧⌘C、⌥⌘C | Ctrl+Shift+C、Ctrl+Alt+C | Ctrl+Shift+C、Ctrl+Alt+C |
 | 全选 | ⌘A | Ctrl+A | Ctrl+A |
 | 移到废纸篓 | ⌫ | Delete | Delete |
 | 撤销删除（6 秒内） | ⌘Z | Ctrl+Z | Ctrl+Z |

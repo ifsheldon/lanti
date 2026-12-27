@@ -90,6 +90,7 @@
 <li><a href="/tr/docs/library/">Kitaplığı düzenleme</a></li>
 <li><a href="/tr/docs/read/">Okuma ve ek açıklamalar</a></li>
 <li><a href="/tr/docs/cite/" aria-current="page">Atıf yapma</a></li>
+<li><a href="/tr/docs/styles/">Atıf stilleri</a></li>
 </ul>
 <p>Dosyalar ve eşitleme</p>
 <ul>
@@ -133,7 +134,11 @@
 #bibliography("references.bib")</code></pre>
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>The Transformer relies on attention alone [@vaswani2017attention].</code></pre>
-<p>Atıfların nasıl görüneceğini bu araçlar belirler. Lanti’nin Word, LibreOffice veya Google Dokümanlar için eklentisi yoktur ve kaynakçayı kendisi biçimlendirmez.</p>
+<p>Atıfların nasıl görüneceğini bu araçlar belirler.</p>
+<h2 id="word"><a href="#word">Word’de ve başka yerlerde</a></h2>
+<p>Lanti atıfları ve kaynakçayı kendisi de yazabilir, hem de <a href="/tr/docs/styles/">11.000’den fazla stilde</a>. Kopyalayıp Word’e, LibreOffice’e, Google Dokümanlar’a veya bir e-postaya yapıştırın.</p>
+<p>Bu programlar için eklenti yoktur, bu yüzden yapıştırdığınız metin kendiliğinden değişmez. Markdown ile yazıyorsanız Pandoc aynı <code>.csl</code> stilleriyle Word dosyasını oluşturabilir:</p>
+<pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">TeX ile PDF arasında geçiş</a></h2>
 <p>LaTeX kullanıyorsanız Lanti, yazmakta olduğunuz metnin PDF’sini gösterip düzenleyicinizle eşgüdümlü tutabilir. Metni <code>-synctex=1</code> ile derleyin; <code>latexmk -synctex=1</code> de olur.</p>
 <ul>
@@ -149,7 +154,7 @@
 <h2 id="edit"><a href="#edit">Künye bilgilerini değiştirme</a></h2>
 <p>Bilgileri ayrıntılar bölümünde düzenleyin ya da öğenin klasöründeki <code>ref.bib</code> dosyasını istediğiniz düzenleyiciyle açın. Lanti, internette bulduklarını değişikliklerinizin üzerine yazmaz.</p>
 <p>Başlıkta büyük harfleri korunması gereken sözcükleri <code>{BERT}</code> örneğindeki gibi süslü ayraç içine alın. BibTeX’in kuralı budur.</p>
-<div class="steps"><a class="previous" href="/tr/docs/read/"><small>Önceki</small>Okuma ve ek açıklamalar</a><a class="next" href="/tr/docs/files/"><small>Sonraki</small>Proje klasörü</a></div>
+<div class="steps"><a class="previous" href="/tr/docs/read/"><small>Önceki</small>Okuma ve ek açıklamalar</a><a class="next" href="/tr/docs/styles/"><small>Sonraki</small>Atıf stilleri</a></div>
 </article>
 <aside><nav aria-label="Bu sayfada"><p>Bu sayfada</p>
 <ul>
@@ -157,6 +162,7 @@
 <li><a href="#export">Projenin tamamını dışa aktarma</a></li>
 <li><a href="#export-some">Bazı makaleleri dışa aktarma</a></li>
 <li><a href="#write">Yazınızda</a></li>
+<li><a href="#word">Word’de ve başka yerlerde</a></li>
 <li><a href="#synctex">TeX ile PDF arasında geçiş</a></li>
 <li><a href="#keys">Atıf anahtarları</a></li>
 <li><a href="#edit">Künye bilgilerini değiştirme</a></li>

@@ -88,6 +88,7 @@
 <li><a href="/it/docs/library/">Organizzare la libreria</a></li>
 <li><a href="/it/docs/read/">Leggere e annotare</a></li>
 <li><a href="/it/docs/cite/">Citare</a></li>
+<li><a href="/it/docs/styles/">Stili di citazione</a></li>
 </ul>
 <p>File e sincronizzazione</p>
 <ul>
@@ -164,6 +165,23 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>Gli articoli che vi compaiono più di una volta</td></tr>
 <tr><td><code>lanti default-app</code></td><td>Quale app apre i PDF e i file di riferimenti; con <code>--set bib,ris</code> diventa Lanti</td></tr>
 </tbody></table></div>
+<h2 id="cite"><a href="#cite">Citazioni e bibliografie</a></h2>
+<p>Articoli della tua libreria, scritti in uno <a href="/it/docs/styles/">stile di citazione</a>.</p>
+<div class="table"><table>
+<thead><tr><th>Comando</th><th>Che cosa fa</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib cite KEY…</code></td><td>La citazione, come <code>(Vaswani et al., 2017)</code></td></tr>
+<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>La bibliografia di questi articoli; senza chiavi, quella di tutto il progetto</td></tr>
+<tr><td><code>lanti lib cite --collection PERCORSO</code></td><td>La bibliografia di una raccolta</td></tr>
+<tr><td><code>lanti lib style search PAROLE…</code></td><td>Cerca uno stile per nome; <code>--kind numeric</code> e <code>--field biology</code> restringono la ricerca</td></tr>
+<tr><td><code>lanti lib style list</code></td><td>Gli stili che hai aggiunto</td></tr>
+<tr><td><code>lanti lib style add FILE</code></td><td>Aggiunge uno stile da un file <code>.csl</code> o da un indirizzo web</td></tr>
+<tr><td><code>lanti lib style remove ID</code></td><td>Sposta nel cestino uno stile che hai aggiunto</td></tr>
+<tr><td><code>lanti lib style check FILE</code></td><td>Dice che cosa c’è di sbagliato in un file <code>.csl</code>, e in quale riga</td></tr>
+</tbody></table></div>
+<p>Senza <code>--style</code> si usa lo stile del progetto, altrimenti APA. <code>--locale it-IT</code> imposta la lingua.</p>
+<p>Per un solo articolo, <code>--locator "p. 5"</code> indica il punto, <code>--prefix</code> e <code>--suffix</code> aggiungono parole prima e dopo, e <code>--suppress-author</code> omette gli autori.</p>
+<p><code>-o</code> scrive un file: <code>.rtf</code>, <code>.html</code>, <code>.md</code> o <code>.txt</code>. Senza file, il formato si sceglie con <code>--format</code>. Gli articoli con i numeri di pagina non hanno l’indirizzo web, a meno che tu aggiunga <code>--urls</code>.</p>
 <h2 id="pdf"><a href="#pdf">Dentro un articolo</a></h2>
 <p>Dove un comando vuole un PDF, <code>@KEY</code> indica un articolo della tua libreria. Va bene anche il percorso di un file.</p>
 <div class="table"><table>
@@ -202,7 +220,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Codice di uscita</th><th>Significato</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Ha funzionato</td></tr>
-<tr><td>1</td><td>È stato eseguito, e la risposta è no: l’articolo c’è già o non si può identificare, <code>grep</code> non ha trovato nulla, <code>lib check</code> ha trovato errori, una conversione con <code>--strict</code> farebbe perdere dati, oppure un elemento è stato rinominato, spostato o eliminato ma non è stato possibile correggere un collegamento che vi rimandava</td></tr>
+<tr><td>1</td><td>È stato eseguito, e la risposta è no: l’articolo c’è già o non si può identificare, <code>grep</code> non ha trovato nulla, <code>lib check</code> o <code>lib style check</code> ha trovato errori, una conversione con <code>--strict</code> farebbe perdere dati, oppure un elemento è stato rinominato, spostato o eliminato ma non è stato possibile correggere un collegamento che vi rimandava</td></tr>
 <tr><td>2</td><td>Opzioni sbagliate, oppure progetto, elemento o raccolta inesistente</td></tr>
 <tr><td>3</td><td>Non è stato possibile leggere o scrivere un file, oppure un altro programma continuava a modificare il progetto</td></tr>
 <tr><td>4</td><td>Un file è danneggiato o non ha senso</td></tr>
@@ -218,6 +236,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <li><a href="#init">Creare un progetto</a></li>
 <li><a href="#library">La tua libreria</a></li>
 <li><a href="#ref-files">File di riferimenti</a></li>
+<li><a href="#cite">Citazioni e bibliografie</a></li>
 <li><a href="#pdf">Dentro un articolo</a></li>
 <li><a href="#paths">Impostazioni e log</a></li>
 <li><a href="#update">Aggiornare</a></li>

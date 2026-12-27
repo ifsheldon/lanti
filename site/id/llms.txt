@@ -18,6 +18,7 @@ Seluruh dokumentasi dalam satu file: [llms-full.txt](https://lanti.reify.ing/id/
 - [Menata pustaka](https://lanti.reify.ing/id/docs/library.md): koleksi, tag, pencarian, kolom, beberapa proyek, dan beda tautan dengan salinan
 - [Membaca dan memberi anotasi](https://lanti.reify.ing/id/docs/read.md): rak baca, sorotan dan catatan, split view dan jendela, warna halaman, bertukar anotasi dengan perangkat lunak PDF lain
 - [Mengutip](https://lanti.reify.ing/id/docs/cite.md): kunci sitasi, BibTeX, dan cara mengutip di LaTeX, Typst, dan Markdown
+- [Gaya sitasi](https://lanti.reify.ing/id/docs/styles.md): mencari gaya, membuat daftar pustaka, memakai satu gaya untuk satu proyek, GB/T 7714 dalam dua bahasa, dan mengubah gaya
 
 ## File dan sinkronisasi
 

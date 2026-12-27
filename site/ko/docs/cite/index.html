@@ -89,6 +89,7 @@
 <li><a href="/ko/docs/library/">라이브러리 정리하기</a></li>
 <li><a href="/ko/docs/read/">읽기와 주석</a></li>
 <li><a href="/ko/docs/cite/" aria-current="page">인용하기</a></li>
+<li><a href="/ko/docs/styles/">인용 스타일</a></li>
 </ul>
 <p>파일과 동기화</p>
 <ul>
@@ -132,7 +133,11 @@
 #bibliography("references.bib")</code></pre>
 <p><b>Markdown(Pandoc, Quarto)</b></p>
 <pre><code>Transformer는 어텐션만 사용한다 [@vaswani2017attention].</code></pre>
-<p>인용이 어떤 모양으로 나올지는 이 도구들이 정합니다. Lanti에는 Word, LibreOffice, Google Docs용 플러그인이 없으며, 참고문헌 목록의 서식을 직접 만들지도 않습니다.</p>
+<p>인용이 어떤 모양으로 나올지는 이 도구들이 정합니다.</p>
+<h2 id="word"><a href="#word">Word 등에서 쓰기</a></h2>
+<p>Lanti에서 인용과 참고문헌 목록을 바로 만들 수도 있습니다. <a href="/ko/docs/styles/">11,000가지가 넘는 스타일</a>이 있습니다. 복사해서 Word, LibreOffice, Google Docs나 이메일에 붙여넣으세요.</p>
+<p>이 프로그램들을 위한 플러그인은 없으므로 붙여넣은 내용은 저절로 바뀌지 않습니다. Markdown으로 글을 쓴다면 같은 <code>.csl</code> 스타일로 Pandoc이 Word 파일을 만들어 줍니다.</p>
+<pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">TeX와 PDF 사이를 오가기</a></h2>
 <p>LaTeX로 글을 쓴다면 작성 중인 원고를 Lanti에서 보면서 편집기와 위치를 맞출 수 있습니다. <code>-synctex=1</code>을 붙여 빌드하세요. <code>latexmk -synctex=1</code>도 됩니다.</p>
 <ul>
@@ -148,7 +153,7 @@
 <h2 id="edit"><a href="#edit">세부 정보 바꾸기</a></h2>
 <p>세부 정보에서 바로 고치거나, 항목 폴더에 있는 <code>ref.bib</code>를 아무 편집기로나 여세요. 직접 바꾼 내용을 Lanti가 온라인에서 찾은 정보로 덮어쓰지 않습니다.</p>
 <p>제목에서 대문자를 유지해야 하는 단어는 <code>{BERT}</code>처럼 중괄호로 묶으세요. BibTeX의 표기 방식입니다.</p>
-<div class="steps"><a class="previous" href="/ko/docs/read/"><small>이전</small>읽기와 주석</a><a class="next" href="/ko/docs/files/"><small>다음</small>프로젝트 폴더</a></div>
+<div class="steps"><a class="previous" href="/ko/docs/read/"><small>이전</small>읽기와 주석</a><a class="next" href="/ko/docs/styles/"><small>다음</small>인용 스타일</a></div>
 </article>
 <aside><nav aria-label="이 페이지의 내용"><p>이 페이지의 내용</p>
 <ul>
@@ -156,6 +161,7 @@
 <li><a href="#export">프로젝트 전체 내보내기</a></li>
 <li><a href="#export-some">일부 논문 내보내기</a></li>
 <li><a href="#write">글에서 인용하기</a></li>
+<li><a href="#word">Word 등에서 쓰기</a></li>
 <li><a href="#synctex">TeX와 PDF 사이를 오가기</a></li>
 <li><a href="#keys">인용 키</a></li>
 <li><a href="#edit">세부 정보 바꾸기</a></li>

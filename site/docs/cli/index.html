@@ -88,6 +88,7 @@
 <li><a href="/docs/library/">Organising your library</a></li>
 <li><a href="/docs/read/">Reading and annotating</a></li>
 <li><a href="/docs/cite/">Citing</a></li>
+<li><a href="/docs/styles/">Citation styles</a></li>
 </ul>
 <p>Files and sync</p>
 <ul>
@@ -164,6 +165,23 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>Papers that are in it more than once</td></tr>
 <tr><td><code>lanti default-app</code></td><td>Which app opens PDF and reference files; <code>--set bib,ris</code> makes it Lanti</td></tr>
 </tbody></table></div>
+<h2 id="cite"><a href="#cite">Citations and bibliographies</a></h2>
+<p>Papers in your library, written out in a <a href="/docs/styles/">citation style</a>.</p>
+<div class="table"><table>
+<thead><tr><th>Command</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib cite KEY…</code></td><td>The citation, such as <code>(Vaswani et al., 2017)</code></td></tr>
+<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>The bibliography of these papers; without keys, of the whole project</td></tr>
+<tr><td><code>lanti lib cite --collection PATH</code></td><td>The bibliography of a collection</td></tr>
+<tr><td><code>lanti lib style search WORDS…</code></td><td>Find a style by name; <code>--kind numeric</code> and <code>--field biology</code> narrow it down</td></tr>
+<tr><td><code>lanti lib style list</code></td><td>The styles you added</td></tr>
+<tr><td><code>lanti lib style add FILE</code></td><td>Add a style from a <code>.csl</code> file or a web address</td></tr>
+<tr><td><code>lanti lib style remove ID</code></td><td>Move a style you added to the trash</td></tr>
+<tr><td><code>lanti lib style check FILE</code></td><td>Say what is wrong in a <code>.csl</code> file, and on which line</td></tr>
+</tbody></table></div>
+<p>Without <code>--style</code> you get the project’s style, or else APA. <code>--locale en-GB</code> sets the language.</p>
+<p>For a single paper, <code>--locator "p. 5"</code> gives the place, <code>--prefix</code> and <code>--suffix</code> add words before and after, and <code>--suppress-author</code> leaves the authors out.</p>
+<p><code>-o</code> writes a file: <code>.rtf</code>, <code>.html</code>, <code>.md</code> or <code>.txt</code>. Without a file, choose with <code>--format</code>. Articles with page numbers get no web address unless you add <code>--urls</code>.</p>
 <h2 id="pdf"><a href="#pdf">Inside a paper</a></h2>
 <p>Wherever a command takes a PDF, <code>@KEY</code> means a paper in your library. A file’s path works too.</p>
 <div class="table"><table>
@@ -202,7 +220,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Exit code</th><th>Meaning</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>It worked</td></tr>
-<tr><td>1</td><td>It ran, and the answer is no: the paper is there already or can’t be identified, <code>grep</code> found nothing, <code>lib check</code> found errors, a conversion with <code>--strict</code> would lose details, or a rename, move or delete is done but a link to it couldn’t be put right</td></tr>
+<tr><td>1</td><td>It ran, and the answer is no: the paper is there already or can’t be identified, <code>grep</code> found nothing, <code>lib check</code> or <code>lib style check</code> found errors, a conversion with <code>--strict</code> would lose details, or a rename, move or delete is done but a link to it couldn’t be put right</td></tr>
 <tr><td>2</td><td>Wrong options, or no such project, item or collection</td></tr>
 <tr><td>3</td><td>A file couldn’t be read or written, or another program kept changing the project</td></tr>
 <tr><td>4</td><td>A file is damaged or makes no sense</td></tr>
@@ -218,6 +236,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <li><a href="#init">Make a project</a></li>
 <li><a href="#library">Your library</a></li>
 <li><a href="#ref-files">Reference files</a></li>
+<li><a href="#cite">Citations and bibliographies</a></li>
 <li><a href="#pdf">Inside a paper</a></li>
 <li><a href="#paths">Settings and logs</a></li>
 <li><a href="#update">Update</a></li>

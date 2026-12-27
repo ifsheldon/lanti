@@ -45,7 +45,17 @@ The Transformer relies on attention alone @vaswani2017attention.
 The Transformer relies on attention alone [@vaswani2017attention].
 ```
 
-उद्धरण कैसे दिखेंगे, यह ये टूल तय करते हैं। Lanti के पास Word, LibreOffice या Google Docs के लिए कोई प्लगइन नहीं है, और वह खुद संदर्भ सूची को फ़ॉर्मैट नहीं करता।
+उद्धरण कैसे दिखेंगे, यह ये टूल तय करते हैं।
+
+## Word और दूसरे प्रोग्राम में {#word}
+
+Lanti उद्धरण और संदर्भ सूची खुद भी लिख सकता है, [11,000 से ज़्यादा शैलियों](/hi/docs/styles/) में। उन्हें कॉपी करके Word, LibreOffice, Google Docs या ईमेल में पेस्ट करें।
+
+इन प्रोग्रामों के लिए कोई प्लगइन नहीं है, इसलिए पेस्ट किया हुआ हिस्सा अपने-आप नहीं बदलता। अगर आप Markdown में लिखते हैं, तो Pandoc उन्हीं `.csl` शैलियों से Word फ़ाइल बना सकता है:
+
+```sh
+pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx
+```
 
 ## TeX और PDF के बीच आना-जाना {#synctex}
 

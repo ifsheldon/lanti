@@ -88,6 +88,7 @@
 <li><a href="/hi/docs/library/">लाइब्रेरी व्यवस्थित करना</a></li>
 <li><a href="/hi/docs/read/">पढ़ना और एनोटेशन जोड़ना</a></li>
 <li><a href="/hi/docs/cite/">उद्धृत करना</a></li>
+<li><a href="/hi/docs/styles/">उद्धरण शैलियाँ</a></li>
 </ul>
 <p>फ़ाइलें और सिंक</p>
 <ul>
@@ -164,6 +165,23 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>वे पेपर जो उसमें एक से ज़्यादा बार हैं</td></tr>
 <tr><td><code>lanti default-app</code></td><td>PDF और संदर्भ फ़ाइलें किस ऐप में खुलती हैं; <code>--set bib,ris</code> से Lanti में खुलने लगती हैं</td></tr>
 </tbody></table></div>
+<h2 id="cite"><a href="#cite">उद्धरण और संदर्भ सूचियाँ</a></h2>
+<p>आपकी लाइब्रेरी के पेपर, किसी <a href="/hi/docs/styles/">उद्धरण शैली</a> में लिखे हुए।</p>
+<div class="table"><table>
+<thead><tr><th>कमांड</th><th>क्या करता है</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib cite KEY…</code></td><td>उद्धरण दिखाता है, जैसे <code>(Vaswani et al., 2017)</code></td></tr>
+<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>इन पेपरों की संदर्भ सूची दिखाता है; कुंजी न दें तो पूरे प्रोजेक्ट की</td></tr>
+<tr><td><code>lanti lib cite --collection PATH</code></td><td>एक संग्रह की संदर्भ सूची दिखाता है</td></tr>
+<tr><td><code>lanti lib style search WORDS…</code></td><td>नाम से शैली खोजता है; <code>--kind numeric</code> और <code>--field biology</code> से खोज छोटी होती है</td></tr>
+<tr><td><code>lanti lib style list</code></td><td>आपकी जोड़ी हुई शैलियाँ दिखाता है</td></tr>
+<tr><td><code>lanti lib style add FILE</code></td><td><code>.csl</code> फ़ाइल या वेब पते से शैली जोड़ता है</td></tr>
+<tr><td><code>lanti lib style remove ID</code></td><td>आपकी जोड़ी हुई शैली को ट्रैश में डालता है</td></tr>
+<tr><td><code>lanti lib style check FILE</code></td><td>बताता है कि <code>.csl</code> फ़ाइल में क्या गलत है और किस पंक्ति में</td></tr>
+</tbody></table></div>
+<p><code>--style</code> न दें तो प्रोजेक्ट की शैली ली जाती है, और वह भी न हो तो APA। भाषा <code>--locale hi-IN</code> से तय होती है।</p>
+<p>एक ही पेपर हो, तो <code>--locator "p. 5"</code> जगह बताता है, <code>--prefix</code> और <code>--suffix</code> आगे और पीछे शब्द जोड़ते हैं, और <code>--suppress-author</code> लेखकों के नाम छोड़ देता है।</p>
+<p><code>-o</code> फ़ाइल में लिखता है: <code>.rtf</code>, <code>.html</code>, <code>.md</code> या <code>.txt</code>। फ़ाइल न हो, तो फ़ॉर्मैट <code>--format</code> से चुनें। जिन लेखों में पेज संख्या होती है, उनमें वेब पता नहीं दिया जाता; चाहिए तो <code>--urls</code> जोड़ें।</p>
 <h2 id="pdf"><a href="#pdf">पेपर के अंदर</a></h2>
 <p>जहाँ भी कमांड PDF माँगता है, वहाँ <code>@KEY</code> का मतलब आपकी लाइब्रेरी का पेपर है। फ़ाइल का पाथ भी चलता है।</p>
 <div class="table"><table>
@@ -202,7 +220,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>एग्ज़िट कोड</th><th>मतलब</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>काम हो गया</td></tr>
-<tr><td>1</td><td>कमांड चला, पर जवाब “नहीं” है: पेपर पहले से मौजूद है या पहचाना नहीं जा सका, <code>grep</code> को कुछ नहीं मिला, <code>lib check</code> को गड़बड़ियाँ मिलीं, <code>--strict</code> के साथ फ़ॉर्मैट बदलने पर कुछ जानकारी छूट जाती, या नाम बदलना, ले जाना या मिटाना हो गया पर उसका कोई लिंक ठीक नहीं किया जा सका</td></tr>
+<tr><td>1</td><td>कमांड चला, पर जवाब “नहीं” है: पेपर पहले से मौजूद है या पहचाना नहीं जा सका, <code>grep</code> को कुछ नहीं मिला, <code>lib check</code> या <code>lib style check</code> को गड़बड़ियाँ मिलीं, <code>--strict</code> के साथ फ़ॉर्मैट बदलने पर कुछ जानकारी छूट जाती, या नाम बदलना, ले जाना या मिटाना हो गया पर उसका कोई लिंक ठीक नहीं किया जा सका</td></tr>
 <tr><td>2</td><td>गलत विकल्प, या ऐसा कोई प्रोजेक्ट, आइटम या संग्रह नहीं है</td></tr>
 <tr><td>3</td><td>कोई फ़ाइल पढ़ी या लिखी नहीं जा सकी, या कोई दूसरा प्रोग्राम प्रोजेक्ट को लगातार बदल रहा था</td></tr>
 <tr><td>4</td><td>कोई फ़ाइल खराब है या उसका कोई मतलब नहीं निकलता</td></tr>
@@ -218,6 +236,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <li><a href="#init">प्रोजेक्ट बनाएँ</a></li>
 <li><a href="#library">आपकी लाइब्रेरी</a></li>
 <li><a href="#ref-files">संदर्भ फ़ाइलें</a></li>
+<li><a href="#cite">उद्धरण और संदर्भ सूचियाँ</a></li>
 <li><a href="#pdf">पेपर के अंदर</a></li>
 <li><a href="#paths">सेटिंग्स और लॉग</a></li>
 <li><a href="#update">अपडेट</a></li>

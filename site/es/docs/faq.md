@@ -30,7 +30,7 @@ El campo de búsqueda de la biblioteca solo abarca sus datos. Con un artículo a
 
 ## ¿Puedo citar en Word? {#word}
 
-No hay complemento para Word, LibreOffice ni Google Docs. Puedes exportar BibTeX para las herramientas que lo leen. En [Citar](/es/docs/cite/#write) se explica cómo se hace en LaTeX, Typst y Markdown.
+Sí, pegando. Selecciona los artículos, copia su cita o su bibliografía en el estilo que necesites y pégala. No hay complemento para Word, LibreOffice ni Google Docs, así que lo que has pegado no cambia solo. En [Estilos de cita](/es/docs/styles/#bibliography) se explica cómo se hace. Para LaTeX, Typst y Markdown, consulta [Citar](/es/docs/cite/#write).
 
 ## ¿Hay una app para el teléfono? {#mobile}
 

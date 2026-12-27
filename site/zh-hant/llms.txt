@@ -18,6 +18,7 @@
 - [整理文獻庫](https://lanti.reify.ing/zh-hant/docs/library.md): 集合、標籤、搜尋、列表的欄位、多個專案，以及連結和拷貝的差別
 - [閱讀和標注](https://lanti.reify.ing/zh-hant/docs/read.md): 閱讀架、螢光標示和註記、分割顯示和多視窗、頁面顏色、和其他 PDF 軟體交換標注
 - [引用](https://lanti.reify.ing/zh-hant/docs/cite.md): 引用鍵、BibTeX，以及在 LaTeX、Typst 和 Markdown 裡引用
+- [引用樣式](https://lanti.reify.ing/zh-hant/docs/styles.md): 尋找樣式、建立參考文獻表、替專案訂一種樣式、中英文雙語的 GB/T 7714，以及自己修改樣式
 
 ## 檔案和同步
 

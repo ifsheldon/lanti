@@ -11,6 +11,7 @@ Drücke ⇧⌘P (Ctrl+Shift+P) für „Alle Befehle“ und tippe einen Namen, um
 | Suchen | ⌘F | Ctrl+F | Ctrl+F |
 | Kopiertes hinzufügen: eine Kennung, Adresse oder Literaturangabe | ⌘V | Ctrl+V | Ctrl+V |
 | Ausgewählte Artikel ausschneiden, kopieren | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
+| Literaturverzeichnis, Zitat kopieren | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Ctrl+Alt+C | Ctrl+Shift+C, Ctrl+Alt+C |
 | Alles auswählen | ⌘A | Ctrl+A | Ctrl+A |
 | In den Papierkorb legen | ⌫ | Delete | Delete |
 | Löschen widerrufen, innerhalb von 6 Sekunden | ⌘Z | Ctrl+Z | Ctrl+Z |

@@ -68,6 +68,27 @@ File `.bib`, RIS, atau file referensi lain yang berdiri sendiri, tanpa proyek.
 | `lanti lib file duplicates FILE` | Makalah yang muncul lebih dari sekali di dalamnya |
 | `lanti default-app` | Aplikasi yang membuka PDF dan file referensi; `--set bib,ris` menjadikannya Lanti |
 
+## Sitasi dan daftar pustaka {#cite}
+
+Makalah di pustaka Anda, ditulis dalam sebuah [gaya sitasi](/id/docs/styles/).
+
+| Perintah | Fungsinya |
+|---|---|
+| `lanti lib cite KEY…` | Menampilkan sitasi, misalnya `(Vaswani et al., 2017)` |
+| `lanti lib cite KEY… --bibliography` | Menampilkan daftar pustaka makalah-makalah ini; tanpa kunci, seluruh proyek |
+| `lanti lib cite --collection KOLEKSI` | Menampilkan daftar pustaka sebuah koleksi |
+| `lanti lib style search KATA…` | Mencari gaya menurut nama; `--kind numeric` dan `--field biology` mempersempitnya |
+| `lanti lib style list` | Menampilkan gaya yang Anda tambahkan |
+| `lanti lib style add FILE` | Menambahkan gaya dari file `.csl` atau alamat web |
+| `lanti lib style remove ID` | Memindahkan gaya yang Anda tambahkan ke tempat sampah |
+| `lanti lib style check FILE` | Menyebutkan apa yang salah di file `.csl`, dan di baris mana |
+
+Tanpa `--style`, yang dipakai adalah gaya proyek, atau APA jika tidak ada. `--locale id-ID` menentukan bahasanya.
+
+Untuk satu makalah, `--locator "p. 5"` menunjukkan tempatnya, `--prefix` dan `--suffix` menambahkan kata di depan dan di belakang, dan `--suppress-author` menghilangkan nama penulis.
+
+`-o` menulis ke file: `.rtf`, `.html`, `.md`, atau `.txt`. Tanpa file, pilih formatnya dengan `--format`. Artikel yang punya nomor halaman tidak diberi alamat web, kecuali jika Anda menambahkan `--urls`.
+
 ## Isi makalah {#pdf}
 
 Di perintah mana pun yang menerima PDF, `@KEY` berarti makalah di pustaka Anda. Lokasi file juga bisa dipakai.
@@ -114,7 +135,7 @@ Perintah yang disertakan dalam aplikasi diperbarui bersama aplikasinya. Jika And
 | Kode keluar | Artinya |
 |---|---|
 | 0 | Berhasil |
-| 1 | Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, `grep` tidak menemukan apa pun, `lib check` menemukan kesalahan, konversi dengan `--strict` akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki |
+| 1 | Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, `grep` tidak menemukan apa pun, `lib check` atau `lib style check` menemukan kesalahan, konversi dengan `--strict` akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki |
 | 2 | Opsi salah, atau proyek, item, atau koleksi itu tidak ada |
 | 3 | File tidak dapat dibaca atau ditulis, atau program lain terus mengubah proyek |
 | 4 | File rusak atau isinya tidak dapat dipahami |

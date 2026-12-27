@@ -30,7 +30,7 @@
 
 ## هل يمكنني الاستشهاد في Word؟ {#word}
 
-لا توجد إضافة لبرامج Word أو LibreOffice أو Google Docs. يمكنك تصدير BibTeX إلى الأدوات التي تقرؤه. وتشرح صفحة [الاستشهاد](/ar/docs/cite/#write) كيف يتم ذلك في LaTeX وTypst وMarkdown.
+نعم، باللصق. حدّد الأوراق وانسخ الاستشهاد بها أو قائمة مراجعها بالنمط الذي تحتاج إليه، ثم الصقها. لا توجد إضافة لبرامج Word أو LibreOffice أو Google Docs، ولذلك لا يتغيّر ما لصقته من تلقاء نفسه. وتشرح صفحة [أنماط الاستشهاد](/ar/docs/styles/#bibliography) الطريقة. أما LaTeX وTypst وMarkdown ففي صفحة [الاستشهاد](/ar/docs/cite/#write).
 
 ## هل يوجد تطبيق للهاتف؟ {#mobile}
 

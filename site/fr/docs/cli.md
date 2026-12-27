@@ -68,6 +68,27 @@ Un fichier `.bib`, RIS ou un autre fichier de références seul, sans projet.
 | `lanti lib file duplicates FICHIER` | Trouver les articles qui y figurent plusieurs fois |
 | `lanti default-app` | Voir quelle app ouvre les PDF et les fichiers de références ; `--set bib,ris` choisit Lanti |
 
+## Citations et bibliographies {#cite}
+
+Des articles de votre bibliothèque, écrits dans un [style de citation](/fr/docs/styles/).
+
+| Commande | Ce qu’elle fait |
+|---|---|
+| `lanti lib cite KEY…` | La citation, comme `(Vaswani et al., 2017)` |
+| `lanti lib cite KEY… --bibliography` | La bibliographie de ces articles ; sans clé, celle de tout le projet |
+| `lanti lib cite --collection CHEMIN` | La bibliographie d’une collection |
+| `lanti lib style search MOTS…` | Trouver un style par son nom ; `--kind numeric` et `--field biology` limitent la recherche |
+| `lanti lib style list` | Les styles que vous avez ajoutés |
+| `lanti lib style add FICHIER` | Ajouter un style depuis un fichier `.csl` ou une adresse web |
+| `lanti lib style remove ID` | Placer dans la corbeille un style que vous avez ajouté |
+| `lanti lib style check FICHIER` | Dire ce qui ne va pas dans un fichier `.csl`, et à quelle ligne |
+
+Sans `--style`, c’est le style du projet, ou à défaut APA. `--locale fr-FR` choisit la langue.
+
+Pour un seul article, `--locator "p. 5"` donne l’endroit, `--prefix` et `--suffix` ajoutent des mots avant et après, et `--suppress-author` omet les auteurs.
+
+`-o` écrit un fichier : `.rtf`, `.html`, `.md` ou `.txt`. Sans fichier, le format se choisit avec `--format`. Les articles qui ont des numéros de page n’ont pas d’adresse web, sauf avec `--urls`.
+
 ## Dans un article {#pdf}
 
 Partout où une commande attend un PDF, `@KEY` désigne un article de votre bibliothèque. Le chemin d’un fichier convient aussi.
@@ -114,7 +135,7 @@ La commande fournie avec l’app est mise à jour avec elle. Si vous avez instal
 | Code de sortie | Signification |
 |---|---|
 | 0 | Tout a fonctionné |
-| 1 | La commande s’est exécutée, et la réponse est non : l’article est déjà là ou ne peut pas être identifié, `grep` n’a rien trouvé, `lib check` a trouvé des erreurs, une conversion avec `--strict` perdrait des informations, ou bien un renommage, un déplacement ou une suppression est fait mais un lien concerné n’a pas pu être corrigé |
+| 1 | La commande s’est exécutée, et la réponse est non : l’article est déjà là ou ne peut pas être identifié, `grep` n’a rien trouvé, `lib check` ou `lib style check` a trouvé des erreurs, une conversion avec `--strict` perdrait des informations, ou bien un renommage, un déplacement ou une suppression est fait mais un lien concerné n’a pas pu être corrigé |
 | 2 | Options incorrectes, ou projet, élément ou collection inexistants |
 | 3 | Un fichier n’a pas pu être lu ou écrit, ou un autre programme modifiait sans cesse le projet |
 | 4 | Un fichier est endommagé ou incompréhensible |

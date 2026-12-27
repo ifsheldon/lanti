@@ -45,7 +45,17 @@ The Transformer relies on attention alone @vaswani2017attention.
 The Transformer relies on attention alone [@vaswani2017attention].
 ```
 
-Tampilan sitasi ditentukan oleh alat-alat ini. Lanti tidak punya plugin untuk Word, LibreOffice, atau Google Docs, dan tidak memformat daftar pustaka sendiri.
+Tampilan sitasi ditentukan oleh alat-alat ini.
+
+## Di Word dan program lain {#word}
+
+Lanti juga dapat menulis sitasi dan daftar pustaka sendiri, dalam [lebih dari 11.000 gaya](/id/docs/styles/). Salin, lalu tempelkan di Word, LibreOffice, Google Docs, atau email.
+
+Tidak ada plugin untuk program-program ini, jadi teks yang sudah ditempel tidak berubah sendiri. Jika Anda menulis dengan Markdown, Pandoc dapat membuat file Word dengan gaya `.csl` yang sama:
+
+```sh
+pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx
+```
 
 ## Melompat antara TeX dan PDF {#synctex}
 

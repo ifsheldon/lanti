@@ -88,6 +88,7 @@
 <li><a href="/fr/docs/library/">Organiser votre bibliothèque</a></li>
 <li><a href="/fr/docs/read/">Lire et annoter</a></li>
 <li><a href="/fr/docs/cite/">Citer</a></li>
+<li><a href="/fr/docs/styles/">Styles de citation</a></li>
 </ul>
 <p>Fichiers et synchronisation</p>
 <ul>
@@ -164,6 +165,23 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file duplicates FICHIER</code></td><td>Trouver les articles qui y figurent plusieurs fois</td></tr>
 <tr><td><code>lanti default-app</code></td><td>Voir quelle app ouvre les PDF et les fichiers de références ; <code>--set bib,ris</code> choisit Lanti</td></tr>
 </tbody></table></div>
+<h2 id="cite"><a href="#cite">Citations et bibliographies</a></h2>
+<p>Des articles de votre bibliothèque, écrits dans un <a href="/fr/docs/styles/">style de citation</a>.</p>
+<div class="table"><table>
+<thead><tr><th>Commande</th><th>Ce qu’elle fait</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib cite KEY…</code></td><td>La citation, comme <code>(Vaswani et al., 2017)</code></td></tr>
+<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>La bibliographie de ces articles ; sans clé, celle de tout le projet</td></tr>
+<tr><td><code>lanti lib cite --collection CHEMIN</code></td><td>La bibliographie d’une collection</td></tr>
+<tr><td><code>lanti lib style search MOTS…</code></td><td>Trouver un style par son nom ; <code>--kind numeric</code> et <code>--field biology</code> limitent la recherche</td></tr>
+<tr><td><code>lanti lib style list</code></td><td>Les styles que vous avez ajoutés</td></tr>
+<tr><td><code>lanti lib style add FICHIER</code></td><td>Ajouter un style depuis un fichier <code>.csl</code> ou une adresse web</td></tr>
+<tr><td><code>lanti lib style remove ID</code></td><td>Placer dans la corbeille un style que vous avez ajouté</td></tr>
+<tr><td><code>lanti lib style check FICHIER</code></td><td>Dire ce qui ne va pas dans un fichier <code>.csl</code>, et à quelle ligne</td></tr>
+</tbody></table></div>
+<p>Sans <code>--style</code>, c’est le style du projet, ou à défaut APA. <code>--locale fr-FR</code> choisit la langue.</p>
+<p>Pour un seul article, <code>--locator "p. 5"</code> donne l’endroit, <code>--prefix</code> et <code>--suffix</code> ajoutent des mots avant et après, et <code>--suppress-author</code> omet les auteurs.</p>
+<p><code>-o</code> écrit un fichier : <code>.rtf</code>, <code>.html</code>, <code>.md</code> ou <code>.txt</code>. Sans fichier, le format se choisit avec <code>--format</code>. Les articles qui ont des numéros de page n’ont pas d’adresse web, sauf avec <code>--urls</code>.</p>
 <h2 id="pdf"><a href="#pdf">Dans un article</a></h2>
 <p>Partout où une commande attend un PDF, <code>@KEY</code> désigne un article de votre bibliothèque. Le chemin d’un fichier convient aussi.</p>
 <div class="table"><table>
@@ -202,7 +220,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Code de sortie</th><th>Signification</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Tout a fonctionné</td></tr>
-<tr><td>1</td><td>La commande s’est exécutée, et la réponse est non : l’article est déjà là ou ne peut pas être identifié, <code>grep</code> n’a rien trouvé, <code>lib check</code> a trouvé des erreurs, une conversion avec <code>--strict</code> perdrait des informations, ou bien un renommage, un déplacement ou une suppression est fait mais un lien concerné n’a pas pu être corrigé</td></tr>
+<tr><td>1</td><td>La commande s’est exécutée, et la réponse est non : l’article est déjà là ou ne peut pas être identifié, <code>grep</code> n’a rien trouvé, <code>lib check</code> ou <code>lib style check</code> a trouvé des erreurs, une conversion avec <code>--strict</code> perdrait des informations, ou bien un renommage, un déplacement ou une suppression est fait mais un lien concerné n’a pas pu être corrigé</td></tr>
 <tr><td>2</td><td>Options incorrectes, ou projet, élément ou collection inexistants</td></tr>
 <tr><td>3</td><td>Un fichier n’a pas pu être lu ou écrit, ou un autre programme modifiait sans cesse le projet</td></tr>
 <tr><td>4</td><td>Un fichier est endommagé ou incompréhensible</td></tr>
@@ -218,6 +236,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <li><a href="#init">Créer un projet</a></li>
 <li><a href="#library">Votre bibliothèque</a></li>
 <li><a href="#ref-files">Fichiers de références</a></li>
+<li><a href="#cite">Citations et bibliographies</a></li>
 <li><a href="#pdf">Dans un article</a></li>
 <li><a href="#paths">Réglages et journaux</a></li>
 <li><a href="#update">Mise à jour</a></li>

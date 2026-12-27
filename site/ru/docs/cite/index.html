@@ -90,6 +90,7 @@
 <li><a href="/ru/docs/library/">Организация библиотеки</a></li>
 <li><a href="/ru/docs/read/">Чтение и аннотации</a></li>
 <li><a href="/ru/docs/cite/" aria-current="page">Цитирование</a></li>
+<li><a href="/ru/docs/styles/">Стили цитирования</a></li>
 </ul>
 <p>Файлы и синхронизация</p>
 <ul>
@@ -133,7 +134,11 @@
 #bibliography("references.bib")</code></pre>
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>The Transformer relies on attention alone [@vaswani2017attention].</code></pre>
-<p>Как выглядят ссылки, решают сами эти инструменты. Плагинов для Word, LibreOffice и Google Docs у Lanti нет, и списки литературы он сам не оформляет.</p>
+<p>Как выглядят ссылки, решают сами эти инструменты.</p>
+<h2 id="word"><a href="#word">В Word и других программах</a></h2>
+<p>Lanti может и сам оформить ссылки и список литературы, в <a href="/ru/docs/styles/">более чем 11 000 стилей</a>. Скопируйте их и вставьте в Word, LibreOffice, Google Docs или письмо.</p>
+<p>Плагинов для этих программ нет, поэтому вставленный текст сам не меняется. Если вы пишете в Markdown, Pandoc может создать файл Word с теми же стилями <code>.csl</code>:</p>
+<pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">Переход между TeX и PDF</a></h2>
 <p>Если вы пишете в LaTeX, Lanti может показывать вашу статью и держать её вровень с редактором. Соберите её с параметром <code>-synctex=1</code>; <code>latexmk -synctex=1</code> тоже подойдёт.</p>
 <ul>
@@ -149,7 +154,7 @@
 <h2 id="edit"><a href="#edit">Изменить сведения</a></h2>
 <p>Меняйте их прямо в сведениях или откройте <code>ref.bib</code> в папке записи в любом редакторе. Lanti не перезаписывает ваши правки тем, что находит в интернете.</p>
 <p>Слова в названии, которые должны сохранить прописные буквы, заключайте в фигурные скобки, например <code>{BERT}</code>. Так принято в BibTeX.</p>
-<div class="steps"><a class="previous" href="/ru/docs/read/"><small>Предыдущая</small>Чтение и аннотации</a><a class="next" href="/ru/docs/files/"><small>Следующая</small>Папка проекта</a></div>
+<div class="steps"><a class="previous" href="/ru/docs/read/"><small>Предыдущая</small>Чтение и аннотации</a><a class="next" href="/ru/docs/styles/"><small>Следующая</small>Стили цитирования</a></div>
 </article>
 <aside><nav aria-label="На этой странице"><p>На этой странице</p>
 <ul>
@@ -157,6 +162,7 @@
 <li><a href="#export">Экспортировать весь проект</a></li>
 <li><a href="#export-some">Экспортировать часть статей</a></li>
 <li><a href="#write">В вашем тексте</a></li>
+<li><a href="#word">В Word и других программах</a></li>
 <li><a href="#synctex">Переход между TeX и PDF</a></li>
 <li><a href="#keys">Ключи цитирования</a></li>
 <li><a href="#edit">Изменить сведения</a></li>

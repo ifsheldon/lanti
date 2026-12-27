@@ -68,6 +68,27 @@ lanti lib bib -o references.bib
 | `lanti lib file duplicates 文件` | 找出重复的论文 |
 | `lanti default-app` | PDF 和文献文件由哪个程序打开；`--set bib,ris` 设成兰亭 |
 
+## 引用和参考文献表 {#cite}
+
+把文献库里的论文按某种[引文样式](/zh/docs/styles/)排出来。
+
+| 命令 | 做什么 |
+|---|---|
+| `lanti lib cite 键…` | 正文里的引用，比如 `(Vaswani et al., 2017)` |
+| `lanti lib cite 键… --bibliography` | 这几篇的参考文献表；不写键就是整个项目的 |
+| `lanti lib cite --collection 集合` | 一个集合的参考文献表 |
+| `lanti lib style search 词…` | 按名字找样式；用 `--kind numeric`、`--field biology` 缩小范围 |
+| `lanti lib style list` | 你自己加的样式 |
+| `lanti lib style add 文件` | 添加一个 `.csl` 文件，也可以给网址 |
+| `lanti lib style remove ID` | 把自己加的样式移到废纸篓 |
+| `lanti lib style check 文件` | 检查 `.csl` 文件，说出错在哪、在第几行 |
+
+不写 `--style` 就用项目的样式，项目也没有定就用 APA。`--locale zh-CN` 指定语言。
+
+只引用一篇时，`--locator "p. 5"` 写明在哪一页，`--prefix` 和 `--suffix` 在前后加字，`--suppress-author` 不写作者。
+
+`-o` 写进文件，可以是 `.rtf`、`.html`、`.md` 或 `.txt`。不写文件时用 `--format` 选格式。有页码的文章不写网址，要写就加 `--urls`。
+
 ## 论文的内容 {#pdf}
 
 需要 PDF 的命令，都可以用 `@引用键` 指文献库里的一篇论文，也可以给文件路径。
@@ -114,7 +135,7 @@ tail "$(lanti paths app-log)"
 | 退出码 | 意思 |
 |---|---|
 | 0 | 成功 |
-| 1 | 跑完了，但结果是“不行”：已经有这篇、认不出是哪篇、`grep` 没找到、`lib check` 查出错误，加了 `--strict` 的转换会丢内容，或者改名、移动、删除做完了，但有指向它的链接改不对 |
+| 1 | 跑完了，但结果是“不行”：已经有这篇、认不出是哪篇、`grep` 没找到、`lib check` 或 `lib style check` 查出错误，加了 `--strict` 的转换会丢内容，或者改名、移动、删除做完了，但有指向它的链接改不对 |
 | 2 | 参数不对，或者找不到项目、条目或集合 |
 | 3 | 读写文件失败，或者一直有别的程序在改这个项目 |
 | 4 | 文件读不懂或损坏 |

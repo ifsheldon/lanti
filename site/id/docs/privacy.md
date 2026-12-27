@@ -9,6 +9,7 @@ Makalah, anotasi, dan catatan Anda tetap di komputer Anda sendiri. Tidak ada aku
 | Anda menambahkan PDF yang tidak dapat dikenali Lanti sendiri: diseret, dari alamatnya, atau disimpan dari browser | Nama filenya, informasi yang tertanam di dalamnya, serta teks dan tata letak 5 halaman pertamanya | Layanan pengenalan Zotero |
 | Anda menambahkan makalah dengan DOI, ID arXiv, atau ISBN, atau sebuah PDF berhasil dikenali | Nomor itu | doi.org, arXiv, atau katalog perpustakaan |
 | Anda menambahkan makalah dari arXiv atau dari sebuah alamat | Permintaan untuk mengambil PDF-nya | Situs yang menyimpannya |
+| Anda menambahkan gaya sitasi dari sebuah alamat | Permintaan untuk mengambil gayanya | Situs yang menyimpannya |
 | Sekali sehari, untuk memeriksa versi baru | Versi yang Anda pakai | GitHub |
 | Pertama kali Anda mengenali teks di hasil pindaian (Windows dan Linux) | Permintaan untuk mengambil model pengenalan, tanpa apa pun dari file Anda | Server Darkline |
 

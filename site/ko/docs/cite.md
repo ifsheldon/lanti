@@ -45,7 +45,17 @@ Transformer는 어텐션만 사용한다 @vaswani2017attention.
 Transformer는 어텐션만 사용한다 [@vaswani2017attention].
 ```
 
-인용이 어떤 모양으로 나올지는 이 도구들이 정합니다. Lanti에는 Word, LibreOffice, Google Docs용 플러그인이 없으며, 참고문헌 목록의 서식을 직접 만들지도 않습니다.
+인용이 어떤 모양으로 나올지는 이 도구들이 정합니다.
+
+## Word 등에서 쓰기 {#word}
+
+Lanti에서 인용과 참고문헌 목록을 바로 만들 수도 있습니다. [11,000가지가 넘는 스타일](/ko/docs/styles/)이 있습니다. 복사해서 Word, LibreOffice, Google Docs나 이메일에 붙여넣으세요.
+
+이 프로그램들을 위한 플러그인은 없으므로 붙여넣은 내용은 저절로 바뀌지 않습니다. Markdown으로 글을 쓴다면 같은 `.csl` 스타일로 Pandoc이 Word 파일을 만들어 줍니다.
+
+```sh
+pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx
+```
 
 ## TeX와 PDF 사이를 오가기 {#synctex}
 

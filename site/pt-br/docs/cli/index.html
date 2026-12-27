@@ -88,6 +88,7 @@
 <li><a href="/pt-br/docs/library/">Organizar a biblioteca</a></li>
 <li><a href="/pt-br/docs/read/">Ler e anotar</a></li>
 <li><a href="/pt-br/docs/cite/">Citar</a></li>
+<li><a href="/pt-br/docs/styles/">Estilos de citação</a></li>
 </ul>
 <p>Arquivos e sincronização</p>
 <ul>
@@ -164,6 +165,23 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file duplicates ARQUIVO</code></td><td>Artigos que aparecem nele mais de uma vez</td></tr>
 <tr><td><code>lanti default-app</code></td><td>Qual app abre arquivos PDF e de referências; <code>--set bib,ris</code> define o Lanti</td></tr>
 </tbody></table></div>
+<h2 id="cite"><a href="#cite">Citações e bibliografias</a></h2>
+<p>Artigos da sua biblioteca, escritos em um <a href="/pt-br/docs/styles/">estilo de citação</a>.</p>
+<div class="table"><table>
+<thead><tr><th>Comando</th><th>O que faz</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib cite KEY…</code></td><td>A citação, como <code>(Vaswani et al., 2017)</code></td></tr>
+<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>A bibliografia desses artigos; sem chaves, a do projeto inteiro</td></tr>
+<tr><td><code>lanti lib cite --collection CAMINHO</code></td><td>A bibliografia de uma coleção</td></tr>
+<tr><td><code>lanti lib style search PALAVRAS…</code></td><td>Encontra um estilo pelo nome; <code>--kind numeric</code> e <code>--field biology</code> restringem a busca</td></tr>
+<tr><td><code>lanti lib style list</code></td><td>Os estilos que você adicionou</td></tr>
+<tr><td><code>lanti lib style add ARQUIVO</code></td><td>Adiciona um estilo de um arquivo <code>.csl</code> ou de um endereço da web</td></tr>
+<tr><td><code>lanti lib style remove ID</code></td><td>Move para o Lixo um estilo que você adicionou</td></tr>
+<tr><td><code>lanti lib style check ARQUIVO</code></td><td>Diz o que está errado em um arquivo <code>.csl</code>, e em que linha</td></tr>
+</tbody></table></div>
+<p>Sem <code>--style</code>, vale o estilo do projeto ou, se não houver, APA. <code>--locale pt-BR</code> define o idioma.</p>
+<p>Com um só artigo, <code>--locator "p. 5"</code> indica o lugar, <code>--prefix</code> e <code>--suffix</code> põem palavras antes e depois, e <code>--suppress-author</code> omite os autores.</p>
+<p><code>-o</code> grava um arquivo: <code>.rtf</code>, <code>.html</code>, <code>.md</code> ou <code>.txt</code>. Sem arquivo, escolha o formato com <code>--format</code>. Artigos com números de página ficam sem endereço da web, a não ser que você use <code>--urls</code>.</p>
 <h2 id="pdf"><a href="#pdf">Dentro de um artigo</a></h2>
 <p>Sempre que um comando recebe um PDF, <code>@KEY</code> indica um artigo da sua biblioteca. O caminho de um arquivo também serve.</p>
 <div class="table"><table>
@@ -202,7 +220,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Código de saída</th><th>Significado</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Deu certo</td></tr>
-<tr><td>1</td><td>O comando rodou, e a resposta é não: o artigo já está lá ou não pode ser identificado, o <code>grep</code> não encontrou nada, o <code>lib check</code> encontrou erros, uma conversão com <code>--strict</code> perderia dados, ou o item foi renomeado, movido ou apagado, mas não foi possível corrigir um link para ele</td></tr>
+<tr><td>1</td><td>O comando rodou, e a resposta é não: o artigo já está lá ou não pode ser identificado, o <code>grep</code> não encontrou nada, o <code>lib check</code> ou o <code>lib style check</code> encontrou erros, uma conversão com <code>--strict</code> perderia dados, ou o item foi renomeado, movido ou apagado, mas não foi possível corrigir um link para ele</td></tr>
 <tr><td>2</td><td>Opções inválidas, ou o projeto, o item ou a coleção não existe</td></tr>
 <tr><td>3</td><td>Não foi possível ler ou gravar um arquivo, ou outro programa não parava de alterar o projeto</td></tr>
 <tr><td>4</td><td>Um arquivo está danificado ou não faz sentido</td></tr>
@@ -218,6 +236,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <li><a href="#init">Crie um projeto</a></li>
 <li><a href="#library">Sua biblioteca</a></li>
 <li><a href="#ref-files">Arquivos de referências</a></li>
+<li><a href="#cite">Citações e bibliografias</a></li>
 <li><a href="#pdf">Dentro de um artigo</a></li>
 <li><a href="#paths">Ajustes e logs</a></li>
 <li><a href="#update">Atualizar</a></li>

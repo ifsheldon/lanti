@@ -9,6 +9,7 @@ Vos articles, vos annotations et vos notes restent sur votre ordinateur. Il n’
 | Vous ajoutez un PDF que Lanti ne peut pas identifier seul : glissé, depuis son adresse, ou enregistré dans le navigateur | Son nom de fichier, ses informations intégrées, et le texte et la mise en page de ses 5 premières pages | Le service de reconnaissance de Zotero |
 | Vous ajoutez un article par DOI, identifiant arXiv ou ISBN, ou un PDF a été identifié | Cet identifiant | doi.org, arXiv ou des catalogues de bibliothèques |
 | Vous ajoutez un article depuis arXiv ou depuis une adresse | Une demande pour obtenir le PDF | Le site qui l’héberge |
+| Vous ajoutez un style de citation depuis une adresse | Une demande pour obtenir le style | Le site qui l’héberge |
 | Une fois par jour, pour chercher une nouvelle version | La version que vous avez | GitHub |
 | Vous reconnaissez pour la première fois le texte d’un document numérisé (Windows et Linux) | Une demande pour obtenir le modèle de reconnaissance, rien de votre fichier | Le serveur de Darkline |
 

@@ -68,6 +68,27 @@ A `.bib`, RIS or other reference file by itself, without a project.
 | `lanti lib file duplicates FILE` | Papers that are in it more than once |
 | `lanti default-app` | Which app opens PDF and reference files; `--set bib,ris` makes it Lanti |
 
+## Citations and bibliographies {#cite}
+
+Papers in your library, written out in a [citation style](/docs/styles/).
+
+| Command | What it does |
+|---|---|
+| `lanti lib cite KEY…` | The citation, such as `(Vaswani et al., 2017)` |
+| `lanti lib cite KEY… --bibliography` | The bibliography of these papers; without keys, of the whole project |
+| `lanti lib cite --collection PATH` | The bibliography of a collection |
+| `lanti lib style search WORDS…` | Find a style by name; `--kind numeric` and `--field biology` narrow it down |
+| `lanti lib style list` | The styles you added |
+| `lanti lib style add FILE` | Add a style from a `.csl` file or a web address |
+| `lanti lib style remove ID` | Move a style you added to the trash |
+| `lanti lib style check FILE` | Say what is wrong in a `.csl` file, and on which line |
+
+Without `--style` you get the project’s style, or else APA. `--locale en-GB` sets the language.
+
+For a single paper, `--locator "p. 5"` gives the place, `--prefix` and `--suffix` add words before and after, and `--suppress-author` leaves the authors out.
+
+`-o` writes a file: `.rtf`, `.html`, `.md` or `.txt`. Without a file, choose with `--format`. Articles with page numbers get no web address unless you add `--urls`.
+
 ## Inside a paper {#pdf}
 
 Wherever a command takes a PDF, `@KEY` means a paper in your library. A file’s path works too.
@@ -114,7 +135,7 @@ The command that came with the app is updated with the app. If you installed the
 | Exit code | Meaning |
 |---|---|
 | 0 | It worked |
-| 1 | It ran, and the answer is no: the paper is there already or can’t be identified, `grep` found nothing, `lib check` found errors, a conversion with `--strict` would lose details, or a rename, move or delete is done but a link to it couldn’t be put right |
+| 1 | It ran, and the answer is no: the paper is there already or can’t be identified, `grep` found nothing, `lib check` or `lib style check` found errors, a conversion with `--strict` would lose details, or a rename, move or delete is done but a link to it couldn’t be put right |
 | 2 | Wrong options, or no such project, item or collection |
 | 3 | A file couldn’t be read or written, or another program kept changing the project |
 | 4 | A file is damaged or makes no sense |

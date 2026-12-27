@@ -30,7 +30,7 @@ The library’s search box covers only their details. With a paper open, you can
 
 ## Can I cite in Word? {#word}
 
-There’s no plugin for Word, LibreOffice or Google Docs. You can export BibTeX for tools that read it. [Citing](/docs/cite/#write) shows how it works in LaTeX, Typst and Markdown.
+Yes, by pasting. Select the papers, copy their citation or bibliography in the style you need, and paste it. There’s no plugin for Word, LibreOffice or Google Docs, so what you’ve pasted doesn’t change by itself. [Citation styles](/docs/styles/#bibliography) says how to do it. For LaTeX, Typst and Markdown, see [Citing](/docs/cite/#write).
 
 ## Is there a phone app? {#mobile}
 

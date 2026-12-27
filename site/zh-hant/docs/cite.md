@@ -45,7 +45,17 @@ Transformer 只使用注意力機制 @vaswani2017attention。
 Transformer 只使用注意力機制 [@vaswani2017attention]。
 ```
 
-引用的樣式由這些工具決定。蘭亭沒有 Word、LibreOffice 或 Google 文件的外掛，也不會自己排版參考文獻。
+引用的樣式由這些工具決定。
+
+## 在 Word 等軟體裡使用 {#word}
+
+蘭亭也能直接寫出引用和參考文獻表，有[一萬一千多種樣式](/zh-hant/docs/styles/)。拷貝以後貼到 Word、LibreOffice、Google 文件或電子郵件裡就行。
+
+蘭亭沒有這些軟體的外掛，所以貼上以後不會自動更新。如果你用 Markdown 寫作，Pandoc 可以直接產生 Word 檔案，用的也是 `.csl` 樣式：
+
+```sh
+pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx
+```
 
 ## 在 TeX 和 PDF 之間跳轉 {#synctex}
 

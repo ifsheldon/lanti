@@ -45,7 +45,17 @@ The Transformer relies on attention alone @vaswani2017attention.
 The Transformer relies on attention alone [@vaswani2017attention].
 ```
 
-هذه الأدوات هي التي تحدد شكل الاستشهادات. ليست لدى Lanti إضافات لبرامج Word أو LibreOffice أو Google Docs، ولا ينسّق قوائم المراجع بنفسه.
+هذه الأدوات هي التي تحدد شكل الاستشهادات.
+
+## في Word وغيره {#word}
+
+يستطيع Lanti أيضًا أن يكتب الاستشهادات وقوائم المراجع بنفسه، بأكثر من [11,000 نمط](/ar/docs/styles/). انسخها والصقها في Word أو LibreOffice أو Google Docs أو في رسالة بريد إلكتروني.
+
+لا توجد إضافات لهذه البرامج، ولذلك لا يتغيّر ما لصقته من تلقاء نفسه. وإذا كنت تكتب بصيغة Markdown، فيمكن أن ينشئ Pandoc ملف Word بأنماط `.csl` نفسها:
+
+```sh
+pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx
+```
 
 ## التنقل بين TeX وPDF {#synctex}
 

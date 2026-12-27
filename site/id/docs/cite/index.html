@@ -89,6 +89,7 @@
 <li><a href="/id/docs/library/">Menata pustaka</a></li>
 <li><a href="/id/docs/read/">Membaca dan memberi anotasi</a></li>
 <li><a href="/id/docs/cite/" aria-current="page">Mengutip</a></li>
+<li><a href="/id/docs/styles/">Gaya sitasi</a></li>
 </ul>
 <p>File dan sinkronisasi</p>
 <ul>
@@ -132,7 +133,11 @@
 #bibliography("references.bib")</code></pre>
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>The Transformer relies on attention alone [@vaswani2017attention].</code></pre>
-<p>Tampilan sitasi ditentukan oleh alat-alat ini. Lanti tidak punya plugin untuk Word, LibreOffice, atau Google Docs, dan tidak memformat daftar pustaka sendiri.</p>
+<p>Tampilan sitasi ditentukan oleh alat-alat ini.</p>
+<h2 id="word"><a href="#word">Di Word dan program lain</a></h2>
+<p>Lanti juga dapat menulis sitasi dan daftar pustaka sendiri, dalam <a href="/id/docs/styles/">lebih dari 11.000 gaya</a>. Salin, lalu tempelkan di Word, LibreOffice, Google Docs, atau email.</p>
+<p>Tidak ada plugin untuk program-program ini, jadi teks yang sudah ditempel tidak berubah sendiri. Jika Anda menulis dengan Markdown, Pandoc dapat membuat file Word dengan gaya <code>.csl</code> yang sama:</p>
+<pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">Melompat antara TeX dan PDF</a></h2>
 <p>Jika Anda menulis dengan LaTeX, Lanti dapat menampilkan artikel yang sedang Anda tulis dan menyelaraskannya dengan editor Anda. Bangun artikelnya dengan <code>-synctex=1</code>; <code>latexmk -synctex=1</code> juga bisa.</p>
 <ul>
@@ -148,7 +153,7 @@
 <h2 id="edit"><a href="#edit">Mengubah detail</a></h2>
 <p>Edit di bagian detail, atau buka <code>ref.bib</code> di folder item dengan editor apa pun. Lanti tidak menimpa perubahan Anda dengan data yang ditemukannya di internet.</p>
 <p>Kata dalam judul yang huruf besarnya harus dipertahankan perlu diapit kurung kurawal, seperti <code>{BERT}</code>. Begitulah aturan di BibTeX.</p>
-<div class="steps"><a class="previous" href="/id/docs/read/"><small>Sebelumnya</small>Membaca dan memberi anotasi</a><a class="next" href="/id/docs/files/"><small>Berikutnya</small>Folder proyek</a></div>
+<div class="steps"><a class="previous" href="/id/docs/read/"><small>Sebelumnya</small>Membaca dan memberi anotasi</a><a class="next" href="/id/docs/styles/"><small>Berikutnya</small>Gaya sitasi</a></div>
 </article>
 <aside><nav aria-label="Di halaman ini"><p>Di halaman ini</p>
 <ul>
@@ -156,6 +161,7 @@
 <li><a href="#export">Ekspor seluruh proyek</a></li>
 <li><a href="#export-some">Ekspor sebagian makalah</a></li>
 <li><a href="#write">Di tulisan Anda</a></li>
+<li><a href="#word">Di Word dan program lain</a></li>
 <li><a href="#synctex">Melompat antara TeX dan PDF</a></li>
 <li><a href="#keys">Kunci sitasi</a></li>
 <li><a href="#edit">Mengubah detail</a></li>

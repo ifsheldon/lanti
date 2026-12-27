@@ -90,6 +90,7 @@
 <li><a href="/ru/docs/library/">Организация библиотеки</a></li>
 <li><a href="/ru/docs/read/">Чтение и аннотации</a></li>
 <li><a href="/ru/docs/cite/">Цитирование</a></li>
+<li><a href="/ru/docs/styles/">Стили цитирования</a></li>
 </ul>
 <p>Файлы и синхронизация</p>
 <ul>
@@ -166,6 +167,23 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file duplicates ФАЙЛ</code></td><td>Находит статьи, которые встречаются в нём несколько раз</td></tr>
 <tr><td><code>lanti default-app</code></td><td>Показывает, какое приложение открывает PDF и библиографические файлы; <code>--set bib,ris</code> назначает Lanti</td></tr>
 </tbody></table></div>
+<h2 id="cite"><a href="#cite">Ссылки и списки литературы</a></h2>
+<p>Статьи из вашей библиотеки, оформленные в одном из <a href="/ru/docs/styles/">стилей цитирования</a>.</p>
+<div class="table"><table>
+<thead><tr><th>Команда</th><th>Что делает</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib cite KEY…</code></td><td>Выводит ссылку, например <code>(Vaswani et al., 2017)</code></td></tr>
+<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>Выводит список литературы из этих статей, а без ключей — из всего проекта</td></tr>
+<tr><td><code>lanti lib cite --collection ПУТЬ</code></td><td>Выводит список литературы для коллекции</td></tr>
+<tr><td><code>lanti lib style search СЛОВА…</code></td><td>Ищет стиль по названию; <code>--kind numeric</code> и <code>--field biology</code> сужают поиск</td></tr>
+<tr><td><code>lanti lib style list</code></td><td>Показывает стили, которые вы добавили</td></tr>
+<tr><td><code>lanti lib style add ФАЙЛ</code></td><td>Добавляет стиль из файла <code>.csl</code> или с веб-адреса</td></tr>
+<tr><td><code>lanti lib style remove ID</code></td><td>Перемещает добавленный вами стиль в корзину</td></tr>
+<tr><td><code>lanti lib style check ФАЙЛ</code></td><td>Сообщает, что не так в файле <code>.csl</code> и в какой строке</td></tr>
+</tbody></table></div>
+<p>Без <code>--style</code> берётся стиль проекта, а если его нет — APA. Язык задаёт <code>--locale ru-RU</code>.</p>
+<p>Для одной статьи <code>--locator "p. 5"</code> указывает место, <code>--prefix</code> и <code>--suffix</code> добавляют слова до и после, а <code>--suppress-author</code> убирает авторов.</p>
+<p><code>-o</code> записывает файл: <code>.rtf</code>, <code>.html</code>, <code>.md</code> или <code>.txt</code>. Без файла формат выбирается через <code>--format</code>. У статей с номерами страниц веб-адрес не указывается, если не добавить <code>--urls</code>.</p>
 <h2 id="pdf"><a href="#pdf">Внутри статьи</a></h2>
 <p>Везде, где команда принимает PDF, <code>@KEY</code> означает статью из вашей библиотеки. Путь к файлу тоже подойдёт.</p>
 <div class="table"><table>
@@ -204,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Код завершения</th><th>Значение</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Всё получилось</td></tr>
-<tr><td>1</td><td>Команда выполнена, но ответ отрицательный: статья уже есть или её не удалось определить, <code>grep</code> ничего не нашёл, <code>lib check</code> нашёл ошибки, при преобразовании с <code>--strict</code> потерялись бы сведения, либо переименование, перемещение или удаление выполнено, но ссылку на запись не удалось исправить</td></tr>
+<tr><td>1</td><td>Команда выполнена, но ответ отрицательный: статья уже есть или её не удалось определить, <code>grep</code> ничего не нашёл, <code>lib check</code> или <code>lib style check</code> нашёл ошибки, при преобразовании с <code>--strict</code> потерялись бы сведения, либо переименование, перемещение или удаление выполнено, но ссылку на запись не удалось исправить</td></tr>
 <tr><td>2</td><td>Неверные параметры или нет такого проекта, записи или коллекции</td></tr>
 <tr><td>3</td><td>Не удалось прочитать или записать файл, или другая программа всё время изменяла проект</td></tr>
 <tr><td>4</td><td>Файл повреждён или не имеет смысла</td></tr>
@@ -220,6 +238,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <li><a href="#init">Создать проект</a></li>
 <li><a href="#library">Ваша библиотека</a></li>
 <li><a href="#ref-files">Библиографические файлы</a></li>
+<li><a href="#cite">Ссылки и списки литературы</a></li>
 <li><a href="#pdf">Внутри статьи</a></li>
 <li><a href="#paths">Настройки и журналы</a></li>
 <li><a href="#update">Обновление</a></li>

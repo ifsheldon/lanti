@@ -509,7 +509,17 @@ Transformer 只用注意力机制 @vaswani2017attention。
 Transformer 只用注意力机制 [@vaswani2017attention]。
 ```
 
-引文的样式由这些工具决定。兰亭没有 Word、LibreOffice 和 Google Docs 的插件，也不生成排好格式的参考文献。
+引文的样式由这些工具决定。
+
+### 在 Word 等软件里用
+
+兰亭也能直接排出引用和参考文献表，有[一万一千多种样式](https://lanti.reify.ing/zh/docs/styles/)。拷贝以后贴进 Word、LibreOffice、Google Docs 或者邮件就行。
+
+兰亭没有这些软件的插件，所以贴进去以后不会自动更新。如果你用 Markdown 写作，Pandoc 可以直接生成 Word 文件，用的也是 `.csl` 样式：
+
+```sh
+pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx
+```
 
 ### 在 TeX 和 PDF 之间跳转
 
@@ -537,6 +547,102 @@ lanti synctex forward --open --source main.tex --line 42 main.pdf
 在详细信息里直接改，或者用编辑器改条目文件夹里的 `ref.bib`。兰亭不会用网上查到的信息覆盖你的改动。
 
 标题里要保持大写的词用花括号括起来，比如 `{BERT}`，这是 BibTeX 的写法。
+
+## 引文样式
+
+引文样式决定引用和参考文献表排成什么样：GB/T 7714、APA、IEEE、Nature，或者期刊指定的那一种。兰亭自带一万一千多种，不用安装，不联网也能用。
+
+### 找一种样式
+
+在选样式的地方输入名字的一部分，比如 `7714`、`JAMA`、`nature`。选中的论文马上按这种样式排出来，正文里的引用和参考文献表都有，一看就知道是不是你要的。
+
+也可以按引用的格式（作者和年份、编号、脚注）和学科来筛选。很多期刊用的是同一种样式，列表里会写明和哪一种一样。语言在最下面选；有些样式自己规定了语言，就不能另选。
+
+用命令行找：
+
+```sh
+lanti lib style search jama
+```
+
+每行开头是样式的 id，`--style` 后面写的就是它。
+
+### 创建参考文献表
+
+选中几篇论文，或者选一个集合，点右键创建参考文献表，整个项目也可以。先看到完整的结果，再拷贝、打印，或者存成 RTF、HTML、Markdown。RTF 可以用 Word 和 LibreOffice 打开。没有年份的论文会标出来，点一下就能补上。
+
+只想快点拷贝，就选中论文，按 ⇧⌘C（Ctrl+Shift+C）拷贝参考文献表，按 ⌥⌘C（Ctrl+Alt+C）拷贝引用，再贴进你的文章，斜体等格式都在。常用的样式在设置里选。
+
+贴进文章以后不会自动更新。后来又引用了别的论文，就再拷贝一次参考文献表。
+
+命令行也可以：
+
+```sh
+lanti lib cite --bibliography --style ieee -o references.rtf
+lanti lib cite vaswani2017attention --style apa --locator "p. 5"
+```
+
+第一条把整个项目的参考文献表写进文件，第二条输出 `(Vaswani et al., 2017, p. 5)`。其他用法见[命令行](https://lanti.reify.ing/zh/docs/cli/#cite)。
+
+### 整个项目用同一种样式
+
+在项目文件夹的 `lanti.toml` 里写上样式，一起写文章的人排出来就都一样：
+
+```toml
+style = "apa"
+locale = "zh-CN"
+```
+
+`locale` 是语言，可以不写。`style` 也可以是项目文件夹里的一个 `.csl` 文件，比如 `my-journal.csl`。
+
+### 中英文双语的 GB/T 7714
+
+搜索 `7714`，选名字里有“双语”的。有 2025 年版和 2015 年版，各有顺序编码、著者-出版年和注释三种。中文文献写“等”，英文文献写“et al.”：
+
+```text
+[1] Vaswani A，Shazeer N，Parmar N，et al. Attention Is All You Need[J]. Advances in Neural Information Processing Systems，2017，30：5998-6008.
+[2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
+```
+
+兰亭看标题就知道是中文还是英文，不用逐条去填。要让整个项目都用它，把它的 id 写进 `lanti.toml`：
+
+```toml
+style = "GB-T-7714—2025（顺序编码，双语）"
+```
+
+### 添加自己的样式
+
+期刊或学校给了你一个 `.csl` 文件，就把它拖到选样式的窗口上，或者在列表底部添加。文件里有写错的地方，兰亭会告诉你错在哪、在第几行。
+
+用命令行添加，可以给文件，也可以给网址：
+
+```sh
+lanti lib style add my-journal.csl
+```
+
+再添加一个 id 相同的，会换掉你以前加的那个。`lanti lib style list` 列出你加过的样式。2010 年以前的旧格式不能用。
+
+### 修改样式
+
+`.csl` 是纯文本文件，用任何文本编辑器都能改，也可以交给智能体改。先找一种最接近的：全部样式都在 GitHub 上，分别来自 [CSL 项目](https://github.com/citation-style-language/styles)和 [Zotero 中文社区](https://github.com/zotero-chinese/styles)。另存成一个新文件，把里面的 `<title>` 和 `<id>` 也改掉，这样原来的那种还在。文件里能写什么，见 [CSL 的文档](https://docs.citationstyles.org)。
+
+每改一次，检查一遍，再看看排出来的样子：
+
+```sh
+lanti lib style check my-journal.csl
+lanti lib cite --bibliography --style ./my-journal.csl
+```
+
+`check` 会列出每一处错误和它的行号：
+
+```text
+my-journal.csl:7: there is no variable titel; is it title?
+```
+
+改好以后，添加到兰亭里；或者放在项目文件夹里，在 `lanti.toml` 里写上它的名字。
+
+### 样式是谁做的
+
+这些样式来自 [CSL 项目](https://citationstyles.org)和 Zotero 中文社区，由许多作者写成，以 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 许可分享。感谢他们每一位。
 
 ## 项目文件夹
 
@@ -867,6 +973,27 @@ lanti lib bib -o references.bib
 | `lanti lib file duplicates 文件` | 找出重复的论文 |
 | `lanti default-app` | PDF 和文献文件由哪个程序打开；`--set bib,ris` 设成兰亭 |
 
+### 引用和参考文献表
+
+把文献库里的论文按某种[引文样式](https://lanti.reify.ing/zh/docs/styles/)排出来。
+
+| 命令 | 做什么 |
+|---|---|
+| `lanti lib cite 键…` | 正文里的引用，比如 `(Vaswani et al., 2017)` |
+| `lanti lib cite 键… --bibliography` | 这几篇的参考文献表；不写键就是整个项目的 |
+| `lanti lib cite --collection 集合` | 一个集合的参考文献表 |
+| `lanti lib style search 词…` | 按名字找样式；用 `--kind numeric`、`--field biology` 缩小范围 |
+| `lanti lib style list` | 你自己加的样式 |
+| `lanti lib style add 文件` | 添加一个 `.csl` 文件，也可以给网址 |
+| `lanti lib style remove ID` | 把自己加的样式移到废纸篓 |
+| `lanti lib style check 文件` | 检查 `.csl` 文件，说出错在哪、在第几行 |
+
+不写 `--style` 就用项目的样式，项目也没有定就用 APA。`--locale zh-CN` 指定语言。
+
+只引用一篇时，`--locator "p. 5"` 写明在哪一页，`--prefix` 和 `--suffix` 在前后加字，`--suppress-author` 不写作者。
+
+`-o` 写进文件，可以是 `.rtf`、`.html`、`.md` 或 `.txt`。不写文件时用 `--format` 选格式。有页码的文章不写网址，要写就加 `--urls`。
+
 ### 论文的内容
 
 需要 PDF 的命令，都可以用 `@引用键` 指文献库里的一篇论文，也可以给文件路径。
@@ -913,7 +1040,7 @@ tail "$(lanti paths app-log)"
 | 退出码 | 意思 |
 |---|---|
 | 0 | 成功 |
-| 1 | 跑完了，但结果是“不行”：已经有这篇、认不出是哪篇、`grep` 没找到、`lib check` 查出错误，加了 `--strict` 的转换会丢内容，或者改名、移动、删除做完了，但有指向它的链接改不对 |
+| 1 | 跑完了，但结果是“不行”：已经有这篇、认不出是哪篇、`grep` 没找到、`lib check` 或 `lib style check` 查出错误，加了 `--strict` 的转换会丢内容，或者改名、移动、删除做完了，但有指向它的链接改不对 |
 | 2 | 参数不对，或者找不到项目、条目或集合 |
 | 3 | 读写文件失败，或者一直有别的程序在改这个项目 |
 | 4 | 文件读不懂或损坏 |
@@ -935,6 +1062,7 @@ tail "$(lanti paths app-log)"
 | 搜索 | ⌘F | Ctrl+F | Ctrl+F |
 | 粘贴编号、网址或文献来添加 | ⌘V | Ctrl+V | Ctrl+V |
 | 剪切、拷贝选中的论文 | ⌘X、⌘C | Ctrl+X、Ctrl+C | Ctrl+X、Ctrl+C |
+| 拷贝参考文献表、引用 | ⇧⌘C、⌥⌘C | Ctrl+Shift+C、Ctrl+Alt+C | Ctrl+Shift+C、Ctrl+Alt+C |
 | 全选 | ⌘A | Ctrl+A | Ctrl+A |
 | 移到废纸篓 | ⌫ | Delete | Delete |
 | 撤销删除（6 秒内） | ⌘Z | Ctrl+Z | Ctrl+Z |
@@ -993,6 +1121,7 @@ tail "$(lanti paths app-log)"
 | 添加一篇兰亭自己认不出的 PDF：拖进来的、粘贴网址的、从浏览器保存的 | 文件名、PDF 自带的信息、前 5 页的文字和版面 | Zotero 的识别服务 |
 | 用 DOI、arXiv 号或 ISBN 添加论文，或者认出了一篇 PDF | 这个编号 | doi.org、arXiv 或图书馆目录 |
 | 从 arXiv 或一个网址添加论文 | 下载 PDF 的请求 | 存放 PDF 的网站 |
+| 从一个网址添加引文样式 | 下载样式的请求 | 存放样式的网站 |
 | 每天一次，检查新版本 | 你在用的版本号 | GitHub |
 | 第一次识别扫描件（Windows 和 Linux） | 下载识别模型的请求，不包括你的文件 | Darkline 的服务器 |
 
@@ -1104,7 +1233,7 @@ arXiv 的 PDF 第一页印着编号，直接用编号查，内容不会发出去
 
 ### 能在 Word 里引用吗？
 
-没有 Word、LibreOffice 和 Google Docs 的插件。可以把 BibTeX 导出，交给认得它的工具。LaTeX、Typst 和 Markdown 的用法见[引用](https://lanti.reify.ing/zh/docs/cite/#write)。
+能，拷贝过去就行：选中论文，按你要的样式拷贝引用或参考文献表，贴进 Word。没有 Word、LibreOffice 和 Google Docs 的插件，所以贴进去以后不会自动更新。做法见[引文样式](https://lanti.reify.ing/zh/docs/styles/#bibliography)。LaTeX、Typst 和 Markdown 的用法见[引用](https://lanti.reify.ing/zh/docs/cite/#write)。
 
 ### 有手机版吗？
 

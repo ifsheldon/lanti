@@ -509,7 +509,17 @@ Transformerは注意機構だけを用いる @vaswani2017attention。
 Transformerは注意機構だけを用いる [@vaswani2017attention]。
 ```
 
-引用の見た目は、これらのツールが決めます。LantiにはWord、LibreOffice、Google Docs用のプラグインはなく、参考文献リストの体裁を整える機能もありません。
+引用の見た目は、これらのツールが決めます。
+
+### Wordなどで使う
+
+Lantiで引用と参考文献リストを直接作ることもできます。[11,000以上のスタイル](https://lanti.reify.ing/ja/docs/styles/)があります。コピーして、Word、LibreOffice、Google Docsやメールにペーストしてください。
+
+これらのソフト用のプラグインはないので、ペーストしたものは自動では変わりません。Markdownで書いているなら、同じ`.csl`のスタイルを使って、PandocでWordファイルを作れます：
+
+```sh
+pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx
+```
 
 ### TeXとPDFの間をジャンプする
 
@@ -537,6 +547,102 @@ lanti synctex forward --open --source main.tex --line 42 main.pdf
 詳細で編集するか、項目のフォルダにある`ref.bib`を好きなエディタで開きます。自分で加えた変更が、ネットで見つかった情報で上書きされることはありません。
 
 タイトルの中で大文字のまま残したい語は、`{BERT}`のように波括弧で囲みます。これはBibTeXの決まりです。
+
+## 引用スタイル
+
+引用スタイルは、引用と参考文献リストの見た目を決めるものです。APA、IEEE、Nature、GB/T 7714、投稿先の雑誌が指定するものなど、Lantiには11,000以上のスタイルが入っています。インストールは不要で、オフラインでも使えます。
+
+### スタイルを探す
+
+スタイルを選ぶ画面で、`JAMA`、`7714`、`nature`のように名前の一部を入力します。選択した論文が、本文中の引用も参考文献リストもすぐにそのスタイルで表示されるので、目的のものかどうかがひと目でわかります。
+
+引用の形式（著者と年、番号、脚注）や分野で絞り込むこともできます。ほかの雑誌と同じスタイルを使う雑誌も多く、どれと同じかが一覧に書かれています。言語はいちばん下で選びます。スタイル自体に言語が決められている場合は変えられません。
+
+コマンドラインでは：
+
+```sh
+lanti lib style search jama
+```
+
+各行の先頭がスタイルのidです。`--style`にはこれを指定します。
+
+### 参考文献リストを作る
+
+選択した論文かコレクションを右クリックして、参考文献リストを作成します。プロジェクト全体のリストも作れます。全体を確かめてから、コピー、プリント、またはRTF、HTML、Markdownでの保存ができます。RTFはWordやLibreOfficeで開けます。年が入っていない論文には印が付き、クリックすると補えます。
+
+すばやくコピーするには、論文を選択して、参考文献リストなら⇧⌘C（Ctrl+Shift+C）、引用なら⌥⌘C（Ctrl+Alt+C）を押し、書いている文章にペーストします。斜体もそのまま残ります。普段使うスタイルは設定で選びます。
+
+ペーストしたものは自動では変わりません。あとで別の論文を引用したら、参考文献リストをもう一度コピーしてください。
+
+コマンドラインでもできます：
+
+```sh
+lanti lib cite --bibliography --style ieee -o references.rtf
+lanti lib cite vaswani2017attention --style apa --locator "p. 5"
+```
+
+1つ目はプロジェクト全体の参考文献リストをファイルに書き出し、2つ目は`(Vaswani et al., 2017, p. 5)`と出力します。ほかの使い方は[コマンドライン](https://lanti.reify.ing/ja/docs/cli/#cite)をご覧ください。
+
+### プロジェクトで1つのスタイルを使う
+
+プロジェクトフォルダの`lanti.toml`にスタイルを書いておくと、一緒に作業する全員が同じ形の引用を得られます：
+
+```toml
+style = "apa"
+locale = "ja-JP"
+```
+
+`locale`は言語で、省略できます。`style`には、`my-journal.csl`のように、プロジェクトフォルダにある`.csl`ファイルも指定できます。
+
+### 中国語と英語のGB/T 7714
+
+`7714`で検索し、名前に「双语」（2言語）とあるスタイルを選びます。2025年版と2015年版があり、それぞれに番号、著者と年、注の3種類があります。中国語の文献には「等」、英語の文献には「et al.」が付きます：
+
+```text
+[1] Vaswani A，Shazeer N，Parmar N，et al. Attention Is All You Need[J]. Advances in Neural Information Processing Systems，2017，30：5998-6008.
+[2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
+```
+
+Lantiはタイトルから言語を判断するので、何も入力する必要はありません。プロジェクト全体で使うには、スタイルのidを`lanti.toml`に書きます：
+
+```toml
+style = "GB-T-7714—2025（顺序编码，双语）"
+```
+
+### 自分のスタイルを追加する
+
+雑誌や大学から`.csl`ファイルを受け取ったら、スタイルを選ぶウインドウにドロップするか、一覧のいちばん下から追加します。ファイルに間違いがあれば、何が何行目で間違っているかをLantiが示します。
+
+コマンドラインでは、ファイルかWebアドレスを指定します：
+
+```sh
+lanti lib style add my-journal.csl
+```
+
+同じidのスタイルを追加すると、前に追加したものと置き換わります。`lanti lib style list`で、追加したスタイルを一覧できます。2010年より前の古い形式のスタイルは使えません。
+
+### スタイルを変更する
+
+`.csl`はプレーンテキストのファイルなので、どのテキストエディタでも変更できますし、エージェントに頼むこともできます。まず、目的のものに近いスタイルを探します。すべてGitHubにあり、[CSLプロジェクト](https://github.com/citation-style-language/styles)と[中国語圏のZoteroコミュニティ](https://github.com/zotero-chinese/styles)が公開しています。別の名前で保存し、中の`<title>`と`<id>`も変えておくと、元のスタイルも残ります。ファイルに書ける内容は[CSLのドキュメント](https://docs.citationstyles.org)で説明されています。
+
+変更するたびに、ファイルを確認して結果を見ます：
+
+```sh
+lanti lib style check my-journal.csl
+lanti lib cite --bibliography --style ./my-journal.csl
+```
+
+`check`は、すべての間違いを行番号付きで示します：
+
+```text
+my-journal.csl:7: there is no variable titel; is it title?
+```
+
+できあがったら、Lantiに追加するか、プロジェクトフォルダに置いて`lanti.toml`に名前を書きます。
+
+### スタイルを作っている人たち
+
+スタイルは、[Citation Style Languageプロジェクト](https://citationstyles.org)と中国語圏のZoteroコミュニティが作っているものです。大勢の作者が[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)ライセンスで公開しています。すべての作者に感謝します。
 
 ## プロジェクトフォルダ
 
@@ -867,6 +973,27 @@ lanti lib bib -o references.bib
 | `lanti lib file duplicates FILE` | 重複している論文を探す |
 | `lanti default-app` | PDFと文献ファイルを開くアプリを表示する。`--set bib,ris`でLantiに変更できます |
 
+### 引用と参考文献リスト
+
+ライブラリの論文を、[引用スタイル](https://lanti.reify.ing/ja/docs/styles/)に沿って出力するコマンドです。
+
+| コマンド | できること |
+|---|---|
+| `lanti lib cite KEY…` | `(Vaswani et al., 2017)`のような、本文中の引用 |
+| `lanti lib cite KEY… --bibliography` | 指定した論文の参考文献リスト。キーがなければプロジェクト全体 |
+| `lanti lib cite --collection PATH` | コレクションの参考文献リスト |
+| `lanti lib style search WORDS…` | 名前でスタイルを探す。`--kind numeric`や`--field biology`で絞り込める |
+| `lanti lib style list` | 自分で追加したスタイル |
+| `lanti lib style add FILE` | `.csl`ファイルかWebアドレスからスタイルを追加する |
+| `lanti lib style remove ID` | 自分で追加したスタイルをゴミ箱に入れる |
+| `lanti lib style check FILE` | `.csl`ファイルの間違いと、その行を示す |
+
+`--style`がなければプロジェクトのスタイル、それもなければAPAになります。言語は`--locale ja-JP`のように指定します。
+
+論文が1本だけのときは、`--locator "p. 5"`で引用箇所を示し、`--prefix`と`--suffix`で前後に言葉を足し、`--suppress-author`で著者を省けます。
+
+`-o`でファイルに書き出します。`.rtf`、`.html`、`.md`、`.txt`が使えます。ファイルに書き出さないときは、`--format`で形式を選びます。ページ番号のある論文にはWebアドレスが付きません。付けるには`--urls`を加えます。
+
 ### 論文の中身
 
 PDFを指定するコマンドでは、`@KEY`と書くとライブラリの論文を指します。ファイルのパスも使えます。
@@ -913,7 +1040,7 @@ tail "$(lanti paths app-log)"
 | 終了コード | 意味 |
 |---|---|
 | 0 | 成功 |
-| 1 | 実行はできたが、答えは「いいえ」。論文がすでにある、または特定できない、`grep`で何も見つからない、`lib check`でエラーが見つかった、`--strict`付きの変換で情報が失われる、名前の変更・移動・削除はできたが、それを指すリンクを直せなかった |
+| 1 | 実行はできたが、答えは「いいえ」。論文がすでにある、または特定できない、`grep`で何も見つからない、`lib check`か`lib style check`でエラーが見つかった、`--strict`付きの変換で情報が失われる、名前の変更・移動・削除はできたが、それを指すリンクを直せなかった |
 | 2 | オプションの間違い、または指定したプロジェクト、項目、コレクションがない |
 | 3 | ファイルの読み書きができない、またはほかのプログラムがプロジェクトを変更し続けている |
 | 4 | ファイルが壊れているか、内容を解釈できない |
@@ -935,6 +1062,7 @@ tail "$(lanti paths app-log)"
 | 検索 | ⌘F | Ctrl+F | Ctrl+F |
 | コピーしたもの（識別子、アドレス、文献データ）を追加 | ⌘V | Ctrl+V | Ctrl+V |
 | 選択した論文をカット、コピー | ⌘X、⌘C | Ctrl+X、Ctrl+C | Ctrl+X、Ctrl+C |
+| 参考文献リスト、引用をコピー | ⇧⌘C、⌥⌘C | Ctrl+Shift+C、Ctrl+Alt+C | Ctrl+Shift+C、Ctrl+Alt+C |
 | すべてを選択 | ⌘A | Ctrl+A | Ctrl+A |
 | ゴミ箱に入れる | ⌫ | Delete | Delete |
 | 削除を取り消す（6秒以内） | ⌘Z | Ctrl+Z | Ctrl+Z |
@@ -993,6 +1121,7 @@ tail "$(lanti paths app-log)"
 | Lantiだけでは特定できないPDFを追加したとき（ドラッグ、アドレスの指定、ブラウザからの保存） | ファイル名、埋め込まれた情報、最初の5ページのテキストとレイアウト | Zoteroの認識サービス |
 | DOI、arXiv ID、ISBNで論文を追加したとき、またはPDFを特定できたとき | その識別子 | doi.org、arXiv、図書館の目録 |
 | arXivまたはアドレスから論文を追加したとき | PDFの取得リクエスト | PDFがあるサイト |
+| アドレスから引用スタイルを追加したとき | スタイルの取得リクエスト | スタイルがあるサイト |
 | 1日1回、新しいバージョンを確認するとき | 使っているバージョン | GitHub |
 | 初めてスキャンのテキストを認識するとき（WindowsとLinux） | 認識モデルの取得リクエスト。ファイルの内容は送信しません | Darklineのサーバー |
 
@@ -1104,7 +1233,7 @@ PDFを置き換えると、Lantiは注釈を付けたテキストを探し直し
 
 ### Wordで引用できますか？
 
-Word、LibreOffice、Google Docs用のプラグインはありません。BibTeXに対応したツールで使うなら、BibTeXを書き出せます。LaTeX、Typst、Markdownでの使い方は[引用する](https://lanti.reify.ing/ja/docs/cite/#write)をご覧ください。
+はい、ペーストして使えます。論文を選択し、必要なスタイルで引用か参考文献リストをコピーして、ペーストしてください。Word、LibreOffice、Google Docs用のプラグインはないので、ペーストしたものは自動では変わりません。方法は[引用スタイル](https://lanti.reify.ing/ja/docs/styles/#bibliography)をご覧ください。LaTeX、Typst、Markdownでの使い方は[引用する](https://lanti.reify.ing/ja/docs/cite/#write)にあります。
 
 ### スマートフォン用のアプリはありますか？
 

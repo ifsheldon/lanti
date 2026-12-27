@@ -89,6 +89,7 @@
 <li><a href="/docs/library/">Organising your library</a></li>
 <li><a href="/docs/read/">Reading and annotating</a></li>
 <li><a href="/docs/cite/" aria-current="page">Citing</a></li>
+<li><a href="/docs/styles/">Citation styles</a></li>
 </ul>
 <p>Files and sync</p>
 <ul>
@@ -132,7 +133,11 @@
 #bibliography("references.bib")</code></pre>
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>The Transformer relies on attention alone [@vaswani2017attention].</code></pre>
-<p>These tools decide how citations look. Lanti has no plugins for Word, LibreOffice or Google Docs, and doesn’t format bibliographies itself.</p>
+<p>These tools decide how citations look.</p>
+<h2 id="word"><a href="#word">In Word and elsewhere</a></h2>
+<p>Lanti can also write out citations and bibliographies itself, in <a href="/docs/styles/">more than 11,000 styles</a>. Copy them and paste them into Word, LibreOffice, Google Docs or an email.</p>
+<p>There are no plugins for these programs, so what you’ve pasted doesn’t change by itself. If you write in Markdown, Pandoc can make the Word file, with the same <code>.csl</code> styles:</p>
+<pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">Jump between TeX and the PDF</a></h2>
 <p>If you write LaTeX, Lanti can show the article you’re writing and keep it in step with your editor. Build it with <code>-synctex=1</code>; <code>latexmk -synctex=1</code> works too.</p>
 <ul>
@@ -148,7 +153,7 @@
 <h2 id="edit"><a href="#edit">Change the details</a></h2>
 <p>Edit them in the details, or open <code>ref.bib</code> in the item’s folder with any editor. Lanti doesn’t overwrite your changes with what it finds online.</p>
 <p>Put words in a title that must keep their capitals in braces, as in <code>{BERT}</code>. That’s how BibTeX does it.</p>
-<div class="steps"><a class="previous" href="/docs/read/"><small>Previous</small>Reading and annotating</a><a class="next" href="/docs/files/"><small>Next</small>The project folder</a></div>
+<div class="steps"><a class="previous" href="/docs/read/"><small>Previous</small>Reading and annotating</a><a class="next" href="/docs/styles/"><small>Next</small>Citation styles</a></div>
 </article>
 <aside><nav aria-label="On this page"><p>On this page</p>
 <ul>
@@ -156,6 +161,7 @@
 <li><a href="#export">Export the whole project</a></li>
 <li><a href="#export-some">Export some papers</a></li>
 <li><a href="#write">In your writing</a></li>
+<li><a href="#word">In Word and elsewhere</a></li>
 <li><a href="#synctex">Jump between TeX and the PDF</a></li>
 <li><a href="#keys">Citation keys</a></li>
 <li><a href="#edit">Change the details</a></li>

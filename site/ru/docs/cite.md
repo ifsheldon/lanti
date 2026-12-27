@@ -45,7 +45,17 @@ The Transformer relies on attention alone @vaswani2017attention.
 The Transformer relies on attention alone [@vaswani2017attention].
 ```
 
-Как выглядят ссылки, решают сами эти инструменты. Плагинов для Word, LibreOffice и Google Docs у Lanti нет, и списки литературы он сам не оформляет.
+Как выглядят ссылки, решают сами эти инструменты.
+
+## В Word и других программах {#word}
+
+Lanti может и сам оформить ссылки и список литературы, в [более чем 11 000 стилей](/ru/docs/styles/). Скопируйте их и вставьте в Word, LibreOffice, Google Docs или письмо.
+
+Плагинов для этих программ нет, поэтому вставленный текст сам не меняется. Если вы пишете в Markdown, Pandoc может создать файл Word с теми же стилями `.csl`:
+
+```sh
+pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx
+```
 
 ## Переход между TeX и PDF {#synctex}
 

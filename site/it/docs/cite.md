@@ -45,7 +45,17 @@ Il Transformer si basa solo sull’attenzione @vaswani2017attention.
 Il Transformer si basa solo sull’attenzione [@vaswani2017attention].
 ```
 
-L’aspetto delle citazioni lo decidono questi strumenti. Lanti non ha plugin per Word, LibreOffice o Google Docs e non formatta le bibliografie.
+L’aspetto delle citazioni lo decidono questi strumenti.
+
+## In Word e altrove {#word}
+
+Lanti può anche scrivere da sé citazioni e bibliografie, in [più di 11.000 stili](/it/docs/styles/). Copiale e incollale in Word, LibreOffice, Google Docs o in un’email.
+
+Non ci sono plugin per questi programmi, quindi quello che hai incollato non cambia da solo. Se scrivi in Markdown, Pandoc può creare il file Word con gli stessi stili `.csl`:
+
+```sh
+pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx
+```
 
 ## Passare dal TeX al PDF e viceversa {#synctex}
 

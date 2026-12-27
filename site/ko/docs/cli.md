@@ -68,6 +68,27 @@ lanti lib bib -o references.bib
 | `lanti lib file duplicates 파일` | 두 번 이상 들어 있는 논문 |
 | `lanti default-app` | PDF와 참고문헌 파일을 여는 앱. `--set bib,ris`를 쓰면 Lanti로 지정 |
 
+## 인용과 참고문헌 목록 {#cite}
+
+라이브러리의 논문을 [인용 스타일](/ko/docs/styles/)에 맞춰 출력하는 명령입니다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `lanti lib cite KEY…` | `(Vaswani et al., 2017)` 같은 본문 인용 |
+| `lanti lib cite KEY… --bibliography` | 이 논문들의 참고문헌 목록. 키가 없으면 프로젝트 전체 |
+| `lanti lib cite --collection 경로` | 컬렉션의 참고문헌 목록 |
+| `lanti lib style search 단어…` | 이름으로 스타일 찾기. `--kind numeric`, `--field biology`로 범위를 좁힐 수 있음 |
+| `lanti lib style list` | 직접 추가한 스타일 |
+| `lanti lib style add 파일` | `.csl` 파일이나 웹 주소에서 스타일 추가 |
+| `lanti lib style remove ID` | 직접 추가한 스타일을 휴지통으로 이동 |
+| `lanti lib style check 파일` | `.csl` 파일에서 잘못된 곳과 줄 번호 알려 주기 |
+
+`--style`이 없으면 프로젝트의 스타일을, 그것도 없으면 APA를 씁니다. 언어는 `--locale ko-KR`처럼 정합니다.
+
+논문이 한 편일 때는 `--locator "p. 5"`로 인용한 곳을 밝히고, `--prefix`와 `--suffix`로 앞뒤에 말을 붙이고, `--suppress-author`로 저자를 뺄 수 있습니다.
+
+`-o`는 파일로 저장합니다. `.rtf`, `.html`, `.md`, `.txt`를 쓸 수 있습니다. 파일로 저장하지 않을 때는 `--format`으로 형식을 고릅니다. 쪽 번호가 있는 논문에는 웹 주소가 붙지 않으며, 붙이려면 `--urls`를 더하세요.
+
 ## 논문 안에서 {#pdf}
 
 PDF를 받는 명령이라면 어디서나 `@KEY`로 라이브러리의 논문을 가리킬 수 있습니다. 파일 경로도 됩니다.
@@ -114,7 +135,7 @@ tail "$(lanti paths app-log)"
 | 종료 코드 | 의미 |
 |---|---|
 | 0 | 성공 |
-| 1 | 실행은 했지만 결과가 “아니요”: 논문이 이미 있거나 식별할 수 없음, `grep`이 아무것도 찾지 못함, `lib check`에서 오류를 찾음, `--strict`로 변환하면 정보가 빠짐, 또는 이름 변경이나 이동, 삭제는 끝났지만 그 항목을 가리키는 링크를 바로잡지 못함 |
+| 1 | 실행은 했지만 결과가 “아니요”: 논문이 이미 있거나 식별할 수 없음, `grep`이 아무것도 찾지 못함, `lib check`나 `lib style check`에서 오류를 찾음, `--strict`로 변환하면 정보가 빠짐, 또는 이름 변경이나 이동, 삭제는 끝났지만 그 항목을 가리키는 링크를 바로잡지 못함 |
 | 2 | 잘못된 옵션이거나, 그런 프로젝트, 항목, 컬렉션이 없음 |
 | 3 | 파일을 읽거나 쓸 수 없거나, 다른 프로그램이 프로젝트를 계속 바꾸고 있음 |
 | 4 | 파일이 손상되었거나 내용을 해석할 수 없음 |

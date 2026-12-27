@@ -30,7 +30,7 @@ PDF를 바꾸면 Lanti가 표시했던 텍스트를 다시 찾습니다. 텍스�
 
 ## Word에서 인용할 수 있나요? {#word}
 
-Word, LibreOffice, Google Docs용 플러그인은 없습니다. BibTeX를 읽는 도구에서 쓰려면 BibTeX로 내보낼 수 있습니다. LaTeX, Typst, Markdown에서 쓰는 방법은 [인용하기](/ko/docs/cite/#write)에 나와 있습니다.
+네, 붙여넣으면 됩니다. 논문을 선택하고 필요한 스타일로 인용이나 참고문헌 목록을 복사해 붙여넣으세요. Word, LibreOffice, Google Docs용 플러그인은 없으므로 붙여넣은 내용은 저절로 바뀌지 않습니다. 방법은 [인용 스타일](/ko/docs/styles/#bibliography)에 나와 있습니다. LaTeX, Typst, Markdown에서 쓰는 방법은 [인용하기](/ko/docs/cite/#write)를 보세요.
 
 ## 휴대폰 앱이 있나요? {#mobile}
 

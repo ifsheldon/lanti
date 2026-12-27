@@ -18,6 +18,7 @@ Toda la documentación en un solo archivo: [llms-full.txt](https://lanti.reify.i
 - [Organizar la biblioteca](https://lanti.reify.ing/es/docs/library.md): colecciones, etiquetas, búsqueda, columnas, varios proyectos y en qué se diferencia un enlace de una copia
 - [Leer y anotar](https://lanti.reify.ing/es/docs/read.md): el estante de lectura, resaltados y notas, vista dividida y ventanas, colores de página e intercambio de anotaciones con otros programas de PDF
 - [Citar](https://lanti.reify.ing/es/docs/cite.md): claves de cita, BibTeX y cómo citar en LaTeX, Typst y Markdown
+- [Estilos de cita](https://lanti.reify.ing/es/docs/styles.md): encontrar un estilo, crear una bibliografía, usar un solo estilo en todo el proyecto, GB/T 7714 en dos idiomas y modificar un estilo
 
 ## Archivos y sincronización
 

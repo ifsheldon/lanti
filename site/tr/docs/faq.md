@@ -30,7 +30,7 @@ Kitaplığın arama kutusu yalnızca künye bilgilerini kapsar. Bir makale açı
 
 ## Word’de atıf yapabilir miyim? {#word}
 
-Word, LibreOffice veya Google Dokümanlar için eklenti yoktur. BibTeX okuyan araçlar için BibTeX dışa aktarabilirsiniz. LaTeX, Typst ve Markdown’da nasıl yapıldığı [Atıf yapma](/tr/docs/cite/#write) sayfasında.
+Evet, yapıştırarak. Makaleleri seçin, atıflarını veya kaynakçalarını istediğiniz stilde kopyalayıp yapıştırın. Word, LibreOffice veya Google Dokümanlar için eklenti yoktur, bu yüzden yapıştırdığınız metin kendiliğinden değişmez. Nasıl yapıldığı [Atıf stilleri](/tr/docs/styles/#bibliography) sayfasında. LaTeX, Typst ve Markdown için [Atıf yapma](/tr/docs/cite/#write) sayfasına bakın.
 
 ## Telefon uygulaması var mı? {#mobile}
 

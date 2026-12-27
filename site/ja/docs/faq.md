@@ -30,7 +30,7 @@ PDFを置き換えると、Lantiは注釈を付けたテキストを探し直し
 
 ## Wordで引用できますか？ {#word}
 
-Word、LibreOffice、Google Docs用のプラグインはありません。BibTeXに対応したツールで使うなら、BibTeXを書き出せます。LaTeX、Typst、Markdownでの使い方は[引用する](/ja/docs/cite/#write)をご覧ください。
+はい、ペーストして使えます。論文を選択し、必要なスタイルで引用か参考文献リストをコピーして、ペーストしてください。Word、LibreOffice、Google Docs用のプラグインはないので、ペーストしたものは自動では変わりません。方法は[引用スタイル](/ja/docs/styles/#bibliography)をご覧ください。LaTeX、Typst、Markdownでの使い方は[引用する](/ja/docs/cite/#write)にあります。
 
 ## スマートフォン用のアプリはありますか？ {#mobile}
 

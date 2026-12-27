@@ -89,6 +89,7 @@
 <li><a href="/zh-hant/docs/library/">整理文獻庫</a></li>
 <li><a href="/zh-hant/docs/read/">閱讀和標注</a></li>
 <li><a href="/zh-hant/docs/cite/">引用</a></li>
+<li><a href="/zh-hant/docs/styles/">引用樣式</a></li>
 </ul>
 <p>檔案和同步</p>
 <ul>
@@ -165,6 +166,23 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file duplicates 檔案</code></td><td>找出重複出現的論文</td></tr>
 <tr><td><code>lanti default-app</code></td><td>PDF 和文獻檔案由哪個 App 打開；<code>--set bib,ris</code> 會設成蘭亭</td></tr>
 </tbody></table></div>
+<h2 id="cite"><a href="#cite">引用和參考文獻表</a></h2>
+<p>把文獻庫裡的論文以某種<a href="/zh-hant/docs/styles/">引用樣式</a>寫出來。</p>
+<div class="table"><table>
+<thead><tr><th>指令</th><th>做什麼</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib cite KEY…</code></td><td>內文的引用，例如 <code>(Vaswani et al., 2017)</code></td></tr>
+<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>這幾篇的參考文獻表；不寫引用鍵就是整個專案的</td></tr>
+<tr><td><code>lanti lib cite --collection 路徑</code></td><td>一個集合的參考文獻表</td></tr>
+<tr><td><code>lanti lib style search 詞…</code></td><td>依名稱尋找樣式；用 <code>--kind numeric</code>、<code>--field biology</code> 縮小範圍</td></tr>
+<tr><td><code>lanti lib style list</code></td><td>你自己加入的樣式</td></tr>
+<tr><td><code>lanti lib style add 檔案</code></td><td>加入一個 <code>.csl</code> 檔案，也可以給網址</td></tr>
+<tr><td><code>lanti lib style remove ID</code></td><td>把自己加入的樣式移到垃圾桶</td></tr>
+<tr><td><code>lanti lib style check 檔案</code></td><td>檢查 <code>.csl</code> 檔案，說出錯在哪裡、在第幾行</td></tr>
+</tbody></table></div>
+<p>不寫 <code>--style</code> 就用專案的樣式，專案也沒有訂就用 APA。<code>--locale zh-TW</code> 指定語言。</p>
+<p>只引用一篇時，<code>--locator "p. 5"</code> 寫明在哪一頁，<code>--prefix</code> 和 <code>--suffix</code> 在前後加字，<code>--suppress-author</code> 不寫作者。</p>
+<p><code>-o</code> 寫進檔案，可以是 <code>.rtf</code>、<code>.html</code>、<code>.md</code> 或 <code>.txt</code>。不寫檔案時用 <code>--format</code> 選格式。有頁碼的文章不寫網址，要寫就加 <code>--urls</code>。</p>
 <h2 id="pdf"><a href="#pdf">論文的內容</a></h2>
 <p>凡是需要 PDF 的指令，都可以用 <code>@KEY</code> 指定文獻庫裡的論文，也可以用檔案的路徑。</p>
 <div class="table"><table>
@@ -203,7 +221,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>結束代碼</th><th>意思</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>成功</td></tr>
-<tr><td>1</td><td>執行完了，但答案是「否」：論文已經有了或認不出來、<code>grep</code> 什麼都沒找到、<code>lib check</code> 發現錯誤、加了 <code>--strict</code> 的轉換會遺失資訊，或者重新命名、移動、刪除已經完成，但有指向它的連結無法改好</td></tr>
+<tr><td>1</td><td>執行完了，但答案是「否」：論文已經有了或認不出來、<code>grep</code> 什麼都沒找到、<code>lib check</code> 或 <code>lib style check</code> 發現錯誤、加了 <code>--strict</code> 的轉換會遺失資訊，或者重新命名、移動、刪除已經完成，但有指向它的連結無法改好</td></tr>
 <tr><td>2</td><td>選項不對，或者沒有這個專案、條目或集合</td></tr>
 <tr><td>3</td><td>檔案無法讀取或寫入，或者有其他程式一直在更動這個專案</td></tr>
 <tr><td>4</td><td>檔案損壞，或者內容無法理解</td></tr>
@@ -219,6 +237,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <li><a href="#init">建立專案</a></li>
 <li><a href="#library">文獻庫</a></li>
 <li><a href="#ref-files">文獻檔案</a></li>
+<li><a href="#cite">引用和參考文獻表</a></li>
 <li><a href="#pdf">論文的內容</a></li>
 <li><a href="#paths">設定和記錄</a></li>
 <li><a href="#update">更新</a></li>

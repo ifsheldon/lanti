@@ -68,6 +68,27 @@ Tek başına, projesiz bir `.bib`, RIS veya başka bir kaynakça dosyası için.
 | `lanti lib file duplicates DOSYA` | Dosyada birden çok kez bulunan makaleler |
 | `lanti default-app` | PDF ve kaynakça dosyalarını hangi uygulamanın açtığı; `--set bib,ris` Lanti’yi seçer |
 
+## Atıflar ve kaynakçalar {#cite}
+
+Kitaplığınızdaki makaleleri bir [atıf stiliyle](/tr/docs/styles/) yazan komutlar.
+
+| Komut | Ne yapar |
+|---|---|
+| `lanti lib cite KEY…` | Atıfı yazar, örneğin `(Vaswani et al., 2017)` |
+| `lanti lib cite KEY… --bibliography` | Bu makalelerin kaynakçasını yazar; anahtar verilmezse projenin tamamınınkini |
+| `lanti lib cite --collection YOL` | Bir koleksiyonun kaynakçasını yazar |
+| `lanti lib style search SÖZCÜKLER…` | Adıyla stil arar; `--kind numeric` ve `--field biology` aramayı daraltır |
+| `lanti lib style list` | Eklediğiniz stilleri gösterir |
+| `lanti lib style add DOSYA` | Bir `.csl` dosyasından veya web adresinden stil ekler |
+| `lanti lib style remove ID` | Eklediğiniz bir stili çöp sepetine taşır |
+| `lanti lib style check DOSYA` | Bir `.csl` dosyasında neyin, hangi satırda yanlış olduğunu söyler |
+
+`--style` yoksa projenin stili, o da yoksa APA kullanılır. Dili `--locale tr-TR` belirler.
+
+Tek bir makale için `--locator "p. 5"` yeri belirtir, `--prefix` ve `--suffix` öncesine ve sonrasına sözcük ekler, `--suppress-author` yazarları çıkarır.
+
+`-o` bir dosyaya yazar: `.rtf`, `.html`, `.md` veya `.txt`. Dosya yoksa biçimi `--format` ile seçin. Sayfa numarası olan makalelere web adresi yazılmaz; yazılması için `--urls` ekleyin.
+
 ## Bir makalenin içinde {#pdf}
 
 PDF isteyen her komutta `@KEY`, kitaplığınızdaki bir makaleyi gösterir. Dosya yolu da yazabilirsiniz.
@@ -114,7 +135,7 @@ Uygulamayla gelen komut, uygulamayla birlikte güncellenir. Komutu tek başına 
 | Çıkış kodu | Anlamı |
 |---|---|
 | 0 | Başarılı |
-| 1 | Çalıştı ama yanıt olumsuz: makale zaten var veya tanınamadı, `grep` hiçbir şey bulamadı, `lib check` hata buldu, `--strict` ile yapılan dönüştürmede bilgi kaybolacaktı ya da yeniden adlandırma, taşıma veya silme yapıldı ama ona giden bir bağlantı düzeltilemedi |
+| 1 | Çalıştı ama yanıt olumsuz: makale zaten var veya tanınamadı, `grep` hiçbir şey bulamadı, `lib check` veya `lib style check` hata buldu, `--strict` ile yapılan dönüştürmede bilgi kaybolacaktı ya da yeniden adlandırma, taşıma veya silme yapıldı ama ona giden bir bağlantı düzeltilemedi |
 | 2 | Yanlış seçenekler ya da böyle bir proje, öğe veya koleksiyon yok |
 | 3 | Bir dosya okunamadı veya yazılamadı ya da başka bir program projeyi sürekli değiştirdi |
 | 4 | Bir dosya bozuk veya anlamsız |

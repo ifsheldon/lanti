@@ -68,6 +68,27 @@ Un file `.bib`, RIS o un altro file di riferimenti preso da solo, senza un proge
 | `lanti lib file duplicates FILE` | Gli articoli che vi compaiono più di una volta |
 | `lanti default-app` | Quale app apre i PDF e i file di riferimenti; con `--set bib,ris` diventa Lanti |
 
+## Citazioni e bibliografie {#cite}
+
+Articoli della tua libreria, scritti in uno [stile di citazione](/it/docs/styles/).
+
+| Comando | Che cosa fa |
+|---|---|
+| `lanti lib cite KEY…` | La citazione, come `(Vaswani et al., 2017)` |
+| `lanti lib cite KEY… --bibliography` | La bibliografia di questi articoli; senza chiavi, quella di tutto il progetto |
+| `lanti lib cite --collection PERCORSO` | La bibliografia di una raccolta |
+| `lanti lib style search PAROLE…` | Cerca uno stile per nome; `--kind numeric` e `--field biology` restringono la ricerca |
+| `lanti lib style list` | Gli stili che hai aggiunto |
+| `lanti lib style add FILE` | Aggiunge uno stile da un file `.csl` o da un indirizzo web |
+| `lanti lib style remove ID` | Sposta nel cestino uno stile che hai aggiunto |
+| `lanti lib style check FILE` | Dice che cosa c’è di sbagliato in un file `.csl`, e in quale riga |
+
+Senza `--style` si usa lo stile del progetto, altrimenti APA. `--locale it-IT` imposta la lingua.
+
+Per un solo articolo, `--locator "p. 5"` indica il punto, `--prefix` e `--suffix` aggiungono parole prima e dopo, e `--suppress-author` omette gli autori.
+
+`-o` scrive un file: `.rtf`, `.html`, `.md` o `.txt`. Senza file, il formato si sceglie con `--format`. Gli articoli con i numeri di pagina non hanno l’indirizzo web, a meno che tu aggiunga `--urls`.
+
 ## Dentro un articolo {#pdf}
 
 Dove un comando vuole un PDF, `@KEY` indica un articolo della tua libreria. Va bene anche il percorso di un file.
@@ -114,7 +135,7 @@ Il comando incluso nell’app si aggiorna con l’app. Se hai installato solo il
 | Codice di uscita | Significato |
 |---|---|
 | 0 | Ha funzionato |
-| 1 | È stato eseguito, e la risposta è no: l’articolo c’è già o non si può identificare, `grep` non ha trovato nulla, `lib check` ha trovato errori, una conversione con `--strict` farebbe perdere dati, oppure un elemento è stato rinominato, spostato o eliminato ma non è stato possibile correggere un collegamento che vi rimandava |
+| 1 | È stato eseguito, e la risposta è no: l’articolo c’è già o non si può identificare, `grep` non ha trovato nulla, `lib check` o `lib style check` ha trovato errori, una conversione con `--strict` farebbe perdere dati, oppure un elemento è stato rinominato, spostato o eliminato ma non è stato possibile correggere un collegamento che vi rimandava |
 | 2 | Opzioni sbagliate, oppure progetto, elemento o raccolta inesistente |
 | 3 | Non è stato possibile leggere o scrivere un file, oppure un altro programma continuava a modificare il progetto |
 | 4 | Un file è danneggiato o non ha senso |

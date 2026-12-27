@@ -9,6 +9,7 @@ Articoli, annotazioni e note restano sul tuo computer. Non serve un account, e L
 | Aggiungi un PDF che Lanti non riesce a identificare da solo: trascinato, dal suo indirizzo o salvato dal browser | Il nome del file, i dati incorporati, e il testo e l’impaginazione delle prime 5 pagine | Il servizio di riconoscimento di Zotero |
 | Aggiungi un articolo tramite DOI, ID arXiv o ISBN, oppure un PDF è stato identificato | Quell’identificativo | doi.org, arXiv o cataloghi di biblioteche |
 | Aggiungi un articolo da arXiv o da un indirizzo | La richiesta del PDF | Il sito che lo ospita |
+| Aggiungi uno stile di citazione da un indirizzo | La richiesta dello stile | Il sito che lo ospita |
 | Una volta al giorno, per vedere se c’è una nuova versione | La versione che hai | GitHub |
 | Riconosci per la prima volta il testo di una scansione (Windows e Linux) | La richiesta del modello di riconoscimento, nulla del tuo file | Il server di Darkline |
 

@@ -509,7 +509,17 @@ El Transformer se basa únicamente en la atención @vaswani2017attention.
 El Transformer se basa únicamente en la atención [@vaswani2017attention].
 ```
 
-El aspecto de las citas lo deciden estas herramientas. Lanti no tiene complementos para Word, LibreOffice ni Google Docs, y no da formato a la bibliografía.
+El aspecto de las citas lo deciden estas herramientas.
+
+### En Word y otros programas
+
+Lanti también puede escribir las citas y la bibliografía, en [más de 11 000 estilos](https://lanti.reify.ing/es/docs/styles/). Cópialas y pégalas en Word, LibreOffice, Google Docs o un correo.
+
+No hay complementos para estos programas, así que lo que has pegado no cambia solo. Si escribes en Markdown, Pandoc puede crear el archivo de Word con los mismos estilos `.csl`:
+
+```sh
+pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx
+```
 
 ### Saltar entre TeX y el PDF
 
@@ -537,6 +547,102 @@ Una clave puede tener letras, dígitos, `_`, `-` y `.`, y empieza por una letra 
 Edítalos en los detalles, o abre `ref.bib` en la carpeta del elemento con cualquier editor. Lanti no sustituye tus cambios por lo que encuentra en internet.
 
 Pon entre llaves las palabras del título que deban conservar las mayúsculas, como en `{BERT}`. Así lo hace BibTeX.
+
+## Estilos de cita
+
+El estilo de cita decide el aspecto de las citas y de la bibliografía: APA, IEEE, Nature, GB/T 7714 o el que te pida la revista. Lanti trae más de 11 000. No hay que instalar nada y funcionan sin conexión.
+
+### Encontrar un estilo
+
+Donde se elige el estilo, escribe parte de su nombre, como `JAMA`, `7714` o `nature`. Los artículos seleccionados aparecen al momento en ese estilo, tanto en el texto como en la bibliografía, y así ves si es el que buscas.
+
+También puedes filtrar la lista por la forma de citar (autor y año, números, notas al pie) y por materia. Muchas revistas usan el mismo estilo que otra, y la lista dice cuál. El idioma se elige abajo, salvo que el estilo tenga el suyo propio.
+
+En la línea de comandos:
+
+```sh
+lanti lib style search jama
+```
+
+Cada línea empieza por el id del estilo, que es lo que se indica en `--style`.
+
+### Crear una bibliografía
+
+Haz clic derecho en los artículos seleccionados, o en una colección, y crea una bibliografía. También puede ser de todo el proyecto. La ves entera antes de copiarla, imprimirla o guardarla como RTF, HTML o Markdown. Word y LibreOffice abren RTF. Si a un artículo le falta el año, aparece marcado, y con un clic puedes añadirlo.
+
+Para copiar rápido, selecciona los artículos y pulsa ⇧⌘C (Ctrl+Shift+C) para la bibliografía o ⌥⌘C (Ctrl+Alt+C) para la cita, y pégala donde estés escribiendo. Las cursivas se conservan. El estilo que más usas se elige en los ajustes.
+
+Lo que has pegado no cambia solo. Si más adelante citas otro artículo, vuelve a copiar la bibliografía.
+
+También se puede hacer desde la línea de comandos:
+
+```sh
+lanti lib cite --bibliography --style ieee -o references.rtf
+lanti lib cite vaswani2017attention --style apa --locator "p. 5"
+```
+
+El primer comando escribe en un archivo la bibliografía de todo el proyecto. El segundo muestra `(Vaswani et al., 2017, p. 5)`. El resto está en [Línea de comandos](https://lanti.reify.ing/es/docs/cli/#cite).
+
+### Un solo estilo para el proyecto
+
+Escribe el estilo en `lanti.toml`, en la carpeta del proyecto, y todos los que trabajen en él obtendrán las mismas citas:
+
+```toml
+style = "apa"
+locale = "es-ES"
+```
+
+`locale` es el idioma, y puedes omitirlo. `style` también puede ser un archivo `.csl` de la carpeta del proyecto, como `my-journal.csl`.
+
+### GB/T 7714 en chino y en inglés
+
+Busca `7714` y elige un estilo que lleve «双语» (bilingüe) en el nombre. Hay una edición de 2025 y otra de 2015, cada una con números, con autor y año o con notas. Las obras en chino llevan entonces «等», y las obras en inglés, «et al.»:
+
+```text
+[1] Vaswani A，Shazeer N，Parmar N，et al. Attention Is All You Need[J]. Advances in Neural Information Processing Systems，2017，30：5998-6008.
+[2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
+```
+
+Lanti reconoce el idioma por el título, así que no hay que rellenar nada. Para usar el estilo en todo el proyecto, escribe su id en `lanti.toml`:
+
+```toml
+style = "GB-T-7714—2025（顺序编码，双语）"
+```
+
+### Añadir tu propio estilo
+
+Si la revista o la universidad te da un archivo `.csl`, arrástralo a la ventana donde se elige el estilo o añádelo al final de la lista. Si hay algún error en el archivo, Lanti te dice cuál es y en qué línea está.
+
+La línea de comandos acepta un archivo o una dirección web:
+
+```sh
+lanti lib style add my-journal.csl
+```
+
+Un estilo con el mismo id sustituye al que habías añadido antes. `lanti lib style list` muestra los que has añadido. Los estilos en el formato antiguo, anterior a 2010, no se pueden usar.
+
+### Modificar un estilo
+
+Un archivo `.csl` es texto sin formato, así que puedes modificarlo con cualquier editor de texto o pedírselo a tu agente. Parte de un estilo parecido al que necesitas: están todos en GitHub, en [el proyecto CSL](https://github.com/citation-style-language/styles) y en [la comunidad china de Zotero](https://github.com/zotero-chinese/styles). Guárdalo con otro nombre y cambia su `<title>` y su `<id>`, para conservar también el original. [La documentación de CSL](https://docs.citationstyles.org) explica qué se puede escribir en el archivo.
+
+Después de cada cambio, comprueba el archivo y mira el resultado:
+
+```sh
+lanti lib style check my-journal.csl
+lanti lib cite --bibliography --style ./my-journal.csl
+```
+
+`check` indica cada error con su línea:
+
+```text
+my-journal.csl:7: there is no variable titel; is it title?
+```
+
+Cuando esté bien, añádelo a Lanti, o déjalo en la carpeta del proyecto y pon su nombre en `lanti.toml`.
+
+### Quién hace los estilos
+
+Los estilos son obra [del proyecto Citation Style Language](https://citationstyles.org) y de la comunidad china de Zotero. Sus muchos autores los comparten con la licencia [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Gracias a todos ellos.
 
 ## La carpeta del proyecto
 
@@ -867,6 +973,27 @@ Un archivo `.bib`, RIS u otro archivo de referencias por sí solo, sin proyecto.
 | `lanti lib file duplicates ARCHIVO` | Los artículos que aparecen más de una vez |
 | `lanti default-app` | Qué app abre los PDF y los archivos de referencias; `--set bib,ris` pone Lanti |
 
+### Citas y bibliografías
+
+Artículos de tu biblioteca, escritos en un [estilo de cita](https://lanti.reify.ing/es/docs/styles/).
+
+| Comando | Qué hace |
+|---|---|
+| `lanti lib cite KEY…` | La cita, como `(Vaswani et al., 2017)` |
+| `lanti lib cite KEY… --bibliography` | La bibliografía de estos artículos; sin claves, la de todo el proyecto |
+| `lanti lib cite --collection RUTA` | La bibliografía de una colección |
+| `lanti lib style search PALABRAS…` | Busca un estilo por su nombre; `--kind numeric` y `--field biology` acotan la búsqueda |
+| `lanti lib style list` | Los estilos que has añadido |
+| `lanti lib style add ARCHIVO` | Añade un estilo desde un archivo `.csl` o una dirección web |
+| `lanti lib style remove ID` | Traslada a la papelera un estilo que has añadido |
+| `lanti lib style check ARCHIVO` | Dice qué errores hay en un archivo `.csl` y en qué línea |
+
+Sin `--style` se usa el estilo del proyecto o, si no tiene, APA. `--locale es-ES` elige el idioma.
+
+Con un solo artículo, `--locator "p. 5"` indica el lugar, `--prefix` y `--suffix` añaden palabras antes y después, y `--suppress-author` omite los autores.
+
+`-o` escribe un archivo: `.rtf`, `.html`, `.md` o `.txt`. Sin archivo, el formato se elige con `--format`. Los artículos con números de página no llevan dirección web, salvo que añadas `--urls`.
+
 ### Dentro de un artículo
 
 Donde un comando pida un PDF, `@KEY` se refiere a un artículo de tu biblioteca. También sirve la ruta de un archivo.
@@ -913,7 +1040,7 @@ El comando que viene con la app se actualiza con ella. Si instalaste solo el com
 | Código de salida | Significado |
 |---|---|
 | 0 | Ha funcionado |
-| 1 | Se ejecutó, pero la respuesta es no: el artículo ya está o no se puede identificar, `grep` no encontró nada, `lib check` encontró errores, una conversión con `--strict` perdería datos, o se renombró, movió o eliminó algo, pero no se pudo corregir un enlace que llevaba a ello |
+| 1 | Se ejecutó, pero la respuesta es no: el artículo ya está o no se puede identificar, `grep` no encontró nada, `lib check` o `lib style check` encontró errores, una conversión con `--strict` perdería datos, o se renombró, movió o eliminó algo, pero no se pudo corregir un enlace que llevaba a ello |
 | 2 | Opciones incorrectas, o no existe ese proyecto, elemento o colección |
 | 3 | No se pudo leer o escribir un archivo, u otro programa no dejaba de modificar el proyecto |
 | 4 | Un archivo está dañado o no tiene sentido |
@@ -935,6 +1062,7 @@ Pulsa ⇧⌘P (Ctrl+Shift+P) para abrir «Todos los comandos» y escribe un nomb
 | Buscar | ⌘F | Ctrl+F | Ctrl+F |
 | Añadir lo que has copiado: un identificador, una dirección o una referencia | ⌘V | Ctrl+V | Ctrl+V |
 | Cortar, copiar los artículos seleccionados | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
+| Copiar la bibliografía, la cita | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Ctrl+Alt+C | Ctrl+Shift+C, Ctrl+Alt+C |
 | Seleccionar todo | ⌘A | Ctrl+A | Ctrl+A |
 | Trasladar a la papelera | ⌫ | Delete | Delete |
 | Deshacer una eliminación, en los 6 segundos siguientes | ⌘Z | Ctrl+Z | Ctrl+Z |
@@ -993,6 +1121,7 @@ Tus artículos, anotaciones y notas se quedan en tu propio ordenador. No hay cue
 | Añades un PDF que Lanti no puede identificar por sí solo: arrastrado, desde su dirección o guardado en el navegador | Su nombre de archivo, sus datos incrustados y el texto y la disposición de sus 5 primeras páginas | Servicio de reconocimiento de Zotero |
 | Añades un artículo por DOI, identificador de arXiv o ISBN, o se ha identificado un PDF | Ese identificador | doi.org, arXiv o catálogos de bibliotecas |
 | Añades un artículo desde arXiv o desde una dirección | Una petición del PDF | El sitio que lo tiene |
+| Añades un estilo de cita desde una dirección | Una petición del estilo | El sitio que lo tiene |
 | Una vez al día, para ver si hay una versión nueva | La versión que tienes | GitHub |
 | Reconoces por primera vez el texto de un documento escaneado (Windows y Linux) | Una petición del modelo de reconocimiento, nada de tu archivo | El servidor de Darkline |
 
@@ -1104,7 +1233,7 @@ El campo de búsqueda de la biblioteca solo abarca sus datos. Con un artículo a
 
 ### ¿Puedo citar en Word?
 
-No hay complemento para Word, LibreOffice ni Google Docs. Puedes exportar BibTeX para las herramientas que lo leen. En [Citar](https://lanti.reify.ing/es/docs/cite/#write) se explica cómo se hace en LaTeX, Typst y Markdown.
+Sí, pegando. Selecciona los artículos, copia su cita o su bibliografía en el estilo que necesites y pégala. No hay complemento para Word, LibreOffice ni Google Docs, así que lo que has pegado no cambia solo. En [Estilos de cita](https://lanti.reify.ing/es/docs/styles/#bibliography) se explica cómo se hace. Para LaTeX, Typst y Markdown, consulta [Citar](https://lanti.reify.ing/es/docs/cite/#write).
 
 ### ¿Hay una app para el teléfono?
 

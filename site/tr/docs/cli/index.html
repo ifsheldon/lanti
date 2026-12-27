@@ -90,6 +90,7 @@
 <li><a href="/tr/docs/library/">Kitaplığı düzenleme</a></li>
 <li><a href="/tr/docs/read/">Okuma ve ek açıklamalar</a></li>
 <li><a href="/tr/docs/cite/">Atıf yapma</a></li>
+<li><a href="/tr/docs/styles/">Atıf stilleri</a></li>
 </ul>
 <p>Dosyalar ve eşitleme</p>
 <ul>
@@ -166,6 +167,23 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file duplicates DOSYA</code></td><td>Dosyada birden çok kez bulunan makaleler</td></tr>
 <tr><td><code>lanti default-app</code></td><td>PDF ve kaynakça dosyalarını hangi uygulamanın açtığı; <code>--set bib,ris</code> Lanti’yi seçer</td></tr>
 </tbody></table></div>
+<h2 id="cite"><a href="#cite">Atıflar ve kaynakçalar</a></h2>
+<p>Kitaplığınızdaki makaleleri bir <a href="/tr/docs/styles/">atıf stiliyle</a> yazan komutlar.</p>
+<div class="table"><table>
+<thead><tr><th>Komut</th><th>Ne yapar</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib cite KEY…</code></td><td>Atıfı yazar, örneğin <code>(Vaswani et al., 2017)</code></td></tr>
+<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>Bu makalelerin kaynakçasını yazar; anahtar verilmezse projenin tamamınınkini</td></tr>
+<tr><td><code>lanti lib cite --collection YOL</code></td><td>Bir koleksiyonun kaynakçasını yazar</td></tr>
+<tr><td><code>lanti lib style search SÖZCÜKLER…</code></td><td>Adıyla stil arar; <code>--kind numeric</code> ve <code>--field biology</code> aramayı daraltır</td></tr>
+<tr><td><code>lanti lib style list</code></td><td>Eklediğiniz stilleri gösterir</td></tr>
+<tr><td><code>lanti lib style add DOSYA</code></td><td>Bir <code>.csl</code> dosyasından veya web adresinden stil ekler</td></tr>
+<tr><td><code>lanti lib style remove ID</code></td><td>Eklediğiniz bir stili çöp sepetine taşır</td></tr>
+<tr><td><code>lanti lib style check DOSYA</code></td><td>Bir <code>.csl</code> dosyasında neyin, hangi satırda yanlış olduğunu söyler</td></tr>
+</tbody></table></div>
+<p><code>--style</code> yoksa projenin stili, o da yoksa APA kullanılır. Dili <code>--locale tr-TR</code> belirler.</p>
+<p>Tek bir makale için <code>--locator "p. 5"</code> yeri belirtir, <code>--prefix</code> ve <code>--suffix</code> öncesine ve sonrasına sözcük ekler, <code>--suppress-author</code> yazarları çıkarır.</p>
+<p><code>-o</code> bir dosyaya yazar: <code>.rtf</code>, <code>.html</code>, <code>.md</code> veya <code>.txt</code>. Dosya yoksa biçimi <code>--format</code> ile seçin. Sayfa numarası olan makalelere web adresi yazılmaz; yazılması için <code>--urls</code> ekleyin.</p>
 <h2 id="pdf"><a href="#pdf">Bir makalenin içinde</a></h2>
 <p>PDF isteyen her komutta <code>@KEY</code>, kitaplığınızdaki bir makaleyi gösterir. Dosya yolu da yazabilirsiniz.</p>
 <div class="table"><table>
@@ -204,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Çıkış kodu</th><th>Anlamı</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Başarılı</td></tr>
-<tr><td>1</td><td>Çalıştı ama yanıt olumsuz: makale zaten var veya tanınamadı, <code>grep</code> hiçbir şey bulamadı, <code>lib check</code> hata buldu, <code>--strict</code> ile yapılan dönüştürmede bilgi kaybolacaktı ya da yeniden adlandırma, taşıma veya silme yapıldı ama ona giden bir bağlantı düzeltilemedi</td></tr>
+<tr><td>1</td><td>Çalıştı ama yanıt olumsuz: makale zaten var veya tanınamadı, <code>grep</code> hiçbir şey bulamadı, <code>lib check</code> veya <code>lib style check</code> hata buldu, <code>--strict</code> ile yapılan dönüştürmede bilgi kaybolacaktı ya da yeniden adlandırma, taşıma veya silme yapıldı ama ona giden bir bağlantı düzeltilemedi</td></tr>
 <tr><td>2</td><td>Yanlış seçenekler ya da böyle bir proje, öğe veya koleksiyon yok</td></tr>
 <tr><td>3</td><td>Bir dosya okunamadı veya yazılamadı ya da başka bir program projeyi sürekli değiştirdi</td></tr>
 <tr><td>4</td><td>Bir dosya bozuk veya anlamsız</td></tr>
@@ -220,6 +238,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <li><a href="#init">Proje oluşturma</a></li>
 <li><a href="#library">Kitaplığınız</a></li>
 <li><a href="#ref-files">Kaynakça dosyaları</a></li>
+<li><a href="#cite">Atıflar ve kaynakçalar</a></li>
 <li><a href="#pdf">Bir makalenin içinde</a></li>
 <li><a href="#paths">Ayarlar ve günlükler</a></li>
 <li><a href="#update">Güncelleme</a></li>

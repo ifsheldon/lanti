@@ -88,6 +88,7 @@
 <li><a href="/ar/docs/library/">تنظيم المكتبة</a></li>
 <li><a href="/ar/docs/read/">القراءة والتعليق</a></li>
 <li><a href="/ar/docs/cite/">الاستشهاد</a></li>
+<li><a href="/ar/docs/styles/">أنماط الاستشهاد</a></li>
 </ul>
 <p>الملفات والمزامنة</p>
 <ul>
@@ -164,6 +165,23 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>الأوراق التي ترد فيه أكثر من مرة</td></tr>
 <tr><td><code>lanti default-app</code></td><td>التطبيق الذي يفتح ملفات PDF وملفات المراجع؛ والخيار <code>--set bib,ris</code> يجعله Lanti</td></tr>
 </tbody></table></div>
+<h2 id="cite"><a href="#cite">الاستشهادات وقوائم المراجع</a></h2>
+<p>أوراق من مكتبتك، مكتوبة بأحد <a href="/ar/docs/styles/">أنماط الاستشهاد</a>.</p>
+<div class="table"><table>
+<thead><tr><th>الأمر</th><th>ما يفعله</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib cite KEY…</code></td><td>الاستشهاد، مثل <code>(Vaswani et al., 2017)</code></td></tr>
+<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>قائمة مراجع هذه الأوراق، أو المشروع كله إذا لم تكتب مفاتيح</td></tr>
+<tr><td><code>lanti lib cite --collection PATH</code></td><td>قائمة مراجع مجموعة</td></tr>
+<tr><td><code>lanti lib style search WORDS…</code></td><td>البحث عن نمط باسمه؛ ويضيّق <code>--kind numeric</code> و<code>--field biology</code> البحث</td></tr>
+<tr><td><code>lanti lib style list</code></td><td>الأنماط التي أضفتها</td></tr>
+<tr><td><code>lanti lib style add FILE</code></td><td>إضافة نمط من ملف <code>.csl</code> أو من عنوان ويب</td></tr>
+<tr><td><code>lanti lib style remove ID</code></td><td>نقل نمط أضفته إلى سلة المهملات</td></tr>
+<tr><td><code>lanti lib style check FILE</code></td><td>بيان الأخطاء في ملف <code>.csl</code> وفي أي سطر هي</td></tr>
+</tbody></table></div>
+<p>دون <code>--style</code> يُستخدم نمط المشروع، وإن لم يوجد فنمط APA. ويحدد <code>--locale ar</code> اللغة.</p>
+<p>لورقة واحدة، يذكر <code>--locator "p. 5"</code> الموضع، ويضيف <code>--prefix</code> و<code>--suffix</code> كلمات قبل الاستشهاد وبعده، ويحذف <code>--suppress-author</code> أسماء المؤلفين.</p>
+<p>يكتب <code>-o</code> ملفًا: <code>.rtf</code> أو <code>.html</code> أو <code>.md</code> أو <code>.txt</code>. ودون ملف، اختر الصيغة باستخدام <code>--format</code>. ولا يُكتب عنوان ويب للمقالات التي لها أرقام صفحات، إلا إذا أضفت <code>--urls</code>.</p>
 <h2 id="pdf"><a href="#pdf">داخل الورقة</a></h2>
 <p>حيثما يقبل أمر ملف PDF، يدل <code>@KEY</code> على ورقة في مكتبتك. ويصلح مسار الملف أيضًا.</p>
 <div class="table"><table>
@@ -202,7 +220,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>رمز الخروج</th><th>المعنى</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>نجح الأمر</td></tr>
-<tr><td>1</td><td>نُفّذ الأمر، والجواب «لا»: الورقة موجودة بالفعل أو يتعذّر التعرّف عليها، أو لم يعثر <code>grep</code> على شيء، أو وجد <code>lib check</code> أخطاء، أو كان التحويل مع <code>--strict</code> سيُضيع بيانات، أو تمت إعادة تسمية أو نقل أو حذف وتعذّر تصحيح رابط يؤدي إليه</td></tr>
+<tr><td>1</td><td>نُفّذ الأمر، والجواب «لا»: الورقة موجودة بالفعل أو يتعذّر التعرّف عليها، أو لم يعثر <code>grep</code> على شيء، أو وجد <code>lib check</code> أو <code>lib style check</code> أخطاء، أو كان التحويل مع <code>--strict</code> سيُضيع بيانات، أو تمت إعادة تسمية أو نقل أو حذف وتعذّر تصحيح رابط يؤدي إليه</td></tr>
 <tr><td>2</td><td>خيارات خاطئة، أو لا يوجد مشروع أو عنصر أو مجموعة بهذا الاسم</td></tr>
 <tr><td>3</td><td>تعذّرت قراءة ملف أو كتابته، أو ظل برنامج آخر يغيّر المشروع</td></tr>
 <tr><td>4</td><td>ملف تالف أو غير مفهوم</td></tr>
@@ -218,6 +236,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <li><a href="#init">إنشاء مشروع</a></li>
 <li><a href="#library">مكتبتك</a></li>
 <li><a href="#ref-files">ملفات المراجع</a></li>
+<li><a href="#cite">الاستشهادات وقوائم المراجع</a></li>
 <li><a href="#pdf">داخل الورقة</a></li>
 <li><a href="#paths">الإعدادات والسجلات</a></li>
 <li><a href="#update">التحديث</a></li>

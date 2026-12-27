@@ -18,6 +18,7 @@ Tüm belgeler tek dosyada: [llms-full.txt](https://lanti.reify.ing/tr/llms-full.
 - [Kitaplığı düzenleme](https://lanti.reify.ing/tr/docs/library.md): koleksiyonlar, etiketler, arama, sütunlar, birden çok proje ve bağlantı ile kopyanın farkı
 - [Okuma ve ek açıklamalar](https://lanti.reify.ing/tr/docs/read.md): okuma rafı, vurgular ve notlar, bölünmüş görünüm ve pencereler, sayfa renkleri, diğer PDF yazılımlarıyla ek açıklama alışverişi
 - [Atıf yapma](https://lanti.reify.ing/tr/docs/cite.md): atıf anahtarları, BibTeX ve LaTeX, Typst ile Markdown’da atıf
+- [Atıf stilleri](https://lanti.reify.ing/tr/docs/styles.md): stil bulma, kaynakça oluşturma, projede tek stil kullanma, iki dilde GB/T 7714 ve bir stili değiştirme
 
 ## Dosyalar ve eşitleme
 

@@ -30,7 +30,7 @@ Il campo di ricerca della libreria guarda solo i dati. Con un articolo aperto, p
 
 ## Posso citare in Word? {#word}
 
-Non c’è un plugin per Word, LibreOffice o Google Docs. Puoi esportare il BibTeX per gli strumenti che lo leggono. In [Citare](/it/docs/cite/#write) vedi come si fa in LaTeX, Typst e Markdown.
+Sì, incollando. Seleziona gli articoli, copia la citazione o la bibliografia nello stile che ti serve e incollala. Non c’è un plugin per Word, LibreOffice o Google Docs, quindi quello che hai incollato non cambia da solo. In [Stili di citazione](/it/docs/styles/#bibliography) vedi come si fa. Per LaTeX, Typst e Markdown vai a [Citare](/it/docs/cite/#write).
 
 ## C’è un’app per il telefono? {#mobile}
 

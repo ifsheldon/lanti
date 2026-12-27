@@ -30,7 +30,7 @@
 
 ## 能在 Word 里引用吗？ {#word}
 
-没有 Word、LibreOffice 和 Google Docs 的插件。可以把 BibTeX 导出，交给认得它的工具。LaTeX、Typst 和 Markdown 的用法见[引用](/zh/docs/cite/#write)。
+能，拷贝过去就行：选中论文，按你要的样式拷贝引用或参考文献表，贴进 Word。没有 Word、LibreOffice 和 Google Docs 的插件，所以贴进去以后不会自动更新。做法见[引文样式](/zh/docs/styles/#bibliography)。LaTeX、Typst 和 Markdown 的用法见[引用](/zh/docs/cite/#write)。
 
 ## 有手机版吗？ {#mobile}
 

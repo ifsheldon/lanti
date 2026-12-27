@@ -89,6 +89,7 @@
 <li><a href="/ja/docs/library/">ライブラリを整理する</a></li>
 <li><a href="/ja/docs/read/">論文を読む、注釈を付ける</a></li>
 <li><a href="/ja/docs/cite/" aria-current="page">引用する</a></li>
+<li><a href="/ja/docs/styles/">引用スタイル</a></li>
 </ul>
 <p>ファイルと同期</p>
 <ul>
@@ -132,7 +133,11 @@
 #bibliography("references.bib")</code></pre>
 <p><b>Markdown（Pandoc、Quarto）</b></p>
 <pre><code>Transformerは注意機構だけを用いる [@vaswani2017attention]。</code></pre>
-<p>引用の見た目は、これらのツールが決めます。LantiにはWord、LibreOffice、Google Docs用のプラグインはなく、参考文献リストの体裁を整える機能もありません。</p>
+<p>引用の見た目は、これらのツールが決めます。</p>
+<h2 id="word"><a href="#word">Wordなどで使う</a></h2>
+<p>Lantiで引用と参考文献リストを直接作ることもできます。<a href="/ja/docs/styles/">11,000以上のスタイル</a>があります。コピーして、Word、LibreOffice、Google Docsやメールにペーストしてください。</p>
+<p>これらのソフト用のプラグインはないので、ペーストしたものは自動では変わりません。Markdownで書いているなら、同じ<code>.csl</code>のスタイルを使って、PandocでWordファイルを作れます：</p>
+<pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">TeXとPDFの間をジャンプする</a></h2>
 <p>LaTeXで書いているなら、執筆中の論文をLantiで表示し、エディタと連動させられます。ビルドするときに<code>-synctex=1</code>を付けてください。<code>latexmk -synctex=1</code>でもかまいません。</p>
 <ul>
@@ -148,7 +153,7 @@
 <h2 id="edit"><a href="#edit">情報を変更する</a></h2>
 <p>詳細で編集するか、項目のフォルダにある<code>ref.bib</code>を好きなエディタで開きます。自分で加えた変更が、ネットで見つかった情報で上書きされることはありません。</p>
 <p>タイトルの中で大文字のまま残したい語は、<code>{BERT}</code>のように波括弧で囲みます。これはBibTeXの決まりです。</p>
-<div class="steps"><a class="previous" href="/ja/docs/read/"><small>前へ</small>論文を読む、注釈を付ける</a><a class="next" href="/ja/docs/files/"><small>次へ</small>プロジェクトフォルダ</a></div>
+<div class="steps"><a class="previous" href="/ja/docs/read/"><small>前へ</small>論文を読む、注釈を付ける</a><a class="next" href="/ja/docs/styles/"><small>次へ</small>引用スタイル</a></div>
 </article>
 <aside><nav aria-label="このページの内容"><p>このページの内容</p>
 <ul>
@@ -156,6 +161,7 @@
 <li><a href="#export">プロジェクト全体を書き出す</a></li>
 <li><a href="#export-some">一部の論文を書き出す</a></li>
 <li><a href="#write">文章で引用する</a></li>
+<li><a href="#word">Wordなどで使う</a></li>
 <li><a href="#synctex">TeXとPDFの間をジャンプする</a></li>
 <li><a href="#keys">引用キー</a></li>
 <li><a href="#edit">情報を変更する</a></li>

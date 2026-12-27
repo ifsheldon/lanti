@@ -30,7 +30,7 @@ Le champ de recherche de la bibliothèque ne porte que sur leurs informations. D
 
 ## Puis-je citer dans Word ? {#word}
 
-Il n’y a pas de module pour Word, LibreOffice ou Google Docs. Vous pouvez exporter du BibTeX pour les outils qui le lisent. La page [Citer](/fr/docs/cite/#write) montre comment faire dans LaTeX, Typst et Markdown.
+Oui, en collant. Sélectionnez les articles, copiez leur citation ou leur bibliographie dans le style voulu, et collez. Il n’y a pas de module pour Word, LibreOffice ou Google Docs, et ce que vous avez collé ne change donc pas tout seul. La page [Styles de citation](/fr/docs/styles/#bibliography) explique comment faire. Pour LaTeX, Typst et Markdown, voyez [Citer](/fr/docs/cite/#write).
 
 ## Y a-t-il une app pour téléphone ? {#mobile}
 

@@ -45,7 +45,17 @@ The Transformer relies on attention alone @vaswani2017attention.
 The Transformer relies on attention alone [@vaswani2017attention].
 ```
 
-Atıfların nasıl görüneceğini bu araçlar belirler. Lanti’nin Word, LibreOffice veya Google Dokümanlar için eklentisi yoktur ve kaynakçayı kendisi biçimlendirmez.
+Atıfların nasıl görüneceğini bu araçlar belirler.
+
+## Word’de ve başka yerlerde {#word}
+
+Lanti atıfları ve kaynakçayı kendisi de yazabilir, hem de [11.000’den fazla stilde](/tr/docs/styles/). Kopyalayıp Word’e, LibreOffice’e, Google Dokümanlar’a veya bir e-postaya yapıştırın.
+
+Bu programlar için eklenti yoktur, bu yüzden yapıştırdığınız metin kendiliğinden değişmez. Markdown ile yazıyorsanız Pandoc aynı `.csl` stilleriyle Word dosyasını oluşturabilir:
+
+```sh
+pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx
+```
 
 ## TeX ile PDF arasında geçiş {#synctex}
 

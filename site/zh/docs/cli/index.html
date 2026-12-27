@@ -89,6 +89,7 @@
 <li><a href="/zh/docs/library/">整理文献库</a></li>
 <li><a href="/zh/docs/read/">阅读和标注</a></li>
 <li><a href="/zh/docs/cite/">引用</a></li>
+<li><a href="/zh/docs/styles/">引文样式</a></li>
 </ul>
 <p>文件和同步</p>
 <ul>
@@ -165,6 +166,23 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file duplicates 文件</code></td><td>找出重复的论文</td></tr>
 <tr><td><code>lanti default-app</code></td><td>PDF 和文献文件由哪个程序打开；<code>--set bib,ris</code> 设成兰亭</td></tr>
 </tbody></table></div>
+<h2 id="cite"><a href="#cite">引用和参考文献表</a></h2>
+<p>把文献库里的论文按某种<a href="/zh/docs/styles/">引文样式</a>排出来。</p>
+<div class="table"><table>
+<thead><tr><th>命令</th><th>做什么</th></tr></thead>
+<tbody>
+<tr><td><code>lanti lib cite 键…</code></td><td>正文里的引用，比如 <code>(Vaswani et al., 2017)</code></td></tr>
+<tr><td><code>lanti lib cite 键… --bibliography</code></td><td>这几篇的参考文献表；不写键就是整个项目的</td></tr>
+<tr><td><code>lanti lib cite --collection 集合</code></td><td>一个集合的参考文献表</td></tr>
+<tr><td><code>lanti lib style search 词…</code></td><td>按名字找样式；用 <code>--kind numeric</code>、<code>--field biology</code> 缩小范围</td></tr>
+<tr><td><code>lanti lib style list</code></td><td>你自己加的样式</td></tr>
+<tr><td><code>lanti lib style add 文件</code></td><td>添加一个 <code>.csl</code> 文件，也可以给网址</td></tr>
+<tr><td><code>lanti lib style remove ID</code></td><td>把自己加的样式移到废纸篓</td></tr>
+<tr><td><code>lanti lib style check 文件</code></td><td>检查 <code>.csl</code> 文件，说出错在哪、在第几行</td></tr>
+</tbody></table></div>
+<p>不写 <code>--style</code> 就用项目的样式，项目也没有定就用 APA。<code>--locale zh-CN</code> 指定语言。</p>
+<p>只引用一篇时，<code>--locator "p. 5"</code> 写明在哪一页，<code>--prefix</code> 和 <code>--suffix</code> 在前后加字，<code>--suppress-author</code> 不写作者。</p>
+<p><code>-o</code> 写进文件，可以是 <code>.rtf</code>、<code>.html</code>、<code>.md</code> 或 <code>.txt</code>。不写文件时用 <code>--format</code> 选格式。有页码的文章不写网址，要写就加 <code>--urls</code>。</p>
 <h2 id="pdf"><a href="#pdf">论文的内容</a></h2>
 <p>需要 PDF 的命令，都可以用 <code>@引用键</code> 指文献库里的一篇论文，也可以给文件路径。</p>
 <div class="table"><table>
@@ -203,7 +221,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>退出码</th><th>意思</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>成功</td></tr>
-<tr><td>1</td><td>跑完了，但结果是“不行”：已经有这篇、认不出是哪篇、<code>grep</code> 没找到、<code>lib check</code> 查出错误，加了 <code>--strict</code> 的转换会丢内容，或者改名、移动、删除做完了，但有指向它的链接改不对</td></tr>
+<tr><td>1</td><td>跑完了，但结果是“不行”：已经有这篇、认不出是哪篇、<code>grep</code> 没找到、<code>lib check</code> 或 <code>lib style check</code> 查出错误，加了 <code>--strict</code> 的转换会丢内容，或者改名、移动、删除做完了，但有指向它的链接改不对</td></tr>
 <tr><td>2</td><td>参数不对，或者找不到项目、条目或集合</td></tr>
 <tr><td>3</td><td>读写文件失败，或者一直有别的程序在改这个项目</td></tr>
 <tr><td>4</td><td>文件读不懂或损坏</td></tr>
@@ -219,6 +237,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <li><a href="#init">建一个项目</a></li>
 <li><a href="#library">文献库的命令</a></li>
 <li><a href="#ref-files">文献文件</a></li>
+<li><a href="#cite">引用和参考文献表</a></li>
 <li><a href="#pdf">论文的内容</a></li>
 <li><a href="#paths">设置和日志</a></li>
 <li><a href="#update">更新</a></li>

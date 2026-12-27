@@ -45,7 +45,17 @@ Transformerは注意機構だけを用いる @vaswani2017attention。
 Transformerは注意機構だけを用いる [@vaswani2017attention]。
 ```
 
-引用の見た目は、これらのツールが決めます。LantiにはWord、LibreOffice、Google Docs用のプラグインはなく、参考文献リストの体裁を整える機能もありません。
+引用の見た目は、これらのツールが決めます。
+
+## Wordなどで使う {#word}
+
+Lantiで引用と参考文献リストを直接作ることもできます。[11,000以上のスタイル](/ja/docs/styles/)があります。コピーして、Word、LibreOffice、Google Docsやメールにペーストしてください。
+
+これらのソフト用のプラグインはないので、ペーストしたものは自動では変わりません。Markdownで書いているなら、同じ`.csl`のスタイルを使って、PandocでWordファイルを作れます：
+
+```sh
+pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx
+```
 
 ## TeXとPDFの間をジャンプする {#synctex}
 

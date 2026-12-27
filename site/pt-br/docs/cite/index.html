@@ -89,6 +89,7 @@
 <li><a href="/pt-br/docs/library/">Organizar a biblioteca</a></li>
 <li><a href="/pt-br/docs/read/">Ler e anotar</a></li>
 <li><a href="/pt-br/docs/cite/" aria-current="page">Citar</a></li>
+<li><a href="/pt-br/docs/styles/">Estilos de citação</a></li>
 </ul>
 <p>Arquivos e sincronização</p>
 <ul>
@@ -132,7 +133,11 @@
 #bibliography("references.bib")</code></pre>
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>O Transformer se baseia apenas em atenção [@vaswani2017attention].</code></pre>
-<p>São essas ferramentas que definem a aparência das citações. O Lanti não tem plugins para Word, LibreOffice ou Google Docs e não formata bibliografias.</p>
+<p>São essas ferramentas que definem a aparência das citações.</p>
+<h2 id="word"><a href="#word">No Word e em outros programas</a></h2>
+<p>O Lanti também escreve citações e bibliografias, em <a href="/pt-br/docs/styles/">mais de 11 mil estilos</a>. Copie e cole no Word, no LibreOffice, no Google Docs ou em um e-mail.</p>
+<p>Não há plugins para esses programas, então o que você colou não muda sozinho. Se você escreve em Markdown, o Pandoc pode gerar o arquivo do Word com os mesmos estilos <code>.csl</code>:</p>
+<pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">Alternar entre o TeX e o PDF</a></h2>
 <p>Se você escreve em LaTeX, o Lanti pode mostrar o artigo em que você está trabalhando e acompanhar o seu editor. Compile com <code>-synctex=1</code>; <code>latexmk -synctex=1</code> também funciona.</p>
 <ul>
@@ -148,7 +153,7 @@
 <h2 id="edit"><a href="#edit">Alterar os dados</a></h2>
 <p>Altere-os nos detalhes, ou abra o <code>ref.bib</code> da pasta do item em qualquer editor. O Lanti não substitui suas alterações pelo que encontra na internet.</p>
 <p>No título, ponha entre chaves as palavras que precisam manter as maiúsculas, como em <code>{BERT}</code>. É assim que o BibTeX funciona.</p>
-<div class="steps"><a class="previous" href="/pt-br/docs/read/"><small>Anterior</small>Ler e anotar</a><a class="next" href="/pt-br/docs/files/"><small>Próxima</small>A pasta do projeto</a></div>
+<div class="steps"><a class="previous" href="/pt-br/docs/read/"><small>Anterior</small>Ler e anotar</a><a class="next" href="/pt-br/docs/styles/"><small>Próxima</small>Estilos de citação</a></div>
 </article>
 <aside><nav aria-label="Nesta página"><p>Nesta página</p>
 <ul>
@@ -156,6 +161,7 @@
 <li><a href="#export">Exportar o projeto inteiro</a></li>
 <li><a href="#export-some">Exportar alguns artigos</a></li>
 <li><a href="#write">No seu texto</a></li>
+<li><a href="#word">No Word e em outros programas</a></li>
 <li><a href="#synctex">Alternar entre o TeX e o PDF</a></li>
 <li><a href="#keys">Chaves de citação</a></li>
 <li><a href="#edit">Alterar os dados</a></li>

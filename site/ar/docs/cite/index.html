@@ -89,6 +89,7 @@
 <li><a href="/ar/docs/library/">تنظيم المكتبة</a></li>
 <li><a href="/ar/docs/read/">القراءة والتعليق</a></li>
 <li><a href="/ar/docs/cite/" aria-current="page">الاستشهاد</a></li>
+<li><a href="/ar/docs/styles/">أنماط الاستشهاد</a></li>
 </ul>
 <p>الملفات والمزامنة</p>
 <ul>
@@ -132,7 +133,11 @@
 #bibliography("references.bib")</code></pre>
 <p><b>Markdown ‏(Pandoc وQuarto)</b></p>
 <pre><code>The Transformer relies on attention alone [@vaswani2017attention].</code></pre>
-<p>هذه الأدوات هي التي تحدد شكل الاستشهادات. ليست لدى Lanti إضافات لبرامج Word أو LibreOffice أو Google Docs، ولا ينسّق قوائم المراجع بنفسه.</p>
+<p>هذه الأدوات هي التي تحدد شكل الاستشهادات.</p>
+<h2 id="word"><a href="#word">في Word وغيره</a></h2>
+<p>يستطيع Lanti أيضًا أن يكتب الاستشهادات وقوائم المراجع بنفسه، بأكثر من <a href="/ar/docs/styles/">11,000 نمط</a>. انسخها والصقها في Word أو LibreOffice أو Google Docs أو في رسالة بريد إلكتروني.</p>
+<p>لا توجد إضافات لهذه البرامج، ولذلك لا يتغيّر ما لصقته من تلقاء نفسه. وإذا كنت تكتب بصيغة Markdown، فيمكن أن ينشئ Pandoc ملف Word بأنماط <code>.csl</code> نفسها:</p>
+<pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">التنقل بين TeX وPDF</a></h2>
 <p>إذا كنت تكتب بلغة LaTeX، يستطيع Lanti عرض المقالة التي تكتبها وإبقاءها متوافقة مع موضعك في المحرر. ابنِها بالخيار <code>-synctex=1</code>؛ ويصلح أيضًا <code>latexmk -synctex=1</code>.</p>
 <ul>
@@ -148,7 +153,7 @@
 <h2 id="edit"><a href="#edit">تغيير البيانات</a></h2>
 <p>حرّرها في التفاصيل، أو افتح <code>ref.bib</code> في مجلد العنصر بأي محرر. لا يستبدل Lanti تغييراتك بما يجده على الإنترنت.</p>
 <p>وضع الكلمات التي يجب أن تحتفظ بأحرفها الكبيرة في العنوان بين قوسين معقوفين، مثل <code>{BERT}</code>. هكذا يعمل BibTeX.</p>
-<div class="steps"><a class="previous" href="/ar/docs/read/"><small>السابق</small>القراءة والتعليق</a><a class="next" href="/ar/docs/files/"><small>التالي</small>مجلد المشروع</a></div>
+<div class="steps"><a class="previous" href="/ar/docs/read/"><small>السابق</small>القراءة والتعليق</a><a class="next" href="/ar/docs/styles/"><small>التالي</small>أنماط الاستشهاد</a></div>
 </article>
 <aside><nav aria-label="في هذه الصفحة"><p>في هذه الصفحة</p>
 <ul>
@@ -156,6 +161,7 @@
 <li><a href="#export">تصدير المشروع كله</a></li>
 <li><a href="#export-some">تصدير بعض الأوراق</a></li>
 <li><a href="#write">في ما تكتبه</a></li>
+<li><a href="#word">في Word وغيره</a></li>
 <li><a href="#synctex">التنقل بين TeX وPDF</a></li>
 <li><a href="#keys">مفاتيح الاستشهاد</a></li>
 <li><a href="#edit">تغيير البيانات</a></li>

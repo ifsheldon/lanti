@@ -68,6 +68,27 @@ lanti lib bib -o references.bib
 | `lanti lib file duplicates 檔案` | 找出重複出現的論文 |
 | `lanti default-app` | PDF 和文獻檔案由哪個 App 打開；`--set bib,ris` 會設成蘭亭 |
 
+## 引用和參考文獻表 {#cite}
+
+把文獻庫裡的論文以某種[引用樣式](/zh-hant/docs/styles/)寫出來。
+
+| 指令 | 做什麼 |
+|---|---|
+| `lanti lib cite KEY…` | 內文的引用，例如 `(Vaswani et al., 2017)` |
+| `lanti lib cite KEY… --bibliography` | 這幾篇的參考文獻表；不寫引用鍵就是整個專案的 |
+| `lanti lib cite --collection 路徑` | 一個集合的參考文獻表 |
+| `lanti lib style search 詞…` | 依名稱尋找樣式；用 `--kind numeric`、`--field biology` 縮小範圍 |
+| `lanti lib style list` | 你自己加入的樣式 |
+| `lanti lib style add 檔案` | 加入一個 `.csl` 檔案，也可以給網址 |
+| `lanti lib style remove ID` | 把自己加入的樣式移到垃圾桶 |
+| `lanti lib style check 檔案` | 檢查 `.csl` 檔案，說出錯在哪裡、在第幾行 |
+
+不寫 `--style` 就用專案的樣式，專案也沒有訂就用 APA。`--locale zh-TW` 指定語言。
+
+只引用一篇時，`--locator "p. 5"` 寫明在哪一頁，`--prefix` 和 `--suffix` 在前後加字，`--suppress-author` 不寫作者。
+
+`-o` 寫進檔案，可以是 `.rtf`、`.html`、`.md` 或 `.txt`。不寫檔案時用 `--format` 選格式。有頁碼的文章不寫網址，要寫就加 `--urls`。
+
 ## 論文的內容 {#pdf}
 
 凡是需要 PDF 的指令，都可以用 `@KEY` 指定文獻庫裡的論文，也可以用檔案的路徑。
@@ -114,7 +135,7 @@ tail "$(lanti paths app-log)"
 | 結束代碼 | 意思 |
 |---|---|
 | 0 | 成功 |
-| 1 | 執行完了，但答案是「否」：論文已經有了或認不出來、`grep` 什麼都沒找到、`lib check` 發現錯誤、加了 `--strict` 的轉換會遺失資訊，或者重新命名、移動、刪除已經完成，但有指向它的連結無法改好 |
+| 1 | 執行完了，但答案是「否」：論文已經有了或認不出來、`grep` 什麼都沒找到、`lib check` 或 `lib style check` 發現錯誤、加了 `--strict` 的轉換會遺失資訊，或者重新命名、移動、刪除已經完成，但有指向它的連結無法改好 |
 | 2 | 選項不對，或者沒有這個專案、條目或集合 |
 | 3 | 檔案無法讀取或寫入，或者有其他程式一直在更動這個專案 |
 | 4 | 檔案損壞，或者內容無法理解 |

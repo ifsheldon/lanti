@@ -89,6 +89,7 @@
 <li><a href="/de/docs/library/">Bibliothek ordnen</a></li>
 <li><a href="/de/docs/read/">Lesen und anmerken</a></li>
 <li><a href="/de/docs/cite/" aria-current="page">Zitieren</a></li>
+<li><a href="/de/docs/styles/">Zitierstile</a></li>
 </ul>
 <p>Dateien und Synchronisierung</p>
 <ul>
@@ -132,7 +133,11 @@
 #bibliography("references.bib")</code></pre>
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>Der Transformer kommt allein mit Attention aus [@vaswani2017attention].</code></pre>
-<p>Wie die Zitate aussehen, bestimmen diese Programme. Lanti hat keine Plugins für Word, LibreOffice oder Google Docs und formatiert selbst keine Literaturverzeichnisse.</p>
+<p>Wie die Zitate aussehen, bestimmen diese Programme.</p>
+<h2 id="word"><a href="#word">In Word und anderswo</a></h2>
+<p>Lanti kann Zitate und Literaturverzeichnisse auch selbst schreiben, in <a href="/de/docs/styles/">mehr als 11.000 Stilen</a>. Kopiere sie und füge sie in Word, LibreOffice, Google Docs oder eine E-Mail ein.</p>
+<p>Plugins für diese Programme gibt es nicht, deshalb ändert sich das Eingefügte nicht von selbst. Wenn du in Markdown schreibst, kann Pandoc die Word-Datei erzeugen, mit denselben <code>.csl</code>-Stilen:</p>
+<pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">Zwischen TeX und PDF springen</a></h2>
 <p>Schreibst du in LaTeX, kann Lanti den Aufsatz anzeigen, an dem du arbeitest, und mit deinem Editor im Gleichschritt halten. Baue ihn mit <code>-synctex=1</code>; <code>latexmk -synctex=1</code> geht auch.</p>
 <ul>
@@ -148,7 +153,7 @@
 <h2 id="edit"><a href="#edit">Die Angaben ändern</a></h2>
 <p>Ändere sie in den Details, oder öffne <code>ref.bib</code> im Ordner des Eintrags mit einem beliebigen Editor. Was Lanti online findet, überschreibt deine Änderungen nicht.</p>
 <p>Wörter im Titel, deren Großbuchstaben erhalten bleiben müssen, setzt du in geschweifte Klammern, zum Beispiel <code>{BERT}</code>. So ist es in BibTeX üblich.</p>
-<div class="steps"><a class="previous" href="/de/docs/read/"><small>Zurück</small>Lesen und anmerken</a><a class="next" href="/de/docs/files/"><small>Weiter</small>Der Projektordner</a></div>
+<div class="steps"><a class="previous" href="/de/docs/read/"><small>Zurück</small>Lesen und anmerken</a><a class="next" href="/de/docs/styles/"><small>Weiter</small>Zitierstile</a></div>
 </article>
 <aside><nav aria-label="Auf dieser Seite"><p>Auf dieser Seite</p>
 <ul>
@@ -156,6 +161,7 @@
 <li><a href="#export">Das ganze Projekt exportieren</a></li>
 <li><a href="#export-some">Einige Artikel exportieren</a></li>
 <li><a href="#write">In deinem Text</a></li>
+<li><a href="#word">In Word und anderswo</a></li>
 <li><a href="#synctex">Zwischen TeX und PDF springen</a></li>
 <li><a href="#keys">Zitierschlüssel</a></li>
 <li><a href="#edit">Die Angaben ändern</a></li>

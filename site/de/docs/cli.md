@@ -68,6 +68,27 @@ Eine `.bib`-, RIS- oder andere Literaturdatei für sich, ohne Projekt.
 | `lanti lib file duplicates DATEI` | Artikel, die mehr als einmal darin stehen |
 | `lanti default-app` | Welche App PDFs und Literaturdateien öffnet; `--set bib,ris` legt Lanti dafür fest |
 
+## Zitate und Literaturverzeichnisse {#cite}
+
+Artikel aus deiner Bibliothek, ausgegeben in einem [Zitierstil](/de/docs/styles/).
+
+| Befehl | Was er tut |
+|---|---|
+| `lanti lib cite KEY…` | Das Zitat, zum Beispiel `(Vaswani et al., 2017)` |
+| `lanti lib cite KEY… --bibliography` | Das Literaturverzeichnis dieser Artikel; ohne Schlüssel das des ganzen Projekts |
+| `lanti lib cite --collection PFAD` | Das Literaturverzeichnis einer Sammlung |
+| `lanti lib style search WÖRTER…` | Einen Stil nach Namen suchen; `--kind numeric` und `--field biology` grenzen die Suche ein |
+| `lanti lib style list` | Die Stile, die du hinzugefügt hast |
+| `lanti lib style add DATEI` | Einen Stil aus einer `.csl`-Datei oder von einer Webadresse hinzufügen |
+| `lanti lib style remove ID` | Einen selbst hinzugefügten Stil in den Papierkorb legen |
+| `lanti lib style check DATEI` | Sagen, was in einer `.csl`-Datei nicht stimmt und in welcher Zeile |
+
+Ohne `--style` gilt der Stil des Projekts, sonst APA. `--locale de-DE` legt die Sprache fest.
+
+Bei einem einzelnen Artikel nennt `--locator "p. 5"` die Stelle, `--prefix` und `--suffix` setzen Wörter davor und dahinter, und `--suppress-author` lässt die Autoren weg.
+
+`-o` schreibt eine Datei: `.rtf`, `.html`, `.md` oder `.txt`. Ohne Datei wählst du das Format mit `--format`. Artikel mit Seitenzahlen bekommen keine Webadresse, außer du gibst `--urls` an.
+
 ## In einem Artikel {#pdf}
 
 Überall, wo ein Befehl ein PDF erwartet, steht `@KEY` für einen Artikel in deiner Bibliothek. Der Pfad einer Datei geht auch.
@@ -114,7 +135,7 @@ Der Befehl, der mit der App kam, wird mit der App aktualisiert. Hast du ihn alle
 | Exit-Code | Bedeutung |
 |---|---|
 | 0 | Es hat geklappt |
-| 1 | Der Befehl lief, und die Antwort ist nein: Der Artikel ist schon da oder lässt sich nicht zuordnen, `grep` hat nichts gefunden, `lib check` hat Fehler gefunden, eine Umwandlung mit `--strict` würde Angaben verlieren, oder etwas wurde umbenannt, verschoben oder gelöscht, aber eine Verknüpfung dorthin ließ sich nicht anpassen |
+| 1 | Der Befehl lief, und die Antwort ist nein: Der Artikel ist schon da oder lässt sich nicht zuordnen, `grep` hat nichts gefunden, `lib check` oder `lib style check` hat Fehler gefunden, eine Umwandlung mit `--strict` würde Angaben verlieren, oder etwas wurde umbenannt, verschoben oder gelöscht, aber eine Verknüpfung dorthin ließ sich nicht anpassen |
 | 2 | Falsche Optionen, oder das Projekt, den Eintrag oder die Sammlung gibt es nicht |
 | 3 | Eine Datei ließ sich nicht lesen oder schreiben, oder ein anderes Programm hat das Projekt ständig geändert |
 | 4 | Eine Datei ist beschädigt oder ergibt keinen Sinn |

@@ -11,6 +11,7 @@
 | 검색 | ⌘F | Ctrl+F | Ctrl+F |
 | 복사한 식별 번호, 주소, 참고문헌 추가 | ⌘V | Ctrl+V | Ctrl+V |
 | 선택한 논문 오려두기, 복사 | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
+| 참고문헌 목록, 인용 복사 | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Ctrl+Alt+C | Ctrl+Shift+C, Ctrl+Alt+C |
 | 전체 선택 | ⌘A | Ctrl+A | Ctrl+A |
 | 휴지통으로 이동 | ⌫ | Delete | Delete |
 | 삭제 취소(6초 이내) | ⌘Z | Ctrl+Z | Ctrl+Z |

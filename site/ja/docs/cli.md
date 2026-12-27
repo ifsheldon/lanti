@@ -68,6 +68,27 @@ lanti lib bib -o references.bib
 | `lanti lib file duplicates FILE` | 重複している論文を探す |
 | `lanti default-app` | PDFと文献ファイルを開くアプリを表示する。`--set bib,ris`でLantiに変更できます |
 
+## 引用と参考文献リスト {#cite}
+
+ライブラリの論文を、[引用スタイル](/ja/docs/styles/)に沿って出力するコマンドです。
+
+| コマンド | できること |
+|---|---|
+| `lanti lib cite KEY…` | `(Vaswani et al., 2017)`のような、本文中の引用 |
+| `lanti lib cite KEY… --bibliography` | 指定した論文の参考文献リスト。キーがなければプロジェクト全体 |
+| `lanti lib cite --collection PATH` | コレクションの参考文献リスト |
+| `lanti lib style search WORDS…` | 名前でスタイルを探す。`--kind numeric`や`--field biology`で絞り込める |
+| `lanti lib style list` | 自分で追加したスタイル |
+| `lanti lib style add FILE` | `.csl`ファイルかWebアドレスからスタイルを追加する |
+| `lanti lib style remove ID` | 自分で追加したスタイルをゴミ箱に入れる |
+| `lanti lib style check FILE` | `.csl`ファイルの間違いと、その行を示す |
+
+`--style`がなければプロジェクトのスタイル、それもなければAPAになります。言語は`--locale ja-JP`のように指定します。
+
+論文が1本だけのときは、`--locator "p. 5"`で引用箇所を示し、`--prefix`と`--suffix`で前後に言葉を足し、`--suppress-author`で著者を省けます。
+
+`-o`でファイルに書き出します。`.rtf`、`.html`、`.md`、`.txt`が使えます。ファイルに書き出さないときは、`--format`で形式を選びます。ページ番号のある論文にはWebアドレスが付きません。付けるには`--urls`を加えます。
+
 ## 論文の中身 {#pdf}
 
 PDFを指定するコマンドでは、`@KEY`と書くとライブラリの論文を指します。ファイルのパスも使えます。
@@ -114,7 +135,7 @@ tail "$(lanti paths app-log)"
 | 終了コード | 意味 |
 |---|---|
 | 0 | 成功 |
-| 1 | 実行はできたが、答えは「いいえ」。論文がすでにある、または特定できない、`grep`で何も見つからない、`lib check`でエラーが見つかった、`--strict`付きの変換で情報が失われる、名前の変更・移動・削除はできたが、それを指すリンクを直せなかった |
+| 1 | 実行はできたが、答えは「いいえ」。論文がすでにある、または特定できない、`grep`で何も見つからない、`lib check`か`lib style check`でエラーが見つかった、`--strict`付きの変換で情報が失われる、名前の変更・移動・削除はできたが、それを指すリンクを直せなかった |
 | 2 | オプションの間違い、または指定したプロジェクト、項目、コレクションがない |
 | 3 | ファイルの読み書きができない、またはほかのプログラムがプロジェクトを変更し続けている |
 | 4 | ファイルが壊れているか、内容を解釈できない |

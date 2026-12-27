@@ -89,6 +89,7 @@
 <li><a href="/fr/docs/library/">Organiser votre bibliothèque</a></li>
 <li><a href="/fr/docs/read/">Lire et annoter</a></li>
 <li><a href="/fr/docs/cite/" aria-current="page">Citer</a></li>
+<li><a href="/fr/docs/styles/">Styles de citation</a></li>
 </ul>
 <p>Fichiers et synchronisation</p>
 <ul>
@@ -132,7 +133,11 @@
 #bibliography("references.bib")</code></pre>
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>Le Transformer repose uniquement sur l’attention [@vaswani2017attention].</code></pre>
-<p>Ce sont ces outils qui décident de l’aspect des citations. Lanti n’a pas de module pour Word, LibreOffice ou Google Docs, et ne met pas lui-même les bibliographies en forme.</p>
+<p>Ce sont ces outils qui décident de l’aspect des citations.</p>
+<h2 id="word"><a href="#word">Dans Word et ailleurs</a></h2>
+<p>Lanti peut aussi écrire lui-même les citations et les bibliographies, dans <a href="/fr/docs/styles/">plus de 11 000 styles</a>. Copiez-les et collez-les dans Word, LibreOffice, Google Docs ou un e-mail.</p>
+<p>Il n’y a pas de module pour ces logiciels, et ce que vous avez collé ne change donc pas tout seul. Si vous écrivez en Markdown, Pandoc peut produire le fichier Word, avec les mêmes styles <code>.csl</code> :</p>
+<pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">Passer du TeX au PDF et inversement</a></h2>
 <p>Si vous écrivez en LaTeX, Lanti peut afficher l’article que vous rédigez et rester synchronisé avec votre éditeur. Compilez-le avec <code>-synctex=1</code> ; <code>latexmk -synctex=1</code> convient aussi.</p>
 <ul>
@@ -148,7 +153,7 @@
 <h2 id="edit"><a href="#edit">Modifier les informations</a></h2>
 <p>Modifiez-les dans les détails, ou ouvrez <code>ref.bib</code> dans le dossier de l’élément avec n’importe quel éditeur. Lanti ne remplace pas vos modifications par ce qu’il trouve en ligne.</p>
 <p>Dans un titre, mettez entre accolades les mots qui doivent garder leurs majuscules, comme <code>{BERT}</code>. C’est la règle de BibTeX.</p>
-<div class="steps"><a class="previous" href="/fr/docs/read/"><small>Précédent</small>Lire et annoter</a><a class="next" href="/fr/docs/files/"><small>Suivant</small>Le dossier du projet</a></div>
+<div class="steps"><a class="previous" href="/fr/docs/read/"><small>Précédent</small>Lire et annoter</a><a class="next" href="/fr/docs/styles/"><small>Suivant</small>Styles de citation</a></div>
 </article>
 <aside><nav aria-label="Sur cette page"><p>Sur cette page</p>
 <ul>
@@ -156,6 +161,7 @@
 <li><a href="#export">Exporter tout le projet</a></li>
 <li><a href="#export-some">Exporter quelques articles</a></li>
 <li><a href="#write">Dans votre texte</a></li>
+<li><a href="#word">Dans Word et ailleurs</a></li>
 <li><a href="#synctex">Passer du TeX au PDF et inversement</a></li>
 <li><a href="#keys">Clés de citation</a></li>
 <li><a href="#edit">Modifier les informations</a></li>
