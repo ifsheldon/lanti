@@ -198,8 +198,9 @@ impl Merged {
     /// Folders are elsewhere now (from, to): the one renamed, or a collection with what is in it.
     pub fn follow(&mut self, moves: &[(PathBuf, PathBuf)]) {
         // An item it was, or they were, related to has another key: they are to be related to that. The
-        // one's own stays the one it was made with, which is what `undo` calls it by again.
-        for (from, to) in moves.iter().filter(|(from, to)| *from != self.dir && item::is_item(to)) {
+        // one's own stays the one it was made with, which is what `undo` calls it by again; and what is
+        // the one now is what it was made of.
+        for (from, to) in moves.iter().filter(|(from, to)| *from != self.dir && *to != self.dir && item::is_item(to)) {
             if let Some((old, new)) = from.file_name().zip(to.file_name()).filter(|(old, new)| old != new) {
                 self.related.rename(&old.to_string_lossy(), &new.to_string_lossy());
             }

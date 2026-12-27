@@ -131,6 +131,8 @@ fn two_items_become_one_and_two_again() {
 
     // Also when it and what it is related to were renamed since.
     let mut merged = combine::plan(&p, &sources, &choice).unwrap().apply().unwrap();
+    // The app tells it of all that moves, of its own originals too.
+    merged.follow(&merged.moved());
     for (from, to) in [("refs/other2020", "z1"), ("refs/reading/pre2018", "z2"), ("refs/z1", "other2020")] {
         let (from, old) = (dir.join(from), Path::new(from).file_name().unwrap().to_str().unwrap());
         lib(&["rename", old, to]);
