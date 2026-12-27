@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Runs the macOS part of the Release workflow on this Mac: the build, the signing and the check of
 # what was signed, for GitHub is often out of Macs (.github/workflows/release.yml). Everything else
-# stays on GitHub's machines.
+# stays on GitHub's machines, or has Windows compiled where scripts/build-on-this-linux.sh waits for it.
 #
 #   scripts/release-on-this-mac.sh            builds and checks only
 #   scripts/release-on-this-mac.sh --draft    then signs, and leaves a draft release
+#   --windows <x64 label> <arm64 label>       with either: the labels `build-on-this-linux.sh windows` printed
 #
 # It starts a fresh virtual machine (Tart), registers a runner in it that takes one job, starts the
 # workflow, waits for the macOS build and deletes the machine, also when it is interrupted. With
@@ -50,15 +51,19 @@ die() {
 }
 say() { echo "==> $*" >&2; }
 
-draft=false
-case "$#:${1:-}" in
-  0:) ;;
-  1:--draft) draft=true ;;
-  *)
-    echo "usage: $0 [--draft]" >&2
-    exit 2
-    ;;
-esac
+draft=false windows_x64= windows_arm64=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --draft) draft=true && shift ;;
+    --windows)
+      [ $# -ge 3 ] && [ -n "$2" ] && [ -n "$3" ] || die "--windows needs two labels, x64's and arm64's"
+      windows_x64=$2 windows_arm64=$3 && shift 3 ;;
+    *)
+      echo "usage: $0 [--draft] [--windows <x64 label> <arm64 label>]" >&2
+      exit 2
+      ;;
+  esac
+done
 
 # ---- What it needs ----------------------------------------------------------
 
@@ -213,6 +218,7 @@ if $draft; then start_machine $SIGN; fi
 run=$(gh api -X POST "repos/$repo/actions/workflows/$WORKFLOW/dispatches" \
   -f ref="$BRANCH" -f "inputs[draft]=$draft" -f "inputs[macos_runner]=${vms[$BUILD]}" \
   -f "inputs[macos_sign_runner]=${vms[$SIGN]}" -f "inputs[macos_check_runner]=${vms[$CHECK]}" \
+  -f "inputs[windows_x64_runner]=$windows_x64" -f "inputs[windows_arm64_runner]=$windows_arm64" \
   -F return_run_details=true --jq .workflow_run_id)
 [[ "$run" =~ ^[0-9]+$ ]] || { run= && die "GitHub didn't say which run it started. If there is one, cancel it: https://github.com/$repo/actions"; }
 url="https://github.com/$repo/actions/runs/$run"

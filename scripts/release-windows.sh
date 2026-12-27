@@ -13,7 +13,19 @@
 # Requires Python 3.9+ and the zstd CLI on PATH (for .github/release/setup-payload.py).
 #
 #   scripts/release-windows.sh [<out>]
+#   scripts/release-windows.sh --compile <out>       only what cargo builds, into <out>: the app, the
+#                                                    CLI, the shell DLL and the setup's stub
+#   scripts/release-windows.sh --package <in> <out>  the files above from those
+#
+# The workflow does it in these two steps. Compiling needs neither Python nor zstd, nor a processor of
+# that architecture, so any Windows can do it; what is packed is then run and installed on one it is for.
 set -eu
+compile=1 package=1 in=
+case "${1:-}" in
+  --compile) package= && shift && [ $# -eq 1 ] || { echo "Usage: $0 --compile <out>" >&2; exit 2; } ;;
+  --package) compile= && shift && [ $# -eq 2 ] || { echo "Usage: $0 --package <in> <out>" >&2; exit 2; }
+    in=$(cd "$1" && pwd) && shift ;;
+esac
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 case "$(uname -s)" in
@@ -37,7 +49,14 @@ cli="$out/$CLI_FILE-$v-windows-$label.exe"
 setup="$out/$CLI-setup-$v-windows-$label.exe"
 portable="$out/$CLI-$v-windows-$label-portable.exe"
 rm -f "$cli" "$setup" "$portable" "$out/SHA256SUMS"
+SHELL_DLL="$LOWER-shell.dll"
+native=
+if [ "$(uname -m)" = "$arch" ] || { [ "$arch" = aarch64 ] && [ "$(uname -m)" = arm64 ]; }; then native=1; fi
 
+stage=$(mktemp -d)
+payload=$(mktemp -d)
+trap 'rm -rf "$stage" "$payload"' EXIT
+if [ -n "$compile" ]; then
 rustup target add "$triple" >&2
 # The app carries DXC (src/portable.rs), which DX12 compiles its shaders with (FXC otherwise,
 # slower and wrong on some GPUs): the one fetch-dxc.sh gets, or READER_DXC's, signed by Microsoft.
@@ -50,26 +69,29 @@ case "$signer" in
   *) echo "$dxc isn't validly signed by Microsoft." >&2; exit 1 ;;
 esac
 # The setup builds as a payload-less stub: it serves as uninstall.exe and as the setup stub.
-SHELL_DLL="$LOWER-shell.dll"
 READER_DXC=$(cygpath -w "$dxc") cargo build --locked --profile "$PROFILE" -p "$APP" -p "$LOWER-cli" -p "$LOWER-setup" --target "$triple"
 # Built separately so reader-win-shell's default engine feature does not unify into reader-setup's
 # registry-only dependency (keeps uninstall.exe small and free of COM DLL exports).
 cargo build --locked --profile "$PROFILE" -p reader-win-shell --target "$triple"
 bin="$TARGET/$triple/$PROFILE"
-stage=$(mktemp -d)
-payload=$(mktemp -d)
-trap 'rm -rf "$stage" "$payload"' EXIT
-mkdir -p "$payload/bin"
-cp "$bin/$LOWER-setup.exe" "$payload/uninstall.exe"
-cp "$bin/$APP.exe" "$stage/$APP.exe"
-cp "$bin/$CLI.exe" "$stage/$CLI.exe"
+cp "$bin/$LOWER-setup.exe" "$bin/$APP.exe" "$bin/$CLI.exe" "$stage/"
 cp "$bin/reader_win_shell.dll" "$stage/$SHELL_DLL"
-for exe in "$stage/$APP.exe" "$stage/$CLI.exe" "$stage/$SHELL_DLL"; do
+else
+cp "$in/$LOWER-setup.exe" "$in/$APP.exe" "$in/$CLI.exe" "$in/$SHELL_DLL" "$stage/"
+fi
+for exe in "$stage/$LOWER-setup.exe" "$stage/$APP.exe" "$stage/$CLI.exe" "$stage/$SHELL_DLL"; do
   [ "$(head -c 2 "$exe")" = MZ ] || { echo "$exe is not a Windows executable." >&2; exit 1; }
 done
 # An executable for the other architecture cannot run here.
-if [ "$(uname -m)" = "$arch" ] || { [ "$arch" = aarch64 ] && [ "$(uname -m)" = arm64 ]; }; then
+if [ -n "$native" ]; then
   "$stage/$CLI.exe" --version | tr -d '\r' | grep -qxF "$CLI $v" || { echo "$CLI.exe is not version $v." >&2; exit 1; }
+fi
+
+if [ -z "$package" ]; then
+  cp "$stage"/* "$out/"
+  sha256_sums "$out"
+  ls -l "$out" >&2
+  exit
 fi
 
 cp "$stage/$CLI.exe" "$cli"
@@ -77,6 +99,8 @@ cp "$stage/$CLI.exe" "$cli"
 cp "$stage/$APP.exe" "$portable"
 # The setup: the install folder (the app, the shell DLL, the CLI in bin, the uninstaller),
 # compressed and appended to it (apps/setup/src/archive.rs).
+mkdir -p "$payload/bin"
+cp "$stage/$LOWER-setup.exe" "$payload/uninstall.exe"
 cp "$stage/$APP.exe" "$payload/"
 cp "$stage/$SHELL_DLL" "$payload/"
 cp "$stage/$CLI.exe" "$payload/bin/"
@@ -85,6 +109,8 @@ if command -v python >/dev/null 2>&1 && python -I -c 'import sys; raise SystemEx
 else
   PYTHON=python3
 fi
+# The notices read the crates' sources, which are here only where they were compiled.
+[ -n "$compile" ] || cargo fetch --locked --target "$triple" >&2
 # The licence texts in the install folder, beside the app, where About finds
 # THIRD-PARTY-NOTICES.txt (the setup's own crates included).
 licences "$payload" "$triple" "$APP" "$LOWER-cli" "$LOWER-setup"
@@ -98,9 +124,9 @@ if [ "$label" = x64 ]; then
   done > "$out/$CLI-$v-windows-licenses.txt"
 fi
 "$PYTHON" -I "$(cygpath -w "$ROOT/.github/release/setup-payload.py")" pack \
-  "$(cygpath -w "$bin/$LOWER-setup.exe")" "$(cygpath -w "$payload")" "$(cygpath -w "$setup")"
+  "$(cygpath -w "$stage/$LOWER-setup.exe")" "$(cygpath -w "$payload")" "$(cygpath -w "$setup")"
 # Installed and uninstalled as a user would, where it can run: a runner's profile, or when asked.
-if { [ "${CI:-}" = true ] || [ "${READER_VERIFY_INSTALL:-}" = 1 ]; } && { [ "$(uname -m)" = "$arch" ] || { [ "$arch" = aarch64 ] && [ "$(uname -m)" = arm64 ]; }; }; then
+if { [ "${CI:-}" = true ] || [ "${READER_VERIFY_INSTALL:-}" = 1 ]; } && [ -n "$native" ]; then
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/scripts/verify-windows-release.ps1")" \
     -Setup "$(cygpath -w "$setup")" -Version "$v" -Name "$NAME" -Id "$ID" -CliName "$CLI" >&2
 fi

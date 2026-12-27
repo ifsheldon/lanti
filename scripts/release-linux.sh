@@ -17,7 +17,27 @@
 # does, and never commits it). CARGO_BUILD_JOBS limits the build's jobs.
 #
 #   scripts/release-linux.sh [<out>]
+#   scripts/release-linux.sh --only app|cli|static <out>  one of the builds, checked: the app's or the
+#                                                         CLI's binary, or the static CLI's package
+#   scripts/release-linux.sh --only package <in> <out>    the glibc packages, from those two binaries
+#                                                         somewhere under <in>
+#
+# The workflow does it in these four parts, the builds at the same time: one after the other they took
+# 42 minutes on its x64 machines, of which the app alone takes 20.
 set -eu
+only= in=
+case "${1:-}" in
+  --only)
+    only=${2:-} && shift 2
+    case "$only:$#" in
+      app:1 | cli:1 | static:1) ;;
+      package:2) in=$(cd "$1" && pwd) && shift ;;
+      *) echo "Usage: $0 [<out>] | --only app|cli|static <out> | --only package <in> <out>" >&2; exit 2 ;;
+    esac
+    ;;
+esac
+# part <name>: whether this run does it.
+part() { [ -z "$only" ] || [ "$only" = "$1" ]; }
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 [ -z "${READER_VERSION:-}" ] || scripts/set-crate-version.sh "$ROOT" "$READER_VERSION"
@@ -46,7 +66,7 @@ done
 rm -f "$out/$CLI-$v-linux-$label".* "$out/$CLI_FILE-$v-linux-$label-musl.tar.gz" "$out/SHA256SUMS"
 
 # The pinned toolchain (rust-toolchain.toml) and its musl target, mounted into the builders.
-rustup target add "$musl" >&2
+! part static || rustup target add "$musl" >&2
 toolchain=$(dirname "$(dirname "$(rustup which cargo)")")
 # Made here, so Docker doesn't make target/ as root.
 mkdir -p target/linux
@@ -71,6 +91,7 @@ build() {
 }
 # Linked against, then dropped as unused (--as-needed): Rune loads libxkbcommon at run time.
 # Built sequentially so two fat-LTO links do not peak RAM together on 16 GB arm64 runners.
+if part app; then
 build "$builder" 'dnf install -y -q libxkbcommon-devel' \
   build --locked --profile "$PROFILE" -p "$APP" --target-dir target/linux/gnu \
   --message-format=json-render-diagnostics > target/linux/desktop.json
@@ -80,20 +101,29 @@ if [ -n "${READER_VERSION:-}" ] && ! grep -Fq '["READER_RELEASE_BUILD","1"]' tar
   echo "Desktop $v was built without update checks." >&2
   exit 1
 fi
+fi
+if part cli; then
 build "$builder" 'dnf install -y -q libxkbcommon-devel' \
   build --locked --profile "$PROFILE" -p "$LOWER-cli" --target-dir target/linux/gnu
 # The app without its optional GPU renderer still builds: nothing else compiles that feature
 # set (the stubs in apps/desktop/src/gpu.rs fall behind otherwise).
 build "$builder" 'dnf install -y -q libxkbcommon-devel' \
   check --locked -p "$APP" --no-default-features --target-dir target/linux/gnu
-# C code (blake3) for the musl target goes through musl-gcc.
-build "$musl_builder" 'apt-get update -qq && apt-get install -y -qq gcc musl-tools > /dev/null' \
+fi
+if part static; then
+# C code (blake3) for the musl target goes through musl-gcc. Git and the certificates are for the
+# crates taken from GitHub, which no build before this one has fetched when it runs on its own.
+build "$musl_builder" 'apt-get update -qq && apt-get install -y -qq gcc musl-tools git ca-certificates > /dev/null' \
   build --locked --profile "$PROFILE" -p "$LOWER-cli" --target "$musl" --target-dir target/linux/musl
+fi
 gnu=target/linux/gnu/$PROFILE
 static=target/linux/musl/$musl/$PROFILE
 
 # Only glibc and libgcc_s, none newer than 2.34: every desktop library is loaded at run time.
-for bin in "$gnu/$CLI" "$gnu/$APP"; do
+bins=
+! part cli || bins=$gnu/$CLI
+! part app || bins="$bins $gnu/$APP"
+for bin in $bins; do
   for lib in $(readelf -dW "$bin" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'); do
     case "$lib" in
       "$loader" | libc.so.6 | libm.so.6 | libdl.so.2 | libpthread.so.0 | librt.so.1 | libutil.so.1 | libgcc_s.so.1) ;;
@@ -106,6 +136,7 @@ for bin in "$gnu/$CLI" "$gnu/$APP"; do
     exit 1
   fi
 done
+if part cli; then
 # naga (pure-Rust WGSL validator for CLI plugins) embeds gfx-rs/wgpu URLs and extension names;
 # check for actual wgpu runtime / rune_gpu symbols rather than the bare substring.
 if strings "$gnu/$CLI" | grep -qE 'wgpu_core|wgpu_hal|rune_gpu|wgpu::'; then
@@ -115,6 +146,8 @@ fi
 # The CLI on a glibc 2.34 system with no display and no desktop libraries.
 docker run --rm -v "$ROOT/$gnu/$CLI:/check/$CLI:ro" "$runner" /check/"$CLI" --version | grep -qxF "$CLI $v" ||
   { echo "$CLI does not run on AlmaLinux 9 minimal, or is not version $v." >&2; exit 1; }
+fi
+if part static; then
 # Static (x86_64 musl links static-pie, which file(1) doesn't call "statically linked"): no
 # program interpreter, no shared libraries.
 if readelf -lW "$static/$CLI" | grep -q 'Requesting program interpreter' || readelf -dW "$static/$CLI" | grep -q '(NEEDED)'; then
@@ -122,14 +155,26 @@ if readelf -lW "$static/$CLI" | grep -q 'Requesting program interpreter' || read
   exit 1
 fi
 "$static/$CLI" --version | grep -qxF "$CLI $v" || { echo "The musl $CLI is not version $v." >&2; exit 1; }
+fi
 
 # The packages' notices read the crates' sources where the builds above fetched them.
 CARGO_HOME=$ROOT/target/linux/cargo-home
 export CARGO_HOME
-scripts/package-cli.sh "$v" "linux-$label" "$gnu" "$out" >/dev/null
-scripts/package-cli.sh "$v" "linux-$label-musl" "$static" "$out" >/dev/null
-for what in deb rpm appimage; do
-  BIN_DIR=$gnu OUT=$out scripts/package-linux.sh "$what" >/dev/null
-done
+! part static || scripts/package-cli.sh "$v" "linux-$label-musl" "$static" "$out" >/dev/null
+case "$only" in
+  app) cp "$gnu/$APP" "$out/" ;;
+  cli) cp "$gnu/$CLI" "$out/" ;;
+  package)
+    mkdir -p "$gnu"
+    for bin in "$CLI" "$APP"; do find "$in" -type f -name "$bin" -exec install -m755 {} "$gnu/$bin" \;; done
+    cargo fetch --locked --target "$(uname -m)-unknown-linux-gnu" >&2
+    ;;
+esac
+if part package; then
+  scripts/package-cli.sh "$v" "linux-$label" "$gnu" "$out" >/dev/null
+  for what in deb rpm appimage; do
+    BIN_DIR=$gnu OUT=$out scripts/package-linux.sh "$what" >/dev/null
+  done
+fi
 sha256_sums "$out"
 ls -l "$out" >&2

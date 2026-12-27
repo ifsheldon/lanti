@@ -14,6 +14,11 @@ on:
       - site/**/story.bib
       - .github/workflows/trial.yml
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Leave empty (scripts/build-on-this-linux.sh fills it in)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -31,9 +36,10 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # On a machine of the owner's when asked (scripts/build-on-this-linux.sh, as release.yml says): no secret.
   build:
     name: Build
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner || 'ubuntu-24.04' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
