@@ -252,11 +252,6 @@ fn note_lines(tex: &str, text: impl Fn(&str) -> String) -> String {
     named_lines(tex).iter().map(|l| text(l)).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
-/// An address as it is typed, where it was escaped as text is (`a\_b`).
-fn plain_url(raw: &str) -> String {
-    ['_', '&', '%', '#', '~', '$'].iter().fold(raw.to_string(), |s, c| if s.contains('\\') { s.replace(&format!("\\{c}"), &c.to_string()) } else { s })
-}
-
 /// The entry as an item; the macros its file defines are written out already.
 pub(crate) fn read(e: &Entry) -> Item {
     read_as(e, |_, tex| latex::clean(&markup(tex)))
@@ -285,21 +280,25 @@ pub(crate) fn read_as(e: &Entry, rich: impl Fn(&str, &str) -> String) -> Item {
             continue;
         }
         item.source.push((f.name.clone(), value.clone()));
-        // An address is taken as it is.
+        // An address or a DOI isn't prose: `~` and `--` in it are themselves.
         if f.name != "url"
             && let Some((_, z)) = FIELDS.iter().chain(MORE_FIELDS).find(|(b, _)| *b == f.name)
         {
+            let doi = || {
+                let it = latex::plain(&raw);
+                clean_doi(&it).unwrap_or(it)
+            };
             if *z == "DOI" && !field_valid("DOI", ty) {
-                item.add_extra_named("DOI", &clean_doi(&raw).unwrap_or(value));
+                item.add_extra_named("DOI", &doi());
             } else if *z == "DOI" {
-                item.set("DOI", Some(clean_doi(&raw).unwrap_or(value)));
+                item.set("DOI", Some(doi()));
             } else {
                 item.set(z, Some(value));
             }
             continue;
         }
         match f.name.as_str() {
-            "url" => item.set("url", Some(plain_url(raw.trim()))),
+            "url" => item.set("url", Some(latex::plain(&raw))),
             "subtitle" | "booksubtitle" => {
                 let of = if f.name == "subtitle" { "title" } else { "publicationTitle" };
                 let main = item.get(of).unwrap_or_default().trim().to_string();
