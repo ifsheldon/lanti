@@ -264,7 +264,15 @@ pub fn forms(of: &In, read: &Read, whole: Whole) -> Result<Forms, String> {
     }
     let style = of.find()?;
     let write = |format| text(of, &style, entries, whole, format);
-    let (html, rtf, plain) = (write(Format::Html)?, write(Format::Rtf)?, write(Format::Text)?);
+    // Side by side: 5000 entries take most of a second in each.
+    let (html, rtf, plain) = std::thread::scope(|s| {
+        let (html, rtf) = (s.spawn(|| write(Format::Html)), s.spawn(|| write(Format::Rtf)));
+        let plain = write(Format::Text);
+        // A panic there is this job's own, which says so.
+        let done = |r: std::thread::Result<_>| r.unwrap_or_else(|p| std::panic::resume_unwind(p));
+        (done(html.join()), done(rtf.join()), plain)
+    });
+    let (html, rtf, plain) = (html?, rtf?, plain?);
     Ok(Forms { title: style.title, html, rtf, text: plain.trim_end().to_owned(), count: entries.len(), left: left.clone() })
 }
 

@@ -3412,6 +3412,7 @@ library-cite-saved = 參考文獻表已儲存到 { $file }。
 library-cite-copied = 已拷貝
 library-cite-nothing = 這些條目的資訊都讀不出來，沒有能引用的。
 library-couldnt-cite = 沒能建立參考文獻表
+library-copy-as = 拷貝為
 library-copy-bibliography = 拷貝參考文獻
 library-copy-citation = 拷貝引用
 library-copy-reference = 拷貝這條參考文獻

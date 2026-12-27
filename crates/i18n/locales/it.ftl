@@ -3771,6 +3771,7 @@ library-cite-saved = Bibliografia salvata in { $file }.
 library-cite-copied = Copiato
 library-cite-nothing = Nessuno di questi elementi può essere citato: i dati non sono leggibili.
 library-couldnt-cite = Impossibile creare la bibliografia
+library-copy-as = Copia come
 library-copy-bibliography = Copia bibliografia
 library-copy-citation = Copia citazione
 library-copy-reference = Copia questo riferimento

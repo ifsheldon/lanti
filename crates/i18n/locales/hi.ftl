@@ -3679,6 +3679,7 @@ library-cite-saved = संदर्भ सूची { $file } में सह�
 library-cite-copied = कॉपी हो गया
 library-cite-nothing = इनमें से किसी आइटम का उद्धरण नहीं हो सकता: इनका विवरण पढ़ा नहीं जा सका।
 library-couldnt-cite = संदर्भ सूची नहीं बनाई जा सकी
+library-copy-as = इस रूप में कॉपी करें
 library-copy-bibliography = संदर्भ सूची कॉपी करें
 library-copy-citation = उद्धरण कॉपी करें
 library-copy-reference = यह संदर्भ कॉपी करें

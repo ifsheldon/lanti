@@ -3610,6 +3610,7 @@ library-cite-saved = Kaynakça { $file } dosyasına kaydedildi.
 library-cite-copied = Kopyalandı
 library-cite-nothing = Bu öğelerin hiçbirine atıf yapılamıyor: bilgileri okunamıyor.
 library-couldnt-cite = Kaynakça oluşturulamadı
+library-copy-as = Şu biçimde kopyala
 library-copy-bibliography = Kaynakçayı kopyala
 library-copy-citation = Atfı kopyala
 library-copy-reference = Bu kaynağı kopyala

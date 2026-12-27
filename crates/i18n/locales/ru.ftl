@@ -3925,6 +3925,7 @@ library-cite-saved = Список литературы сохранён в { $fi
 library-cite-copied = Скопировано
 library-cite-nothing = Эти работы нельзя процитировать: их данные не читаются.
 library-couldnt-cite = Не удалось создать список литературы
+library-copy-as = Скопировать как
 library-copy-bibliography = Скопировать список литературы
 library-copy-citation = Скопировать ссылку на источник
 library-copy-reference = Скопировать это описание

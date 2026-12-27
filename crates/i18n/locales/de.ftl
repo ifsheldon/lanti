@@ -3717,6 +3717,7 @@ library-cite-saved = Literaturverzeichnis in { $file } gespeichert.
 library-cite-copied = Kopiert
 library-cite-nothing = Keiner dieser Einträge lässt sich zitieren: Ihre Angaben sind nicht lesbar.
 library-couldnt-cite = Literaturverzeichnis konnte nicht erstellt werden
+library-copy-as = Kopieren als
 library-copy-bibliography = Literaturangaben kopieren
 library-copy-citation = Zitat kopieren
 library-copy-reference = Diese Literaturangabe kopieren

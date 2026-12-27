@@ -3417,6 +3417,7 @@ library-cite-saved = Daftar pustaka disimpan ke { $file }.
 library-cite-copied = Disalin
 library-cite-nothing = Tidak satu pun item ini bisa disitasi: detailnya tidak terbaca.
 library-couldnt-cite = Tidak bisa membuat daftar pustaka
+library-copy-as = Salin sebagai
 library-copy-bibliography = Salin daftar pustaka
 library-copy-citation = Salin sitasi
 library-copy-reference = Salin referensi ini

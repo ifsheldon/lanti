@@ -5849,6 +5849,8 @@ library-cite-copied = Copied
 library-cite-nothing = None of these items can be cited: their details can’t be read.
 # Library view: error title when copying, saving or printing references failed; why is under Details.
 library-couldnt-cite = Couldn’t create the bibliography
+# Library view: in an item’s menu, opens a menu of what to copy the item as: a bibliography, a citation, BibTeX.
+library-copy-as = Copy as
 # Library view: command and menu item: copies the selected items’ references, laid out in the citation style.
 library-copy-bibliography = Copy bibliography
 # Library view: command and menu item: copies one citation of the selected items, as it stands in the text: (He et al., 2016).

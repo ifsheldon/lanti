@@ -344,6 +344,9 @@ fn credits(k: &Kit) -> El {
         for (name, licence) in reader_ink::FACE_LICENCES {
             list.push_str(&format!("\n\n{name}\n{licence}"));
         }
+        if crate::library::hooks::ON_DISK {
+            list = format!("{}\n\n{list}", crate::library::hooks::STYLES_ARE_BY);
+        }
         (list, rows.len())
     });
     let back = row()

@@ -4118,6 +4118,7 @@ library-cite-saved = حُفظت قائمة المراجع في { $file }.
 library-cite-copied = نُسخت
 library-cite-nothing = لا يمكن الاستشهاد بأي من هذه العناصر: تعذّرت قراءة بياناتها.
 library-couldnt-cite = تعذّر إنشاء قائمة المراجع
+library-copy-as = نسخ كـ
 library-copy-bibliography = نسخ المراجع
 library-copy-citation = نسخ الاستشهاد
 library-copy-reference = نسخ هذا المرجع

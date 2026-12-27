@@ -3396,6 +3396,7 @@ library-cite-saved = 参考文献表已保存到 { $file }。
 library-cite-copied = 已拷贝
 library-cite-nothing = 这些条目的信息都读不出来，没有能引用的。
 library-couldnt-cite = 没能创建参考文献表
+library-copy-as = 拷贝为
 library-copy-bibliography = 拷贝参考文献
 library-copy-citation = 拷贝引用
 library-copy-reference = 拷贝这条参考文献

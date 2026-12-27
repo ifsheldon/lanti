@@ -3414,6 +3414,7 @@ library-cite-saved = 참고문헌을 { $file }에 저장했습니다.
 library-cite-copied = 복사됨
 library-cite-nothing = 이 항목들의 정보를 읽을 수 없어 인용할 수 없습니다.
 library-couldnt-cite = 참고문헌을 만들 수 없음
+library-copy-as = 다음으로 복사
 library-copy-bibliography = 참고문헌 복사
 library-copy-citation = 인용 복사
 library-copy-reference = 이 참고문헌 복사

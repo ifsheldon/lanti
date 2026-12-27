@@ -3423,6 +3423,7 @@ library-cite-saved = 参考文献を { $file } に保存しました。
 library-cite-copied = コピーしました
 library-cite-nothing = どの項目も情報を読み取れないため、引用できません。
 library-couldnt-cite = 参考文献を作成できませんでした
+library-copy-as = 形式を選んでコピー
 library-copy-bibliography = 参考文献をコピー
 library-copy-citation = 引用をコピー
 library-copy-reference = この参考文献をコピー

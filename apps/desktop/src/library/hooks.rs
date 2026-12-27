@@ -32,6 +32,9 @@ use rune::Tx;
 /// no shelf, as nothing remembers what was read.
 pub const ON_DISK: bool = !cfg!(target_arch = "wasm32");
 
+/// Whose the citation styles are, for the acknowledgements: the CSL project asks for its address there.
+pub const STYLES_ARE_BY: &str = "Citation styles: the Citation Style Language project (https://citationstyles.org) and the Chinese Zotero community (https://github.com/zotero-chinese/styles), CC BY-SA 3.0";
+
 // ---- What the reader's state has of ours ----
 
 /// A window's library.
