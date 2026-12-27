@@ -264,11 +264,19 @@ pub fn leave(s: &mut App, i: usize) -> bool {
     false
 }
 
-/// What is typed in every tab, written. What can't be stays in its field, which stays with its tab.
+/// The comment being typed in tab `i` couldn't be written, and why was said.
+fn refused(s: &App, i: usize) -> bool {
+    s.tabs.get(i).and_then(|t| t.edit.library.as_ref()?.typing.as_ref()).is_some_and(|t| t.typed.error().is_some())
+}
+
+/// What is typed in every tab, written. What can't be stays in its field, which stays with its tab:
+/// behind another tab it isn't tried again, or what went wrong is said over a paper it isn't about.
 pub fn commit_all(s: &mut App) {
     crate::library::catch_up(s);
     for i in 0..s.tabs.len() {
-        commit(s, i);
+        if i == s.active || !refused(s, i) {
+            commit(s, i);
+        }
     }
 }
 
@@ -289,8 +297,8 @@ pub fn poll(s: &mut App) -> bool {
     let away = crate::library::home(s) || !s.edit.nt.open;
     let mut changed = false;
     for i in 0..s.tabs.len() {
-        let typing = s.tabs[i].edit.library.as_ref().and_then(|m| m.typing.as_ref());
-        if (away || i != s.active) && typing.is_some_and(|t| t.typed.error().is_none()) {
+        let typing = s.tabs[i].edit.library.as_ref().is_some_and(|m| m.typing.is_some());
+        if (away || i != s.active) && typing && !refused(s, i) {
             commit(s, i);
             changed = true;
         }

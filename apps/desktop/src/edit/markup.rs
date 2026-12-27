@@ -497,8 +497,8 @@ pub fn cancel_sample(s: &mut App) {
 
 /// Leaving the active tab (tab switch, new tab, or focusing the other split pane): an open text
 /// box kept alive by the style eyedropper (`choosing`) skipped its blur commit, so end sampling
-/// and commit it while its own tab is still active.
-pub fn leave_tab(s: &mut App) {
+/// and commit it while its own tab is still active. False when something typed can't be put on the page.
+pub fn leave_tab(s: &mut App) -> bool {
     s.edit.mk.sample_pressed = false;
     s.edit.mk.sample_hover = None;
     s.edit.mk.painter_error = None;
@@ -510,8 +510,9 @@ pub fn leave_tab(s: &mut App) {
     // `mk.picked` holds a `(page, Ref)` of the outgoing tab only: flush its note bubble against
     // that tab and drop the pick so the incoming tab cannot reuse its object id. So is all else
     // being typed on it: its fields lose the focus only when the incoming tab shows, and it is dropped.
-    let _ = super::commit_typing(s);
+    let done = super::commit_typing(s);
     s.edit.mk.picked = None;
+    done
 }
 
 /// The pointer left the pages: drop any style-eyedropper hover highlight and readout.

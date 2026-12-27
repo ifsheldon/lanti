@@ -190,10 +190,9 @@ pub(super) fn go(s: &mut App, to: Front) {
     if !s.library.strip.over {
         // As on leaving a document's tab for another: what is typed on its page is in it before it is
         // behind. What can't be (no font has it) keeps the page where it is.
-        if !crate::edit::commit_typing(s) {
+        if !crate::edit::markup::leave_tab(s) {
             return;
         }
-        crate::edit::markup::leave_tab(s);
         crate::link_preview::dismiss(s);
         s.library.strip.over = true;
         s.search_open = false;
