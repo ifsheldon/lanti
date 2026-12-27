@@ -6,10 +6,10 @@
 //! version 3 or later.
 
 use super::super::{Lookup, encode_uri_component};
-use lanti_ref_formats::html::decode_entities;
-use lanti_ref_formats::ids::clean_isbn;
-use lanti_ref_formats::item::Item;
-use lanti_ref_formats::marc::{Record, SUBFIELD_DELIMITER};
+use ref_formats::html::decode_entities;
+use ref_formats::ids::clean_isbn;
+use ref_formats::item::Item;
+use ref_formats::marc::{Record, SUBFIELD_DELIMITER};
 use regex::Regex;
 use serde_json::Value;
 use std::sync::OnceLock;
@@ -99,7 +99,7 @@ fn subfield(content: &str, code: char) -> Option<&str> {
 }
 
 fn re(cell: &'static OnceLock<Regex>, pat: &str) -> &'static Regex {
-    lanti_ref_formats::pattern::re(cell, pat)
+    ref_formats::pattern::re(cell, pat)
 }
 
 /// `translateRecord`: the lines as a MARC record, translated, then SBN's own corrections.

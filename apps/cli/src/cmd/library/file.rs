@@ -11,7 +11,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use lanti_library::listing::short_people;
 use lanti_library::reffile::{self, Lost, RefFile};
 use lanti_library::{Entry, Error, Person, fsio, guard};
-use lanti_ref_formats::export::Target;
+use ref_formats::export::Target;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -192,7 +192,7 @@ pub struct LostDoc {
 }
 
 impl LostDoc {
-    pub fn of(key: Option<String>, l: lanti_ref_formats::audit::Loss) -> LostDoc {
+    pub fn of(key: Option<String>, l: ref_formats::audit::Loss) -> LostDoc {
         LostDoc { key, field: l.field, value: l.value, became: l.became }
     }
 }

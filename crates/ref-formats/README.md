@@ -1,4 +1,4 @@
-# lanti-ref-formats
+# ref-formats
 
 Reads bibliographic records in the formats reference managers, databases and library catalogues export,
 and writes them as BibTeX, RIS, CSL JSON or EndNote XML.
@@ -10,12 +10,12 @@ It has no network, touches no files, and contains no unsafe code.
 ## Convert a file
 
 ```rust
-use lanti_ref_formats::export::{self, Target};
+use ref_formats::export::{self, Target};
 
 let ris = b"TY  - JOUR\nAU  - Vaswani, Ashish\nTI  - Attention is all you need\nPY  - 2017\nER  - \n";
 
 // The format is recognised by the content. The extension only settles a tie.
-let file = lanti_ref_formats::read(ris, Some("ris"))?;
+let file = ref_formats::read(ris, Some("ris"))?;
 assert_eq!(file.format.name, "RIS");
 
 // A record that can't be read is an error of its own; the others are kept.
@@ -24,7 +24,7 @@ assert_eq!(items[0].get("title"), Some("Attention is all you need"));
 
 let json = export::write(&items, &[], Target::CslJson);
 assert!(json.contains("\"article-journal\""));
-# Ok::<(), lanti_ref_formats::ReadError>(())
+# Ok::<(), ref_formats::ReadError>(())
 ```
 
 An `Item` is Zotero's: a type (`journalArticle`), fields by Zotero's names (`title`, `DOI`), creators, tags, notes and links
@@ -57,7 +57,7 @@ Text has to be UTF-8, or UTF-16 with a byte-order mark. Older encodings are refu
 of the fields. A key that is renamed is renamed where other entries name it, too.
 
 ```rust
-use lanti_ref_formats::{bibtex, bibtex_edit};
+use ref_formats::{bibtex, bibtex_edit};
 
 let text = "% my papers\n@book{old, title = {One}}\n@inbook{b, crossref = {old}}\n";
 let file = bibtex::parse_loose(text);

@@ -16,7 +16,7 @@ use lanti_library::item::{self, ASSETS_DIR, BIB_FILE};
 use lanti_library::parallel::{at_once, par_map};
 use lanti_library::related::{self, Change};
 use lanti_library::{AnnotationFile, Error, Item, Library, Lock, Metadata, Result, clone, guard};
-use lanti_ref_formats::text::collapse_ws;
+use ref_formats::text::collapse_ws;
 use reader_core::Document;
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;

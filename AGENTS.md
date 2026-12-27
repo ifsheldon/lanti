@@ -149,8 +149,9 @@ types say what they are (`Document`, `PageRenderer`, `TextPage`), JSON schemas a
 
 The library is ours and carries the name:
 
-- its crates are `lanti-*` (`lanti-library`, `lanti-library-pdf`, `lanti-library-zotero`, `lanti-state`, `lanti-connector`, `lanti-ref-formats`, `lanti-default-app`, `lanti-trash`); their folders
-  stay unprefixed (`crates/library`), as upstream's are;
+- its crates are `lanti-*` (`lanti-library`, `lanti-library-pdf`, `lanti-library-zotero`, `lanti-state`, `lanti-connector`, `lanti-default-app`, `lanti-trash`); their folders
+  stay unprefixed (`crates/library`), as upstream's are. `ref-formats` alone has no prefix: it knows
+  nothing of the library, and is for others to use;
 - the JSON schemas of its own documents are `lanti.<name>/<n>` (`lanti.lib-list/1`);
 - its own environment variables start with `LANTI_` (`LANTI_NET_FAKE`).
 

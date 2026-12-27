@@ -3,8 +3,8 @@
 //! spellings of one paper compare equal (spec 7.2).
 
 use crate::bibtex::Entry;
-use lanti_ref_formats::ids::{clean_doi, clean_isbn, to_isbn13};
-use lanti_ref_formats::text::percent_decode;
+use ref_formats::ids::{clean_doi, clean_isbn, to_isbn13};
+use ref_formats::text::percent_decode;
 use regex::Regex;
 use std::sync::OnceLock;
 
@@ -53,7 +53,7 @@ impl Identifier {
     }
 }
 
-use lanti_ref_formats::pattern::re;
+use ref_formats::pattern::re;
 
 fn doi_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();

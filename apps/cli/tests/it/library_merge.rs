@@ -183,7 +183,7 @@ fn a_merge_keeps_what_was_only_pointed_at() {
     let sources = combine::read(&p, &[dir.join("refs/proc1"), dir.join("refs/proc2")]).unwrap();
     let mut choice = combine::suggest(&sources);
     (choice.base, choice.key) = (0, 0);
-    combine::plan(&p, &sources, &choice).unwrap().apply().unwrap();
+    let _merged = combine::plan(&p, &sources, &choice).unwrap().apply().unwrap();
     let one = dir.join("refs/proc1");
     let lock = read(one.join("lock.toml"));
     assert!(lock.contains("name = \"supplement.pdf\"\nurl = \"https://example.org/s.pdf\""), "{lock}");

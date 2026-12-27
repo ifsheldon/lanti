@@ -304,7 +304,7 @@ pub fn read_bytes(bytes: &[u8]) -> Result<Read> {
     if bytes.len() > MOST_BYTES {
         return Err(bad(format!("it is over {} MB, the most read", MOST_BYTES >> 20)));
     }
-    let text = lanti_ref_formats::decode(bytes).ok_or_else(|| bad("it isn't UTF-8 text".into()))?;
+    let text = ref_formats::decode(bytes).ok_or_else(|| bad("it isn't UTF-8 text".into()))?;
     within_reason(&text)?;
     read(&text)
 }

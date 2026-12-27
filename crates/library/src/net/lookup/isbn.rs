@@ -20,10 +20,10 @@ mod sbn;
 mod who;
 
 use super::Lookup;
-use lanti_ref_formats::ids::{clean_isbn, to_isbn13};
-use lanti_ref_formats::item::Item;
-use lanti_ref_formats::marc;
-use lanti_ref_formats::marcxml;
+use ref_formats::ids::{clean_isbn, to_isbn13};
+use ref_formats::item::Item;
+use ref_formats::marc;
+use ref_formats::marcxml;
 use regex::Regex;
 use std::sync::OnceLock;
 
@@ -95,7 +95,7 @@ fn k10plus(l: &mut Lookup, isbn: &str) -> Option<Item> {
     let body = l.get(&format!("https://sru.k10plus.de/opac-de-627?version=1.1&operation=searchRetrieve&query=pica.isb={isbn}&maximumRecords=10"), "application/xml")?;
     let want = to_isbn13(isbn);
     static PLACE_TAIL: OnceLock<Regex> = OnceLock::new();
-    let place_tail = lanti_ref_formats::pattern::re(&PLACE_TAIL, r"\[?u\.[\s\u{a0}]?a\.\]?\s*$");
+    let place_tail = ref_formats::pattern::re(&PLACE_TAIL, r"\[?u\.[\s\u{a0}]?a\.\]?\s*$");
     for record in records(l, "K10plus", &body) {
         let Ok(mut item) = record.translate() else { continue };
         item.base_done();

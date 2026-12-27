@@ -5,7 +5,7 @@
 //! General Public License, version 3 or later.
 
 use super::super::Lookup;
-use lanti_ref_formats::item::Item;
+use ref_formats::item::Item;
 
 /// `detectSearch`: Poland's group, 83, in an ISBN-13 (`97883`, `97983`) or an ISBN-10.
 pub(super) fn accepts(isbn: &str) -> bool {

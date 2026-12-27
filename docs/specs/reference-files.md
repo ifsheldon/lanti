@@ -5,7 +5,7 @@
 ## 7.6 单独的文献文件
 
 一个 `.bib` 或 RIS 文件可以像 PDF 一样单独打开：看里面有什么、转成别的格式、改键、改字段，或者挑几条加进文献库。打开只是看，不入库。
-逻辑在 `crates/library` 和 `lanti-ref-formats` 里，命令行是 `lib file`（11.2），界面见第 10 节。
+逻辑在 `crates/library` 和 `ref-formats` 里，命令行是 `lib file`（11.2），界面见第 10 节。
 
 **什么能改。**
 

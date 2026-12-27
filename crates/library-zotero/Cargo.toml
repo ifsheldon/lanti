@@ -10,7 +10,7 @@ description = "Bringing a Zotero library into a project: its database read, its 
 lanti-library = { path = "../library" }
 lanti-library-pdf = { path = "../library-pdf" }
 # Zotero's item model and its BibTeX export: an item becomes `ref.bib` through them.
-lanti-ref-formats = { path = "../ref-formats" }
+ref-formats = { path = "../ref-formats" }
 # An annotated PDF is opened to read the words under its marks.
 reader-core = { path = "../core", default-features = false }
 # Zotero's database is a SQLite file. The engine and version crates/state links already

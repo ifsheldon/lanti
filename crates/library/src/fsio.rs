@@ -15,10 +15,10 @@ pub fn read_opt(path: &Path) -> Result<Option<String>> {
 }
 
 /// A reference file's text, `None` when it doesn't exist: from outside the project, so in any
-/// coding `lanti_ref_formats::decode` knows.
+/// coding `ref_formats::decode` knows.
 pub(crate) fn read_foreign(path: &Path) -> Result<Option<String>> {
     let Some((b, _)) = read_bytes(path)? else { return Ok(None) };
-    lanti_ref_formats::decode(&b).map(|t| Some(t.into_owned())).ok_or_else(|| Error::new("unparseable", "it isn't UTF-8 text: save it as UTF-8 and add it again").at(path))
+    ref_formats::decode(&b).map(|t| Some(t.into_owned())).ok_or_else(|| Error::new("unparseable", "it isn't UTF-8 text: save it as UTF-8 and add it again").at(path))
 }
 
 /// The most a text file is read of: far more than any reference file or annotation file comes to,

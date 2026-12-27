@@ -12,9 +12,9 @@ use crate::bibtex::{self, Comment, Entry, Loose, Part};
 use crate::ingest::dup::{self, Same};
 use crate::ingest::{self, Input, Request};
 use crate::{Error, Result, fsio, guard, key};
-use lanti_ref_formats::audit::{self, Loss};
-use lanti_ref_formats::export::{self, Target};
-use lanti_ref_formats::{Coding, Format, Item, ReadError, Records, bibtex_edit, bibtex_item, decode_as_is, xml};
+use ref_formats::audit::{self, Loss};
+use ref_formats::export::{self, Target};
+use ref_formats::{Coding, Format, Item, ReadError, Records, bibtex_edit, bibtex_item, decode_as_is, xml};
 use std::path::{Path, PathBuf};
 
 /// A record that can't be read: the others are shown all the same.
@@ -96,7 +96,7 @@ impl RefFile {
     }
 
     pub fn read(bytes: &[u8], extension: Option<&str>) -> Result<RefFile> {
-        let parsed = match lanti_ref_formats::read(bytes, extension) {
+        let parsed = match ref_formats::read(bytes, extension) {
             Ok(p) => p,
             // A `.bib` with no entry yet (empty, or macros alone) is one all the same.
             Err(ReadError::NotRecognised { .. }) if extension.is_some_and(|e| e.eq_ignore_ascii_case("bib")) => return Ok(RefFile::of_bib(bytes)),
@@ -121,7 +121,7 @@ impl RefFile {
             }
             place.push(items.len());
         }
-        let mut comments = lanti_ref_formats::decode(bytes).filter(|t| t.trim_start().starts_with('<')).map_or_default(|t| xml::comments(&t, parsed.format, place.len() - 1));
+        let mut comments = ref_formats::decode(bytes).filter(|t| t.trim_start().starts_with('<')).map_or_default(|t| xml::comments(&t, parsed.format, place.len() - 1));
         for c in &mut comments {
             c.entry = place.get(c.entry).copied().unwrap_or(items.len());
         }

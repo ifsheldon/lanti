@@ -8,7 +8,7 @@ use crate::out::{Fail, emit, note, print_json};
 use clap::Args;
 use lanti_library::bibliography::{Exported, LeftOut, Which};
 use lanti_library::fsio;
-use lanti_ref_formats::export::Target;
+use ref_formats::export::Target;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::Path;

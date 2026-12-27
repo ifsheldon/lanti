@@ -5,8 +5,8 @@
 //! part of Zotero, licensed under the GNU Affero General Public License, version 3 or later.
 
 use super::super::Lookup;
-use lanti_ref_formats::item::Item;
-use lanti_ref_formats::marcxml;
+use ref_formats::item::Item;
+use ref_formats::marcxml;
 
 const MARCXCHANGE: &str = "info:lc/xmlns/marcxchange-v2";
 

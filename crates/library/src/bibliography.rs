@@ -7,8 +7,8 @@ use crate::key;
 use crate::reffile::Lost;
 use crate::scan::Library;
 use crate::{Collection, Error, collection};
-use lanti_ref_formats::export::{self, Target};
-use lanti_ref_formats::{audit, bibtex_item};
+use ref_formats::export::{self, Target};
+use ref_formats::{audit, bibtex_item};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 

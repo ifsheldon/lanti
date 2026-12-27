@@ -6,7 +6,7 @@
 //! resolver's requests are https only).
 
 use super::super::Lookup;
-use lanti_ref_formats::item::Item;
+use ref_formats::item::Item;
 
 /// `detectSearch`: Sweden's group, 91, in an ISBN-13 or an ISBN-10.
 pub(super) fn accepts(isbn: &str) -> bool {

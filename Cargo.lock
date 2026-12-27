@@ -1780,7 +1780,6 @@ dependencies = [
  "lanti-library",
  "lanti-library-pdf",
  "lanti-library-zotero",
- "lanti-ref-formats",
  "lanti-state",
  "lanti-trash",
  "libc",
@@ -1796,6 +1795,7 @@ dependencies = [
  "reader-plugins",
  "reader-release",
  "reader-scan",
+ "ref-formats",
  "regex",
  "rusqlite",
  "schemars",
@@ -1906,9 +1906,9 @@ version = "0.1.1"
 dependencies = [
  "blake3",
  "jiff",
- "lanti-ref-formats",
  "pinyin",
  "reader-core",
+ "ref-formats",
  "regex",
  "roxmltree",
  "rustix",
@@ -1940,19 +1940,9 @@ version = "0.1.1"
 dependencies = [
  "lanti-library",
  "lanti-library-pdf",
- "lanti-ref-formats",
  "reader-core",
+ "ref-formats",
  "rusqlite",
- "serde_json",
- "unicode-normalization",
-]
-
-[[package]]
-name = "lanti-ref-formats"
-version = "0.1.1"
-dependencies = [
- "regex",
- "roxmltree",
  "serde_json",
  "unicode-normalization",
 ]
@@ -3814,6 +3804,16 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "ref-formats"
+version = "0.1.1"
+dependencies = [
+ "regex",
+ "roxmltree",
+ "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]

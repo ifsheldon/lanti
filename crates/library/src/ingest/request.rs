@@ -5,9 +5,9 @@ use super::staged::looks_like_pdf;
 use crate::bibtex::{self, Comment, Entry};
 use crate::ids::{self, Identifier};
 use crate::{Error, Result};
-use lanti_ref_formats::audit::{self, Loss};
-use lanti_ref_formats::export::{self, Target};
-use lanti_ref_formats::{ReadError, Records};
+use ref_formats::audit::{self, Loss};
+use ref_formats::export::{self, Target};
+use ref_formats::{ReadError, Records};
 use std::path::{Path, PathBuf};
 
 /// One thing to add.
@@ -17,7 +17,7 @@ pub enum Input {
     PdfUrl(String),
     Id(Identifier),
     /// A BibTeX entry: one the person gave, or a record of another reference file (RIS, CSL
-    /// JSON…) written as BibTeX by `lanti_ref_formats`. Its key is kept when it is valid and
+    /// JSON…) written as BibTeX by `ref_formats`. Its key is kept when it is valid and
     /// free; an empty key is always made anew.
     Bib(Entry),
     /// A record of a reference file that can't be read: adding it fails with this error, and
@@ -36,7 +36,7 @@ pub struct Request {
     pub label: String,
     pub input: Input,
     /// What of a reference file's record isn't in its entry: fields that aren't read, those
-    /// BibTeX has no place for, a comment (`lanti_ref_formats::audit`).
+    /// BibTeX has no place for, a comment (`ref_formats::audit`).
     pub lost: Vec<Loss>,
 }
 
@@ -70,7 +70,7 @@ pub fn classify(arg: &str) -> Result<Vec<Request>> {
             return pdf();
         }
         let bytes = std::fs::read(path).map_err(|e| Error::io(path, e))?;
-        return match lanti_ref_formats::read(&bytes, ext.as_deref()) {
+        return match ref_formats::read(&bytes, ext.as_deref()) {
             Ok(parsed) => requests_of(parsed, arg).map_err(|e| e.at(path)),
             // Nothing says it was meant as a reference file: a PDF, as before (adding it then
             // says it isn't one).
@@ -117,9 +117,9 @@ pub fn unsure(r: &Request) -> bool {
 }
 
 /// Text that is a reference file's (pasted, or on stdin): every record, `label` naming the
-/// source in reports. `None` when it is no format `lanti_ref_formats` reads.
+/// source in reports. `None` when it is no format `ref_formats` reads.
 pub fn from_text(text: &str, label: &str) -> Option<Result<Vec<Request>>> {
-    let parsed = lanti_ref_formats::read(text.as_bytes(), None).ok()?;
+    let parsed = ref_formats::read(text.as_bytes(), None).ok()?;
     // No path to say where it is.
     Some(requests_of(parsed, label).map_err(|e| Error::new(e.code, format!("{label}: {}", e.message))))
 }
@@ -138,7 +138,7 @@ pub fn not_references(label: &str) -> Error {
 /// A reference file's records as requests: BibTeX's entries as they are, any other format's
 /// records written as BibTeX, `SOURCE#N` (counted from 1) in reports. One that can't be read
 /// is a request that fails; when none can, the file does.
-fn requests_of(parsed: lanti_ref_formats::Parsed, label: &str) -> Result<Vec<Request>> {
+fn requests_of(parsed: ref_formats::Parsed, label: &str) -> Result<Vec<Request>> {
     let records = match parsed.records {
         Records::Bibtex(text) => return from_bib_text(&text, label),
         Records::Items(r) => r,
@@ -173,8 +173,8 @@ fn requests_of(parsed: lanti_ref_formats::Parsed, label: &str) -> Result<Vec<Req
 /// A record as the entry `ref.bib` gets. Its key is the record's own (CSL JSON's
 /// `citation-key`), kept as a BibTeX entry's is; without one the key is left empty, to be made
 /// (spec 4.1): the export's `author_title_year` is no key the person chose.
-pub fn entry_of(item: &lanti_ref_formats::Item) -> Entry {
-    let mut e = lanti_ref_formats::to_bibtex(item);
+pub fn entry_of(item: &ref_formats::Item) -> Entry {
+    let mut e = ref_formats::to_bibtex(item);
     if item.get("citationKey").is_none_or(|k| k != e.key) {
         e.key = String::new();
     }
@@ -182,7 +182,7 @@ pub fn entry_of(item: &lanti_ref_formats::Item) -> Entry {
 }
 
 /// What of a record its entry hasn't got ([`Request::lost`]).
-pub fn losses(item: &lanti_ref_formats::Item) -> Vec<Loss> {
+pub fn losses(item: &ref_formats::Item) -> Vec<Loss> {
     let mut lost = audit::read(item);
     lost.extend(export::loses(item, Target::Bibtex));
     lost

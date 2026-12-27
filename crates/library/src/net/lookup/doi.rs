@@ -11,8 +11,8 @@
 //! read (Crossref's abstracts, licences, ISBN lists and the posted-content type; DataCite's
 //! subjects, which become keywords).
 
-use lanti_ref_formats::ids::clean_doi;
-use lanti_ref_formats::item::Item;
+use ref_formats::ids::clean_doi;
+use ref_formats::item::Item;
 use super::{Lookup, encode_uri_component};
 
 /// What Zotero asks doi.org for, in its order of preference.
@@ -25,7 +25,7 @@ pub fn search(l: &mut Lookup, doi: &str, child: bool) -> Option<Item> {
     let doi = clean_doi(doi)?;
     let body = l.get(&format!("https://doi.org/{}", encode_uri_component(&doi)), ACCEPT)?;
     let mut item = if body.contains("<crossref") {
-        match lanti_ref_formats::crossref::import(&body) {
+        match ref_formats::crossref::import(&body) {
             Ok(i) => i?,
             Err(e) => {
                 l.note_rejected(format!("Crossref: {e}"));
@@ -33,19 +33,19 @@ pub fn search(l: &mut Lookup, doi: &str, child: bool) -> Option<Item> {
             }
         }
     } else if body.contains("http://datacite.org/schema") || body.contains("\"agency\": \"DataCite\"") || body.contains("\"providerId\": ") {
-        let Some(i) = lanti_ref_formats::datacite::import(&body) else {
+        let Some(i) = ref_formats::datacite::import(&body) else {
             l.note_rejected("DataCite: the answer isn't JSON".into());
             return None;
         };
         i
     } else {
         // Whatever else doi.org's agency sent (CSL-JSON is the last form asked for).
-        let Some(mut i) = lanti_ref_formats::csl::import(&body) else {
+        let Some(mut i) = ref_formats::csl::import(&body) else {
             l.note_rejected("doi.org: the answer isn't DataCite, Crossref or CSL JSON".into());
             return None;
         };
         // An en dash sent as escaped bytes, 10.1057/9780230391116.0016.
-        lanti_ref_formats::crossref::fix_mojibake(&mut i);
+        ref_formats::crossref::fix_mojibake(&mut i);
         i
     };
     // The import translator's completion, then (at the top) the search translator's.

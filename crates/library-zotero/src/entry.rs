@@ -1,14 +1,14 @@
 //! A Zotero item as the entry `ref.bib` gets: what Zotero's own BibTeX export writes
-//! (`lanti_ref_formats::to_bibtex`), and then everything that export leaves out, each under its
+//! (`ref_formats::to_bibtex`), and then everything that export leaves out, each under its
 //! Zotero name in lower case (`archivelocation`, `runningtime`), so that nothing typed into
 //! Zotero is lost. BibTeX styles pass over fields they don't know.
 
 use crate::source::{Creator, Item};
 use lanti_library::bibtex::Entry;
 use lanti_library::ids;
-use lanti_ref_formats::bibtex_item::{FIELDS, NUMBERS, escape};
-use lanti_ref_formats::date::str_to_date;
-use lanti_ref_formats::schema::{base_field, primary_creator};
+use ref_formats::bibtex_item::{FIELDS, NUMBERS, escape};
+use ref_formats::date::str_to_date;
+use ref_formats::schema::{base_field, primary_creator};
 
 /// Where Zotero's export writes a base field, beyond `bibtex_item::FIELDS`: a name for each type of item.
 const ELSEWHERE: &[(&str, &str)] = &[("journal", "publicationTitle"), ("booktitle", "publicationTitle"), ("publisher", "publisher"), ("school", "publisher"), ("institution", "publisher"), ("pages", "pages"), ("pmid", "PMID"), ("pmcid", "PMCID")];
@@ -75,7 +75,7 @@ fn plain_spans(v: &str) -> String {
 /// else the line Better BibTeX keeps in `Extra`). `keywords`: the tags Zotero added by itself.
 pub fn of(item: &Item, keywords: Vec<String>) -> (Entry, Option<String>) {
     let mut key = item.field("citationKey").map(str::trim).filter(|k| !k.is_empty()).map(str::to_string);
-    let mut z = lanti_ref_formats::Item::new(&item.kind);
+    let mut z = ref_formats::Item::new(&item.kind);
     for (k, v) in &item.fields {
         let v = if k == "extra" && key.is_none() {
             let (found, rest) = key_in_extra(v);
@@ -86,9 +86,9 @@ pub fn of(item: &Item, keywords: Vec<String>) -> (Entry, Option<String>) {
         };
         z.set(k, Some(v));
     }
-    z.creators = item.creators.iter().map(|c| lanti_ref_formats::Creator { first: (!c.single).then(|| c.first.clone()), last: Some(c.last.clone()), kind: c.kind.clone(), single: c.single }).collect();
+    z.creators = item.creators.iter().map(|c| ref_formats::Creator { first: (!c.single).then(|| c.first.clone()), last: Some(c.last.clone()), kind: c.kind.clone(), single: c.single }).collect();
     z.tags = keywords;
-    let mut e = lanti_ref_formats::to_bibtex(&z);
+    let mut e = ref_formats::to_bibtex(&z);
     e.key = String::new();
     complete(&mut e, item);
     (e, key)
