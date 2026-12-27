@@ -62,7 +62,20 @@
   - 两边的语言必须一样多。`scripts/try.sh` 比对应用、试用页和官网的语言，不一致就停下。
 - 试用里的那篇论文每次从 arXiv 取，不放在官网上：它的许可只允许 arXiv 分发。访客连的是 arXiv 的 CDN（Fastly），不经过谷歌。取不到时文献库照样打开；双击它，就请访客拖一篇自己的 PDF。
 - 首页不加载试用的程序，点进去才下载。`scripts/try.sh` 生成这一页，和 `site/` 一起部署，`.wasm` 和 `app.data` 要开压缩。
-- 在 GitHub 的 [Actions → Site](https://github.com/ifsheldon/lanti/actions/workflows/site.yml) 点 “Run workflow”，选 `lanti` 分支并确认。工作流构建试用页、检查文件，再把这次选定的提交里的官网和试用页一起发布到 `https://lanti.reify.ing/`。
-  - 官网文件有改动、发布新版本或手动选择其他分支时，只构建和检查，不上线。自动检查和手动发布分开排队。
+- 应用、官网的页面和试用版各发各的，谁也不等谁。后两样在 GitHub 的 Actions 里手动运行，选 `lanti` 分支并确认，发布到 `https://lanti.reify.ing/`：
+
+  | 工作流 | 上线的 | 多久 |
+  |---|---|---|
+  | [Site](https://github.com/ifsheldon/lanti/actions/workflows/site.yml) | 这次提交里的页面，试用版沿用线上那份 | 几分钟 |
+  | [Trial](https://github.com/ifsheldon/lanti/actions/workflows/trial.yml) | 用这次提交新编的试用版，和当时 `lanti` 上最新的页面 | 应用改过要重编，约半小时 |
+
+  - 理由：编译试用版要半小时，改一句页面上的字不该等它；应用代码改了，也不该因为部署页面就跟着上线。
+  - Vercel 每次都要收下整个网站，所以 Site 先从线上把试用版原样取回来，再一起传。试用版里的 `files.json` 列着每个文件的校验和，以及是哪次提交编的；取回来的对不上就停下。
+  - Trial 取当时最新的页面，不取它开始时的。理由：它编译的时候，可能已经部署过更新的页面。两边上传时排队。
+  - 下载页和使用说明只写已经公开的版本，所以页面随时可以部署。应用的 `version` 常常已经是下一版，下载页不取它。
+    - 新版本公开之后，把 `published` 改成它，运行 `scripts/site-docs.py`，再运行 Site。没改之前，下载页给的是上一版，照样能装，装好后应用自己更新。
+    - 部署和检查时都会向 GitHub 问一遍页面上的下载链接，有一个打不开就停下。理由：版本号改早了，访客会点到坏链接。
+  - 试用版可以比已经公开的版本新，也可以比它旧，看上次什么时候运行的 Trial。改了试用页上的字、小说的题目或者加了语言，要运行 Trial 才上线。
+  - 有关的文件推到 `lanti`，或者手动选择其他分支时，两个工作流都只检查，不上线。发布应用不触发它们。
   - GitHub 的 `site` 环境只允许 `lanti` 分支使用。环境密钥 `VERCEL_TOKEN` 只授权给 Vercel 的 `lanti` 项目，只有上传步骤能读到。令牌到期前，在 Vercel 创建同样范围的新令牌，替换环境密钥。
-  - 在本机发布，先运行 `scripts/try.sh`，再运行 `scripts/deploy-site.sh --prod`。
+  - 在本机发布，先运行 `scripts/try.sh`（加 `--online` 是沿用线上那份，不编译），再运行 `scripts/deploy-site.sh --prod`。

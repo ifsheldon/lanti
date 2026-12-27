@@ -6,16 +6,66 @@
 #   scripts/try.sh                 # into target/try
 #   scripts/try.sh --out D
 #   scripts/try.sh --from B        # from a browser build already in B, which is left as it is
+#   scripts/try.sh --online        # not a new one: the one that is online now, as it is
+#   scripts/try.sh --online --site U   # online at another address than the website's, to try this on
+#
+# The site is deployed whole, and compiling the trial takes half an hour, so what is online is also
+# where it is kept: files.json lists its files with their checksums, and the commit it is from.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-out=target/try from=
+out=target/try from= online= site=
 while (($#)); do
   case $1 in
     --out) out=${2:?--out needs a directory}; shift 2 ;;
     --from) from=${2:?--from needs a directory}; shift 2 ;;
+    --online) online=1; shift ;;
+    --site) site=${2:?--site needs an address}; shift 2 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
+if [[ -n $online ]]; then
+  [[ -z $from ]] || { echo "--online takes the trial as it is, so there is nothing to make it --from" >&2; exit 2; }
+  site=${site:-$(sed -n 's/^pub const WEBSITE: &str = "\(.*\)";/\1/p' apps/desktop/src/brand.rs)}
+  exec python3 - "${site:?no WEBSITE in brand.rs}/try/" "$out" <<'PY'
+import hashlib, json, pathlib, shutil, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+base, out = sys.argv[1], pathlib.Path(sys.argv[2])
+if out.exists() and not (out / "try.js").exists():
+    sys.exit(f"{out} is there and isn't a page this script made")
+def get(name):
+    url = base + urllib.parse.quote(name)
+    for wait in (2, 5, None):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as r:
+                return r.read()
+        except OSError as e:
+            if wait is None or isinstance(e, urllib.error.HTTPError) and e.code == 404:
+                sys.exit(f"{url}: {e}" + ("\nThe trial online has no list of its files: deploy the site with a new one first." if name == "files.json" else ""))
+        time.sleep(wait)
+listing = get("files.json")
+trial = json.loads(listing)
+out.parent.mkdir(parents=True, exist_ok=True)
+with tempfile.TemporaryDirectory(dir=out.parent, prefix="try-") as tmp:
+    tmp = pathlib.Path(tmp).resolve()
+    def fetch(entry):
+        name, sum_ = entry
+        path = (tmp / name).resolve()
+        if not path.is_relative_to(tmp):
+            sys.exit(f"files.json names a file outside the trial: {name}")
+        data = get(name)
+        if hashlib.sha256(data).hexdigest() != sum_:
+            sys.exit(f"{base}{name} isn't the file files.json lists")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(fetch, trial["files"].items()))
+    (tmp / "files.json").write_bytes(listing)
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(tmp, out)
+print(f"{out}: the trial that is online, of {trial['commit']}, {len(trial['files'])} files")
+PY
+fi
 if [[ -z $from ]]; then
   from=target/web
   # The signing code's C (ring) is packed for the linker by `ar`, and macOS's own makes an empty
@@ -28,9 +78,9 @@ if [[ -z $from ]]; then
   fi
   bash scripts/web.sh --opt --out "$from"
 fi
-python3 - "$from" "$out" <<'PY'
-import html, json, pathlib, re, shutil, sys
-src, out = map(pathlib.Path, sys.argv[1:])
+python3 - "$from" "$out" "$(git rev-parse HEAD)" <<'PY'
+import hashlib, html, json, pathlib, re, shutil, sys
+src, out = map(pathlib.Path, sys.argv[1:3])
 web = pathlib.Path("apps/desktop/assets/web")
 if out.exists() and not (out / "try.js").exists():
     sys.exit(f"{out} is there and isn't a page this script made")
@@ -83,5 +133,7 @@ name = lambda f: re.search(r'<a class="name"[^>]*>(<svg.*?</svg>)</a>', pathlib.
 swap(r'<img src="data:[^>]*>', f'<div id="name"><span lang="zh-Hans">{name("site/zh/index.html")}</span><span lang="en">{name("site/index.html")}</span></div>')
 swap(r'(?<=<div id="note" aria-hidden="true">Loading</div>\n)', '      <div id="opening"></div>\n')
 (out / "index.html").write_text(page, encoding="utf-8")
+files = {f.relative_to(out).as_posix(): hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(out.rglob("*")) if f.is_file()}
+(out / "files.json").write_text(json.dumps({"commit": sys.argv[3], "files": files}, indent=1) + "\n", encoding="utf-8")
 print(f"{out}: {sum(f.stat().st_size for f in out.rglob('*') if f.is_file()):,} bytes")
 PY

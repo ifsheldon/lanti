@@ -16,7 +16,7 @@
 
 **CI**（`.github/workflows/ci.yml`）：推到 `lanti` 和向它提 PR 时跑 guardrails、安装脚本的检查、三个系统上的 clippy，以及 Linux 和 Windows 上的测试。用 GitHub 给公开仓库的免费机器。
 
-**官网**（`.github/workflows/site.yml`）在发布新版本时只做构建和检查。官网另行手动发布，见[规格 13.3](../specs/website.md)。
+**官网**（`.github/workflows/site.yml`）和**试用版**（`.github/workflows/trial.yml`）与应用的发布无关，各自手动运行，见[规格 13.3](../specs/website.md)。
 
 **发布**（`.github/workflows/release.yml`）：在 Actions 页手动触发。
 
@@ -24,7 +24,7 @@
 - 勾上 `draft`：构建之后给 macOS 版签名和公证，再给全部文件签名、生成清单，在 Releases 里留一份草稿。只能从 `lanti` 触发。
 - 改草稿的说明，在网页上改。用接口改时要一起给出 `tag_name`，否则标签会变成 `untagged-…`，公开后下载链接就错了（2026-12-23 碰到过，改回来了）。
 - 所有者看过草稿再公开：勾“Set as the latest release”，不勾“Set as a pre-release”。标签在公开时由 GitHub 建。
-- 公开以后再上线网站：手动运行 Site 工作流。下载页的链接里写着版本号，升版本后运行 `scripts/site-docs.py` 重新生成；README 的“现状”一行也写着版本号。
+- 官网不跟着应用一起发布（[规格 13.3](../specs/website.md)）。公开以后，方便时把桌面应用 `Cargo.toml` 里的 `published` 改成新版本，运行 `scripts/site-docs.py`，再手动运行 Site 工作流；试用版也要更新的话，运行 Trial。README 的“现状”一行也写着版本号。
 - 版本号取自两个应用的 `Cargo.toml`，要升版本就先提交。这个版本已经发布过时，流程一开始就停下。
 - 序号就是这个工作流的运行次数，只增不减。工作流的文件不要改名，改名后运行次数会从 1 重新数。
 

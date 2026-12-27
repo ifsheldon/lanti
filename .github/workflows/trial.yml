@@ -1,0 +1,93 @@
+name: Trial
+
+# The app in a browser, at the website's /try/. A push that changes its page or how it is built compiles
+# and checks it; a manual run on lanti also puts it online. The website's pages are deployed without it
+# (site.yml), so it is as new as the last run here.
+on:
+  push:
+    branches: [lanti]
+    paths:
+      - apps/desktop/assets/web/**
+      - scripts/web.sh
+      - scripts/try.sh
+      - scripts/site/try.json
+      - site/**/story.bib
+      - .github/workflows/trial.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # An automatic check must not replace a pending manual run.
+  group: trial-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Its page alone can change, and the compiling takes about half an hour.
+      - id: web
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/web
+          key: web-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', '.cargo/config.toml', 'crates/**', 'apps/desktop/**', 'vendor/**', 'scripts/web.sh', 'scripts/brand.sh', '.github/release/names.sh', 'scripts/install-binaryen.sh') }}
+      - name: The browser build
+        if: steps.web.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install
+          rustup target add wasm32-unknown-unknown
+          version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"/\1/p')
+          (cd "$RUNNER_TEMP" && cargo install --locked wasm-bindgen-cli --version "$version")
+          bash scripts/web.sh --opt --out target/web
+      - name: The trial
+        run: |
+          bash scripts/try.sh --from target/web
+          bash scripts/deploy-site.sh --check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: try
+          path: target/try
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/lanti'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # One at a time with site.yml's, which takes the trial from what is online.
+    concurrency:
+      group: site-deploy
+      cancel-in-progress: false
+    environment:
+      name: site
+      url: https://lanti.reify.ing/try/
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Not the run's commit: newer pages may have been deployed while this one compiled.
+          ref: lanti
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: try
+          path: target/try
+      - run: npm install --global --ignore-scripts vercel@68.9.0
+      - run: bash scripts/deploy-site.sh --prod
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
