@@ -111,8 +111,9 @@ build "$builder" 'dnf install -y -q libxkbcommon-devel' \
   check --locked -p "$APP" --no-default-features --target-dir target/linux/gnu
 fi
 if part static; then
-# C code (blake3) for the musl target goes through musl-gcc.
-build "$musl_builder" 'apt-get update -qq && apt-get install -y -qq gcc musl-tools > /dev/null' \
+# C code (blake3) for the musl target goes through musl-gcc. Git and the certificates are for the
+# crates taken from GitHub, which no build before this one has fetched when it runs on its own.
+build "$musl_builder" 'apt-get update -qq && apt-get install -y -qq gcc musl-tools git ca-certificates > /dev/null' \
   build --locked --profile "$PROFILE" -p "$LOWER-cli" --target "$musl" --target-dir target/linux/musl
 fi
 gnu=target/linux/gnu/$PROFILE
