@@ -8,7 +8,7 @@
 use crate::http::{Body, Head, Reply};
 use crate::received::{self, Chosen, Inbox};
 use crate::session::{Saved, Session, Sessions, Status, Takes, lock};
-use crate::{API_VERSION, Event, Host, Place, What};
+use crate::{API_VERSION, About, Event, Host, Place, What};
 use lanti_library::ingest::dup::Index;
 use lanti_library::ingest::{Added, AddError, AddOptions, Ingest, Slot, web};
 use lanti_library::transfer::{self, Mode};
@@ -108,13 +108,14 @@ impl Service {
                     "googleDocsAddAnnotationEnabled": false,
                     "googleDocsCitationExplorerEnabled": false,
                 },
-                "lanti": { "api": API_VERSION, "ready": self.host.target().is_some(), "shows": self.host.shows() },
+                "lanti": { "api": API_VERSION, "ready": self.host.target().is_some(), "shows": self.host.window().is_some() },
             }),
         )
     }
 
-    fn tell(&self, what: What, root: &Path, key: &str, dir: &Path, message: Option<String>) {
-        self.host.event(&Event { what, root: root.to_path_buf(), key: key.to_string(), dir: dir.to_path_buf(), message });
+    /// Of the item `key`, in the folder `dir` when that is known.
+    fn tell(&self, what: What, root: &Path, key: &str, dir: Option<&Path>, message: Option<String>) {
+        self.host.event(&Event { what, root: root.to_path_buf(), item: Some(About { key: key.to_string(), dir: dir.map(Path::to_path_buf) }), message });
     }
 
     fn options(&self, collection: &Collection, tags: &[String], force: bool) -> AddOptions {
@@ -136,13 +137,13 @@ impl Service {
                 saved.has_pdf = a.attachment.is_some();
                 saved.takes = if saved.file.is_some() { Takes::Nothing } else { Takes::New };
                 saved.possible = a.possible_duplicates;
-                self.tell(What::Added, &saved.root, &a.key, &a.dir, None);
+                self.tell(What::Added, &saved.root, &a.key, Some(&a.dir), None);
             }
             Err(AddError::Duplicate { key, dir, .. }) => self.there(saved, lib, &key, &dir, Status::Duplicate),
             Err(AddError::OtherVersion { key, dir, have, new }) => self.there(saved, lib, &key, &dir, Status::OtherVersion { have, new }),
             Err(AddError::Failed(e)) => {
                 saved.takes = Takes::Nothing;
-                self.tell(What::Failed, &saved.root, "", &saved.root, Some(format!("{}: {}", saved.title, e.message)));
+                self.host.event(&Event { what: What::Failed, root: saved.root.clone(), item: None, message: Some(format!("{}: {}", saved.title, e.message)) });
                 saved.status = Status::Failed(e);
             }
         }
@@ -164,7 +165,7 @@ impl Service {
                 }
             }
         }
-        self.tell(What::Duplicate, &saved.root, key, dir, None);
+        self.tell(What::Duplicate, &saved.root, key, Some(dir), None);
     }
 
     /// The session a first request makes: the place it goes to, fixed now. `Err` is the answer
@@ -306,7 +307,7 @@ impl Service {
         if self.host.dry_run() && slot == Slot::Main {
             i.takes = Takes::Nothing;
             i.has_pdf = true;
-            self.tell(What::Attached, &i.root, &i.key, &i.root, None);
+            self.tell(What::Attached, &i.root, &i.key, None, None);
             return Ok(());
         }
         let project = self.open(&i.root)?;
@@ -321,13 +322,13 @@ impl Service {
                 }
                 AddError::Failed(e) => (of_error(&e), e.message),
             };
-            self.tell(What::Failed, &i.root, &i.key, &dir, Some(why));
+            self.tell(What::Failed, &i.root, &i.key, Some(&dir), Some(why));
             r
         })?;
         let replaced = a.action == lanti_library::ingest::Action::Replaced;
-        self.tell(if replaced { What::Replaced } else { What::Attached }, &i.root, &i.key, &a.dir, None);
+        self.tell(if replaced { What::Replaced } else { What::Attached }, &i.root, &i.key, Some(&a.dir), None);
         if let Some(Err(e)) = &a.relocated {
-            self.tell(What::Warning, &i.root, &i.key, &a.dir, Some(format!("its annotations couldn't be found again: {e}")));
+            self.tell(What::Warning, &i.root, &i.key, Some(&a.dir), Some(format!("its annotations couldn't be found again: {e}")));
         }
         i.takes = Takes::Nothing;
         i.has_pdf = true;
@@ -455,7 +456,7 @@ impl Service {
         let i = item_of(&mut s, item)?;
         let lib = scan::scan(&self.open(&i.root)?);
         let dir = meant(&lib, i).map_err(|e| of_error(&e))?.dir.clone();
-        let shown = self.host.show(&i.root, &dir);
+        let shown = self.host.window().is_some_and(|w| w.show(&i.root, &dir));
         drop(s);
         if shown { Ok(Reply::empty(204)) } else { Err(Reply::error(501, "unsupported", "there is no window to show it in")) }
     }
@@ -516,7 +517,7 @@ impl Service {
             }
         }
         for (key, e) in &problems {
-            self.tell(What::Failed, &to.root, key, &to.root, Some(e.message.clone()));
+            self.tell(What::Failed, &to.root, key, None, Some(e.message.clone()));
         }
         if let Some(e) = problems.into_values().next() {
             let r = of_error(&e);
@@ -540,7 +541,7 @@ impl Service {
         if self.host.dry_run() {
             let dir = collection::target(&Project::open(&to.root, self.host.marker())?, &to.collection)?.dir.join(&i.key);
             (i.root, i.collection) = (to.root.clone(), to.collection.clone());
-            self.tell(What::Moved, &i.root, &i.key, &dir, None);
+            self.tell(What::Moved, &i.root, &i.key, Some(&dir), None);
             return Ok(());
         }
         let mut src = scan::scan(&Project::open(&i.root, self.host.marker())?);
@@ -558,7 +559,7 @@ impl Service {
         i.root.clone_from(&to.root);
         i.collection.clone_from(&to.collection);
         i.key = r.new_key;
-        self.tell(What::Moved, &i.root, &i.key, &r.to, None);
+        self.tell(What::Moved, &i.root, &i.key, Some(&r.to), None);
         Ok(())
     }
 
@@ -568,7 +569,7 @@ impl Service {
         }
         if self.host.dry_run() {
             i.tags = tags.to_vec();
-            self.tell(What::Tagged, &i.root, &i.key, &i.root, None);
+            self.tell(What::Tagged, &i.root, &i.key, None, None);
             return Ok(());
         }
         let _held = guard::projects([i.root.as_path()])?;
@@ -581,7 +582,7 @@ impl Service {
             edit::add_tag(&dir, t)?;
         }
         i.tags = tags.to_vec();
-        self.tell(What::Tagged, &i.root, &i.key, &dir, None);
+        self.tell(What::Tagged, &i.root, &i.key, Some(&dir), None);
         Ok(())
     }
 }

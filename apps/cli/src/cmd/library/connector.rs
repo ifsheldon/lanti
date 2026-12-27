@@ -89,7 +89,8 @@ impl Host for Cli {
     }
 
     fn event(&self, e: &Event) {
-        let path = Some(rel(&self.project.root, &e.dir)).filter(|p| !p.is_empty() && !e.key.is_empty());
+        let key = e.item.as_ref().map(|i| i.key.as_str());
+        let path = e.item.as_ref().and_then(|i| i.dir.as_ref()).map(|d| rel(&self.project.root, d));
         let said = if self.json {
             print_json(&LibConnectorDoc {
                 schema: schema("lib-connector"),
@@ -98,23 +99,23 @@ impl Host for Cli {
                 dry_run: self.dry_run,
                 address: None,
                 collection: None,
-                key: (!e.key.is_empty()).then(|| e.key.clone()),
+                key: key.map(str::to_string),
                 path,
                 message: e.message.clone(),
             })
         } else {
-            let key = &e.key;
             let would = if self.dry_run { "would have " } else { "" };
             let why = e.message.as_deref().unwrap_or_default();
+            let name = key.unwrap_or_default();
             match e.what {
-                What::Added => line(format!("{would}added {key}  {}", path.unwrap_or_default())),
-                What::Attached => line(format!("{would}attached {key}.pdf")),
-                What::Replaced => line(format!("{would}replaced the PDF of {key}")),
-                What::Moved => line(format!("{would}moved {key}  {}", path.unwrap_or_default())),
-                What::Tagged => line(format!("{would}tagged {key}")),
-                What::Duplicate => line(format!("{key} is there already: nothing changed")),
+                What::Added => line(format!("{would}added {name}  {}", path.unwrap_or_default())),
+                What::Attached => line(format!("{would}attached {name}.pdf")),
+                What::Replaced => line(format!("{would}replaced the PDF of {name}")),
+                What::Moved => line(format!("{would}moved {name}  {}", path.unwrap_or_default())),
+                What::Tagged => line(format!("{would}tagged {name}")),
+                What::Duplicate => line(format!("{name} is there already: nothing changed")),
                 What::Failed | What::Warning => {
-                    let said = format!("{}: {why}", if key.is_empty() { e.what.code() } else { key });
+                    let said = format!("{}: {why}", key.unwrap_or_else(|| e.what.code()));
                     if e.what == What::Failed { err_line(&said) } else { note(said) }
                     Ok(())
                 }

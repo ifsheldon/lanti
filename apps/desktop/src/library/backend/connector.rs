@@ -13,7 +13,7 @@ use crate::library::sidebar::{collections, projects};
 use super::{platform, resident, trash};
 use crate::app::App;
 use crate::i18n::display_name;
-use lanti_connector::{Event, Host, Place, What};
+use lanti_connector::{Event, Host, Place, What, Window};
 use lanti_library::{Collection, Kept};
 use lanti_library::ingest::Services;
 use lanti_library::net::Net;
@@ -231,10 +231,20 @@ impl Host for Desk {
         }
     }
 
-    fn shows(&self) -> bool {
-        true
+    fn window(&self) -> Option<&dyn Window> {
+        Some(self)
     }
 
+    /// The browser's own popup says what came of it; the log keeps no titles or addresses.
+    fn event(&self, e: &Event) {
+        match e.what {
+            What::Failed | What::Warning => tracing::warn!("from the browser: {}: {}", e.what.code(), e.message.as_deref().unwrap_or_default()),
+            what => tracing::debug!("from the browser: {} {}", what.code(), e.item.as_ref().map_or("", |i| &i.key)),
+        }
+    }
+}
+
+impl Window for Desk {
     fn show(&self, root: &Path, dir: &Path) -> bool {
         let asked = Shown { project: root.to_path_buf(), item: dir.to_path_buf(), at: seconds() };
         if let Err(e) = crate::config::state().set(SHOW, &asked) {
@@ -244,14 +254,6 @@ impl Host for Desk {
         ASKED.store(true, Ordering::Release);
         crate::library::wake();
         true
-    }
-
-    /// The browser's own popup says what came of it; the log keeps no titles or addresses.
-    fn event(&self, e: &Event) {
-        match e.what {
-            What::Failed | What::Warning => tracing::warn!("from the browser: {}: {}", e.what.code(), e.message.as_deref().unwrap_or_default()),
-            what => tracing::debug!("from the browser: {} {}", what.code(), e.key),
-        }
     }
 }
 

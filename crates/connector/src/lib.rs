@@ -3,7 +3,7 @@
 //! reference library. The CLI (`lib connector`) and the app run the same one, each through its
 //! own [`Host`]: where saves go, which projects may be picked, and who is told.
 //!
-//! - [`http`]: one request a connection, and what is let in at all;
+//! - `http`: one request a connection, and what is let in at all;
 //! - `session`: one press of the extension's button, and what became of its items;
 //! - `places`: where a save goes, as the extension knows it;
 //! - `received`: what comes with a request: a PDF, and what its headers say;
@@ -33,7 +33,7 @@ use std::time::Duration;
 pub const PORT: u16 = 20353;
 
 /// The protocol's version, as the extension names it in every request.
-pub const API_VERSION: u32 = 3;
+pub(crate) const API_VERSION: u32 = 3;
 
 /// The Zotero desktop whose answers these follow (`zotero-pins/zotero`).
 pub(crate) const ZOTERO_VERSION: &str = "11.0";
@@ -95,12 +95,19 @@ impl What {
 #[derive(Clone, Debug)]
 pub struct Event {
     pub what: What,
+    /// The project's.
     pub root: PathBuf,
-    /// Empty when there is no item.
-    pub key: String,
-    /// The item's folder; the project's when there is no item.
-    pub dir: PathBuf,
+    /// The item it is about; `None` when there is none, as for one that couldn't be made.
+    pub item: Option<About>,
     pub message: Option<String>,
+}
+
+/// The item an [`Event`] is about.
+#[derive(Clone, Debug)]
+pub struct About {
+    pub key: String,
+    /// Its folder, when it is known: an item a dry run would have made has none.
+    pub dir: Option<PathBuf>,
 }
 
 /// Who runs the service. Called from its threads, one per request.
@@ -125,15 +132,17 @@ pub trait Host: Send + Sync {
     /// For the state store, from an operation's result.
     fn keep(&self, kept: &[Kept]);
     fn event(&self, e: &Event);
-    /// Show an item to the person, in the library's own window; the extension brings that to the
-    /// front. False when there is no such window to show it in.
-    fn show(&self, _root: &Path, _dir: &Path) -> bool {
-        false
+    /// The library's own window, for whoever runs one.
+    fn window(&self) -> Option<&dyn Window> {
+        None
     }
-    /// Whether [`Host::show`] does something.
-    fn shows(&self) -> bool {
-        false
-    }
+}
+
+/// Where a saved item can be shown to the person.
+pub trait Window {
+    /// Show the item in the folder `dir`, of the project at `root`; the extension brings the window
+    /// to the front. False when it couldn't be.
+    fn show(&self, root: &Path, dir: &Path) -> bool;
 }
 
 /// The service while it runs; dropping it stops it.
