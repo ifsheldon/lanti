@@ -143,25 +143,33 @@ pub fn clean(s: &str) -> String {
     if !s.contains(['{', '}', '\\', '$', '~', '-', '`', '\'', '\n', '\t', '\r']) && !s.contains("  ") {
         return s.trim().to_string();
     }
+    read(s, Kind::Prose)
+}
+
+/// An address or an identifier as LaTeX writes it, plain: `\_`, `{<}`, `\~{}`, `$\sim$`, `\url{…}`.
+/// Not [`clean`], which is for prose: there `~` is a space and `--` a dash.
+pub fn plain(s: &str) -> String {
+    if !s.contains(['{', '}', '\\', '$', '\n', '\t', '\r']) && !s.contains("  ") {
+        return s.trim().to_string();
+    }
+    read(s, Kind::Address)
+}
+
+/// What a value holds, which says how its characters are read.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// `~` is a space, `--` a dash, and `$` is no text.
+    Prose,
+    /// Every character is itself, and one escaped is that character. Only commands are read.
+    Address,
+}
+
+fn read(s: &str, kind: Kind) -> String {
     let c: Vec<char> = s.chars().collect();
     let mut out = String::with_capacity(s.len());
     let mut i = 0;
-    clean_group(&c, &mut i, &mut out, false, 0);
+    clean_group(&c, &mut i, &mut out, kind, false, 0);
     nfc(collapse_ws(&out))
-}
-
-/// An address or an identifier as LaTeX writes it, plain: `\_`, `{<}`, `{\textasciitilde}`,
-/// `$\sim$`. Not [`clean`], which is for prose: there `~` is a space and `--` a dash.
-pub fn plain(s: &str) -> String {
-    const NAMED: [(&str, &str); 6] = [(r"\textasciitilde", "~"), (r"\textunderscore", "_"), (r"\textless", "<"), (r"\textgreater", ">"), (r"\sim", "~"), (r"\url", "")];
-    let mut t = s.to_string();
-    if t.contains('\\') {
-        for (name, is) in NAMED {
-            t = t.replace(&format!("{name} "), is).replace(name, is);
-        }
-    }
-    t.retain(|c| !matches!(c, '\\' | '{' | '}' | '$'));
-    t.trim().to_string()
 }
 
 /// `s` in NFC: itself when it already is, as nearly all text is (the check is a table lookup a
@@ -195,7 +203,14 @@ fn raw_rest(c: &[char], i: &mut usize, out: &mut String) {
     }
 }
 
-fn clean_group(c: &[char], i: &mut usize, out: &mut String, nested: bool, depth: usize) {
+/// Whether the `$` at `i` has no other to make a formula with (`$<$`, `$\sim$`): it is the address's own.
+/// Looked for outwards from `i`, so that asking it of every `$` of a value reads the value twice at most.
+fn lone_dollar(c: &[char], i: usize) -> bool {
+    let another = |k: usize| c[k] == '$' && (k == 0 || c[k - 1] != '\\');
+    !(i + 1..c.len()).any(another) && !(0..i).rev().any(another)
+}
+
+fn clean_group(c: &[char], i: &mut usize, out: &mut String, kind: Kind, nested: bool, depth: usize) {
     if nested && depth >= MAX_DEPTH {
         raw_rest(c, i, out);
         return;
@@ -205,7 +220,7 @@ fn clean_group(c: &[char], i: &mut usize, out: &mut String, nested: bool, depth:
         match ch {
             '{' => {
                 *i += 1;
-                clean_group(c, i, out, true, depth + 1);
+                clean_group(c, i, out, kind, true, depth + 1);
             }
             '}' => {
                 *i += 1;
@@ -215,9 +230,18 @@ fn clean_group(c: &[char], i: &mut usize, out: &mut String, nested: bool, depth:
             }
             '\\' => {
                 *i += 1;
-                command(c, i, out, depth + 1);
+                command(c, i, out, kind, depth + 1);
             }
-            '$' => *i += 1,
+            '~' | '-' | '`' | '\'' if kind == Kind::Address => {
+                out.push(ch);
+                *i += 1;
+            }
+            '$' => {
+                if kind == Kind::Address && lone_dollar(c, *i) {
+                    out.push(ch);
+                }
+                *i += 1;
+            }
             '~' => {
                 out.push(' ');
                 *i += 1;
@@ -283,16 +307,16 @@ fn eat_empty_group(c: &[char], i: &mut usize) {
 }
 
 /// A command's argument, cleaned: a group, a command, or one character.
-fn clean_arg(c: &[char], i: &mut usize, depth: usize) -> String {
+fn clean_arg(c: &[char], i: &mut usize, kind: Kind, depth: usize) -> String {
     let mut s = String::new();
     match c.get(*i) {
         Some('{') => {
             *i += 1;
-            clean_group(c, i, &mut s, true, depth + 1);
+            clean_group(c, i, &mut s, kind, true, depth + 1);
         }
         Some('\\') => {
             *i += 1;
-            command(c, i, &mut s, depth + 1);
+            command(c, i, &mut s, kind, depth + 1);
         }
         Some(&ch) => {
             s.push(ch);
@@ -327,6 +351,25 @@ fn raw_arg(c: &[char], i: &mut usize) -> String {
     s
 }
 
+/// The argument of a command that takes an address as it is. One that is escaped in it all the same
+/// (`\url{a\_b}`) is read, for no address has a backslash.
+fn address_arg(c: &[char], i: &mut usize, depth: usize) -> String {
+    let start = *i;
+    let raw = raw_arg(c, i);
+    if !raw.contains('\\') {
+        return raw;
+    }
+    *i = start;
+    clean_arg(c, i, Kind::Address, depth)
+}
+
+/// Whether the command `name` before `i` puts an accent on a letter of an address (`caf\'{e}`), and
+/// isn't an escaped character of it: `\~{}me`, `\~me`, `id\=5`, `e\.org`.
+fn accents_letter(c: &[char], i: usize, name: &str) -> bool {
+    let letter = |at: usize| c.get(at).is_some_and(|ch| ch.is_alphabetic() || *ch == '\\');
+    accent_mark(name).is_some() && if c.get(i) == Some(&'{') { letter(i + 1) } else { !matches!(name, "~" | "=" | ".") && letter(i) }
+}
+
 fn accented(arg: &str, mark: char) -> String {
     let mut chars = arg.chars();
     let mut s = String::new();
@@ -343,18 +386,26 @@ fn accented(arg: &str, mark: char) -> String {
     s
 }
 
-fn command(c: &[char], i: &mut usize, out: &mut String, depth: usize) {
+fn command(c: &[char], i: &mut usize, out: &mut String, kind: Kind, depth: usize) {
     if depth >= MAX_DEPTH {
         // `\'\'\'…` chains a command per level: past the limit the backslash stays as written.
         out.push('\\');
         return;
     }
     let (name, word) = command_name(c, i);
+    if kind == Kind::Address && !word && !accents_letter(c, *i, &name) {
+        eat_empty_group(c, i);
+        // Two backslashes, a line's end, are one that was escaped twice (`8\\_24`).
+        if name != "\\" {
+            out.push_str(&name);
+        }
+        return;
+    }
     if let Some(mark) = accent_mark(&name) {
         if word {
             skip_spaces(c, i);
         }
-        let arg = clean_arg(c, i, depth);
+        let arg = clean_arg(c, i, kind, depth);
         out.push_str(&accented(&arg, mark));
         return;
     }
@@ -375,19 +426,33 @@ fn command(c: &[char], i: &mut usize, out: &mut String, depth: usize) {
         "vphantom" | "hphantom" | "phantom" => {
             raw_arg(c, i);
         }
+        "href" if kind == Kind::Address => {
+            let to = address_arg(c, i, depth);
+            let shown = clean_arg(c, i, kind, depth);
+            // Where it goes, unless what shows is the identifier in it: a DOI, linked to its page.
+            out.push_str(if !shown.is_empty() && to.ends_with(&shown) { &shown } else { &to });
+        }
         "href" => {
             raw_arg(c, i);
-            out.push_str(&clean_arg(c, i, depth));
+            out.push_str(&clean_arg(c, i, kind, depth));
         }
+        "url" | "path" | "nolinkurl" if kind == Kind::Address => out.push_str(&address_arg(c, i, depth)),
         "url" | "path" => out.push_str(&raw_arg(c, i)),
         _ => {
-            if let Some(s) = symbol(&name) {
-                eat_empty_group(c, i);
+            if let Some(s) = symbol(&name).or_else(|| (kind == Kind::Address && name == "sim").then_some("~")) {
+                if c.get(*i) == Some(&'{') {
+                    eat_empty_group(c, i);
+                } else if kind == Kind::Address {
+                    skip_spaces(c, i);
+                }
                 out.push_str(s);
             } else if c.get(*i) == Some(&'{') {
                 // \emph{x}, \textbf{x}, \mbox{x} and any other command: its text.
                 *i += 1;
-                clean_group(c, i, out, true, depth + 1);
+                clean_group(c, i, out, kind, true, depth + 1);
+            } else if kind == Kind::Address {
+                // \allowbreak: the space after it is its end, not the address's.
+                skip_spaces(c, i);
             }
         }
     }

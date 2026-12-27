@@ -707,6 +707,27 @@ fn an_author_without_a_word_is_no_author() {
     assert_eq!((families(0), families(1)), (vec![], vec!["Smith", "Doe"]), "{v}");
 }
 
+/// An address as LaTeX writes it: its commands are read, and nothing else in it is LaTeX. `~` was a
+/// space and `--` a dash, and then every command's name stayed in and every `$` and `{` went.
+#[test]
+fn an_address_in_latex_is_that_address() {
+    let (p, root) = project("latex-address");
+    let cases = [
+        (r"http://e.org/\~{}me/a--b\_c\%20d", "http://e.org/~me/a--b_c%20d"),
+        (r"http://e.org/$\sim$me/{\$}FILE", "http://e.org/~me/$FILE"),
+        (r"\url{http://e.org/$FILE/{id}}", "http://e.org/$FILE/{id}"),
+        (r"\href{http://e.org/a\_b}{the page}", "http://e.org/a_b"),
+        (r"http://e.org/caf\'{e}/a{\textbar}b", "http://e.org/café/a|b"),
+    ];
+    for (i, (written, _)) in cases.iter().enumerate() {
+        put(&p, &format!("refs/k{i}"), &[("ref.bib", &bib(&format!("k{i}"), &format!("  title = {{T}},\n  url = {{{written}}},\n")))]);
+    }
+    for (i, (written, plain)) in cases.iter().enumerate() {
+        let v = json_in(&p, &root, &["show", &format!("k{i}")]);
+        assert_eq!((v["fields"]["url"].as_str(), v["web_page"].as_str()), (Some(*plain), Some(*plain)), "{written}");
+    }
+}
+
 /// `\u` escapes in the annotation file. Four hex digits and nothing else: a sign was taken, so
 /// `"\u+041"` read as `A`. And a high surrogate pairs only with a low one: before another
 /// escape the two were merged into one wrong character, and the second was lost on rewriting.
