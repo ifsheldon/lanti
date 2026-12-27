@@ -580,7 +580,8 @@ impl Engine {
                         }));
                     }
                     None => {
-                        b.body = Body::Text(format!("{}{}", v.particle, v.value));
+                        let s = format!("{}{}", v.particle, v.value);
+                        b.body = Body::Text(look.case.map_or_else(|| s.clone(), |c| self.cased(c, &s)));
                     }
                 }
                 self.write_blob(b);
