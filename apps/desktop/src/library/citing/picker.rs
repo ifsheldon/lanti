@@ -96,9 +96,9 @@ pub struct Picker {
     samples: RefCell<Samples>,
     /// Being laid out: the styles, and the language they are in.
     laying: Option<Laying>,
-    preview: Slot<(String, String, u32), Result<Laid, String>>,
+    preview: Slot<(String, String, u64), Laid>,
     /// One's own styles changed: what was laid out by them is laid out again.
-    changed: u32,
+    changed: u64,
     pub(super) adding: Adding,
 }
 
@@ -119,7 +119,7 @@ impl Picker {
     }
 
     fn of(&self, id: &str) -> In {
-        In { style: id.to_owned(), lang: self.lang.clone(), root: self.root.clone() }
+        In { style: id.to_owned(), lang: self.lang.clone(), root: self.root.clone(), changes: self.changed }
     }
 
     fn narrowed(&self) -> bool {
@@ -130,7 +130,9 @@ impl Picker {
     fn look(&mut self, known: &sheet::Known, stand: Option<&str>) {
         self.rows.clear();
         self.count = None;
-        let place = |id: &str| known.place(id);
+        // A project's own file is no default for the others.
+        let hidden = known.project.filter(|_| self.why == Why::Default);
+        let place = |id: &str| known.place(id).filter(|i| Some(*i) != hidden);
         if self.narrowed() {
             let filter = Filter { kind: self.kind, field: self.field.as_deref() };
             let found = search(&known.all, &self.find.text, filter);
@@ -145,7 +147,8 @@ impl Picker {
                     self.rows.extend(new.into_iter().map(Row::Style));
                 }
             };
-            group(t::library_style_used(), &mut super::used().iter().filter_map(|id| place(id)));
+            let project = known.project.filter(|_| hidden.is_none());
+            group(t::library_style_used(), &mut project.into_iter().chain(super::used().iter().filter_map(|id| place(id))));
             group(t::library_style_own(), &mut known.all.iter().enumerate().filter(|(_, e)| e.own).map(|(i, _)| i));
             // The Chinese standard's come first to those who write in Chinese, else last.
             let chinese = reader_i18n::Language::current().tag().starts_with("zh");
@@ -157,11 +160,11 @@ impl Picker {
         self.at = stand.or_else(|| self.rows.iter().position(|r| matches!(r, Row::Style(_)))).unwrap_or(0);
     }
 
-    /// Everything laid out is by other files now.
+    /// Everything laid out is in another language, or by other files, now.
     fn forget(&mut self) {
         *self.samples.borrow_mut() = Samples::default();
         self.laying = None;
-        self.changed += 1;
+        self.changed = sheet::changes();
     }
 }
 
@@ -198,13 +201,13 @@ pub fn open(s: &mut App, why: Why, tx: &mut Tx) {
         samples: RefCell::default(),
         laying: None,
         preview: Slot::default(),
-        changed: 0,
+        changed: sheet::changes(),
         adding: Adding::default(),
     };
     s.library.citing.picker = Some(p);
     // One's own may have changed since, from the command line too.
     super::read_known(s);
-    refresh(s);
+    refresh(s, None);
     tx.focus_when_shown(FIELD, false);
 }
 
@@ -212,10 +215,16 @@ fn close(s: &mut App) {
     s.library.citing.picker = None;
 }
 
-/// The styles are read: the rows are of them.
-pub fn refresh(s: &mut App) {
+/// The style the keys are at.
+pub fn standing(s: &mut App) -> Option<String> {
+    let (p, known) = both(s)?;
+    p.style(known).map(|e| e.id.clone())
+}
+
+/// The styles are read: the rows are of them, and the keys at `stand`, or where they are to begin.
+pub fn refresh(s: &mut App, stand: Option<String>) {
     if let Some((p, known)) = both(s) {
-        let stand = p.style(known).map_or_else(|| p.first.clone(), |e| e.id.clone());
+        let stand = stand.unwrap_or_else(|| p.first.clone());
         p.look(known, Some(&stand));
     }
 }

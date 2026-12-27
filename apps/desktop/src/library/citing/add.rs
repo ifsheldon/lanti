@@ -10,7 +10,7 @@ use crate::library::{errors, name_of};
 use crate::library::backend::jobs::Job;
 use crate::tokens;
 use lanti_library::delete::Trash;
-use lanti_styles::{Problem, check};
+use lanti_styles::{LARGEST, Problem, check};
 use reader_i18n::t;
 use rune::{El, TextStyle, Tx, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit};
@@ -18,8 +18,6 @@ use rune_theme_opencode::icons as ic;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
-/// The largest file read as a style: the longest there is has 0.4 MB.
-const MAX: u64 = 8 << 20;
 /// How many things a style has that aren't known are named.
 const NAMED: usize = 3;
 
@@ -31,7 +29,8 @@ enum Came {
     Asks { file: PathBuf, title: String },
     /// Its name, and why not.
     Refused { file: String, why: String },
-    Removed { title: String },
+    /// `gone`: its id, when no style that comes with the app has it.
+    Removed { title: String, gone: Option<String> },
     NotRemoved { title: String, why: String },
 }
 
@@ -59,8 +58,8 @@ fn line(p: &Problem) -> String {
 fn read(file: &Path) -> lanti_library::Result<String> {
     let wrong = |e: std::io::Error| lanti_library::Error::io(file, e);
     let mut text = String::new();
-    let n = std::fs::File::open(file).map_err(wrong)?.take(MAX).read_to_string(&mut text).map_err(wrong)?;
-    if u64::try_from(n).is_ok_and(|n| n < MAX) { Ok(text) } else { Err(lanti_library::Error::new("too_large", t::library_style_too_large()).at(file)) }
+    let n = std::fs::File::open(file).map_err(wrong)?.take(LARGEST).read_to_string(&mut text).map_err(wrong)?;
+    if u64::try_from(n).is_ok_and(|n| n < LARGEST) { Ok(text) } else { Err(lanti_library::Error::new("too_large", t::library_style_too_large()).at(file)) }
 }
 
 /// Reads `file` and, sound, puts it with the person's own; `over`: one there already may go.
@@ -70,11 +69,11 @@ fn take(file: &Path, over: bool) -> Came {
         Ok(x) => x,
         Err(e) => return refused(errors::why(&e)),
     };
-    let found = check(&xml);
+    let styles = sheet::styles();
+    let found = check(&xml, &styles);
     if let Some(p) = found.iter().find(|p| p.fatal) {
         return refused(super::notice::sentences(&[line(p), t::library_style_fix().to_owned()]));
     }
-    let styles = sheet::styles();
     if !over {
         match styles.stands_for(&xml, file) {
             Ok((_, Some(before))) => return Came::Asks { file: file.to_path_buf(), title: before.title },
@@ -128,7 +127,7 @@ pub fn remove(s: &mut App, id: String) {
     start(s, move || match sheet::styles().file(&id) {
         Err(e) => Came::NotRemoved { title: id, why: e.message },
         Ok((e, file)) => match lanti_trash::Trash.put(&file) {
-            Ok(()) => Came::Removed { title: e.title },
+            Ok(()) => Came::Removed { title: e.title, gone: sheet::styles().find(&e.id).is_err().then_some(e.id) },
             Err(why) => Came::NotRemoved { title: e.title, why: errors::why(&why) },
         },
     });
@@ -142,14 +141,16 @@ pub fn poll(s: &mut App) -> bool {
         Ok(came) => Some(came),
         Err(e) => Some(Came::Refused { file: String::new(), why: errors::why(&e) }),
     };
-    let stand = match &a.said {
-        Some(Came::Added { id, .. }) => Some(Some(id.clone())),
-        Some(Came::Removed { .. }) => Some(None),
-        _ => None,
+    let (stand, gone) = match &a.said {
+        Some(Came::Added { id, .. }) => (Some(id.clone()), None),
+        Some(Came::Removed { gone, .. }) => (None, gone.clone()),
+        _ => return true,
     };
-    if let Some(stand) = stand {
-        picker::reread(s, stand);
+    sheet::changed();
+    if let Some(id) = gone {
+        super::gone(s, &id);
     }
+    picker::reread(s, stand);
     true
 }
 
@@ -179,7 +180,7 @@ pub fn card(p: &Picker, k: &Kit) -> Option<El> {
         }
         Came::Asks { title, .. } => ((&ic::WARNING, tk.warning, tk.text_strong), t::library_style_replace_ask(title), Some(t::library_style_replace_about().to_owned()), true),
         Came::Refused { file, why } => ((&ic::WARNING, tk.danger, tk.danger), t::library_style_couldnt_add(file), Some(why.clone()), false),
-        Came::Removed { title } => ((&ic::CHECK, tk.success, tk.text_strong), if cfg!(windows) { t::library_style_removed_recycle(title) } else { t::library_style_removed(title) }, None, false),
+        Came::Removed { title, .. } => ((&ic::CHECK, tk.success, tk.text_strong), if cfg!(windows) { t::library_style_removed_recycle(title) } else { t::library_style_removed(title) }, None, false),
         Came::NotRemoved { title, why } => ((&ic::WARNING, tk.danger, tk.danger), t::library_style_couldnt_remove(title), Some(why.clone()), false),
     };
     let (sign, sign_ink, ink) = mark;

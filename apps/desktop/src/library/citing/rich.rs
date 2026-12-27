@@ -145,6 +145,17 @@ impl Rich {
         self.looks.extend(other.looks.iter().map(|(a, b, l)| (a + at, b + at, *l)));
     }
 
+    /// Without spaces at its end, nor looks that reach over them: they would lie over what is put
+    /// after it.
+    fn trim_end(&mut self) {
+        let len = self.text.trim_end().len();
+        self.text.truncate(len);
+        self.looks.retain_mut(|(from, to, _)| {
+            *to = len.min(*to);
+            from < to
+        });
+    }
+
     fn add(&mut self, words: &str, look: Look) {
         // In runs of one look: capitals beside small letters, and letters that don't slant beside
         // those that do.
@@ -228,9 +239,9 @@ impl Line {
             }
         }
         if let Some(n) = &mut out.number {
-            n.text.truncate(n.text.trim_end().len());
+            n.trim_end();
         }
-        out.words.text.truncate(out.words.text.trim_end().len());
+        out.words.trim_end();
         out
     }
 

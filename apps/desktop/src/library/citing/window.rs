@@ -53,7 +53,7 @@ pub struct Window {
     reading: Option<Job<Result<Read, String>>>,
     read: Option<Read>,
     since: Instant,
-    laid: Slot<(In, What), Result<Laid, String>>,
+    laid: Slot<(In, What), Laid>,
     writing: Option<Job<Result<Out, String>>>,
     copied: Option<Instant>,
 }
@@ -175,7 +175,7 @@ fn write(s: &mut App, format: Format, path: PathBuf, why: For) {
         let style = of.find()?;
         let mut words = sheet::text(&of, &style, &entries, whole, format)?;
         if format == Format::Html {
-            words = sheet::page(&style.title, &words, &of.lang, why == For::Printing);
+            words = lanti_styles::render::page(&style.title, &words, &of.lang, why == For::Printing);
         }
         if why == For::Printing
             && let Some(dir) = path.parent()

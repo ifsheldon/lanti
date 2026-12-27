@@ -75,6 +75,21 @@ fn a_style_of_ones_own() {
     let file = marker(&p);
     std::fs::write(&file, format!("{}style = \"mine\"\n", std::fs::read_to_string(&file).unwrap())).unwrap();
     assert_eq!(cite(&[]), "2 图像识别研究\n");
+    // A file of its own is in its folder, and nowhere else: the project may be anyone's.
+    let named = |style: &str| std::fs::write(&file, std::fs::read_to_string(&file).unwrap().lines().filter(|l| !l.starts_with("style")).chain([&*format!("style = '{style}'")]).collect::<Vec<_>>().join("\n")).unwrap();
+    named("./mine.csl");
+    assert_eq!(cite(&[]), "<1> 图像识别研究\n");
+    std::fs::write(root.join("away.csl"), style("away ")).unwrap();
+    for away in [root.join("away.csl").to_string_lossy().into_owned(), format!("../{}/mine.csl", p.file_name().unwrap().to_string_lossy())] {
+        named(&away);
+        let o = lib(&p, &root, &["cite", "zhang2020"]);
+        assert!(o.status.code() == Some(2) && o.stdout.is_empty(), "{away}");
+    }
+    named("mine");
+    // Nothing to cite leaves the file alone.
+    put(&p, "refs/broken", &[("ref.bib", "@article{broken")]);
+    std::fs::write(p.join("kept.txt"), "kept").unwrap();
+    assert!(lib(&p, &root, &["cite", "broken", "-o", "kept.txt"]).status.code() == Some(1) && std::fs::read_to_string(p.join("kept.txt")).unwrap() == "kept");
 
     let o = lib(&p, &root, &["style", "check", "bad.csl"]);
     let said = String::from_utf8(o.stdout).unwrap();

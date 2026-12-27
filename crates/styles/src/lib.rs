@@ -16,7 +16,7 @@ pub use check::{Problem, check};
 pub use find::{COMMON, Filter, search};
 pub use lanti_csl::Format;
 pub use pack::{Entry, Kind, Pack};
-pub use shelf::{Added, Style, Styles};
+pub use shelf::{Added, LARGEST, Style, Styles, id_now, is_file};
 
 /// What went wrong: a word for programs, and a sentence.
 #[derive(Clone, Debug, PartialEq, Eq)]

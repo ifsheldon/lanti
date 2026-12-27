@@ -9,13 +9,10 @@ use clap::{Args, Subcommand, ValueEnum};
 use lanti_library::delete::Trash as _;
 use lanti_files::dirs;
 use lanti_library::net::{Address, DownloadOptions, Net};
-use lanti_styles::{Added, Entry, Error, Filter, Kind, Problem, Styles};
+use lanti_styles::{Added, Entry, Error, Filter, Kind, LARGEST, Problem, Styles};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-
-/// The largest style there is has 300 KB.
-const MAX_STYLE: u64 = 8 << 20;
 
 #[derive(Args, Debug)]
 pub struct StyleArgs {
@@ -244,7 +241,7 @@ fn text(from: &str) -> Result<(String, PathBuf), Fail> {
         return Ok((text, PathBuf::from(from)));
     }
     let tmp = reader_core::private::create_in(&std::env::temp_dir(), "style-", ".csl").map_err(|e| Fail::io(e.to_string()))?.0;
-    let opts = DownloadOptions { max_bytes: MAX_STYLE, from: Address::Given };
+    let opts = DownloadOptions { max_bytes: LARGEST, from: Address::Given };
     let got = Net::from_env().downloader.download(from, &opts, &tmp);
     let text = std::fs::read_to_string(&tmp);
     // What it held is read by now.
@@ -258,7 +255,7 @@ fn text(from: &str) -> Result<(String, PathBuf), Fail> {
 fn add(a: &StyleAddArgs, g: &Global) -> Result<(), Fail> {
     let (xml, path) = text(&a.from)?;
     let (entry, added) = own_styles().add(&xml, &path).map_err(failed)?;
-    let problems = lanti_styles::check(&xml);
+    let problems = lanti_styles::check(&xml, &own_styles());
     for p in &problems {
         warn(format!("line {}: {}", p.line, p.message));
     }
@@ -288,7 +285,7 @@ fn remove(a: &StyleRemoveArgs, g: &Global) -> Result<(), Fail> {
 fn check(a: &StyleCheckArgs, g: &Global) -> Result<(), Fail> {
     let file = a.file.to_string_lossy().into_owned();
     let (xml, _) = text(&file)?;
-    let problems = lanti_styles::check(&xml);
+    let problems = lanti_styles::check(&xml, &own_styles());
     let n = problems.len();
     if g.json {
         print_json(&LibStyleCheckDoc { schema: schema("lib-style-check"), file, usable: !problems.iter().any(|p| p.fatal), problems: problems.into_iter().map(ProblemDoc::from).collect() })?;

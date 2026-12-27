@@ -21,7 +21,7 @@ pub const COPY: &str = "library-copy-reference";
 const STYLE_BUTTON: &str = "library-entry-style";
 
 /// By the style, the item's folder and the items' revision.
-pub type Laying = Slot<(In, PathBuf, u64), Result<One, String>>;
+pub type Laying = Slot<(In, PathBuf, u64), One>;
 
 /// The one item selected, while its details show.
 pub fn poll(s: &mut App) -> bool {

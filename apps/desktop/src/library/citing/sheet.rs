@@ -15,6 +15,18 @@ use reader_i18n::t;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// How often one's own styles changed here: what was laid out before is by other files.
+static CHANGED: AtomicU64 = AtomicU64::new(0);
+
+pub fn changed() {
+    CHANGED.fetch_add(1, Ordering::Relaxed);
+}
+
+pub fn changes() -> u64 {
+    CHANGED.load(Ordering::Relaxed)
+}
 
 /// The folder with the person's own styles, which `lib style` has too.
 pub fn styles() -> Styles {
@@ -27,14 +39,15 @@ pub struct In {
     pub style: String,
     pub lang: String,
     pub root: Option<PathBuf>,
+    /// [`changes`] when it was asked for: the same style may be another file by now.
+    pub changes: u64,
 }
 
 impl In {
     /// The style itself. A project may name a `.csl` file of its own, from its folder.
     pub fn find(&self) -> Result<Style, String> {
-        let file = self.root.as_ref().filter(|_| self.style.to_ascii_lowercase().ends_with(".csl")).map(|r| r.join(&self.style));
-        let found = match &file {
-            Some(f) => styles().find(&f.to_string_lossy()),
+        let found = match &self.root {
+            Some(root) => styles().of_project(root, &self.style),
             None => styles().find(&self.style),
         };
         found.map_err(|e| e.message)
@@ -51,20 +64,30 @@ pub struct Known {
     /// Where each is among them, by its id.
     pub by_id: HashMap<String, usize>,
     pub languages: Vec<String>,
+    /// Where the project's own `.csl` file is among them, by the path it is named by.
+    pub project: Option<usize>,
 }
 
 impl Known {
     /// Where the style `name` means is: by its id, else its name, as a project's file may have it.
     pub fn place(&self, name: &str) -> Option<usize> {
-        self.by_id.get(name).copied().or_else(|| self.all.iter().position(|e| e.id.eq_ignore_ascii_case(name) || e.title == name || e.short.as_deref() == Some(name)))
+        let is = |name: &str| self.by_id.get(name).copied().or_else(|| self.all.iter().position(|e| e.id.eq_ignore_ascii_case(name) || e.title == name || e.short.as_deref() == Some(name)));
+        // Else as an address, or by the name it had.
+        is(name).or_else(|| is(&lanti_styles::id_now(name)))
     }
 }
 
-pub fn known() -> Result<Known, String> {
-    let all = styles().all().map_err(|e| e.message)?;
+/// `of`: the style in use, which may be a file of the project's.
+pub fn known(of: &In) -> Result<Known, String> {
+    let mut all = styles().all().map_err(|e| e.message)?;
     let languages = Pack::get().map_err(|e| e.message)?.languages().into_iter().map(str::to_owned).collect();
+    let project = of.root.as_ref().filter(|_| lanti_styles::is_file(&of.style)).and_then(|r| styles().file_of_project(r, &of.style).ok());
+    let project = project.map(|e| {
+        all.push(e);
+        all.len() - 1
+    });
     let by_id = all.iter().enumerate().map(|(i, e)| (e.id.clone(), i)).collect();
-    Ok(Known { all, by_id, languages })
+    Ok(Known { all, by_id, languages, project })
 }
 
 /// Numbers and brackets alone: many styles cite so, and it tells none of them from another.
@@ -274,13 +297,4 @@ pub fn forms(of: &In, read: &Read, whole: Whole) -> Result<Forms, String> {
     });
     let (html, rtf, plain) = (html?, rtf?, plain?);
     Ok(Forms { title: style.title, html, rtf, text: plain.trim_end().to_owned(), count: entries.len(), left: left.clone() })
-}
-
-/// A page with the text, for a file or the browser. `print`: it asks to be printed as it opens.
-pub fn page(title: &str, body: &str, lang: &str, print: bool) -> String {
-    let title = title.replace('&', "&amp;").replace('<', "&lt;");
-    let lang: String = lang.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
-    let script = if print { "<script>addEventListener(\"load\", () => print())</script>\n" } else { "" };
-    // Serif, as a paper's own references mostly are; the page's margins are the printer's.
-    format!("<!DOCTYPE html>\n<html lang=\"{lang}\">\n<head>\n<meta charset=\"utf-8\">\n<title>{title}</title>\n<style>body {{ font: 12pt serif; max-width: 44em; margin: 2em auto; padding: 0 1em }} a {{ color: inherit; text-decoration: none }} @media print {{ body {{ max-width: none; margin: 0; padding: 0 }} .csl-entry {{ break-inside: avoid }} }}</style>\n{script}</head>\n<body>\n{body}\n</body>\n</html>\n")
 }

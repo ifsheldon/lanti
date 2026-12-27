@@ -9,7 +9,7 @@ use clap::{Args, ValueEnum};
 use lanti_csl::{Cite, Format};
 use lanti_library::bibliography::{LeftOut, Which};
 use lanti_library::fsio;
-use lanti_styles::render::{How, Sheet};
+use lanti_styles::render::{How, Sheet, page};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -140,12 +140,11 @@ pub(super) fn run(a: &CiteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail
     let p = project(at)?;
     let asked = a.style.as_deref().or(p.config.style.as_deref()).unwrap_or(STYLE);
     // The project's own `.csl` is found from the project, wherever the command is run.
-    let beside = a.style.is_none().then(|| p.root.join(asked)).filter(|f| f.extension().is_some_and(|e| e.eq_ignore_ascii_case("csl")));
-    let asked = beside.map_or_else(|| asked.to_owned(), |f| f.to_string_lossy().into_owned());
-    if asked.to_ascii_lowercase().ends_with(".csl") {
-        crate::confine::read(&asked)?;
+    let own = a.style.is_none();
+    if lanti_styles::is_file(asked) {
+        crate::confine::read(&if own { p.root.join(asked).to_string_lossy().into_owned() } else { asked.to_owned() })?;
     }
-    let style = own_styles().find(&asked).map_err(failed)?;
+    let style = if own { own_styles().of_project(&p.root, asked) } else { own_styles().find(asked) }.map_err(failed)?;
     let lang = a.locale.as_deref().or(p.config.locale.as_deref()).unwrap_or("en-US");
     if let (Some(own), Some(asked)) = (&style.locale, &a.locale)
         && own != asked
@@ -165,6 +164,10 @@ pub(super) fn run(a: &CiteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail
             LeftOut::Unread(why) => format!("left out {key}: {why}"),
             LeftOut::Elsewhere => format!("left out {key}: it is linked from another project, and isn't there"),
         });
+    }
+    // Nothing isn't a citation, and least of all one to write over a file.
+    if entries.is_empty() {
+        return Err(Fail::of("nothing_to_cite", "there is nothing to cite"));
     }
     let mut sheet = Sheet::new(&style, &entries, How { format: format.into(), lang, addresses: a.urls }).map_err(failed)?;
     let key = |i: usize| entries.get(i).map(|e| e.key.clone()).unwrap_or_default();
@@ -186,12 +189,14 @@ pub(super) fn run(a: &CiteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail
             .iter()
             .map(|&item| Cite { item, label: label.into(), locator: locator.into(), prefix: a.prefix.clone().unwrap_or_default(), suffix: a.suffix.clone().unwrap_or_default(), suppress_author: a.suppress_author, ..Cite::default() })
             .collect();
-        let text = if cites.is_empty() { String::new() } else { sheet.citation_text(cites) };
+        let text = sheet.citation_text(cites);
         ("citation", text.clone(), vec![CitedDoc { keys: order.into_iter().map(key).collect(), text }])
     };
     if let Some(o) = to_file {
         crate::confine::write(o)?;
-        fsio::save(Path::new(o), text.as_bytes()).map_err(fail)?;
+        // A file by itself says what it is written in; a part of a page is what stdout gives.
+        let page = (format == FormatArg::Html).then(|| page(&style.title, &text, style.locale.as_deref().unwrap_or(lang), false));
+        fsio::save(Path::new(o), page.as_ref().unwrap_or(&text).as_bytes()).map_err(fail)?;
     }
     if g.json {
         let locale = style.locale.clone().unwrap_or_else(|| lang.to_owned());

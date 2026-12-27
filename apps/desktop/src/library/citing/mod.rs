@@ -77,14 +77,21 @@ struct Copying {
     asker: Asker,
 }
 
+/// A style and a language picked in place of those that the file of the project in `root` names.
+struct Here {
+    root: PathBuf,
+    style: Option<String>,
+    lang: Option<String>,
+}
+
 /// A window's citing.
 #[derive(Default)]
 pub struct State {
     /// The styles there are, once the picker was opened.
     known: Option<Known>,
     reading: Option<Job<Result<Known, String>>>,
-    /// The style picked in a project whose file names another: until the app quits.
-    here: Option<In>,
+    /// What was picked in a project whose file names another: until the app quits.
+    here: Option<Here>,
     entry: entry::Laying,
     setting: setting::Laying,
     picker: Option<picker::Picker>,
@@ -106,6 +113,8 @@ impl State {
     /// Another project shows: what is open is about the one before.
     pub fn close(&mut self) {
         (self.picker, self.window, self.copied) = (None, None, None);
+        // The project's own file is among the styles.
+        (self.known, self.reading) = (None, None);
     }
 
     fn busy(&self) -> bool {
@@ -125,17 +134,28 @@ fn usual() -> In {
     let chinese = reader_i18n::Language::current().tag().starts_with("zh-Hans");
     let first = if chinese { "GB-T-7714—2025（顺序编码，双语）" } else { "apa" };
     let set = |key| crate::config::string(key).filter(|v| !v.trim().is_empty());
-    In { style: set(STYLE).unwrap_or_else(|| first.to_owned()), lang: set(LANGUAGE).unwrap_or_else(|| "en-US".to_owned()), root: None }
+    In { style: set(STYLE).unwrap_or_else(|| first.to_owned()), lang: set(LANGUAGE).unwrap_or_else(|| "en-US".to_owned()), root: None, changes: sheet::changes() }
 }
 
 /// The style of the project that shows.
 fn now(s: &App) -> In {
     let usual = usual();
     let Some(p) = s.library.data.as_ref().map(|d| &d.lib.project) else { return usual };
-    if let Some(here) = s.library.citing.here.as_ref().filter(|h| h.root.as_ref() == Some(&p.root)) {
-        return here.clone();
+    let here = s.library.citing.here.as_ref().filter(|h| h.root == p.root);
+    let first = |picked: Option<&String>, named: &Option<String>, usual: String| picked.or(named.as_ref()).cloned().unwrap_or(usual);
+    In {
+        style: first(here.and_then(|h| h.style.as_ref()), &p.config.style, usual.style),
+        lang: first(here.and_then(|h| h.lang.as_ref()), &p.config.locale, usual.lang),
+        root: Some(p.root.clone()),
+        ..usual
     }
-    In { style: p.config.style.clone().unwrap_or(usual.style), lang: p.config.locale.clone().unwrap_or(usual.lang), root: Some(p.root.clone()) }
+}
+
+/// The style that the project's file names, whatever was picked in its place.
+fn in_file(s: &App) -> In {
+    let named = s.library.data.as_ref().and_then(|d| d.lib.project.config.style.clone());
+    let now = now(s);
+    In { style: named.unwrap_or_else(|| now.style.clone()), ..now }
 }
 
 /// The styles used, the last first.
@@ -143,18 +163,31 @@ fn used() -> Vec<String> {
     crate::config::state().get::<Vec<String>>(USED).unwrap_or_default()
 }
 
-/// `id` is used from now on. In a project whose file names its own style only here, for now: the
-/// file is the project's authors', and a copy in another style isn't a change of it.
+/// `id` is used from now on, and `lang`. Where the project's file names its own, only here and for
+/// now: the file is the project's authors', and a copy in another style isn't a change of it.
 fn choose(s: &mut App, id: &str, lang: Option<&str>, why: picker::Why) {
-    let config = s.library.data.as_ref().map(|d| (d.lib.project.root.clone(), d.lib.project.config.style.is_some() || d.lib.project.config.locale.is_some()));
-    if let Some((root, true)) = config.filter(|_| why != picker::Why::Default) {
-        let lang = lang.map_or_else(|| now(s).lang, str::to_owned);
-        s.library.citing.here = Some(In { style: id.to_owned(), lang, root: Some(root) });
-    } else {
-        crate::config::set(STYLE, Some(id));
-        if let Some(l) = lang {
-            crate::config::set(LANGUAGE, Some(l));
+    let project = s.library.data.as_ref().map(|d| &d.lib.project).filter(|_| why != picker::Why::Default);
+    let (style_named, lang_named) = project.map_or((false, false), |p| (p.config.style.is_some(), p.config.locale.is_some()));
+    if let Some(root) = project.map(|p| p.root.clone()).filter(|_| style_named || lang_named) {
+        let c = &mut s.library.citing;
+        let mut here = c.here.take().filter(|h| h.root == root).unwrap_or(Here { root, style: None, lang: None });
+        if style_named {
+            here.style = Some(id.to_owned());
         }
+        if lang_named && let Some(l) = lang {
+            here.lang = Some(l.to_owned());
+        }
+        c.here = Some(here);
+    }
+    if !style_named {
+        crate::config::set(STYLE, Some(id));
+    }
+    if !lang_named && let Some(l) = lang {
+        crate::config::set(LANGUAGE, Some(l));
+    }
+    // A project's own file is there without having been used.
+    if lanti_styles::is_file(id) {
+        return;
     }
     let mut all = used();
     all.retain(|u| u != id);
@@ -162,6 +195,17 @@ fn choose(s: &mut App, id: &str, lang: Option<&str>, why: picker::Why) {
     all.truncate(USED_KEPT);
     if let Err(e) = crate::config::state().set(USED, &all) {
         tracing::warn!("couldn't remember the style used: {e}");
+    }
+}
+
+/// One's own style `id` is gone, and there is no other of that name: whoever used it goes on with
+/// the usual one.
+fn gone(s: &mut App, id: &str) {
+    if crate::config::string(STYLE).is_some_and(|now| now.eq_ignore_ascii_case(id)) {
+        crate::config::set(STYLE, None::<&str>);
+    }
+    if let Some(h) = &mut s.library.citing.here {
+        h.style = h.style.take().filter(|now| !now.eq_ignore_ascii_case(id));
     }
 }
 
@@ -322,11 +366,13 @@ pub(super) fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = false;
     if let Some(r) = s.library.citing.reading.as_ref().and_then(Job::poll) {
         s.library.citing.reading = None;
+        // By its name: the places are others in the new list.
+        let stand = picker::standing(s);
         match r.unwrap_or_else(|e| Err(errors::why(&e))) {
             Ok(k) => s.library.citing.known = Some(k),
             Err(why) => failed(s, why),
         }
-        picker::refresh(s);
+        picker::refresh(s, stand);
         changed = true;
     }
     changed |= copy_done(s, tx);
@@ -339,7 +385,8 @@ pub(super) fn poll(s: &mut App, tx: &mut Tx) -> bool {
 
 /// The styles are read (again), on a thread.
 fn read_known(s: &mut App) {
-    s.library.citing.reading = Some(Job::spawn("library-styles", sheet::known));
+    let of = in_file(s);
+    s.library.citing.reading = Some(Job::spawn("library-styles", move || sheet::known(&of)));
 }
 
 /// Its windows, when one is open.

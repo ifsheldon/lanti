@@ -1,7 +1,7 @@
 //! What is wrong with a `.csl` file, with its lines: for the person who writes one.
 
 use crate::render::usable;
-use crate::shelf::Style;
+use crate::shelf::{Style, Styles};
 use lanti_csl::Error as Bad;
 use roxmltree::{Document, Node};
 
@@ -72,8 +72,9 @@ fn distance(a: &str, b: &str) -> usize {
     row.last().copied().unwrap_or(0)
 }
 
-/// Everything wrong with the style, by line; nothing for a sound one.
-pub fn check(xml: &str) -> Vec<Problem> {
+/// Everything wrong with the style, by line; nothing for a sound one. `styles`: where the one is that
+/// it may be another name of.
+pub fn check(xml: &str, styles: &Styles) -> Vec<Problem> {
     let doc = match Document::parse(xml) {
         Ok(d) => d,
         Err(e) => return vec![Problem { line: usize::try_from(e.pos().row).unwrap_or(1), message: format!("the XML breaks off here: {e}"), fatal: true }],
@@ -84,8 +85,14 @@ pub fn check(xml: &str) -> Vec<Problem> {
     let info = |name: &str| root.children().find(|n| n.tag_name().name() == "info").and_then(|i| i.children().find(|n| n.tag_name().name() == name)).and_then(|n| n.text()).is_some_and(|t| !t.trim().is_empty());
     let named = |name: &str| root.children().find(|m| m.tag_name().name() == "macro" && m.attribute("name") == Some(name));
     let style = Style { id: String::new(), title: String::new(), xml: xml.to_owned(), locale: None, parent: None };
-    match lanti_csl::head(xml).and_then(|h| if h.parent.is_some() { Ok(()) } else { usable(&style) }) {
-        Ok(()) => {}
+    match lanti_csl::head(xml).and_then(|h| if h.parent.is_some() { Ok(Some(h)) } else { usable(&style).map(|()| None) }) {
+        Ok(None) => {}
+        Ok(Some(h)) => {
+            if let Some(message) = h.parent.and_then(|p| styles.lacks_parent(&h.id, &p)) {
+                let link = root.descendants().find(|n| n.tag_name().name() == "link" && n.attribute("rel") == Some("independent-parent"));
+                out.push(Problem { line: line(link.unwrap_or(root)), message, fatal: true });
+            }
+        }
         Err(e) => {
             let at = match &e {
                 Bad::Loop(m) => named(m).map(line),

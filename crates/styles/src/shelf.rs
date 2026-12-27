@@ -4,7 +4,11 @@ use crate::find::{Filter, fold, search};
 use crate::pack::{Entry, Kind, Pack};
 use crate::{Error, Result};
 use lanti_csl::Error as Bad;
-use std::path::{Path, PathBuf};
+use std::io::Read as _;
+use std::path::{Component, Path, PathBuf};
+
+/// The largest file read as a style: the longest there is has 0.4 MB.
+pub const LARGEST: u64 = 8 << 20;
 
 /// A style ready to be used.
 #[derive(Clone, Debug)]
@@ -41,11 +45,41 @@ pub(crate) fn short_id(id: &str) -> &str {
     id.trim_end_matches('/').rsplit('/').next().unwrap_or(id)
 }
 
+/// A style's file: a plain file, and no larger than one can be. A project names it, and a project may
+/// be anyone's.
+fn read(path: &Path) -> std::io::Result<String> {
+    let large = || std::io::Error::other("a style has 8 MB at most");
+    let about = std::fs::metadata(path)?;
+    if !about.is_file() {
+        return Err(std::io::Error::other("it isn't a file"));
+    }
+    let mut text = String::new();
+    let file = std::fs::File::open(path)?;
+    if about.len() > LARGEST || u64::try_from(file.take(LARGEST + 1).read_to_string(&mut text)?).is_ok_and(|n| n > LARGEST) { Err(large()) } else { Ok(text) }
+}
+
+/// Whether `name` is a `.csl` file's path, and not a style's name.
+pub fn is_file(name: &str) -> bool {
+    Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case("csl"))
+}
+
 /// The id as a file's name: no system takes these characters.
 fn file_name(id: &str) -> String {
     let safe: String = id.chars().map(|c| if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '-' } else { c }).collect();
     let safe = safe.trim_matches(['.', ' ']);
     format!("{}.csl", if safe.is_empty() { "style" } else { safe })
+}
+
+/// `name` in `dir`, with a number when another file has it: one put there by hand may be another
+/// style, or not read.
+fn free(dir: &Path, name: &str) -> PathBuf {
+    let stem = name.strip_suffix(".csl").unwrap_or(name);
+    let names = std::iter::once(name.to_owned()).chain((2..1000).map(|n| format!("{stem}-{n}.csl")));
+    names.map(|n| dir.join(n)).find(|p| p.symlink_metadata().is_err()).unwrap_or_else(|| dir.join(name))
+}
+
+fn no_parent(id: &str, parent: &str) -> String {
+    format!("{id} is laid out as {parent}, and there is no such style; add that one too")
 }
 
 pub(crate) fn unusable(e: &Bad) -> Error {
@@ -74,6 +108,35 @@ fn describe(xml: &str, path: &Path) -> Result<Entry> {
     })
 }
 
+/// A project's own `.csl` file.
+fn project_file(root: &Path, name: &str) -> Result<(Entry, String)> {
+    let outside = || Error::new("style_outside", format!("{name} isn't in the project's folder"));
+    // Before the disk is asked for anything.
+    if !Path::new(name).components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir)) {
+        return Err(outside());
+    }
+    let io = |e: std::io::Error| Error::new("io", format!("{name}: {e}"));
+    let (root, file) = (root.canonicalize().map_err(io)?, root.join(name).canonicalize().map_err(io)?);
+    if !file.starts_with(&root) {
+        return Err(outside());
+    }
+    let xml = read(&file).map_err(io)?;
+    Ok((describe(&xml, &file)?, xml))
+}
+
+/// A style's name as it was typed or written: an address is cut to its end, and only an address, for
+/// names have a `/` too (GB/T 7714).
+fn asked(name: &str) -> &str {
+    let name = name.trim();
+    if ["http://", "https://"].iter().any(|s| name.get(..s.len()).is_some_and(|n| n.eq_ignore_ascii_case(s))) { short_id(name) } else { name }
+}
+
+/// What a style is called now, by its address or the name it had too.
+pub fn id_now(name: &str) -> String {
+    let name = asked(name);
+    Pack::get().ok().and_then(|p| p.renamed(name)).unwrap_or(name).to_owned()
+}
+
 impl Styles {
     /// `own`: the folder the person's styles are in.
     pub fn new(own: Option<PathBuf>) -> Self {
@@ -86,7 +149,7 @@ impl Styles {
         let paths = dir.filter_map(|e| Some(e.ok()?.path())).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("csl")));
         let mut all: Vec<(Entry, String, PathBuf)> = paths
             .filter_map(|p| {
-                let xml = std::fs::read_to_string(&p).ok()?;
+                let xml = read(&p).ok()?;
                 Some((describe(&xml, &p).ok()?, xml, p))
             })
             .collect();
@@ -112,13 +175,11 @@ impl Styles {
     /// full (`MLA`).
     pub fn find(&self, name: &str) -> Result<Style> {
         let path = Path::new(name);
-        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csl")) {
-            let xml = std::fs::read_to_string(path).map_err(|e| Error::new("io", format!("{name}: {e}")))?;
+        if is_file(name) {
+            let xml = read(path).map_err(|e| Error::new("io", format!("{name}: {e}")))?;
             return self.ready(describe(&xml, path)?, Some(xml));
         }
-        // Only an address is cut to its end: names have a `/` too (GB/T 7714).
-        let name = name.trim();
-        let name = if ["http://", "https://"].iter().any(|s| name.get(..s.len()).is_some_and(|n| n.eq_ignore_ascii_case(s))) { short_id(name) } else { name };
+        let name = asked(name);
         let own = self.files();
         if let Some((e, xml, _)) = own.iter().find(|(e, ..)| e.id.eq_ignore_ascii_case(name)) {
             return self.ready(e.clone(), Some(xml.clone()));
@@ -139,6 +200,23 @@ impl Styles {
         Err(Error::new("no_such_style", if near.is_empty() { format!("there is no style {name}") } else { format!("there is no style {name}; did you mean {}?", near.join(", ")) }))
     }
 
+    /// The style a project's file names: as [`Self::find`], and a `.csl` file is the project's own, in
+    /// its folder. The file may be anyone's: no path of it leads elsewhere, least of all to another
+    /// computer (`\\host\share`), which Windows signs in to by itself.
+    pub fn of_project(&self, root: &Path, name: &str) -> Result<Style> {
+        if !is_file(name) {
+            return self.find(name);
+        }
+        let (e, xml) = project_file(root, name)?;
+        self.ready(e, Some(xml))
+    }
+
+    /// What the `.csl` file of a project says of itself, its id the path it is named by.
+    pub fn file_of_project(&self, root: &Path, name: &str) -> Result<Entry> {
+        let (e, _) = project_file(root, name)?;
+        Ok(Entry { id: name.to_owned(), own: false, ..e })
+    }
+
     /// The style with the text it is laid out by, its parent's if it is only another's name.
     fn ready(&self, e: Entry, xml: Option<String>) -> Result<Style> {
         let pack = Pack::get()?;
@@ -155,8 +233,16 @@ impl Styles {
             Some((o, xml, _)) => (Some(xml), o.locale),
             None => (pack.style(now)?, pack.entry(now).and_then(|p| p.locale)),
         };
-        let xml = xml.ok_or_else(|| Error::new("no_such_style", format!("{} is laid out as {parent}, and there is no such style; add that one too", e.id)))?;
+        let xml = xml.ok_or_else(|| Error::new("no_such_style", no_parent(&e.id, parent)))?;
         Ok(Style { id: e.id, title: e.title, xml, locale: e.locale.or(of_parent), parent: Some(parent.to_owned()) })
+    }
+
+    /// What is wrong with a style that is only another's name: there isn't that other.
+    pub(crate) fn lacks_parent(&self, id: &str, parent: &str) -> Option<String> {
+        let parent = short_id(parent);
+        let pack = Pack::get().ok()?;
+        let there = pack.entry(pack.renamed(parent).unwrap_or(parent)).is_some_and(|e| e.parent.is_none()) || self.files().iter().any(|(o, ..)| o.id == parent && o.parent.is_none());
+        (!there).then(|| no_parent(short_id(id), parent))
     }
 
     /// The words of a language, for the engine: its own locale, else one of the same language.
@@ -188,7 +274,7 @@ impl Styles {
         }
         let io = |err: std::io::Error| Error::new("io", format!("{}: {err}", dir.display()));
         std::fs::create_dir_all(dir).map_err(io)?;
-        let to = before.as_ref().map_or_else(|| dir.join(file_name(&e.id)), |(.., p)| p.clone());
+        let to = before.as_ref().map_or_else(|| free(dir, &file_name(&e.id)), |(.., p)| p.clone());
         // Whole or not at all: a style half written is one that doesn't read.
         let part = to.with_extension("part");
         std::fs::write(&part, xml).and_then(|()| std::fs::rename(&part, &to)).map_err(io)?;

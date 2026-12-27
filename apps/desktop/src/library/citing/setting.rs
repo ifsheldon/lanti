@@ -15,7 +15,7 @@ use rune_theme_opencode::icons as ic;
 use std::sync::Arc;
 
 /// By the style and the entry it is shown by.
-pub type Laying = Slot<(In, Option<String>), Result<(String, Option<Rich>), String>>;
+pub type Laying = Slot<(In, Option<String>), (String, Option<Rich>)>;
 
 pub fn poll(s: &mut App) -> bool {
     let changed = s.library.citing.setting.poll();
