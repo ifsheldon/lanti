@@ -10,7 +10,7 @@ use lanti_library::facet::{Facet, Picked, Value};
 use lanti_library::listing::{Attached, listing};
 use lanti_library::reading::ReadingStatus;
 use lanti_library::registry::KnownProject;
-use lanti_library::search::{Filter, Query};
+use lanti_library::search::{Filter, Query, Without};
 use lanti_library::{Item, Library, Project, search};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -53,7 +53,7 @@ pub struct ListArgs {
     pub status: Vec<String>,
     /// Only items without this: `author` (nor editor), `venue`, `tags`, or any BibTeX field (`doi`; repeat: any of them).
     #[arg(long, value_name = "FIELD", value_parser = field)]
-    pub without: Vec<String>,
+    pub without: Vec<Without>,
     /// Only items from this year or range: 2017, 2015-2018, 2015-, -2018.
     #[arg(long, value_name = "YEARS", allow_hyphen_values = true)]
     pub year: Option<String>,
@@ -95,11 +95,11 @@ pub struct SearchArgs {
 }
 
 /// `--without`'s value.
-fn field(s: &str) -> Result<String, String> {
+fn field(s: &str) -> Result<Without, String> {
     match s {
         // As --tag has it: no entry has a field of this name.
-        "tag" => Ok("tags".into()),
-        s if lanti_library::bibtex::is_field_name(s) => Ok(s.to_ascii_lowercase()),
+        "tag" => Ok(Without::Tags),
+        s if lanti_library::bibtex::is_field_name(s) => Ok(Without::named(s)),
         _ => Err("give `author`, `venue`, `tags` or the name of a BibTeX field".into()),
     }
 }

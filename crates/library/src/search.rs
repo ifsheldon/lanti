@@ -63,8 +63,8 @@ pub struct Filter {
     pub venue: Vec<Query>,
     /// The same of the publisher.
     pub publisher: Vec<Query>,
-    /// Lacking any of these: `author` (and editor), `venue`, `tags`, or a BibTeX field by name.
-    pub without: Vec<String>,
+    /// Lacking any of these.
+    pub without: Vec<Without>,
     /// Date columns ([`Column::is_date`]) and the range each must be in: an item without that
     /// date isn't in any.
     pub dates: Vec<(Column, DateRange)>,
@@ -102,17 +102,39 @@ impl Filter {
             && (self.author.is_empty() || item.bib.as_ref().map(crate::Entry::authors_and_others).is_some_and(|(a, o)| a.iter().chain(&o).any(|p| Hay::of_person(p).matches_any(&self.author))))
             && (self.venue.is_empty() || Hay::of_text(&row().venue).matches_any(&self.venue))
             && (self.publisher.is_empty() || Hay::of_text(&row().publisher).matches_any(&self.publisher))
-            && (self.without.is_empty() || self.without.iter().any(|name| lacks(item, &row, name)))
+            && (self.without.is_empty() || self.without.iter().any(|w| w.is_of(item, &row)))
     }
 }
 
-/// Whether the item has no `name` ([`Filter::without`]).
-fn lacks<'a>(item: &'a Item, row: impl Fn() -> &'a Listing, name: &str) -> bool {
-    match name {
-        "author" => Facet::Authors.is_empty(item, row),
-        "venue" => Facet::Venue.is_empty(item, row),
-        "tags" => Facet::Tags.is_empty(item, row),
-        field => item.bib.as_ref().is_none_or(|e| e.clean(field).is_none()),
+/// What an item can lack ([`Filter::without`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Without {
+    /// Neither an author nor an editor.
+    Author,
+    Venue,
+    Tags,
+    /// A BibTeX field, by its name in lower case.
+    Field(String),
+}
+
+impl Without {
+    /// By name, in any case: `author`, `venue`, `tags`, or a BibTeX field's.
+    pub fn named(name: &str) -> Without {
+        match name.to_ascii_lowercase() {
+            n if n == "author" => Without::Author,
+            n if n == "venue" => Without::Venue,
+            n if n == "tags" => Without::Tags,
+            field => Without::Field(field),
+        }
+    }
+
+    fn is_of<'a>(&self, item: &'a Item, row: impl Fn() -> &'a Listing) -> bool {
+        match self {
+            Without::Author => Facet::Authors.is_empty(item, row),
+            Without::Venue => Facet::Venue.is_empty(item, row),
+            Without::Tags => Facet::Tags.is_empty(item, row),
+            Without::Field(field) => item.bib.as_ref().is_none_or(|e| e.clean(field).is_none()),
+        }
     }
 }
 
