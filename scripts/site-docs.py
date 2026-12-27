@@ -20,9 +20,10 @@ What is written by hand:
 
 From these come index.html, download/index.html, story/index.html, docs/<page>/index.html (start.md is docs/index.html)
 and llms-full.txt, which are committed, so the site is still plain files. The version on the download
-page is the desktop app's. Every language has the same pages, sections, commands and links as English.
-Every link inside the site has to lead somewhere, and every page has to say what is shown where its
-link is shared: its own address, and a picture that is there.
+page is the last that was made public, `published` in the desktop app's Cargo.toml: the app's own is ahead
+of it until its release is out, and the site can be deployed at any time. Every language has the same pages,
+sections, commands and links as English. Every link inside the site has to lead somewhere, and every
+page has to say what is shown where its link is shared: its own address, and a picture that is there.
 
 The Markdown is a small part of it: headings (`## Title {#id}`), paragraphs of one line, one level of
 lists, tables, fenced code, pictures on their own line, bold, code and links.
@@ -222,7 +223,7 @@ def words_of(tag, root):
     if words.keys() != english.keys():
         sys.exit(f"scripts/site/{tag}.json and en.json don't have the same words: {sorted(words.keys() ^ english.keys())}")
     app = tomllib.loads((SITE.parent / "apps/desktop/Cargo.toml").read_text(encoding="utf-8"))
-    puts = {"version": app["package"]["version"], "start": f"{BASE}/{root}docs/start.md"}
+    puts = {"version": app["package"]["metadata"]["release"]["published"], "start": f"{BASE}/{root}docs/start.md"}
     return {k: re.sub(r"\{(version|start)\}", lambda m: puts[m[1]], w) for k, w in words.items()} | {"version": puts["version"]}
 
 
