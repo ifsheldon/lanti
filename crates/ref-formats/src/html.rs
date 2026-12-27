@@ -104,7 +104,7 @@ pub(crate) fn note_html(s: String) -> String {
     format!("<p>{}</p>", s.replace("\n\n", "</p><p>").replace('\n', "<br/>").replace('\t', "&nbsp;&nbsp;&nbsp;&nbsp;").replace("  ", "&nbsp;&nbsp;"))
 }
 
-/// HTML's character references as their characters: any number, and the names of [`entity`]. One it
+/// HTML's character references as their characters: any number, and the names of `entity`. One it
 /// doesn't know stays as it is.
 pub fn decode_entities(s: &str) -> String {
     let mut out = String::with_capacity(s.len());

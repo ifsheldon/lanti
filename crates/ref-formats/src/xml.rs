@@ -321,7 +321,7 @@ pub fn leaves(n: N) -> Vec<(String, String)> {
     out
 }
 
-/// A file's comments, each with the record it stands before or in ([`Reader::Xml`]'s `record`);
+/// A file's comments, each with the record it stands before or in (`Reader::Xml`'s `record`);
 /// before the first when the elements aren't as many as its `records`.
 pub fn comments(text: &str, format: &Format, records: usize) -> Vec<Comment> {
     let Ok(doc) = parse_file(text) else { return Vec::new() };

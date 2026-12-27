@@ -46,12 +46,14 @@ const LONGEST: usize = 4096;
 /// it: 200,000 of them, a file of 2 MB, took 35 s.
 const MOST_FIELDS: usize = 1000;
 
+/// A piece of a value, as the source has it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Part {
     /// `{...}`, its content without the outer braces.
     Braced(String),
     /// `"..."`, its content without the quotes.
     Quoted(String),
+    /// A bare number.
     Number(String),
     /// A macro name (`jan`), as written.
     Macro(String),
@@ -64,10 +66,12 @@ pub type Strings = HashMap<String, Value>;
 /// A field's value: its parts, joined by `#` in the source.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Value {
+    /// One, unless `#` joins several.
     pub parts: Vec<Part>,
 }
 
 impl Value {
+    /// `s` in braces.
     pub fn text(s: impl Into<String>) -> Self {
         Self { parts: vec![Part::Braced(s.into())] }
     }
@@ -113,10 +117,12 @@ impl Value {
     }
 }
 
+/// A field of an entry.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Field {
     /// Lowercase.
     pub name: String,
+    /// As written.
     pub value: Value,
 }
 
@@ -133,7 +139,9 @@ impl Field {
 pub struct Entry {
     /// Lowercase: `article`, `book`, `inproceedings`...
     pub kind: String,
+    /// The citation key.
     pub key: String,
+    /// In the source's order.
     pub fields: Vec<Field>,
     /// Where the key is in the source it was parsed from (bytes), for renaming in place.
     key_span: (usize, usize),
@@ -157,6 +165,7 @@ impl<'a> Keys<'a> {
         all
     }
 
+    /// The place of the entry `key` names.
     pub fn find(&self, key: &str) -> Option<usize> {
         self.exact.get(key).or_else(|| self.folded.get(&key.to_ascii_lowercase())).copied()
     }
@@ -202,15 +211,20 @@ pub fn inherit(entries: &[Entry]) -> Option<Vec<Entry>> {
 /// A whole `.bib` file.
 #[derive(Clone, Debug, Default)]
 pub struct BibFile {
+    /// In the file's order.
     pub entries: Vec<Entry>,
+    /// Its `@string`s.
     pub strings: Strings,
+    /// How many `@preamble`s it has.
     pub preambles: usize,
     /// Text outside any entry (BibTeX reads it as a comment).
     pub outside_text: bool,
 }
 
+/// Why [`parse_file`] refuses a file, and where.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParseError {
+    /// What is wrong, in English.
     pub message: String,
     /// 1-based.
     pub line: usize,
@@ -226,16 +240,20 @@ impl std::fmt::Display for ParseError {
 /// and its value alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FieldSpan {
+    /// The whole field, without the comma after it.
     pub field: (usize, usize),
+    /// Its value, with the braces or quotes.
     pub value: (usize, usize),
 }
 
 /// An entry and where it is in the text (bytes).
 #[derive(Clone, Debug)]
 pub struct Placed {
+    /// The entry itself.
     pub entry: Entry,
     /// From its `@` to just after its closing brace.
     pub span: (usize, usize),
+    /// Its citation key.
     pub key: (usize, usize),
     /// Its fields' places, in `entry.fields`' order.
     pub fields: Vec<FieldSpan>,
@@ -248,6 +266,7 @@ pub struct Placed {
 pub struct Broken {
     /// Where its `@` is, 1-based: what is wrong is often seen only much further on.
     pub line: usize,
+    /// What is wrong, in English.
     pub message: String,
     /// From its `@` to the next entry's.
     pub span: (usize, usize),
@@ -256,6 +275,7 @@ pub struct Broken {
 /// A comment: text outside entries, an `@comment`, or a line in an entry that starts with `%`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Comment {
+    /// Without the `%` or the `@comment` around it.
     pub text: String,
     /// The entry it stands before or in, by its place among those that read; their number for one
     /// after the last.
@@ -265,10 +285,15 @@ pub struct Comment {
 /// A `.bib` file read past what can't be ([`parse_loose`]).
 #[derive(Clone, Debug, Default)]
 pub struct Loose {
+    /// What reads, in the file's order.
     pub entries: Vec<Placed>,
+    /// What doesn't.
     pub broken: Vec<Broken>,
+    /// Its `@string`s.
     pub strings: Strings,
+    /// How many `@preamble`s it has.
     pub preambles: usize,
+    /// In the file's order.
     pub comments: Vec<Comment>,
 }
 
@@ -715,6 +740,7 @@ fn in_order(a: &str, b: &str) -> std::cmp::Ordering {
 }
 
 impl Entry {
+    /// An entry without fields.
     pub fn new(kind: &str, key: &str) -> Self {
         Self { kind: kind.to_ascii_lowercase(), key: key.to_string(), fields: Vec::new(), key_span: (0, 0) }
     }
@@ -734,6 +760,7 @@ impl Entry {
         }
     }
 
+    /// A field as written; its name in any case.
     pub fn get(&self, name: &str) -> Option<&Value> {
         self.fields.iter().find(|f| f.name.eq_ignore_ascii_case(name)).map(|f| &f.value)
     }
@@ -753,6 +780,7 @@ impl Entry {
         }
     }
 
+    /// Take a field out.
     pub fn remove(&mut self, name: &str) -> Option<Value> {
         let i = self.fields.iter().position(|f| f.name.eq_ignore_ascii_case(name))?;
         Some(self.fields.remove(i).value)
@@ -765,6 +793,7 @@ impl Entry {
         }
     }
 
+    /// The title as plain text.
     pub fn title(&self) -> Option<String> {
         self.clean("title")
     }
@@ -778,10 +807,12 @@ impl Entry {
         self.clean("year").and_then(four).or_else(|| self.clean("date").and_then(four))
     }
 
+    /// Those `author` names.
     pub fn authors(&self) -> Vec<Person> {
         self.get("author").map_or_default(|v| names::parse(&v.latex()))
     }
 
+    /// Those `editor` names.
     pub fn editors(&self) -> Vec<Person> {
         self.get("editor").map_or_default(|v| names::parse(&v.latex()))
     }
@@ -795,10 +826,12 @@ impl Entry {
         })
     }
 
+    /// Whose work it is: its authors, else its editors, its director or those who took part.
     pub fn people(&self) -> Vec<Person> {
         self.who().map_or_default(|w| w.1)
     }
 
+    /// The field [`Entry::people`] are from.
     pub fn people_field(&self) -> Option<&'static str> {
         self.who().map(|w| w.0)
     }

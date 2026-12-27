@@ -16,18 +16,23 @@ use std::sync::OnceLock;
 /// One creator. `last` alone (or `single`) is a one-field name: an institution.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Creator {
+    /// The given name.
     pub first: Option<String>,
+    /// The family name, or an institution's whole name.
     pub last: Option<String>,
+    /// Zotero's name for the role: `author`, `editor`, `translator`.
     pub kind: String,
     /// Zotero's `fieldMode: 1`.
     pub single: bool,
 }
 
 impl Creator {
+    /// A person in the role `kind`.
     pub fn person(first: Option<String>, last: Option<String>, kind: &str) -> Self {
         Creator { first, last, kind: kind.into(), single: false }
     }
 
+    /// An institution in the role `kind`.
     pub fn institution(name: Option<String>, kind: &str) -> Self {
         Creator { first: None, last: name, kind: kind.into(), single: true }
     }
@@ -42,6 +47,7 @@ impl Creator {
 /// path on the computer the record was exported from, or a URL. Nothing is fetched or opened.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Attachment {
+    /// What the record calls it; may be empty.
     pub title: String,
     /// A path or a URL, as the record gives it.
     pub path: String,
@@ -50,21 +56,28 @@ pub struct Attachment {
 }
 
 /// A bibliographic record the way Zotero holds one: an item type from Zotero's schema
-/// (`journalArticle`, `book`; [`crate::schema::ItemType`]), fields by Zotero's names
+/// (`journalArticle`, `book`), fields by Zotero's names
 /// (`title`, `publicationTitle`, `DOI`), creators with their roles, tags (the publisher's
 /// keywords), notes, and links to files. Every reader in this crate produces one;
 /// [`crate::to_bibtex`] writes one as BibTeX.
+///
+/// A reader leaves a field under the name its translator gives it, which may be the one several
+/// types share: [`Item::to_saved`] puts each under the type's own.
 ///
 /// Fields keep the order they were first set in, as a JavaScript object's keys do, because when
 /// two fields land on one (`institution` and `publisher` on a report) the first one set wins.
 #[derive(Clone, Debug, Default)]
 pub struct Item {
+    /// Zotero's name for the type: `journalArticle`, `book`.
     pub item_type: String,
     fields: Vec<(String, String)>,
+    /// Its authors, editors and so on, in the record's order.
     pub creators: Vec<Creator>,
+    /// Its keywords.
     pub tags: Vec<String>,
     /// Notes, as the translator made them: HTML (`<p>…</p>`) or plain text.
     pub notes: Vec<String>,
+    /// The files and pages it links to.
     pub attachments: Vec<Attachment>,
     /// The record's fields as the source has them, name and value, whether or not the reader
     /// took them: what [`crate::audit`] tells what was passed over from.
@@ -76,6 +89,7 @@ fn some(v: &str) -> Option<&str> {
 }
 
 impl Item {
+    /// An item of a type, by Zotero's name for it, with nothing in it.
     pub fn new(item_type: &str) -> Self {
         Item { item_type: item_type.into(), ..Default::default() }
     }
@@ -89,14 +103,17 @@ impl Item {
         }
     }
 
+    /// A field by Zotero's name (`publicationTitle`, `DOI`); `None` when absent or empty.
     pub fn get(&self, field: &str) -> Option<&str> {
         self.fields.iter().find(|(k, _)| k == field).and_then(|(_, v)| some(v))
     }
 
+    /// Whether [`Item::get`] gives anything.
     pub fn has(&self, field: &str) -> bool {
         self.get(field).is_some()
     }
 
+    /// The fields that have something in them, name and value, in the order they were first set.
     pub fn fields(&self) -> impl Iterator<Item = (&str, &str)> {
         self.fields.iter().filter(|(_, v)| !v.is_empty()).map(|(k, v)| (k.as_str(), v.as_str()))
     }
@@ -110,6 +127,7 @@ impl Item {
     /// `Sandbox.Base._itemDone`, run by every translator that completes an item, a child's
     /// included: strings trimmed and empty fields dropped, the title cleaned, creators with no
     /// name dropped.
+    #[doc(hidden)]
     pub fn base_done(&mut self) {
         self.map_fields(|_, v| js_trim(v).to_string());
         self.fields.retain(|(_, v)| !v.is_empty());
@@ -127,6 +145,7 @@ impl Item {
     /// cut at the first colon or question mark, ISBNs validated, made ISBN-13 and deduplicated,
     /// overlong tags dropped. Then the base clean-up. Zotero also adds an access date for a URL;
     /// we never keep one (spec 7: the same identifier gives the same bytes).
+    #[doc(hidden)]
     pub fn search_done(&mut self) {
         if !self.has("shortTitle")
             && field_valid("shortTitle", &self.item_type)
@@ -146,14 +165,18 @@ impl Item {
     /// `itemToAPIJSON`: only the fields the item type has, a base field (`publisher`) stored
     /// under the type's own name for it (`university`) unless that is set already, one-field
     /// creators for those without a first name, unknown creator types as authors.
+    #[doc(hidden)]
     pub fn to_api(&self) -> Item {
         self.api(false)
     }
 
-    /// The item as an import saves it (`Item.fromJSON`, field by field in the order they were
-    /// set): as [`Item::to_api`], except that a base field set after the type's own field for
-    /// it replaces it (a book section's `publicationTitle` after its `bookTitle`), and a creator
-    /// given an empty first name keeps its two fields.
+    /// The item as Zotero saves it after an import: only the fields its type has, each under the
+    /// type's own name (a conference paper's `publicationTitle` is its `proceedingsTitle`), and
+    /// roles the type has.
+    // `Item.fromJSON`, field by field in the order they were set: as [`Item::to_api`], except that
+    // a base field set after the type's own field for it replaces it (a book section's
+    // `publicationTitle` after its `bookTitle`), and a creator given an empty first name keeps its
+    // two fields.
     pub fn to_saved(&self) -> Item {
         let mut out = self.api(true);
         out.settle_roles();
@@ -162,6 +185,7 @@ impl Item {
 
     /// A role the type hasn't is its first one (`Item.setCreator`, which every way into Zotero
     /// goes through): DataCite and many a site give a program "authors".
+    #[doc(hidden)]
     pub fn settle_roles(&mut self) {
         for c in &mut self.creators {
             if !creator_valid_for(&c.kind, &self.item_type) {
@@ -251,6 +275,7 @@ impl Item {
     /// The item for a writer: fields under the names its type has for them, as [`Item::to_saved`],
     /// but those its type hasn't are kept, and the roles, since the other format may have a place
     /// for them (a BibTeX `misc` with pages).
+    #[doc(hidden)]
     pub fn to_write(&self) -> Item {
         let mut item = self.clone();
         item.base_done();
@@ -272,6 +297,7 @@ impl Item {
 
     /// A field as an export translator reads an item in Zotero's legacy export form: by its own
     /// name, or by the base name it stands for (`publisher` for a thesis's `university`).
+    #[doc(hidden)]
     pub fn legacy(&self, name: &str) -> Option<&str> {
         self.get(name).or_else(|| specific_for_base(&self.item_type, name).and_then(|s| self.get(s)))
     }

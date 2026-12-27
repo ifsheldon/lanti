@@ -4,7 +4,11 @@ version = "0.1.1"
 edition.workspace = true
 rust-version.workspace = true
 license = "AGPL-3.0-or-later"
-description = "Reference files in the formats Zotero imports (BibTeX, RIS, EndNote, MODS, MARC, RDF, CSL JSON and others) read into Zotero-shaped items, and items written as BibTeX: ports of Zotero's translators. No network, no files of its own, no UI."
+description = "Reads BibTeX, RIS, EndNote, MARC, MODS, CSL JSON, Zotero RDF and other bibliographic formats into Zotero-shaped items, and writes BibTeX, RIS, CSL JSON and EndNote XML: ports of Zotero's translators."
+repository = "https://github.com/ifsheldon/lanti"
+readme = "README.md"
+keywords = ["bibtex", "ris", "bibliography", "citation", "zotero"]
+categories = ["parser-implementations", "science"]
 
 [dependencies]
 # Zotero's patterns, ported as they are (dates, names, the BibTeX export's clean-ups).

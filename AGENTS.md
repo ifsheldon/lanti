@@ -172,6 +172,9 @@ one `# title`, then up to four `##` sections of one to four `- ` bullets each. U
 for people using the app, no commit dumps or emoji. `scripts/guardrails.sh` caps headings at 60
 characters and bullets at 140.
 
+`crates/ref-formats` goes on crates.io, after 0.1.2. From then on its version is its own: raised when it is published, the
+minor one for a change to what its pages show (a module marked `#[doc(hidden)]` isn't part of that). The owner publishes it.
+
 The app shows those notes under "What's new". GitHub's release page shows them too, unless the version
 has an announcement, `docs/releases/announcements/<version>.md`: a first release or a big one is told in
 prose there, and its `# title` is the release's. `@REPO@`, `@VERSION@` and `@COMMIT@` in it are filled in,

@@ -11,10 +11,15 @@ use crate::{Format, Source, bibtex_item, csl, endnote_xml, ris};
 
 /// A format that can be written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Target {
+    /// BibTeX, which BibLaTeX reads too.
     Bibtex,
+    /// RIS.
     Ris,
+    /// CSL JSON, for Pandoc and other CSL processors.
     CslJson,
+    /// EndNote's XML.
     EndnoteXml,
 }
 
@@ -31,6 +36,7 @@ pub(crate) struct Writer {
 }
 
 impl Target {
+    /// Every one of them.
     pub const ALL: [Target; 4] = [Target::Bibtex, Target::Ris, Target::CslJson, Target::EndnoteXml];
 
     /// BibTeX has no writer of files: it is written entry by entry ([`crate::to_bibtex`]), the
@@ -59,6 +65,7 @@ impl Target {
         self.format().0.extensions.first().copied().unwrap_or_default()
     }
 
+    /// The format files with this extension are in (without the dot, any case).
     pub fn from_extension(ext: &str) -> Option<Target> {
         Target::ALL.into_iter().find(|t| ext.eq_ignore_ascii_case(t.extension()))
     }

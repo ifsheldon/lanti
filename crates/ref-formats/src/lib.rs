@@ -1,51 +1,47 @@
-//! Reference files read into Zotero-shaped items, and items written as BibTeX, RIS, CSL JSON and
-//! EndNote XML ([`export`]).
+#![doc = include_str!("../README.md")]
 //!
-//! The formats are the ones Zotero imports ([`FORMATS`] lists them): BibTeX, RIS, the tagged
-//! exports of EndNote, PubMed, RefWorks, Web of Science and OVID, CSL JSON, the XML ones (EndNote,
-//! PubMed, MODS, METS, Crossref, Citavi, Primo, DSpace, OpenURL), library catalogue records
-//! (MARC, MARCXML, MAB2), RDF, DataCite and OpenAlex JSON, and a browser's bookmarks file.
-//! Each is recognised by its content, the file's extension only breaking
-//! ties, and read into [`Item`]s: Zotero's item (type, creators, fields by Zotero's names, tags,
-//! notes, links to files), which [`to_bibtex`] writes as one BibTeX entry the way Zotero's
-//! BibTeX export does. A record that can't be read is an error of its own; the others are kept.
+//! # How it is laid out
 //!
-//! The readers are ports of Zotero's import translators, and the item, its schema and the
-//! BibTeX writer of Zotero's translate framework and BibTeX export (each file names what it was
-//! ported from and carries its copyright line); the BibTeX parser and canonical writer
-//! ([`bibtex`]) and the RDF/XML reader are Lanti's own. No network, no files of its own, no UI.
+//! [`read`] tells the format ([`FORMATS`]) and gives the [`Item`]s: Zotero's item, with its type,
+//! creators, fields by Zotero's names, tags, notes and links to files. BibTeX is read into entries
+//! ([`bibtex`]), which keep every field as written, and into items when asked ([`Records::items`]).
+//! The item, its schema and the BibTeX export are ports of Zotero's translate framework; the BibTeX
+//! parser and canonical writer and the RDF/XML reader are Lanti's own.
 //!
-//! ```
-//! let ris = b"TY  - JOUR\nAU  - Vaswani, Ashish\nTI  - Attention is all you need\nPY  - 2017\nER  - \n";
-//! let read = lanti_ref_formats::read(ris, Some("ris")).unwrap();
-//! let lanti_ref_formats::Records::Items(items) = read.records else { unreachable!() };
-//! let bib = lanti_ref_formats::to_bibtex(items[0].as_ref().unwrap());
-//! assert_eq!((bib.kind.as_str(), bib.title().as_deref()), ("article", Some("Attention is all you need")));
-//! ```
+//! The modules left out of these pages are for Lanti's own crates, and may change in any version.
+//! "spec 4.4" in a comment is a section of Lanti's specs, `docs/specs` in its repository.
 
 pub mod audit;
 mod bibliontology;
 pub mod bibtex;
 pub mod bibtex_edit;
+#[doc(hidden)]
 pub mod bibtex_item;
 mod bookmarks;
 mod citavi;
 mod context_object;
+#[doc(hidden)]
 pub mod crossref;
+#[doc(hidden)]
 pub mod csl;
+#[doc(hidden)]
 pub mod datacite;
+#[doc(hidden)]
 pub mod date;
 mod dspace;
 mod endnote_xml;
 pub mod export;
 mod fieldmap;
+#[doc(hidden)]
 pub mod html;
 pub mod ids;
 mod iso2709;
 pub mod item;
 pub mod latex;
 mod mab2;
+#[doc(hidden)]
 pub mod marc;
+#[doc(hidden)]
 pub mod marcxml;
 mod medline;
 mod mets;
@@ -62,10 +58,13 @@ mod rdf_xml;
 mod refer;
 mod refworks;
 mod ris;
+#[doc(hidden)]
 pub mod schema;
 mod tagged;
+#[doc(hidden)]
 pub mod text;
 mod wos;
+#[doc(hidden)]
 pub mod xml;
 
 pub use item::{Attachment, Creator, Item};
@@ -76,7 +75,7 @@ use std::cell::OnceCell;
 /// What a format's detector and reader are given: the file's bytes, its text when it is text
 /// (see [`decode`]), and the extension it came with, lowercase and without the dot.
 #[derive(Debug)]
-pub struct Source<'a> {
+pub(crate) struct Source<'a> {
     pub bytes: &'a [u8],
     pub text: Option<&'a str>,
     pub extension: Option<&'a str>,
@@ -97,7 +96,7 @@ impl<'a> Source<'a> {
 
 /// How a format's records are read.
 #[derive(Clone, Copy, Debug)]
-pub enum Reader {
+pub(crate) enum Reader {
     /// From the text ([`decode`]d: no byte-order mark, `\n` line ends): every record, or why
     /// that record can't be read (its place in the list says which it is).
     Text(fn(&str) -> Vec<Result<Item, String>>),
@@ -130,6 +129,7 @@ impl Reader {
 
 /// One format this crate reads.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct Format {
     /// A stable id: `bibtex`, `ris`, `refer`, `csl-json`.
     pub id: &'static str,
@@ -140,8 +140,8 @@ pub struct Format {
     pub extensions: &'static [&'static str],
     /// How sure the content is this format: 0 is "not this format", 1 to 100 a claim (see
     /// [`FORMATS`] for the scale). It must be cheap: it reads only as far as it needs.
-    pub detect: fn(&Source) -> u8,
-    pub reader: Reader,
+    pub(crate) detect: fn(&Source) -> u8,
+    pub(crate) reader: Reader,
 }
 
 /// Every format, in the order ties are settled.
@@ -202,11 +202,14 @@ pub fn decode(bytes: &[u8]) -> Option<Cow<'_, str>> {
 /// How a file's text is written as bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Coding {
+    /// Without a byte-order mark.
     #[default]
     Utf8,
-    /// With a byte-order mark, as the others are.
+    /// UTF-8 with a byte-order mark.
     Utf8Mark,
+    /// Little-endian, with a byte-order mark.
     Utf16Le,
+    /// Big-endian, with a byte-order mark.
     Utf16Be,
 }
 
@@ -236,7 +239,7 @@ pub fn decode_as_is(bytes: &[u8]) -> Option<(Cow<'_, str>, Coding)> {
 }
 
 /// The format `src` is in, by [`FORMATS`]' rule; `None` when none claims it.
-pub fn detect_source(src: &Source) -> Option<&'static Format> {
+pub(crate) fn detect_source(src: &Source) -> Option<&'static Format> {
     let mut best: Option<(u8, bool, &'static Format)> = None;
     for f in FORMATS {
         let claim = (f.detect)(src);
@@ -269,26 +272,64 @@ pub enum Records {
     /// Each record as an item, or why that one can't be read (the others are still there), in
     /// the file's order.
     Items(Vec<Result<Item, String>>),
-    /// BibTeX's text, for [`bibtex::parse_file`].
+    /// BibTeX's text, for [`bibtex::parse_loose`] or [`bibtex::parse_file`], which keep every field
+    /// as written.
     Bibtex(String),
+}
+
+impl Records {
+    /// Every record as an item, or why it can't be read, in the file's order. BibTeX's entries are
+    /// made whole first: `@string`s written out, and what a `crossref` names filled in.
+    pub fn items(self) -> Vec<Result<Item, String>> {
+        let text = match self {
+            Records::Items(items) => return items,
+            Records::Bibtex(text) => text,
+        };
+        let file = bibtex::parse_loose(&text);
+        let entries: Vec<_> = file
+            .entries
+            .iter()
+            .map(|p| {
+                let mut e = p.entry.clone();
+                e.expand(&file.strings);
+                e
+            })
+            .collect();
+        let entries = bibtex::inherit(&entries).unwrap_or(entries);
+        let read = file.entries.iter().zip(&entries).map(|(p, e)| (p.span.0, Ok(bibtex_item::read(e))));
+        let broken = file.broken.iter().map(|b| (b.span.0, Err(format!("line {}: {}", b.line, b.message))));
+        let mut all: Vec<_> = read.chain(broken).collect();
+        all.sort_by_key(|(at, _)| *at);
+        all.into_iter().map(|(_, r)| r).collect()
+    }
 }
 
 /// A file read: its format and its records.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Parsed {
+    /// Which format it is in.
     pub format: &'static Format,
+    /// What it holds.
     pub records: Records,
 }
 
 /// Why a file can't be read at all.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ReadError {
     /// It isn't UTF-8 (nor UTF-16 with a byte-order mark), and no binary format claims it.
-    /// `looks_like` is the format its text would be, read as best it can be; `expected` names
-    /// the formats its extension usually means.
-    NotUtf8 { looks_like: Option<&'static str>, expected: Vec<&'static str> },
-    /// No format claims it. `expected` names the formats its extension usually means.
-    NotRecognised { expected: Vec<&'static str> },
+    NotUtf8 {
+        /// The format its text would be, read as best it can be.
+        looks_like: Option<&'static str>,
+        /// The formats its extension usually means.
+        expected: Vec<&'static str>,
+    },
+    /// No format claims it.
+    NotRecognised {
+        /// The formats its extension usually means.
+        expected: Vec<&'static str>,
+    },
 }
 
 impl std::fmt::Display for ReadError {

@@ -12,11 +12,14 @@ use crate::item::Creator;
 use crate::latex;
 use crate::text::{first_ws_to_space, is_dash};
 
+/// A name of a list, taken apart.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Person {
+    /// Given names or their initials.
     pub given: String,
     /// Particles before the family name: "van", "de la".
     pub von: String,
+    /// The family name, or an organisation's whole name.
     pub family: String,
     /// "Jr", "III".
     pub suffix: String,
@@ -27,6 +30,8 @@ const COMPOUND_SURNAMES: &[&str] = &[
     "欧阳", "司马", "上官", "诸葛", "东方", "皇甫", "尉迟", "公孙", "慕容", "长孙", "宇文", "司徒", "夏侯", "令狐", "端木", "万俟", "单于", "澹台", "公冶", "轩辕", "呼延", "南宫", "闻人", "东郭", "西门", "百里", "钟离", "宗政", "濮阳", "太史", "申屠", "歐陽", "司馬", "諸葛", "東方", "長孫", "夏侯",
 ];
 
+/// Whether `c` is a Chinese character.
+#[doc(hidden)]
 pub fn is_han(c: char) -> bool {
     matches!(c as u32, 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0x20000..=0x2EBEF | 0x30000..=0x323AF | 0x3007)
 }
