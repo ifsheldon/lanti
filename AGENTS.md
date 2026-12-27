@@ -112,6 +112,20 @@ and the work a release waits for are GitHub issues. Each thing is written down i
 - A merge keeps ours in: the names and versions below, `docs/releases/` (upstream's notes stay out:
   the app would show them as its own), and the workflows. Every new CLI command of upstream's is
   either offered or left out in `offered.rs`.
+- What upstream adds comes in, for this is a full PDF reader and editor too, unless it goes against what
+  the product is (AI, MCP, quitting with the last tab). Each new thing is fitted to the library: its
+  tabs, the shelf, several windows, and attachments, which are never written over
+  (`docs/dev/review.md`, 13).
+- **Where both sides have the same feature, the better one stays.** Try both on the same files, doing the
+  same things: how it is to use, how much it gets right, how fast it is. Who had it first doesn't count.
+  - As good as each other: upstream's, which is one less to look after.
+  - Upstream's stays: ours is deleted, but for what the library still needs of it.
+  - Ours stays: the reason goes into the specs, and the two are compared again when upstream reworks its own.
+- Rune isn't raised by itself: it moves when upstream moves it.
+- A merge is made on a branch of its own and comes into `lanti` once the tests pass, what it touches has
+  been tried in the app, and the speed has been measured on the graphics card. No conflict doesn't mean
+  that the two fit together. Its commit message says what was chosen where both sides had something,
+  why, and the numbers.
 
 ## Naming
 
