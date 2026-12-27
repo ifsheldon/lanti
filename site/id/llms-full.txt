@@ -570,7 +570,7 @@ Setiap baris diawali dengan ID gaya. ID itulah yang ditulis setelah `--style`.
 
 Klik kanan makalah yang dipilih, atau sebuah koleksi, lalu buat daftar pustaka. Anda juga dapat membuatnya untuk seluruh proyek. Anda melihat seluruh isinya sebelum menyalin, mencetak, atau menyimpannya sebagai RTF, HTML, atau Markdown. RTF dapat dibuka di Word dan LibreOffice. Makalah tanpa tahun diberi tanda, dan Anda dapat melengkapinya dengan sekali klik.
 
-Untuk menyalin dengan cepat, pilih makalahnya, tekan ⇧⌘C (Ctrl+Shift+C) untuk daftar pustaka atau ⌥⌘C (Ctrl+Alt+C) untuk sitasi, lalu tempelkan di tulisan Anda. Huruf miringnya ikut terbawa. Gaya yang biasa Anda pakai dipilih di pengaturan.
+Untuk menyalin dengan cepat, pilih makalahnya, tekan ⇧⌘C (Ctrl+Shift+C) untuk daftar pustaka atau ⌥⌘C (Alt+Shift+C) untuk sitasi, lalu tempelkan di tulisan Anda. Huruf miringnya ikut terbawa. Gaya yang biasa Anda pakai dipilih di pengaturan.
 
 Teks yang sudah ditempel tidak berubah sendiri. Jika nanti Anda mengutip makalah lain, salin lagi daftar pustakanya.
 
@@ -1062,7 +1062,7 @@ Tekan ⇧⌘P (Ctrl+Shift+P) untuk membuka “Semua perintah”, lalu ketik nama
 | Cari | ⌘F | Ctrl+F | Ctrl+F |
 | Tambahkan yang Anda salin: nomor, alamat, atau referensi | ⌘V | Ctrl+V | Ctrl+V |
 | Potong, salin makalah yang dipilih | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
-| Salin daftar pustaka, sitasi | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Ctrl+Alt+C | Ctrl+Shift+C, Ctrl+Alt+C |
+| Salin daftar pustaka, sitasi | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Pilih semua | ⌘A | Ctrl+A | Ctrl+A |
 | Pindahkan ke Tempat Sampah | ⌫ | Delete | Delete |
 | Urungkan penghapusan, dalam 6 detik | ⌘Z | Ctrl+Z | Ctrl+Z |

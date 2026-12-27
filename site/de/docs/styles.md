@@ -1,6 +1,6 @@
 # Zitierstile
 
-Ein Zitierstil bestimmt, wie Zitate und Literaturverzeichnis aussehen: APA, IEEE, Nature, GB/T 7714 oder der Stil, den deine Zeitschrift verlangt. Lanti bringt mehr als 11.000 davon mit. Du musst nichts installieren, und sie funktionieren auch offline.
+Ein Zitierstil bestimmt, wie Zitationen und Literaturverzeichnis aussehen: APA, IEEE, Nature, GB/T 7714 oder der Stil, den deine Zeitschrift verlangt. Lanti bringt mehr als 11.000 davon mit. Du musst nichts installieren, und sie funktionieren auch offline.
 
 ## Einen Stil finden {#find}
 
@@ -20,7 +20,7 @@ Am Anfang jeder Zeile steht die ID des Stils. Die gibst du bei `--style` an.
 
 Klicke mit der rechten Maustaste auf die ausgewählten Artikel oder auf eine Sammlung und erstelle ein Literaturverzeichnis. Das geht auch für das ganze Projekt. Du siehst es vollständig, bevor du es kopierst, druckst oder als RTF, HTML oder Markdown speicherst. RTF lässt sich mit Word und LibreOffice öffnen. Fehlt bei einem Artikel das Jahr, ist er markiert, und mit einem Klick kannst du es ergänzen.
 
-Schnell kopieren geht so: Wähle die Artikel aus, drücke ⇧⌘C (Ctrl+Shift+C) für das Literaturverzeichnis oder ⌥⌘C (Ctrl+Alt+C) für das Zitat und füge es in deinen Text ein. Kursives bleibt kursiv. Den Stil, den du meistens brauchst, legst du in den Einstellungen fest.
+Schnell kopieren geht so: Wähle die Artikel aus, drücke ⇧⌘C (Ctrl+Shift+C) für das Literaturverzeichnis oder ⌥⌘C (Alt+Shift+C) für die Zitation und füge alles in deinen Text ein. Kursives bleibt kursiv. Den Stil, den du meistens brauchst, legst du in den Einstellungen fest.
 
 Was du eingefügt hast, ändert sich nicht von selbst. Zitierst du später noch einen Artikel, kopiere das Literaturverzeichnis noch einmal.
 
@@ -35,7 +35,7 @@ Der erste Befehl schreibt das Literaturverzeichnis des ganzen Projekts in eine D
 
 ## Ein Stil für das ganze Projekt {#project}
 
-Trage den Stil in `lanti.toml` im Projektordner ein, und alle, die am Projekt arbeiten, bekommen dieselben Zitate:
+Trage den Stil in `lanti.toml` im Projektordner ein, und alle, die am Projekt arbeiten, bekommen dieselben Zitationen:
 
 ```toml
 style = "apa"

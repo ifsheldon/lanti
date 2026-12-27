@@ -20,7 +20,7 @@ Setiap baris diawali dengan ID gaya. ID itulah yang ditulis setelah `--style`.
 
 Klik kanan makalah yang dipilih, atau sebuah koleksi, lalu buat daftar pustaka. Anda juga dapat membuatnya untuk seluruh proyek. Anda melihat seluruh isinya sebelum menyalin, mencetak, atau menyimpannya sebagai RTF, HTML, atau Markdown. RTF dapat dibuka di Word dan LibreOffice. Makalah tanpa tahun diberi tanda, dan Anda dapat melengkapinya dengan sekali klik.
 
-Untuk menyalin dengan cepat, pilih makalahnya, tekan ⇧⌘C (Ctrl+Shift+C) untuk daftar pustaka atau ⌥⌘C (Ctrl+Alt+C) untuk sitasi, lalu tempelkan di tulisan Anda. Huruf miringnya ikut terbawa. Gaya yang biasa Anda pakai dipilih di pengaturan.
+Untuk menyalin dengan cepat, pilih makalahnya, tekan ⇧⌘C (Ctrl+Shift+C) untuk daftar pustaka atau ⌥⌘C (Alt+Shift+C) untuk sitasi, lalu tempelkan di tulisan Anda. Huruf miringnya ikut terbawa. Gaya yang biasa Anda pakai dipilih di pengaturan.
 
 Teks yang sudah ditempel tidak berubah sendiri. Jika nanti Anda mengutip makalah lain, salin lagi daftar pustakanya.
 

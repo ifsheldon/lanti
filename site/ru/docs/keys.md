@@ -11,7 +11,7 @@
 | Поиск | ⌘F | Ctrl+F | Ctrl+F |
 | Добавить скопированное: идентификатор, адрес или библиографическую запись | ⌘V | Ctrl+V | Ctrl+V |
 | Вырезать, скопировать выбранные статьи | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
-| Скопировать список литературы, ссылку | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Ctrl+Alt+C | Ctrl+Shift+C, Ctrl+Alt+C |
+| Скопировать список литературы, ссылку на источник | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Выбрать все | ⌘A | Ctrl+A | Ctrl+A |
 | Переместить в корзину | ⌫ | Delete | Delete |
 | Отменить удаление, в течение 6 секунд | ⌘Z | Ctrl+Z | Ctrl+Z |

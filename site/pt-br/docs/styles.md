@@ -20,7 +20,7 @@ Cada linha começa com o id do estilo. É ele que você passa para `--style`.
 
 Clique com o botão direito nos artigos selecionados, ou em uma coleção, e crie uma bibliografia. Também dá para criar a do projeto inteiro. Você a vê completa antes de copiar, imprimir ou salvar em RTF, HTML ou Markdown. O Word e o LibreOffice abrem RTF. Um artigo sem ano aparece marcado, e com um clique você o completa.
 
-Para copiar rápido, selecione os artigos e pressione ⇧⌘C (Ctrl+Shift+C) para a bibliografia ou ⌥⌘C (Ctrl+Alt+C) para a citação, e cole no seu texto. O itálico é mantido. O estilo que você mais usa é definido nos ajustes.
+Para copiar rápido, selecione os artigos e pressione ⇧⌘C (Ctrl+Shift+C) para a bibliografia ou ⌥⌘C (Alt+Shift+C) para a citação, e cole no seu texto. O itálico é mantido. O estilo que você mais usa é definido nos ajustes.
 
 O que você colou não muda sozinho. Se citar outro artigo depois, copie a bibliografia de novo.
 

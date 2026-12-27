@@ -11,7 +11,7 @@ Per trovare qualsiasi cosa, premi ⇧⌘P (Ctrl+Shift+P) per aprire “Tutti i c
 | Cerca | ⌘F | Ctrl+F | Ctrl+F |
 | Aggiungi ciò che hai copiato: un identificativo, un indirizzo o un riferimento | ⌘V | Ctrl+V | Ctrl+V |
 | Taglia, copia gli articoli selezionati | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
-| Copia la bibliografia, la citazione | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Ctrl+Alt+C | Ctrl+Shift+C, Ctrl+Alt+C |
+| Copia la bibliografia, la citazione | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Seleziona tutto | ⌘A | Ctrl+A | Ctrl+A |
 | Sposta nel cestino | ⌫ | Delete | Delete |
 | Annulla un’eliminazione, entro 6 secondi | ⌘Z | Ctrl+Z | Ctrl+Z |

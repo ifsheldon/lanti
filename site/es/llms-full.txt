@@ -570,7 +570,7 @@ Cada línea empieza por el id del estilo, que es lo que se indica en `--style`.
 
 Haz clic derecho en los artículos seleccionados, o en una colección, y crea una bibliografía. También puede ser de todo el proyecto. La ves entera antes de copiarla, imprimirla o guardarla como RTF, HTML o Markdown. Word y LibreOffice abren RTF. Si a un artículo le falta el año, aparece marcado, y con un clic puedes añadirlo.
 
-Para copiar rápido, selecciona los artículos y pulsa ⇧⌘C (Ctrl+Shift+C) para la bibliografía o ⌥⌘C (Ctrl+Alt+C) para la cita, y pégala donde estés escribiendo. Las cursivas se conservan. El estilo que más usas se elige en los ajustes.
+Para copiar rápido, selecciona los artículos y pulsa ⇧⌘C (Ctrl+Shift+C) para la bibliografía o ⌥⌘C (Alt+Shift+C) para la cita, y pégala donde estés escribiendo. Las cursivas se conservan. El estilo que más usas se elige en los ajustes.
 
 Lo que has pegado no cambia solo. Si más adelante citas otro artículo, vuelve a copiar la bibliografía.
 
@@ -1062,7 +1062,7 @@ Pulsa ⇧⌘P (Ctrl+Shift+P) para abrir «Todos los comandos» y escribe un nomb
 | Buscar | ⌘F | Ctrl+F | Ctrl+F |
 | Añadir lo que has copiado: un identificador, una dirección o una referencia | ⌘V | Ctrl+V | Ctrl+V |
 | Cortar, copiar los artículos seleccionados | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
-| Copiar la bibliografía, la cita | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Ctrl+Alt+C | Ctrl+Shift+C, Ctrl+Alt+C |
+| Copiar la bibliografía, la cita | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Seleccionar todo | ⌘A | Ctrl+A | Ctrl+A |
 | Trasladar a la papelera | ⌫ | Delete | Delete |
 | Deshacer una eliminación, en los 6 segundos siguientes | ⌘Z | Ctrl+Z | Ctrl+Z |

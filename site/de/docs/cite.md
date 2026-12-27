@@ -45,11 +45,11 @@ Der Transformer kommt allein mit Attention aus @vaswani2017attention.
 Der Transformer kommt allein mit Attention aus [@vaswani2017attention].
 ```
 
-Wie die Zitate aussehen, bestimmen diese Programme.
+Wie die Zitationen aussehen, bestimmen diese Programme.
 
 ## In Word und anderswo {#word}
 
-Lanti kann Zitate und Literaturverzeichnisse auch selbst schreiben, in [mehr als 11.000 Stilen](/de/docs/styles/). Kopiere sie und füge sie in Word, LibreOffice, Google Docs oder eine E-Mail ein.
+Lanti kann Zitationen und Literaturverzeichnisse auch selbst schreiben, in [mehr als 11.000 Stilen](/de/docs/styles/). Kopiere sie und füge sie in Word, LibreOffice, Google Docs oder eine E-Mail ein.
 
 Plugins für diese Programme gibt es nicht, deshalb ändert sich das Eingefügte nicht von selbst. Wenn du in Markdown schreibst, kann Pandoc die Word-Datei erzeugen, mit denselben `.csl`-Stilen:
 

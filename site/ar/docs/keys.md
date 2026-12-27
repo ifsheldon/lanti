@@ -11,7 +11,7 @@
 | البحث | ‎⌘F | Ctrl+F | Ctrl+F |
 | إضافة ما نسخته: معرّف أو رابط أو مرجع | ‎⌘V | Ctrl+V | Ctrl+V |
 | قص الأوراق المحددة، نسخها | ‎⌘X،‏ ‎⌘C | Ctrl+X،‏ Ctrl+C | Ctrl+X،‏ Ctrl+C |
-| نسخ قائمة المراجع، الاستشهاد | ‎⇧⌘C،‏ ‎⌥⌘C | Ctrl+Shift+C،‏ Ctrl+Alt+C | Ctrl+Shift+C،‏ Ctrl+Alt+C |
+| نسخ قائمة المراجع، الاستشهاد | ‎⇧⌘C،‏ ‎⌥⌘C | Ctrl+Shift+C،‏ Alt+Shift+C | Ctrl+Shift+C،‏ Alt+Shift+C |
 | تحديد الكل | ‎⌘A | Ctrl+A | Ctrl+A |
 | النقل إلى سلة المهملات | ⌫ | Delete | Delete |
 | التراجع عن الحذف، خلال 6 ثوانٍ | ‎⌘Z | Ctrl+Z | Ctrl+Z |

@@ -112,7 +112,7 @@
 </nav></div>
 <article>
 <h1>Zitierstile</h1>
-<p class="line">Ein Zitierstil bestimmt, wie Zitate und Literaturverzeichnis aussehen: APA, IEEE, Nature, GB/T 7714 oder der Stil, den deine Zeitschrift verlangt. Lanti bringt mehr als 11.000 davon mit. Du musst nichts installieren, und sie funktionieren auch offline.</p>
+<p class="line">Ein Zitierstil bestimmt, wie Zitationen und Literaturverzeichnis aussehen: APA, IEEE, Nature, GB/T 7714 oder der Stil, den deine Zeitschrift verlangt. Lanti bringt mehr als 11.000 davon mit. Du musst nichts installieren, und sie funktionieren auch offline.</p>
 <h2 id="find"><a href="#find">Einen Stil finden</a></h2>
 <p>Gib dort, wo du einen Stil auswählst, einen Teil des Namens ein, zum Beispiel <code>JAMA</code>, <code>7714</code> oder <code>nature</code>. Die ausgewählten Artikel erscheinen sofort in diesem Stil, im Text und im Literaturverzeichnis. So siehst du gleich, ob es der richtige ist.</p>
 <p>Du kannst die Liste auch danach eingrenzen, wie ein Stil zitiert (Autor und Jahr, Nummern, Fußnoten), und nach Fachgebiet. Viele Zeitschriften verwenden denselben Stil wie eine andere; die Liste nennt sie. Die Sprache wählst du ganz unten, außer der Stil hat eine eigene.</p>
@@ -121,14 +121,14 @@
 <p>Am Anfang jeder Zeile steht die ID des Stils. Die gibst du bei <code>--style</code> an.</p>
 <h2 id="bibliography"><a href="#bibliography">Ein Literaturverzeichnis erstellen</a></h2>
 <p>Klicke mit der rechten Maustaste auf die ausgewählten Artikel oder auf eine Sammlung und erstelle ein Literaturverzeichnis. Das geht auch für das ganze Projekt. Du siehst es vollständig, bevor du es kopierst, druckst oder als RTF, HTML oder Markdown speicherst. RTF lässt sich mit Word und LibreOffice öffnen. Fehlt bei einem Artikel das Jahr, ist er markiert, und mit einem Klick kannst du es ergänzen.</p>
-<p>Schnell kopieren geht so: Wähle die Artikel aus, drücke ⇧⌘C (Ctrl+Shift+C) für das Literaturverzeichnis oder ⌥⌘C (Ctrl+Alt+C) für das Zitat und füge es in deinen Text ein. Kursives bleibt kursiv. Den Stil, den du meistens brauchst, legst du in den Einstellungen fest.</p>
+<p>Schnell kopieren geht so: Wähle die Artikel aus, drücke ⇧⌘C (Ctrl+Shift+C) für das Literaturverzeichnis oder ⌥⌘C (Alt+Shift+C) für die Zitation und füge alles in deinen Text ein. Kursives bleibt kursiv. Den Stil, den du meistens brauchst, legst du in den Einstellungen fest.</p>
 <p>Was du eingefügt hast, ändert sich nicht von selbst. Zitierst du später noch einen Artikel, kopiere das Literaturverzeichnis noch einmal.</p>
 <p>Die Befehlszeile kann das auch:</p>
 <pre class="run"><code>lanti lib cite --bibliography --style ieee -o references.rtf
 lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <p>Der erste Befehl schreibt das Literaturverzeichnis des ganzen Projekts in eine Datei. Der zweite gibt <code>(Vaswani et al., 2017, p. 5)</code> aus. Alles Weitere steht unter <a href="/de/docs/cli/#cite">Befehlszeile</a>.</p>
 <h2 id="project"><a href="#project">Ein Stil für das ganze Projekt</a></h2>
-<p>Trage den Stil in <code>lanti.toml</code> im Projektordner ein, und alle, die am Projekt arbeiten, bekommen dieselben Zitate:</p>
+<p>Trage den Stil in <code>lanti.toml</code> im Projektordner ein, und alle, die am Projekt arbeiten, bekommen dieselben Zitationen:</p>
 <pre><code>style = "apa"
 locale = "de-DE"</code></pre>
 <p><code>locale</code> ist die Sprache und kann wegbleiben. <code>style</code> kann auch eine <code>.csl</code>-Datei im Projektordner sein, zum Beispiel <code>my-journal.csl</code>.</p>

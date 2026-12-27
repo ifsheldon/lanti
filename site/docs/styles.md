@@ -20,7 +20,7 @@ The first word of each line is the style’s id. That’s what you give to `--st
 
 Right-click the papers you’ve selected, or a collection, and create a bibliography. You can make one of the whole project too. You see all of it before you copy it, print it, or save it as RTF, HTML or Markdown. Word and LibreOffice open RTF. A paper without a year is marked, and a click lets you fill it in.
 
-For a quick copy, select the papers and press ⇧⌘C (Ctrl+Shift+C) for the bibliography or ⌥⌘C (Ctrl+Alt+C) for the citation, then paste it where you’re writing. The italics come along. Set the style you usually use in the settings.
+For a quick copy, select the papers and press ⇧⌘C (Ctrl+Shift+C) for the bibliography or ⌥⌘C (Alt+Shift+C) for the citation, then paste it where you’re writing. The italics come along. Set the style you usually use in the settings.
 
 What you’ve pasted doesn’t change by itself. If you cite another paper later, copy the bibliography again.
 

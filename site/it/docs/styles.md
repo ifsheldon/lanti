@@ -20,7 +20,7 @@ Ogni riga comincia con l’id dello stile: è quello che va indicato in `--style
 
 Fai clic destro sugli articoli selezionati, o su una raccolta, e crea una bibliografia. Puoi crearla anche per tutto il progetto. La vedi per intero prima di copiarla, stamparla o salvarla in RTF, HTML o Markdown. Word e LibreOffice aprono i file RTF. Se a un articolo manca l’anno, viene segnalato, e con un clic puoi aggiungerlo.
 
-Per copiare in fretta, seleziona gli articoli e premi ⇧⌘C (Ctrl+Shift+C) per la bibliografia o ⌥⌘C (Ctrl+Alt+C) per la citazione, poi incolla nel testo che stai scrivendo. I corsivi restano. Lo stile che usi di solito si sceglie nelle impostazioni.
+Per copiare in fretta, seleziona gli articoli e premi ⇧⌘C (Ctrl+Shift+C) per la bibliografia o ⌥⌘C (Alt+Shift+C) per la citazione, poi incolla nel testo che stai scrivendo. I corsivi restano. Lo stile che usi di solito si sceglie nelle impostazioni.
 
 Quello che hai incollato non cambia da solo. Se più avanti citi un altro articolo, copia di nuovo la bibliografia.
 

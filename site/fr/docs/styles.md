@@ -20,7 +20,7 @@ Chaque ligne commence par l’identifiant du style. C’est lui que vous donnez 
 
 Faites un clic droit sur les articles sélectionnés, ou sur une collection, et créez une bibliographie. C’est possible aussi pour tout le projet. Vous la voyez en entier avant de la copier, de l’imprimer ou de l’enregistrer en RTF, HTML ou Markdown. Word et LibreOffice ouvrent le RTF. Un article sans année est signalé, et un clic permet de l’ajouter.
 
-Pour copier rapidement, sélectionnez les articles et appuyez sur ⇧⌘C (Ctrl+Shift+C) pour la bibliographie ou sur ⌥⌘C (Ctrl+Alt+C) pour la citation, puis collez là où vous écrivez. L’italique est conservé. Le style que vous utilisez d’habitude se choisit dans les réglages.
+Pour copier rapidement, sélectionnez les articles et appuyez sur ⇧⌘C (Ctrl+Shift+C) pour la bibliographie ou sur ⌥⌘C (Alt+Shift+C) pour la citation, puis collez là où vous écrivez. L’italique est conservé. Le style que vous utilisez d’habitude se choisit dans les réglages.
 
 Ce que vous avez collé ne change pas tout seul. Si vous citez un autre article plus tard, copiez de nouveau la bibliographie.
 

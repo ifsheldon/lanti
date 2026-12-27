@@ -30,7 +30,7 @@ Das Suchfeld der Bibliothek umfasst nur die Angaben zu den Artikeln. In einem ge
 
 ## Kann ich in Word zitieren? {#word}
 
-Ja, durch Einfügen. Wähle die Artikel aus, kopiere ihr Zitat oder Literaturverzeichnis im gewünschten Stil und füge es ein. Für Word, LibreOffice und Google Docs gibt es kein Plugin, deshalb ändert sich das Eingefügte nicht von selbst. Wie es geht, steht unter [Zitierstile](/de/docs/styles/#bibliography). Für LaTeX, Typst und Markdown siehe [Zitieren](/de/docs/cite/#write).
+Ja, durch Einfügen. Wähle die Artikel aus, kopiere ihre Zitation oder das Literaturverzeichnis im gewünschten Stil und füge es ein. Für Word, LibreOffice und Google Docs gibt es kein Plugin, deshalb ändert sich das Eingefügte nicht von selbst. Wie es geht, steht unter [Zitierstile](/de/docs/styles/#bibliography). Für LaTeX, Typst und Markdown siehe [Zitieren](/de/docs/cite/#write).
 
 ## Gibt es eine App fürs Handy? {#mobile}
 

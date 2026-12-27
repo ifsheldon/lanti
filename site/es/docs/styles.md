@@ -20,7 +20,7 @@ Cada línea empieza por el id del estilo, que es lo que se indica en `--style`.
 
 Haz clic derecho en los artículos seleccionados, o en una colección, y crea una bibliografía. También puede ser de todo el proyecto. La ves entera antes de copiarla, imprimirla o guardarla como RTF, HTML o Markdown. Word y LibreOffice abren RTF. Si a un artículo le falta el año, aparece marcado, y con un clic puedes añadirlo.
 
-Para copiar rápido, selecciona los artículos y pulsa ⇧⌘C (Ctrl+Shift+C) para la bibliografía o ⌥⌘C (Ctrl+Alt+C) para la cita, y pégala donde estés escribiendo. Las cursivas se conservan. El estilo que más usas se elige en los ajustes.
+Para copiar rápido, selecciona los artículos y pulsa ⇧⌘C (Ctrl+Shift+C) para la bibliografía o ⌥⌘C (Alt+Shift+C) para la cita, y pégala donde estés escribiendo. Las cursivas se conservan. El estilo que más usas se elige en los ajustes.
 
 Lo que has pegado no cambia solo. Si más adelante citas otro artículo, vuelve a copiar la bibliografía.
 

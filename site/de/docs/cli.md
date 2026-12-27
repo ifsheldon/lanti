@@ -68,13 +68,13 @@ Eine `.bib`-, RIS- oder andere Literaturdatei für sich, ohne Projekt.
 | `lanti lib file duplicates DATEI` | Artikel, die mehr als einmal darin stehen |
 | `lanti default-app` | Welche App PDFs und Literaturdateien öffnet; `--set bib,ris` legt Lanti dafür fest |
 
-## Zitate und Literaturverzeichnisse {#cite}
+## Zitationen und Literaturverzeichnisse {#cite}
 
 Artikel aus deiner Bibliothek, ausgegeben in einem [Zitierstil](/de/docs/styles/).
 
 | Befehl | Was er tut |
 |---|---|
-| `lanti lib cite KEY…` | Das Zitat, zum Beispiel `(Vaswani et al., 2017)` |
+| `lanti lib cite KEY…` | Die Zitation, zum Beispiel `(Vaswani et al., 2017)` |
 | `lanti lib cite KEY… --bibliography` | Das Literaturverzeichnis dieser Artikel; ohne Schlüssel das des ganzen Projekts |
 | `lanti lib cite --collection PFAD` | Das Literaturverzeichnis einer Sammlung |
 | `lanti lib style search WÖRTER…` | Einen Stil nach Namen suchen; `--kind numeric` und `--field biology` grenzen die Suche ein |

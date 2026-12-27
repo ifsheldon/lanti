@@ -20,7 +20,7 @@ Her satırın başında stilin kimliği (ID) bulunur. `--style` seçeneğine bun
 
 Seçili makalelere veya bir koleksiyona sağ tıklayıp kaynakça oluşturun. Projenin tamamı için de oluşturabilirsiniz. Kopyalamadan, yazdırmadan veya RTF, HTML ya da Markdown olarak kaydetmeden önce tamamını görürsünüz. RTF dosyalarını Word ve LibreOffice açar. Yılı eksik olan makaleler işaretlenir; tıklayıp tamamlayabilirsiniz.
 
-Hızlıca kopyalamak için makaleleri seçin, kaynakça için ⇧⌘C (Ctrl+Shift+C), atıf için ⌥⌘C (Ctrl+Alt+C) tuşlarına basın ve yazdığınız yere yapıştırın. İtalikler korunur. Genellikle kullandığınız stili ayarlardan seçersiniz.
+Hızlıca kopyalamak için makaleleri seçin, kaynakça için ⇧⌘C (Ctrl+Shift+C), atıf için ⌥⌘C (Alt+Shift+C) tuşlarına basın ve yazdığınız yere yapıştırın. İtalikler korunur. Genellikle kullandığınız stili ayarlardan seçersiniz.
 
 Yapıştırdığınız metin kendiliğinden değişmez. Sonradan başka bir makaleye atıf yaparsanız kaynakçayı yeniden kopyalayın.
 

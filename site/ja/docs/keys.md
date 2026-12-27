@@ -11,7 +11,7 @@
 | 検索 | ⌘F | Ctrl+F | Ctrl+F |
 | コピーしたもの（識別子、アドレス、文献データ）を追加 | ⌘V | Ctrl+V | Ctrl+V |
 | 選択した論文をカット、コピー | ⌘X、⌘C | Ctrl+X、Ctrl+C | Ctrl+X、Ctrl+C |
-| 参考文献リスト、引用をコピー | ⇧⌘C、⌥⌘C | Ctrl+Shift+C、Ctrl+Alt+C | Ctrl+Shift+C、Ctrl+Alt+C |
+| 参考文献リスト、引用をコピー | ⇧⌘C、⌥⌘C | Ctrl+Shift+C、Alt+Shift+C | Ctrl+Shift+C、Alt+Shift+C |
 | すべてを選択 | ⌘A | Ctrl+A | Ctrl+A |
 | ゴミ箱に入れる | ⌫ | Delete | Delete |
 | 削除を取り消す（6秒以内） | ⌘Z | Ctrl+Z | Ctrl+Z |

@@ -45,11 +45,11 @@ The Transformer relies on attention alone @vaswani2017attention.
 The Transformer relies on attention alone [@vaswani2017attention].
 ```
 
-Как выглядят ссылки, решают сами эти инструменты.
+Как выглядят ссылки на источники, решают сами эти инструменты.
 
 ## В Word и других программах {#word}
 
-Lanti может и сам оформить ссылки и список литературы, в [более чем 11 000 стилей](/ru/docs/styles/). Скопируйте их и вставьте в Word, LibreOffice, Google Docs или письмо.
+Lanti может и сам оформить ссылки на источники и список литературы, в [более чем 11 000 стилей](/ru/docs/styles/). Скопируйте их и вставьте в Word, LibreOffice, Google Docs или письмо.
 
 Плагинов для этих программ нет, поэтому вставленный текст сам не меняется. Если вы пишете в Markdown, Pandoc может создать файл Word с теми же стилями `.csl`:
 

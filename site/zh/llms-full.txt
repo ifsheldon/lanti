@@ -570,7 +570,7 @@ lanti lib style search jama
 
 选中几篇论文，或者选一个集合，点右键创建参考文献表，整个项目也可以。先看到完整的结果，再拷贝、打印，或者存成 RTF、HTML、Markdown。RTF 可以用 Word 和 LibreOffice 打开。没有年份的论文会标出来，点一下就能补上。
 
-只想快点拷贝，就选中论文，按 ⇧⌘C（Ctrl+Shift+C）拷贝参考文献表，按 ⌥⌘C（Ctrl+Alt+C）拷贝引用，再贴进你的文章，斜体等格式都在。常用的样式在设置里选。
+只想快点拷贝，就选中论文，按 ⇧⌘C（Ctrl+Shift+C）拷贝参考文献表，按 ⌥⌘C（Alt+Shift+C）拷贝引用，再贴进你的文章，斜体等格式都在。常用的样式在设置里选。
 
 贴进文章以后不会自动更新。后来又引用了别的论文，就再拷贝一次参考文献表。
 
@@ -1062,7 +1062,7 @@ tail "$(lanti paths app-log)"
 | 搜索 | ⌘F | Ctrl+F | Ctrl+F |
 | 粘贴编号、网址或文献来添加 | ⌘V | Ctrl+V | Ctrl+V |
 | 剪切、拷贝选中的论文 | ⌘X、⌘C | Ctrl+X、Ctrl+C | Ctrl+X、Ctrl+C |
-| 拷贝参考文献表、引用 | ⇧⌘C、⌥⌘C | Ctrl+Shift+C、Ctrl+Alt+C | Ctrl+Shift+C、Ctrl+Alt+C |
+| 拷贝参考文献表、引用 | ⇧⌘C、⌥⌘C | Ctrl+Shift+C、Alt+Shift+C | Ctrl+Shift+C、Alt+Shift+C |
 | 全选 | ⌘A | Ctrl+A | Ctrl+A |
 | 移到废纸篓 | ⌫ | Delete | Delete |
 | 撤销删除（6 秒内） | ⌘Z | Ctrl+Z | Ctrl+Z |

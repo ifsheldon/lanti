@@ -11,7 +11,7 @@ Aradığınız her şeyi bulmak için ⇧⌘P (Ctrl+Shift+P) ile “Tüm Komutla
 | Ara | ⌘F | Ctrl+F | Ctrl+F |
 | Kopyaladığınızı ekle: kimlik, adres veya kaynak | ⌘V | Ctrl+V | Ctrl+V |
 | Seçili makaleleri kes, kopyala | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
-| Kaynakçayı, atfı kopyala | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Ctrl+Alt+C | Ctrl+Shift+C, Ctrl+Alt+C |
+| Kaynakçayı, atfı kopyala | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Tümünü seç | ⌘A | Ctrl+A | Ctrl+A |
 | Çöp Sepetine taşı | ⌫ | Delete | Delete |
 | Silmeyi geri al, 6 saniye içinde | ⌘Z | Ctrl+Z | Ctrl+Z |

@@ -11,7 +11,7 @@ Appuyez sur ⇧⌘P (Ctrl+Shift+P) pour ouvrir « Toutes les commandes » et t
 | Rechercher | ⌘F | Ctrl+F | Ctrl+F |
 | Ajouter ce que vous avez copié : un identifiant, une adresse ou une référence | ⌘V | Ctrl+V | Ctrl+V |
 | Couper, copier les articles sélectionnés | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
-| Copier la bibliographie, la citation | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Ctrl+Alt+C | Ctrl+Shift+C, Ctrl+Alt+C |
+| Copier la bibliographie, la citation | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Tout sélectionner | ⌘A | Ctrl+A | Ctrl+A |
 | Placer dans la corbeille | ⌫ | Delete | Delete |
 | Annuler une suppression, dans les 6 secondes | ⌘Z | Ctrl+Z | Ctrl+Z |

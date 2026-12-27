@@ -509,11 +509,11 @@ Der Transformer kommt allein mit Attention aus @vaswani2017attention.
 Der Transformer kommt allein mit Attention aus [@vaswani2017attention].
 ```
 
-Wie die Zitate aussehen, bestimmen diese Programme.
+Wie die Zitationen aussehen, bestimmen diese Programme.
 
 ### In Word und anderswo
 
-Lanti kann Zitate und Literaturverzeichnisse auch selbst schreiben, in [mehr als 11.000 Stilen](https://lanti.reify.ing/de/docs/styles/). Kopiere sie und füge sie in Word, LibreOffice, Google Docs oder eine E-Mail ein.
+Lanti kann Zitationen und Literaturverzeichnisse auch selbst schreiben, in [mehr als 11.000 Stilen](https://lanti.reify.ing/de/docs/styles/). Kopiere sie und füge sie in Word, LibreOffice, Google Docs oder eine E-Mail ein.
 
 Plugins für diese Programme gibt es nicht, deshalb ändert sich das Eingefügte nicht von selbst. Wenn du in Markdown schreibst, kann Pandoc die Word-Datei erzeugen, mit denselben `.csl`-Stilen:
 
@@ -550,7 +550,7 @@ Wörter im Titel, deren Großbuchstaben erhalten bleiben müssen, setzt du in ge
 
 ## Zitierstile
 
-Ein Zitierstil bestimmt, wie Zitate und Literaturverzeichnis aussehen: APA, IEEE, Nature, GB/T 7714 oder der Stil, den deine Zeitschrift verlangt. Lanti bringt mehr als 11.000 davon mit. Du musst nichts installieren, und sie funktionieren auch offline.
+Ein Zitierstil bestimmt, wie Zitationen und Literaturverzeichnis aussehen: APA, IEEE, Nature, GB/T 7714 oder der Stil, den deine Zeitschrift verlangt. Lanti bringt mehr als 11.000 davon mit. Du musst nichts installieren, und sie funktionieren auch offline.
 
 ### Einen Stil finden
 
@@ -570,7 +570,7 @@ Am Anfang jeder Zeile steht die ID des Stils. Die gibst du bei `--style` an.
 
 Klicke mit der rechten Maustaste auf die ausgewählten Artikel oder auf eine Sammlung und erstelle ein Literaturverzeichnis. Das geht auch für das ganze Projekt. Du siehst es vollständig, bevor du es kopierst, druckst oder als RTF, HTML oder Markdown speicherst. RTF lässt sich mit Word und LibreOffice öffnen. Fehlt bei einem Artikel das Jahr, ist er markiert, und mit einem Klick kannst du es ergänzen.
 
-Schnell kopieren geht so: Wähle die Artikel aus, drücke ⇧⌘C (Ctrl+Shift+C) für das Literaturverzeichnis oder ⌥⌘C (Ctrl+Alt+C) für das Zitat und füge es in deinen Text ein. Kursives bleibt kursiv. Den Stil, den du meistens brauchst, legst du in den Einstellungen fest.
+Schnell kopieren geht so: Wähle die Artikel aus, drücke ⇧⌘C (Ctrl+Shift+C) für das Literaturverzeichnis oder ⌥⌘C (Alt+Shift+C) für die Zitation und füge alles in deinen Text ein. Kursives bleibt kursiv. Den Stil, den du meistens brauchst, legst du in den Einstellungen fest.
 
 Was du eingefügt hast, ändert sich nicht von selbst. Zitierst du später noch einen Artikel, kopiere das Literaturverzeichnis noch einmal.
 
@@ -585,7 +585,7 @@ Der erste Befehl schreibt das Literaturverzeichnis des ganzen Projekts in eine D
 
 ### Ein Stil für das ganze Projekt
 
-Trage den Stil in `lanti.toml` im Projektordner ein, und alle, die am Projekt arbeiten, bekommen dieselben Zitate:
+Trage den Stil in `lanti.toml` im Projektordner ein, und alle, die am Projekt arbeiten, bekommen dieselben Zitationen:
 
 ```toml
 style = "apa"
@@ -973,13 +973,13 @@ Eine `.bib`-, RIS- oder andere Literaturdatei für sich, ohne Projekt.
 | `lanti lib file duplicates DATEI` | Artikel, die mehr als einmal darin stehen |
 | `lanti default-app` | Welche App PDFs und Literaturdateien öffnet; `--set bib,ris` legt Lanti dafür fest |
 
-### Zitate und Literaturverzeichnisse
+### Zitationen und Literaturverzeichnisse
 
 Artikel aus deiner Bibliothek, ausgegeben in einem [Zitierstil](https://lanti.reify.ing/de/docs/styles/).
 
 | Befehl | Was er tut |
 |---|---|
-| `lanti lib cite KEY…` | Das Zitat, zum Beispiel `(Vaswani et al., 2017)` |
+| `lanti lib cite KEY…` | Die Zitation, zum Beispiel `(Vaswani et al., 2017)` |
 | `lanti lib cite KEY… --bibliography` | Das Literaturverzeichnis dieser Artikel; ohne Schlüssel das des ganzen Projekts |
 | `lanti lib cite --collection PFAD` | Das Literaturverzeichnis einer Sammlung |
 | `lanti lib style search WÖRTER…` | Einen Stil nach Namen suchen; `--kind numeric` und `--field biology` grenzen die Suche ein |
@@ -1062,7 +1062,7 @@ Drücke ⇧⌘P (Ctrl+Shift+P) für „Alle Befehle“ und tippe einen Namen, um
 | Suchen | ⌘F | Ctrl+F | Ctrl+F |
 | Kopiertes hinzufügen: eine Kennung, Adresse oder Literaturangabe | ⌘V | Ctrl+V | Ctrl+V |
 | Ausgewählte Artikel ausschneiden, kopieren | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
-| Literaturverzeichnis, Zitat kopieren | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Ctrl+Alt+C | Ctrl+Shift+C, Ctrl+Alt+C |
+| Literaturverzeichnis, Zitation kopieren | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Alles auswählen | ⌘A | Ctrl+A | Ctrl+A |
 | In den Papierkorb legen | ⌫ | Delete | Delete |
 | Löschen widerrufen, innerhalb von 6 Sekunden | ⌘Z | Ctrl+Z | Ctrl+Z |
@@ -1233,7 +1233,7 @@ Das Suchfeld der Bibliothek umfasst nur die Angaben zu den Artikeln. In einem ge
 
 ### Kann ich in Word zitieren?
 
-Ja, durch Einfügen. Wähle die Artikel aus, kopiere ihr Zitat oder Literaturverzeichnis im gewünschten Stil und füge es ein. Für Word, LibreOffice und Google Docs gibt es kein Plugin, deshalb ändert sich das Eingefügte nicht von selbst. Wie es geht, steht unter [Zitierstile](https://lanti.reify.ing/de/docs/styles/#bibliography). Für LaTeX, Typst und Markdown siehe [Zitieren](https://lanti.reify.ing/de/docs/cite/#write).
+Ja, durch Einfügen. Wähle die Artikel aus, kopiere ihre Zitation oder das Literaturverzeichnis im gewünschten Stil und füge es ein. Für Word, LibreOffice und Google Docs gibt es kein Plugin, deshalb ändert sich das Eingefügte nicht von selbst. Wie es geht, steht unter [Zitierstile](https://lanti.reify.ing/de/docs/styles/#bibliography). Für LaTeX, Typst und Markdown siehe [Zitieren](https://lanti.reify.ing/de/docs/cite/#write).
 
 ### Gibt es eine App fürs Handy?
 
