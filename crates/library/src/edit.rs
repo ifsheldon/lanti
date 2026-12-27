@@ -4,11 +4,12 @@
 //! scan) and writes it back atomically, in the canonical form (spec 4.4, 4.5); an edit that changes
 //! nothing writes nothing.
 
-use crate::bibtex::{Entry, VENUES, is_entry_type, is_field_name};
-use crate::item::{read_bib, read_metadata, write_bib, write_metadata};
+use crate::bibtex::{Entry, VENUES, is_entry_type, is_field_name, parse_loose};
+use crate::item::{BIB_FILE, read_bib, read_metadata, write_bib, write_metadata};
 use crate::metadata::Metadata;
 use crate::tags::Change;
-use crate::{Error, Result, guard, key, kind, latex};
+use crate::{Error, Result, fsio, guard, key, kind, latex};
+use ref_formats::bibtex_edit;
 use std::path::Path;
 
 /// Change `metadata.toml` with `f`, which says whether there is something to write.
@@ -97,13 +98,20 @@ pub(crate) fn names(e: &Entry, key: &str) -> bool {
     NAMING.iter().any(|f| e.clean(f).is_some_and(|k| key::same(&k, key)))
 }
 
-/// The item in `dir` names the entry `new` where it named `old`.
+/// The item in `dir` names the entry `new` where it named `old`. It isn't the item that was asked about,
+/// so its `ref.bib` keeps every other byte, whoever wrote it.
 pub(crate) fn name_anew(dir: &Path, old: &str, new: &str) -> Result<()> {
-    entry(dir, |e| {
-        let to: Vec<&str> = NAMING.into_iter().filter(|f| e.clean(f).is_some_and(|k| key::same(&k, old))).collect();
-        to.iter().for_each(|f| e.set(f, new));
-        Ok(!to.is_empty())
-    })
+    let _lock = guard::item(dir)?;
+    let was = read_bib(dir)?.0;
+    let mut text = was.clone();
+    for field in NAMING {
+        // Read anew for each: what the one before changed moved the places after it.
+        let file = parse_loose(&text);
+        if let Some(e) = file.entries.first().filter(|e| e.entry.clean(field).is_some_and(|k| key::same(&k, old))) {
+            text = bibtex_edit::set_field(&text, e, field, new).map_err(|e| Error::new("unparseable", e.to_string()).at(dir.join(BIB_FILE)))?;
+        }
+    }
+    if text == was { Ok(()) } else { fsio::write_atomic(&dir.join(BIB_FILE), text.as_bytes()) }
 }
 
 /// A field's text to edit: as the canonical `ref.bib` writes it (accents as characters; braces,

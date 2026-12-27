@@ -5,6 +5,7 @@ use super::{ProjectArgs, schema};
 use crate::Global;
 use crate::out::{Fail, line, print_json};
 use clap::Args;
+use lanti_library::item::BIB_FILE;
 use lanti_library::rename;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -42,8 +43,11 @@ pub struct LibRenameDoc {
     moves: Vec<MoveDoc>,
     /// Files in the folder rewritten (ref.bib always).
     writes: Vec<String>,
+    /// Files of other items whose `crossref` or `xref` names the item, by its new key now, relative to the project root.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    crossrefs: Vec<String>,
     dry_run: bool,
-    /// Links to the item that couldn't be made right after it.
+    /// Links to the item, and `crossref`s, that couldn't be made right after it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     bad_links: Vec<BadLinkDoc>,
 }
@@ -70,6 +74,7 @@ pub(super) fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result
         to: rel(&p.root, &what.to),
         moves: what.moves.into_iter().map(|(from, to)| MoveDoc { from, to }).collect(),
         writes: what.rewritten,
+        crossrefs: what.naming.iter().map(|dir| rel(&p.root, &dir.join(BIB_FILE))).collect(),
         dry_run: a.dry_run,
         bad_links: bad,
     };
@@ -82,6 +87,9 @@ pub(super) fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result
         }
         for w in &doc.writes {
             line(format!("  {w} rewritten"))?;
+        }
+        for c in &doc.crossrefs {
+            line(format!("  {c} rewritten (its crossref)"))?;
         }
     }
     let mut exit = None;

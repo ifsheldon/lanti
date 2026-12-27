@@ -199,7 +199,13 @@ fn a_merge_keeps_what_was_only_pointed_at() {
     // Renamed, it is named by its new key.
     lib(&["rename", "proc1", "proc9"]);
     whole(&lib(&["bib", "paper"]));
-    std::fs::write(dir.join("refs/paper/ref.bib"), "@inproceedings{paper,\n  title = {A Paper},\n  crossref = {proc9},\n}\n").unwrap();
-    lib(&["rename", "proc9", "proc3"]);
-    assert!(read(dir.join("refs/paper/ref.bib")).contains("crossref = {proc3}"));
+    let paper = "% mine\r\n@inproceedings{paper,\r\n  crossref={proc9},   title = {A Paper},\r\n}\r\n";
+    std::fs::write(dir.join("refs/paper/ref.bib"), paper).unwrap();
+    // Said beforehand and after; nothing else of the file changes.
+    for how in [&["--dry-run"][..], &[]] {
+        assert_eq!(read(dir.join("refs/paper/ref.bib")), paper);
+        let done: serde_json::Value = serde_json::from_str(&lib(&[&["rename", "proc9", "proc3", "--json"], how].concat())).unwrap();
+        assert_eq!(done["crossrefs"], serde_json::json!(["refs/paper/ref.bib"]));
+    }
+    assert_eq!(read(dir.join("refs/paper/ref.bib")), paper.replace("proc9", "proc3"));
 }

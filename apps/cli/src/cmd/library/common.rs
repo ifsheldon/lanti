@@ -7,7 +7,7 @@ use crate::meta::exit_of;
 use crate::out::{BIN, Fail, about, err_line, note};
 use lanti_library::columns::{Column, Date};
 pub(super) use lanti_library::project::rel;
-use lanti_library::item::is_own_file;
+use lanti_library::item::{BIB_FILE, is_own_file};
 use lanti_library::link::Unlinked;
 use lanti_library::listing::short_people;
 use lanti_library::transfer::{self, What};
@@ -274,11 +274,18 @@ pub(super) fn summary(i: &Item) -> ItemSummary {
     }
 }
 
-/// A link, or a file beside a collection's items, that couldn't be copied, moved or made right; or the project file, when what is related there couldn't be.
+/// A link, or a file beside a collection's items, that couldn't be copied, moved or made right; or the project file, when what is related there couldn't be, or another item's ref.bib, when its crossref couldn't be.
 #[derive(Serialize, JsonSchema)]
 pub struct BadLinkDoc {
     pub(super) path: String,
     pub(super) message: String,
+}
+
+impl BadLinkDoc {
+    /// It is another item's `ref.bib`.
+    fn is_crossref(&self) -> bool {
+        Path::new(&self.path).ends_with(BIB_FILE)
+    }
 }
 
 pub(super) fn bad_links(root: &Path, bad: &[Unlinked]) -> Vec<BadLinkDoc> {
@@ -290,15 +297,27 @@ pub(super) fn bad_links(root: &Path, bad: &[Unlinked]) -> Vec<BadLinkDoc> {
 /// else hears of them, and doesn't take it for not done (3) and do it again.
 pub(super) fn warn_of_links(bad: &[BadLinkDoc], dry_run: bool, first_exit: &mut Option<u8>) {
     for b in bad {
-        let what = if b.path == brand::PROJECT_FILE { "what is related in" } else { "the link" };
+        let what = match b {
+            _ if b.path == brand::PROJECT_FILE => "what is related in",
+            _ if b.is_crossref() => "the crossref in",
+            _ => "the link",
+        };
         warn(format!("{what} {} {}: {}", b.path, if dry_run { "wouldn't be right" } else { "isn't right" }, b.message));
     }
     if !bad.is_empty() && first_exit.is_none() {
-        let links = if bad.len() == 1 { "1 link".to_string() } else { format!("{} links", bad.len()) };
-        warn(if dry_run {
-            format!("the rest would be done, but {links} couldn't be put right (exit status 1)")
-        } else {
-            format!("the rest is done, but {links} couldn't be put right (exit status 1); `{BIN} lib check` lists the links that lead nowhere")
+        let crossrefs = bad.iter().filter(|b| b.is_crossref()).count();
+        let what = match bad.len() {
+            _ if crossrefs > 0 && crossrefs < bad.len() => "what is above".to_string(),
+            1 if crossrefs > 0 => "1 crossref".to_string(),
+            1 => "1 link".to_string(),
+            n if crossrefs > 0 => format!("{n} crossrefs"),
+            n => format!("{n} links"),
+        };
+        warn(match dry_run {
+            true => format!("the rest would be done, but {what} couldn't be put right (exit status 1)"),
+            // It doesn't look at a crossref.
+            false if crossrefs == bad.len() => format!("the rest is done, but {what} couldn't be put right (exit status 1)"),
+            false => format!("the rest is done, but {what} couldn't be put right (exit status 1); `{BIN} lib check` lists the links that lead nowhere"),
         });
         *first_exit = Some(exit_of("bad_links"));
     }
