@@ -10,12 +10,11 @@ use crate::library::{errors, name_of};
 use crate::library::backend::jobs::Job;
 use crate::tokens;
 use lanti_library::delete::Trash;
-use lanti_styles::{LARGEST, Problem, check};
+use lanti_styles::{Problem, check};
 use reader_i18n::t;
 use rune::{El, TextStyle, Tx, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit};
 use rune_theme_opencode::icons as ic;
-use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 /// How many things a style has that aren't known are named.
@@ -54,20 +53,13 @@ fn line(p: &Problem) -> String {
     if p.message.ends_with('?') { said.trim_end_matches(['.', '。', '।']).to_owned() } else { said }
 }
 
-/// The file's text, never more than a style can have.
-fn read(file: &Path) -> lanti_library::Result<String> {
-    let wrong = |e: std::io::Error| lanti_library::Error::io(file, e);
-    let mut text = String::new();
-    let n = std::fs::File::open(file).map_err(wrong)?.take(LARGEST).read_to_string(&mut text).map_err(wrong)?;
-    if u64::try_from(n).is_ok_and(|n| n < LARGEST) { Ok(text) } else { Err(lanti_library::Error::new("too_large", t::library_style_too_large()).at(file)) }
-}
-
 /// Reads `file` and, sound, puts it with the person's own; `over`: one there already may go.
 fn take(file: &Path, over: bool) -> Came {
     let refused = |why: String| Came::Refused { file: name_of(file), why };
-    let xml = match read(file) {
+    let xml = match lanti_styles::read(file) {
         Ok(x) => x,
-        Err(e) => return refused(errors::why(&e)),
+        Err(e) if e.kind() == std::io::ErrorKind::FileTooLarge => return refused(t::library_style_too_large().to_owned()),
+        Err(e) => return refused(errors::why(&lanti_library::Error::io(file, e))),
     };
     let styles = sheet::styles();
     let found = check(&xml, &styles);

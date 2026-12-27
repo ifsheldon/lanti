@@ -1007,7 +1007,7 @@ fn table() -> Vec<Command> {
         plain("Edit", msg::LIBRARY_COPY_KEY, crate::library::hooks::commands::copy_key).after_standard().when(crate::library::hooks::commands::has_selection),
         plain("Edit", msg::LIBRARY_COPY_BIBTEX, crate::library::hooks::commands::copy_bibtex).after_standard().when(crate::library::hooks::commands::has_selection),
         item("Edit", msg::LIBRARY_COPY_BIBLIOGRAPHY, same("mod+shift+c"), crate::library::hooks::commands::copy_bibliography).id_("library-copy-bibliography").after_standard().when(|s| crate::library::hooks::ON_DISK && crate::library::hooks::commands::has_selection(s)),
-        item("Edit", msg::LIBRARY_COPY_CITATION, per("cmd+alt+c", "ctrl+alt+c", "ctrl+alt+c"), crate::library::hooks::commands::copy_citation).id_("library-copy-citation").after_standard().when(|s| crate::library::hooks::ON_DISK && crate::library::hooks::commands::has_selection(s)),
+        item("Edit", msg::LIBRARY_COPY_CITATION, per("cmd+alt+c", "shift+alt+c", "shift+alt+c"), crate::library::hooks::commands::copy_citation).id_("library-copy-citation").after_standard().when(|s| crate::library::hooks::ON_DISK && crate::library::hooks::commands::has_selection(s)),
         // Delete and Backspace, with the table (not a field) taking the keys.
         item("Edit", crate::library::hooks::commands::MOVE, same("backspace, delete"), crate::library::hooks::commands::delete).id_("library-delete").after_standard().when(crate::library::hooks::commands::can_delete),
         item("Edit", msg::LIBRARY_FILE_DELETE, same("backspace, delete"), crate::library::hooks::reference_file::delete).id_("file-delete").after_standard().when(crate::library::hooks::reference_file::can_delete),

@@ -548,7 +548,7 @@ fn preview(p: &Picker, k: &Kit) -> El {
 /// The language: to choose, or why there is nothing to.
 fn language(s: &App, p: &Picker, k: &Kit) -> El {
     let tk = tokens::tokens(k.dark);
-    let said = |words: String| text(words).font(k.ty.ui).color(tk.text_muted).wrap().shrink().min_w(0.0);
+    let said = |words: String| text(words).font(k.ty.ui).color(tk.text_muted).nowrap().shrink().min_w(0.0);
     let tongue = p.preview.now().or_else(|| p.preview.last()).and_then(|r| r.as_ref().ok()).map(|l| &l.tongue);
     match tongue {
         None => el(),

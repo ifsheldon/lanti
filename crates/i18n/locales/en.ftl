@@ -5785,7 +5785,7 @@ library-style-language = Language
 # Citation styles: in place of the language button, for a style that is always in one language; { $language } is its name.
 library-style-language-set = Language: { $language }, set by the style
 # Citation styles: in place of the language button, for a style that writes each paper in the paper’s own language: Chinese ones end a long list of authors with 等, English ones with et al.
-library-style-language-each = Language: each item’s own, “等” for Chinese and “et al.” for English
+library-style-language-each = Language: each item’s own
 # Citation styles: the picker’s main button.
 library-style-use = Use this style
 # Citation styles: button under the list, which chooses a .csl file.
