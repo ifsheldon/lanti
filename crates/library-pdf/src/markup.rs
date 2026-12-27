@@ -87,7 +87,7 @@ fn font_named(name: &str) -> Option<FontSpec> {
 /// The colour under `key`: `#rrggbb`, or a name in the shade its kind of mark has.
 fn rgb(a: &Annotation, key: &str) -> Option<[f64; 3]> {
     let c = a.get(key).and_then(Json::as_str)?;
-    color::parse(c, a.kind()).map(|c| c.map(|v| f64::from(v) / 255.0))
+    color::parse(c, color::Shade::of(a.kind())).map(|c| c.map(|v| f64::from(v) / 255.0))
 }
 
 /// A colour as the file writes it.

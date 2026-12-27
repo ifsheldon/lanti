@@ -53,7 +53,7 @@ fn no_place(r: &ItemRef, flags: &[(&str, bool)]) -> Result<(), Fail> {
 
 /// A colour given for a mark of `kind`: a name (the app's shade of it for that kind) or `#rrggbb`.
 fn color(c: &str, kind: &str) -> Result<[f64; 3], Fail> {
-    lanti_library::color::parse(c, kind).map(|c| c.map(|v| f64::from(v) / 255.0)).ok_or_else(|| Fail::usage(format!("a colour is {}: not {c}", lanti_library::color::accepted())))
+    lanti_library::color::parse(c, lanti_library::color::Shade::of(kind)).map(|c| c.map(|v| f64::from(v) / 255.0)).ok_or_else(|| Fail::usage(format!("a colour is {}: not {c}", lanti_library::color::accepted())))
 }
 
 /// `--fill`: a colour, or `none`.

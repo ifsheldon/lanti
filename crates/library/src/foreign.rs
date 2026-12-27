@@ -2,7 +2,7 @@
 //! pages (`lanti-library-pdf`): both write dates, fonts and a text box's look alike.
 
 use crate::annotation::{Annotation, Json};
-use crate::color;
+use crate::color::{self, Shade};
 use std::fmt::Write as _;
 
 /// What marks another program was told not to show are counted under.
@@ -111,7 +111,7 @@ impl Style {
         for (k, v) in css.split(';').filter_map(|d| d.split_once(':')) {
             let v = v.trim();
             match k.trim().to_ascii_lowercase().as_str() {
-                "color" => self.color = self.color.or_else(|| color::parse(v, "")),
+                "color" => self.color = self.color.or_else(|| color::parse(v, Shade::Dark)),
                 "font-size" => self.size = self.size.or_else(|| points(v)),
                 "font-family" => self.family(v),
                 // `12pt Helvetica`, `Helvetica 12pt`, and `'Times New Roman',serif 9pt`.

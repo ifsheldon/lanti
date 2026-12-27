@@ -17,7 +17,8 @@ use crate::annotate::{self, num};
 use crate::annotation::{Annotation, Json};
 use crate::foreign::{STANDARD, Style, UNSEEN, is_own_id, iso_date, join_reply, pdf_date};
 use crate::look::{self, ENDS, TEXT_SIZE, WIDTH, has_line, lists, nums, on_text, usual_opacity};
-use crate::{Error, Result, color};
+use crate::color::{self, Shade};
+use crate::{Error, Result};
 use roxmltree::{Document, Node, ParsingOptions};
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
@@ -158,7 +159,7 @@ fn around(v: &[f64], by: f64) -> Option<[f64; 4]> {
 }
 
 fn rgb(a: &Annotation, key: &str) -> Option<[u8; 3]> {
-    color::parse(word(a, key)?, a.kind())
+    color::parse(word(a, key)?, Shade::of(a.kind()))
 }
 
 fn code(c: [u8; 3]) -> String {
@@ -441,7 +442,7 @@ fn json(v: &[f64]) -> Json {
 fn mark(n: Node<'_, '_>, kind: &str) -> Option<Annotation> {
     let attr = |k: &str| n.attribute(k).map(str::trim).filter(|v| !v.is_empty());
     let one = |k: &str| attr(k).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite());
-    let shade = |k: &str| attr(k).filter(|v| v.starts_with('#')).and_then(|v| color::parse(v, kind));
+    let shade = |k: &str| attr(k).filter(|v| v.starts_with('#')).and_then(|v| color::parse(v, Shade::of(kind)));
     let mut a = Annotation::default();
     let mut set = |k: &str, v: Json| a.set(k, v);
     let page = attr("page")?.parse::<u64>().ok()?;
@@ -574,7 +575,7 @@ fn mark(n: Node<'_, '_>, kind: &str) -> Option<Annotation> {
 
 /// An element's [`Style`].
 fn style_of(n: Node<'_, '_>) -> Style {
-    let mut s = Style { color: n.attribute("TextColor").and_then(|c| color::parse(c, "")), size: n.attribute("FontSize").and_then(|v| v.parse().ok()), ..Style::default() };
+    let mut s = Style { color: n.attribute("TextColor").and_then(|c| color::parse(c, Shade::Dark)), size: n.attribute("FontSize").and_then(|v| v.parse().ok()), ..Style::default() };
     if let Some(rich) = child(n, "contents-richtext") {
         for css in rich.descendants().filter_map(|d| d.attribute("style")) {
             s.css(css);

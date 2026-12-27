@@ -8,7 +8,7 @@
 
 use crate::app::App;
 use crate::edit::markup::COLORS;
-use lanti_library::color::{ORANGE, PINK, hex, parse};
+use lanti_library::color::{ORANGE, PINK, Shade, hex, parse};
 use reader_i18n::t;
 use rune::{Color, El, TextEdit, Tx, row};
 use rune_kit::{Button, ButtonVariant, ColorPicker, Dialog, Hsv, Kit};
@@ -28,7 +28,7 @@ thread_local! {
 }
 
 fn own() -> Vec<Rgb> {
-    crate::config::list(KEY).map_or_else(|| vec![ORANGE, PINK], |l| l.iter().filter_map(|c| parse(c, "")).collect())
+    crate::config::list(KEY).map_or_else(|| vec![ORANGE, PINK], |l| l.iter().filter_map(|c| parse(c, Shade::Dark)).collect())
 }
 
 fn keep(all: &[Rgb]) {

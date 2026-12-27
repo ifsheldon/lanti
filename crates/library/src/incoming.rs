@@ -4,7 +4,8 @@
 use crate::annotate;
 use crate::annotation::{Annotation, Json};
 use crate::look::nums;
-use crate::{Result, Run, color, xfdf};
+use crate::color::{self, Shade};
+use crate::{Result, Run, xfdf};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -168,7 +169,7 @@ fn close(a: &Json, b: &Json) -> bool {
     match (a, b) {
         (Json::Arr(a), Json::Arr(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| close(a, b)),
         (Json::Num(_), Json::Num(_)) => a.as_f64().zip(b.as_f64()).is_some_and(|(a, b)| (a - b).abs() < NEAR),
-        (Json::Str(x), Json::Str(y)) => x == y || color::parse(x, "").zip(color::parse(y, "")).is_some_and(|(x, y)| x.iter().zip(y).all(|(x, y)| x.abs_diff(y) <= 1)),
+        (Json::Str(x), Json::Str(y)) => x == y || color::parse(x, Shade::Dark).zip(color::parse(y, Shade::Dark)).is_some_and(|(x, y)| x.iter().zip(y).all(|(x, y)| x.abs_diff(y) <= 1)),
         _ => a == b,
     }
 }

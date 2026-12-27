@@ -79,7 +79,7 @@ pub fn set_place(a: &mut Annotation, quads: &[[f64; 8]]) {
 
 /// A colour given for a mark of `kind`, as the file writes it.
 pub fn color_of(c: &str, kind: &str) -> Result<String> {
-    color::parse(c, kind).map(color::hex).ok_or_else(|| Error::new("invalid_argument", format!("colour {c:?} isn't {}", color::accepted())))
+    color::parse(c, color::Shade::of(kind)).map(color::hex).ok_or_else(|| Error::new("invalid_argument", format!("colour {c:?} isn't {}", color::accepted())))
 }
 
 impl TextAnnotation {

@@ -12,7 +12,7 @@ use super::Own;
 use crate::app::App;
 use crate::edit::notes;
 use reader_i18n::t;
-use lanti_library::{Annotation, Json};
+use lanti_library::{Annotation, Json, color};
 use rune::{El, GrowthSpec, Key, KeyEvent, ScrollSpec, SurfaceFit, TextEdit, TextStyle, Tx, col, el, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar, ScrollBarStyle};
 use reader_ops::pdf::Ref;
@@ -87,7 +87,7 @@ fn kind(k: &str) -> &'static str {
 /// The colour's dot, as the swatches show it.
 fn dot(a: &Annotation, k: &Kit) -> Option<El> {
     let kind = a.kind();
-    let rgb = lanti_library::color::parse(field(a, "color")?, kind)?.map(|v| f64::from(v) / 255.0);
+    let rgb = color::parse(field(a, "color")?, color::Shade::of(kind))?.map(|v| f64::from(v) / 255.0);
     let c = crate::mark_color::dot(rgb, matches!(kind, "highlight" | "note"));
     notes::dot(Some([c.r, c.g, c.b]), k)
 }

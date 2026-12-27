@@ -40,7 +40,7 @@ pub fn usual_opacity(kind: &str) -> f64 {
 /// Its colour when the record doesn't say, in the shade its kind has: yellow for a mark on text and
 /// a note, black for what is drawn.
 pub fn usual_color(kind: &str) -> [u8; 3] {
-    color::parse(if on_text(kind) || kind == "note" { "yellow" } else { "black" }, kind).unwrap_or_default()
+    color::parse(if on_text(kind) || kind == "note" { "yellow" } else { "black" }, color::Shade::of(kind)).unwrap_or_default()
 }
 
 /// An array's numbers.

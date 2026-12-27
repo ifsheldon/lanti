@@ -20,13 +20,22 @@ pub const NAMED: [(&str, [u8; 3], [u8; 3]); 8] = [
 pub const ORANGE: [u8; 3] = [0xff, 0x72, 0x04];
 pub const PINK: [u8; 3] = [0xf2, 0x4b, 0x9a];
 
-/// Whether a mark of `kind` takes the light shade of a named colour.
-fn light(kind: &str) -> bool {
-    matches!(kind, "highlight" | "note")
+/// Which of a named colour's two is meant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shade {
+    Light,
+    Dark,
 }
 
-/// `#rrggbb` (or `#rgb`), or a name, as a mark of `kind` has it.
-pub fn parse(s: &str, kind: &str) -> Option<[u8; 3]> {
+impl Shade {
+    /// The one a mark of `kind` has.
+    pub fn of(kind: &str) -> Shade {
+        if matches!(kind, "highlight" | "note") { Shade::Light } else { Shade::Dark }
+    }
+}
+
+/// `#rrggbb` (or `#rgb`), or a name, in its `shade`.
+pub fn parse(s: &str, shade: Shade) -> Option<[u8; 3]> {
     let s = s.trim();
     if let Some(h) = s.strip_prefix('#') {
         if !h.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -40,7 +49,10 @@ pub fn parse(s: &str, kind: &str) -> Option<[u8; 3]> {
             _ => None,
         };
     }
-    NAMED.iter().find(|n| n.0.eq_ignore_ascii_case(s)).map(|n| if light(kind) { n.1 } else { n.2 })
+    NAMED.iter().find(|n| n.0.eq_ignore_ascii_case(s)).map(|n| match shade {
+        Shade::Light => n.1,
+        Shade::Dark => n.2,
+    })
 }
 
 /// As the file writes it.
