@@ -11,6 +11,7 @@ use reader_i18n::t;
 use lanti_library::Collection;
 use lanti_library::ingest::folder::Found;
 use lanti_library::ingest::{self, AddOptions, Input, Request};
+use lanti_library::transfer;
 use rune::Tx;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -193,11 +194,30 @@ pub fn drop_on_item(s: &mut App, files: &[PathBuf], id: &str) {
         && bare
         && lanti_library::ingest::looks_like_pdf(one).unwrap_or(false)
     {
-        let req = Request { label: one.to_string_lossy().into_owned(), input: Input::Pdf(one.clone()), lost: Vec::new() };
-        enqueue(s, vec![req], AddOptions { to: Some(key), ..AddOptions::default() });
+        enqueue(s, vec![pdf(one.clone())], AddOptions { to: Some(key), ..AddOptions::default() });
         return;
     }
     drop_files(s, files, Some(collection));
+}
+
+/// Add PDF…: a file picked for the item selected, which has none; then as if dropped on it.
+pub fn pick_pdf(s: &mut App, tx: &mut Tx) {
+    let Some(root) = shown_root(s) else { return };
+    let Some(item) = s.library.selected_item().filter(|i| i.wants_pdf()) else { return };
+    let options = rune::FileDialogOptions { title: t::library_add_pdf().trim_end_matches('…').trim_end().to_string(), ..Default::default() }.filter("PDF", &["pdf"]);
+    s.library.ingest.picking = Some((root, transfer::What::Item(item.key.clone())));
+    tx.open_file(crate::files::native_open_options(options), |s: &mut App, picked, _tx| {
+        let Some((root, transfer::What::Item(key))) = s.library.ingest.picking.take() else { return };
+        match picked {
+            Ok(Some(file)) => enqueue_to(s, root, vec![pdf(file)], AddOptions { to: Some(key), ..AddOptions::default() }),
+            Ok(None) => {}
+            Err(e) => s.library.failed = Some(Failed { title: t::file_dialog_failed().to_string(), details: Some(e.to_string()), shown: false }),
+        }
+    });
+}
+
+fn pdf(file: PathBuf) -> Request {
+    Request { label: file.to_string_lossy().into_owned(), input: Input::Pdf(file), lost: Vec::new() }
 }
 
 /// Files dropped on another project's row in the sidebar (spec 10): into its top level. By

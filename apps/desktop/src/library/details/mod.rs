@@ -240,6 +240,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
     let status = remember::all_read(s, items).map(|read| {
         small(Button::new(if read { t::library_mark_unread() } else { t::library_mark_read() })).icon(if read { &UNREAD } else { &READ }).on_press(super::toggle_read).build(k).key("library-read")
     });
+    let again = items.iter().any(|i| i.incomplete).then(|| small(Button::new(t::library_look_up_again())).on_press(complete::start).build(k).key("library-complete"));
     // The items themselves, as the row menu's; another project's are never this one's to delete.
     let trash = items.iter().any(|i| !i.outside).then(|| Button::new(trash::words::MOVE.text()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).icon(&ic::TRASH).on_press(trash::trash_targets).build(k).key("library-trash"));
     col()
@@ -249,7 +250,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
         .py(16.0)
         .gap(12.0)
         .child(text(t::library_selected_count(n as u64)).font(rune::TextStyle::new(17.0, 600.0).lh(24.0)).color(c.text_strong))
-        .child(row().w_full().gap(8.0).flex_wrap().child(bib).child(keys).children(status))
+        .child(row().w_full().gap(8.0).flex_wrap().child(bib).child(keys).children(status).children(again))
         .children(trash.map(|t| row().w_full().child(t)))
 }
 
@@ -257,6 +258,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
 fn actions(s: &App, item: &Item, k: &Kit) -> El {
     let has = super::main_attachment(item).is_some();
     let open = has.then(|| Button::new(t::library_open()).variant(ButtonVariant::Submit).control_size(ControlSize::Small).icon(&ic::FILE_DOCUMENT).on_press(super::open_selected).build(k).key("library-open"));
+    let add = (super::ON_DISK && !item.outside && item.wants_pdf()).then(|| Button::new(t::library_add_pdf()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).icon(&ic::PLUS).on_press(super::ingest::pick_pdf).build(k).key("library-add-pdf"));
     let bib = Button::new(t::library_copy_bibtex()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::copy_bibtex).build(k).key("library-copy-bib");
     let status = read_toggle(s, item, k);
     let reveal = IconButton::new(&ic::FOLDER).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(reveal_words()).on_press(super::reveal).build(k).key("library-reveal");
@@ -268,7 +270,7 @@ fn actions(s: &App, item: &Item, k: &Kit) -> El {
         .on_press(|s: &mut App| shown_fields::menu(s, None, crate::own_menu::At::Under("library-choose-fields".into())))
         .build(k)
         .key("library-choose-fields");
-    row().w_full().gap(8.0).center_y().children(open).child(bib).child(el().grow(1.0)).child(row().gap(4.0).children(status).children(super::ON_DISK.then_some(reveal)).child(choose))
+    row().w_full().gap(8.0).center_y().children(open).children(add).child(bib).child(el().grow(1.0)).child(row().gap(4.0).children(status).children(super::ON_DISK.then_some(reveal)).child(choose))
 }
 
 /// The reading status as a mark, a different shape for each so a press visibly changes it: an

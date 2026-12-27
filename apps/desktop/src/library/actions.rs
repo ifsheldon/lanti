@@ -26,6 +26,11 @@ pub fn main_attachment(item: &Item) -> Option<PathBuf> {
     item.main_attachment().filter(|n| item.files.iter().any(|f| f == n)).map(|n| item.dir.join(n))
 }
 
+/// The item's page on the web, when it is one the browser can be sent to.
+pub(super) fn web_page(item: &Item) -> Option<String> {
+    item.bib.as_ref().and_then(lanti_library::ids::web_page).filter(|page| crate::open_url::allowed(page))
+}
+
 /// Open the item's main attachment in a tab, or say why it can't be.
 pub fn open_item(s: &mut App, index: usize, tx: &mut Tx) {
     let Some(item) = s.library.data.as_ref().and_then(|d| d.lib.items.get(index)) else { return };
@@ -125,6 +130,20 @@ pub fn targets(s: &App) -> Vec<&Item> {
         return picked;
     }
     st.selected().map(|i| &d.lib.items[i]).into_iter().collect()
+}
+
+/// The library shows, with the item in `dir` of the project at `root` selected: now, or once that
+/// project is read.
+pub(super) fn go_to(s: &mut App, root: &Path, dir: &Path, tx: &mut Tx) {
+    show(s);
+    let here = s.library.data.as_ref().is_some_and(|d| d.lib.project.root == root) && !s.library.stale();
+    if here && s.library.data.as_ref().is_some_and(|d| d.at(dir).is_some()) {
+        return ingest::reveal(s, dir, tx);
+    }
+    if !here {
+        switch(s, root.to_path_buf());
+    }
+    s.library.reveal_after = Some((root.to_path_buf(), dir.to_path_buf()));
 }
 
 /// Mark the selected items read, or unread once they all are (the details pane, the row's menu).

@@ -139,6 +139,11 @@ impl Adds {
     /// `root`: the project shown.
     pub(in crate::library) fn follow(&mut self, root: Option<&Path>, moved: &Moved) {
         self.added.iter_mut().for_each(|dir| moved.follow(dir));
+        if let Some((root, what)) = &mut self.picking
+            && let Some((there, now)) = moved.what(root, what)
+        {
+            (*root, *what) = (there.to_path_buf(), now);
+        }
         if let Some(root) = root {
             self.tally.follow(root, moved);
             self.failures.iter_mut().for_each(|f| f.follow(root, moved));

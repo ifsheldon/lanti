@@ -3392,6 +3392,7 @@ library-copy-key = Copiar chave de citação
 library-copy-bibtex = Copiar BibTeX
 library-couldnt-copy-bibtex = Não foi possível copiar o BibTeX
 library-open = Abrir
+library-add-pdf = Adicionar PDF…
 library-no-attachment = Este item não tem anexo para abrir.
 library-attachment-missing = O anexo deste item não está neste computador.
 library-abstract = Resumo
@@ -3502,6 +3503,7 @@ library-open-existing = Abrir um projeto existente…
 library-not-found = Biblioteca não encontrada
 library-not-found-about = A pasta dela não está lá. Se estiver em uma unidade, conecte-a e tente de novo.
 library-try-again = Tentar de novo
+library-look-up-again = Buscar os dados de novo
 library-why-denied = O { $app } não tem permissão para usar “{ $name }”.
 library-why-privacy = O { $app } não tem permissão para usar “{ $name }”. Permita o acesso em Ajustes do Sistema.
 library-why-full = O disco está cheio.
@@ -3605,6 +3607,10 @@ library-label-with-state = { $name }, { $state }
 library-recent-searches = Pesquisas recentes
 library-rename-to = Renomear para { $key }
 library-couldnt-complete = Não foi possível completar { $key }
+library-couldnt-complete-n = { $count ->
+    [one] Não foi possível completar { $count } item
+   *[other] Não foi possível completar { $count } itens
+}
 library-more-tags = +{ $count }
 library-copy-keys = Copiar chaves de citação
 library-copied-keys = { $count ->
@@ -3715,6 +3721,7 @@ library-browser = Salvar pelo navegador
 library-browser-taken = Outro programa está usando a porta { $port }, por isso o navegador não consegue acessar o { $app }. Encerre esse programa e tudo volta a funcionar.
 library-browser-failed = O navegador não consegue acessar o { $app }: { $error }
 library-new-collection = Nova coleção
+library-new-collection-with = Nova coleção…
 library-rename-collection = Renomear coleção
 library-collection-needs-name = Uma coleção precisa de um nome.
 library-collection-bad-character = O nome de uma coleção não pode ter / \ : * ? " < > |.

@@ -3392,6 +3392,7 @@ library-copy-key = Copia chiave di citazione
 library-copy-bibtex = Copia BibTeX
 library-couldnt-copy-bibtex = Impossibile copiare il BibTeX
 library-open = Apri
+library-add-pdf = Aggiungi PDF…
 library-no-attachment = Questo elemento non ha allegati da aprire.
 library-attachment-missing = L’allegato di questo elemento non è su questo computer.
 library-abstract = Abstract
@@ -3502,6 +3503,7 @@ library-open-existing = Apri un progetto esistente…
 library-not-found = Libreria non trovata
 library-not-found-about = La sua cartella non c’è. Se si trova su un’unità, collegala e riprova.
 library-try-again = Riprova
+library-look-up-again = Cerca di nuovo i dati
 library-why-denied = { $app } non ha il permesso di usare “{ $name }”.
 library-why-privacy = { $app } non ha il permesso di usare “{ $name }”. Consenti l’accesso in Impostazioni di Sistema.
 library-why-full = Il disco è pieno.
@@ -3605,6 +3607,10 @@ library-label-with-state = { $name }, { $state }
 library-recent-searches = Ricerche recenti
 library-rename-to = Rinomina in { $key }
 library-couldnt-complete = Impossibile completare { $key }
+library-couldnt-complete-n = { $count ->
+    [one] Impossibile completare { $count } elemento
+   *[other] Impossibile completare { $count } elementi
+}
 library-more-tags = +{ $count }
 library-copy-keys = Copia chiavi di citazione
 library-copied-keys = { $count ->
@@ -3715,6 +3721,7 @@ library-browser = Salvataggio dal browser
 library-browser-taken = Un altro programma usa la porta { $port }, quindi il browser non riesce a raggiungere { $app }. Esci da quel programma e tornerà a funzionare.
 library-browser-failed = Il browser non riesce a raggiungere { $app }: { $error }
 library-new-collection = Nuova raccolta
+library-new-collection-with = Nuova raccolta…
 library-rename-collection = Rinomina raccolta
 library-collection-needs-name = Una raccolta ha bisogno di un nome.
 library-collection-bad-character = Il nome di una raccolta non può contenere / \ : * ? " < > |.

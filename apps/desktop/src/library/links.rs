@@ -8,7 +8,7 @@ use super::backend::{moved, trash};
 use super::sidebar::collections;
 use super::{Pick, State, ask, errors, kit, notice};
 use crate::app::App;
-use crate::own_menu::{Item as MenuItem, Row, Rows};
+use crate::own_menu::{Item as MenuItem, Rows};
 use lanti_library::{Collection, Item};
 use lanti_library::link::{Link, Unlinked};
 use lanti_library::transfer::{Mode, What};
@@ -97,21 +97,25 @@ fn show_in(s: &mut App, path: &str, tx: &mut Tx) {
 
 // ---- Adding a link, taking out ----
 
-/// The row menu's "Add link to": the project's collections but those every item in `items` is
-/// in already. None when there's no other.
-pub(super) fn add_to(s: &App, items: &[&Item]) -> Option<MenuItem> {
-    let d = s.library.data.as_ref()?;
+/// The row menu's "Add link to": a new collection, and the project's but those every item in
+/// `items` is in already.
+pub(super) fn add_to(s: &App, items: &[&Item]) -> MenuItem {
     let trash = s.library.backend.trash.borrow();
-    let mut rows = Rows::new();
-    for n in &d.tree {
+    let mut rows = Rows::new().item(MenuItem::new("link-new", t::library_new_collection_with()).icon(&ic::FOLDER_ADD_LEFT)).group();
+    for (d, n) in s.library.data.iter().flat_map(|d| d.tree.iter().map(move |n| (d, n))) {
         let parts = collections::parts(&n.path);
         if trash.hides_collection(&d.lib.project.root, &n.path) || items.iter().all(|i| i.collections().any(|c| *c == parts)) {
             continue;
         }
         rows = rows.item(MenuItem::new(format!("link:{}", n.path), shown(&parts)));
     }
-    let rows: Vec<Row> = rows.done();
-    (super::ON_DISK && !rows.is_empty()).then(|| MenuItem::new("link", t::library_add_link_to()).icon(&ic::LINK).submenu(rows))
+    MenuItem::new("link", t::library_add_link_to()).icon(&ic::LINK).submenu(rows.done())
+}
+
+/// The selected items linked in a collection still to be made: its name is typed in the sidebar.
+pub(super) fn link_to_new(s: &mut App, tx: &mut Tx) {
+    let what = super::targets(s).into_iter().map(|i| What::Item(i.key.clone())).collect();
+    collections::start_new_with(s, tx, what);
 }
 
 /// The selected items linked in the collection `path` of their project.

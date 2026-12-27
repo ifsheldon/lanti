@@ -609,6 +609,7 @@ fn tab_menu(s: &mut App, id: u64, p: PointerPress, _tx: &mut Tx) {
         .item_if(other, Item::new("compare", t::compare_with_current_tab()).icon(&ic::OUTLINE_PAIR))
         // A file on disk to show; the browser's are held in the page.
         .item_if(cfg!(feature = "fs") && !s.tabs[i].start, Item::new("reveal", reveal).icon(&ic::FOLDER));
+    let rows = crate::library::hooks::tab_menu_items(s, id, rows);
     let rows = crate::windows::open::tab_items(s, id, rows);
     let rows = crate::groups::tab_items(s, id, rows).group()
         .item(Item::new("tabs-at", t::tab_position()).submenu(crate::rail::places(s, true)))
@@ -617,6 +618,7 @@ fn tab_menu(s: &mut App, id: u64, p: PointerPress, _tx: &mut Tx) {
         if crate::rail::pick(s, picked, tx) {
             return;
         }
+        if crate::library::hooks::tab_menu_pick(s, id, picked, tx) { return; }
         if crate::groups::pick(s, id, picked, tx) || crate::windows::open::pick(s, id, picked, tx) { return; }
         let at = s.tabs.iter().position(|t| t.id == id);
         let close: Vec<u64> = match (picked, at) {

@@ -89,6 +89,9 @@ pub struct LibShowDoc {
     editors: Vec<PersonDoc>,
     year: Option<String>,
     venue: Option<String>,
+    /// Its page on the web: the entry's `url`, else its DOI's or arXiv's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    web_page: Option<String>,
     /// Every BibTeX field as plain text (LaTeX resolved), by name.
     fields: BTreeMap<String, String>,
     tags: Vec<String>,
@@ -131,6 +134,7 @@ pub(super) fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
         editors: e.map_or_default(|e| people(&e.editors())),
         year: e.and_then(Entry::year),
         venue: e.and_then(Entry::venue),
+        web_page: e.and_then(lanti_library::ids::web_page),
         fields: e.map_or_default(|e| e.fields.iter().map(|f| (f.name.clone(), f.value.clean())).collect()),
         tags: i.tags.clone(),
         track: i.track.clone(),
@@ -158,6 +162,7 @@ pub(super) fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
     field("editors", e.map(|e| names(e.editors())));
     field("year", doc.year.clone());
     field("venue", doc.venue.clone());
+    field("web page", doc.web_page.clone());
     field("collection", Some(doc.collection.clone()));
     field("linked in", Some(doc.linked_in.join(", ")));
     field("outside", doc.outside.clone());

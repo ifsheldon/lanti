@@ -1,10 +1,9 @@
-//! A row's menu (a right-click, control-click, or the Menu key on the table): Open, Cut, Copy
-//! (`clip`), Add link to (`links`), Copy citation key, Copy BibTeX, Show in folder, Mark as read
-//! (or unread), and last, after a separator, Remove from the collection picked and, in the danger
-//! colour, Move to Trash, which is the item itself whatever is picked, as it says
-//! (interaction.md: destructive items go last). With several rows selected, the right-clicked one
-//! among them, all but Open and Show in folder act on them all; those, which make sense for one,
-//! aren't offered.
+//! A row's menu (a right-click, control-click, or the Menu key on the table), in groups that every
+//! menu here has in the same order, a line between (spec 10): opening it, reading it, sorting it,
+//! citing it, taking it away. What makes sense for one item isn't offered for several; the rest
+//! acts on all those selected, the right-clicked one among them. Last come Remove from the
+//! collection picked and, in the danger colour, Move to Trash, which is the item itself whatever is
+//! picked, as it says (interaction.md: destructive items go last).
 
 use crate::library::annotations::exchange;
 use crate::library::backend::{remember, trash};
@@ -58,7 +57,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
     let Some(item) = st.data.as_ref().map(|d| &d.lib.items[i]) else { return };
     let targets = crate::library::targets(s);
     let many = targets.len() > 1;
-    let (add_to, out_of) = (links::add_to(s, &targets), links::can_take_out(s, &targets));
+    let out_of = links::can_take_out(s, &targets);
     // What the Delete key does here, its shortcut on the row that says so: links go, by "Remove
     // from" or, where that isn't offered (a link below the collection picked, another project's
     // item among all of them), by "Remove these links"; items themselves go to the trash.
@@ -70,18 +69,17 @@ pub fn open(s: &mut App, id: &str, at: At) {
     // Mark as read or unread, for attachments whose status the library can keep: with several,
     // unread unless every one is read.
     let status = (many || has).then(|| remember::all_read(s, &targets)).flatten();
-    let mut rows = Rows::new()
+    // What an item without its PDF is opened by: the file first, or its page.
+    let bare = !many && !item.outside && item.wants_pdf() && crate::library::ON_DISK;
+    let page = (!many).then(|| crate::library::web_page(item)).flatten();
+    let incomplete = targets.iter().any(|i| i.incomplete);
+    let rows = Rows::new()
         .item_if(has && !many, MenuItem::new("open", t::library_open()).icon(&ic::FILE_DOCUMENT))
+        .item_if(bare, MenuItem::new("add-pdf", t::library_add_pdf()).icon(&ic::PLUS))
+        .item_if(page.is_some(), MenuItem::new("browser", t::media_open_in_browser()).icon(&ic::OUTLINE_GLOBE))
+        .item_if(!many && crate::library::ON_DISK, MenuItem::new("reveal", details::reveal_words()).icon(&ic::FOLDER))
         .group()
-        .item_if(crate::library::ON_DISK, MenuItem::new("cut", reader_i18n::t::cut()).shortcut_of("library-cut"))
-        .item_if(crate::library::ON_DISK, MenuItem::new("copy", reader_i18n::t::copy()).shortcut_of("library-copy"));
-    if let Some(add_to) = add_to {
-        rows = rows.item(add_to);
-    }
-    let rows = rows
-        .group()
-        .item(MenuItem::new("key", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
-        .item(MenuItem::new("bib", t::library_copy_bibtex()))
+        .item_if(status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(if status == Some(true) { &details::UNREAD } else { &details::READ }))
         .item_if(has && !many && crate::library::ON_DISK, MenuItem::new("annotations", t::library_annotation_list()).submenu(
             Rows::new()
                 .item(MenuItem::new("marked", t::library_export_marked_menu()))
@@ -90,8 +88,14 @@ pub fn open(s: &mut App, id: &str, at: At) {
                 .item(MenuItem::new("import", t::library_import_annotations()))
                 .done(),
         ))
-        .item_if(!many && crate::library::ON_DISK, MenuItem::new("reveal", details::reveal_words()).icon(&ic::FOLDER))
-        .item_if(status.is_some(), MenuItem::new("status", if status == Some(true) { t::library_mark_unread() } else { t::library_mark_read() }).icon(if status == Some(true) { &details::UNREAD } else { &details::READ }))
+        .group()
+        .item_if(crate::library::ON_DISK, MenuItem::new("cut", reader_i18n::t::cut()).shortcut_of("library-cut"))
+        .item_if(crate::library::ON_DISK, MenuItem::new("copy", reader_i18n::t::copy()).shortcut_of("library-copy"))
+        .item_if(crate::library::ON_DISK, links::add_to(s, &targets))
+        .item_if(incomplete && crate::library::ON_DISK, MenuItem::new("complete", t::library_look_up_again()).icon(&ic::REFRESH))
+        .group()
+        .item(MenuItem::new("key", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
+        .item(MenuItem::new("bib", t::library_copy_bibtex()))
         .group()
         .item_if(crate::library::ON_DISK && all_links && out_of.is_none(), on_delete(MenuItem::new("unlink", t::library_remove_links()), true))
         .item_if(out_of.is_some(), on_delete(MenuItem::new("take-out", t::library_take_out(out_of.unwrap_or_default())), all_links))
@@ -111,6 +115,14 @@ pub fn open(s: &mut App, id: &str, at: At) {
                     crate::library::open_item(s, i, tx);
                 }
             }
+            "add-pdf" => ingest::pick_pdf(s, tx),
+            "browser" => {
+                if let Some(page) = &page {
+                    crate::open_url::open(page, s.trace);
+                }
+            }
+            "complete" => ingest::complete::start(s, tx),
+            "link-new" => links::link_to_new(s, tx),
             "cut" => clip::cut_selection(s, tx),
             "copy" => clip::copy_selection(s, tx),
             "key" => crate::library::copy_key(s, tx),

@@ -10,7 +10,7 @@
 use super::backend::remember::{self, Status};
 use super::backend::{Backend, jobs};
 use super::tabs::{self, Front};
-use super::{KEEP_SHOWN, annotations, details, ingest, kit};
+use super::{KEEP_SHOWN, annotations, details, kit};
 use crate::app::App;
 use crate::background::Lane;
 use crate::own_menu::{At, Item as MenuItem, Rows};
@@ -654,16 +654,7 @@ fn menu(s: &mut App, root: &Path, p: &Paper, at: At) {
     let (root, p) = (root.to_path_buf(), p.clone());
     crate::own_menu::open(s, t::library_shelf_tab(), rows, at, move |s, picked, tx| match picked {
         "open" => open(s, &root, &p, tx),
-        "show" => {
-            super::show(s);
-            if open_root(s) == Some(root.as_path()) {
-                ingest::reveal(s, &p.dir, tx);
-            } else {
-                super::switch(s, root.clone());
-                // Picked once the project has been read (`ingest::reveal_waiting`).
-                s.library.reveal_after = Some((root.clone(), p.dir.clone()));
-            }
-        }
+        "show" => super::go_to(s, &root, &p.dir, tx),
         "reveal" => super::reveal_path(s, &p.path, tx),
         "read" | "unread" => {
             if let Some(hash) = &p.hash {

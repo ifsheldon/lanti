@@ -34,7 +34,7 @@ mod queue;
 mod quit;
 
 pub(super) use input::{add_blank, add_folder, add_from_file, add_sample, beside, left_out};
-pub use input::{accepts, answer_unsure, drop_files, drop_on_item, drop_on_project, import, open_field, paste, submit_field};
+pub use input::{accepts, answer_unsure, drop_files, drop_on_item, drop_on_project, import, open_field, paste, pick_pdf, submit_field};
 use outcome::{Away, Failure, Tally};
 pub use outcome::{ShowIn, again, answer, arrived, can_retry, retry, reveal_waiting, show_in, switched};
 #[cfg(not(target_arch = "wasm32"))]
@@ -102,6 +102,8 @@ pub struct Adds {
     pub questions: VecDeque<Question>,
     /// What came in that nothing recognises, waiting to hear whether to add it all the same.
     pub unsure: VecDeque<Unsure>,
+    /// The item a PDF is being picked for, and its project.
+    picking: Option<(PathBuf, lanti_library::transfer::What)>,
     /// The toolbar's Add… field while it's open.
     pub field: Option<Typed>,
     /// What came of adds into projects other than the one shown, per project, until its last

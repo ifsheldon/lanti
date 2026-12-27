@@ -3348,6 +3348,7 @@ library-copy-key = Copiar clave de cita
 library-copy-bibtex = Copiar BibTeX
 library-couldnt-copy-bibtex = No se pudo copiar el BibTeX
 library-open = Abrir
+library-add-pdf = Añadir PDF…
 library-no-attachment = Este elemento no tiene ningún adjunto que abrir.
 library-attachment-missing = El adjunto de este elemento no está en este ordenador.
 library-abstract = Resumen
@@ -3458,6 +3459,7 @@ library-open-existing = Abrir un proyecto existente…
 library-not-found = No se encuentra la biblioteca
 library-not-found-about = Su carpeta no está. Si está en una unidad, conéctala y vuelve a intentarlo.
 library-try-again = Volver a intentarlo
+library-look-up-again = Volver a buscar los datos
 library-why-denied = { $app } no tiene permiso para usar «{ $name }».
 library-why-privacy = { $app } no tiene permiso para usar «{ $name }». Permite el acceso en Ajustes del Sistema.
 library-why-full = El disco está lleno.
@@ -3561,6 +3563,10 @@ library-label-with-state = { $name }, { $state }
 library-recent-searches = Búsquedas recientes
 library-rename-to = Cambiar nombre a { $key }
 library-couldnt-complete = No se pudo completar { $key }
+library-couldnt-complete-n = { $count ->
+    [one] No se pudo completar { $count } elemento
+   *[other] No se pudieron completar { $count } elementos
+}
 library-more-tags = +{ $count }
 library-copy-keys = Copiar claves de cita
 library-copied-keys = { $count ->
@@ -3671,6 +3677,7 @@ library-browser = Guardar desde el navegador
 library-browser-taken = Otro programa está usando el puerto { $port }, así que el navegador no puede conectarse a { $app }. Sal de ese programa y se arreglará solo.
 library-browser-failed = El navegador no puede conectarse a { $app }: { $error }
 library-new-collection = Nueva colección
+library-new-collection-with = Nueva colección…
 library-rename-collection = Renombrar colección
 library-collection-needs-name = Una colección necesita un nombre.
 library-collection-bad-character = El nombre de una colección no puede tener / \ : * ? " < > |.

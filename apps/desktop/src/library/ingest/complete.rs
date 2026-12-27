@@ -1,4 +1,4 @@
-//! Try again, for an item ingest left to be completed (spec 7.1): the library looks it up again
+//! Try again, for the items ingest left to be completed (spec 7.1): the library looks each up again
 //! (`Ingest::complete`, as `lib complete` does), on a thread, and the item's row and details are
 //! read again when it lands. The citation key stays (spec 4.1); when the new data would name it
 //! otherwise, completion marks the item (`metadata.toml`'s `provisional-key`) and
@@ -41,6 +41,16 @@ pub struct Completing {
     /// The item being looked up again, and the answer to come.
     running: Option<(Item, Job<Outcome>)>,
     waiting: VecDeque<Item>,
+    /// Those that couldn't be, and why, till the last one the window asked for is done: they are
+    /// said together.
+    failed: Vec<(Id, Failure)>,
+}
+
+struct Failure {
+    key: String,
+    why: String,
+    /// Nothing went wrong: the service is switched off in Settings, which one is what to say.
+    off: bool,
 }
 
 impl Completing {
@@ -91,18 +101,32 @@ impl Completing {
         });
         self.running = Some((item, job));
     }
+
+    /// Once nothing window `window` asked for is left to do: what couldn't be done of it.
+    fn failures(&mut self, window: Id) -> Option<Failed> {
+        if self.running.iter().map(|(it, _)| it).chain(&self.waiting).any(|it| it.window == window) {
+            return None;
+        }
+        let failed: Vec<Failure> = self.failed.extract_if(.., |(w, _)| *w == window).map(|(_, f)| f).collect();
+        let (title, details) = match failed.as_slice() {
+            [] => return None,
+            [first, rest @ ..] if first.off && rest.iter().all(|f| f.off && f.why == first.why) => (first.why.clone(), None),
+            [one] => (t::library_couldnt_complete(&one.key), Some(one.why.clone())),
+            all => (t::library_couldnt_complete_n(all.len() as u64), Some(all.iter().map(|f| format!("{}: {}", f.key, f.why)).collect::<Vec<_>>().join("\n"))),
+        };
+        Some(Failed { title, details, shown: false })
+    }
 }
 
-/// Try again on the selected item: now, or after those before it.
+/// Look the selected items left to be completed up again: now, or after those before them.
 pub fn start(s: &mut App, _tx: &mut Tx) {
-    let Some(item) = s.library.selected_item() else { return };
-    if !item.incomplete || s.library.backend.completing.borrow().running(&item.dir) {
-        return;
-    }
-    let (dir, key) = (item.dir.clone(), item.key.clone());
     let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
     let mut c = s.library.backend.completing.borrow_mut();
-    c.waiting.push_back(Item { window: s.library.me, dir, key, root, followed: false });
+    for item in crate::library::targets(s).into_iter().filter(|i| i.incomplete) {
+        if !c.running(&item.dir) {
+            c.waiting.push_back(Item { window: s.library.me, dir: item.dir.clone(), key: item.key.clone(), root: root.clone(), followed: false });
+        }
+    }
     c.next();
     drop(c);
     s.library.failed = None;
@@ -139,9 +163,12 @@ impl Backend {
                     AddError::Failed(e) => errors::why(&e),
                 };
                 tracing::warn!("couldn't complete {}: {why}", dir.display());
-                let (title, details) = if off { (why, None) } else { (t::library_couldnt_complete(&key), Some(why)) };
-                self.tell(window, News::Failed(Failed { title, details, shown: false }));
+                self.completing.borrow_mut().failed.push((window, Failure { key, why, off }));
             }
+        }
+        let failed = self.completing.borrow_mut().failures(window);
+        if let Some(f) = failed {
+            self.tell(window, News::Failed(f));
         }
         self.redraw();
     }

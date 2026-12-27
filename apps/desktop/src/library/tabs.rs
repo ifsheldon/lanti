@@ -2,8 +2,11 @@
 //! documents' and never closed (but for the files').
 
 use super::sidebar::projects;
-use super::{ON_DISK, TAB, reffile, shelf};
+use super::{ON_DISK, TAB, annotations, go_to, reffile, shelf};
 use crate::app::App;
+use crate::own_menu::{Item as MenuItem, Rows};
+use rune::Tx;
+use std::path::PathBuf;
 
 /// The library's tab: pinned first, an icon with its name in the tooltip, never closed. Pinned,
 /// the strip keeps it in a partition of its own, so no tab or group is dragged before it; it has
@@ -18,6 +21,33 @@ pub fn tab_items<'a>(s: &App, k: &'a rune_kit::Kit, vertical: bool, compact: boo
     }
     tabs.extend(reffile::tab_items(s, k, vertical, compact));
     tabs
+}
+
+/// The project tab `id`'s paper shows in, and its item's folder: the project shown when the item is
+/// in it, by a link too, else the one it is itself in, if the app knows it.
+fn paper_in(s: &App, id: u64) -> Option<(PathBuf, PathBuf)> {
+    let i = s.tabs.iter().position(|t| t.id == id)?;
+    let dir = &annotations::mode(s, i)?.dir;
+    let st = &s.library;
+    let here = st.data.as_ref().filter(|d| !st.stale() && d.at(dir).is_some()).map(|d| d.lib.project.root.clone());
+    let root = here.or_else(|| st.projects.iter().map(|p| &p.path).filter(|p| dir.starts_with(p)).max_by_key(|p| p.components().count()).cloned())?;
+    Some((root, dir.clone()))
+}
+
+/// The tab menu's rows for tab `id`: a paper's, its item in the library.
+pub fn menu_items(s: &App, id: u64, rows: Rows) -> Rows {
+    rows.item_if(paper_in(s, id).is_some(), MenuItem::new("library-show", reader_i18n::t::library_shelf_show()).icon(&rune_theme_opencode::icons::ARCHIVE))
+}
+
+/// A row of [`menu_items`] picked; false for any other.
+pub fn menu_pick(s: &mut App, id: u64, picked: &str, tx: &mut Tx) -> bool {
+    if picked != "library-show" {
+        return false;
+    }
+    if let Some((root, dir)) = paper_in(s, id) {
+        go_to(s, &root, &dir, tx);
+    }
+    true
 }
 
 /// How many tabs those are.

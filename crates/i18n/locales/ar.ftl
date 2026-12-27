@@ -3672,6 +3672,7 @@ library-copy-key = نسخ مفتاح الاستشهاد
 library-copy-bibtex = نسخ BibTeX
 library-couldnt-copy-bibtex = تعذّر نسخ BibTeX
 library-open = فتح
+library-add-pdf = إضافة PDF…
 library-no-attachment = لا يحتوي هذا العنصر على مرفق لفتحه.
 library-attachment-missing = مرفق هذا العنصر غير موجود على هذا الكمبيوتر.
 library-abstract = الملخص
@@ -3789,6 +3790,7 @@ library-open-existing = فتح مشروع موجود…
 library-not-found = تعذّر العثور على المكتبة
 library-not-found-about = مجلدها غير موجود. إن كان على قرص، فوصّله وحاول مرة أخرى.
 library-try-again = إعادة المحاولة
+library-look-up-again = البحث عن التفاصيل من جديد
 library-why-denied = لا يملك { $app } إذنًا لاستخدام «{ $name }».
 library-why-privacy = لا يملك { $app } إذنًا لاستخدام «{ $name }». اسمح به في «إعدادات النظام».
 library-why-full = القرص ممتلئ.
@@ -3909,6 +3911,12 @@ library-label-with-state = { $name }، { $state }
 library-recent-searches = عمليات البحث الأخيرة
 library-rename-to = التغيير إلى { $key }
 library-couldnt-complete = تعذّر إكمال { $key }
+library-couldnt-complete-n = { $count ->
+    [one] تعذّر إكمال عنصر واحد
+    [two] تعذّر إكمال عنصرين
+    [few] تعذّر إكمال { $count } عناصر
+   *[other] تعذّر إكمال { $count } عنصرًا
+}
 library-more-tags = +{ $count }
 library-copy-keys = نسخ مفاتيح الاستشهاد
 library-copied-keys = { $count ->
@@ -4023,6 +4031,7 @@ library-browser = الحفظ من المتصفح
 library-browser-taken = يستخدم برنامج آخر المنفذ { $port }، لذا لا يستطيع المتصفح الوصول إلى { $app }. أغلق ذلك البرنامج وسيُحل الأمر تلقائيًا.
 library-browser-failed = لا يستطيع المتصفح الوصول إلى { $app }: { $error }
 library-new-collection = مجموعة جديدة
+library-new-collection-with = مجموعة جديدة…
 library-rename-collection = إعادة تسمية المجموعة
 library-collection-needs-name = تحتاج المجموعة إلى اسم.
 library-collection-bad-character = لا يمكن أن يحتوي اسم المجموعة على / \ : * ? " < > |.

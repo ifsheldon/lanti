@@ -3341,6 +3341,7 @@ library-copy-key = Zitierschlüssel kopieren
 library-copy-bibtex = BibTeX kopieren
 library-couldnt-copy-bibtex = BibTeX konnte nicht kopiert werden
 library-open = Öffnen
+library-add-pdf = PDF hinzufügen …
 library-no-attachment = Dieser Eintrag hat keinen Anhang zum Öffnen.
 library-attachment-missing = Der Anhang dieses Eintrags ist nicht auf diesem Computer.
 library-abstract = Zusammenfassung
@@ -3451,6 +3452,7 @@ library-open-existing = Vorhandenes Projekt öffnen …
 library-not-found = Bibliothek nicht gefunden
 library-not-found-about = Der Ordner ist nicht vorhanden. Liegt er auf einem Laufwerk, schließe es an und versuche es erneut.
 library-try-again = Erneut versuchen
+library-look-up-again = Angaben erneut nachschlagen
 library-why-denied = { $app } darf „{ $name }“ nicht verwenden.
 library-why-privacy = { $app } darf „{ $name }“ nicht verwenden. Erlaube den Zugriff in den Systemeinstellungen.
 library-why-full = Das Volume ist voll.
@@ -3554,6 +3556,10 @@ library-label-with-state = { $name }, { $state }
 library-recent-searches = Letzte Suchen
 library-rename-to = In { $key } umbenennen
 library-couldnt-complete = { $key } konnte nicht vervollständigt werden
+library-couldnt-complete-n = { $count ->
+    [one] { $count } Eintrag konnte nicht vervollständigt werden
+   *[other] { $count } Einträge konnten nicht vervollständigt werden
+}
 library-more-tags = +{ $count }
 library-copy-keys = Zitierschlüssel kopieren
 library-copied-keys = { $count ->
@@ -3664,6 +3670,7 @@ library-browser = Aus dem Browser speichern
 library-browser-taken = Ein anderes Programm verwendet Port { $port }, daher erreicht dein Browser { $app } nicht. Beende dieses Programm, dann klappt es von selbst.
 library-browser-failed = Dein Browser erreicht { $app } nicht: { $error }
 library-new-collection = Neue Sammlung
+library-new-collection-with = Neue Sammlung …
 library-rename-collection = Sammlung umbenennen
 library-collection-needs-name = Eine Sammlung braucht einen Namen.
 library-collection-bad-character = Der Name einer Sammlung darf kein / \ : * ? " < > | enthalten.

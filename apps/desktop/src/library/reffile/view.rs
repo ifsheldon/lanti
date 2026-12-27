@@ -265,12 +265,13 @@ fn menu(s: &mut App, at: usize, where_: At) {
     let many = d.targets().len() > 1;
     let here = d.here(at).cloned().filter(|_| !many);
     let add = super::can_add(s);
+    // The groups in the order the library's menus have them (`table::row_menu`).
     let rows = Rows::new()
-        .item(MenuItem::new("keys", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
-        .item(MenuItem::new("bibtex", t::library_copy_bibtex()))
-        .group()
         .item_if(here.is_some(), MenuItem::new("show", t::library_file_show_there()).icon(&ic::ARCHIVE))
         .item_if(add && here.is_none(), MenuItem::new("add", place(s)).icon(&ic::PLUS))
+        .group()
+        .item(MenuItem::new("keys", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
+        .item(MenuItem::new("bibtex", t::library_copy_bibtex()))
         .group()
         .item(MenuItem::new("delete", t::library_file_delete()).icon(&ic::TRASH).shortcut_of("file-delete").danger())
         .done();

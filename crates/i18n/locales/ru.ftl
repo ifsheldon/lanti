@@ -3519,6 +3519,7 @@ library-copy-key = Скопировать ключ цитирования
 library-copy-bibtex = Скопировать BibTeX
 library-couldnt-copy-bibtex = Не удалось скопировать BibTeX
 library-open = Открыть
+library-add-pdf = Добавить PDF…
 library-no-attachment = У этой записи нет вложения, которое можно открыть.
 library-attachment-missing = Вложения этой записи нет на этом компьютере.
 library-abstract = Реферат
@@ -3631,6 +3632,7 @@ library-open-existing = Открыть существующий проект…
 library-not-found = Библиотека не найдена
 library-not-found-about = Её папки нет на месте. Если она на внешнем диске, подключите его и повторите попытку.
 library-try-again = Повторить
+library-look-up-again = Найти сведения ещё раз
 library-why-denied = У { $app } нет разрешения на использование «{ $name }».
 library-why-privacy = У { $app } нет разрешения на использование «{ $name }». Разрешите доступ в Системных настройках.
 library-why-full = Диск заполнен.
@@ -3740,6 +3742,11 @@ library-label-with-state = { $name }, { $state }
 library-recent-searches = Недавние поиски
 library-rename-to = Переименовать в { $key }
 library-couldnt-complete = Не удалось дополнить { $key }
+library-couldnt-complete-n = { $count ->
+    [one] Не удалось дополнить { $count } запись
+    [few] Не удалось дополнить { $count } записи
+   *[other] Не удалось дополнить { $count } записей
+}
 library-more-tags = +{ $count }
 library-copy-keys = Скопировать ключи цитирования
 library-copied-keys = { $count ->
@@ -3848,6 +3855,7 @@ library-browser = Сохранение из браузера
 library-browser-taken = Порт { $port } занят другой программой, поэтому браузер не может подключиться к { $app }. Завершите её, и всё заработает само.
 library-browser-failed = Браузер не может подключиться к { $app }: { $error }
 library-new-collection = Новая коллекция
+library-new-collection-with = Новая коллекция…
 library-rename-collection = Переименовать коллекцию
 library-collection-needs-name = У коллекции должно быть имя.
 library-collection-bad-character = В имени коллекции не может быть / \ : * ? " < > |.

@@ -82,6 +82,15 @@ impl Moved {
         }
     }
 
+    /// Each of `what` of the project at `root` is what it is called now, while it is in it.
+    pub fn follow_all(&self, root: &Path, what: &mut [What]) {
+        for w in what {
+            if let Some((_, now)) = self.what(root, w).filter(|(there, _)| *there == root) {
+                *w = now;
+            }
+        }
+    }
+
     /// The same, as the sidebar has it (`a/b`).
     pub fn follow_name(&self, root: &Path, c: &mut String) {
         let mut parts = collections::parts(c);
@@ -175,6 +184,9 @@ pub fn take(s: &mut App, moved: &Moved) {
         let c = &mut st.collections;
         for name in c.focused.iter_mut().chain(c.naming.iter_mut().flat_map(|n| n.old.iter_mut().chain([&mut n.parent]))) {
             moved.follow_name(&root, name);
+        }
+        if let Some(n) = &mut c.naming {
+            moved.follow_all(&root, &mut n.link);
         }
     }
     reffile::follow_moved(s, moved);

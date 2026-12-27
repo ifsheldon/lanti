@@ -3438,6 +3438,7 @@ library-copy-key = Copier la clé de citation
 library-copy-bibtex = Copier le BibTeX
 library-couldnt-copy-bibtex = Impossible de copier le BibTeX
 library-open = Ouvrir
+library-add-pdf = Ajouter un PDF…
 library-no-attachment = Cet élément n’a aucune pièce jointe à ouvrir.
 library-attachment-missing = La pièce jointe de cet élément n’est pas sur cet ordinateur.
 library-abstract = Résumé
@@ -3548,6 +3549,7 @@ library-open-existing = Ouvrir un projet existant…
 library-not-found = Bibliothèque introuvable
 library-not-found-about = Son dossier est introuvable. S’il se trouve sur un disque, connectez-le et réessayez.
 library-try-again = Réessayer
+library-look-up-again = Rechercher à nouveau les informations
 library-why-denied = { $app } n’est pas autorisé à utiliser « { $name } ».
 library-why-privacy = { $app } n’est pas autorisé à utiliser « { $name } ». Autorisez l’accès dans Réglages Système.
 library-why-full = Le disque est plein.
@@ -3651,6 +3653,10 @@ library-label-with-state = { $name }, { $state }
 library-recent-searches = Recherches récentes
 library-rename-to = Renommer en { $key }
 library-couldnt-complete = Impossible de compléter { $key }
+library-couldnt-complete-n = { $count ->
+    [one] Impossible de compléter { $count } élément
+   *[other] Impossible de compléter { $count } éléments
+}
 library-more-tags = +{ $count }
 library-copy-keys = Copier les clés de citation
 library-copied-keys = { $count ->
@@ -3761,6 +3767,7 @@ library-browser = Enregistrement depuis le navigateur
 library-browser-taken = Un autre programme utilise le port { $port } : votre navigateur ne peut pas joindre { $app }. Quittez ce programme et tout rentrera dans l’ordre.
 library-browser-failed = Votre navigateur ne peut pas joindre { $app } : { $error }
 library-new-collection = Nouvelle collection
+library-new-collection-with = Nouvelle collection…
 library-rename-collection = Renommer la collection
 library-collection-needs-name = Une collection doit avoir un nom.
 library-collection-bad-character = Le nom d’une collection ne peut pas contenir / \ : * ? " < > |.

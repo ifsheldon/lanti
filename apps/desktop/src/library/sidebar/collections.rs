@@ -3,7 +3,7 @@
 //! have, or one beside it already, is refused there with why under it, and the field stays with
 //! what was typed (interaction.md: errors).
 
-use crate::library::backend::moves::{self, NewName, Todo};
+use crate::library::backend::moves::{self, Carry, NewName, Todo};
 use crate::library::backend::trash;
 use crate::library::field_editor::Typed;
 use crate::library::{Pick, State, clip, errors};
@@ -11,7 +11,7 @@ use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::collection::{self, NameProblem};
 use lanti_library::{Collection, Error};
-use lanti_library::transfer::Mode;
+use lanti_library::transfer::{Mode, What};
 use reader_i18n::t;
 use rune::{TextEdit, Tx};
 use rune_theme_opencode::icons as ic;
@@ -25,6 +25,8 @@ pub struct Naming {
     pub parent: String,
     /// The collection being renamed; none for a new one.
     pub old: Option<String>,
+    /// Items to be linked in the new one once it is made.
+    pub link: Vec<What>,
     pub typed: Typed,
 }
 
@@ -104,6 +106,15 @@ impl State {
 }
 
 fn start_new(s: &mut App, tx: &mut Tx, parent: String) {
+    begin(s, tx, parent, Vec::new());
+}
+
+/// A new collection at the top level, with `link` in it by links once it is made.
+pub(in crate::library) fn start_new_with(s: &mut App, tx: &mut Tx, link: Vec<What>) {
+    begin(s, tx, String::new(), link);
+}
+
+fn begin(s: &mut App, tx: &mut Tx, parent: String, link: Vec<What>) {
     if !can_create(s) {
         return;
     }
@@ -111,7 +122,7 @@ fn start_new(s: &mut App, tx: &mut Tx, parent: String) {
     st.panes.side_open = true;
     // Its parent unfolds, so the field shows where the collection will be.
     st.unfold(Some(&parent));
-    st.collections.naming = Some(Naming { parent, old: None, typed: Typed::default() });
+    st.collections.naming = Some(Naming { parent, old: None, link, typed: Typed::default() });
     tx.focus_when_shown(FIELD, false);
 }
 
@@ -121,7 +132,7 @@ fn start_rename(s: &mut App, tx: &mut Tx, path: String) {
     }
     let typed = Typed::selected(name(&path).to_string());
     let parent = parent(&path).unwrap_or_default().to_string();
-    s.library.collections.naming = Some(Naming { parent, old: Some(path), typed });
+    s.library.collections.naming = Some(Naming { parent, old: Some(path), link: Vec::new(), typed });
     tx.focus_when_shown(FIELD, false);
 }
 
@@ -135,7 +146,7 @@ pub fn commit(s: &mut App, _tx: &mut Tx) {
     let Some(n) = &s.library.collections.naming else { return };
     let Some(d) = &s.library.data else { return };
     let project = &d.lib.project;
-    let (name, parent) = (n.typed.words().to_string(), parts(&n.parent));
+    let (name, parent, link) = (n.typed.words().to_string(), parts(&n.parent), n.link.clone());
     let old = n.old.as_deref().map(parts);
     // Unchanged: nothing to do.
     if old.as_ref().and_then(|o| o.last()) == Some(&name) {
@@ -156,7 +167,7 @@ pub fn commit(s: &mut App, _tx: &mut Tx) {
         }
         return;
     }
-    moves::start(s, Todo::Name(NewName { root, parent, old, name }));
+    moves::start(s, Todo::Name(NewName { root, parent, old, name, link }));
 }
 
 /// The collection is there under its name, and picked if the keyboard is still in its field; or
@@ -175,6 +186,9 @@ pub fn named(s: &mut App, n: &NewName, r: Result<(), Error>, tx: &mut Tx) {
             _ => s.library.failed = Some(crate::library::Failed { title: why, details: None, shown: false }),
         }
         return;
+    }
+    if !n.link.is_empty() {
+        moves::run(s, Todo::Carry(Carry { mode: Mode::Link, from: n.root.clone(), to: n.root.clone(), what: n.link.clone(), out_of: None, collection: n.path(), paste: false }));
     }
     if !here {
         return;

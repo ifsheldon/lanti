@@ -5191,6 +5191,8 @@ library-copy-bibtex = Copy BibTeX
 library-couldnt-copy-bibtex = Couldn’t copy the BibTeX
 # Library view: button in the details pane: opens the item's PDF in a tab.
 library-open = Open
+# Library view: row menu item and button in the details pane, for an item without its PDF: picks a file to be it.
+library-add-pdf = Add PDF…
 # Library view: error when asked to open an item that has no attachment.
 library-no-attachment = This item has no attachment to open.
 # Library view: error when the item's attachment is listed but its file isn't on this computer.
@@ -5405,6 +5407,8 @@ library-not-found = Can’t find the library
 library-not-found-about = Its folder isn’t there. If it’s on a drive, connect the drive and try again.
 # Library view: button: tries again (the library's folder; adding what failed).
 library-try-again = Try again
+# Library view: row menu item, and button with several items selected: looks up again the title, authors and so on of those whose details weren't all found when they were added.
+library-look-up-again = Look up details again
 # Library: why something failed, in an error's details or after a colon: the system doesn't let the app at the file or folder $name.
 library-why-denied = { $app } isn’t allowed to use “{ $name }”.
 # The same on macOS, when its privacy protection refuses. "System Settings" is the macOS app: Apple's name for it.
@@ -5581,6 +5585,11 @@ library-recent-searches = Recent searches
 library-rename-to = Rename to { $key }
 # Library view: error title when looking an incomplete item up again failed; { $key } is its citation key.
 library-couldnt-complete = Couldn’t complete { $key }
+# Library view: the same for several items; which and why is under Details.
+library-couldnt-complete-n = { $count ->
+    [one] Couldn’t complete { $count } item
+   *[other] Couldn’t complete { $count } items
+}
 # Library view: the tags column, after the tags that fit: how many more there are (all of them in its tooltip).
 library-more-tags = +{ $count }
 # Library view: button and row menu item with several items selected: copies all their citation keys.
@@ -5756,6 +5765,8 @@ library-browser-taken = Another program is using port { $port }, so your browser
 library-browser-failed = Your browser can’t reach { $app }: { $error }
 # Library view: File menu command and sidebar menu item: makes a collection (a folder) inside the one picked, its name typed in the sidebar.
 library-new-collection = New collection
+# Library view: the first item under “Add link to” in the row menu: makes a new collection, its name typed in the sidebar, with links to the selected items in it.
+library-new-collection-with = New collection…
 # Library view: sidebar menu item on a collection: its name becomes editable in place.
 library-rename-collection = Rename collection
 # Library view: under the collection name field when it's empty.

@@ -237,6 +237,40 @@ impl EntryIds {
     }
 }
 
+/// The address of the page a DOI leads to; `None` when `text` isn't one.
+fn doi_page(text: &str) -> Option<String> {
+    use std::fmt::Write as _;
+    let doi = parse_doi(text)?;
+    let mut out = String::from("https://doi.org/");
+    for c in doi.chars() {
+        // As a browser's address bar has them; `?`, `#`, `%` and the like would end the path.
+        if c.is_ascii_alphanumeric() || "-._~/:;()".contains(c) {
+            out.push(c);
+        } else {
+            for b in c.encode_utf8(&mut [0; 4]).bytes() {
+                if write!(out, "%{b:02X}").is_err() {
+                    return None;
+                }
+            }
+        }
+    }
+    Some(out)
+}
+
+/// Whether `text` is the address of a page on the web.
+fn is_web(text: &str) -> bool {
+    ["https://", "http://"].iter().any(|scheme| text.get(..scheme.len()).is_some_and(|s| s.eq_ignore_ascii_case(scheme)) && text.len() > scheme.len())
+}
+
+/// The page on the web an entry's work has: the address it gives, else its DOI's, else arXiv's.
+pub fn web_page(e: &Entry) -> Option<String> {
+    let given = e.clean("url").map(|u| u.trim().to_string()).filter(|u| is_web(u));
+    given.or_else(|| {
+        let doi = e.get("doi").and_then(|d| doi_page(&doi_text(&d.latex())));
+        doi.or_else(|| of_entry(e).arxiv.map(|(id, _)| format!("https://arxiv.org/abs/{id}")))
+    })
+}
+
 /// Write the identifiers into an entry that lacks them (an item left to be completed keeps
 /// what was found, so it can be completed later).
 pub(crate) fn write_missing(e: &mut Entry, list: &[Identifier]) {

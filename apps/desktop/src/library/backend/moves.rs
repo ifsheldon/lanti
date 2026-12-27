@@ -99,6 +99,8 @@ pub struct NewName {
     /// The one renamed; none: a new one.
     pub old: Option<Collection>,
     pub name: String,
+    /// Items to be linked in it then.
+    pub link: Vec<What>,
 }
 
 impl NewName {
@@ -197,6 +199,7 @@ impl Todo {
                 if let Some(old) = &mut n.old {
                     moved.follow_collection(&n.root, old);
                 }
+                moved.follow_all(&n.root, &mut n.link);
             }
         }
     }
