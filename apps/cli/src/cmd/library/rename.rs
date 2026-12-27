@@ -51,22 +51,25 @@ pub struct LibRenameDoc {
 pub(super) fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
     let lib = read_all(&p);
-    let mut plan = rename::plan(&lib, &a.old, &a.new).map_err(fail)?;
+    let plan = rename::plan(&lib, &a.old, &a.new).map_err(fail)?;
     let mut bad = Vec::new();
-    if !a.dry_run {
+    let what = if a.dry_run {
+        plan.what().clone()
+    } else {
         let done = plan.apply().map_err(fail)?;
         super::store::Remember::default().keep(&done.kept);
         bad = bad_links(&p.root, &done.unlinked);
-    }
+        done.what
+    };
     let doc = LibRenameDoc {
         schema: schema("lib-rename"),
         project: project_doc(&p),
-        old: plan.old.clone(),
-        new: plan.new.clone(),
-        from: rel(&p.root, &plan.from),
-        to: rel(&p.root, &plan.to),
-        moves: plan.moves.iter().map(|(f, t)| MoveDoc { from: f.clone(), to: t.clone() }).collect(),
-        writes: plan.writes.iter().map(|(f, _)| f.clone()).collect(),
+        old: what.old,
+        new: what.new,
+        from: rel(&p.root, &what.from),
+        to: rel(&p.root, &what.to),
+        moves: what.moves.into_iter().map(|(from, to)| MoveDoc { from, to }).collect(),
+        writes: what.rewritten,
         dry_run: a.dry_run,
         bad_links: bad,
     };

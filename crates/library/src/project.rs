@@ -98,7 +98,7 @@ impl Project {
 pub struct InitPlan {
     pub root: PathBuf,
     pub marker_path: PathBuf,
-    pub marker_text: String,
+    marker_text: String,
     /// Folders to create (the root itself when it doesn't exist, and the reference directory).
     pub create_dirs: Vec<PathBuf>,
     pub gitignore: Option<GitignoreChange>,
@@ -110,7 +110,7 @@ pub struct GitignoreChange {
     pub rule: String,
     /// The rule is in the file already: nothing to write.
     pub present: bool,
-    pub new_text: String,
+    new_text: String,
 }
 
 #[derive(Clone, Debug, Default)]

@@ -25,7 +25,7 @@ use lanti_library::link::Unlinked;
 use lanti_library::related;
 use lanti_library::tags::{self, Change, Changed};
 use lanti_library::takeout::{self, Taken};
-use lanti_library::rename::{self, RenamePlan};
+use lanti_library::rename;
 use lanti_library::scan::Library;
 use lanti_library::transfer::{self, ItemResult, Mode, Options, Report, Status, What};
 use lanti_library::{Collection, Error, Project, collection, delete};
@@ -169,7 +169,7 @@ enum Outcome {
     Took { took: Vec<(PathBuf, Taken)>, unlinked: Vec<Unlinked>, failed: Vec<(String, Error)> },
     PutBack { moved: Vec<(PathBuf, PathBuf)>, unlinked: Vec<Unlinked>, failed: Vec<Error> },
     Cleared(Vec<Unlinked>),
-    Keyed(Result<(RenamePlan, rename::Renamed), Error>),
+    Keyed(Result<rename::Renamed, Error>),
     /// Nothing renamed for a new collection.
     Named(Result<collection::Renamed, Error>),
     /// With the items changed, read again.
@@ -425,11 +425,7 @@ impl Todo {
                 Ok(went) => Outcome::Cleared(went.into_iter().filter_map(|(l, r)| Some((l, r.err()?))).collect()),
                 Err(e) => self.refused(&e),
             },
-            Todo::Key(k) => Outcome::Keyed((|| {
-                let mut p = rename::plan(&read(&k.root)?, &k.old, &k.new)?;
-                let done = p.apply()?;
-                Ok((p, done))
-            })()),
+            Todo::Key(k) => Outcome::Keyed(read(&k.root).and_then(|lib| rename::plan(&lib, &k.old, &k.new)?.apply())),
             Todo::Name(n) => Outcome::Named((|| {
                 let project = Project::open(&n.root, crate::brand::PROJECT_FILE)?;
                 match &n.old {
@@ -560,15 +556,15 @@ impl Backend {
         true
     }
 
-    fn keyed(&self, to: Id, k: &NewKey, r: Result<(RenamePlan, rename::Renamed), Error>) {
-        let done = r.map(|(p, renamed)| {
-            remember::keep(self, renamed.kept);
+    fn keyed(&self, to: Id, k: &NewKey, r: Result<rename::Renamed, Error>) {
+        let done = r.map(|rename::Renamed { what: p, unlinked, kept }| {
+            remember::keep(self, kept);
             self.own([p.from.clone(), p.to.clone()]);
             let name = |key: &String| (k.root.clone(), What::Item(key.clone()));
             self.moved(Moved { folders: vec![(p.from.clone(), p.to.clone())], files: p.moves, names: vec![(name(&k.old), name(&k.new))], ..Moved::default() });
             self.reload(&k.root, &[p.from, p.to.clone()]);
             // Links to it follow; those that couldn't are said.
-            self.unlinked(to, &renamed.unlinked);
+            self.unlinked(to, &unlinked);
             p.to
         });
         self.tell(to, News::Keyed(k.clone(), done));

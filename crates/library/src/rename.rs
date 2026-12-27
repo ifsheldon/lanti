@@ -22,24 +22,34 @@ use crate::{Error, Result, bibtex, edit, fsio, guard, item, key, related};
 use ref_formats::bibtex_edit;
 use std::path::{Path, PathBuf};
 
+/// An item going from one key to another: what a rename would do, or did.
 #[derive(Clone, Debug)]
-pub struct RenamePlan {
+pub struct Rename {
     pub old: String,
     pub new: String,
+    /// Its folder, before and after.
     pub from: PathBuf,
     pub to: PathBuf,
     /// Files in the folder renamed: (old name, new name).
     pub moves: Vec<(String, String)>,
-    /// Files in the folder rewritten: (name, new text).
-    pub writes: Vec<(String, String)>,
+    /// Files in the folder rewritten (`ref.bib` always).
+    pub rewritten: Vec<String>,
+}
+
+/// A rename still to be done.
+#[derive(Clone, Debug)]
+pub struct RenamePlan {
+    what: Rename,
     project: Project,
     /// The items whose `crossref` or `xref` names it: they are to name the new key.
     naming: Vec<PathBuf>,
 }
 
-/// What [`RenamePlan::apply`] did besides what the plan says.
+/// What [`RenamePlan::apply`] did.
 #[derive(Debug)]
 pub struct Renamed {
+    /// As it was done: others may have written to the item since the plan was made.
+    pub what: Rename,
     /// The links that couldn't be made right, with why; the project's file too, when what the item is
     /// related to couldn't be written there, and an item whose `crossref` couldn't be.
     pub unlinked: Vec<link::Unlinked>,
@@ -132,7 +142,12 @@ pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
     let to = item.dir.with_file_name(new);
     let (moves, writes) = changes(&item.dir, &to, old, new)?;
     let naming = lib.items.iter().filter(|i| !i.outside && i.dir != item.dir && i.bib.as_ref().is_some_and(|e| edit::names(e, old))).map(|i| i.dir.clone()).collect();
-    Ok(RenamePlan { old: old.to_string(), new: new.to_string(), from: item.dir.clone(), to, moves, writes, project: lib.project.clone(), naming })
+    let what = Rename { old: old.to_string(), new: new.to_string(), from: item.dir.clone(), to, moves, rewritten: names_of(writes) };
+    Ok(RenamePlan { what, project: lib.project.clone(), naming })
+}
+
+fn names_of(writes: Vec<(String, String)>) -> Vec<String> {
+    writes.into_iter().map(|(name, _)| name).collect()
 }
 
 fn taken(new: &str) -> Error {
@@ -200,30 +215,37 @@ fn undo(done: Vec<Done>) -> Vec<String> {
 }
 
 impl RenamePlan {
+    /// What it would do, as the item was when it was made.
+    pub fn what(&self) -> &Rename {
+        &self.what
+    }
+
     /// Do it, on the project as it is now: others may have written since the plan was made (a
     /// note on the item, another item with the key), so what changes is worked out again while
-    /// no one else can, and `moves` and `writes` are then what was done. The links to the item
-    /// that couldn't be made right after are said, with why: the rename itself is done.
-    pub fn apply(&mut self) -> Result<Renamed> {
-        let _project = guard::projects([self.project.root.as_path()])?;
-        let now = scan::folders(&self.project);
-        if !now.items.contains(&self.from) {
-            return Err(Error::new("no_such_item", format!("{} moved or was renamed meanwhile", self.old)).at(&self.from));
+    /// no one else can. The links to the item that couldn't be made right after are said, with
+    /// why: the rename itself is done.
+    pub fn apply(self) -> Result<Renamed> {
+        let RenamePlan { mut what, project, naming } = self;
+        let _project = guard::projects([project.root.as_path()])?;
+        let now = scan::folders(&project);
+        if !now.items.contains(&what.from) {
+            return Err(Error::new("no_such_item", format!("{} moved or was renamed meanwhile", what.old)).at(&what.from));
         }
-        if !key::same(&self.old, &self.new) && now.keys().any(|k| key::same(&k, &self.new)) {
-            return Err(taken(&self.new));
+        if !key::same(&what.old, &what.new) && now.keys().any(|k| key::same(&k, &what.new)) {
+            return Err(taken(&what.new));
         }
         {
-            let _item = guard::item(&self.from)?;
-            (self.moves, self.writes) = changes(&self.from, &self.to, &self.old, &self.new)?;
-            rename_item(&self.from, &self.to, &self.moves, &self.writes)?;
+            let _item = guard::item(&what.from)?;
+            let (moves, writes) = changes(&what.from, &what.to, &what.old, &what.new)?;
+            rename_item(&what.from, &what.to, &moves, &writes)?;
+            (what.moves, what.rewritten) = (moves, names_of(writes));
         }
-        let of = |key: &str| Of::new(&self.project.root, key);
-        let mut unlinked = link::relink(&now.links, &[(self.from.clone(), self.to.clone())]);
-        unlinked.extend(related::renamed(&self.project, &self.old, &self.new));
+        let of = |key: &str| Of::new(&project.root, key);
+        let mut unlinked = link::relink(&now.links, &[(what.from.clone(), what.to.clone())]);
+        unlinked.extend(related::renamed(&project, &what.old, &what.new));
         // One gone meanwhile has nothing to change.
-        unlinked.extend(self.naming.iter().filter(|dir| item::is_item(dir)).filter_map(|dir| edit::name_anew(dir, &self.old, &self.new).err().map(|e| (dir.clone(), e))));
-        Ok(Renamed { unlinked, kept: vec![Kept::Moved { from: of(&self.old), to: of(&self.new) }] })
+        unlinked.extend(naming.iter().filter(|dir| item::is_item(dir)).filter_map(|dir| edit::name_anew(dir, &what.old, &what.new).err().map(|e| (dir.clone(), e))));
+        Ok(Renamed { unlinked, kept: vec![Kept::Moved { from: of(&what.old), to: of(&what.new) }], what })
     }
 }
 
