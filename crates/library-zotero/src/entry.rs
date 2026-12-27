@@ -33,7 +33,7 @@ fn person(c: &Creator) -> String {
     let (last, first) = (escape(c.last.trim()), escape(c.first.trim()));
     match (last.is_empty(), first.is_empty()) {
         _ if c.single => format!("{{{last}}}"),
-        (false, false) => format!("{last}, {first}"),
+        (false, false) => ref_formats::bibtex_item::person(&ref_formats::Creator { first: Some(c.first.trim().to_string()), last: Some(c.last.trim().to_string()), kind: c.kind.clone() }),
         (true, _) => format!("{{{first}}}"),
         // One word is one name; more would be read as a first name and a last one.
         (_, true) if last.contains(' ') => format!("{{{last}}}"),
@@ -41,13 +41,13 @@ fn person(c: &Creator) -> String {
     }
 }
 
-/// Zotero's rich text as its BibTeX export reads it: the export writes small capitals only for a
-/// tag the editor doesn't make, and puts every `<span>` it doesn't know into the title as text.
-/// `nocase` can go from what has capitals only: the export braces that. Around small letters it is
-/// braces ([`KEPT`]).
 /// Where braces go that the export mustn't escape: no text has these characters.
 const KEPT: [char; 2] = ['\u{FDD5}', '\u{FDD6}'];
 
+/// Zotero's rich text as its BibTeX export reads it: the export writes small capitals only for a
+/// tag the editor doesn't make, and puts every `<span>` it doesn't know into the title as text.
+/// `nocase` can go from what has capitals only: the export braces that. Around small letters it is
+/// braces ([`KEPT`]). A `<span>` that is never closed says nothing.
 fn plain_spans(v: &str) -> String {
     let (mut out, mut rest, mut open) = (String::with_capacity(v.len()), v, Vec::new());
     while let Some((before, tag)) = rest.split_once('<') {
@@ -60,9 +60,12 @@ fn plain_spans(v: &str) -> String {
         };
         if tag.starts_with("span ") && (tag.contains("nocase") || tag.contains("small-caps")) {
             let small = |w: &str| w.chars().any(char::is_lowercase) && !w.chars().any(char::is_uppercase);
-            let (start, end) = if tag.contains("small-caps") {
+            let inside = after.split_once("</span>").map(|(t, _)| t.split('<').enumerate().map(|(i, p)| if i == 0 { p } else { p.split_once('>').map_or("", |p| p.1) }).collect::<String>());
+            let (start, end) = if inside.is_none() {
+                ("", "")
+            } else if tag.contains("small-caps") {
                 ("<sc>", "</sc>")
-            } else if after.split('<').next().is_some_and(|t| t.split_whitespace().any(small)) {
+            } else if inside.is_some_and(|t| t.split_whitespace().any(small)) {
                 ("\u{FDD5}", "\u{FDD6}")
             } else {
                 ("", "")
@@ -80,6 +83,8 @@ fn plain_spans(v: &str) -> String {
         rest = after;
     }
     out.push_str(rest);
+    // One closing tag for two of them.
+    out.extend(open.into_iter().rev());
     out
 }
 

@@ -969,7 +969,8 @@ impl Entry {
 }
 
 /// The text in lines, each with its white space run together: a new one only where it names a field
-/// (`Original Date: 1920`), as the lines of Zotero's `Extra` do. Elsewhere a line's end is a space.
+/// (`Original Date: 1920`), as the lines of Zotero's `Extra` do, and after one that does, unless it is
+/// set in and so goes on with it. Elsewhere a line's end is a space.
 pub(crate) fn named_lines(s: &str) -> Vec<String> {
     let named = |line: &str| {
         line.split_once(':').is_some_and(|(name, value)| {
@@ -978,9 +979,13 @@ pub(crate) fn named_lines(s: &str) -> Vec<String> {
         })
     };
     let mut lines: Vec<String> = Vec::new();
-    for line in s.lines().map(collapse_ws).filter(|l| !l.is_empty()) {
+    for raw in s.lines() {
+        let line = collapse_ws(raw);
+        if line.is_empty() {
+            continue;
+        }
         match lines.last_mut() {
-            Some(last) if !named(&line) => {
+            Some(last) if !named(&line) && (raw.starts_with(|c: char| c.is_whitespace()) || !named(last)) => {
                 last.push(' ');
                 last.push_str(&line);
             }

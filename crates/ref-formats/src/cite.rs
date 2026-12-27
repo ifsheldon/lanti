@@ -10,7 +10,7 @@ use crate::bibtex::Entry;
 use crate::date::{Edtf, Ymd, edtf, era_year, looks_like_edtf, str_to_date};
 use crate::item::Item;
 use crate::pattern::re;
-use crate::schema::{CSL_DATES, CSL_NAMES, CSL_TEXT, CSL_TYPES, csl_variable, primary_creator};
+use crate::schema::{CSL_DATES, CSL_NAMES, CSL_TEXT, CSL_TYPES, creator_in_lower, csl_variable, primary_creator};
 use crate::{bibtex_item, latex, names};
 use regex::{Captures, Regex};
 use serde_json::{Map, Value, json};
@@ -29,19 +29,20 @@ pub fn entry(e: &Entry, addresses: bool) -> Map<String, Value> {
     if let Some(l) = item.get("language").and_then(language_code) {
         item.set("language", Some(l));
     }
-    // `and others`: Zotero's way to say it, which its names' suffixes are read for.
-    if let Some(a) = e.get("author").or_else(|| e.get("editor"))
-        && names::and_others(&a.latex())
-    {
-        let kind = if e.get("author").is_some() { primary_creator(&item.item_type) } else { "editor" };
-        if let Some(c) = item.creators.iter_mut().rfind(|c| c.kind == kind)
-            && let Some(first) = c.first.as_mut().filter(|f| !f.is_empty())
-        {
-            first.push_str(", et al.");
-        }
-    }
     let item = item.to_write();
     let mut out = to_csl(&item);
+    // `and others`: said of the last name, as Zotero does where `et al.` is typed after one.
+    for f in &e.fields {
+        let kind = match f.name.as_str() {
+            "author" => primary_creator(&item.item_type),
+            name => creator_in_lower(name, &item.item_type).unwrap_or(if name == "editor" { "editor" } else { continue }),
+        };
+        if names::and_others(&f.value.latex())
+            && let Some(last) = out.get_mut(role(kind, &item.item_type).unwrap_or_default()).and_then(Value::as_array_mut).and_then(|l| l.last_mut()).and_then(Value::as_object_mut)
+        {
+            last.insert("dropping-particle".into(), "et al.".into());
+        }
+    }
     out.insert("id".into(), e.key.as_str().into());
     if !addresses && PRINTED.contains(&item.item_type.as_str()) && item.has("pages") {
         out.remove("URL");
@@ -50,12 +51,23 @@ pub fn entry(e: &Entry, addresses: bool) -> Map<String, Value> {
     out
 }
 
+/// CSL's name for a kind of creator.
+fn role(kind: &str, ty: &str) -> Option<&'static str> {
+    CSL_NAMES.iter().find(|(z, _)| *z == kind).map(|(_, r)| *r).or_else(|| (kind == primary_creator(ty)).then_some("author"))
+}
+
 /// The language the letters of `title` are of, when they aren't Latin ones: for an entry that
 /// doesn't say its language.
 pub fn language_of(title: &str) -> Option<&'static str> {
     let mut counts = [("ja", 0usize), ("ko", 0), ("zh", 0), ("ru", 0), ("el", 0), ("ar", 0), ("he", 0), ("th", 0)];
     let mut latin = 0usize;
-    for c in title.chars() {
+    let mut tag = false;
+    for (i, c) in title.char_indices() {
+        // A tag's letters (`<span class="nocase">`) are nobody's words.
+        if tag || c == '<' && title.get(i + 1..).is_some_and(|r| r.starts_with(|c: char| c == '/' || c.is_ascii_alphabetic()) && r.contains('>')) {
+            tag = c != '>';
+            continue;
+        }
         let which = match c {
             '\u{3041}'..='\u{30fa}' | '\u{31f0}'..='\u{31ff}' => 0,
             '\u{1100}'..='\u{11ff}' | '\u{3130}'..='\u{318f}' | '\u{ac00}'..='\u{d7a3}' => 1,
@@ -355,9 +367,8 @@ pub fn to_csl(item: &Item) -> Map<String, Value> {
         let v = v.strip_prefix('"').and_then(|r| r.strip_suffix('"')).filter(|r| !r.contains('"')).map_or_else(|| v.clone(), str::to_string);
         out.insert((*var).to_string(), v.into());
     }
-    let primary = primary_creator(ty);
     for c in &item.creators {
-        let Some(role) = CSL_NAMES.iter().find(|(z, _)| *z == c.kind).map(|(_, r)| *r).or_else(|| (c.kind == primary).then_some("author")) else { continue };
+        let Some(role) = role(&c.kind, ty) else { continue };
         let (first, last) = (c.first.as_deref().unwrap_or_default(), c.last.as_deref().unwrap_or_default());
         let who = if c.first.is_none() {
             json!({ "literal": last })
@@ -373,7 +384,8 @@ pub fn to_csl(item: &Item) -> Map<String, Value> {
         }
     }
     for (var, field) in CSL_DATES {
-        if let Some(d) = item.legacy(field) {
+        // There is no year 0: it says that the year isn't known.
+        if let Some(d) = item.legacy(field).filter(|d| !d.trim().bytes().all(|b| b == b'0')) {
             out.insert((*var).to_string(), date(d, *field == "accessDate"));
         }
     }

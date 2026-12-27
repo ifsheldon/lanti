@@ -325,7 +325,21 @@ fn this_year() -> i64 {
 
 /// `Zotero.Date.strToISO`: `YYYY`, `YYYY-MM` or `YYYY-MM-DD`; `None` without a year.
 pub(crate) fn str_to_iso(s: &str) -> Option<String> {
-    let d = str_to_date(s);
+    iso(str_to_date(s))
+}
+
+/// [`str_to_date`], and what it misreads: a year before the common era has its sign (`-0044`), a date
+/// that is about then (`2020-06~`) has its month, and a span is the day it began.
+pub(crate) fn first_day(s: &str) -> Date {
+    match edtf(s) {
+        Some(Edtf { begin: (y, month, day), end, circa }) if y < 0 || circa || end.is_some() => {
+            Date { year: Some(if y < 0 { format!("-{:04}", -y) } else { y.to_string() }), month: month.map(|m| m - 1), day, part: None }
+        }
+        _ => str_to_date(s),
+    }
+}
+
+pub(crate) fn iso(d: Date) -> Option<String> {
     let y = d.year?;
     let mut out = format!("{y:0>4}");
     if let Some(m) = d.month {

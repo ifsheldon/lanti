@@ -8,7 +8,7 @@
 //!   words the item hasn't got was lost.
 //! - Writing: what was written is read back by this crate's own reader, and compared.
 
-use crate::date::{MONTHS, MONTHS_SHORT, run_together, str_to_date};
+use crate::date::{MONTHS, MONTHS_SHORT, first_day, run_together};
 use crate::html::unescape_html;
 use crate::item::{Creator, Item};
 use crate::schema::base_field;
@@ -242,12 +242,19 @@ pub(crate) fn written(before: &Item, after: &Item, key: bool) -> Vec<Loss> {
         }
         let base = base_field(&before.item_type, field);
         let there = after.get(field).or_else(|| after.legacy(base)).or_else(|| after.in_extra(if field == "citationKey" { "Citation Key" } else { field }));
-        let same = there.is_some_and(|t| squashed(t) == squashed(value));
-        if same {
+        // What CSL has a name for and the item's type no field; and a number under another number's name.
+        let there = there.or_else(|| after.in_extra(crate::schema::csl_variable(field)?)).or_else(|| after.get("issue").filter(|_| matches!(field, "number" | "seriesNumber")));
+        let dated = field.to_lowercase().ends_with("date") || base == "date";
+        // Before the common era, and about then: signs, which the words compared are without.
+        let marks = |s: &str| (s.trim_start().starts_with('-'), s.trim_end().ends_with(['~', '?', '%']));
+        let same = there.is_some_and(|t| squashed(t) == squashed(value) && (!dated || marks(t) == marks(value)));
+        // A line of a note, where the format has no more.
+        let line = format!("{field}: {value}");
+        if same || after.notes.iter().any(|n| unescape_html(n).lines().any(|l| l.trim() == line)) {
             continue;
         }
-        if field.to_lowercase().ends_with("date") || base == "date" {
-            let (was, is) = (str_to_date(value), there.map_or_default(str_to_date));
+        if dated {
+            let (was, is) = (first_day(value), there.map_or_default(first_day));
             if was.year.is_some() && was == is && was.says_all(value) {
                 continue;
             }

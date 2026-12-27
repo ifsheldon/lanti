@@ -15,7 +15,7 @@
 //! gives every item its own (spec 4.1).
 
 use crate::bibtex::{Entry, Field, Part, Value, balanced, is_key, named_lines, opens_entry};
-use crate::date::{MONTHS_SHORT, str_to_date, str_to_iso};
+use crate::date::{Date, MONTHS_SHORT, first_day, str_to_date, str_to_iso};
 use crate::html::unescape_html;
 use crate::ids::clean_doi;
 use crate::item::{Attachment, Creator, Item};
@@ -187,6 +187,26 @@ fn creators(item: &mut Item, tex: &str, kind: &str) {
             Creator::person(Some(first), Some(last), kind)
         });
     }
+}
+
+/// A name as BibTeX has it: its suffix (`Jr.`) before the first name, an `and` in it no end of the name.
+pub fn person(c: &Creator) -> String {
+    let last = c.last.clone().unwrap_or_default();
+    let s = match c.first.as_deref().filter(|f| !f.is_empty()) {
+        Some(first) => {
+            static SPLIT: OnceLock<Regex> = OnceLock::new();
+            let mut parts: Vec<&str> = re(&SPLIT, r"\s*,!?\s*").split(first).collect();
+            parts.rotate_left(1);
+            format!("{last}, {}", parts.join(", "))
+        }
+        None => last,
+    };
+    let s = latex::escape(&s);
+    if c.first.is_none() {
+        return format!("{{{s}}}");
+    }
+    static AND: OnceLock<Regex> = OnceLock::new();
+    re(&AND, r"(?i) (and) ").replace_all(&s, " {$1} ").into_owned()
 }
 
 /// The attachments of a `file` field: `description:path:type`, `;` between several (JabRef,
@@ -410,9 +430,14 @@ pub(crate) fn read_as(e: &Entry, rich: impl Fn(&str, &str) -> String) -> Item {
         let bce = if year.starts_with('-') { "-" } else { "" };
         item.set("date", Some(whole.and_then(|w| str_to_iso(w.replace(" -", " ").trim_start_matches('-'))).map_or(year, |d| format!("{bce}{d}"))));
     }
-    // What the date said before it was taken apart (`Spring 2020`), unless the year was changed since.
+    // What the date said before it was taken apart (`Spring 2020`), unless the year, the month or the day was
+    // changed since, or added. As it is read now or as it was read once.
+    let agree = |a: &Date, b: &Date| {
+        let year = |d: &Date| d.year.as_ref().map(|y| y.trim_start_matches(['-', '0']).to_string());
+        year(a) == year(b) && (a.month, a.day) == (b.month, b.day)
+    };
     if let Some(w) = words
-        && item.get("date").is_none_or(|d| str_to_date(d).year == str_to_date(&w).year)
+        && item.get("date").map(first_day).is_none_or(|d| agree(&d, &first_day(&w)) || agree(&d, &str_to_date(&w)))
     {
         item.set("date", Some(w));
     }
@@ -569,24 +594,7 @@ pub fn write(item: &Item) -> Entry {
         let primary = primary_creator(&item.item_type);
         let (mut author, mut editor, mut translator, mut collaborator) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for c in &item.creators {
-            let last = c.last.clone().unwrap_or_default();
-            let mut s = match c.first.as_deref().filter(|f| !f.is_empty()) {
-                Some(first) => {
-                    // A suffix after a comma (`Jr.`) goes before the first name.
-                    static SPLIT: OnceLock<Regex> = OnceLock::new();
-                    let mut parts: Vec<&str> = re(&SPLIT, r"\s*,!?\s*").split(first).collect();
-                    parts.rotate_left(1);
-                    format!("{last}, {}", parts.join(", "))
-                }
-                None => last,
-            };
-            s = latex::escape(&s);
-            if c.first.is_none() {
-                s = format!("{{{s}}}");
-            } else {
-                static AND: OnceLock<Regex> = OnceLock::new();
-                s = re(&AND, r"(?i) (and) ").replace_all(&s, " {$1} ").into_owned();
-            }
+            let s = person(c);
             match c.kind.as_str() {
                 "editor" | "seriesEditor" => editor.push(s),
                 "translator" => translator.push(s),
@@ -602,9 +610,10 @@ pub fn write(item: &Item) -> Entry {
     }
     // A patent's is its `issueDate`, a case's its `dateDecided`.
     if let Some(d) = item.legacy("date") {
-        let date = str_to_date(d);
+        let date = first_day(d);
         match date.year {
             Some(y) => {
+                let y = y.strip_prefix('-').map_or_else(|| y.clone(), |y| format!("-{}", y.trim_start_matches('0')));
                 if let Some(m) = date.month {
                     out.fields.push(Field { name: "month".into(), value: Value { parts: vec![Part::Macro(MONTHS_SHORT[m as usize % 12].into())] } });
                 }

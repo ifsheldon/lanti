@@ -8,7 +8,7 @@
 //! is ignored (`RIS.import.keepID`). Written a little fuller than the translator does: the citation
 //! key as `ID`, `extra` as `M2`, an editor of a type RIS gives none as `ED`.
 
-use crate::date::{run_together, str_to_date};
+use crate::date::{first_day, run_together, str_to_date};
 use crate::export::Writer;
 use crate::fieldmap::{self, Map, by, by_default};
 use crate::html::{note_html, unescape_html};
@@ -971,8 +971,10 @@ pub fn write(item: &Item) -> String {
             }
             let Some(v) = item.legacy(field) else { continue };
             done.push(field);
-            let d = str_to_date(v);
+            let d = first_day(v);
             match (*tag, d.year) {
+                // Before the common era: programs read no sign there.
+                ("DA", Some(y)) if y.starts_with('-') => {}
                 ("PY", Some(y)) => tag_line(&mut out, tag, &format!("{y:0>4}")),
                 ("DA" | "Y2", Some(y)) => tag_line(&mut out, tag, &format!("{y:0>4}/{}/{}/", d.month.map_or_default(|m| format!("{:02}", m + 1)), d.day.map_or_default(|d| format!("{d:02}")))),
                 ("SP", _) => {
@@ -990,6 +992,12 @@ pub fn write(item: &Item) -> String {
             }
             break;
         }
+    }
+    // A standard's number, a thesis's or that of a paper's series has no tag of its own in RIS.
+    if !out.contains("\r\nIS  - ")
+        && let Some(n) = ["number", "seriesNumber"].into_iter().filter(|f| !done.contains(f)).find_map(|f| item.get(f))
+    {
+        tag_line(&mut out, "IS", &one_line(n));
     }
     for (c, _) in item.creators.iter().zip(&written).filter(|(c, w)| c.kind == "editor" && !**w) {
         tag_line(&mut out, "ED", &one_line(&c.name()));

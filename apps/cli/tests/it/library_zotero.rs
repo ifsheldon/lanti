@@ -257,9 +257,24 @@ fn an_identifier_given_twice_loses_nothing() {
     let doc = import(&dir, &root, &z, &[]);
     assert_eq!(doc["imported"], 1, "{doc}");
     let bib = std::fs::read_to_string(dir.join("refs/one/ref.bib")).unwrap();
-    for part in ["@article{one,", "author = {Lovelace, Ada}", "year = {2020}", "doi = {10.1234/x}", "pmid = {123}", "note = {PMID: 456 my own remark}"] {
+    for part in ["@article{one,", "author = {Lovelace, Ada}", "year = {2020}", "doi = {10.1234/x}", "pmid = {123}", "note = {PMID: 456\nmy own remark}"] {
         assert!(bib.contains(part), "{part} in {bib}");
     }
+}
+
+/// A tag never closed made a `ref.bib` that couldn't be read, and nothing said so; a remark under a date
+/// in `Extra` became a part of the date.
+#[test]
+fn what_is_odd_in_zotero_is_read_here() {
+    let (dir, root) = project("zotero-odd");
+    let z = Zotero::new(&tmp("zotero-odd-src"));
+    z.item(1, "book", &[("title", "On <span class=\"nocase\">mRNA and <i>e. coli</i>"), ("date", "2020"), ("citationKey", "one"), ("extra", "Original Date: 1927\nread again in 1999")], Some(("Ada", "Lovelace")));
+    z.item(2, "book", &[("title", "On <span class=\"nocase\"><i>e. coli</i> now</span>"), ("date", "2020"), ("citationKey", "two")], Some(("Martin and Luther, Jr.", "King")));
+    import(&dir, &root, &z, &[]);
+    let cite = |key: &str| String::from_utf8(Command::new(bin()).args(["lib", "cite", "--bibliography", key, "--style", "apa"]).current_dir(&dir).env("RUNE_DIRS_ROOT", &root).output().unwrap().stdout).unwrap();
+    let (one, two) = (cite("one"), cite("two"));
+    assert!(one.contains("Lovelace, A. (2020)") && one.contains("1927") && !one.contains("1999"), "{one}");
+    assert!(two.contains("King, M. and L., Jr. (2020)") && two.contains("e. coli now"), "{two}");
 }
 
 /// A database can come from someone else (a shared folder, a copy sent along): a name in it with a

@@ -112,6 +112,25 @@ fn from_file(c: &Value) -> Item {
     item
 }
 
+/// A name's two parts with what CSL has apart from them: the particles (`van der`, `de`) and the suffix
+/// (`Jr.`), which Zotero's reader drops. `part`: the name's text of that kind.
+fn whole_name(part: impl Fn(&str) -> Option<String>) -> (Option<String>, Option<String>) {
+    let family = part("family").map(|f| match part("non-dropping-particle") {
+        Some(p) if p.ends_with(['\'', '\u{2019}', '-', ' ']) => format!("{p}{f}"),
+        Some(p) => format!("{p} {f}"),
+        None => f,
+    });
+    let mut given = part("given");
+    if let Some(p) = part("dropping-particle") {
+        let between = if part("comma-dropping-particle").is_some() { ", " } else { " " };
+        given = Some(given.map_or_else(|| p.clone(), |g| format!("{g}{between}{p}")));
+    }
+    if let Some(s) = part("suffix") {
+        given = Some(format!("{}, {s}", given.unwrap_or_default()));
+    }
+    (family, given)
+}
+
 /// `itemFromCSLJSON`: one CSL item as a Zotero item.
 pub(crate) fn from_csl(c: &Value) -> Item {
     let ty = zotero_type(c);
@@ -134,6 +153,12 @@ pub(crate) fn from_csl(c: &Value) -> Item {
                 break;
             }
         }
+        if var.starts_with("original-")
+            && fields.split(' ').all(|f| !field_or_base_valid(f, ty))
+            && let Some(v) = json_text(v)
+        {
+            item.add_extra_named(var, &v);
+        }
     }
     let mut done: Vec<&str> = Vec::new();
     for (zotero, csl) in CSL_NAMES {
@@ -144,8 +169,8 @@ pub(crate) fn from_csl(c: &Value) -> Item {
         let Some(names) = c.get(*csl).and_then(Value::as_array) else { continue };
         let kind = if creator_valid_for(zotero, ty) { *zotero } else { primary_creator(ty) };
         for n in names {
-            let family = n.get("family").and_then(json_text).filter(|s| !s.is_empty());
-            let given = n.get("given").and_then(json_text).filter(|s| !s.is_empty());
+            let part = |k: &str| n.get(k).and_then(json_text).filter(|s| !s.trim().is_empty());
+            let (family, given) = whole_name(part);
             if family.is_some() || given.is_some() {
                 item.creators.push(Creator::person(Some(given.unwrap_or_default()), Some(family.unwrap_or_default()), kind));
             } else if let Some(lit) = n.get("literal").and_then(json_text).filter(|s| !s.is_empty()) {
@@ -157,6 +182,9 @@ pub(crate) fn from_csl(c: &Value) -> Item {
         let Some(d) = c.get(*var) else { continue };
         if field_or_base_valid(field, ty) && *var != "accessed" {
             item.set(field, date(d));
+        } else if var.starts_with("original-") && let Some(d) = date(d) {
+            // The type has no field for it (a film's), so as Zotero's `Extra` has it.
+            item.add_extra_named(var, &d);
         }
     }
     item
