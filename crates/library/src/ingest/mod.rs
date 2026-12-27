@@ -17,6 +17,7 @@ mod version;
 pub mod web;
 
 pub use complete::Completed;
+pub use land::BATCH;
 pub(crate) use request::comments_lost;
 pub use request::{Input, Request, as_is, blank, classify, entry_of, from_bib_text, from_text, is_blank, losses, named_in, not_references, unsure};
 pub use staged::{Staged, copy_hashing, looks_like_pdf};
@@ -31,7 +32,7 @@ use crate::net::{Address, Downloader, NetError, NetErrorKind, Recognized, Recogn
 use crate::scan::Library;
 use crate::{Collection, Error, Result, collection, latex};
 use dup::Rule;
-use land::{BATCH, NewItem, PdfFile, Ready};
+use land::{NewItem, PdfFile, Ready};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use version::{Source, ToDownload};
@@ -250,11 +251,10 @@ impl<'a> Ingest<'a> {
     }
 
     /// Add many, each with its options; `done` is told what became of each, in order, as soon as it
-    /// is known. Those that need nothing looked up (a reference file's records) go in [`BATCH`] at a time, their files written side
+    /// is known. Those that go in at once ([`Request::is_at_once`]) go in [`BATCH`] at a time, their files written side
     /// by side: 1,000 records one by one spent 7 s waiting for the disk.
     pub fn add_all(&mut self, reqs: &[(&Request, &AddOptions)], mut done: impl FnMut(std::result::Result<Added, AddError>)) {
-        let at_once = |(req, opts): &(&Request, &AddOptions)| opts.to.is_none() && matches!(req.input, Input::Bib(_) | Input::Unreadable(_) | Input::Text(_));
-        for group in reqs.chunk_by(|a, b| at_once(a) && at_once(b)) {
+        for group in reqs.chunk_by(|a, b| a.0.is_at_once(a.1) && b.0.is_at_once(b.1)) {
             for some in group.chunks(BATCH) {
                 let ready = some.iter().map(|(req, opts)| (self.ready(req, opts), *opts)).collect();
                 self.land(ready).into_iter().for_each(&mut done);

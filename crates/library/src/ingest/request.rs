@@ -1,6 +1,7 @@
 //! What a person gives to be added, told apart: files, identifiers, addresses, and the records of
 //! reference files.
 
+use super::AddOptions;
 use super::staged::looks_like_pdf;
 use crate::bibtex::{self, Comment, Entry};
 use crate::ids::{self, Identifier};
@@ -45,6 +46,12 @@ impl Request {
     /// paper's id.
     pub fn is_pdf_url(&self) -> bool {
         matches!(self.input, Input::PdfUrl(_)) || matches!(self.input, Input::Id(Identifier::Arxiv(_))) && ids::is_arxiv_pdf_url(&self.label)
+    }
+
+    /// Whether adding it so needs nothing looked up and no file copied (a reference file's
+    /// record, a line of text): several such go in together.
+    pub fn is_at_once(&self, opts: &AddOptions) -> bool {
+        opts.to.is_none() && matches!(self.input, Input::Bib(_) | Input::Unreadable(_) | Input::Text(_))
     }
 }
 

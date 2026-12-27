@@ -18,8 +18,8 @@ use std::path::{Path, PathBuf};
 
 /// How many items are written while the project is held once: enough that catching up with the
 /// disk before each batch is nothing beside the writing, few enough that another program waits
-/// for a fraction of a second.
-pub(super) const BATCH: usize = 64;
+/// for a fraction of a second. What a queue gives [`Ingest::add_all`] at a time.
+pub const BATCH: usize = 64;
 
 type Outcome = std::result::Result<Added, AddError>;
 

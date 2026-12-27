@@ -362,10 +362,6 @@ impl Queue {
     }
 }
 
-/// How many records that need nothing looked up are given to the library at a time: what it
-/// writes side by side.
-const TOGETHER: usize = 64;
-
 /// The project the worker adds to, and what its duplicate checks know of it.
 struct Open {
     root: PathBuf,
@@ -400,11 +396,11 @@ fn work(shared: Arc<Mutex<Shared>>) {
     }
 }
 
-/// The next input, or the next few when they are a reference file's records.
+/// The next input, or the next few when they go in at once (a reference file's records).
 fn next(jobs: &mut VecDeque<ToAdd>) -> Vec<ToAdd> {
-    let record = |j: &ToAdd| j.opts.to.is_none() && matches!(j.req.input, Input::Bib(_) | Input::Unreadable(_));
+    let at_once = |j: &ToAdd| j.req.is_at_once(&j.opts);
     let first = jobs.front();
-    let n = first.filter(|j| record(j)).map_or(1, |f| jobs.iter().take(TOGETHER).take_while(|j| record(j) && j.root == f.root).count());
+    let n = first.filter(|j| at_once(j)).map_or(1, |f| jobs.iter().take(ingest::BATCH).take_while(|j| at_once(j) && j.root == f.root).count());
     jobs.drain(..n.min(jobs.len())).collect()
 }
 
