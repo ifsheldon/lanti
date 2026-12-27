@@ -216,7 +216,7 @@ fn record(scope: N) -> Result<Item, String> {
         }
     }
     if let Some(isbn) = some(scope, "addata", "isbn") {
-        item.set("ISBN", clean_isbn(&isbn, false));
+        item.set("ISBN", clean_isbn(&isbn));
     }
     if let Some(issn) = some(scope, "addata", "issn") {
         item.set("ISSN", clean_issn(&issn));
@@ -225,7 +225,7 @@ fn record(scope: N) -> Result<Item, String> {
         && !item.has("ISBN")
         && !item.has("ISSN")
     {
-        item.set("ISBN", clean_isbn(&ids, false));
+        item.set("ISBN", clean_isbn(&ids));
         item.set("ISSN", clean_issn(&ids));
     }
     item.set("edition", text(scope, "display", "edition"));

@@ -27,7 +27,7 @@ pub(super) fn search(l: &mut Lookup, isbn: &str) -> Option<Item> {
     let all: Vec<&Value> = json.get("briefRecords").and_then(Value::as_array).map(|a| a.iter().collect()).unwrap_or_default();
     // The search also matches other editions' ISBNs noted on a record: records whose own ISBN
     // is the one asked for come first, when there are any.
-    let exact: Vec<&Value> = all.iter().copied().filter(|r| r.get("isbn").and_then(Value::as_str).and_then(|i| clean_isbn(i, false)).as_deref() == Some(isbn)).collect();
+    let exact: Vec<&Value> = all.iter().copied().filter(|r| r.get("isbn").and_then(Value::as_str).and_then(clean_isbn).as_deref() == Some(isbn)).collect();
     let candidates = if exact.is_empty() { all } else { exact };
     // One book often has several records, some much sparser: the fullest of the first three.
     // Ours skips a candidate whose record can't be had; the translator fails the whole search.

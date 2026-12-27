@@ -132,7 +132,7 @@ fn process(item: &mut Item, held: &mut Held, f: &Field) {
         "IS" => {
             if let Some(issn) = clean_issn(value) {
                 add_spaced(item, "ISSN", &issn);
-            } else if let Some(isbn) = clean_isbn(value, false) {
+            } else if let Some(isbn) = clean_isbn(value) {
                 add_spaced(item, "ISBN", &isbn);
             }
         }
@@ -186,7 +186,7 @@ fn finish(mut item: Item, held: Held) -> Item {
         }
     }
     if let Some(isbn) = item.get("ISBN") {
-        let clean = clean_isbn(&isbn.replacen("ISBN-", "", 1), false);
+        let clean = clean_isbn(&isbn.replacen("ISBN-", "", 1));
         item.set("ISBN", clean);
     }
     let mut ty = held.item_type;

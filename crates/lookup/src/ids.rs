@@ -171,7 +171,7 @@ pub fn parse_isbn(s: &str) -> Option<String> {
         }
     }
     let d: String = t.chars().filter(|c| !matches!(c, ' ' | '-')).collect::<String>().to_ascii_uppercase();
-    clean_isbn(&d, false).filter(|i| *i == d)
+    clean_isbn(&d).filter(|i| *i == d)
 }
 
 /// The identifiers an entry carries, each in its compared form.
@@ -194,7 +194,7 @@ impl EntryIds {
             match id {
                 Identifier::Doi(d) => drop(ids.doi.get_or_insert_with(|| doi_key(d))),
                 Identifier::Arxiv(a) => drop(ids.arxiv.get_or_insert_with(|| arxiv_key(a))),
-                Identifier::Isbn(i) => ids.isbns.push(to_isbn13(i)),
+                Identifier::Isbn(i) => ids.isbns.extend(to_isbn13(i)),
             }
         }
         if ids.doi.is_some() || ids.arxiv.is_some() {
@@ -313,18 +313,17 @@ pub fn of_entry(e: &Entry) -> EntryIds {
     }
     if let Some(i) = raw("isbn") {
         for part in i.split([',', ';', ' ']).filter(|p| !p.is_empty()) {
-            if let Some(n) = parse_isbn(part) {
-                let k = to_isbn13(&n);
-                if !ids.isbns.contains(&k) {
-                    ids.isbns.push(k);
-                }
+            if let Some(k) = parse_isbn(part).and_then(|n| to_isbn13(&n))
+                && !ids.isbns.contains(&k)
+            {
+                ids.isbns.push(k);
             }
         }
         // `978-0-262 03561-3` written with spaces: the whole field as one.
         if ids.isbns.is_empty()
             && let Some(n) = parse_isbn(&i)
         {
-            ids.isbns.push(to_isbn13(&n));
+            ids.isbns.extend(to_isbn13(&n));
         }
     }
     ids

@@ -625,7 +625,7 @@ impl<'g> Rdf<'g> {
                         item.set("ISSN", Some(after(5).to_uppercase()));
                     } else if before_space == "DOI" {
                         item.set("DOI", Some(after(4)));
-                    } else if let Some(isbn) = clean_isbn(s, false) {
+                    } else if let Some(isbn) = clean_isbn(s) {
                         item.set("ISBN", Some(isbn));
                     } else if let Some(issn) = clean_issn(s) {
                         item.set("ISSN", Some(issn));

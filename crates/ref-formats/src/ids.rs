@@ -53,8 +53,7 @@ pub(crate) fn isbn_list(s: &str) -> Vec<String> {
         let boundary = i == 0 || !is_ascii_word(chars[i - 1]);
         if boundary && let Some(e) = match_at(i) {
             let m: String = chars[i..e].iter().collect();
-            if let Some(valid) = clean_isbn(&m, false) {
-                let isbn13 = to_isbn13(&valid);
+            if let Some(isbn13) = clean_isbn(&m).and_then(|valid| to_isbn13(&valid)) {
                 if !out.contains(&isbn13) {
                     out.push(isbn13);
                 }
@@ -68,8 +67,13 @@ pub(crate) fn isbn_list(s: &str) -> Vec<String> {
 }
 
 /// `ZU.cleanISBN`: the first ISBN-10 or ISBN-13 in the string (dashes ignored) whose check digit
-/// is right, or with `dont_validate` the first that looks like one.
-pub fn clean_isbn(s: &str, dont_validate: bool) -> Option<String> {
+/// is right.
+pub fn clean_isbn(s: &str) -> Option<String> {
+    first_isbn(s, isbn_valid)
+}
+
+/// The first text in `s` with the digits of an ISBN that `good` takes.
+fn first_isbn(s: &str, good: fn(&str) -> bool) -> Option<String> {
     let s: Vec<char> = s.to_uppercase().chars().filter(|&c| !is_dash(c)).collect();
     let at = |i: usize| -> Option<(String, usize)> {
         // `97[89]\s*(?:\d\s*){9}\d` or `(?:\d\s*){9}[\dX]`, each between word boundaries.
@@ -106,7 +110,7 @@ pub fn clean_isbn(s: &str, dont_validate: bool) -> Option<String> {
     while i < s.len() {
         if (i == 0 || !is_ascii_word(s[i - 1]))
             && let Some((isbn, _)) = at(i)
-            && (dont_validate || isbn_valid(&isbn))
+            && good(&isbn)
         {
             return Some(isbn);
         }
@@ -124,14 +128,13 @@ fn isbn_valid(isbn: &str) -> bool {
     }
 }
 
-/// `ZU.toISBN13`.
-pub fn to_isbn13(isbn: &str) -> String {
-    let isbn = clean_isbn(isbn, true).unwrap_or_else(|| isbn.to_string());
-    // Counted in characters: when it doesn't clean, the text is the reply's as it came, and a
-    // byte slice could fall inside a character.
-    let body = if isbn.chars().count() == 13 { isbn.chars().take(12).collect() } else { format!("978{}", isbn.chars().take(9).collect::<String>()) };
+/// `ZU.toISBN13`: the first ISBN in the string as an ISBN-13, its check digit made anew (a wrong one
+/// is no error). `None` when nothing in it has an ISBN's digits.
+pub fn to_isbn13(isbn: &str) -> Option<String> {
+    let isbn = first_isbn(isbn, |_| true)?;
+    let body: String = if isbn.len() == 13 { isbn.chars().take(12).collect() } else { format!("978{}", isbn.chars().take(9).collect::<String>()) };
     let sum: u32 = body.chars().enumerate().map(|(i, c)| c.to_digit(10).unwrap_or(0) * if i % 2 == 1 { 3 } else { 1 }).sum();
-    format!("{body}{}", (10 - sum % 10) % 10)
+    Some(format!("{body}{}", (10 - sum % 10) % 10))
 }
 
 /// `ZU.cleanDOI`: the DOI in the string, without a trailing bracket that closes one before it.

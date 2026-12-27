@@ -274,7 +274,7 @@ fn finish(mut item: Item, held: Held) -> Item {
         item.set("institution", None::<String>);
     }
     if let Some(isbn) = item.get("ISBN") {
-        let clean = clean_isbn(isbn, false);
+        let clean = clean_isbn(isbn);
         item.set("ISBN", clean);
     }
     if let Some(issn) = item.get("ISSN") {

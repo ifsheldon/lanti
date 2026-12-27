@@ -66,7 +66,7 @@ const SOURCES: &[Source] = &[
 ];
 
 pub fn search(l: &mut Lookup, isbn: &str) -> Option<Item> {
-    let Some(clean) = clean_isbn(isbn, false) else {
+    let Some(clean) = clean_isbn(isbn) else {
         l.note_rejected(format!("{isbn} isn't a valid ISBN"));
         return None;
     };
@@ -99,7 +99,7 @@ fn k10plus(l: &mut Lookup, isbn: &str) -> Option<Item> {
     for record in records(l, "K10plus", &body) {
         let Ok(mut item) = record.translate() else { continue };
         item.base_done();
-        let has = item.get("ISBN").unwrap_or_default().split(' ').filter_map(|i| clean_isbn(i, false)).any(|i| to_isbn13(&i) == want);
+        let has = item.get("ISBN").unwrap_or_default().split(' ').filter_map(|i| clean_isbn(i)).any(|i| to_isbn13(&i) == want);
         if !has {
             continue;
         }
