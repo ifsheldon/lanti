@@ -105,6 +105,11 @@ fn no_parent(id: &str, parent: &str) -> String {
     format!("{id} is laid out as {parent}, and there is no such style; add that one too")
 }
 
+/// Why a file wasn't read, without the system's own number for it.
+fn unread(e: &std::io::Error) -> String {
+    if e.kind() == std::io::ErrorKind::NotFound { "there is no such file".to_owned() } else { e.to_string() }
+}
+
 pub(crate) fn unusable(e: &Bad) -> Error {
     Error::new(if *e == Bad::Old { "style_too_old" } else { "invalid_style" }, e.to_string())
 }
@@ -138,7 +143,7 @@ fn project_file(root: &Path, name: &str) -> Result<(Entry, String)> {
     if !Path::new(name).components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir)) {
         return Err(outside());
     }
-    let io = |e: std::io::Error| Error::new("io", format!("{name}: {e}"));
+    let io = |e: std::io::Error| Error::new("io", format!("{name}: {}", unread(&e)));
     let (root, file) = (root.canonicalize().map_err(io)?, root.join(name).canonicalize().map_err(io)?);
     if !file.starts_with(&root) {
         return Err(outside());
@@ -199,7 +204,7 @@ impl Styles {
     pub fn find(&self, name: &str) -> Result<Style> {
         let path = Path::new(name);
         if is_file(name) {
-            let xml = read(path).map_err(|e| Error::new("io", format!("{name}: {e}")))?;
+            let xml = read(path).map_err(|e| Error::new("io", format!("{name}: {}", unread(&e))))?;
             return self.ready(describe(&xml, path)?, Some(xml));
         }
         let name = asked(name);

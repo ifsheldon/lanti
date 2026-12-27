@@ -177,10 +177,12 @@ fn sentence(sheet: &mut Sheet, n: usize) -> lanti_styles::Result<(Rich, Option<R
     let mut cited = |i: usize| {
         let c = Rich::read(&sheet.cite(i)?);
         if c.raised() || !spaced() {
-            return Ok(c);
+            return Ok(c.isolated());
         }
-        let mut out = Rich::plain(" ");
-        out.push(&c);
+        // Between Arabic and a citation in Latin letters the space went to the citation's far side: a mark of
+        // direction holds it to the word before.
+        let mut out = Rich::plain(if reader_i18n::Language::current().rtl() { " \u{200F}" } else { " " });
+        out.push(&c.isolated());
         Ok::<_, lanti_styles::Error>(out)
     };
     if n < 2 {

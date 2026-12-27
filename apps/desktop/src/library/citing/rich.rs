@@ -143,6 +143,14 @@ impl Rich {
         out
     }
 
+    /// In a sentence of another direction: its brackets and its spaces stay its own.
+    pub fn isolated(&self) -> Rich {
+        let mut out = Rich::plain("\u{2068}");
+        out.push(self);
+        out.push(&Rich::plain("\u{2069}"));
+        out
+    }
+
     pub fn is_empty(&self) -> bool {
         self.text.trim().is_empty()
     }

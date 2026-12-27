@@ -78,12 +78,14 @@ impl Adding {
         }
     }
 
-    /// Where in `said` the one is that shows: a question, then what is to be looked at, then the rest.
+    /// Where in `said` the one is that shows: a question, then what went wrong, then what is to be looked
+    /// at, then the rest.
     fn first(&self) -> Option<usize> {
         let order = |c: &Came| match c {
             Came::Asks { .. } => 0,
-            c if c.plain() => 2,
-            _ => 1,
+            Came::Refused { .. } | Came::NotRemoved { .. } => 1,
+            c if c.plain() => 3,
+            _ => 2,
         };
         self.said.iter().enumerate().min_by_key(|(_, c)| order(c)).map(|(i, _)| i)
     }
