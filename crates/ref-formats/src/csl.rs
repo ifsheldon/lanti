@@ -8,7 +8,7 @@
 //! Public License, version 3 or later.
 
 use crate::bibtex::Comment;
-use crate::date::{MONTHS, str_to_date};
+use crate::date::MONTHS;
 use crate::export::Writer;
 use crate::html::unescape_html;
 use crate::item::{Creator, Item};
@@ -226,51 +226,23 @@ fn read(v: &Value) -> Vec<Result<Item, String>> {
     one_or_many(v).iter().map(|v| if has_csl_type(v) { Ok(from_file(v)) } else { Err("it isn't an object with a CSL type".to_string()) }).collect()
 }
 
-/// A date as CSL has it: its parts, or its text when it has no year.
-fn write_date(s: &str) -> Value {
-    let d = str_to_date(s);
-    let Some(year) = d.year.and_then(|y| y.parse::<i64>().ok()) else { return serde_json::json!({ "literal": s }) };
-    let mut parts = vec![year];
-    if let Some(m) = d.month {
-        parts.push(i64::from(m) + 1);
-        parts.extend(d.day.map(i64::from));
-    }
-    serde_json::json!({ "date-parts": [parts] })
-}
-
 /// `itemToCSLJSON` for one item ([`Item::to_write`]), its citation key both `id` and
 /// `citation-key`. Unlike Zotero's, every ISBN is kept and the keywords are written; notes, which
 /// CSL has no place of their own for, follow `extra` in `note`.
 fn write(item: &Item) -> Value {
-    let ty = item.item_type.as_str();
     let mut out = serde_json::Map::new();
     out.insert("id".into(), item.get("citationKey").unwrap_or_default().into());
-    out.insert("type".into(), CSL_TYPES.iter().find(|(_, z)| z.split(' ').any(|z| z == ty)).map_or("document", |(c, _)| c).into());
-    for (var, fields) in CSL_TEXT.iter().filter(|(v, _)| *v != "shortTitle") {
-        if let Some(v) = fields.split(' ').find_map(|f| item.legacy(f)) {
-            out.insert((*var).to_string(), v.into());
-        }
-    }
-    let primary = primary_creator(ty);
-    for c in &item.creators {
-        let name = |v: &Option<String>| v.clone().unwrap_or_default();
-        let who = if c.first.as_deref().is_none_or(str::is_empty) { serde_json::json!({ "literal": name(&c.last) }) } else { serde_json::json!({ "family": name(&c.last), "given": name(&c.first) }) };
-        let Some(role) = CSL_NAMES.iter().find(|(z, _)| *z == c.kind).map(|(_, r)| *r).or_else(|| (c.kind == primary).then_some("author")) else { continue };
-        if let Value::Array(list) = out.entry(role).or_insert_with(|| Value::Array(Vec::new())) {
-            list.push(who);
-        }
-    }
-    for (var, field) in CSL_DATES {
-        if let Some(d) = item.legacy(field) {
-            out.insert((*var).to_string(), write_date(d));
-        }
+    out.extend(crate::cite::to_csl(item));
+    if let Some(all) = item.get("ISBN") {
+        out.insert("ISBN".into(), all.into());
     }
     if !item.tags.is_empty() {
         let by = if item.tags.iter().any(|t| t.contains(',')) { "; " } else { ", " };
         out.insert("keyword".into(), item.tags.join(by).into());
     }
     if !item.notes.is_empty() {
-        let notes = item.get("extra").map(str::to_string).into_iter().chain(item.notes.iter().map(|n| unescape_html(n))).collect::<Vec<_>>();
+        let extra = out.get("note").and_then(Value::as_str).map(str::to_string);
+        let notes = extra.into_iter().chain(item.notes.iter().map(|n| unescape_html(n))).collect::<Vec<_>>();
         out.insert("note".into(), notes.join("\n\n").into());
     }
     Value::Object(out)

@@ -21,6 +21,7 @@ pub mod bibtex_edit;
 pub mod bibtex_item;
 mod bookmarks;
 mod citavi;
+pub mod cite;
 mod context_object;
 #[doc(hidden)]
 pub mod crossref;
