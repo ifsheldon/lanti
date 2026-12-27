@@ -518,20 +518,13 @@ impl Engine {
     /// (`processCitationCluster`).
     pub fn citations(&mut self, list: &[Citation]) -> Vec<String> {
         let style = Rc::clone(&self.style);
-        let late = style.sorts_cites_by_number();
         let mut all: Vec<Vec<Cite>> = Vec::with_capacity(list.len());
         for c in list {
             let cites = c.cites.iter().map(|c| self.ready(c.clone())).collect();
-            all.push(if late || c.unsorted { cites } else { self.sorted(cites, style.groups_cites) });
+            all.push(if c.unsorted { cites } else { self.sorted(cites, style.groups_cites) });
         }
         if style.mode == Mode::Position {
             self.place(list, &mut all);
-        }
-        if late {
-            for (cites, _) in all.iter_mut().zip(list).filter(|(_, c)| !c.unsorted) {
-                let own = take(cites);
-                *cites = self.sorted(own, false);
-            }
         }
         list.iter().zip(all).map(|(c, cites)| self.whole(&cites.into_iter().map(Rc::new).collect::<Vec<_>>(), c)).collect()
     }

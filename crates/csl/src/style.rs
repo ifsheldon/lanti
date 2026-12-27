@@ -794,6 +794,10 @@ impl<'a, 'i> Compiler<'a, 'i> {
                     }
                 }
                 "layout" => {
+                    // Only the very first element counts here, as it does in Zotero's.
+                    if !self.in_citation && area.layouts.is_empty() {
+                        self.style.displays = elements(part).next().is_some_and(|e| e.attribute("display").is_some());
+                    }
                     let l = self.layout(part)?;
                     let at = if l.locales.is_empty() { area.layouts.len() } else { area.layouts.iter().take_while(|l| !l.locales.is_empty()).count() };
                     area.layouts.insert(at, l);
@@ -930,7 +934,6 @@ impl<'a, 'i> Compiler<'a, 'i> {
     fn node(&mut self, n: Xml<'a, 'i>) -> Result<Option<Node>> {
         let a = attrs(n);
         let place = self.place(&a);
-        self.style.displays |= !self.in_citation && get(&a, "display").is_some();
         Ok(Some(match n.tag_name().name() {
             "text" => {
                 if let Some(m) = get(&a, "macro") {
