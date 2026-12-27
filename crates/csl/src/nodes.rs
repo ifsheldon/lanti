@@ -157,11 +157,15 @@ impl Engine {
         let style = Rc::clone(&self.style);
         let Some(m) = style.macros.get(c.index) else { return };
         self.element(c.place, &c.look, Kind::Group, &[], false, &[], |e, _| {
-            let was = e.t.date_macro;
-            e.t.date_macro = was || m.has_date && e.t.sorting();
-            // The call and the macro are a level each: what is `normal` looks just past the first.
-            e.group(&c.look, |e| e.group(&Look::default(), |e| e.run(&m.nodes)));
-            e.t.date_macro = was;
+            // The call and the macro are a level each: what is `normal` looks just past the first,
+            // and a sort key's date leaves the call's own affixes.
+            e.group(&c.look, |e| {
+                e.t.date_macro |= m.has_date && e.t.sorting();
+                e.group(&Look::default(), |e| {
+                    e.run(&m.nodes);
+                    e.t.date_macro &= !m.has_date;
+                });
+            });
         });
     }
 

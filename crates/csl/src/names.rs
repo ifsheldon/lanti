@@ -870,6 +870,10 @@ impl Engine {
         if !self.style.add_given || pos > 0 && matches!(rule, GivenRule::PrimaryName | GivenRule::PrimaryNameInitials) {
             return level;
         }
+        // An entry that is only being put in its group goes by the last name alone.
+        if self.registry.entries.len() <= self.t.item.index {
+            return level;
+        }
         if rule.initials() {
             level = u8::from(all > 1);
         } else {
