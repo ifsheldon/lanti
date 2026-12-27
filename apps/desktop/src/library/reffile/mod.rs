@@ -41,6 +41,7 @@ use detail::settled;
 use doc::{Content, Form, Unreadable};
 use lanti_library::columns::Column;
 use lanti_library::ingest::dup;
+use lanti_library::listing::Sort;
 use lanti_library::reffile::RefFile;
 use reader_i18n::t;
 use rune::Tx;
@@ -412,12 +413,12 @@ pub(super) fn sort_by(s: &mut App, column: &str, dir: SortDir, tx: &mut Tx) {
     let Some(c) = Column::from_id(column) else { return };
     let Some(d) = doc_mut(s) else { return };
     // The other way is up for a column of dates, which starts with the latest.
-    if d.sort == Some((c, !c.is_date())) {
+    if d.sort == Some(Sort { column: c, descending: !c.is_date() }) {
         d.sort = None;
         d.table.clear_sort();
     } else {
-        let dir = columns::sort_dir(&mut d.table, d.sort.map(|(c, _)| c), c, dir);
-        d.sort = Some((c, dir == SortDir::Descending));
+        let dir = columns::sort_dir(&mut d.table, d.sort.map(|s| s.column), c, dir);
+        d.sort = Some(Sort { column: c, descending: dir == SortDir::Descending });
     }
     d.refilter();
     to_top(s, tx);

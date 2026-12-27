@@ -187,10 +187,16 @@ fn key_of(item: &Item, row: &Listing, column: Column, last_read: Option<i64>) ->
     }
 }
 
-/// The rows' indices (`rows` made of `items`, in their order) in `column`'s order, reversed when
-/// `descending`, rows without a value in that column last in both directions, as Finder and
-/// Zotero put them. `last_read`: when an item's paper was last opened (Unix seconds).
-pub fn sorted(items: &[Item], rows: &[Listing], column: Column, descending: bool, last_read: impl Fn(&Item) -> Option<i64>) -> Vec<usize> {
+/// What a table is sorted by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sort {
+    pub column: Column,
+    pub descending: bool,
+}
+
+/// The rows' indices (`rows` made of `items`, in their order), sorted, rows without a value in the
+/// column last in both directions, as Finder and Zotero put them. `last_read`: when an item's paper was last opened (Unix seconds).
+pub fn sorted(items: &[Item], rows: &[Listing], Sort { column, descending }: Sort, last_read: impl Fn(&Item) -> Option<i64>) -> Vec<usize> {
     let ready = matches!(column, Column::Title | Column::Authors | Column::Year | Column::Venue | Column::Tags | Column::Added);
     // The other columns' keys are worked out here, once per item.
     let keys: Vec<Option<(i64, String)>> = if ready { Vec::new() } else { items.iter().zip(rows).map(|(it, r)| key_of(it, r, column, last_read(it))).collect() };

@@ -5,6 +5,7 @@ use crate::library::{Pick, SEARCH, TABLE, ingest, prefs, reffile, shown};
 use super::columns;
 use crate::app::App;
 use lanti_library::columns::Column;
+use lanti_library::listing::Sort;
 use rune::Tx;
 use rune_kit::SortDir;
 use std::borrow::Cow;
@@ -23,8 +24,8 @@ fn to_top(s: &App, tx: &mut Tx) {
 /// The table's sort changed (a header click).
 pub fn sort_by(s: &mut App, column: &str, dir: SortDir, tx: &mut Tx) {
     let Some(c) = Column::from_id(column) else { return };
-    let dir = columns::sort_dir(&mut s.library.table, Some(s.library.sort.0), c, dir);
-    s.library.sort = (c, dir == SortDir::Descending);
+    let dir = columns::sort_dir(&mut s.library.table, Some(s.library.sort.column), c, dir);
+    s.library.sort = Sort { column: c, descending: dir == SortDir::Descending };
     s.library.resort();
     to_top(s, tx);
     save_prefs(s);
@@ -80,7 +81,7 @@ pub fn save_prefs(s: &App) {
     let st = &s.library;
     let widths = Column::ALL.iter().filter_map(|c| st.table.column_width(c.id()).map(|w| (c.id().to_string(), w))).collect();
     let shown = Column::ALL.into_iter().filter(|c| !st.table.is_column_hidden(c.id())).collect();
-    prefs::save(&prefs::Prefs { sort: st.sort.0, descending: st.sort.1, widths, shown, order: st.table.column_order().to_vec(), fields: st.fields.clone(), project: st.current.clone(), panes: st.panes });
+    prefs::save(&prefs::Prefs { sort: st.sort.column, descending: st.sort.descending, widths, shown, order: st.table.column_order().to_vec(), fields: st.fields.clone(), project: st.current.clone(), panes: st.panes });
 }
 
 /// There is a search field to go to: the library's, or a reference file's.

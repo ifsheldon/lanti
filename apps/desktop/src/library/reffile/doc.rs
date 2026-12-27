@@ -8,8 +8,7 @@ use super::ask::Writing;
 use super::recovery::Kept;
 use super::{TABLE, view};
 use crate::edit::Closing;
-use lanti_library::columns::Column;
-use lanti_library::listing::{self, Listing};
+use lanti_library::listing::{self, Listing, Sort};
 use lanti_library::reffile::{Lost, RefFile};
 use lanti_library::{Entry, Item, search};
 use rune::TextEdit;
@@ -222,7 +221,7 @@ pub struct Doc {
     pub(super) search: TextEdit,
     pub(super) table: TableState,
     /// `None`: the file's own order.
-    pub(super) sort: Option<(Column, bool)>,
+    pub(super) sort: Option<Sort>,
     /// Entries in the order shown.
     pub(super) visible: Vec<usize>,
     pub(super) field: Option<Editing>,
@@ -310,7 +309,7 @@ impl Doc {
         let c = &c.now;
         let query = search::Query::new(&self.search.text);
         let order = match self.sort {
-            Some((column, down)) => listing::sorted(&c.items, &c.rows, column, down, |_| None),
+            Some(sort) => listing::sorted(&c.items, &c.rows, sort, |_| None),
             None => (0..c.rows.len()).collect(),
         };
         self.visible = order.into_iter().filter(|&i| c.rows[i].hay.matches(&query)).collect();

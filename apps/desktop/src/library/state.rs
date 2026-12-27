@@ -12,7 +12,7 @@ use super::{Data, TABLE, drop_layer, links, merging, notice, prefs, reffile, rel
 use crate::windows;
 use lanti_library::{Collection, Item};
 use lanti_library::columns::Column;
-use lanti_library::listing;
+use lanti_library::listing::{self, Sort};
 use lanti_library::registry::KnownProject;
 use lanti_library::search::Filter;
 use rune::TextEdit;
@@ -94,7 +94,7 @@ pub struct State {
     /// Each row's place in `visible` (`u32::MAX`: not shown), by index into `data.rows`: what's
     /// selected and shown found without a pass over every shown row ([`targets`]).
     pub(super) shown_at: Vec<u32>,
-    pub(super) sort: (Column, bool),
+    pub(super) sort: Sort,
     /// The reading shelf, the tab beside this one.
     pub(super) shelf: shelf::State,
     /// What the tabs showing the library's PDFs were last looked at for.
@@ -192,8 +192,8 @@ impl State {
         }
         columns::show_only(&mut table, &p.shown);
         table.set_column_order(p.order);
-        let sort = (p.sort, p.descending);
-        table.set_sort(sort.0.id(), if sort.1 { SortDir::Descending } else { SortDir::Ascending });
+        let sort = Sort { column: p.sort, descending: p.descending };
+        table.set_sort(sort.column.id(), if sort.descending { SortDir::Descending } else { SortDir::Ascending });
         let mut s = State {
             backend,
             me,
@@ -428,7 +428,7 @@ impl State {
     pub(super) fn resort(&mut self) {
         if let Some(d) = &self.data {
             let r = self.backend.remember.borrow();
-            self.sorted = listing::sorted(&d.lib.items, &d.rows, self.sort.0, self.sort.1, |it| r.last_read(it));
+            self.sorted = listing::sorted(&d.lib.items, &d.rows, self.sort, |it| r.last_read(it));
         }
         self.refilter();
     }
@@ -437,7 +437,7 @@ impl State {
     /// the list again if it's sorted or filtered by it.
     pub(super) fn reads_changed(&mut self) {
         self.shelf.stale = true;
-        if self.sort.0 == Column::LastRead || self.filters.by_reading() {
+        if self.sort.column == Column::LastRead || self.filters.by_reading() {
             self.resort();
         }
     }
