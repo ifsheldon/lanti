@@ -1916,8 +1916,8 @@ dependencies = [
  "blake3",
  "jiff",
  "lanti-files",
+ "lanti-lookup",
  "pinyin",
- "reader-core",
  "ref-formats",
  "regex",
  "roxmltree",
@@ -1926,7 +1926,6 @@ dependencies = [
  "toml",
  "toml_edit",
  "unicode-normalization",
- "ureq",
  "windows-sys 0.61.2",
 ]
 
@@ -1956,6 +1955,18 @@ dependencies = [
  "rusqlite",
  "serde_json",
  "unicode-normalization",
+]
+
+[[package]]
+name = "lanti-lookup"
+version = "0.1.1"
+dependencies = [
+ "blake3",
+ "reader-core",
+ "ref-formats",
+ "regex",
+ "serde_json",
+ "ureq",
 ]
 
 [[package]]

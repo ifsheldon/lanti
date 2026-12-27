@@ -186,9 +186,14 @@ impl std::fmt::Display for Lock {
 pub fn hash_file(path: &Path) -> std::io::Result<String> {
     let mut h = blake3::Hasher::new();
     h.update_reader(crate::fsio::open(path)?.0)?;
-    Ok(format!("{HASH_PREFIX}{}", h.finalize().to_hex()))
+    Ok(hash_text(&h.finalize()))
 }
 
 pub fn hash_bytes(bytes: &[u8]) -> String {
-    format!("{HASH_PREFIX}{}", blake3::hash(bytes).to_hex())
+    hash_text(&blake3::hash(bytes))
+}
+
+/// A content hash as `lock.toml` has it.
+pub(crate) fn hash_text(h: &blake3::Hash) -> String {
+    format!("{HASH_PREFIX}{}", h.to_hex())
 }

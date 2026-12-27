@@ -8,7 +8,7 @@ use crate::bibtex::Entry;
 use crate::hidden;
 use crate::ids::{self, EntryIds};
 use crate::item::{self, Item, is_item};
-use crate::lock::LockEntry;
+use crate::lock::{self, LockEntry};
 use crate::net::{Address, DownloadOptions};
 use crate::scan::Library;
 use crate::{Error, Result, guard, key};
@@ -148,7 +148,7 @@ impl Ingest<'_> {
             return Err(Error::new("not_a_pdf", format!("{} didn't give a PDF", d.url)));
         }
         let url = web::public_url(&d.url).map(|u| pinned(self.services.pdf, u, &to, got.file_name.as_deref()));
-        Ok(Got { pdf: PdfFile::downloaded(to, got.hash, url), file_name: got.file_name })
+        Ok(Got { pdf: PdfFile::downloaded(to, lock::hash_text(&got.hash), url), file_name: got.file_name })
     }
 
     /// Refuse bytes the project has already, other than as `name` in `dir` itself.

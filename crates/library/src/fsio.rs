@@ -241,7 +241,7 @@ fn sweep(path: &Path) {
 /// `File::sync_all`, which on Apple's systems asks the drive to empty its cache too (`F_FULLFSYNC`).
 /// Network shares (SMB, NFS, WebDAV) can't do that and fail with "not supported", so every save there
 /// would: they get the plain `fsync`, as `reader_core::private::sync_file` does, which this crate
-/// has only with the network (`net`). A disk that is full or gone is still an error.
+/// doesn't link. A disk that is full or gone is still an error.
 #[cfg(target_vendor = "apple")]
 pub(crate) fn sync_file(f: &File) -> std::io::Result<()> {
     use rustix::io::Errno;

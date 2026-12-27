@@ -31,7 +31,6 @@ pub mod foreign;
 pub mod fsio;
 pub mod guard;
 pub mod hidden;
-pub mod ids;
 pub mod index;
 pub mod ingest;
 pub mod item;
@@ -46,7 +45,6 @@ pub mod marker;
 pub mod merge;
 pub mod metadata;
 mod moving;
-pub mod net;
 pub mod project;
 pub mod reading;
 pub mod reffile;
@@ -68,6 +66,9 @@ pub mod xfdf;
 // The reference formats' crate: BibTeX's parser and writer, its LaTeX and its names, as this
 // crate's own modules have always been reached.
 pub use ref_formats::{bibtex, bibtex_item, export, latex, names};
+
+// The lookups' crate: what a paper is by its identifiers, and the network ingest goes through.
+pub use lanti_lookup::{self as net, ids};
 
 pub use annotation::{Annotation, AnnotationFile, Json};
 pub use bibtex::Entry;

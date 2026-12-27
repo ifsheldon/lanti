@@ -2,7 +2,7 @@
 //! prefixed id, a URL) and from a BibTeX entry's fields, in one normal form each so that two
 //! spellings of one paper compare equal (spec 7.2).
 
-use crate::bibtex::Entry;
+use ref_formats::bibtex::{Entry, Value};
 use ref_formats::ids::{clean_doi, clean_isbn, to_isbn13};
 use ref_formats::text::percent_decode;
 use regex::Regex;
@@ -188,7 +188,7 @@ pub struct EntryIds {
 impl EntryIds {
     /// Those of a paper, given or recognised. An ISBN beside a DOI or an arXiv id is that of the
     /// volume the paper is in; alone, it names a book.
-    pub(crate) fn of(list: &[Identifier]) -> EntryIds {
+    pub fn of(list: &[Identifier]) -> EntryIds {
         let mut ids = EntryIds::default();
         for id in list {
             match id {
@@ -208,7 +208,7 @@ impl EntryIds {
     }
 
     /// With what these lack from `other`, the same paper's.
-    pub(crate) fn or(mut self, other: EntryIds) -> EntryIds {
+    pub fn or(mut self, other: EntryIds) -> EntryIds {
         self.doi = self.doi.or(other.doi);
         match (&mut self.arxiv, other.arxiv) {
             (None, theirs) => self.arxiv = theirs,
@@ -224,7 +224,7 @@ impl EntryIds {
     }
 
     /// In the order ingest tries them (spec 7.1: arXiv, DOI, ISBN).
-    pub(crate) fn identifiers(self) -> Vec<Identifier> {
+    pub fn identifiers(self) -> Vec<Identifier> {
         let arxiv = self.arxiv.map(|(a, v)| Identifier::Arxiv(v.map_or_else(|| a.clone(), |v| format!("{a}v{v}"))));
         arxiv.into_iter().chain(self.doi.map(Identifier::Doi)).chain(self.isbns.into_iter().map(Identifier::Isbn)).collect()
     }
@@ -266,7 +266,7 @@ pub fn web_page(e: &Entry) -> Option<String> {
 
 /// Write the identifiers into an entry that lacks them (an item left to be completed keeps
 /// what was found, so it can be completed later).
-pub(crate) fn write_missing(e: &mut Entry, list: &[Identifier]) {
+pub fn write_missing(e: &mut Entry, list: &[Identifier]) {
     for id in list {
         match id {
             Identifier::Doi(d) if e.get("doi").is_none() => e.set("doi", d.clone()),
@@ -286,7 +286,7 @@ pub(crate) fn write_missing(e: &mut Entry, list: &[Identifier]) {
 /// write preprints); `isbn`, which may list several.
 pub fn of_entry(e: &Entry) -> EntryIds {
     let mut ids = EntryIds::default();
-    let raw = |n: &str| e.get(n).map(super::bibtex::Value::latex).filter(|s| !s.trim().is_empty());
+    let raw = |n: &str| e.get(n).map(Value::latex).filter(|s| !s.trim().is_empty());
     if let Some(d) = e.clean("doi").and_then(|d| parse_doi(&d)) {
         if let Some(a) = arxiv_of_doi(&d) {
             ids.arxiv = Some(arxiv_key(&a));

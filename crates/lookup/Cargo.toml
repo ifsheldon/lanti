@@ -1,0 +1,104 @@
+[package]
+name = "lanti-lookup"
+version = "0.1.1"
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-or-later"
+description = "Finding out what a paper is: an identifier resolved to BibTeX, a PDF named by Zotero's recogniser, its file downloaded. The network behind three traits; no UI."
+
+[lib]
+# Tested through the CLI, with the fake, as the library is.
+test = false
+doctest = false
+
+[dependencies]
+# The Zotero item, its clean-up and the BibTeX export, which every reply goes through.
+ref-formats = { path = "../ref-formats" }
+regex = "1"
+# The recogniser's request and reply, DataCite's and CSL JSON, and the fake's canned replies.
+serde_json = "1"
+# A download is hashed as it is written; `pure` as in the library.
+blake3 = { version = "1", default-features = false, features = ["std", "pure"] }
+# The network (feature `net`): the HTTP client reader-ops already uses for
+# form submits, with the same rustls provider, so the CLI links no second stack.
+ureq = { version = "3", default-features = false, features = ["rustls"], optional = true }
+# Which addresses are this computer's or its network's, for the downloads: core's own rule.
+reader-core = { path = "../core", default-features = false, optional = true }
+
+[features]
+# The real network: Zotero's recogniser, the identifier lookups and downloads, over HTTPS.
+# Without it every call fails as unavailable (phones, the browser), and the fake still works.
+net = ["dep:ureq", "dep:reader-core"]
+
+# Non-default lints for our own code (docs/dev/rust.md says what each guards against and why
+# the popular ones left out are). `warn`, not `deny`: CI's clippy runs with `-D warnings`, and a
+# warning doesn't stop a build being tried. Silence one with `#[expect(clippy::…, reason = "…")]`
+# on the statement, never `#[allow]`.
+# A dependency nothing uses is still built, and still counts against "core stays portable".
+[lints.cargo]
+unused_dependencies = "deny"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+# Panics on text and data from a file or a reply.
+string_slice = "warn"
+expect_used = "warn"
+unwrap_used = "warn"
+unreachable = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+get_unwrap = "warn"
+# Numbers that change on the way through a cast.
+cast_possible_truncation = "warn"
+cast_possible_wrap = "warn"
+cast_sign_loss = "warn"
+cast_lossless = "warn"
+cast_precision_loss = "warn"
+lossy_float_literal = "warn"
+float_cmp = "warn"
+needless_type_cast = "warn"
+unchecked_time_subtraction = "warn"
+# Results dropped without a word.
+let_underscore_must_use = "warn"
+map_err_ignore = "warn"
+# Locks held longer than they need to be.
+significant_drop_tightening = "warn"
+significant_drop_in_scrutinee = "warn"
+rc_mutex = "warn"
+mutex_atomic = "warn"
+# Copies and allocations that do nothing.
+redundant_clone = "warn"
+assigning_clones = "warn"
+or_fun_call = "warn"
+format_push_string = "warn"
+cloned_instead_of_copied = "warn"
+clone_on_ref_ptr = "warn"
+implicit_clone = "warn"
+redundant_closure_for_method_calls = "warn"
+iter_over_hash_type = "warn"
+naive_bytecount = "warn"
+string_add = "warn"
+rc_buffer = "warn"
+large_types_passed_by_value = "warn"
+needless_collect = "warn"
+inefficient_to_string = "warn"
+verbose_file_reads = "warn"
+# Conditions with a term that changes nothing, or that find an element only to ask whether
+# there is one.
+overly_complex_bool_expr = "warn"
+search_is_some = "warn"
+# Files and paths.
+create_dir = "warn"
+filetype_is_file = "warn"
+path_buf_push_overwrite = "warn"
+# Loops and leftovers.
+infinite_loop = "warn"
+mem_forget = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+# Attributes: every exception says why, and goes when it is no longer needed.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"

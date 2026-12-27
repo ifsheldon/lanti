@@ -1,3 +1,4 @@
+use lanti_lookup::NetError;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -82,3 +83,9 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+impl From<NetError> for Error {
+    fn from(e: NetError) -> Self {
+        Error { os_error: e.os_error, ..Error::new(e.kind.code(), e.message) }
+    }
+}

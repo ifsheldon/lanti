@@ -9,14 +9,15 @@
 //! - otherwise every call fails as `unavailable`.
 
 pub mod fake;
+pub mod ids;
 pub mod lookup;
 pub mod zotero;
 
 #[cfg(feature = "net")]
 pub mod http;
 
-use crate::bibtex::Entry;
 use crate::ids::Identifier;
+use ref_formats::bibtex::Entry;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -76,12 +77,6 @@ impl NetError {
 
     pub fn disk(e: std::io::Error) -> Self {
         Self { os_error: e.raw_os_error(), ..Self::new(NetErrorKind::Disk, format!("the download can't be written: {e}")) }
-    }
-}
-
-impl From<NetError> for crate::Error {
-    fn from(e: NetError) -> Self {
-        crate::Error { os_error: e.os_error, ..crate::Error::new(e.kind.code(), e.message) }
     }
 }
 
@@ -264,8 +259,8 @@ impl Address {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Downloaded {
     pub bytes: u64,
-    /// `blake3:…` of what was written, hashed as it was written (no second read of the file).
-    pub hash: String,
+    /// Of what was written, hashed as it was written (no second read of the file).
+    pub hash: blake3::Hash,
     /// The file name the server suggested (`Content-Disposition`), when it did.
     pub file_name: Option<String>,
 }

@@ -9,6 +9,8 @@ description = "The reference library: projects, collections and items on disk, t
 [dependencies]
 # What it needs of files that knows nothing of references: the app's folders, copies, many at once.
 lanti-files = { path = "../files" }
+# What a paper is, by its identifiers or its first pages, and the network.
+lanti-lookup = { path = "../lookup" }
 # BibTeX, the Zotero item and its schema, the reference files' readers and the BibTeX export:
 # the reference formats, a crate of their own so others can use them without the library.
 ref-formats = { path = "../ref-formats" }
@@ -28,17 +30,11 @@ blake3 = { version = "1", default-features = false, features = ["std", "pure"] }
 # Chinese authors and titles in citation keys. MIT, pure Rust, no dependencies; `plain` alone
 # keeps only the toneless readings (the whole Unicode Han table, as compact indices).
 pinyin = { version = "0.11", default-features = false, features = ["heteronym", "plain"] }
-# The recogniser's request and reply, DataCite's and CSL JSON, and the fake's canned replies.
+# What a browser sent of a paper: Zotero's items.
 serde_json = "1"
-# Crossref's UNIXREF, arXiv's Atom and the catalogues' MARCXML, read as a tree the way the
-# translators walk them. MIT/Apache-2.0, pure Rust, no dependencies, read-only; the version
-# usvg already brings into the workspace.
+# XFDF, read as a tree. MIT/Apache-2.0, pure Rust, no dependencies, read-only; the version usvg
+# already brings into the workspace.
 roxmltree = "0.21"
-# The network behind `net`'s traits (feature `net`): the HTTP client reader-ops already uses for
-# form submits, with the same rustls provider, so the CLI links no second stack.
-ureq = { version = "3", default-features = false, features = ["rustls"], optional = true }
-# Which addresses are this computer's or its network's, for the downloads: core's own rule.
-reader-core = { path = "../core", default-features = false, optional = true }
 
 # The computer's time zone, for the days the date columns show (src/time.rs). MIT/Unlicense, pure
 # Rust; the trash crate brings it to Linux already. Windows keeps no zone files: its own call.
@@ -54,7 +50,7 @@ rustix = { version = "1", default-features = false, features = ["fs", "std"] }
 [features]
 # The real network: Zotero's recogniser, the identifier lookups and downloads, over HTTPS.
 # Without it every call fails as unavailable (phones, the browser), and the fake still works.
-net = ["dep:ureq", "dep:reader-core"]
+net = ["lanti-lookup/net"]
 
 # Non-default lints for our own code (docs/dev/rust.md says what each guards against and why
 # the popular ones left out are). `warn`, not `deny`: CI's clippy runs with `-D warnings`, and a

@@ -199,7 +199,7 @@ impl super::Downloader for HttpDownloader {
             out.write_all(&buf[..k]).map_err(NetError::disk)?;
             hash.update(&buf[..k]);
         }
-        crate::fsio::sync_file(&out).map_err(NetError::disk)?;
-        Ok(Downloaded { bytes: n, hash: format!("{}{}", crate::lock::HASH_PREFIX, hash.finalize().to_hex()), file_name })
+        reader_core::private::sync_file(&out).map_err(NetError::disk)?;
+        Ok(Downloaded { bytes: n, hash: hash.finalize(), file_name })
     }
 }

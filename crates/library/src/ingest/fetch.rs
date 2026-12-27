@@ -7,7 +7,7 @@ use super::Ingest;
 use super::staged::{home, put_listed};
 use super::version::pinned;
 use crate::hidden;
-use crate::lock::LockEntry;
+use crate::lock::{self, LockEntry};
 use crate::net::{Address, DownloadOptions};
 use crate::{Error, Item, Result, item, tree};
 use std::path::PathBuf;
@@ -63,7 +63,7 @@ impl Ingest<'_> {
         let wait = hidden::folder(&home(&self.lib.project, &m.item.dir).refs, &m.item.dir)?;
         let tmp = wait.join("fetch");
         let got = self.services.downloader.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, from: Address::Listed }, &tmp).map_err(|e| Error::from(e).at(&target))?;
-        let hash = got.hash;
+        let hash = lock::hash_text(&got.hash);
         // As the item is now, and where: the download took its time.
         let (pos, _held) = self.hold(m.item)?;
         let dir = self.lib.items[pos].dir.clone();
