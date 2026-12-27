@@ -261,6 +261,11 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     if after == before {
         return Some(OpResult::None);
     }
+    // Its ends were dragged: it quotes the words it is on now.
+    if after.get("quads") != before.get("quads") {
+        let under = s.tabs.get(i).and_then(|t| t.doc.as_ref()?.text_page(page).ok());
+        records::requote(&mut after, under.as_deref(), &space);
+    }
     // The list may be up to a watcher's poll (250 ms) behind another key's change, which stays.
     let write = |dir: &Path| annotate::merge(dir, &id, &before, &after, &lanti_library::time::now_utc());
     let Some(redraw) = change(s, i, write, |_| vec![Step::of(&id, Some(before.clone()), Some(after.clone()))]) else {

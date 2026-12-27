@@ -357,6 +357,15 @@ pub fn text_at(tp: &TextPage, space: &PageSpace, places: &[Vec<f64>]) -> Option<
     text_under(tp, &on_page).filter(|p| searchable(&p.quote))
 }
 
+/// A mark on text that is on other words now gets their text: its quote is what finds it again in
+/// another PDF, and what is copied and exported. `tp` is its page's text, `space` that page.
+pub fn requote(a: &mut Annotation, tp: Option<&TextPage>, space: &PageSpace) {
+    match tp.and_then(|tp| text_at(tp, space, &lists(a, "quads"))) {
+        Some(p) => look::set_quote(a, p),
+        None => ["quote", "before", "after"].iter().for_each(|k| a.unset(k)),
+    }
+}
+
 /// Where each of the attachment's pages is in an edited document: the edited document's pages
 /// that are the attachment's page (none when it was deleted, several when duplicated), found by
 /// the page object, which deleting, inserting and moving pages leave as it is. An attachment may
