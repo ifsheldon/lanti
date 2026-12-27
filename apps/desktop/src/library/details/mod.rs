@@ -11,7 +11,7 @@ use super::backend::{remember, trash};
 use super::field_editor::{self, AUTHORS, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
 use super::ingest::{by_hand, complete};
 use super::table::tagging;
-use super::{errors, export, links, related};
+use super::{errors, export, links, merging, related};
 use editing::{Editor, What};
 use crate::app::App;
 use crate::tokens;
@@ -257,6 +257,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
     let o = related::offers(s, items);
     let relate = [(o.relate, t::library_relate(), "library-relate", true), (o.unrelate, t::library_unrelate(), "library-unrelate", false)];
     let relate = relate.into_iter().filter(|(offered, ..)| *offered).map(|(_, words, key, on)| small(Button::new(words)).on_press(move |s: &mut App| related::relate(s, on)).build(k).key(key));
+    let merge = merging::offers(items).map(|n| small(Button::new(t::library_merge(n as u64))).on_press(merging::open).build(k).key("library-merge-open"));
     // The items themselves, as the row menu's; another project's are never this one's to delete.
     let trash = items.iter().any(|i| !i.outside).then(|| Button::new(trash::words::MOVE.text()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).icon(&ic::TRASH).on_press(trash::trash_targets).build(k).key("library-trash"));
     col()
@@ -266,7 +267,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
         .py(16.0)
         .gap(12.0)
         .child(text(t::library_selected_count(n as u64)).font(rune::TextStyle::new(17.0, 600.0).lh(24.0)).color(c.text_strong))
-        .child(row().w_full().gap(8.0).flex_wrap().child(bib).child(keys).child(export).children(tags).children(status).children(again).children(relate))
+        .child(row().w_full().gap(8.0).flex_wrap().child(bib).child(keys).child(export).children(tags).children(status).children(again).children(relate).children(merge))
         .children(trash.map(|t| row().w_full().child(t)))
 }
 

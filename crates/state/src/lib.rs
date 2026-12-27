@@ -313,6 +313,22 @@ impl Store {
         Ok(())
     }
 
+    /// The attachments `of` (with when each one's item came in, Unix seconds) are one work's now,
+    /// whose PDF is `to`: that has been read as far as any of them was. What `to`'s was, when that
+    /// changed it, for [`Store::set_status`] to take it back.
+    pub fn read_as_far(&self, project: &Path, of: &[(String, Option<i64>)], to: &str) -> Result<Option<ReadingStatus>> {
+        self.db.tx(|_| {
+            let seen = self.seen_at(project)?.unwrap_or(i64::MAX);
+            let status = |hash: &str, added| Ok(reading_status(self.attachment(hash)?.map(|a| a.status), added, seen));
+            let was = status(to, of.iter().find(|(h, _)| h == to).and_then(|(_, a)| *a))?;
+            let furthest = of.iter().map(|(h, added)| status(h, *added)).collect::<Result<Vec<_>>>()?.into_iter().max().unwrap_or(was);
+            // Written even when it is the same by the rule for one never opened: that goes by when
+            // the item came in, which may be another day now.
+            self.set_status(to, furthest)?;
+            Ok((furthest != was).then_some(was))
+        })
+    }
+
     /// Record that the attachment was opened now: it moves to the front of the recent ones.
     pub fn mark_opened(&self, hash: &str) -> Result<()> {
         check_hash(hash)?;

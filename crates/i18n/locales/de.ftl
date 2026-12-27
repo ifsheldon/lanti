@@ -3400,6 +3400,34 @@ library-relate-most = { $count ->
 library-couldnt-relate = Die zugehörigen Einträge konnten nicht geändert werden
 library-missing-related = Zugehörige Einträge, die nicht in diesem Projekt sind: { $names }
 library-missing-related-about = Sie wurden außerhalb der App bewegt, umbenannt oder gelöscht.
+library-merge = { $count ->
+    [one] { $count } Eintrag zusammenführen …
+   *[other] { $count } Einträge zusammenführen …
+}
+library-compare-merge = Vergleichen und zusammenführen …
+library-merge-title = { $count ->
+    [one] { $count } Eintrag zusammenführen
+   *[other] { $count } Einträge zusammenführen
+}
+library-merge-about = Klick auf einen Wert, um ihn zu übernehmen, oder gib rechts einen eigenen ein. Notizen, Anmerkungen und Tags bleiben alle erhalten. Die ursprünglichen Einträge kommen in den Papierkorb.
+library-merge-about-recycle = Klick auf einen Wert, um ihn zu übernehmen, oder gib rechts einen eigenen ein. Notizen, Anmerkungen und Tags bleiben alle erhalten. Die ursprünglichen Einträge kommen in den Papierkorb.
+library-merge-reading = Einträge werden gelesen …
+library-merge-changed = Ein Eintrag hat sich geändert. Hier steht, was jetzt gilt.
+library-merge-use = Diesen verwenden
+library-merge-result = Ergebnis
+library-merge-same = { $count ->
+    [one] { $count } Feld ist gleich
+   *[other] { $count } Felder sind gleich
+}
+library-merge-other-keys = Die anderen Schlüssel bleiben unter „ids“, für Texte, die sie zitieren.
+library-merge-other-pdfs = Die anderen PDFs bleiben dabei.
+library-merge-go = Zusammenführen
+library-merged = { $count ->
+    [one] { $count } Eintrag zu { $key } zusammengeführt.
+   *[other] { $count } Einträge zu { $key } zusammengeführt.
+}
+library-couldnt-merge = Die Einträge konnten nicht zusammengeführt werden
+library-couldnt-unmerge = Das Zusammenführen konnte nicht rückgängig gemacht werden
 library-forget-related = Diese Zuordnungen entfernen
 library-project-file-wrong = { $count ->
     [one] „{ $file }“ enthält einen Fehler

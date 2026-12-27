@@ -47,7 +47,7 @@ pub struct Renamed {
 /// names that only start with the key (`old-notes.pdf`) are the person's and stay. The item's
 /// own files never are, whatever the key: an item keyed `ref` or `metadata` (a PDF called
 /// `ref.pdf` gives that key) keeps its `ref.bib` and `metadata.toml`.
-fn renamed(name: &str, old: &str, new: &str) -> Option<String> {
+pub(crate) fn renamed(name: &str, old: &str, new: &str) -> Option<String> {
     if crate::item::is_item_file(name) && !name.ends_with(crate::item::OCR_SUFFIX) {
         return None;
     }

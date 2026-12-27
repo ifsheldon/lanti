@@ -3750,6 +3750,42 @@ library-relate-most = { $count ->
 library-couldnt-relate = تعذّر تغيير الصلات بين العناصر
 library-missing-related = عناصر ذات صلة غير موجودة في هذا المشروع: { $names }
 library-missing-related-about = نُقلت أو أُعيدت تسميتها أو حُذفت خارج التطبيق.
+library-merge = { $count ->
+    [one] دمج { $count } عنصر…
+    [two] دمج { $count } عنصرين…
+    [few] دمج { $count } عناصر…
+   *[other] دمج { $count } عنصرًا…
+}
+library-compare-merge = المقارنة والدمج…
+library-merge-title = { $count ->
+    [one] دمج { $count } عنصر
+    [two] دمج { $count } عنصرين
+    [few] دمج { $count } عناصر
+   *[other] دمج { $count } عنصرًا
+}
+library-merge-about = انقر على قيمة لاستخدامها، أو اكتب قيمتك في العمود الأخير. تبقى كل الملاحظات والتعليقات التوضيحية والوسوم. وتُنقل العناصر الأصلية إلى سلة المهملات.
+library-merge-about-recycle = انقر على قيمة لاستخدامها، أو اكتب قيمتك في العمود الأخير. تبقى كل الملاحظات والتعليقات التوضيحية والوسوم. وتُنقل العناصر الأصلية إلى سلة المحذوفات.
+library-merge-reading = جارٍ قراءة العناصر…
+library-merge-changed = تغيّر أحد العناصر، لذا يعرض هذا محتواها الحالي.
+library-merge-use = استخدام هذا
+library-merge-result = العنصر بعد الدمج
+library-merge-same = { $count ->
+    [one] { $count } حقل متطابق
+    [two] { $count } حقلان متطابقان
+    [few] { $count } حقول متطابقة
+   *[other] { $count } حقلًا متطابقًا
+}
+library-merge-other-keys = تُحفظ مفاتيحه الأخرى في “ids”، للأبحاث التي تستشهد بها.
+library-merge-other-pdfs = تبقى ملفات PDF الأخرى معه.
+library-merge-go = دمج
+library-merged = { $count ->
+    [one] تم دمج { $count } عنصر في { $key }.
+    [two] تم دمج { $count } عنصرين في { $key }.
+    [few] تم دمج { $count } عناصر في { $key }.
+   *[other] تم دمج { $count } عنصرًا في { $key }.
+}
+library-couldnt-merge = تعذّر دمج العناصر
+library-couldnt-unmerge = تعذّر التراجع عن الدمج
 library-forget-related = إزالة هذه الصلات
 library-project-file-wrong = { $count ->
     [one] يوجد خطأ في «{ $file }»

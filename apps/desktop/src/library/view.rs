@@ -13,7 +13,7 @@ use super::backend::{remember, undo};
 use super::first_run::{self, welcome};
 use super::ingest::{self, by_hand, folder, zotero};
 use super::table::{self, filters, items, picking, relating, row_drag, row_menu, rows, tagging, unreadable};
-use super::{Load, Pick, SEARCH, details, drop_layer, kit, links, notice, project_file, shelf, sidebar};
+use super::{Load, Pick, SEARCH, details, drop_layer, kit, links, merging, notice, project_file, shelf, sidebar};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
@@ -286,18 +286,18 @@ fn failed(path: &std::path::Path, why: &str, settings: bool, k: &Kit) -> El {
 }
 
 /// Over the window: the rows being dragged, and what the library asks.
-pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
+pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>, window_w: f32) {
     layer.extend(row_drag::label(s, k));
     let below = layer.len();
     picking::layer(s, k, layer);
     tagging::layer(s, k, layer);
     relating::layer(s, k, layer);
-    dialogs(s, k, layer);
+    dialogs(s, k, layer, window_w);
     s.library.asks.set(layer.len() > below);
 }
 
 /// The library's questions, one at a time.
-fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
+fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>, window_w: f32) {
     exchange::dialogs(s, k, layer);
     if super::reffile::dialogs(s, k, layer) {
         return;
@@ -305,7 +305,7 @@ fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if ingest::asks(s) {
         return ingest::dialogs::quitting(s, k, layer);
     }
-    if links::explain(s, k, layer) {
+    if links::explain(s, k, layer) || merging::dialog(s, k, layer, window_w) {
         return;
     }
     zotero::layer(s, k, layer);

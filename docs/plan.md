@@ -10,7 +10,7 @@
 - [`ref-files.md`](plans/ref-files.md) 单独的文献文件（`.bib`、RIS 等）做完之后，还没试过和没定的事。
 - [`windows.md`](plans/windows.md) 多窗口做完之后，还没试过和没定的事。
 - [`release.md`](plans/release.md) 规划第一版怎么构建、签名、发布和更新。
-- [`right-click.md`](plans/right-click.md) 右键菜单：Zotero 的都有什么，我们的怎么分组、加哪些功能。[`related-and-merge.md`](plans/related-and-merge.md) 是其中的关联和合并。
+- [`right-click.md`](plans/right-click.md) 右键菜单：Zotero 的都有什么，我们有没有，还没做的是哪些。
 
 规则：
 
@@ -94,6 +94,7 @@
 
 定了要做、但推后讨论或推后做的：
 
+- 网站的使用说明（`site/docs/` 里的 `cite.md`、`cli.md` 和各语言的译文）写的是已经发布的版本。导出选中的条目、批量标签、关联、合并这几样，等带上它们的版本发布时一起补。
 - 阅读架的上次阅读写的是日期，不是“昨天”“3 天前”。
 - 上游的插件平台（规格 11.1）2026-12-22 在 macOS 上试过一遍，七个自带的插件都能打开、能用。剩下的：
   - 手写签名的书写动画没看到：无窗口运行时用软件画，直接显示写完的样子。要在真的窗口里看一眼。

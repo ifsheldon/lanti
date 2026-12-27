@@ -53,6 +53,13 @@ impl Remember {
     pub fn read_to(&self, project: &Path, pages: &[&lanti_library_zotero::ReadAt]) {
         self.with("where files were read to", |s| pages.iter().try_for_each(|r| s.read_to(project, &r.hash, r.page, r.added)));
     }
+
+    /// The one item `plan` made has been read as far as any of those it is made of.
+    pub fn read_as_far(&self, project: &Path, plan: &lanti_library::combine::Plan) {
+        if let Some(pdf) = &plan.pdf {
+            self.with("how far it was read", |s| s.read_as_far(project, &plan.read, pdf).map(drop));
+        }
+    }
 }
 
 /// Each item's reading status as the app shows it (spec 8), for `lib list` and `lib shelf`: the store's rows read

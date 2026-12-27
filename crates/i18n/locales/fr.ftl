@@ -3497,6 +3497,34 @@ library-relate-most = { $count ->
 library-couldnt-relate = Impossible de modifier les associations
 library-missing-related = Éléments associés absents de ce projet : { $names }
 library-missing-related-about = Ils ont été déplacés, renommés ou supprimés en dehors de l’app.
+library-merge = { $count ->
+    [one] Fusionner { $count } élément…
+   *[other] Fusionner { $count } éléments…
+}
+library-compare-merge = Comparer et fusionner…
+library-merge-title = { $count ->
+    [one] Fusionner { $count } élément
+   *[other] Fusionner { $count } éléments
+}
+library-merge-about = Cliquez sur une valeur pour l’utiliser, ou saisissez la vôtre à droite. Les notes, les annotations et les tags sont tous conservés. Les originaux vont dans la corbeille.
+library-merge-about-recycle = Cliquez sur une valeur pour l’utiliser, ou saisissez la vôtre à droite. Les notes, les annotations et les tags sont tous conservés. Les originaux vont dans la corbeille.
+library-merge-reading = Lecture des éléments…
+library-merge-changed = Un élément a changé : voici ce qu’ils contiennent maintenant.
+library-merge-use = Utiliser celui-ci
+library-merge-result = Résultat
+library-merge-same = { $count ->
+    [one] { $count } champ est identique
+   *[other] { $count } champs sont identiques
+}
+library-merge-other-keys = Les autres clés restent dans « ids », pour les textes qui les citent.
+library-merge-other-pdfs = Les autres PDF restent avec lui.
+library-merge-go = Fusionner
+library-merged = { $count ->
+    [one] { $count } élément fusionné dans { $key }.
+   *[other] { $count } éléments fusionnés dans { $key }.
+}
+library-couldnt-merge = Impossible de fusionner les éléments
+library-couldnt-unmerge = Impossible d’annuler la fusion
 library-forget-related = Retirer ces associations
 library-project-file-wrong = { $count ->
     [one] « { $file } » contient une erreur

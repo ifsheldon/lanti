@@ -147,13 +147,18 @@ impl Remember {
     /// and added at `added` (as `metadata.toml` has it): the store's when it has a row, else
     /// the rule's ([`reading::reading_status`]). `None` until both are known, and always without the store.
     pub fn status(&self, root: &Path, hash: &str, added: Option<&str>) -> Option<Status> {
+        self.status_since(root, hash, added.and_then(lanti_library::time::parse_utc))
+    }
+
+    /// The same, with when it was added in Unix seconds.
+    fn status_since(&self, root: &Path, hash: &str, added: Option<i64>) -> Option<Status> {
         if !self.loaded {
             return None;
         }
         if let Some(k) = self.kept.get(hash) {
             return Some(k.status);
         }
-        Some(reading::reading_status(None, added.and_then(lanti_library::time::parse_utc), *self.first_seen.get(root)?))
+        Some(reading::reading_status(None, added, *self.first_seen.get(root)?))
     }
 
     /// The hash of the item's main attachment: `lock.toml`'s, else the one worked out here.
@@ -399,13 +404,33 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
 
 /// Set an attachment's reading status (the details pane's and the row menu's Mark as read/unread).
 pub fn set_status(s: &mut App, hash: &str, st: Status) {
+    put_status(&s.library.backend, hash, st);
+}
+
+pub fn put_status(b: &Backend, hash: &str, st: Status) {
     {
-        let mut r = store_mut(s);
+        let mut r = b.remember.borrow_mut();
         r.kept.entry(hash.to_string()).or_default().status = st;
         r.rev += 1;
         r.send(Cmd::Status(hash.to_string(), st));
     }
-    s.library.backend.redraw();
+    b.redraw();
+}
+
+/// The attachments `of` (with when each one's item came in, Unix seconds), of the project at `root`,
+/// are one work's now, whose PDF is `to`: that has been read as far as any of them was. What `to`'s
+/// status was, when that changed it. (`Store::read_as_far`, for a copy the UI reads too.)
+pub fn read_as_far(b: &Backend, root: &Path, of: &[(String, Option<i64>)], to: &str) -> Option<Status> {
+    let (was, furthest) = {
+        let r = b.remember.borrow();
+        let status = |hash: &str, added| r.status_since(root, hash, added);
+        let was = status(to, of.iter().find(|(h, _)| h == to).and_then(|(_, a)| *a))?;
+        (was, of.iter().filter_map(|(h, added)| status(h, *added)).max().unwrap_or(was))
+    };
+    // Even when it is the same by the rule for one never opened: that goes by when the item came
+    // in, which may be another day now.
+    put_status(b, to, furthest);
+    (furthest != was).then_some(was)
 }
 
 /// What an operation on a project's items makes of what is kept of them.

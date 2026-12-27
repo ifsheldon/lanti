@@ -5,7 +5,7 @@
 use crate::time;
 
 /// How far a paper has been read.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ReadingStatus {
     #[default]
     Unread,

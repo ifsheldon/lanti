@@ -24,6 +24,7 @@ mod library_connector;
 mod library_file;
 mod library_ingest;
 mod library_lookup;
+mod library_merge;
 mod library_related;
 mod library_transfer;
 mod library_zotero;

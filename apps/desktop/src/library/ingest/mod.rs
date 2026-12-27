@@ -37,7 +37,6 @@ pub(super) use input::{add_blank, add_folder, add_from_file, add_sample, beside,
 pub use input::{accepts, answer_unsure, drop_files, drop_on_item, drop_on_project, import, open_field, paste, pick_pdf, submit_field};
 use outcome::{Away, Failure, Tally};
 pub use outcome::{ShowIn, again, answer, arrived, can_retry, retry, reveal_waiting, show_in, switched};
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) use outcome::show_item;
 pub(super) use outcome::{after_trash, landed, pick_out, reveal, settle};
 pub(super) use queue::into;

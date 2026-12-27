@@ -3451,6 +3451,34 @@ library-relate-most = { $count ->
 library-couldnt-relate = Não foi possível alterar as relações
 library-missing-related = Itens relacionados que não estão neste projeto: { $names }
 library-missing-related-about = Foram movidos, renomeados ou apagados fora do app.
+library-merge = { $count ->
+    [one] Mesclar { $count } item…
+   *[other] Mesclar { $count } itens…
+}
+library-compare-merge = Comparar e mesclar…
+library-merge-title = { $count ->
+    [one] Mesclar { $count } item
+   *[other] Mesclar { $count } itens
+}
+library-merge-about = Clique em um valor para usá-lo ou digite o seu à direita. Todas as notas, anotações e tags são mantidas. Os originais vão para o Lixo.
+library-merge-about-recycle = Clique em um valor para usá-lo ou digite o seu à direita. Todas as notas, anotações e tags são mantidas. Os originais vão para a Lixeira.
+library-merge-reading = Lendo os itens…
+library-merge-changed = Um item mudou: isto mostra o que eles dizem agora.
+library-merge-use = Usar este
+library-merge-result = Resultado
+library-merge-same = { $count ->
+    [one] { $count } campo é igual
+   *[other] { $count } campos são iguais
+}
+library-merge-other-keys = As outras chaves ficam em “ids”, para os textos que as citam.
+library-merge-other-pdfs = Os outros PDFs ficam com ele.
+library-merge-go = Mesclar
+library-merged = { $count ->
+    [one] { $count } item mesclado em { $key }.
+   *[other] { $count } itens mesclados em { $key }.
+}
+library-couldnt-merge = Não foi possível mesclar os itens
+library-couldnt-unmerge = Não foi possível desfazer a mesclagem
 library-forget-related = Remover estas relações
 library-project-file-wrong = { $count ->
     [one] “{ $file }” tem um erro

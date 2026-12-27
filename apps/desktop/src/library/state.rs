@@ -8,7 +8,7 @@ use super::first_run::{self, tour};
 use super::ingest::{self, by_hand, folder};
 use super::sidebar::{collections, tags};
 use super::table::{column_drag, columns, filters, relating, row_drag, tagging};
-use super::{Data, TABLE, drop_layer, links, notice, prefs, reffile, related, shelf, tabs, trace};
+use super::{Data, TABLE, drop_layer, links, merging, notice, prefs, reffile, related, shelf, tabs, trace};
 use crate::windows;
 use lanti_library::{Collection, Item};
 use lanti_library::columns::Column;
@@ -154,6 +154,8 @@ pub struct State {
     /// The list open to relate the item selected to others (`relating`), those it is related to, and
     /// what the project relates that it hasn't got.
     pub(super) relating: Option<relating::Relating>,
+    /// Items beside each other, to be merged (`merging`).
+    pub(super) merging: Option<merging::Merging>,
     pub(super) related: related::Found,
     pub(super) missing: related::Missing,
     /// Rows of the table being dragged, and what they are over (`row_drag`).
@@ -239,6 +241,7 @@ impl State {
             tags: tags::Tags::default(),
             tagging: None,
             relating: None,
+            merging: None,
             related: related::Found::default(),
             missing: related::Missing::default(),
             row_drag: None,
@@ -269,6 +272,7 @@ impl State {
         self.filters = filters::Filters::default();
         self.tagging = None;
         self.relating = None;
+        self.merging = None;
         self.table.reset_selection();
         self.backend.look(self.me, &path);
     }

@@ -2,8 +2,8 @@
 //! project; `lanti_library::transfer`, `link`, `rename` and `collection` do the work): a paste (`clip`), rows dragged onto a collection (`row_drag`), a link
 //! added, items taken out of a collection and put back (`links`), broken links removed, a citation
 //! key or a collection renamed (`editing`, `collections`: what is typed stays until it's done), and
-//! tags given to several items or taken off them (`tagging`, `sidebar::tags`), and items related to
-//! each other or no longer (`related`). One
+//! tags given to several items or taken off them (`tagging`, `sidebar::tags`), items related to
+//! each other or no longer (`related`), and items merged (`merges`). One
 //! asked for while another runs waits for it. What came of it is said in the window that asked,
 //! tabs follow the items that moved, and the projects are read again: links tie an item to
 //! folders all over the project, which no single folder read again shows.
@@ -14,6 +14,7 @@
 use crate::library::errors::why;
 use crate::library::{Failed, links, notice};
 use super::jobs::Job;
+use super::merges::{Merge, One};
 use super::moved::Moved;
 use super::undo::Done;
 use super::{Backend, News, remember};
@@ -86,6 +87,8 @@ pub enum Todo {
     Name(NewName),
     Tags(Retag),
     Relate(Relate),
+    Merge(Box<Merge>),
+    Unmerge(Box<One>),
 }
 
 /// Which items of the project at `root` are related, changed (`related`).
@@ -172,6 +175,8 @@ enum Outcome {
     /// With the items changed, read again.
     Tagged(Changed, Vec<ReadItem>),
     Related(Result<related::Change, Error>),
+    Merged(Result<Box<One>, Error>),
+    Unmerged(Result<Vec<Unlinked>, Error>),
 }
 
 struct Going {
@@ -239,6 +244,9 @@ impl Todo {
             }
             Todo::PutBack(p) => p.follow(moved),
             Todo::Clear(_, links) => links.iter_mut().for_each(|l| moved.follow(l)),
+            // One elsewhere isn't as it was chosen from: that is said, and chosen again.
+            Todo::Merge(_) => {}
+            Todo::Unmerge(one) => one.merged.follow(&moved.folders),
             Todo::Key(k) => {
                 if let Some((there, _)) = moved.what(&k.root, &What::Item(k.old.clone())) {
                     k.root = there.to_path_buf();
@@ -295,8 +303,8 @@ impl Todo {
             Todo::Clear(root, _) => vec![root],
             Todo::Name(n) => vec![&n.root],
             Todo::Relate(r) => vec![&r.root],
-            // The items alone are read again (`Backend::keyed`, `tagged`).
-            Todo::Key(_) | Todo::Tags(_) => Vec::new(),
+            // The items alone are read again (`Backend::keyed`, `tagged`, `merged`).
+            Todo::Key(_) | Todo::Tags(_) | Todo::Merge(_) | Todo::Unmerge(_) => Vec::new(),
         }
     }
 }
@@ -442,6 +450,8 @@ impl Todo {
                 Between::Forgot => related::forget_missing(&mut lib),
                 Between::Back(change) => related::apply(&mut lib, change),
             })),
+            Todo::Merge(m) => Outcome::Merged(m.run()),
+            Todo::Unmerge(one) => Outcome::Unmerged(one.merged.clone().undo(&lanti_trash::Trash)),
         }
     }
 
@@ -462,6 +472,8 @@ impl Todo {
             Todo::Name(_) => Outcome::Named(Err(e.clone())),
             Todo::Tags(r) => Outcome::Tagged(Changed { done: Vec::new(), failed: r.items.iter().map(|(dir, _)| (dir.clone(), e.clone())).collect() }, Vec::new()),
             Todo::Relate(_) => Outcome::Related(Err(e.clone())),
+            Todo::Merge(_) => Outcome::Merged(Err(e.clone())),
+            Todo::Unmerge(_) => Outcome::Unmerged(Err(e.clone())),
         }
     }
 }
@@ -532,6 +544,8 @@ impl Backend {
             (Todo::Name(n), Outcome::Named(r)) => self.named(g.window, n, r),
             (Todo::Tags(r), Outcome::Tagged(changed, read)) => self.tagged(g.window, r, changed, read),
             (Todo::Relate(r), Outcome::Related(changed)) => self.related(g.window, r, changed),
+            (Todo::Merge(m), Outcome::Merged(r)) => self.merged(g.window, &m.root, r),
+            (Todo::Unmerge(one), Outcome::Unmerged(r)) => self.unmerged(g.window, one, r),
             _ => {}
         }
         // The next one's turn: not before it was told where things are now.
@@ -628,7 +642,7 @@ impl Backend {
         self.undo.borrow_mut().push(to, Done::Back(Box::new(back)), words);
     }
 
-    fn fail(&self, to: Id, title: String, details: String) {
+    pub(super) fn fail(&self, to: Id, title: String, details: String) {
         tracing::warn!("{title}: {details}");
         self.tell(to, News::Failed(Failed { title, details: Some(details), shown: false }));
     }
@@ -708,8 +722,12 @@ impl Backend {
         }
         // By spec 7.2 the same paper is the same PDF or identifier; a title, authors and year alike
         // are said, not refused (as `lib add` does).
-        if let Some((r, first)) = done.iter().find_map(|r| Some((r, r.possible_duplicates.first()?))) {
+        let mut compare = None;
+        let mut alike = done.iter().filter_map(|r| Some((r, r.possible_duplicates.first()?)));
+        if let Some((r, first)) = alike.next() {
             words.push(t::library_may_be_same(&r.new_key, first));
+            // Of several, which would it be?
+            compare = alike.next().is_none().then(|| notice::Action::Compare(c.to.clone(), [r.new_key.clone(), first.clone()]));
         }
         // Links that lead into another project (spec 3.1): that one alone isn't all of it.
         if !report.same_project && done.iter().any(|r| r.outside) {
@@ -720,7 +738,7 @@ impl Backend {
             words.push(t::library_shared_alone(&here, &there));
         }
         if !words.is_empty() {
-            self.tell(to, News::Notice(notice::sentences(&words), None));
+            self.tell(to, News::Notice(notice::sentences(&words), compare));
         }
         self.unlinked(to, &report.bad_links);
         let files = report.bad_files.iter().map(|(f, e)| (f.file_name().unwrap_or_default().display().to_string(), e.clone()));

@@ -44,7 +44,7 @@ pub(super) fn complete(run: &Run, job: &MoreJob, out: &mut Outcome) -> Result<()
     let _held = guard::item(dir)?;
     // Read under the lock: the plan's view of it may be minutes old.
     let mut meta = item::read_metadata(dir)?;
-    if meta.zotero() != Some(job.link.as_str()) {
+    if !meta.zotero().contains(&job.link.as_str()) {
         return Err(Error::new("no_such_item", "the item was moved or deleted meanwhile: importing again looks for it anew").at(dir));
     }
     let mut left = meta.zotero_left();

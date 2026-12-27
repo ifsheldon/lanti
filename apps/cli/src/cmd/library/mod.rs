@@ -79,6 +79,7 @@ pub mod list;
 pub mod ocr;
 pub mod offered;
 pub mod paths;
+pub mod merge;
 pub mod relate;
 pub mod rename;
 pub mod show;
@@ -174,6 +175,8 @@ pub enum LibCommand {
     Relate(relate::RelateArgs),
     /// Take back that items are related: those named, to each other; or one item, to every other.
     Unrelate(relate::UnrelateArgs),
+    /// Make items that are one paper into one item: the most complete data, filled in from the others, with everyone's files, annotations, tags and collections. The originals go to the system's trash, whole.
+    Merge(merge::MergeArgs),
     /// Bring a Zotero library, or a folder of PDFs, into the project.
     Import(import::ImportArgs),
     /// Reference files (.bib, .ris and the rest) as files: look into one, convert it, change its keys and fields. Needs no project, and adds nothing to one.
@@ -212,6 +215,7 @@ pub fn run(a: &LibArgs, g: &Global) -> Result<(), Fail> {
         LibCommand::Tag(x) => tag::run(x, at, g),
         LibCommand::Relate(x) => relate::relate(x, at, g),
         LibCommand::Unrelate(x) => relate::unrelate(x, at, g),
+        LibCommand::Merge(x) => merge::run(x, at, g),
         LibCommand::Import(x) => import::run(x, at, g),
         LibCommand::File(x) => file::run(x, g),
         LibCommand::Diag(x) => diag::diag(x, at, g),

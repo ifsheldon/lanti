@@ -3374,6 +3374,34 @@ library-relate-most = { $count ->
 library-couldnt-relate = संबंधित आइटम बदले नहीं जा सके
 library-missing-related = संबंधित आइटम जो इस प्रोजेक्ट में नहीं हैं: { $names }
 library-missing-related-about = इन्हें ऐप के बाहर ले जाया गया, इनका नाम बदला गया या इन्हें हटाया गया।
+library-merge = { $count ->
+    [one] { $count } आइटम मर्ज करें…
+   *[other] { $count } आइटम मर्ज करें…
+}
+library-compare-merge = तुलना करके मर्ज करें…
+library-merge-title = { $count ->
+    [one] { $count } आइटम मर्ज करें
+   *[other] { $count } आइटम मर्ज करें
+}
+library-merge-about = किसी मान को इस्तेमाल करने के लिए उस पर क्लिक करें, या दाईं ओर अपना लिखें। सभी नोट, टिप्पणियाँ और टैग रखे जाते हैं। मूल आइटम ट्रैश में जाते हैं।
+library-merge-about-recycle = किसी मान को इस्तेमाल करने के लिए उस पर क्लिक करें, या दाईं ओर अपना लिखें। सभी नोट, टिप्पणियाँ और टैग रखे जाते हैं। मूल आइटम रीसायकल बिन में जाते हैं।
+library-merge-reading = आइटम पढ़े जा रहे हैं…
+library-merge-changed = एक आइटम बदल गया, इसलिए यहाँ उनकी अभी की जानकारी है।
+library-merge-use = यह इस्तेमाल करें
+library-merge-result = मर्ज किया गया आइटम
+library-merge-same = { $count ->
+    [one] { $count } फ़ील्ड एक जैसी है
+   *[other] { $count } फ़ील्ड एक जैसी हैं
+}
+library-merge-other-keys = बाकी कुंजियाँ “ids” में रहती हैं, उन लेखों के लिए जो उन्हें उद्धृत करते हैं।
+library-merge-other-pdfs = बाकी PDF भी इसके साथ रहती हैं।
+library-merge-go = मर्ज करें
+library-merged = { $count ->
+    [one] { $count } आइटम { $key } में मर्ज किया गया।
+   *[other] { $count } आइटम { $key } में मर्ज किए गए।
+}
+library-couldnt-merge = आइटम मर्ज नहीं किए जा सके
+library-couldnt-unmerge = मर्ज करना पूर्ववत नहीं किया जा सका
 library-forget-related = ये संबंध हटाएँ
 library-project-file-wrong = { $count ->
     [one] “{ $file }” में एक गलती है

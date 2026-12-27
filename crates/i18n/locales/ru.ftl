@@ -3587,6 +3587,38 @@ library-relate-most = { $count ->
 library-couldnt-relate = Не удалось изменить связи записей
 library-missing-related = Связанные записи, которых нет в этом проекте: { $names }
 library-missing-related-about = Их переместили, переименовали или удалили вне приложения.
+library-merge = { $count ->
+    [one] Объединить { $count } запись…
+    [few] Объединить { $count } записи…
+   *[other] Объединить { $count } записей…
+}
+library-compare-merge = Сравнить и объединить…
+library-merge-title = { $count ->
+    [one] Объединить { $count } запись
+    [few] Объединить { $count } записи
+   *[other] Объединить { $count } записей
+}
+library-merge-about = Нажмите на значение, чтобы взять его, или введите своё справа. Заметки, аннотации и теги сохраняются все. Исходные записи перемещаются в корзину.
+library-merge-about-recycle = Нажмите на значение, чтобы взять его, или введите своё справа. Заметки, аннотации и теги сохраняются все. Исходные записи перемещаются в корзину.
+library-merge-reading = Чтение записей…
+library-merge-changed = Одна из записей изменилась: здесь то, что в них сейчас.
+library-merge-use = Взять эту
+library-merge-result = Результат
+library-merge-same = { $count ->
+    [one] { $count } поле совпадает
+    [few] { $count } поля совпадают
+   *[other] { $count } полей совпадают
+}
+library-merge-other-keys = Остальные ключи остаются в «ids» — для текстов, где они цитируются.
+library-merge-other-pdfs = Остальные PDF остаются при ней.
+library-merge-go = Объединить
+library-merged = { $count ->
+    [one] { $count } запись объединена в { $key }.
+    [few] { $count } записи объединены в { $key }.
+   *[other] { $count } записей объединено в { $key }.
+}
+library-couldnt-merge = Не удалось объединить записи
+library-couldnt-unmerge = Не удалось отменить объединение
 library-forget-related = Убрать эти связи
 library-project-file-wrong = { $count ->
     [one] В файле «{ $file }» { $count } ошибка

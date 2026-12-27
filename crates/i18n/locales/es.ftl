@@ -3407,6 +3407,34 @@ library-relate-most = { $count ->
 library-couldnt-relate = No se pudieron cambiar las relaciones
 library-missing-related = Elementos relacionados que no están en este proyecto: { $names }
 library-missing-related-about = Se movieron, renombraron o eliminaron fuera de la aplicación.
+library-merge = { $count ->
+    [one] Combinar { $count } elemento…
+   *[other] Combinar { $count } elementos…
+}
+library-compare-merge = Comparar y combinar…
+library-merge-title = { $count ->
+    [one] Combinar { $count } elemento
+   *[other] Combinar { $count } elementos
+}
+library-merge-about = Haz clic en un valor para usarlo o escribe el tuyo a la derecha. Se conservan todas las notas, anotaciones y etiquetas. Los originales van a la papelera.
+library-merge-about-recycle = Haz clic en un valor para usarlo o escribe el tuyo a la derecha. Se conservan todas las notas, anotaciones y etiquetas. Los originales van a la papelera de reciclaje.
+library-merge-reading = Leyendo los elementos…
+library-merge-changed = Un elemento cambió: esto muestra lo que dicen ahora.
+library-merge-use = Usar este
+library-merge-result = Resultado
+library-merge-same = { $count ->
+    [one] { $count } campo es igual
+   *[other] { $count } campos son iguales
+}
+library-merge-other-keys = Las demás claves se guardan en «ids», para los textos que las citan.
+library-merge-other-pdfs = Los demás PDF se quedan con él.
+library-merge-go = Combinar
+library-merged = { $count ->
+    [one] { $count } elemento combinado en { $key }.
+   *[other] { $count } elementos combinados en { $key }.
+}
+library-couldnt-merge = No se pudieron combinar los elementos
+library-couldnt-unmerge = No se pudo deshacer la combinación
 library-forget-related = Quitar estas relaciones
 library-project-file-wrong = { $count ->
     [one] «{ $file }» tiene un error

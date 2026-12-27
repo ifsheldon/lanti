@@ -103,37 +103,41 @@ pub(crate) fn without_controls(s: &mut String) {
     s.retain(|c| !(c.is_control() && !matches!(c, '\n' | '\r' | '\t') || matches!(c, '\u{feff}' | '\u{202d}' | '\u{202e}')));
 }
 
+/// `text` (LaTeX) as the field `field` can have it: trimmed, `None` when nothing is left. An error
+/// when an entry can't have such a field or the file wouldn't read again.
+pub(crate) fn checked_field(field: &str, text: &str) -> Result<Option<String>> {
+    if !kind::is_field_name(field) {
+        return Err(Error::new("invalid_argument", format!("{field:?} isn't a BibTeX field name")));
+    }
+    let mut text = text.to_string();
+    without_controls(&mut text);
+    // Braces must balance, or the file wouldn't parse again.
+    let mut depth = 0i32;
+    for c in text.chars() {
+        depth += match c {
+            '{' => 1,
+            '}' => -1,
+            _ => 0,
+        };
+        if depth < 0 {
+            break;
+        }
+    }
+    if depth != 0 {
+        return Err(Error::new("invalid_argument", "the braces { } don't balance"));
+    }
+    Ok(Some(text.trim().to_string()).filter(|t| !t.is_empty()))
+}
+
 /// Set `field` of the item in `dir` to `text` (its LaTeX, as `field_source` gives it), or take
 /// it out when `text` is blank. The entry is written in the canonical form.
 pub fn set_field(dir: &Path, field: &str, text: &str) -> Result<()> {
-    let mut text = text.to_string();
-    without_controls(&mut text);
     let field = field.to_ascii_lowercase();
-    if !kind::is_field_name(&field) {
-        return Err(Error::new("invalid_argument", format!("{field:?} isn't a BibTeX field name")));
-    }
-    let text = text.trim();
+    let text = checked_field(&field, text)?;
     entry(dir, |e| {
-        if text.is_empty() {
-            return Ok(e.remove(&field).is_some());
-        }
+        let Some(text) = text else { return Ok(e.remove(&field).is_some()) };
         if e.get(&field).is_some() && field_source(e, &field) == text {
             return Ok(false);
-        }
-        // Braces must balance, or the file wouldn't parse again.
-        let mut depth = 0i32;
-        for c in text.chars() {
-            depth += match c {
-                '{' => 1,
-                '}' => -1,
-                _ => 0,
-            };
-            if depth < 0 {
-                break;
-            }
-        }
-        if depth != 0 {
-            return Err(Error::new("invalid_argument", "the braces { } don't balance"));
         }
         e.set(&field, text);
         Ok(true)

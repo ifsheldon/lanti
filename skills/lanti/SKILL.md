@@ -52,6 +52,7 @@ Annotations go in the item's `annotation.jsonc` and the original PDF stays as it
 - `lanti lib rename OLD NEW` changes a citation key everywhere in the project. Update the user's own draft separately, and only if asked.
 - Tags are in the item's `metadata.toml` and bibliographic data in its `ref.bib`. Edit those files directly. `lanti schema lib-file-metadata` describes the format. Keep keys and comments you don't know. For many items at once use `lanti lib tag add TAG KEY...` or `lanti lib tag remove TAG KEY...`; `lanti lib tag rename OLD NEW` changes a tag in the whole project.
 - `lanti lib relate KEY KEY...` marks items as related to each other, `lanti lib unrelate KEY KEY...` takes that back. `lanti lib show KEY` lists what an item is related to. It is kept in `related` in `lanti.toml`.
+- `lanti lib merge KEY KEY...` makes one item of two to five that are the same paper: nothing is lost, and the originals go to the system's trash. Only if asked. Look first with `--dry-run --json`: `left_out` lists the values it wouldn't keep. `--key KEY` chooses the citation key that stays; the others go into `ids`, so `\cite` of them still works with Biber.
 
 # When a command fails
 

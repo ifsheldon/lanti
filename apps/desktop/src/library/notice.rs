@@ -1,18 +1,19 @@
 //! The library's neutral hint pill (interaction.md: a confirmation is a neutral hint pill that leaves
 //! with its countdown line; hover pauses it): what was copied or exported, a paper that was there
-//! already with Add anyway, one that may be the same as another. One at a time: a new one takes
+//! already with Add anyway, one that may be the same as another with a way to merge them. One at a time: a new one takes
 //! the place of the one before. What can be undone has pills
 //! of its own (`undo`), with their own time, so a notice showing never ends an Undo.
 
 use super::annotations::exchange;
 use super::backend::moved::Moved;
-use super::ingest;
+use super::{ingest, merging};
 use crate::app::App;
 use crate::chrome::{self, Countdown};
 use reader_i18n::t;
 use rune::{El, Tx, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use rune::time::Instant;
+use std::path::PathBuf;
 use std::time::Duration;
 
 /// How long a notice stays unless the pointer rests on it: long enough to reach its button.
@@ -27,6 +28,9 @@ pub enum Action {
     Settings,
     /// The annotations these papers' PDFs came with, into the library (`exchange`).
     BringIn(Vec<exchange::Paper>),
+    /// Two items of the project at this path that may be the same work, by their keys: beside each
+    /// other, to be merged (`merging`).
+    Compare(PathBuf, [String; 2]),
 }
 
 pub struct Notice {
@@ -43,6 +47,7 @@ impl Action {
             }
             Action::Show(show) => show.follow(moved),
             Action::BringIn(papers) => papers.iter_mut().for_each(|p| p.follow(moved)),
+            Action::Compare(root, keys) => keys.iter_mut().for_each(|key| moved.follow_key(root, key)),
             Action::Settings => {}
         }
     }
@@ -76,11 +81,12 @@ pub(super) fn sentences(all: &[String]) -> String {
     all.join(if tag.starts_with("zh") || tag.starts_with("ja") { "" } else { " " })
 }
 
-/// What else there is to say of what the notice showing is about: after its words, its button kept.
-pub(super) fn more(s: &mut App, words: String) {
+/// What else there is to say of what the notice showing is about: after its words, its button kept,
+/// or with `action` when it has none.
+pub(super) fn more(s: &mut App, words: String, action: Option<Action>) {
     match s.library.notice.take() {
-        Some(n) => show(s, sentences(&[n.words, words]), n.action),
-        None => show(s, words, None),
+        Some(n) => show(s, sentences(&[n.words, words]), n.action.or(action)),
+        None => show(s, words, action),
     }
 }
 
@@ -106,6 +112,7 @@ fn act(s: &mut App, tx: &mut Tx) {
         Some(Action::AddAnyway(job)) => ingest::again(s, *job, tx),
         Some(Action::Show(show)) => ingest::show_in(s, *show),
         Some(Action::BringIn(papers)) => exchange::bring_all(s, papers),
+        Some(Action::Compare(root, keys)) => merging::open_keys(s, &root, &keys),
         Some(Action::Settings) => crate::settings::open(s, tx),
         None => {}
     }
@@ -117,6 +124,7 @@ pub fn pill(s: &App, k: &Kit) -> Option<El> {
         Action::AddAnyway(_) => reader_i18n::t::library_add_anyway(),
         Action::Show(_) => reader_i18n::t::library_show_project(),
         Action::BringIn(_) => reader_i18n::t::library_bring_in(),
+        Action::Compare(..) => reader_i18n::t::library_compare_merge(),
         Action::Settings => reader_i18n::t::settings(),
     });
     let hover = |s: &mut App, over: bool, tx: &mut Tx| {

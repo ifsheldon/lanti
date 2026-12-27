@@ -147,6 +147,18 @@ impl Pairs {
         self.all.retain(|(a, b)| if alone { !keys.contains(a) && !keys.contains(b) } else { !(keys.contains(a) && keys.contains(b)) });
     }
 
+    /// `what` done, as far as it is about items that are `there`.
+    fn make(&mut self, what: &Change, there: impl Fn(&str) -> bool) {
+        for (a, b) in &what.remove {
+            if let Some(pair) = Self::pair(a, b) {
+                self.all.remove(&pair);
+            }
+        }
+        for (a, b) in what.add.iter().filter(|(a, b)| there(a) && there(b)) {
+            self.put(a, b);
+        }
+    }
+
     /// Items are called other keys now, or are gone (`Some(None)`), by the old one in lower case.
     fn follow(&mut self, now: impl Fn(&str) -> Option<Option<String>>) {
         let old = std::mem::take(self);
@@ -359,16 +371,7 @@ pub fn unrelate(lib: &mut Library, keys: &[String], dry_run: bool) -> Result<Cha
 pub fn apply(lib: &mut Library, what: &Change) -> Result<Change> {
     let _held = hold(lib, false)?;
     let there: HashSet<String> = own_keys(lib);
-    change(&lib.project, false, |p| {
-        for (a, b) in &what.remove {
-            if let Some(pair) = Pairs::pair(a, b) {
-                p.all.remove(&pair);
-            }
-        }
-        for (a, b) in what.add.iter().filter(|(a, b)| there.contains(&folded(a)) && there.contains(&folded(b))) {
-            p.put(a, b);
-        }
-    })
+    change(&lib.project, false, |p| p.make(what, |k| there.contains(&folded(k))))
 }
 
 /// The project's own items' keys, in lower case.
@@ -410,6 +413,17 @@ pub(crate) fn renamed(project: &Project, old: &str, new: &str) -> Option<Unlinke
 pub(crate) fn gone<'a>(project: &Project, gone: impl IntoIterator<Item = &'a String>) -> Option<Unlinked> {
     let gone: HashSet<String> = gone.into_iter().map(|k| folded(k)).collect();
     if gone.is_empty() { None } else { follow(project, |p| p.follow(|k| gone.contains(k).then_some(None))) }
+}
+
+/// Several items are the one called `now`: it is related to all they were. What changed.
+pub(crate) fn merged<'a>(project: &Project, keys: impl IntoIterator<Item = &'a String>, now: &str) -> std::result::Result<Change, Unlinked> {
+    let keys: HashSet<String> = keys.into_iter().map(|k| folded(k)).collect();
+    change(project, false, |p| p.follow(|k| keys.contains(k).then(|| Some(now.to_string())))).map_err(|e| (project.marker_path(), e))
+}
+
+/// `what` done, for a caller that put the items it is about back.
+pub(crate) fn restore(project: &Project, what: &Change) -> Option<Unlinked> {
+    if what.is_empty() { None } else { follow(project, |p| p.make(what, |_| true)) }
 }
 
 /// The same of items that are in the project `to` now, copied or moved from the project `from`: each

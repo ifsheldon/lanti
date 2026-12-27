@@ -21,6 +21,7 @@ pub mod bibliography;
 pub mod check;
 pub mod clone;
 pub mod collection;
+pub mod combine;
 pub mod color;
 pub mod columns;
 pub mod delete;

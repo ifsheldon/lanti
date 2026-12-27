@@ -59,6 +59,7 @@
 | `lib copy <键或集合>`、`lib move <键或集合>` | 复制、挪到另一个集合或另一个项目（第 9 节）。 |
 | `lib link <键> --collection <集合>`、`lib unlink <键> --collection <集合>` | 把条目也放进另一个集合；从一个集合里移出（3.1）。 |
 | `lib relate <键 键…>`、`lib unrelate <键…>` | 几个条目互相关联；解除它们之间的关联，只给一个键时解除它所有的（3.3）。 |
+| `lib merge <键 键…>` | 把同一篇的几个条目并成一条，原来的进回收站（3.4）。 |
 | `lib delete <键或集合>` | 移进系统的回收站。 |
 | `lib import zotero` | 从 Zotero 导入（7.4）。 |
 | `lib import folder <文件夹>` | 导入一个文件夹里的全部 PDF，里面的文件夹变成集合（7.1）。 |
@@ -126,6 +127,9 @@
 - `lib relate`、`lib unrelate`：规则在 3.3。输出是 `lanti.lib-relate/1`：`related`、`unrelated` 是新关联上的、解除了的每一对；本来就那样的不列。
   - `unrelate` 的键可以是已经不在的条目的，用来清掉它。
   - 都有 `--dry-run`。`lanti.toml` 要先改好时报 `invalid_project`，什么都不写。
+- `lib merge 键 键…`：规则在 3.4，每个字段照替人选好的来。原来的几条马上进回收站，没有那 6 秒的撤销。
+  - `--key 键` 指定用哪一条的引用键。`--dry-run` 只说会怎样，什么都不改。
+  - 输出是 `lanti.lib-merge/1`：合并后的条目（`key`、`path`、`collections`、`bibtex`），原来的每一条一个结果（`merged`、`failed`），没有用上的值（`left_out`），改了名的文件（`files`），没能复制的（`not_copied`）和改不对的链接（`bad_links`）。没有用上的值在标准错误上也说。
 - `lib collection rename 路径 新名字`：新名字只是最后那一段，带 `/` 的拒绝，提示用 `lib move` 放进别的集合。
   - 名字的规则和应用里一样（第 3 节）；只改大小写可以。集合在几个文献目录里都有时一起改。
   - 指向里面的条目的链接、里面的链接都改对。

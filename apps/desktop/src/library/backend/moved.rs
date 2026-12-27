@@ -9,6 +9,7 @@ use crate::library::{Pick, annotations, reffile};
 use super::{Backend, News};
 use crate::app::App;
 use lanti_library::Collection;
+use lanti_library::combine::Merged;
 use lanti_library::transfer::What;
 use lanti_library::tree::Moves;
 use lanti_library::whereabouts::Elsewhere;
@@ -16,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 /// What is elsewhere, and where.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Moved {
     /// Items' folders, then collections' whole (from, to).
     pub folders: Vec<(PathBuf, PathBuf)>,
@@ -45,6 +46,22 @@ impl Moved {
             w.names.push(((root.to_path_buf(), What::Collection(from)), (root.to_path_buf(), What::Collection(to))));
         }
         w
+    }
+
+    /// The same but for what is said of the originals of `one`: they are the one now.
+    pub fn without(&self, one: &Merged) -> Moved {
+        let mut left = self.clone();
+        let (places, keys): (Vec<&Path>, Vec<&str>) = (one.places().collect(), one.keys().collect());
+        left.folders.retain(|(from, _)| !places.iter().any(|p| from.starts_with(p)));
+        left.names.retain(|((root, what), _)| !(root == one.root() && matches!(what, What::Item(k) if keys.contains(&k.as_str()))));
+        left
+    }
+
+    /// The key of an item of the project at `root`, as it is there now.
+    pub fn follow_key(&self, root: &Path, key: &mut String) {
+        if let Some((_, What::Item(now))) = self.what(root, &What::Item(key.clone())) {
+            *key = now;
+        }
     }
 
     /// Where the folder or file at `path` is now; none: where it was.
@@ -143,7 +160,8 @@ impl Backend {
                 job.follow(&moved);
             }
             News::Notice(_, Some(action)) => action.follow(&moved),
-            News::Failed(_) | News::Notice(_, None) | News::Keyed(..) | News::Named(..) | News::Moved(_) | News::Trashed(_) => {}
+            News::Merged(Ok(dir)) => moved.follow(dir),
+            News::Failed(_) | News::Notice(_, None) | News::Keyed(..) | News::Named(..) | News::Merged(Err(_)) | News::Moved(_) | News::Trashed(_) => {}
         });
         let moved = Rc::new(moved);
         self.tell_others(None, || News::Moved(Rc::clone(&moved)));
@@ -179,6 +197,9 @@ pub fn take(s: &mut App, moved: &Moved) {
     }
     if let Some(r) = &mut st.relating {
         r.follow(moved);
+    }
+    if let Some(m) = &mut st.merging {
+        m.follow(moved);
     }
     for (root, folded) in &mut st.folded {
         *folded = std::mem::take(folded).into_iter().map(|mut f| (moved.follow_name(root, &mut f), f).1).collect();

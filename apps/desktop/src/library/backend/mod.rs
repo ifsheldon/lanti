@@ -16,6 +16,7 @@ pub mod changes;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod connector;
 pub mod jobs;
+pub mod merges;
 pub mod moved;
 pub mod moves;
 pub mod platform;
@@ -58,6 +59,8 @@ pub enum News {
     Keyed(moves::NewKey, Result<PathBuf, Error>),
     /// The collection this window named is there; or why not.
     Named(moves::NewName, Result<(), Error>),
+    /// The items this window merged are the one in this folder; or why not.
+    Merged(Result<PathBuf, Error>),
     /// Items and collections are elsewhere now.
     Moved(Rc<Moved>),
     /// Item folders gone to the trash.
@@ -194,7 +197,7 @@ impl Backend {
     /// For window `to`; when it has closed, for the one last used.
     pub(super) fn tell(&self, to: Id, n: News) {
         let to = if self.windows.is_open(to) { to } else { self.windows.last_used().unwrap_or(to) };
-        if matches!(n, News::Failed(_) | News::Keyed(_, Err(_)) | News::Named(_, Err(_))) {
+        if matches!(n, News::Failed(_) | News::Keyed(_, Err(_)) | News::Named(_, Err(_)) | News::Merged(Err(_))) {
             self.refuse();
         }
         self.news.borrow_mut().entry(to).or_default().push_back(n);
@@ -251,7 +254,7 @@ impl Backend {
         let left = self.news.borrow_mut().remove(&id).unwrap_or_default();
         for n in left {
             // The rest was about its own tabs.
-            if matches!(n, News::Failed(_) | News::Notice(..) | News::Added(_) | News::Left(_) | News::Again(_) | News::Keyed(..) | News::Named(..)) {
+            if matches!(n, News::Failed(_) | News::Notice(..) | News::Added(_) | News::Left(_) | News::Again(_) | News::Keyed(..) | News::Named(..) | News::Merged(_)) {
                 self.tell(to, n);
             }
         }

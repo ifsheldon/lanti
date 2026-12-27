@@ -5282,6 +5282,50 @@ library-couldnt-relate = Couldn’t change which items are related
 library-missing-related = Related items that aren’t in this project: { $names }
 # Library view: under that line.
 library-missing-related-about = They were moved, renamed or deleted outside the app.
+# Library view: row menu item, and button with several items selected (two to five): opens a dialog with the items beside each other, to make one item of them.
+library-merge = { $count ->
+    [one] Merge { $count } item…
+   *[other] Merge { $count } items…
+}
+# Library view: button in the notice library-may-be-same: opens the dialog of library-merge with those two items.
+library-compare-merge = Compare and merge…
+# Merging library items: the dialog's title. It shows the items in columns beside each other, and at the right the one they come to.
+library-merge-title = { $count ->
+    [one] Merge { $count } item
+   *[other] Merge { $count } items
+}
+# Merging library items: under the title. The originals can be had back with Undo for a few seconds, and from the trash after.
+library-merge-about = Click a value to use it, or type your own on the right. Notes, annotations and tags are all kept. The originals go to the Trash.
+# On Windows: library-merge-about, with what Windows calls the trash in your language (the Recycle Bin).
+library-merge-about-recycle = Click a value to use it, or type your own on the right. Notes, annotations and tags are all kept. The originals go to the Recycle Bin.
+# Merging library items: shown in the dialog while the items are being read from the disk.
+library-merge-reading = Reading the items…
+# Merging library items: at the dialog's foot: a file of one of the items changed while the dialog was open, so it shows what they say now. What the person chose or typed is still there.
+library-merge-changed = An item changed, so this shows what they say now.
+# Merging library items: small button over each item's column: takes every value of that item.
+library-merge-use = Use this one
+# Merging library items: heading over the last column: what the item they are merged into will say.
+library-merge-result = Merged item
+# Merging library items: a line under the fields that differ, which opens and closes the rest: those with the same value in every item.
+library-merge-same = { $count ->
+    [one] { $count } field is the same
+   *[other] { $count } fields are the same
+}
+# Merging library items: under the citation key the merged item will have. The keys not chosen are written into its BibLaTeX field “ids”, so documents that cite one of them still find it.
+library-merge-other-keys = Its other keys are kept in “ids”, for papers that cite them.
+# Merging library items: under the name of the PDF the merged item will open with, when the items have different ones.
+library-merge-other-pdfs = The other PDFs stay with it.
+# Merging library items: the dialog's main button.
+library-merge-go = Merge
+# Library view: pill with Undo after items were merged. $key is the citation key of the one they are now.
+library-merged = { $count ->
+    [one] Merged { $count } item into { $key }.
+   *[other] Merged { $count } items into { $key }.
+}
+# Library view: error title when the items couldn't be merged (nothing has changed); why is under Details.
+library-couldnt-merge = Couldn’t merge the items
+# Library view: error title when Undo couldn't take a merge back; the merged item is still there. Why is under Details.
+library-couldnt-unmerge = Couldn’t undo the merge
 # Library view: that strip's button: takes the items that are gone out of the project's file. No item is deleted.
 library-forget-related = Remove these relations
 # Library view: in the strip over the table: the project's settings file { $file } (“lanti.toml”), which people edit by hand, has mistakes. The lines under it say which.

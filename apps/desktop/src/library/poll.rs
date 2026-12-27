@@ -57,6 +57,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= notice::poll(s, tx);
     changed |= tagging::poll(s);
     changed |= relating::poll(s);
+    changed |= merging::poll(s, tx);
     undo::poll(s, tx);
     details::poll(s);
     related::poll(s);
@@ -97,6 +98,7 @@ fn heard(s: &mut App, tx: &mut Tx) -> bool {
             News::Again(job) => ingest::after_trash(s, *job),
             News::Keyed(k, r) => editing::keyed(s, &k, r, tx),
             News::Named(n, r) => collections::named(s, &n, r, tx),
+            News::Merged(r) => merging::landed(s, r, tx),
             News::Moved(w) => moved::take(s, &w),
             News::Trashed(dirs) => {
                 s.library.edits.trashed(&dirs);

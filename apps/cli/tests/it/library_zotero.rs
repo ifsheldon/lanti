@@ -150,6 +150,15 @@ fn a_library_comes_in_whole_and_once() {
     let doc = import(&dir, &root, &z, &[]);
     assert_eq!((&doc["imported"], &doc["already"]), (&0.into(), &1.into()));
     assert_eq!(snapshot(&dir), made);
+
+    // Nor when it was merged with another since (spec 3.4), whose folder is another and which is
+    // both of the items there.
+    let merged = dir.join("refs/other");
+    std::fs::rename(&item, &merged).unwrap();
+    std::fs::write(merged.join("metadata.toml"), meta.replace("zotero = \"", "zotero = [\"zotero://select/library/items/GONE\", \"").replace("KEY00001\"", "KEY00001\"]")).unwrap();
+    std::fs::write(merged.join("ref.bib"), "@misc{other,\n  title = {Other},\n}\n").unwrap();
+    let doc = import(&dir, &root, &z, &[]);
+    assert_eq!((&doc["imported"], &doc["already"]), (&0.into(), &1.into()), "{doc}");
 }
 
 /// What an import couldn't bring it says, and the next one brings that, once, when it can be had: a

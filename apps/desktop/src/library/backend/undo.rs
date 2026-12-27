@@ -1,13 +1,15 @@
 //! What can be undone in the library, for a moment: a Delete (`trash`), and what `moves` did that
-//! has a way back: items taken out of a collection, tags changed. One list of all, the latest last, so that Ctrl/Cmd+Z takes back
-//! what was done last. Each has its own time, which nothing after it cuts short, and its pill
+//! has a way back: items taken out of a collection, tags changed, items merged (`merges`). One list
+//! of all, the latest last, so that Ctrl/Cmd+Z takes back what was done last. Each has its own time, which nothing after it cuts short, and its pill
 //! says what was done, with Undo and the time left; the latest Delete shows, and the latest of the rest.
 //!
 //! The list is the back end's ([`Undos`], in `backend::Backend`), for a Delete is out of view in every
 //! window; the pill and its Undo are the window's it was done in. When a Delete's time is up it
-//! is carried out (`Backend::pump_trash`). The rest was done at once: only its Undo goes.
+//! is carried out (`Backend::pump_trash`), and what a merge set aside goes to the trash. The rest
+//! was done at once: only its Undo goes.
 
 use crate::library::notice;
+use super::merges::One;
 use super::moved::Moved;
 use super::moves::{self, Todo};
 use super::trash::{self, Batch};
@@ -24,6 +26,8 @@ pub enum Done {
     Delete(Box<Batch>),
     /// Done already; this takes it back.
     Back(Box<Todo>),
+    /// Done already, but for the originals' going to the trash.
+    Merge(Box<One>),
 }
 
 pub struct Entry {
@@ -78,10 +82,16 @@ impl Undos {
         self.entries.retain_mut(|e| if let Done::Delete(b) = &mut e.done { keep(b, &mut e.words) } else { true });
     }
 
-    /// Those whose time is up, taken out of the list, but for Deletes that have to wait (`hold`).
+    /// A merge waits for its time.
+    pub fn merges(&self) -> bool {
+        self.entries.iter().any(|e| matches!(e.done, Done::Merge(_)))
+    }
+
+    /// Those whose time is up, taken out of the list, but for what has to wait to go to the trash
+    /// (`hold`).
     pub fn over(&mut self, hold: bool) -> Vec<Entry> {
         let now = Instant::now();
-        self.entries.extract_if(.., |e| !(hold && e.is_delete()) && e.countdown.until.is_some_and(|until| until <= now)).collect()
+        self.entries.extract_if(.., |e| !(hold && !matches!(e.done, Done::Back(_))) && e.countdown.until.is_some_and(|until| until <= now)).collect()
     }
 
     /// How long until the next one's time is up. One the pointer holds has none.
@@ -108,10 +118,22 @@ impl Undos {
     }
 
     pub fn follow(&mut self, moved: &Moved) {
-        for e in &mut self.entries {
+        // What was done before a merge is taken back after it is, on the originals: that they are
+        // the one now is nothing to it.
+        let mut before: Option<Moved> = None;
+        for e in self.entries.iter_mut().rev() {
+            let moved = before.as_ref().unwrap_or(moved);
             match &mut e.done {
                 Done::Delete(b) => b.follow(moved),
                 Done::Back(todo) => todo.follow(moved),
+                Done::Merge(one) => {
+                    one.merged.follow(&moved.folders);
+                    before = Some(moved.without(&one.merged));
+                    // In another project it stays what it is.
+                    if !one.merged.dir.starts_with(one.merged.root()) {
+                        e.countdown.until = Some(Instant::now());
+                    }
+                }
             }
         }
     }
@@ -131,10 +153,17 @@ pub fn latest(s: &mut App) {
 }
 
 fn take_back(s: &mut App, id: u64) {
+    // A merge's one, deleted since, comes back with the originals in its place; on its way to the
+    // trash, it gets there first.
+    let one = s.library.backend.undo.borrow().entries.iter().find(|e| e.id == id).and_then(|e| if let Done::Merge(one) = &e.done { Some(one.merged.dir.clone()) } else { None });
+    if one.is_some_and(|dir| trash::take_back(s, &dir) == trash::Was::Going) {
+        return;
+    }
     let Some(e) = s.library.backend.undo.borrow_mut().remove(id) else { return };
     match e.done {
         Done::Delete(b) => trash::undo(s, &b),
         Done::Back(todo) => moves::run(s, *todo),
+        Done::Merge(one) => moves::start(s, Todo::Unmerge(one)),
     }
 }
 

@@ -14,7 +14,6 @@ use reader_i18n::t;
 use lanti_library::Collection;
 use lanti_library::ingest::{self, AddError, Added, Input, NewVersion};
 use lanti_library::reffile::{Lost, by_kind};
-use lanti_library::transfer::What;
 use rune::{TextEdit, Tx};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -82,9 +81,7 @@ impl Tally {
     /// `root`: the project it is about.
     fn follow(&mut self, root: &Path, moved: &Moved) {
         for key in self.maybe.iter_mut().flat_map(|(key, other)| [key, other]) {
-            if let Some((_, What::Item(now))) = moved.what(root, &What::Item(key.clone())) {
-                *key = now;
-            }
+            moved.follow_key(root, key);
         }
         for (key, dir) in &mut self.there {
             if let Some(now) = moved.path(dir) {
@@ -149,9 +146,7 @@ impl Adds {
             self.failures.iter_mut().for_each(|f| f.follow(root, moved));
         }
         let named = |job: &mut ToAdd, key: &mut String| {
-            if let Some((_, What::Item(now))) = moved.what(&job.root, &What::Item(key.clone())) {
-                *key = now;
-            }
+            moved.follow_key(&job.root, key);
             job.follow(moved);
         };
         self.questions.iter_mut().for_each(|q| named(&mut q.job, &mut q.key));
@@ -380,7 +375,9 @@ pub(in crate::library) fn settle(s: &mut App, tx: &mut Tx) {
     }
     if !words.is_empty() {
         let words = notice::sentences(&words);
-        if said || notice::of_paper(s) { notice::more(s, words) } else { notice::show(s, words, None) }
+        // One pair of them can be looked at; of several, which would it be?
+        let compare = if let [(key, other)] = tally.maybe.as_slice() { Some(notice::Action::Compare(root.clone(), [key.clone(), other.clone()])) } else { None };
+        if said || notice::of_paper(s) { notice::more(s, words, compare) } else { notice::show(s, words, compare) }
     }
     if let [one] = added.as_slice() {
         let ready = shown_root(s).as_ref() == Some(&root);
@@ -482,7 +479,6 @@ fn reveal_when_read(s: &mut App, root: &Path, dir: &Path, ready: bool, tx: &mut 
 
 /// Select the item in `dir` of the current project, at `root`: now, or when the project is read
 /// next if it isn't there yet (just written, or the project just opened).
-#[cfg(not(target_arch = "wasm32"))]
 pub(in crate::library) fn show_item(s: &mut App, root: &Path, dir: &Path, tx: &mut Tx) {
     let there = shown_root(s).as_deref() == Some(root) && s.library.data.as_ref().is_some_and(|d| d.at(dir).is_some());
     reveal_when_read(s, root, dir, there, tx);

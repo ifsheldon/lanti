@@ -43,9 +43,9 @@ pub(super) struct Before<'a> {
 pub(super) fn made_before(lib: &Library) -> HashMap<String, Vec<Before<'_>>> {
     let mut out: HashMap<String, Vec<Before>> = HashMap::new();
     for item in lib.items.iter().filter(|i| i.has_metadata && !i.outside) {
-        if let Ok(m) = item.read_metadata()
-            && let Some(l) = m.zotero()
-        {
+        // Of several when they were merged into it.
+        let Ok(m) = item.read_metadata() else { continue };
+        for l in m.zotero() {
             out.entry(l.to_string()).or_default().push(Before { item, left: m.zotero_left() });
         }
     }

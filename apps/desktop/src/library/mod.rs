@@ -85,6 +85,7 @@ pub mod hooks;
 mod ingest;
 mod kit;
 mod links;
+mod merging;
 mod notice;
 mod poll;
 mod prefs;

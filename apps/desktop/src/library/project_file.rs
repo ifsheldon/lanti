@@ -57,12 +57,13 @@ pub fn missing(s: &App, k: &Kit) -> Option<El> {
         return None;
     }
     let c = &k.c;
+    let all = missing.join("\n");
     let words = col()
         .gap(2.0)
         .child(text(t::library_missing_related(notice::some_of(missing))).font(k.ty.small_medium).color(c.text_base).wrap_anywhere())
         .child(text(t::library_missing_related_about()).font(k.ty.small).color(c.text_muted).wrap());
     let forget = Button::new(t::library_forget_related()).variant(ButtonVariant::Neutral).on_press(|s: &mut App, _tx: &mut Tx| forget(s)).build(k).key("library-forget-related");
-    Some(kit::strip("library-missing-related", icon(&ic::WARNING, 16.0).color(c.warning.icon).help(missing.join("\n")), words, k).child(forget))
+    Some(kit::strip("library-missing-related", icon(&ic::WARNING, 16.0).color(c.warning.icon).help(all), words, k).child(forget))
 }
 
 fn forget(s: &App) {

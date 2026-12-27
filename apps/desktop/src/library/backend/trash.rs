@@ -27,6 +27,7 @@
 use crate::library::sidebar::collections;
 use crate::library::{Failed, errors, links, notice};
 use super::jobs::Job;
+use super::merges::Finishing;
 use super::moved::Moved;
 use super::moves::{self, TakeOut, Todo};
 use super::undo::{Done, Undos};
@@ -75,6 +76,8 @@ struct Going {
 #[derive(Default)]
 pub struct Pending {
     going: Vec<Going>,
+    /// Merges whose originals are on their way (`merges`).
+    finishing: Vec<Finishing>,
     /// Every folder out of view, waiting or on its way: the table's filter asks per row.
     hidden: HashSet<PathBuf>,
     /// Collections deleted, waiting or on their way, by project: the sidebar leaves them out.
@@ -168,8 +171,8 @@ impl Pending {
 
     /// Window `from` closed: what the trash refuses is said in `to`.
     pub fn hand_over(&mut self, from: Id, to: Id) {
-        for g in self.going.iter_mut().filter(|g| g.window == from) {
-            g.window = to;
+        for w in self.going.iter_mut().map(|g| &mut g.window).chain(self.finishing.iter_mut().map(|f| &mut f.window)).filter(|w| **w == from) {
+            *w = to;
         }
     }
 
@@ -186,7 +189,7 @@ impl Pending {
     /// `waiting` and those on their way.
     fn show(&mut self, waiting: &Undos) {
         let batches = || waiting.deletes().chain(self.going.iter().map(|g| &g.batch));
-        let hidden = batches().flat_map(|b| out_of_view(&b.plan)).cloned().collect();
+        let hidden = batches().flat_map(|b| out_of_view(&b.plan)).chain(self.finishing.iter().flat_map(|f| &f.passing)).cloned().collect();
         let collections = batches().filter_map(|b| Some((b.root.clone(), b.collection.clone()?))).collect();
         (self.hidden, self.hidden_collections) = (hidden, collections);
         self.changed();
@@ -494,7 +497,7 @@ pub mod words {
         if cfg!(windows) { t::library_moved_collection_to_recycle_bin(count, name) } else { t::library_moved_collection_to_trash(count, name) }
     }
 
-    pub(super) fn couldnt(key: &str) -> String {
+    pub fn couldnt(key: &str) -> String {
         if cfg!(windows) { t::library_couldnt_recycle(key) } else { t::library_couldnt_trash(key) }
     }
 }
@@ -536,12 +539,34 @@ impl Backend {
             }
             answers
         };
+        let finished: Vec<_> = {
+            let mut p = self.trash.borrow_mut();
+            let mut finished = Vec::new();
+            for f in std::mem::take(&mut p.finishing) {
+                match f.job.wait((now + wait).saturating_duration_since(Instant::now())) {
+                    Some(went) => finished.push((f, went.flatten())),
+                    None => p.finishing.push(f),
+                }
+            }
+            finished
+        };
         if !over.is_empty() {
             for e in over {
-                if let Done::Delete(b) = e.done {
-                    // Their folders going is the app's own doing: read again in place, not a rescan.
-                    self.own(b.plan.items.iter().map(|(dir, _)| dir).chain(&b.plan.folders).cloned());
-                    self.trash.borrow_mut().send(e.window, *b);
+                match e.done {
+                    Done::Delete(b) => {
+                        // Their folders going is the app's own doing: read again in place, not a rescan.
+                        self.own(b.plan.items.iter().map(|(dir, _)| dir).chain(&b.plan.folders).cloned());
+                        self.trash.borrow_mut().send(e.window, *b);
+                    }
+                    Done::Merge(one) => {
+                        let f = Finishing::start(e.window, one);
+                        self.own(f.passing.iter().cloned());
+                        let mut p = self.trash.borrow_mut();
+                        p.hidden.extend(f.passing.iter().cloned());
+                        p.finishing.push(f);
+                        p.changed();
+                    }
+                    Done::Back(_) => {}
                 }
             }
             self.redraw();
@@ -555,6 +580,10 @@ impl Backend {
                 self.collection_trashed(&g, c, went.folders);
             }
             self.unlinked(g.window, &went.unlinked);
+        }
+        for (f, went) in finished {
+            self.trash.borrow_mut().show(&self.undo.borrow());
+            self.finished(f, went);
         }
         left
     }
@@ -573,9 +602,10 @@ impl Backend {
         self.trash.take();
     }
 
-    /// Deletes are waiting for their Undo's time, or on their way.
+    /// Deletes, or what merges set aside, are waiting for their Undo's time or on their way.
     pub(in crate::library) fn deleting(&self) -> bool {
-        self.undo.borrow().deletes().next().is_some() || !self.trash.borrow().going.is_empty()
+        let (undo, trash) = (self.undo.borrow(), self.trash.borrow());
+        undo.deletes().next().is_some() || undo.merges() || !trash.going.is_empty() || !trash.finishing.is_empty()
     }
 
     /// One batch's answer from the trash.

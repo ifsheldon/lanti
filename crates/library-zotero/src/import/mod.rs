@@ -188,7 +188,7 @@ fn make<'a>(run: &Run, at: usize, job: &'a ItemJob, out: &mut Outcome) -> Result
         meta.set_incomplete(true);
         meta.set_provisional_key(true);
     }
-    meta.set_zotero(&job.link);
+    meta.set_zotero(&[&job.link]);
     meta.set_zotero_left(&left);
     item::write_metadata(stage, &meta)?;
     let lock = Some(lock).filter(|l| !l.entries().is_empty());
@@ -212,7 +212,7 @@ struct Here<'a> {
     known: HashSet<PathBuf>,
     /// The others, by what makes two items one.
     theirs: Index,
-    others: Vec<(String, Option<String>)>,
+    others: Vec<(String, Vec<String>)>,
 }
 
 impl<'a> Here<'a> {
@@ -227,7 +227,7 @@ impl<'a> Here<'a> {
         for i in self.lib.items.iter().filter(|i| !i.outside) {
             if self.known.insert(i.dir.clone()) {
                 self.theirs.set(self.others.len(), i);
-                self.others.push((i.key.clone(), i.read_metadata().ok().and_then(|m| m.zotero().map(str::to_string))));
+                self.others.push((i.key.clone(), i.read_metadata().map_or_default(|m| m.zotero().into_iter().map(str::to_string).collect())));
             }
         }
     }
@@ -236,7 +236,7 @@ impl<'a> Here<'a> {
     /// paper added that is the same, or that has its key.
     fn before(&self, job: &ItemJob) -> Option<Outcome> {
         let left = |status, key: &str| Some(outcome(&job.link, &job.title, status, key));
-        if let Some((key, _)) = self.others.iter().find(|(_, link)| link.as_ref() == Some(&job.link)) {
+        if let Some((key, _)) = self.others.iter().find(|(_, links)| links.contains(&job.link)) {
             return left(Status::Already, key);
         }
         if let Some((rule, at)) = self.theirs.by_ids(&job.ids, None)

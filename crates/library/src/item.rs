@@ -492,15 +492,20 @@ pub fn read_bib(dir: &Path) -> Result<(String, Entry)> {
 /// (comments: spec 4.4) where it was.
 pub fn write_bib(dir: &Path, entry: &Entry) -> Result<()> {
     let path = dir.join(BIB_FILE);
-    let mut text = entry.to_canonical();
-    if let Some(now) = read_opt(&path)?
-        && let [e] = bibtex::parse_loose(&now).entries.as_slice()
+    let now = read_opt(&path)?.unwrap_or_default();
+    write_atomic(&path, bib_text(&now, entry).as_bytes())
+}
+
+/// `entry` as a `ref.bib` has it that is `now` so far.
+pub(crate) fn bib_text(now: &str, entry: &Entry) -> String {
+    let text = entry.to_canonical();
+    if let [e] = bibtex::parse_loose(now).entries.as_slice()
         && let (Some(before), Some(after)) = (now.get(..e.span.0), now.get(e.span.1..))
         && !(before.trim().is_empty() && after.trim().is_empty())
     {
-        text = format!("{before}{}{after}", text.trim_end());
+        return format!("{before}{}{after}", text.trim_end());
     }
-    write_atomic(&path, text.as_bytes())
+    text
 }
 
 pub fn write_metadata(dir: &Path, m: &Metadata) -> Result<()> {

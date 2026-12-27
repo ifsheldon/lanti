@@ -19,7 +19,8 @@
 //!   dismissed, which takes the marker away. Without it a key is the person's choice and nothing
 //!   is offered: a key may be cited already.
 //! - `zotero`: the link to the item this one was imported from (`zotero://select/…`), so that
-//!   importing the same library again passes it over.
+//!   importing the same library again passes it over. A list of links once several were merged
+//!   ([`crate::combine`]): each of them would come back otherwise.
 //! - `zotero-left`: what that import couldn't bring, a table of Zotero's key of each file and the
 //!   path it is to have here (`<key>.pdf` for the item's own PDF, whatever its key is by then).
 //!   One of the files beside a saved page's has its path there after the key (`ABCD2345/a.png`).
@@ -164,12 +165,22 @@ impl Metadata {
         if self.doc.contains_key("added") {
             return false;
         }
-        let v = match utc.parse::<toml_edit::Datetime>() {
+        self.set_added(utc);
+        true
+    }
+
+    pub(crate) fn set_added(&mut self, utc: &str) {
+        let mut v = match utc.parse::<toml_edit::Datetime>() {
             Ok(d) => Value::from(d),
             Err(_) => Value::from(utc),
         };
-        self.doc.insert("added", Item::Value(v));
-        true
+        match self.doc.get_mut("added") {
+            Some(Item::Value(old)) => {
+                *v.decor_mut() = old.decor().clone();
+                *old = v;
+            }
+            _ => drop(self.doc.insert("added", Item::Value(v))),
+        }
     }
 
     /// Ingest left the item to be completed.
@@ -198,13 +209,20 @@ impl Metadata {
         }
     }
 
-    /// The item in Zotero this one was imported from: its `zotero://select/…` link.
-    pub fn zotero(&self) -> Option<&str> {
-        self.doc.get("zotero").and_then(Item::as_str)
+    /// The items in Zotero this one was imported from: their `zotero://select/…` links.
+    pub fn zotero(&self) -> Vec<&str> {
+        match self.doc.get("zotero") {
+            Some(Item::Value(Value::Array(a))) => a.iter().filter_map(Value::as_str).collect(),
+            i => i.and_then(Item::as_str).into_iter().collect(),
+        }
     }
 
-    pub fn set_zotero(&mut self, link: &str) {
-        self.doc.insert("zotero", toml_edit::value(link));
+    pub fn set_zotero(&mut self, links: &[&str]) {
+        match links {
+            [] => drop(self.doc.remove("zotero")),
+            [one] => drop(self.doc.insert("zotero", toml_edit::value(*one))),
+            several => drop(self.doc.insert("zotero", toml_edit::value(several.iter().copied().collect::<Array>()))),
+        }
     }
 
     /// The files its import from Zotero is still to bring: Zotero's key of each, and its path here.

@@ -313,7 +313,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     synctex::dialog(s, k, &mut layer);
     about::dialog(s, k, &mut layer);
     whats_new::dialog(s, k, &mut layer);
-    library::hooks::dialogs(s, k, &mut layer);
+    library::hooks::dialogs(s, k, &mut layer, cx.window_size().0);
     // Connect OpenCode, as it goes (agents/connect.rs).
     agents::connect::dialog(s, k, cx.is_reduced_motion(), &mut layer);
     recovery::dialog(s, k, &mut layer);
