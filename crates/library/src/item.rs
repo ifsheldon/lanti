@@ -392,6 +392,16 @@ impl Item {
         attachments().filter(|n| is_pdf_name(n)).min()
     }
 
+    /// The main attachment's name, when it was on disk at the scan.
+    pub(crate) fn main_here(&self) -> Option<&str> {
+        self.main_attachment().filter(|n| self.files.iter().any(|f| f == n))
+    }
+
+    /// The main attachment, when it was on disk at the scan.
+    pub fn main_on_disk(&self) -> Option<PathBuf> {
+        self.main_here().map(|n| self.dir.join(n))
+    }
+
     /// The attachments' content hashes, as `lock.toml` lists them.
     pub fn hashes(&self) -> impl Iterator<Item = &str> {
         self.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.as_deref())

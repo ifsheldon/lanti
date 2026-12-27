@@ -273,7 +273,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
 
 /// Open, copy BibTeX, the reading status, Show in folder and which fields show.
 fn actions(s: &App, item: &Item, k: &Kit) -> El {
-    let has = super::main_attachment(item).is_some();
+    let has = item.main_on_disk().is_some();
     let open = has.then(|| Button::new(t::library_open()).variant(ButtonVariant::Submit).control_size(ControlSize::Small).icon(&ic::FILE_DOCUMENT).on_press(super::open_selected).build(k).key("library-open"));
     let add = (super::ON_DISK && !item.outside && item.wants_pdf()).then(|| Button::new(t::library_add_pdf()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).icon(&ic::PLUS).on_press(super::ingest::pick_pdf).build(k).key("library-add-pdf"));
     let bib = Button::new(t::library_copy_bibtex()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::copy_bibtex).build(k).key("library-copy-bib");

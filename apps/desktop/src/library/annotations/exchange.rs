@@ -31,7 +31,7 @@ pub struct Paper {
 impl Paper {
     /// Its main PDF.
     pub fn of(item: &lanti_library::Item) -> Option<Paper> {
-        let path = crate::library::main_attachment(item)?;
+        let path = item.main_on_disk()?;
         Some(Paper { dir: item.dir.clone(), key: item.key.clone(), file: path.file_name()?.to_string_lossy().into_owned() })
     }
 

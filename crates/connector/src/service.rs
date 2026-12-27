@@ -157,7 +157,8 @@ impl Service {
         if let Some(i) = lib.get(key) {
             saved.added.clone_from(&i.added);
             saved.collection.clone_from(&i.collection);
-            saved.has_pdf = web::has_pdf(i);
+            // On disk now: it may have come since the scan.
+            saved.has_pdf = i.main_attachment().is_some_and(|n| i.dir.join(n).is_file());
             if let Some(b) = &i.bib {
                 saved.kind = icon(&b.kind);
                 if let Some(t) = b.title() {

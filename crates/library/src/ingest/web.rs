@@ -15,7 +15,7 @@ use ref_formats::names::clean_author;
 use ref_formats::schema::item_type;
 use ref_formats::text::percent_decode;
 use serde_json::Value;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// A record's text: a string, or a number (some translators set `volume` as one).
 fn text(v: &Value) -> Option<String> {
@@ -236,13 +236,4 @@ impl Ingest<'_> {
         let from = Source::File(r.file(self)?);
         self.place(pos, slot, from, opts)
     }
-}
-
-/// Whether the item in `dir` has its main attachment on disk.
-pub fn has_pdf(item: &crate::Item) -> bool {
-    item.main_attachment().is_some_and(|n| on_disk(&item.dir, n))
-}
-
-fn on_disk(dir: &Path, name: &str) -> bool {
-    dir.join(name).is_file()
 }

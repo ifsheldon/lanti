@@ -21,11 +21,6 @@ pub fn paste(s: &mut App, content: &rune::ClipboardContent, tx: &mut Tx) {
     }
 }
 
-/// The item's main attachment (`Item::main_attachment`) as a path, when it is on disk.
-pub fn main_attachment(item: &Item) -> Option<PathBuf> {
-    item.main_attachment().filter(|n| item.files.iter().any(|f| f == n)).map(|n| item.dir.join(n))
-}
-
 /// The item's page on the web, when it is one the browser can be sent to.
 pub(super) fn web_page(item: &Item) -> Option<String> {
     item.bib.as_ref().and_then(lanti_library::ids::web_page).filter(|page| crate::open_url::allowed(page))
@@ -34,7 +29,7 @@ pub(super) fn web_page(item: &Item) -> Option<String> {
 /// Open the item's main attachment in a tab, or say why it can't be.
 pub fn open_item(s: &mut App, index: usize, tx: &mut Tx) {
     let Some(item) = s.library.data.as_ref().and_then(|d| d.lib.items.get(index)) else { return };
-    match main_attachment(item) {
+    match item.main_on_disk() {
         Some(path) => {
             remember::record_search(s);
             #[cfg(target_arch = "wasm32")]
@@ -201,7 +196,7 @@ pub fn reveal(s: &mut App, tx: &mut Tx) {
 /// What Show in folder selects: the paper's file, else another of the item's, else `ref.bib`.
 fn paper_path(item: &Item) -> PathBuf {
     let bib = item.dir.join(lanti_library::item::BIB_FILE);
-    let file = main_attachment(item).or_else(|| item.files.first().map(|f| item.dir.join(f))).filter(|p| p.is_file()).or_else(|| bib.is_file().then_some(bib));
+    let file = item.main_on_disk().or_else(|| item.files.first().map(|f| item.dir.join(f))).filter(|p| p.is_file()).or_else(|| bib.is_file().then_some(bib));
     file.unwrap_or_else(|| item.dir.clone())
 }
 

@@ -282,7 +282,7 @@ pub fn attaches(s: &App, item: &lanti_library::Item) -> bool {
 
 /// Whether it adds annotations to `item`: XFDF files, on an item with a PDF (`exchange`).
 pub fn annotates(s: &App, item: &lanti_library::Item) -> bool {
-    drag(s).is_some_and(|d| d.xfdf) && super::main_attachment(item).is_some()
+    drag(s).is_some_and(|d| d.xfdf) && item.main_on_disk().is_some()
 }
 
 /// Dropped on the open-only zone: each PDF opened in a tab as one dropped on a reader tab is

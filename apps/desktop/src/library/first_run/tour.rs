@@ -78,7 +78,7 @@ fn go(step: u8) {
 
 /// Items with a PDF to open.
 fn papers(s: &App) -> usize {
-    s.library.data.as_ref().map_or(0, |d| d.lib.items.iter().filter(|i| crate::library::main_attachment(i).is_some()).count())
+    s.library.data.as_ref().map_or(0, |d| d.lib.items.iter().filter(|i| i.main_on_disk().is_some()).count())
 }
 
 /// Whether a paper was added to the project shown. Counted only when its items changed.
@@ -144,7 +144,7 @@ fn tip(s: &App) -> Option<(String, &'static str)> {
     // The row picked (a paper just added is), else the first with a paper.
     let row = || {
         let d = s.library.data.as_ref()?;
-        let has = |i: &usize| d.lib.items.get(*i).is_some_and(|it| crate::library::main_attachment(it).is_some());
+        let has = |i: &usize| d.lib.items.get(*i).is_some_and(|it| it.main_on_disk().is_some());
         let i = s.library.selected().filter(has).or_else(|| s.library.visible.iter().copied().find(|i| has(i)))?;
         d.ids.get(i).cloned()
     };

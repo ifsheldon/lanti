@@ -66,7 +66,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
     let links = targets.iter().filter(|i| i.is_linked_in(&picked)).count();
     let (all_links, ours) = (links == targets.len(), targets.iter().any(|i| !i.outside));
     let on_delete = |row: MenuItem, it: bool| if it { row.shortcut_of("library-delete") } else { row };
-    let has = crate::library::main_attachment(item).is_some();
+    let has = item.main_on_disk().is_some();
     // Mark as read or unread, for attachments whose status the library can keep: with several,
     // unread unless every one is read.
     let status = (many || has).then(|| remember::all_read(s, &targets)).flatten();

@@ -330,7 +330,7 @@ fn read_project(root: PathBuf) -> Option<Project> {
 }
 
 fn paper_of(item: &lanti_library::Item, r: &listing::Listing, hash: Option<String>) -> Option<Paper> {
-    Some(Paper { dir: item.dir.clone(), path: super::main_attachment(item)?, hash, added: item.added.clone(), title: r.title.clone(), about: meta(&[&r.year, &r.authors]) })
+    Some(Paper { dir: item.dir.clone(), path: item.main_on_disk()?, hash, added: item.added.clone(), title: r.title.clone(), about: meta(&[&r.year, &r.authors]) })
 }
 
 /// The rows again, from the open project's items and the others' as last read.

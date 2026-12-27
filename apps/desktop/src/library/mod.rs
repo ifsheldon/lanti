@@ -101,7 +101,7 @@ mod tabs;
 mod titles;
 mod view;
 
-use actions::{can_add, copy_bibtex, copy_key, go_to, import_folder, import_zotero, main_attachment, open_item, open_selected, reveal, reveal_path, targets, toggle_read, web_page};
+use actions::{can_add, copy_bibtex, copy_key, go_to, import_folder, import_zotero, open_item, open_selected, reveal, reveal_path, targets, toggle_read, web_page};
 use first_run::user_name;
 use hooks::ON_DISK;
 use table::rows::{narrowed, pick, save_prefs, search_changed, selected};

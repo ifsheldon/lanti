@@ -59,7 +59,7 @@ pub fn shelf<'a>(papers: impl Iterator<Item = Paper<'a>>) -> Shelf {
 
 /// The `items` whose paper is on disk, by index.
 pub fn on_disk(items: &[Item]) -> impl Iterator<Item = (usize, &Item)> {
-    items.iter().enumerate().filter(|(_, item)| item.main_attachment().is_some_and(|main| item.files.iter().any(|f| f == main)))
+    items.iter().enumerate().filter(|(_, item)| item.main_here().is_some())
 }
 
 /// Several projects' shelves in the order they stand: the one read in last first, those never
