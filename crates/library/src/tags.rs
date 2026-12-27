@@ -35,7 +35,7 @@ impl Change {
         Ok(Change { add: vec![new], remove: vec![old.to_string()] })
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.add.is_empty() && self.remove.is_empty()
     }
 

@@ -54,7 +54,7 @@ pub enum Wrong {
 impl Fault {
     /// Nothing can be written to the file before a person has put this right: a program changing
     /// what it didn't understand would lose what they wrote.
-    pub fn is_syntax(&self) -> bool {
+    pub(crate) fn is_syntax(&self) -> bool {
         matches!(self.wrong, Wrong::Conflict | Wrong::Syntax(_))
     }
 }
@@ -135,7 +135,7 @@ impl ProjectConfig {
     }
 
     /// The marker file, as much of it as can be read.
-    pub fn parse(src: &str) -> ProjectConfig {
+    pub(crate) fn parse(src: &str) -> ProjectConfig {
         let read = Self::one(src);
         if read.faults.iter().all(|f| !f.is_syntax()) {
             return read;

@@ -57,7 +57,7 @@ pub struct Link {
 }
 
 /// Whether the folder `dir` is a link. One that holds `ref.bib` too is an item.
-pub fn is_link(dir: &Path) -> bool {
+pub(crate) fn is_link(dir: &Path) -> bool {
     dir.join(LINK_FILE).is_file() && !is_item(dir)
 }
 
@@ -192,7 +192,7 @@ pub fn create(dir: &Path, to: &Path) -> Result<()> {
 
 /// Take the link in `dir` away: its file, and its folder when nothing else is in it. For a caller
 /// that holds the project (`guard::projects`).
-pub fn remove(dir: &Path) -> Result<()> {
+pub(crate) fn remove(dir: &Path) -> Result<()> {
     let file = dir.join(LINK_FILE);
     std::fs::remove_file(&file).map_err(|e| Error::io(&file, e))?;
     // A file the person put beside it keeps the folder.
@@ -229,7 +229,7 @@ pub type Unlinked = (PathBuf, Error);
 /// After the folders `moved` (from, to: items, or collections with all in them) moved, the links
 /// as they were read before are made right: those to an item that moved, and those that moved
 /// themselves. A link's folder follows its item's new key.
-pub fn relink<'a>(links: impl IntoIterator<Item = &'a Link>, moved: &[(PathBuf, PathBuf)]) -> Vec<Unlinked> {
+pub(crate) fn relink<'a>(links: impl IntoIterator<Item = &'a Link>, moved: &[(PathBuf, PathBuf)]) -> Vec<Unlinked> {
     if moved.is_empty() {
         return Vec::new();
     }

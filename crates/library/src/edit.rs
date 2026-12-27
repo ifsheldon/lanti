@@ -37,7 +37,7 @@ pub fn remove_tag(dir: &Path, tag: &str) -> Result<()> {
 }
 
 /// Change the tags of the item in `dir`. What was done to it: nothing, when it was so already.
-pub fn retag(dir: &Path, change: &Change) -> Result<Change> {
+pub(crate) fn retag(dir: &Path, change: &Change) -> Result<Change> {
     let mut done = Change::default();
     metadata(dir, |m| {
         let (new, tags) = change.on(&m.tags());

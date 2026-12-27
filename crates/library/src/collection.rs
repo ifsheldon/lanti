@@ -30,7 +30,7 @@ pub enum NameProblem {
 
 impl NameProblem {
     /// Said of `name`, for a caller that only checks ([`check_rename`]).
-    pub fn error(self, name: &str) -> Error {
+    fn error(self, name: &str) -> Error {
         let why = match self {
             NameProblem::Empty => "a collection needs a name",
             NameProblem::Character => "a folder name can't have / \\ : * ? \" < > | or control characters",

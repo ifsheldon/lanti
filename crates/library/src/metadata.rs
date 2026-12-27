@@ -61,7 +61,7 @@ impl Default for Metadata {
 
 impl Metadata {
     /// Empty: no file yet.
-    pub fn new() -> Self {
+    fn new() -> Self {
         Self { doc: DocumentMut::new() }
     }
 
@@ -184,7 +184,7 @@ impl Metadata {
     }
 
     /// Ingest left the item to be completed.
-    pub fn incomplete(&self) -> bool {
+    pub(crate) fn incomplete(&self) -> bool {
         self.doc.get("incomplete").and_then(Item::as_bool).unwrap_or(false)
     }
 
@@ -197,7 +197,7 @@ impl Metadata {
     }
 
     /// The key was made before the item's data was known: see the module's notes.
-    pub fn provisional_key(&self) -> bool {
+    pub(crate) fn provisional_key(&self) -> bool {
         self.doc.get("provisional-key").and_then(Item::as_bool).unwrap_or(false)
     }
 

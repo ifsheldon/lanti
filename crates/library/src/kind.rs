@@ -6,7 +6,7 @@
 pub const OFFERED: [&str; 9] = ["article", "inproceedings", "book", "incollection", "phdthesis", "mastersthesis", "techreport", "unpublished", "misc"];
 
 /// The field that says where a work of this kind appeared.
-pub fn venue(kind: &str) -> &'static str {
+pub(crate) fn venue(kind: &str) -> &'static str {
     match kind {
         "inproceedings" | "conference" | "incollection" | "inbook" => "booktitle",
         "book" | "proceedings" | "manual" | "booklet" | "software" | "dataset" => "publisher",

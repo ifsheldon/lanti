@@ -323,7 +323,7 @@ pub struct DateRange {
 }
 
 impl DateRange {
-    pub fn contains(&self, d: Date) -> bool {
+    pub(crate) fn contains(&self, d: Date) -> bool {
         self.from.is_none_or(|f| d.last() >= f.first()) && self.to.is_none_or(|t| d.first() <= t.last())
     }
 

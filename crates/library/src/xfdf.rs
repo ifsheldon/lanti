@@ -23,7 +23,7 @@ use roxmltree::{Document, Node, ParsingOptions};
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
 
-pub const NAMESPACE: &str = "http://ns.adobe.com/xfdf/";
+const NAMESPACE: &str = "http://ns.adobe.com/xfdf/";
 /// Ours, for the attributes `id` and `record`.
 const OURS: &str = "https://lanti.reify.ing/xfdf/1";
 

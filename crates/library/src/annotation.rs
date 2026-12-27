@@ -48,7 +48,7 @@ pub enum Json {
 
 impl Json {
     /// A value on its own.
-    pub fn parse(src: &str) -> Result<Json, String> {
+    pub(crate) fn parse(src: &str) -> Result<Json, String> {
         P { s: src, b: src.as_bytes(), i: 0, depth: 0 }.value()
     }
 
@@ -92,7 +92,7 @@ impl Json {
     }
 
     /// One line, `, ` and `: ` between things.
-    pub fn write(&self, out: &mut String) {
+    pub(crate) fn write(&self, out: &mut String) {
         match self {
             Json::Null => out.push_str("null"),
             Json::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
@@ -195,7 +195,7 @@ impl Annotation {
     }
 
     /// What makes it unusable: no `file` text, no 1-based whole `page`.
-    pub fn invalid(&self) -> Option<String> {
+    pub(crate) fn invalid(&self) -> Option<String> {
         if self.file().is_none() {
             return Some("no file".into());
         }
@@ -206,7 +206,7 @@ impl Annotation {
     }
 
     /// The top and left of where it sits on its page (PDF points, y up).
-    pub fn position(&self) -> Option<(f64, f64)> {
+    fn position(&self) -> Option<(f64, f64)> {
         let first = |key: &str| self.get(key).and_then(Json::as_array).and_then(|a| a.first()).map(nums);
         let xy = |n: &[f64]| -> Option<(f64, f64)> {
             let ys = n.iter().skip(1).step_by(2);
@@ -647,7 +647,7 @@ impl AnnotationFile {
         self.annotations.iter().find(|a| a.id() == Some(id))
     }
 
-    pub fn get_mut(&mut self, id: &str) -> Option<&mut Annotation> {
+    pub(crate) fn get_mut(&mut self, id: &str) -> Option<&mut Annotation> {
         self.annotations.iter_mut().find(|a| a.id() == Some(id))
     }
 
@@ -656,7 +656,7 @@ impl AnnotationFile {
         self.annotations.push(a);
     }
 
-    pub fn remove(&mut self, id: &str) -> Option<Annotation> {
+    pub(crate) fn remove(&mut self, id: &str) -> Option<Annotation> {
         let i = self.annotations.iter().position(|a| a.id() == Some(id))?;
         Some(self.annotations.remove(i))
     }
@@ -671,7 +671,7 @@ impl AnnotationFile {
     /// Stop showing these of `file`'s own annotations: the marks they are were brought into this
     /// file, and drawn from both there would be two of each, one of which can't be changed.
     /// Deleting the mark here later doesn't bring the page's back.
-    pub fn hide(&mut self, file: &str, names: &[String]) {
+    pub(crate) fn hide(&mut self, file: &str, names: &[String]) {
         let mut all: Vec<String> = self.hidden(file).into_iter().map(str::to_string).collect();
         all.extend(names.iter().cloned());
         all.sort();

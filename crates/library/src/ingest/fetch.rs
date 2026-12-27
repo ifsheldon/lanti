@@ -14,7 +14,7 @@ use std::path::PathBuf;
 
 /// The largest tracked asset fetched (a talk's video); an attachment, a PDF, is capped at
 /// [`super::MAX_PDF_BYTES`] as when it was downloaded at ingest.
-pub const MAX_FETCH_BYTES: u64 = 2 << 30;
+const MAX_FETCH_BYTES: u64 = 2 << 30;
 
 /// A file `lock.toml` lists that isn't on disk.
 #[derive(Clone, Copy, Debug)]

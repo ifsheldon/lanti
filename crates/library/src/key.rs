@@ -295,7 +295,7 @@ fn from_file_name(name: &str) -> String {
 
 /// The key an entry's own data gives, before collisions: none when it says nothing to make one
 /// of (no names and no title, or none that spell anything in ASCII).
-pub fn of_entry(e: &Entry) -> Option<String> {
+pub(crate) fn of_entry(e: &Entry) -> Option<String> {
     let family = e.people().first().map_or_default(|p| if p.family.chars().any(is_han) { surname_pinyin(&p.family) } else { fold_ascii(&p.family) });
     let year = e.year().unwrap_or_default();
     let words = e.title().map_or_default(|t| content_words(&t));
@@ -319,7 +319,7 @@ pub fn base(entry: Option<&Entry>, file_name: Option<&str>) -> String {
 
 /// A name to go by until there is something to make a key of: `new-item-1`, `new-item-2`…, the
 /// first one `taken` says is free.
-pub fn temporary(taken: impl Fn(&str) -> bool) -> String {
+pub(crate) fn temporary(taken: impl Fn(&str) -> bool) -> String {
     temporary_from(&mut 0, taken)
 }
 
@@ -337,7 +337,7 @@ pub(crate) fn temporary_from(n: &mut usize, taken: impl Fn(&str) -> bool) -> Str
 /// `base` itself when free, else `base` + `a`, `b`, … `z`, `aa`, `ab`, … : the first one
 /// `taken` says is free. A name Windows reserves ([`is_reserved`]) counts as taken. Each
 /// candidate is cut to fit [`MAX_LEN`] with its suffix, the base giving way.
-pub fn with_suffix(base: &str, taken: impl Fn(&str) -> bool) -> String {
+pub(crate) fn with_suffix(base: &str, taken: impl Fn(&str) -> bool) -> String {
     with_suffix_from(base, &mut 0, taken)
 }
 

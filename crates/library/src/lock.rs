@@ -31,7 +31,7 @@ pub struct LockEntry {
 
 impl LockEntry {
     /// Under `assets/`: a tracked asset, not an attachment.
-    pub fn is_asset(&self) -> bool {
+    pub(crate) fn is_asset(&self) -> bool {
         is_asset(&self.name)
     }
 }
@@ -105,7 +105,7 @@ impl Lock {
 
     /// Rename entries: `f` gives a name's new name, or `None` to leave it. Only the names'
     /// text changes. How many changed.
-    pub fn rename(&mut self, f: impl Fn(&str) -> Option<String>) -> usize {
+    pub(crate) fn rename(&mut self, f: impl Fn(&str) -> Option<String>) -> usize {
         let mut n = 0;
         if let Some(a) = self.doc.get_mut("file").and_then(Item::as_array_of_tables_mut) {
             for t in a.iter_mut() {

@@ -52,7 +52,7 @@ fn tidy(keys: &mut Vec<String>) {
 }
 
 impl Related {
-    pub fn new(mut groups: Vec<Group>) -> Related {
+    pub(crate) fn new(mut groups: Vec<Group>) -> Related {
         groups.iter_mut().for_each(tidy);
         groups.retain(|g| g.len() > 1);
         let mut of: HashMap<String, Vec<usize>> = HashMap::new();
@@ -62,7 +62,7 @@ impl Related {
         Related { groups, of }
     }
 
-    pub fn groups(&self) -> &[Group] {
+    pub(crate) fn groups(&self) -> &[Group] {
         &self.groups
     }
 

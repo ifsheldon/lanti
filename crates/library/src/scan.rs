@@ -285,7 +285,7 @@ pub(crate) fn folders(project: &Project) -> Folders {
 impl Folders {
     /// The keys taken in the project: its items', and those of the other projects' items its
     /// links lead to.
-    pub fn keys(&self) -> impl Iterator<Item = std::borrow::Cow<'_, str>> {
+    pub(crate) fn keys(&self) -> impl Iterator<Item = std::borrow::Cow<'_, str>> {
         let outside = self.links.iter().filter(|l| l.state == State::Outside).filter_map(|l| l.target.as_deref());
         self.items.iter().map(PathBuf::as_path).chain(outside).filter_map(Path::file_name).map(OsStr::to_string_lossy)
     }
@@ -375,7 +375,7 @@ impl Library {
     /// Hidden folders and files that a move or a rename stopped half way left in the reference
     /// directories (the program ended, the disk went): no scan shows them, and one may be all
     /// there is of a paper or a collection.
-    pub fn left_half_way(&self) -> Vec<PathBuf> {
+    pub(crate) fn left_half_way(&self) -> Vec<PathBuf> {
         let mut dirs: Vec<PathBuf> = self.items.iter().filter(|i| !i.outside).map(|i| i.dir.clone()).collect();
         for (_, refs) in self.project.refs_dirs() {
             dirs.extend(self.collections.iter().map(|c| c.iter().fold(refs.clone(), |d, p| d.join(p))));
@@ -432,7 +432,7 @@ impl Library {
     }
 
     /// Keys held by more than one folder (without case): each such group, by key.
-    pub fn duplicates(&self) -> Vec<Vec<&Item>> {
+    pub(crate) fn duplicates(&self) -> Vec<Vec<&Item>> {
         let mut by: HashMap<String, Vec<&Item>> = HashMap::new();
         for i in &self.items {
             by.entry(i.key.to_ascii_lowercase()).or_default().push(i);
@@ -448,7 +448,7 @@ impl Library {
 /// they give is exactly what a scan would. An item is a folder holding `ref.bib` below one of
 /// the reference directories a scan walks (a nested one is not walked), reached through real
 /// folders (no link, nothing hidden) none of which is an item itself (items are leaves).
-pub struct Places {
+pub(crate) struct Places {
     refs: Vec<(String, PathBuf)>,
     /// The reference directories that aren't there.
     missing: Vec<PathBuf>,
@@ -473,7 +473,7 @@ pub enum Changed {
 }
 
 impl Places {
-    pub fn new(project: &Project) -> Places {
+    pub(crate) fn new(project: &Project) -> Places {
         let mut problems = Vec::new();
         let refs = walked_refs(project, &mut problems);
         Places { refs, missing: missing(&problems).cloned().collect() }
@@ -504,7 +504,7 @@ impl Places {
     /// The item in the folder `dir` as a scan reads it, or `None` where a scan finds none: no
     /// `ref.bib`, outside the reference directories walked, below a hidden folder or another
     /// item, or reached through a link.
-    pub fn load(&self, dir: &Path) -> Option<Item> {
+    pub(crate) fn load(&self, dir: &Path) -> Option<Item> {
         let (refs, root, parts) = self.split(dir)?;
         let (_, between) = parts.split_last()?;
         let mut at = root.to_path_buf();
@@ -524,7 +524,7 @@ impl Places {
     /// in, found walking down from its reference directory to the first folder that holds
     /// `ref.bib` or that `was_item` says was an item (its `ref.bib` may be what went); else a
     /// collection made or removed, or nothing the library shows.
-    pub fn changed(&self, path: &Path, was_item: impl Fn(&Path) -> bool) -> Changed {
+    pub(crate) fn changed(&self, path: &Path, was_item: impl Fn(&Path) -> bool) -> Changed {
         let Some((_, root, parts)) = self.split(path) else { return Changed::Ignored };
         let mut at = root.to_path_buf();
         for p in &parts {

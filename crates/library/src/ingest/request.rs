@@ -180,7 +180,7 @@ fn requests_of(parsed: ref_formats::Parsed, label: &str) -> Result<Vec<Request>>
 /// A record as the entry `ref.bib` gets. Its key is the record's own (CSL JSON's
 /// `citation-key`), kept as a BibTeX entry's is; without one the key is left empty, to be made
 /// (spec 4.1): the export's `author_title_year` is no key the person chose.
-pub fn entry_of(item: &ref_formats::Item) -> Entry {
+pub(crate) fn entry_of(item: &ref_formats::Item) -> Entry {
     let mut e = ref_formats::to_bibtex(item);
     if item.get("citationKey").is_none_or(|k| k != e.key) {
         e.key = String::new();
@@ -189,7 +189,7 @@ pub fn entry_of(item: &ref_formats::Item) -> Entry {
 }
 
 /// What of a record its entry hasn't got ([`Request::lost`]).
-pub fn losses(item: &ref_formats::Item) -> Vec<Loss> {
+pub(crate) fn losses(item: &ref_formats::Item) -> Vec<Loss> {
     let mut lost = audit::read(item);
     lost.extend(export::loses(item, Target::Bibtex));
     lost
@@ -203,7 +203,7 @@ pub(crate) fn comments_lost(comments: &[Comment], n: usize, of: usize) -> Vec<Lo
 
 /// Every entry of a `.bib` text (`@string` macros written into the fields that use them; a
 /// `ref.bib` can't hold them). `label` names the source in reports.
-pub fn from_bib_text(text: &str, label: &str) -> Result<Vec<Request>> {
+fn from_bib_text(text: &str, label: &str) -> Result<Vec<Request>> {
     let f = bibtex::parse_file(text).map_err(|e| Error::new("unparseable", e.to_string()))?;
     if f.entries.is_empty() {
         return Err(Error::new("unparseable", "no BibTeX entry"));

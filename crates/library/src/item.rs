@@ -81,7 +81,7 @@ pub fn is_own_file(path: &Path, marker: &str) -> bool {
 }
 
 /// Whether the folder `dir` is an item now (holds `ref.bib`).
-pub fn is_item(dir: &Path) -> bool {
+pub(crate) fn is_item(dir: &Path) -> bool {
     dir.join(BIB_FILE).is_file()
 }
 
@@ -162,11 +162,11 @@ pub struct Item {
     /// Files at the top of the folder other than the item's own (`ref.bib`, `*.ocr.json`...),
     /// sorted: the attachments on disk.
     pub files: Vec<String>,
-    pub has_assets: bool,
+    pub(crate) has_assets: bool,
     /// Which of `metadata.toml`, `lock.toml` and `annotation.jsonc` are there.
     pub has_metadata: bool,
-    pub has_lock: bool,
-    pub has_annotations: bool,
+    pub(crate) has_lock: bool,
+    pub(crate) has_annotations: bool,
     /// Files that are there but don't read; what they'd give is empty above.
     pub errors: Vec<FileError>,
 }
@@ -403,7 +403,7 @@ impl Item {
     }
 
     /// The attachments' content hashes, as `lock.toml` lists them.
-    pub fn hashes(&self) -> impl Iterator<Item = &str> {
+    pub(crate) fn hashes(&self) -> impl Iterator<Item = &str> {
         self.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| e.hash.as_deref())
     }
 
@@ -427,7 +427,7 @@ impl Item {
     }
 
     /// The annotation file, read now (`None` when there is none).
-    pub fn read_annotations(&self) -> Result<Option<AnnotationFile>> {
+    pub(crate) fn read_annotations(&self) -> Result<Option<AnnotationFile>> {
         read_annotations(&self.dir)
     }
 
@@ -437,7 +437,7 @@ impl Item {
     }
 
     /// `ref.bib`'s text and entry, read now.
-    pub fn read_bib(&self) -> Result<(String, Entry)> {
+    pub(crate) fn read_bib(&self) -> Result<(String, Entry)> {
         read_bib(&self.dir)
     }
 

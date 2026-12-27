@@ -83,7 +83,7 @@ pub fn color_of(c: &str, kind: &str) -> Result<String> {
 }
 
 impl TextAnnotation {
-    pub fn check(&self) -> Result<()> {
+    fn check(&self) -> Result<()> {
         if !KINDS.contains(&self.kind.as_str()) {
             return Err(Error::new("invalid_argument", format!("kind {:?} isn't one of {}", self.kind, KINDS.join(", "))));
         }
@@ -116,7 +116,7 @@ impl TextAnnotation {
 }
 
 /// A short id no annotation in `file` has ([`free_id`]).
-pub fn new_id(file: &AnnotationFile, seed: u64) -> String {
+fn new_id(file: &AnnotationFile, seed: u64) -> String {
     free_id(seed, |id| file.get(id).is_some())
 }
 

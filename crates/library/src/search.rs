@@ -45,7 +45,7 @@ impl Query {
     }
 
     /// There is nothing to look for: everything is found.
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 }

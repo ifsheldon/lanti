@@ -60,7 +60,7 @@ impl Source {
     }
 
     /// Whether anything in its folder has changed since it was read.
-    pub fn is_stale(&self) -> bool {
+    fn is_stale(&self) -> bool {
         stamps_of(&self.item.dir).ok().as_ref() != Some(&self.stamps)
     }
 }
@@ -108,7 +108,7 @@ impl Choice {
         self.fields.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str()).filter(|v| !v.trim().is_empty())
     }
 
-    pub fn set(&mut self, name: &str, text: &str) {
+    fn set(&mut self, name: &str, text: &str) {
         match self.fields.iter_mut().find(|(n, _)| n == name) {
             Some((_, v)) => *v = text.to_string(),
             None => self.fields.push((name.to_string(), text.to_string())),

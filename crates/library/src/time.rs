@@ -22,14 +22,14 @@ pub fn format_utc(secs: i64) -> String {
 /// The year, month and day on this computer's clock at `secs` since 1970, by its time zone as the
 /// zone was then (summer time).
 #[cfg(not(windows))]
-pub fn local_day(secs: i64) -> Option<(u32, u32, u32)> {
+pub(crate) fn local_day(secs: i64) -> Option<(u32, u32, u32)> {
     let d = jiff::tz::TimeZone::system().to_datetime(jiff::Timestamp::from_second(secs).ok()?).date();
     Some((u32::try_from(d.year()).ok()?, u32::try_from(d.month()).ok()?, u32::try_from(d.day()).ok()?))
 }
 
 #[cfg(windows)]
 #[expect(unsafe_code, reason = "Windows' own rules for the zone are only a system call away")]
-pub fn local_day(secs: i64) -> Option<(u32, u32, u32)> {
+pub(crate) fn local_day(secs: i64) -> Option<(u32, u32, u32)> {
     use windows_sys::Win32::Foundation::SYSTEMTIME;
     use windows_sys::Win32::System::Time::SystemTimeToTzSpecificLocalTimeEx;
     let (rem, (y, m, d)) = (secs.rem_euclid(86_400), civil(secs.div_euclid(86_400)));

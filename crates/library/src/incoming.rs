@@ -139,7 +139,7 @@ const NEAR: f64 = 0.05;
 /// Whether two records are the same mark drawn the same with the same words, as far as XFDF has a
 /// place for it: when it was made or changed, and the text under it (which another program
 /// doesn't give), aren't compared.
-pub fn same(a: &Annotation, b: &Annotation) -> bool {
+pub(crate) fn same(a: &Annotation, b: &Annotation) -> bool {
     let plain = |a: &Annotation| -> Option<Vec<(String, Json)>> {
         let mut m = xfdf::there_and_back(a)?;
         m.fields.retain(|(k, _)| !matches!(k.as_str(), "id" | "name" | "created" | "modified" | "quote" | "before" | "after"));

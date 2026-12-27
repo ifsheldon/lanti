@@ -31,14 +31,14 @@ pub struct Shelf {
 }
 
 impl Shelf {
-    pub fn is_empty(&self) -> bool {
+    fn is_empty(&self) -> bool {
         self.reading.is_empty() && self.next.is_empty()
     }
 }
 
 /// The most papers each part holds: a shelf is what's at hand, the table has the rest.
-pub const READING: usize = 10;
-pub const NEXT: usize = 6;
+const READING: usize = 10;
+const NEXT: usize = 6;
 
 /// The shelf of `papers`.
 pub fn shelf<'a>(papers: impl Iterator<Item = Paper<'a>>) -> Shelf {

@@ -58,7 +58,7 @@ pub fn entry_ids(e: &Entry) -> EntryIds {
 /// An item's identifiers: its `ref.bib`'s ([`entry_ids`]), and an arXiv id (with version) from an
 /// attachment's URL in `lock.toml` when the entry has none or names no version. An item left to be
 /// completed is the book its ISBN names: the ISBN is all that is known of it.
-pub fn item_ids(i: &Item) -> EntryIds {
+pub(crate) fn item_ids(i: &Item) -> EntryIds {
     let mut ids = i.bib.as_ref().map_or_default(|e| if i.incomplete { ids::of_entry(e) } else { entry_ids(e) });
     for e in i.lock.iter().filter(|e| !e.is_asset()) {
         if let Some((a, v)) = e.url.as_deref().and_then(ids::arxiv_of_url) {
@@ -124,7 +124,7 @@ impl Index {
 
     /// In step with `lib` after its items were read again or changed places: what each is found
     /// by is worked out anew only for those that are new or have changed.
-    pub fn follow(&mut self, lib: &Library) {
+    pub(crate) fn follow(&mut self, lib: &Library) {
         let same = |k: &Keys, i: &Item| k.modified == i.modified && k.dir == i.dir && k.all.iter().filter_map(|k| if let Key::Hash(h) = k { Some(h.as_str()) } else { None }).eq(i.hashes());
         if self.items.len() == lib.items.len() && self.items.iter().zip(&lib.items).all(|(k, i)| same(k, i)) {
             return;
@@ -180,7 +180,7 @@ impl Index {
     /// The places of the items holding an attachment with this content hash, in order. Only
     /// `lock.toml`'s hashes are compared: hashing every attachment of a large project on each
     /// add would take seconds.
-    pub fn by_hash(&self, hash: &str) -> &[usize] {
+    pub(crate) fn by_hash(&self, hash: &str) -> &[usize] {
         self.at(&Key::Hash(hash.to_string()))
     }
 
@@ -195,7 +195,7 @@ impl Index {
 
     /// The places of items that may be the same paper: the same normalised title, first author
     /// and year.
-    pub fn possible(&self, e: &Entry) -> &[usize] {
+    pub(crate) fn possible(&self, e: &Entry) -> &[usize] {
         hint_key(e).map_or(&[], |k| self.at(&k))
     }
 }
@@ -210,7 +210,7 @@ pub struct Same {
 }
 
 /// The papers that are more than once among `entries`, by the rules adding goes by.
-pub fn repeated<'a>(entries: impl Iterator<Item = &'a Entry>) -> Vec<Same> {
+pub(crate) fn repeated<'a>(entries: impl Iterator<Item = &'a Entry>) -> Vec<Same> {
     let mut ix = Index::default();
     let mut out: Vec<Same> = Vec::new();
     // Which of `out` an entry is in.
@@ -235,7 +235,7 @@ pub fn repeated<'a>(entries: impl Iterator<Item = &'a Entry>) -> Vec<Same> {
 /// When the new one names a version of the same arXiv paper and the item has others but not
 /// that one (its entry's, and every attachment's in `lock.toml`): (the item's highest, the new
 /// one's). The same version among them is an ordinary duplicate, as is an item that names none.
-pub fn other_version(item: &Item, new: &EntryIds) -> Option<(u32, u32)> {
+pub(crate) fn other_version(item: &Item, new: &EntryIds) -> Option<(u32, u32)> {
     let (a, Some(nv)) = new.arxiv.as_ref()? else { return None };
     let mut have: Vec<u32> = Vec::new();
     if let Some((b, v)) = item.bib.as_ref().map(ids::of_entry).and_then(|i| i.arxiv)

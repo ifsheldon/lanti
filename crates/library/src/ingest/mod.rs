@@ -19,7 +19,8 @@ pub mod web;
 pub use complete::Completed;
 pub use land::BATCH;
 pub(crate) use request::comments_lost;
-pub use request::{Input, Request, as_is, blank, classify, entry_of, from_bib_text, from_text, is_blank, losses, named_in, not_references, unsure};
+pub(crate) use request::{entry_of, losses};
+pub use request::{Input, Request, as_is, blank, classify, from_text, is_blank, named_in, not_references, unsure};
 pub use staged::{Staged, copy_hashing, looks_like_pdf};
 pub use version::{Relocated, Slot};
 
@@ -278,12 +279,6 @@ impl<'a> Ingest<'a> {
             }
         }
         Err(last)
-    }
-
-    /// Add one input.
-    pub fn add(&mut self, req: &Request, opts: &AddOptions) -> std::result::Result<Added, AddError> {
-        let ready = self.ready(req, opts);
-        self.land_one(ready, opts)
     }
 
     /// Add many, each with its options; `done` is told what became of each, in order, as soon as it
