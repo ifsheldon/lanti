@@ -176,8 +176,8 @@ impl From<NetError> for AddError {
 /// then is the project held ([`crate::guard::projects`]), caught up with, looked through for the
 /// same paper once more, and the item named and put in place (`land`).
 pub struct Ingest<'a> {
-    pub lib: &'a mut Library,
-    pub services: Services<'a>,
+    lib: &'a mut Library,
+    services: Services<'a>,
     /// The duplicate checks' index of `lib`, kept up to date with it.
     index: dup::Index,
     /// The collections things went to that are there or were ([`Collection::folded`]): one renamed or
