@@ -5,7 +5,7 @@ use crate::cmd::library::common::{fail, warn};
 use crate::cmd::library::{item_ref, schema};
 use crate::out::{BIN, Fail, line, print_json};
 use clap::Args;
-use lanti_library::Item;
+use lanti_library::{Item, Run};
 use lanti_library::ingest::Relocated;
 use lanti_library::item::ANNOTATION_FILE;
 use lanti_library_pdf::relocate;
@@ -61,7 +61,7 @@ pub struct LibRelocateDoc {
 /// Find an item's annotations on text again in its attachments as they are on disk now, and
 /// write the file when something changed (unless `dry_run`).
 pub fn relocate_item(item: &Item, password: Option<&str>, dry_run: bool) -> Result<LibRelocateDoc, Fail> {
-    let done = relocate::relocate_item(&item.dir, password, dry_run).map_err(fail)?;
+    let done = relocate::relocate_item(&item.dir, password, Run::dry_if(dry_run)).map_err(fail)?;
     let results = done.results.into_iter().map(|(file, r)| RelocationDoc { id: r.id, file, outcome: r.outcome.as_str(), page: r.page, new_page: r.new_page, matches: r.matches, context_matches: r.context_matches, changed: r.changed }).collect();
     Ok(LibRelocateDoc { schema: schema("lib-relocate"), key: item.key.clone(), annotation_file: item.dir.join(ANNOTATION_FILE).to_string_lossy().into_owned(), dry_run, written: done.written, results, missing: done.missing })
 }

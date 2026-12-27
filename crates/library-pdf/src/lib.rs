@@ -21,7 +21,7 @@ pub mod relocate;
 pub mod space;
 pub mod stamp;
 
-use lanti_library::Error;
+use lanti_library::{Error, Run};
 use lanti_library::ingest::{FirstLook, PdfReader, Relocated};
 use std::path::Path;
 
@@ -49,6 +49,6 @@ impl PdfReader for PdfEngine {
     }
 
     fn relocate(&self, dir: &Path) -> lanti_library::Result<Relocated> {
-        relocate::relocate_item(dir, None, false).map(relocate::ItemRelocation::counts)
+        relocate::relocate_item(dir, None, Run::Real).map(relocate::ItemRelocation::counts)
     }
 }

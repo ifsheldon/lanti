@@ -12,7 +12,7 @@ use reader_core::Document;
 use reader_core::search::fold_text;
 use lanti_library::annotate::{self, bounds, set_place};
 use lanti_library::ingest::Relocated;
-use lanti_library::{Annotation, AnnotationFile, Error, Json, look};
+use lanti_library::{Annotation, AnnotationFile, Error, Json, Run, look};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -180,14 +180,14 @@ fn open(dir: &Path, name: &str, password: Option<&str>) -> Result<Document, Erro
 }
 
 /// Find the annotations on text of the item at `dir` again in every attachment they point at, as
-/// it is on disk now, and write the annotation file when something changed (unless `dry_run`):
+/// it is on disk now, and write the annotation file when something changed:
 /// what `lib relocate`, `lib add --new-version replace` and the app run after an attachment
 /// changed; `password` opens those that need one. The file is read and written under the item's
 /// annotation lock (`annotate::locked`), so an annotation another process adds meanwhile is
 /// neither lost nor overwritten. An annotation file that doesn't read is the library's error, and
 /// nothing is written.
-pub fn relocate_item(dir: &Path, password: Option<&str>, dry_run: bool) -> Result<ItemRelocation, Error> {
-    let run = |file: &mut AnnotationFile| -> Result<ItemRelocation, Error> {
+pub fn relocate_item(dir: &Path, password: Option<&str>, run: Run) -> Result<ItemRelocation, Error> {
+    let find = |file: &mut AnnotationFile| -> Result<ItemRelocation, Error> {
         let mut names: Vec<String> = file.annotations.iter().filter_map(|a| a.file().map(str::to_string)).collect();
         names.sort();
         names.dedup();
@@ -202,12 +202,12 @@ pub fn relocate_item(dir: &Path, password: Option<&str>, dry_run: bool) -> Resul
             let rs = relocate(&doc, file, &name).map_err(|e| e.at(&path))?;
             out.results.extend(rs.into_iter().map(|r| (name.clone(), r)));
         }
-        out.written = !dry_run && out.results.iter().any(|(_, r)| r.changed);
+        out.written = run == Run::Real && out.results.iter().any(|(_, r)| r.changed);
         Ok(out)
     };
-    if dry_run {
+    match run {
         // Read only: changed in memory and dropped.
-        return run(&mut annotate::read(dir)?);
+        Run::Dry => find(&mut annotate::read(dir)?),
+        Run::Real => annotate::locked(dir, find),
     }
-    annotate::locked(dir, run)
 }

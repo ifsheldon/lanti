@@ -4,11 +4,12 @@
 use crate::markup::{Layer, text_at};
 use crate::own::{Mark, Own, read};
 use crate::space::PageSpace;
+use crate::of_engine;
 use lanti_library::merge::{self, Index, Merged, close_in};
-use lanti_library::{Annotation, AnnotationFile, Json, annotate, look, xfdf};
+use lanti_library::{Annotation, AnnotationFile, Error, Json, Result, Run, annotate, look, xfdf};
 use reader_core::Document;
-use reader_ops::edit::EditDoc;
 use reader_ops::edit::attachments::{AttachmentSpec, add_attachment, remove_attachment};
+use reader_ops::edit::{EditDoc, open_engine};
 use reader_ops::inspect::Inspector;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
@@ -59,13 +60,6 @@ fn attachment(xml: String) -> AttachmentSpec {
     }
 }
 
-/// The XFDF an exported PDF carries, if it does.
-pub fn embedded(pdf: &Inspector) -> Option<Result<xfdf::Read, String>> {
-    let at = pdf.attachments().into_iter().find(|a| a.page.is_none() && a.filename == EMBEDDED)?;
-    let bytes = pdf.attachment_bytes(at.index);
-    Some(bytes.map_err(|e| e.message).and_then(|b| xfdf::read_bytes(&b).map_err(|e| e.message)))
-}
-
 /// Where a PDF's marks are taken from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
@@ -100,36 +94,65 @@ impl From<xfdf::Read> for Brought {
 #[derive(Debug)]
 pub struct Differs(pub usize);
 
-/// The marks of the PDF `doc` and `pdf` are: those of the XFDF in it when it has one and the pages show the same, else
-/// the pages', each with what the XFDF knows of the ones that weren't changed. `hidden` are left
-/// out; `from` picks when they differ.
-pub fn bring(doc: &EditDoc, pdf: &Inspector, hidden: &[&str], from: Option<Source>) -> Result<Brought, Differs> {
-    let mut own = read(doc, &[]);
-    let (known, shown): (Vec<Mark>, Vec<Mark>) = own.marks.into_iter().partition(|m| hidden.contains(&m.key.as_str()));
-    own.marks = shown;
-    let mut x = match embedded(pdf) {
-        Some(Ok(x)) => x,
-        Some(Err(why)) => return Ok(Brought { unread: Some(why), ..pages(own, &[]) }),
-        None => return Ok(pages(own, &[])),
-    };
-    let known = index(&known);
-    x.marks.retain(|a| known.find(a).is_empty());
-    // All of it brought in before: what is asked for now is the rest.
-    if x.marks.is_empty() && from.is_none() {
-        return Ok(pages(own, &[]));
+/// A PDF open for its marks: the text under them, its pages' annotations, and the XFDF in it.
+pub struct Pdf {
+    doc: Document,
+    edit: EditDoc,
+}
+
+impl Pdf {
+    pub fn open(path: &Path, password: Option<&str>) -> Result<Pdf> {
+        let doc = Document::open_with_password(path, password).map_err(|e| of_engine(e).at(path))?;
+        Pdf::of(&doc, password).map_err(|e| e.at(path))
     }
-    let on_pages = index(&own.marks);
-    let mut in_xfdf = HashSet::new();
-    let mut differ = 0;
-    for a in &x.marks {
-        let same = on_pages.find(a);
-        differ += usize::from(!same.iter().filter_map(|at| own.marks.get(*at)).any(|m| looks_same(a, &m.record)));
-        in_xfdf.extend(same);
+
+    /// One that is open already, with this password. What was recognised on its scanned pages
+    /// (`ocr::apply`) is there for the marks on them when `doc` has it.
+    pub fn of(doc: &Document, password: Option<&str>) -> Result<Pdf> {
+        let engine = doc.engine_pdf().ok_or_else(|| Error::new("unsupported", "its annotations can't be read here"))?;
+        let edit = open_engine(engine, password, None).map_err(of_engine)?;
+        Ok(Pdf { doc: doc.clone(), edit })
     }
-    match from {
-        Some(Source::Pages) => Ok(pages(own, &x.marks)),
-        None if differ > 0 => Err(Differs(differ)),
-        _ => Ok(Brought { pages_only: own.marks.len() - in_xfdf.len(), ..Brought::from(x) }),
+
+    /// The XFDF an exported PDF carries, if it does.
+    pub fn embedded(&self) -> Option<Result<xfdf::Read>> {
+        let pdf = self.doc.engine_pdf().map(Inspector::from_engine)?;
+        let at = pdf.attachments().into_iter().find(|a| a.page.is_none() && a.filename == EMBEDDED)?;
+        let bytes = pdf.attachment_bytes(at.index);
+        Some(bytes.map_err(of_engine).and_then(|b| xfdf::read_bytes(&b)))
+    }
+
+    /// Its marks: those of the XFDF in it when it has one and the pages show the same, else the
+    /// pages', each with what the XFDF knows of the ones that weren't changed. `hidden` are left out
+    /// (`AnnotationFile::hidden`, for an item's own attachment); `from` picks when they differ.
+    pub fn bring(&self, hidden: &[&str], from: Option<Source>) -> std::result::Result<Brought, Differs> {
+        let mut own = read(&self.edit, &[]);
+        let (known, shown): (Vec<Mark>, Vec<Mark>) = own.marks.into_iter().partition(|m| hidden.contains(&m.key.as_str()));
+        own.marks = shown;
+        let mut x = match self.embedded() {
+            Some(Ok(x)) => x,
+            Some(Err(e)) => return Ok(Brought { unread: Some(e.message), ..pages(own, &[]) }),
+            None => return Ok(pages(own, &[])),
+        };
+        let known = index(&known);
+        x.marks.retain(|a| known.find(a).is_empty());
+        // All of it brought in before: what is asked for now is the rest.
+        if x.marks.is_empty() && from.is_none() {
+            return Ok(pages(own, &[]));
+        }
+        let on_pages = index(&own.marks);
+        let mut in_xfdf = HashSet::new();
+        let mut differ = 0;
+        for a in &x.marks {
+            let same = on_pages.find(a);
+            differ += usize::from(!same.iter().filter_map(|at| own.marks.get(*at)).any(|m| looks_same(a, &m.record)));
+            in_xfdf.extend(same);
+        }
+        match from {
+            Some(Source::Pages) => Ok(pages(own, &x.marks)),
+            None if differ > 0 => Err(Differs(differ)),
+            _ => Ok(Brought { pages_only: own.marks.len() - in_xfdf.len(), ..Brought::from(x) }),
+        }
     }
 }
 
@@ -177,17 +200,24 @@ pub struct Imported {
     pub hidden: usize,
 }
 
-/// Put the marks `b` brings in the annotation file of the item at `item_dir`, on its attachment `file`: `doc` and
-/// `edit`, the attachment as it is on disk, give the text under those that came without it and the
-/// annotations of its own that are among them, which stop being shown. Nothing is written with
-/// `dry_run`.
-pub fn import(item_dir: &Path, file: &str, (doc, edit): (&Document, &EditDoc), b: Brought, dry_run: bool) -> lanti_library::Result<Imported> {
+/// Put the marks `b` brings in the annotation file of the item at `item_dir`, on its attachment `file`: `pdf`,
+/// that attachment as it is on disk, gives the text under those that came without it and the
+/// annotations of its own that are among them, which stop being shown.
+pub fn import(item_dir: &Path, file: &str, pdf: &Pdf, b: Brought, run: Run) -> Result<Imported> {
     let Brought { mut marks, pages_only, skipped, unread, .. } = b;
     let before = annotate::read(item_dir)?;
-    let no_page = fill_quotes(doc, &mut marks);
-    let hidden = keys_of(&read(edit, &before.hidden(file)), &marks);
-    let merged = merge::merge(item_dir, file, marks, &hidden, dry_run)?;
+    let no_page = fill_quotes(&pdf.doc, &mut marks);
+    let hidden = keys_of(&read(&pdf.edit, &before.hidden(file)), &marks);
+    let merged = merge::merge(item_dir, file, marks, &hidden, run == Run::Dry)?;
     Ok(Imported { merged, no_page, pages_only, skipped, unread, hidden: hidden.len() })
+}
+
+/// Whether a copy to send carries its annotations' XFDF beside the marks drawn on its pages: with
+/// that, another Lanti has them back as they are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Xfdf {
+    Attach,
+    LeaveOut,
 }
 
 /// What [`draw_on`] put on the pages.
@@ -200,9 +230,8 @@ pub struct DrawnOn {
 }
 
 /// Draw an item's annotations on `doc`, its attachment, for a copy to send: the marks of the
-/// annotation file on `file`, in place of those of the page's own they were made from; with
-/// `embed`, their XFDF attached too.
-pub fn draw_on(doc: &mut EditDoc, annotations: &AnnotationFile, file: &str, embed: bool) -> reader_core::Result<DrawnOn> {
+/// annotation file on `file`, in place of those of the page's own they were made from.
+pub fn draw_on(doc: &mut EditDoc, annotations: &AnnotationFile, file: &str, with: Xfdf) -> reader_core::Result<DrawnOn> {
     let Layer { hide, mut marks } = Layer::of(doc, &annotations.annotations, file, &annotations.hidden(file));
     if let Some(op) = hide {
         doc.apply(op)?;
@@ -226,7 +255,7 @@ pub fn draw_on(doc: &mut EditDoc, annotations: &AnnotationFile, file: &str, embe
     }
     // One from whoever sent the attachment would say what its pages no longer show.
     remove_attachment(doc, EMBEDDED)?;
-    if embed {
+    if with == Xfdf::Attach {
         add_attachment(doc, &attachment(xfdf::write(&annotations.annotations, file).xml))?;
     }
     Ok(out)

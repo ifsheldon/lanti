@@ -10,12 +10,11 @@ use crate::library::backend::jobs::Job;
 use crate::library::backend::moved::Moved;
 use crate::library::{Failed, annotations, ask, errors, kit, notice};
 use crate::app::App;
-use lanti_library::{annotate, fsio, xfdf};
-use lanti_library_pdf::exchange::{self, Differs, Source};
+use lanti_library::{Run, annotate, fsio, xfdf};
+use lanti_library_pdf::exchange::{self, Differs, Pdf, Source, Xfdf};
 use reader_core::Document;
 use reader_i18n::t;
 use reader_ops::edit::{EditDoc, SaveMode, SaveOptions};
-use reader_ops::inspect::Inspector;
 use rune::{El, Tx, col, el, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, Kit};
 use std::collections::VecDeque;
@@ -111,6 +110,13 @@ fn run(s: &mut App, title: &'static str, f: impl FnOnce() -> Done + Send + 'stat
 
 // ---- Out ----
 
+/// The paper to draw on.
+fn open(path: &Path) -> Result<EditDoc, String> {
+    let doc = Document::open(path).map_err(|e| e.message)?;
+    let pdf = doc.engine_pdf().ok_or_else(|| t::library_couldnt_export_annotations().to_string())?;
+    reader_ops::edit::open_engine(pdf, None, Some(path)).map_err(|e| e.message)
+}
+
 /// "PDF with annotations…": the dialog.
 pub fn marked(s: &mut App, _tx: &mut Tx) {
     if let Some(p) = paper(s) {
@@ -130,8 +136,8 @@ fn save_marked(s: &mut App, tx: &mut Tx) {
         run(s, t::library_couldnt_export_annotations(), move || {
             annotations::guard(&to).map_err(|e| e.to_string())?;
             let f = annotate::read(&paper.dir).map_err(|e| errors::why(&e))?;
-            let (_, mut edit) = open(&paper.path())?;
-            let done = exchange::draw_on(&mut edit, &f, &paper.file, embed).map_err(|e| e.message)?;
+            let mut edit = open(&paper.path())?;
+            let done = exchange::draw_on(&mut edit, &f, &paper.file, if embed { Xfdf::Attach } else { Xfdf::LeaveOut }).map_err(|e| e.message)?;
             // Rewritten: an update after the paper would keep what was taken off its pages.
             edit.save(&to, false, &SaveOptions { mode: SaveMode::Rewrite, new_file: true, ..SaveOptions::default() }).map_err(|e| e.message)?;
             Ok(Some(News::Exported { count: done.drawn, left: done.unlocated + done.skipped, to }))
@@ -154,17 +160,6 @@ pub fn export(s: &mut App, tx: &mut Tx) {
 }
 
 // ---- In ----
-
-fn open(path: &Path) -> Result<(Document, EditDoc), String> {
-    let doc = Document::open(path).map_err(|e| e.message)?;
-    let pdf = doc.engine_pdf().ok_or_else(|| t::library_couldnt_import_annotations().to_string())?;
-    let edit = reader_ops::edit::open_engine(pdf, None, Some(path)).map_err(|e| e.message)?;
-    Ok((doc, edit))
-}
-
-fn inspect(doc: &Document) -> Result<Inspector, String> {
-    doc.engine_pdf().map(Inspector::from_engine).ok_or_else(|| t::library_couldnt_import_annotations().to_string())
-}
 
 /// "Import annotations…": an XFDF file, or a PDF, picked.
 pub fn import(s: &mut App, tx: &mut Tx) {
@@ -215,16 +210,13 @@ pub fn all_xfdf(files: &[PathBuf]) -> bool {
 
 fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
     run(s, t::library_couldnt_import_annotations(), move || {
-        let (doc, edit) = open(&paper.path())?;
+        let pdf = Pdf::open(&paper.path(), None).map_err(|e| errors::why(&e))?;
         let brought = match &from {
             From::Itself => {
                 let f = annotate::read(&paper.dir).map_err(|e| errors::why(&e))?;
-                exchange::bring(&edit, &inspect(&doc)?, &f.hidden(&paper.file), which)
+                pdf.bring(&f.hidden(&paper.file), which)
             }
-            From::File(p) if lanti_library::ingest::looks_like_pdf(p).unwrap_or(false) => {
-                let (doc, edit) = open(p)?;
-                exchange::bring(&edit, &inspect(&doc)?, &[], which)
-            }
+            From::File(p) if lanti_library::ingest::looks_like_pdf(p).unwrap_or(false) => Pdf::open(p, None).map_err(|e| errors::why(&e))?.bring(&[], which),
             From::File(p) => {
                 let bytes = std::fs::read(p).map_err(|e| errors::why_io(p, e))?;
                 Ok(xfdf::read_bytes(&bytes).map_err(|e| errors::why(&e))?.into())
@@ -233,7 +225,7 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
         Ok(Some(match brought {
             Err(Differs(count)) => News::Differ { paper, from, count },
             Ok(b) => {
-                let done = exchange::import(&paper.dir, &paper.file, (&doc, &edit), b, false).map_err(|e| errors::why(&e))?;
+                let done = exchange::import(&paper.dir, &paper.file, &pdf, b, Run::Real).map_err(|e| errors::why(&e))?;
                 News::Imported { paper, done }
             }
         }))
@@ -259,8 +251,8 @@ pub fn added(s: &mut App, dirs: Vec<PathBuf>) {
 
 /// Whether this paper's PDF has annotations of ours to bring in.
 fn came(paper: &Paper) -> Result<bool, String> {
-    let doc = Document::open(paper.path()).map_err(|e| e.message)?;
-    Ok(exchange::embedded(&inspect(&doc)?).is_some_and(|x| x.is_ok_and(|x| !x.marks.is_empty())))
+    let pdf = Pdf::open(&paper.path(), None).map_err(|e| errors::why(&e))?;
+    Ok(pdf.embedded().is_some_and(|x| x.is_ok_and(|x| !x.marks.is_empty())))
 }
 
 /// The notice's button: those papers' annotations brought in.
