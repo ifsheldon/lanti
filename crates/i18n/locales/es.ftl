@@ -3444,6 +3444,7 @@ library-project-file-line = Línea { $line }: { $what }
 library-fault-conflict = Siguen ahí las marcas de conflicto de Git, y se leen ambos lados. Conserva lo que deba quedar y elimina las líneas con <<<<<<<, ======= y >>>>>>>.
 library-fault-syntax = No se puede leer a partir de aquí: suele faltar una comilla, una coma o un corchete. Se usa lo que se puede entender.
 library-fault-name = El nombre debe ser un texto entre comillas: name = "My research". No se usa.
+library-fault-text = { $field } debe ser un texto entre comillas. No se usa.
 library-fault-refs = Las carpetas de referencias deben ser una lista: refs = ["refs"]. Lo que no sea texto en ella no se usa.
 library-fault-outside = «{ $folder }» debe ser una carpeta dentro del proyecto. No se usa.
 library-fault-related = Los elementos relacionados deben ser listas de claves de cita: related = [["one", "other"]]. Lo demás no se usa.

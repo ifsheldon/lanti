@@ -3488,6 +3488,7 @@ library-project-file-line = Riga { $line }: { $what }
 library-fault-conflict = Ci sono ancora i marcatori di conflitto di Git, e vengono lette entrambe le parti. Tieni ciò che deve restare ed elimina le righe con <<<<<<<, ======= e >>>>>>>.
 library-fault-syntax = Da qui in poi non si legge: spesso mancano virgolette, una virgola o una parentesi. Viene usato ciò che si riesce a capire.
 library-fault-name = Il nome deve essere un testo tra virgolette: name = "My research". Non viene usato.
+library-fault-text = { $field } deve essere un testo tra virgolette. Non viene usato.
 library-fault-refs = Le cartelle dei riferimenti devono essere un elenco: refs = ["refs"]. Ciò che non è testo non viene usato.
 library-fault-outside = “{ $folder }” deve essere una cartella dentro il progetto. Non viene usata.
 library-fault-related = Gli elementi correlati devono essere elenchi di chiavi di citazione: related = [["one", "other"]]. Il resto non viene usato.

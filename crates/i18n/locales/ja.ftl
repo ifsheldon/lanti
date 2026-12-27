@@ -3172,6 +3172,7 @@ library-project-file-line = { $line } 行目：{ $what }
 library-fault-conflict = Git の競合マーカーが残っています。今は両方の内容を読み込んでいます。必要なものを残し、<<<<<<<、=======、>>>>>>> の行を削除してください。
 library-fault-syntax = ここから先を読み取れません。引用符、カンマ、括弧が抜けていることがよくあります。読み取れた分は使われています。
 library-fault-name = 名前は引用符で囲んだ文字列にしてください：name = "My research"。今は使われていません。
+library-fault-text = { $field } は引用符で囲んだ文字列にしてください。今は使われていません。
 library-fault-refs = 文献フォルダはリストにしてください：refs = ["refs"]。文字列でないものは使われません。
 library-fault-outside = 「{ $folder }」はプロジェクトの中のフォルダにしてください。今は使われていません。
 library-fault-related = 関連は引用キーのリストを並べたものにしてください：related = [["one", "other"]]。それ以外は使われません。

@@ -3161,6 +3161,7 @@ library-project-file-line = 第 { $line } 行：{ $what }
 library-fault-conflict = Git 的衝突標記還在，現在兩邊的內容都算。留下該留的，再把 <<<<<<<、=======、>>>>>>> 這幾行刪掉。
 library-fault-syntax = 從這裡開始讀不懂了，多半是少了引號、逗號或括號。讀得懂的部分照用。
 library-fault-name = 名稱要寫成引號裡的文字：name = "My research"。現在沒有用它。
+library-fault-text = { $field } 要寫成引號裡的文字。現在沒有用它。
 library-fault-refs = 文獻資料夾要寫成一個清單：refs = ["refs"]。裡面不是文字的不算。
 library-fault-outside = 「{ $folder }」要是專案裡面的一個資料夾。現在沒有用它。
 library-fault-related = 關聯要寫成幾組引用鍵：related = [["one", "other"]]。不是這樣的不算。

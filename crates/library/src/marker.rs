@@ -21,6 +21,9 @@ pub struct ProjectConfig {
     /// Relative to the root, `/`-separated.
     pub refs: Vec<String>,
     pub related: Related,
+    /// The citation style the project is written in, and its language (`apa`, `en-GB`).
+    pub style: Option<String>,
+    pub locale: Option<String>,
     /// What in the file is wrong; empty for a sound one.
     pub faults: Vec<Fault>,
 }
@@ -43,6 +46,8 @@ pub enum Wrong {
     Syntax(String),
     /// `name` isn't text.
     Name,
+    /// `style` or `locale`, by its name, isn't text.
+    Text(&'static str),
     /// `refs` isn't a list of texts.
     Refs,
     /// One of `refs` isn't a folder inside the project.
@@ -66,6 +71,7 @@ impl fmt::Display for Fault {
             Wrong::Conflict => write!(f, "Git's conflict markers are still there, and both sides are read; keep what should stay and delete the lines of <<<<<<<, ======= and >>>>>>>"),
             Wrong::Syntax(why) => write!(f, "{}; the rest is read as far as it can be", why.trim_end().replace('\n', ", ")),
             Wrong::Name => write!(f, "name must be text (name = \"My research\"); it isn't used"),
+            Wrong::Text(key) => write!(f, "{key} must be text; it isn't used"),
             Wrong::Refs => write!(f, "refs must be a list of folder paths (refs = [\"{DEFAULT_REFS}\"]); what isn't one isn't used"),
             Wrong::RefsOutside(r) => write!(f, "refs: {r:?} must be a folder inside the project; it isn't used"),
             Wrong::Related => write!(f, "related must be a list of lists of citation keys (related = [[\"one\", \"other\"]]); what isn't one isn't used"),
@@ -131,7 +137,7 @@ fn sides(src: &str) -> Option<(usize, [String; 2])> {
 impl ProjectConfig {
     /// A new project's.
     pub fn new(name: Option<String>, refs: Vec<String>) -> ProjectConfig {
-        ProjectConfig { name, refs, related: Related::default(), faults: Vec::new() }
+        ProjectConfig { name, refs, related: Related::default(), style: None, locale: None, faults: Vec::new() }
     }
 
     /// The marker file, as much of it as can be read.
@@ -143,6 +149,8 @@ impl ProjectConfig {
         let Some((line, [ours, theirs])) = sides(src) else { return read };
         let (mut read, other) = (Self::one(&ours), Self::one(&theirs));
         read.name = read.name.or(other.name);
+        read.style = read.style.or(other.style);
+        read.locale = read.locale.or(other.locale);
         for r in other.refs {
             if !read.refs.contains(&r) {
                 read.refs.push(r);
@@ -172,13 +180,17 @@ impl ProjectConfig {
         };
         let mut faults: Vec<Fault> = errors.first().map(|e| Fault { line: at(e), wrong: Wrong::Syntax(e.message().to_string()), hides_refs }).into_iter().collect();
         let mut wrong = |at: usize, wrong: Wrong| faults.push(Fault { line: line(src, at), hides_refs: matches!(wrong, Wrong::Refs | Wrong::RefsOutside(_)), wrong });
-        let name = table.get("name").and_then(|v| {
-            let name = v.get_ref().as_str();
-            if name.is_none() {
-                wrong(v.span().start, Wrong::Name);
+        let mut text = |key: &str, not| {
+            let v = table.get(key)?;
+            let text = v.get_ref().as_str();
+            if text.is_none() {
+                wrong(v.span().start, not);
             }
-            name.map(str::to_string)
-        });
+            text.map(str::to_string)
+        };
+        let name = text("name", Wrong::Name);
+        let style = text("style", Wrong::Text("style"));
+        let locale = text("locale", Wrong::Text("locale"));
         let refs = table.get("refs").and_then(|v| {
             let Some(list) = v.get_ref().as_array() else {
                 wrong(v.span().start, Wrong::Refs);
@@ -211,6 +223,6 @@ impl ProjectConfig {
                 None => wrong(v.span().start, Wrong::Related),
             }
         }
-        ProjectConfig { name, refs: refs.unwrap_or_else(|| vec![DEFAULT_REFS.to_string()]), related: Related::new(groups), faults }
+        ProjectConfig { name, refs: refs.unwrap_or_else(|| vec![DEFAULT_REFS.to_string()]), related: Related::new(groups), style, locale, faults }
     }
 }

@@ -5341,6 +5341,8 @@ library-fault-conflict = Git’s conflict markers are still there, and both side
 library-fault-syntax = It can’t be read from here on: often a quotation mark, a comma or a bracket is missing. What can be made out is used.
 # Library view: what is wrong in the project's file. Keep the example as it is.
 library-fault-name = The name must be text in quotation marks: name = "My research". It isn’t used.
+# $field: style or locale, as the project file spells it; the citation style it names
+library-fault-text = { $field } must be text in quotation marks. It isn’t used.
 # Library view: what is wrong in the project's file. Keep the example as it is.
 library-fault-refs = The reference folders must be a list: refs = ["refs"]. What isn’t text in it isn’t used.
 # Library view: what is wrong in the project's file: one of its reference folders, { $folder }, leads out of the project or isn't a path.

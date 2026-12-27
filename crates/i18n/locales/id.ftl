@@ -3172,6 +3172,7 @@ library-project-file-line = Baris { $line }: { $what }
 library-fault-conflict = Penanda konflik Git masih ada, dan kedua sisi dibaca. Simpan yang seharusnya tetap ada dan hapus baris dengan <<<<<<<, =======, dan >>>>>>>.
 library-fault-syntax = Tidak dapat dibaca mulai dari sini: sering kali tanda kutip, koma, atau kurung kurang. Yang masih dapat dipahami tetap dipakai.
 library-fault-name = Nama harus berupa teks dalam tanda kutip: name = "My research". Nama ini tidak dipakai.
+library-fault-text = { $field } harus berupa teks dalam tanda kutip. Tidak dipakai.
 library-fault-refs = Folder referensi harus berupa daftar: refs = ["refs"]. Isi yang bukan teks tidak dipakai.
 library-fault-outside = “{ $folder }” harus berupa folder di dalam proyek. Folder ini tidak dipakai.
 library-fault-related = Item terkait harus berupa daftar kunci sitasi: related = [["one", "other"]]. Selain itu tidak dipakai.

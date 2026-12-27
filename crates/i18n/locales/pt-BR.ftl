@@ -3488,6 +3488,7 @@ library-project-file-line = Linha { $line }: { $what }
 library-fault-conflict = Os marcadores de conflito do Git ainda estão lá, e os dois lados são lidos. Mantenha o que deve ficar e apague as linhas com <<<<<<<, ======= e >>>>>>>.
 library-fault-syntax = Não dá para ler a partir daqui: costuma faltar uma aspa, uma vírgula ou um colchete. O que dá para entender é usado.
 library-fault-name = O nome deve ser um texto entre aspas: name = "My research". Ele não é usado.
+library-fault-text = { $field } deve ser um texto entre aspas. Não é usado.
 library-fault-refs = As pastas de referências devem ser uma lista: refs = ["refs"]. O que não for texto nela não é usado.
 library-fault-outside = “{ $folder }” deve ser uma pasta dentro do projeto. Ela não é usada.
 library-fault-related = Os itens relacionados devem ser listas de chaves de citação: related = [["one", "other"]]. O resto não é usado.

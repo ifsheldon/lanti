@@ -3363,6 +3363,7 @@ library-project-file-line = Satır { $line }: { $what }
 library-fault-conflict = Git’in çakışma işaretleri hâlâ duruyor ve iki taraf da okunuyor. Kalması gerekeni tutun, <<<<<<<, ======= ve >>>>>>> satırlarını silin.
 library-fault-syntax = Buradan sonrası okunamıyor: genellikle bir tırnak, virgül veya köşeli ayraç eksiktir. Anlaşılabilen kısım kullanılıyor.
 library-fault-name = Ad, tırnak içinde bir metin olmalı: name = "My research". Kullanılmıyor.
+library-fault-text = { $field }, tırnak içinde bir metin olmalı. Kullanılmıyor.
 library-fault-refs = Kaynak klasörleri bir liste olmalı: refs = ["refs"]. Metin olmayanlar kullanılmaz.
 library-fault-outside = “{ $folder }” projenin içinde bir klasör olmalı. Kullanılmıyor.
 library-fault-related = İlişkili ögeler atıf anahtarı listeleri olmalı: related = [["one", "other"]]. Diğerleri kullanılmaz.

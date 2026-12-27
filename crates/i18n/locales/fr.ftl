@@ -3534,6 +3534,7 @@ library-project-file-line = Ligne { $line } : { $what }
 library-fault-conflict = Les marqueurs de conflit de Git sont encore là, et les deux côtés sont lus. Gardez ce qui doit rester et supprimez les lignes contenant <<<<<<<, ======= et >>>>>>>.
 library-fault-syntax = La lecture bloque à partir d’ici : il manque souvent un guillemet, une virgule ou un crochet. Ce qui peut être compris est utilisé.
 library-fault-name = Le nom doit être un texte entre guillemets : name = "My research". Il n’est pas utilisé.
+library-fault-text = { $field } doit être un texte entre guillemets et n’est pas utilisé.
 library-fault-refs = Les dossiers de références doivent former une liste : refs = ["refs"]. Ce qui n’y est pas du texte n’est pas utilisé.
 library-fault-outside = « { $folder } » doit être un dossier à l’intérieur du projet. Il n’est pas utilisé.
 library-fault-related = Les éléments associés doivent être des listes de clés de citation : related = [["one", "other"]]. Le reste n’est pas utilisé.

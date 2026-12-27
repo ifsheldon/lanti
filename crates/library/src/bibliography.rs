@@ -31,10 +31,13 @@ pub struct Exported {
     /// The items in it, in their order there: by key.
     pub keys: Vec<String>,
     /// The papers that should be in it and aren't, by their keys.
-    pub left: Vec<(String, LeftOut)>,
+    pub left: Vec<Left>,
     /// What the format has no place for, each by its item's place in `keys`.
     pub lost: Vec<Lost>,
 }
+
+/// A paper that isn't among the written ones, by its key, and why.
+pub type Left = (String, LeftOut);
 
 /// Why a paper isn't in the exported file.
 #[derive(Debug)]
@@ -43,6 +46,11 @@ pub enum LeftOut {
     Unread(String),
     /// Another project's, linked here, and it isn't there.
     Elsewhere,
+}
+
+fn unread(i: &Item) -> Left {
+    let why = i.errors.iter().find(|e| e.file == BIB_FILE).map_or("it doesn't read", |e| e.message.as_str());
+    (i.key.clone(), LeftOut::Unread(format!("{}/{BIB_FILE}: {why}", i.rel_dir())))
 }
 
 impl Library {
@@ -71,8 +79,7 @@ impl Library {
         let mut written = Vec::new();
         for i in &items {
             let Some(own) = &i.bib else {
-                let why = i.errors.iter().find(|e| e.file == BIB_FILE).map_or("it doesn't read", |e| e.message.as_str());
-                out.left.push((i.key.clone(), LeftOut::Unread(format!("{}/{BIB_FILE}: {why}", i.rel_dir()))));
+                out.left.push(unread(i));
                 continue;
             };
             let e = whole.get(&i.dir).unwrap_or(own);
@@ -93,13 +100,38 @@ impl Library {
         if target != Target::Bibtex {
             out.text = export::write(&written, &[], target);
         }
+        out.left.extend(self.elsewhere(which));
+        Ok(out)
+    }
+
+    /// The entries of `which` themselves, by key, each whole and under its folder's name, for what
+    /// lays them out; and the papers that should be among them and aren't.
+    pub fn entries(&self, which: Which) -> crate::Result<(Vec<Entry>, Vec<Left>)> {
+        let items = self.chosen(which)?;
+        let whole = self.whole(&items, Target::CslJson, &HashSet::new());
+        let (mut entries, mut left) = (Vec::with_capacity(items.len()), Vec::new());
+        for i in &items {
+            match &i.bib {
+                Some(own) => {
+                    let mut e = whole.get(&i.dir).unwrap_or(own).clone();
+                    e.key.clone_from(&i.key);
+                    entries.push(e);
+                }
+                None => left.push(unread(i)),
+            }
+        }
+        left.extend(self.elsewhere(which));
+        Ok((entries, left))
+    }
+
+    /// Other projects' items that `which` has by a link, and that aren't there.
+    fn elsewhere(&self, which: Which) -> Vec<Left> {
         let gone = match which {
             Which::All => self.lost_outside(&Collection::default()),
             Which::In(c) => self.lost_outside(c),
             Which::Keys(_) | Which::Folders(_) => Vec::new(),
         };
-        out.left.extend(gone.into_iter().map(|k| (k.to_string(), LeftOut::Elsewhere)));
-        Ok(out)
+        gone.into_iter().map(|k| (k.to_string(), LeftOut::Elsewhere)).collect()
     }
 
     /// The items of `which`, by key.

@@ -3437,6 +3437,7 @@ library-project-file-line = Zeile { $line }: { $what }
 library-fault-conflict = Die Konfliktmarkierungen von Git stehen noch da, und beide Seiten werden gelesen. Behalte, was bleiben soll, und lösche die Zeilen mit <<<<<<<, ======= und >>>>>>>.
 library-fault-syntax = Ab hier ist die Datei nicht lesbar: Oft fehlt ein Anführungszeichen, ein Komma oder eine Klammer. Was sich erkennen lässt, wird verwendet.
 library-fault-name = Der Name muss Text in Anführungszeichen sein: name = "My research". Er wird nicht verwendet.
+library-fault-text = { $field } muss Text in Anführungszeichen sein und wird nicht verwendet.
 library-fault-refs = Die Literaturordner müssen eine Liste sein: refs = ["refs"]. Was darin kein Text ist, wird nicht verwendet.
 library-fault-outside = „{ $folder }“ muss ein Ordner im Projekt sein. Er wird nicht verwendet.
 library-fault-related = Zugehörige Einträge müssen Listen von Zitierschlüsseln sein: related = [["one", "other"]]. Anderes wird nicht verwendet.

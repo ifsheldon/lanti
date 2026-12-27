@@ -3163,6 +3163,7 @@ library-project-file-line = { $line }행: { $what }
 library-fault-conflict = Git 충돌 표시가 남아 있으며 양쪽을 모두 읽습니다. 남길 내용을 두고 <<<<<<<, =======, >>>>>>> 줄을 지우세요.
 library-fault-syntax = 여기부터 읽을 수 없습니다. 따옴표, 쉼표, 괄호가 빠진 경우가 많습니다. 알아볼 수 있는 내용은 사용합니다.
 library-fault-name = 이름은 따옴표로 묶은 텍스트여야 합니다: name = "My research". 지금은 사용되지 않습니다.
+library-fault-text = { $field }은(는) 따옴표로 묶은 텍스트여야 합니다. 지금은 사용되지 않습니다.
 library-fault-refs = 참고문헌 폴더는 목록이어야 합니다: refs = ["refs"]. 텍스트가 아닌 것은 사용되지 않습니다.
 library-fault-outside = “{ $folder }”은(는) 프로젝트 안의 폴더여야 합니다. 지금은 사용되지 않습니다.
 library-fault-related = 관련 항목은 인용 키 목록들이어야 합니다: related = [["one", "other"]]. 그 밖의 것은 사용되지 않습니다.
