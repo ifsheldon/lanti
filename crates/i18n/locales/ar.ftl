@@ -3676,6 +3676,7 @@ library-add-pdf = إضافة PDF…
 library-no-attachment = لا يحتوي هذا العنصر على مرفق لفتحه.
 library-attachment-missing = مرفق هذا العنصر غير موجود على هذا الكمبيوتر.
 library-abstract = الملخص
+library-reference = المرجع
 library-files = الملفات
 library-no-files = لا توجد ملفات
 library-not-on-disk = غير موجود على القرص

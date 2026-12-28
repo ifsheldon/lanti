@@ -3122,6 +3122,7 @@ library-add-pdf = PDF を追加…
 library-no-attachment = この項目には開ける添付ファイルがありません。
 library-attachment-missing = この項目の添付ファイルはこのコンピュータにありません。
 library-abstract = 要旨
+library-reference = 参考文献
 library-files = ファイル
 library-no-files = ファイルなし
 library-not-on-disk = ディスクにありません

@@ -3319,6 +3319,7 @@ library-add-pdf = PDF जोड़ें…
 library-no-attachment = इस आइटम में खोलने के लिए कोई अटैचमेंट नहीं है।
 library-attachment-missing = इस आइटम का अटैचमेंट इस कंप्यूटर पर नहीं है।
 library-abstract = सार
+library-reference = संदर्भ
 library-files = फ़ाइलें
 library-no-files = कोई फ़ाइल नहीं
 library-not-on-disk = डिस्क पर नहीं

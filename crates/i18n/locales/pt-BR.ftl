@@ -3396,6 +3396,7 @@ library-add-pdf = Adicionar PDF…
 library-no-attachment = Este item não tem anexo para abrir.
 library-attachment-missing = O anexo deste item não está neste computador.
 library-abstract = Resumo
+library-reference = Referência
 library-files = Arquivos
 library-no-files = Nenhum arquivo
 library-not-on-disk = Não está no disco

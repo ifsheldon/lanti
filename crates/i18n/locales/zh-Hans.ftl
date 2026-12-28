@@ -3095,6 +3095,7 @@ library-add-pdf = 添加 PDF…
 library-no-attachment = 这个条目没有可打开的附件。
 library-attachment-missing = 这个条目的附件不在这台电脑上。
 library-abstract = 摘要
+library-reference = 参考文献
 library-files = 文件
 library-no-files = 没有文件
 library-not-on-disk = 不在磁盘上

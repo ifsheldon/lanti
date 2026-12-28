@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
 // Ours start with a dot, which no BibTeX field's name can.
+pub const REFERENCE: &str = ".reference";
 pub const VENUE: &str = ".venue";
 pub const TYPE: &str = ".type";
 pub const KEY: &str = ".key";
@@ -25,7 +26,7 @@ pub const RELATED: &str = ".related";
 pub const ABSTRACT: &str = "abstract";
 
 /// The usual ones, in the pane's order.
-const USUAL: [&str; 6] = ["author", "year", VENUE, "doi", "url", KEY];
+const USUAL: [&str; 7] = [REFERENCE, "author", "year", VENUE, "doi", "url", KEY];
 /// What the app knows of the item, read only: each says what the table's column does.
 pub const KNOWN: [(&str, Column); 4] = [(TYPE, Column::ItemType), (".added", Column::Added), (".modified", Column::Modified), (".last-read", Column::LastRead)];
 /// The pane's parts under the fields.
@@ -87,6 +88,7 @@ fn extras(item: &Item) -> Vec<&str> {
 /// A field's name in the pane and the menu. BibTeX's own stay as `ref.bib` has them.
 pub fn name(id: &str) -> Cow<'static, str> {
     let ours = match id {
+        REFERENCE => t::library_reference(),
         "author" => t::library_col_authors(),
         "year" => t::library_col_year(),
         VENUE => t::library_col_venue(),

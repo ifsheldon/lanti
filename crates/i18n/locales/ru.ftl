@@ -3523,6 +3523,7 @@ library-add-pdf = Добавить PDF…
 library-no-attachment = У этой записи нет вложения, которое можно открыть.
 library-attachment-missing = Вложения этой записи нет на этом компьютере.
 library-abstract = Реферат
+library-reference = Библиографическое описание
 library-files = Файлы
 library-no-files = Нет файлов
 library-not-on-disk = Нет на диске

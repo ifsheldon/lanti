@@ -3122,6 +3122,7 @@ library-add-pdf = Tambahkan PDF…
 library-no-attachment = Item ini tidak punya lampiran untuk dibuka.
 library-attachment-missing = Lampiran item ini tidak ada di komputer ini.
 library-abstract = Abstrak
+library-reference = Referensi
 library-files = File
 library-no-files = Tidak ada file
 library-not-on-disk = Tidak ada di disk

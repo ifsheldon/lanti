@@ -6,7 +6,7 @@
 pub mod editing;
 pub mod shown_fields;
 
-use shown_fields::{ABSTRACT, TYPE};
+use shown_fields::{ABSTRACT, REFERENCE, TYPE};
 use super::backend::{remember, trash};
 use super::field_editor::{self, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
 use super::ingest::{by_hand, complete};
@@ -106,7 +106,8 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         let keep = IconButton::new(&ic::XMARK_SMALL).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_keep_key()).on_press(complete::dismiss).build(k).key("library-keep-key");
         out = out.child(row().w_full().gap(4.0).center_y().child(rename).child(keep));
     }
-    out = out.child(actions(s, item, k)).children(citing::entry(s, item, k, dark));
+    let reference = s.library.fields.shows(REFERENCE, true).then(|| citing::entry(s, item, k, dark)).flatten();
+    out = out.child(actions(s, item, k)).children(reference);
     // Files that don't read: what and why, so the item's state is never a mystery.
     for e in &item.errors {
         out = out.child(crate::chrome::inline_error("library-item-error", format!("{}: {}", e.file, errors::why(&lanti_library::Error { os_error: e.os_error, ..lanti_library::Error::new(ErrorKind::Io, e.message.clone()).at(item.dir.join(&e.file)) })), k));
@@ -217,7 +218,7 @@ fn section(id: &str, body: El, k: &Kit) -> El {
 }
 
 /// `label` with the menu of the pane's fields on a right-click.
-fn field_menu(label: El, id: &str) -> El {
+pub(super) fn field_menu(label: El, id: &str) -> El {
     let id = id.to_string();
     label.on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| shown_fields::menu(s, Some(&id), p.into()))
 }

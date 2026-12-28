@@ -3345,6 +3345,7 @@ library-add-pdf = PDF hinzufügen …
 library-no-attachment = Dieser Eintrag hat keinen Anhang zum Öffnen.
 library-attachment-missing = Der Anhang dieses Eintrags ist nicht auf diesem Computer.
 library-abstract = Zusammenfassung
+library-reference = Literaturangabe
 library-files = Dateien
 library-no-files = Keine Dateien
 library-not-on-disk = Nicht auf dem Datenträger

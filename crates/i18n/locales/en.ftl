@@ -5199,6 +5199,8 @@ library-no-attachment = This item has no attachment to open.
 library-attachment-missing = This item’s attachment isn’t on this computer.
 # Library view: details section: the work's abstract.
 library-abstract = Abstract
+# Library view: in the menu of what the details pane shows: the item as it stands in a list of references, in the chosen style.
+library-reference = Reference
 # Library view: details section: the item's attachments and the files kept with it.
 library-files = Files
 # Library view: in that section when there are none.

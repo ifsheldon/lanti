@@ -3113,6 +3113,7 @@ library-add-pdf = PDF 추가…
 library-no-attachment = 이 항목에는 열 수 있는 첨부 파일이 없습니다.
 library-attachment-missing = 이 항목의 첨부 파일이 이 컴퓨터에 없습니다.
 library-abstract = 초록
+library-reference = 참고문헌
 library-files = 파일
 library-no-files = 파일 없음
 library-not-on-disk = 디스크에 없음

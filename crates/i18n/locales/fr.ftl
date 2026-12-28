@@ -3442,6 +3442,7 @@ library-add-pdf = Ajouter un PDF…
 library-no-attachment = Cet élément n’a aucune pièce jointe à ouvrir.
 library-attachment-missing = La pièce jointe de cet élément n’est pas sur cet ordinateur.
 library-abstract = Résumé
+library-reference = Référence
 library-files = Fichiers
 library-no-files = Aucun fichier
 library-not-on-disk = Absent du disque

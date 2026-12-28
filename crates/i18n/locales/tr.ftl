@@ -3313,6 +3313,7 @@ library-add-pdf = PDF ekle…
 library-no-attachment = Bu öğenin açılacak eki yok.
 library-attachment-missing = Bu öğenin eki bu bilgisayarda değil.
 library-abstract = Özet
+library-reference = Kaynak
 library-files = Dosyalar
 library-no-files = Dosya yok
 library-not-on-disk = Diskte yok

@@ -6,6 +6,8 @@ use super::sheet::{self, In, One, Source, Whole};
 use super::slot::Slot;
 use super::Asker;
 use crate::app::App;
+use crate::library::details::field_menu;
+use crate::library::details::shown_fields::REFERENCE;
 use crate::library::export::Scope;
 use crate::tokens;
 use lanti_library::Item;
@@ -59,7 +61,7 @@ impl Rest {
 /// The one item selected, while its details show.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let changed = s.library.citing.entry.poll();
-    if !super::super::shown(s) || !s.library.panes.detail_open || s.library.table.selected_len() > 1 {
+    if !super::super::shown(s) || !s.library.panes.detail_open || !s.library.fields.shows(REFERENCE, true) || s.library.table.selected_len() > 1 {
         s.library.citing.rest.waits = false;
         return changed;
     }
@@ -142,5 +144,6 @@ pub fn view(s: &App, item: &Item, k: &Kit, dark: bool) -> Option<El> {
         .child(icon(&ic::CHEVRON_DOWN, 12.0).color(ink));
     let copied = s.library.copied == Some(COPY);
     let copy = IconButton::new(if copied { &ic::CHECK } else { &ic::COPY }).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_copy_reference()).on_press(copy).build(k).key(COPY);
-    Some(col().key("library-entry").w_full().gap(2.0).child(row().w_full().gap(8.0).center_y().child(style).child(el().grow(1.0)).child(copy)).child(words))
+    let head = field_menu(row().w_full().gap(8.0).center_y().child(style).child(el().grow(1.0)).child(copy), REFERENCE);
+    Some(col().key("library-entry").w_full().gap(2.0).child(head).child(words))
 }
