@@ -5,8 +5,8 @@ use crate::fsio::write_atomic;
 use crate::hidden::{self, Hidden};
 use crate::item::{ANNOTATION_FILE, BIB_FILE, LOCK_FILE, METADATA_FILE};
 use crate::tree::{Renamed, copy_checked, copy_tree, into_place, rename_fresh, rename_or, taken};
-use crate::{Error, Result, guard, key, link, rename};
-use std::io::ErrorKind;
+use crate::{Error, ErrorKind, Result, guard, key, link, rename};
+use std::io;
 use std::path::{Path, PathBuf};
 
 /// The files of an item folder renamed and rewritten in place for its new key (in a folder
@@ -43,7 +43,7 @@ pub(crate) fn copy_to_stage(src: &Path, stage: Hidden, moving: bool) -> Result<(
 fn make_writable(file: &Path) -> std::io::Result<()> {
     let mut p = match std::fs::metadata(file) {
         Ok(m) if m.permissions().readonly() => m.permissions(),
-        Err(e) if e.kind() != ErrorKind::NotFound => return Err(e),
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
         _ => return Ok(()),
     };
     #[cfg(unix)]
@@ -78,7 +78,7 @@ pub(crate) fn put_in_place(stage: &Hidden, fin: &Path, src: &Path) -> Result<()>
 pub(crate) fn remove_original(src: &Path, fin: &Path) -> Result<()> {
     let name = src.file_name().map_or_default(|n| n.to_string_lossy());
     let hidden = hidden::moving(src.parent().unwrap_or(src), &name);
-    std::fs::rename(src, &hidden).map_err(|e| Error::new("io", format!("copied to {}, but the original couldn't be removed ({e}); the item is in both places now", fin.display())).at(src))?;
+    std::fs::rename(src, &hidden).map_err(|e| Error::new(ErrorKind::Io, format!("copied to {}, but the original couldn't be removed ({e}); the item is in both places now", fin.display())).at(src))?;
     // The item has moved, whatever stays of this: `lib check` shows it.
     std::fs::remove_dir_all(&hidden).unwrap_or_default();
     Ok(())

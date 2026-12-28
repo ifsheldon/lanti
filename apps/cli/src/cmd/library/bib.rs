@@ -1,5 +1,6 @@
 //! `lib bib`: the project's bibliography, or some of it, as BibTeX or in another format.
 
+use super::exits::Own;
 use super::common::{ProjectDoc, fail, project, project_doc, read_all, warn};
 use super::file::{LostDoc, TargetArg, note_lost};
 use super::{ProjectArgs, schema};
@@ -8,6 +9,7 @@ use crate::out::{BIN, Fail, emit, note, print_json};
 use clap::Args;
 use lanti_library::bibliography::{Exported, LeftOut, Which};
 use lanti_library::fsio;
+use lanti_library::ErrorKind;
 use ref_formats::export::Target;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -72,9 +74,8 @@ pub(super) fn bib(a: &BibArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail>
         None => Which::Keys(&a.keys),
     };
     let Exported { text, keys, left, lost } = lib.export(which, target).map_err(|e| {
-        let bad_key = e.code == "invalid_key";
         let f = fail(e);
-        if bad_key { f.hint(format!("`{BIN} lib rename OLD NEW` gives an item another key")) } else { f }
+        if f.is(ErrorKind::InvalidKey) { f.hint(format!("`{BIN} lib rename OLD NEW` gives an item another key")) } else { f }
     })?;
     for (key, why) in &left {
         warn(match why {
@@ -106,6 +107,6 @@ pub(super) fn bib(a: &BibArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail>
     if written {
         return Ok(());
     }
-    let f = Fail::of("would_lose", "nothing was written: something would be lost (--strict)");
+    let f = Fail::of(Own::WouldLose, "nothing was written: something would be lost (--strict)");
     Err(if g.json { Fail { reported: true, ..f } } else { f })
 }

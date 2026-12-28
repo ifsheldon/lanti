@@ -69,6 +69,7 @@ pub mod connector;
 pub mod default_app;
 pub mod delete;
 mod diag;
+pub(crate) mod exits;
 pub mod export;
 pub mod file;
 pub mod file_schema;

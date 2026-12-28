@@ -8,7 +8,7 @@ use crate::library::settings::network;
 use crate::library::{errors, name_of, wake};
 use crate::windows::Id;
 use reader_i18n::t;
-use lanti_library::{Collection, Project, scan};
+use lanti_library::{Collection, ErrorKind, Project, scan};
 use lanti_library::transfer::What;
 use lanti_library::ingest::{self, AddError, AddOptions, Added, Ingest, Input, Request};
 use std::collections::{BTreeMap, VecDeque};
@@ -140,7 +140,7 @@ impl Done {
 
     /// What it was to go into isn't there.
     pub(super) fn nowhere(&self) -> bool {
-        matches!(&self.result, Err(AddError::Failed { error: e, .. }) if matches!(e.code, "no_such_item" | "no_such_collection"))
+        matches!(&self.result, Err(AddError::Failed { error: e, .. }) if matches!(e.kind, ErrorKind::NoSuchItem | ErrorKind::NoSuchCollection))
     }
 }
 
@@ -306,7 +306,7 @@ impl Queue {
         if let Err(e) = crate::background::spawn("library-ingest", move || work(shared)) {
             let mut sh = self.shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             sh.running = false;
-            let failed: Vec<Done> = sh.jobs.drain(..).map(|job| Done { job, result: Err(lanti_library::Error::new("io", e.to_string()).into()) }).collect();
+            let failed: Vec<Done> = sh.jobs.drain(..).map(|job| Done { job, result: Err(lanti_library::Error::new(ErrorKind::Io, e.to_string()).into()) }).collect();
             sh.results.extend(failed);
         }
     }
@@ -457,7 +457,7 @@ fn gone(project: &Project, job: &ToAdd) -> Option<lanti_library::Error> {
 }
 
 pub(super) fn no_collection(root: &Path, collection: &Collection) -> lanti_library::Error {
-    lanti_library::Error::new("no_such_collection", format!("no collection {collection} in the project")).at(root.join(collection.to_string()))
+    lanti_library::Error::new(ErrorKind::NoSuchCollection, format!("no collection {collection} in the project")).at(root.join(collection.to_string()))
 }
 
 /// The worker has something for the windows: they are woken for the first of what waits, and take

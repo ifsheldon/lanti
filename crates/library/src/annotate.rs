@@ -10,7 +10,7 @@
 use crate::annotation::{Annotation, AnnotationFile, Json};
 use crate::item::ANNOTATION_FILE;
 use crate::look::Passage;
-use crate::{Error, Result, Run, color, look};
+use crate::{Error, ErrorKind, Result, Run, color, look};
 use std::path::Path;
 
 /// What an annotation made from a quote can be (spec 5.1): the marks on text, and a note, which
@@ -79,17 +79,17 @@ pub fn set_place(a: &mut Annotation, quads: &[[f64; 8]]) {
 
 /// A colour given for a mark of `kind`, as the file writes it.
 pub fn color_of(c: &str, kind: &str) -> Result<String> {
-    color::parse(c, color::Shade::of(kind)).map(color::hex).ok_or_else(|| Error::new("invalid_argument", format!("colour {c:?} isn't {}", color::accepted())))
+    color::parse(c, color::Shade::of(kind)).map(color::hex).ok_or_else(|| Error::new(ErrorKind::InvalidArgument, format!("colour {c:?} isn't {}", color::accepted())))
 }
 
 impl TextAnnotation {
     fn check(&self) -> Result<()> {
         if !KINDS.contains(&self.kind.as_str()) {
-            return Err(Error::new("invalid_argument", format!("kind {:?} isn't one of {}", self.kind, KINDS.join(", "))));
+            return Err(Error::new(ErrorKind::InvalidArgument, format!("kind {:?} isn't one of {}", self.kind, KINDS.join(", "))));
         }
         color_of(&self.color, &self.kind)?;
         if self.page == 0 || self.quads.is_empty() {
-            return Err(Error::new("invalid_argument", "an annotation needs a page from 1 and a place on it"));
+            return Err(Error::new(ErrorKind::InvalidArgument, "an annotation needs a page from 1 and a place on it"));
         }
         Ok(())
     }
@@ -171,7 +171,7 @@ fn numbers_ok(v: &Json) -> bool {
 /// Refuse annotations with a number that isn't finite, before anything is written.
 pub(crate) fn check_numbers(list: &[Annotation]) -> Result<()> {
     match list.iter().flat_map(|a| &a.fields).find(|(_, v)| !numbers_ok(v)) {
-        Some((k, _)) => Err(Error::new("invalid_argument", format!("{k}: a number isn't finite (NaN or infinity)"))),
+        Some((k, _)) => Err(Error::new(ErrorKind::InvalidArgument, format!("{k}: a number isn't finite (NaN or infinity)"))),
         None => Ok(()),
     }
 }
@@ -179,7 +179,7 @@ pub(crate) fn check_numbers(list: &[Annotation]) -> Result<()> {
 /// Read the item's annotation file under the folder's lock ([`crate::guard::item`]), let `f` change it,
 /// and write it back when it changed, all before the lock is let go: the one way this crate changes the file, so
 /// that concurrent writers each see the others' changes. Waits while another writer holds the
-/// lock (a write takes milliseconds), `project_busy` when it doesn't let go. Nothing is written
+/// lock (a write takes milliseconds), `ProjectBusy` when it doesn't let go. Nothing is written
 /// when `f` fails or leaves a number that isn't finite.
 pub fn locked<T>(item_dir: &Path, f: impl FnOnce(&mut AnnotationFile) -> Result<T>) -> Result<T> {
     with_file(item_dir, Run::Real, f)
@@ -209,7 +209,7 @@ pub fn add(item_dir: &Path, a: &TextAnnotation, run: Run) -> Result<Annotation> 
 }
 
 fn no_such(id: &str) -> Error {
-    Error::new("no_such_annotation", format!("no annotation {id} in {ANNOTATION_FILE}"))
+    Error::new(ErrorKind::NoSuchAnnotation, format!("no annotation {id} in {ANNOTATION_FILE}"))
 }
 
 /// Remove the annotation `id`, with the comment lines above it: as it was.
@@ -259,7 +259,7 @@ pub fn change<E>(item_dir: &Path, id: &str, now: &str, run: Run, f: impl FnOnce(
         if let Err(e) = f(a) {
             refused = Some(e);
             // Any error: it only stops the write, and the caller gets `f`'s.
-            return Err(Error::new("cancelled", "the change was refused"));
+            return Err(Error::new(ErrorKind::Cancelled, "the change was refused"));
         }
         a.set("modified", Json::Str(now.to_string()));
         Ok(a.clone())

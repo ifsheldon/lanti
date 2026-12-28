@@ -8,7 +8,7 @@ use crate::lock::{self, LockEntry};
 use crate::incoming::{Index, same};
 use crate::project::Project;
 use crate::tree::{self, folded, survey};
-use crate::{Collection, Entry, Error, Result, annotate, fsio, link, rename, scan, time};
+use crate::{Collection, Entry, Error, ErrorKind, Result, annotate, fsio, link, rename, scan, time};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -438,7 +438,7 @@ impl There {
 }
 
 pub(super) fn plan(project: &Project, sources: &[Source], choice: &Choice) -> Result<Plan> {
-    let none = || Error::new("invalid_argument", "there is no such item among those to merge");
+    let none = || Error::new(ErrorKind::InvalidArgument, "there is no such item among those to merge");
     let base = sources.get(choice.base).ok_or_else(none)?;
     let key = sources.get(choice.key).ok_or_else(none)?.key().to_string();
     let order = std::iter::once(choice.base).chain((0..sources.len()).filter(|i| *i != choice.base)).collect();

@@ -74,7 +74,7 @@ pub use lanti_lookup::{self as net, ids};
 pub use annotation::{Annotation, AnnotationFile, Json};
 pub use bibtex::Entry;
 pub use collection::Collection;
-pub use error::{Error, Result};
+pub use error::{Error, ErrorKind, Result};
 pub use item::Item;
 pub use kept::Kept;
 pub use link::Link;

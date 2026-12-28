@@ -6,7 +6,7 @@ use crate::item::{BIB_FILE, Item};
 use crate::key;
 use crate::reffile::Lost;
 use crate::scan::Library;
-use crate::{Collection, Error, collection};
+use crate::{Collection, Error, ErrorKind, collection};
 use ref_formats::export::{self, Target};
 use ref_formats::{audit, from_bibtex};
 use std::collections::{HashMap, HashSet};
@@ -56,22 +56,22 @@ fn unread(i: &Item) -> Left {
 impl Library {
     /// The entries of `which` as one file in `target`, by key: BibTeX in the canonical form, a blank
     /// line between, each under its folder's name (the key's one source). Refused when two of the
-    /// folders hold one key (`duplicate_key`: a file can't have it twice), when a folder's name isn't
-    /// a key BibTeX can take (`invalid_key`: a space would break the file), naming the folders, and
+    /// folders hold one key (`DuplicateKey`: a file can't have it twice), when a folder's name isn't
+    /// a key BibTeX can take (`InvalidKey`: a space would break the file), naming the folders, and
     /// when there is no such item or collection. All of a project or a collection is refused too when
-    /// a folder couldn't be read or isn't there (`io`): a file written before may have the items in
+    /// a folder couldn't be read or isn't there (`Io`): a file written before may have the items in
     /// it, and would lose them.
     pub fn export(&self, which: Which, target: Target) -> crate::Result<Exported> {
         let items = self.chosen(which)?;
         let mut keys = HashSet::new();
         if let Some(two) = items.iter().find(|i| !keys.insert(i.key.to_ascii_lowercase())) {
             let n = items.iter().filter(|i| key::same(&i.key, &two.key)).count();
-            return Err(Error::new("duplicate_key", format!("the key {} is held by {n} folders; one file can't have it twice", two.key)));
+            return Err(Error::new(ErrorKind::DuplicateKey, format!("the key {} is held by {n} folders; one file can't have it twice", two.key)));
         }
         if target == Target::Bibtex {
             let invalid: Vec<String> = items.iter().filter(|i| i.bib.is_some() && !key::is_valid(&i.key)).map(|i| i.rel_dir()).collect();
             if !invalid.is_empty() {
-                return Err(Error::new("invalid_key", format!("{} isn't a valid citation key, which the .bib needs", invalid.join(", "))));
+                return Err(Error::new(ErrorKind::InvalidKey, format!("{} isn't a valid citation key, which the .bib needs", invalid.join(", "))));
             }
         }
         let mut out = Exported::default();
@@ -148,7 +148,7 @@ impl Library {
             }
             Which::Folders(dirs) => {
                 let mut found: HashMap<&Path, &Item> = self.items.iter().map(|i| (i.dir.as_path(), i)).collect();
-                dirs.iter().map(|d| found.remove(d.as_path()).ok_or_else(|| Error::new("no_such_item", format!("{} isn't there any more", d.display())).at(d))).collect::<crate::Result<_>>()?
+                dirs.iter().map(|d| found.remove(d.as_path()).ok_or_else(|| Error::new(ErrorKind::NoSuchItem, format!("{} isn't there any more", d.display())).at(d))).collect::<crate::Result<_>>()?
             }
             Which::All | Which::In(_) => {
                 self.project.refs_known()?;

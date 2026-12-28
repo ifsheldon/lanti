@@ -7,7 +7,7 @@ use crate::fsio::is_safe_relative;
 use crate::link;
 use crate::project::Project;
 use crate::tree::{folded, listed, rename_fresh};
-use crate::{Error, Result, guard, key, scan};
+use crate::{Error, ErrorKind, Result, guard, key, scan};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use unicode_normalization::UnicodeNormalization;
@@ -39,7 +39,7 @@ impl NameProblem {
             NameProblem::TooLong => "the name is longer than file systems take (255 bytes)",
             NameProblem::Taken => "a collection, item or file of this name is there already",
         };
-        Error::new(if self == NameProblem::Taken { "key_exists" } else { "invalid_argument" }, format!("{name:?}: {why}"))
+        Error::new(if self == NameProblem::Taken { ErrorKind::KeyExists } else { ErrorKind::InvalidArgument }, format!("{name:?}: {why}"))
     }
 }
 
@@ -134,7 +134,7 @@ impl Collection {
             return Ok(Collection::default());
         }
         if !is_safe_relative(p) || p.split('/').any(|x| x.starts_with('.')) {
-            return Err(Error::new("invalid_argument", format!("{path:?} isn't a collection path (folders under the reference directory, `/`-separated)")));
+            return Err(Error::new(ErrorKind::InvalidArgument, format!("{path:?} isn't a collection path (folders under the reference directory, `/`-separated)")));
         }
         Ok(p.split('/').map(str::to_string).collect())
     }
@@ -205,13 +205,13 @@ impl Place {
 
 /// What is at `dir` is an item, or a link to one, where a collection was meant.
 pub(crate) fn not_one(dir: &Path) -> Error {
-    Error::new("invalid_argument", format!("{} is an item, not a collection", dir.display())).at(dir)
+    Error::new(ErrorKind::InvalidArgument, format!("{} is an item, not a collection", dir.display())).at(dir)
 }
 
 /// Whether there is a collection's folder at `dir` to put things in. Refused
-/// (`invalid_argument`) when a symbolic link, a file, an item or a link to one is there.
+/// (`InvalidArgument`) when a symbolic link, a file, an item or a link to one is there.
 pub(crate) fn enterable(dir: &Path) -> Result<bool> {
-    let no = |why: &str| Err(Error::new("invalid_argument", format!("{} {why}", dir.display())).at(dir));
+    let no = |why: &str| Err(Error::new(ErrorKind::InvalidArgument, format!("{} {why}", dir.display())).at(dir));
     match std::fs::symlink_metadata(dir) {
         Err(_) => Ok(false),
         Ok(m) if m.is_symlink() => no("is a symlink: nothing is written through one"),
@@ -225,7 +225,7 @@ pub(crate) fn enterable(dir: &Path) -> Result<bool> {
 /// in the first reference directory that has the collection, else in the first one. A name that
 /// is there in another case, or with its accents written another way, is that collection: the
 /// two would be one folder on macOS and Windows. One not there yet must be a name every system
-/// takes ([`check_name`]). Refused (`invalid_argument`) through a symbolic link, an item, a link
+/// takes ([`check_name`]). Refused (`InvalidArgument`) through a symbolic link, an item, a link
 /// to one or a file, or while the reference directories may not all be known ([`Project::refs_known`]).
 /// Nothing is made.
 pub fn target(project: &Project, c: &Collection) -> Result<Place> {
@@ -237,7 +237,7 @@ pub fn target(project: &Project, c: &Collection) -> Result<Place> {
     };
     let found: Vec<((String, PathBuf), Vec<String>)> = project.refs_dirs().into_iter().map(|d| (has(&d.1), d)).map(|(h, d)| (d, h)).collect();
     let whole = found.iter().position(|(_, h)| **h == **c).or_else(|| found.iter().position(|(_, h)| h.len() == c.len()));
-    let ((refs, mut dir), mut has) = found.into_iter().nth(whole.unwrap_or(0)).ok_or_else(|| Error::new("invalid_project", "the project has no reference directory"))?;
+    let ((refs, mut dir), mut has) = found.into_iter().nth(whole.unwrap_or(0)).ok_or_else(|| Error::new(ErrorKind::InvalidProject, "the project has no reference directory"))?;
     for name in &has {
         dir.push(name);
         enterable(&dir)?;
@@ -287,9 +287,9 @@ pub fn exists(project: &Project, c: &Collection) -> bool {
     c.is_empty() || project.refs_dirs().into_iter().any(|(_, refs)| below(refs).is_some())
 }
 
-/// There is no collection `c` (`no_such_collection`).
+/// There is no collection `c` (`NoSuchCollection`).
 pub fn missing(project: &Project, c: &Collection) -> Error {
-    Error::new("no_such_collection", format!("no collection {c} in the project at {}", project.root.display()))
+    Error::new(ErrorKind::NoSuchCollection, format!("no collection {c} in the project at {}", project.root.display()))
 }
 
 /// What is at `c` below the reference directory `refs`, spelled just so. macOS and Windows
@@ -322,7 +322,7 @@ pub fn check_rename(project: &Project, c: &Collection, name: &str) -> std::resul
 /// [`rename`] looks at first, for a dry run too.
 pub fn renamable(project: &Project, c: &Collection, name: &str) -> Result<Vec<PathBuf>> {
     if c.last().is_some_and(|p| p == name) {
-        return Err(Error::new("invalid_argument", format!("the collection is called {name} already")));
+        return Err(Error::new(ErrorKind::InvalidArgument, format!("the collection is called {name} already")));
     }
     check_rename(project, c, name).map_err(|p| p.error(name))?;
     Some(folders(project, c)).filter(|f| !f.is_empty()).ok_or_else(|| missing(project, c))

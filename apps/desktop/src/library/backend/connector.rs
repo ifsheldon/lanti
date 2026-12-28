@@ -225,7 +225,7 @@ impl Host for Desk {
         if kept.is_empty() {
             return;
         }
-        let path = lanti_state::default_path(crate::brand::BUNDLE_ID).ok_or_else(|| lanti_state::Error::new("io", "no state folder"));
+        let path = lanti_state::default_path(crate::brand::BUNDLE_ID).ok_or_else(|| lanti_state::Error::new(lanti_state::ErrorKind::Io, "no state folder"));
         if let Err(e) = path.and_then(|p| Store::open(&p)).and_then(|s| s.keep(kept)) {
             tracing::warn!("couldn't keep what was fetched for a paper from the browser: {e}");
         }

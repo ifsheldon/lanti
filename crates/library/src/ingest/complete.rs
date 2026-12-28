@@ -10,7 +10,7 @@ use crate::ids::{self, EntryIds, Identifier};
 use crate::item;
 use crate::kept::{Kept, Of};
 use crate::net::{NetError, NetErrorKind, Recognized};
-use crate::{Error, Run, key};
+use crate::{Error, ErrorKind, Run, key};
 use std::path::PathBuf;
 
 /// What completing an item did (in a dry run: would do).
@@ -31,16 +31,16 @@ pub struct Completed {
 }
 
 impl Ingest<'_> {
-    /// Complete the item `key` (it must be marked incomplete). Errors: `no_such_item`,
-    /// `not_incomplete`; `unrecognized` (still nothing to go on), `unreadable`, `no_text`; the
-    /// network's (`network`, `not_found`...: try again later); a duplicate, when what it turns out
+    /// Complete the item `key` (it must be marked incomplete). Errors: `NoSuchItem`,
+    /// `NotIncomplete`; `Unrecognized` (still nothing to go on), `Unreadable`, `NoText`; the
+    /// network's (`Network`, `NotFound`...: try again later); a duplicate, when what it turns out
     /// to be is another item already. Nothing is written on an error.
     pub fn complete(&mut self, key: &str, run: Run) -> std::result::Result<Completed, AddError> {
         let pos = self.position(key)?;
         let item = self.lib.items[pos].clone();
         let (mut dir, key) = (item.dir.clone(), item.key.clone());
         if !item.incomplete {
-            return Err(Error::new("not_incomplete", format!("{key} isn't marked to be completed")).at(&dir).into());
+            return Err(Error::new(ErrorKind::NotIncomplete, format!("{key} isn't marked to be completed")).at(&dir).into());
         }
         // One that doesn't read is not one that names no identifier: that is what to say.
         let old = match item.bib.clone() {
@@ -54,16 +54,16 @@ impl Ingest<'_> {
             // Nothing kept to look up: the main attachment goes to the recogniser again, as when
             // it was added.
             let Some(name) = item.main_attachment().map(str::to_string) else {
-                return Err(Error::new("unrecognized", format!("{key} has no identifier in its ref.bib and no PDF to recognise")).at(&dir).into());
+                return Err(Error::new(ErrorKind::Unrecognized, format!("{key} has no identifier in its ref.bib and no PDF to recognise")).at(&dir).into());
             };
             if !item.files.contains(&name) {
-                return Err(Error::new("attachment_missing", format!("{key} has no identifier in its ref.bib, and its PDF {name} isn't on disk to recognise")).at(dir.join(&name)).into());
+                return Err(Error::new(ErrorKind::AttachmentMissing, format!("{key} has no identifier in its ref.bib, and its PDF {name} isn't on disk to recognise")).at(dir.join(&name)).into());
             }
             // An arXiv PDF names itself in its stamp, as at ingest: then the recogniser isn't asked.
-            match self.look(&dir.join(&name), &name).map_err(|why| Error::new(why.reason.code(), why.message).at(dir.join(&name)))? {
+            match self.look(&dir.join(&name), &name).map_err(|why| why.error().at(dir.join(&name)))? {
                 FirstLook::Stamp(stamp) => list = vec![Identifier::Arxiv(stamp.versioned())],
                 FirstLook::Input(input) => {
-                    let r = self.services.recognizer.recognize(&input)?.ok_or_else(|| Error::new("unrecognized", "the recogniser didn't recognise it"))?;
+                    let r = self.services.recognizer.recognize(&input)?.ok_or_else(|| Error::new(ErrorKind::Unrecognized, "the recogniser didn't recognise it"))?;
                     list = r.identifiers();
                     recognized = Some(r);
                 }
@@ -80,7 +80,7 @@ impl Ingest<'_> {
             // ingest doesn't count as incomplete either (spec 7.1).
             Err(_) if list.is_empty() => match &recognized {
                 Some(r) => (r.to_entry(), None, None),
-                None => return Err(Error::new("unrecognized", "nothing to look up").into()),
+                None => return Err(Error::new(ErrorKind::Unrecognized, "nothing to look up").into()),
             },
             Err(last) => return Err(last.unwrap_or_else(|| NetError::new(NetErrorKind::NotFound, "no source knows it")).into()),
         };
@@ -124,7 +124,7 @@ impl Ingest<'_> {
         if run.is_real() {
             let mut meta = item::read_metadata(&dir)?;
             if !meta.incomplete() {
-                return Err(Error::new("not_incomplete", format!("{key} was completed meanwhile")).at(&dir).into());
+                return Err(Error::new(ErrorKind::NotIncomplete, format!("{key} was completed meanwhile")).at(&dir).into());
             }
             item::write_bib(&dir, &entry)?;
             meta.set_incomplete(false);

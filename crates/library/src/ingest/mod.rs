@@ -31,7 +31,7 @@ use crate::kept::Kept;
 use crate::lock::{self, LockEntry};
 use crate::net::{Address, Downloader, NetError, NetErrorKind, Recognized, Recognizer, RecognizerInput, Resolver};
 use crate::scan::Library;
-use crate::{Collection, Error, Result, collection, latex};
+use crate::{Collection, Error, ErrorKind, Result, collection, latex};
 use dup::Rule;
 use land::{NewItem, PdfFile, Ready};
 use std::collections::HashSet;
@@ -155,6 +155,41 @@ impl Reason {
     }
 }
 
+/// Why a PDF has nothing to send the recogniser.
+enum NoInput {
+    /// Its text can't be read, as the reader says.
+    Unreadable(String),
+    /// It has no text layer. Zotero sends nothing for such a PDF either.
+    NoText,
+}
+
+impl NoInput {
+    fn message(&self) -> String {
+        match self {
+            NoInput::Unreadable(why) => format!("the PDF's text can't be read: {why}"),
+            NoInput::NoText => "the first pages have no text (a scan without OCR?)".into(),
+        }
+    }
+
+    /// For an item that is added all the same, to be completed.
+    fn incomplete(&self) -> Incomplete {
+        let reason = match self {
+            NoInput::Unreadable(_) => Reason::Unreadable,
+            NoInput::NoText => Reason::NoText,
+        };
+        Incomplete { reason, message: self.message() }
+    }
+
+    /// For one that was to be completed by it.
+    fn error(&self) -> Error {
+        let kind = match self {
+            NoInput::Unreadable(_) => ErrorKind::Unreadable,
+            NoInput::NoText => ErrorKind::NoText,
+        };
+        Error::new(kind, self.message())
+    }
+}
+
 /// What adding one input did (or, in a dry run, would do).
 #[derive(Clone, Debug)]
 pub struct Added {
@@ -257,13 +292,11 @@ impl<'a> Ingest<'a> {
         self.index
     }
 
-    /// Read a PDF before the network: its stamp, or what the recogniser is sent. `Err` is why
-    /// it can't be recognised: `unreadable`, or `no_text` (no text layer: Zotero sends nothing
-    /// for such a PDF, there is nothing to recognise).
-    fn look(&self, path: &Path, file_name: &str) -> std::result::Result<FirstLook, Incomplete> {
+    /// Read a PDF before the network: its stamp, or what the recogniser is sent.
+    fn look(&self, path: &Path, file_name: &str) -> std::result::Result<FirstLook, NoInput> {
         match self.services.pdf.first_look(path, file_name) {
-            Err(e) => Err(Incomplete { reason: Reason::Unreadable, message: format!("the PDF's text can't be read: {e}") }),
-            Ok(FirstLook::Input(input)) if input.pages.iter().all(|p| p.lines.iter().all(std::vec::Vec::is_empty)) => Err(Incomplete { reason: Reason::NoText, message: "the first pages have no text (a scan without OCR?)".into() }),
+            Err(e) => Err(NoInput::Unreadable(e)),
+            Ok(FirstLook::Input(input)) if input.pages.iter().all(|p| p.lines.iter().all(std::vec::Vec::is_empty)) => Err(NoInput::NoText),
             Ok(l) => Ok(l),
         }
     }
@@ -335,7 +368,7 @@ impl<'a> Ingest<'a> {
     }
 
     /// Where new items go: the collection ([`collection::target`]), perhaps still to be made.
-    /// `no_such_collection` when it was there and isn't any more.
+    /// `NoSuchCollection` when it was there and isn't any more.
     fn target(&mut self, c: &Collection) -> Result<collection::Place> {
         let t = collection::target(&self.lib.project, c)?;
         if t.collection.is_empty() {
@@ -344,7 +377,7 @@ impl<'a> Ingest<'a> {
         if t.dir.is_dir() {
             self.there.insert(c.folded());
         } else if self.there.contains(&c.folded()) {
-            return Err(Error::new("no_such_collection", format!("the collection {c} was renamed or removed meanwhile")).at(&t.dir));
+            return Err(Error::new(ErrorKind::NoSuchCollection, format!("the collection {c} was renamed or removed meanwhile")).at(&t.dir));
         }
         Ok(t)
     }
@@ -408,7 +441,7 @@ impl<'a> Ingest<'a> {
         let mut stamped = false;
         let list = match self.look(pdf.path().unwrap_or_else(|| Path::new("")), &file_name) {
             Err(why) => {
-                new.incomplete = Some(why);
+                new.incomplete = Some(why.incomplete());
                 Vec::new()
             }
             Ok(FirstLook::Stamp(stamp)) => {
@@ -528,7 +561,7 @@ impl<'a> Ingest<'a> {
     /// A file that is neither a PDF nor references: a copy of it, named by its title.
     fn ready_any_file(&mut self, path: &Path, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
         if !path.is_file() {
-            return Err(Error::new("invalid_argument", format!("{} isn't a file", path.display())).at(path).into());
+            return Err(Error::new(ErrorKind::InvalidArgument, format!("{} isn't a file", path.display())).at(path).into());
         }
         let hash = lock::hash_file(path).map_err(|e| Error::io(path, e))?;
         self.duplicate_by_hash(&hash, opts)?;
@@ -554,7 +587,7 @@ fn ready_text(text: &str) -> std::result::Result<Ready, AddError> {
     let text = text.trim();
     let line = text.lines().next().unwrap_or_default().trim();
     if line.is_empty() {
-        return Err(Error::new("invalid_argument", "there's no text to add").into());
+        return Err(Error::new(ErrorKind::InvalidArgument, "there's no text to add").into());
     }
     let title = line.get(..line.floor_char_boundary(TITLE_BYTES)).unwrap_or(line);
     let mut entry = Entry::new("misc", "new");
@@ -571,10 +604,10 @@ fn ready_text(text: &str) -> std::result::Result<Ready, AddError> {
 /// The hash of a PDF the person gave: an error when it isn't one.
 fn pdf_hash(path: &Path) -> Result<String> {
     if !path.is_file() {
-        return Err(Error::new("invalid_argument", format!("{} isn't a file", path.display())).at(path));
+        return Err(Error::new(ErrorKind::InvalidArgument, format!("{} isn't a file", path.display())).at(path));
     }
     if !looks_like_pdf(path)? {
-        return Err(Error::new("not_a_pdf", format!("{} isn't a PDF", path.display())).at(path));
+        return Err(Error::new(ErrorKind::NotAPdf, format!("{} isn't a PDF", path.display())).at(path));
     }
     lock::hash_file(path).map_err(|e| Error::io(path, e))
 }

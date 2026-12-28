@@ -1,6 +1,7 @@
 //! `skill`: the instructions agents read to use this command line, installed for them
 //! (`lanti_skill`). The app's settings do the same.
 
+use super::exits::Own;
 use super::{fail, schema};
 use crate::Global;
 use crate::out::{Fail, line, print_json};
@@ -74,7 +75,10 @@ pub fn run(a: &SkillArgs, g: &Global) -> Result<(), Fail> {
         SkillCommand::Install { dirs, force, dry_run: true } => skill::could_install(&at(dirs), theirs(*force)),
         SkillCommand::Status { dirs } | SkillCommand::Remove { dirs, .. } => skill::status(&at(dirs)),
     }
-    .map_err(fail)?;
+    .map_err(|e| match e {
+        skill::Error::Theirs(p) => Fail::of(Own::SkillExists, "there is a skill of your own here, which was not replaced").file(&p.to_string_lossy()),
+        skill::Error::File(e) => fail(e),
+    })?;
     if g.json {
         let copies = copies.iter().map(|c| CopyDoc { path: c.path.to_string_lossy().into_owned(), state: c.state.as_str().to_string() }).collect();
         return print_json(&LibSkillDoc { schema: schema("lib-skill"), copies });

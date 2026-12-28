@@ -2,16 +2,16 @@
 //! where a rename can't go, to another disk, copied and checked.
 
 use crate::hidden;
-use crate::{Error, Result, lock};
+use crate::{Error, ErrorKind, Result, lock};
 use std::collections::HashMap;
-use std::io::ErrorKind;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use unicode_normalization::UnicodeNormalization;
 
 /// Something is at `dir` already.
 pub(crate) fn taken(dir: &Path) -> Error {
-    Error::new("key_exists", format!("{} exists", dir.display())).at(dir)
+    Error::new(ErrorKind::KeyExists, format!("{} exists", dir.display())).at(dir)
 }
 
 /// `name` as macOS and Windows compare it: without case, an accent one character or two.
@@ -25,7 +25,7 @@ pub(crate) fn listed(path: &Path) -> bool {
     path.parent().and_then(|d| std::fs::read_dir(d).ok()).is_some_and(|rd| rd.flatten().any(|e| Some(e.file_name().as_os_str()) == path.file_name()))
 }
 
-/// Rename the file or folder `from` to `to`, never over something else (`key_exists`). A change
+/// Rename the file or folder `from` to `to`, never over something else (`KeyExists`). A change
 /// of the name's case alone goes through a hidden name, as the two are one on macOS and Windows,
 /// and back again when the second step fails: `from` is there still after any error, or the error
 /// says where it is.
@@ -65,7 +65,7 @@ pub(crate) enum Renamed {
 /// Rename `from` to `to`, or say that only a copy gets there.
 pub(crate) fn rename_or(from: &Path, to: &Path) -> std::io::Result<Renamed> {
     match std::fs::rename(from, to) {
-        Err(e) if e.kind() == ErrorKind::CrossesDevices => Ok(Renamed::OtherDisk),
+        Err(e) if e.kind() == io::ErrorKind::CrossesDevices => Ok(Renamed::OtherDisk),
         r => r.map(|()| Renamed::Done),
     }
 }
@@ -94,7 +94,7 @@ pub fn refuse_symlinks(dir: &Path, rel: &str) -> Result<()> {
     for part in rel.split('/') {
         p.push(part);
         match std::fs::symlink_metadata(&p) {
-            Ok(m) if m.file_type().is_symlink() => return Err(Error::new("invalid_argument", format!("{} is a symlink: nothing is written through one", p.display())).at(&p)),
+            Ok(m) if m.file_type().is_symlink() => return Err(Error::new(ErrorKind::InvalidArgument, format!("{} is a symlink: nothing is written through one", p.display())).at(&p)),
             Ok(_) => {}
             // Missing: nothing below it exists either.
             Err(_) => break,
@@ -157,7 +157,7 @@ pub(crate) fn copy_tree(src: &Path, dst: &Path, moving: bool) -> Result<Vec<Stri
     let s = survey(src)?;
     if let Some(odd) = s.skipped.first().filter(|_| moving) {
         let odd = src.join(odd);
-        return Err(Error::new("invalid_argument", format!("{} is a symlink or a special file: it can't go to another disk without following it, so nothing was moved", odd.display())).at(&odd));
+        return Err(Error::new(ErrorKind::InvalidArgument, format!("{} is a symlink or a special file: it can't go to another disk without following it, so nothing was moved", odd.display())).at(&odd));
     }
     for f in &s.folders {
         let to = dst.join(f);
@@ -183,7 +183,7 @@ fn verify_tree(src: &Path, dst: &Path) -> Result<()> {
         crate::fsio::sync(&to).map_err(|err| Error::io(&to, err))?;
         let (a, b) = (lock::hash_file(&from).map_err(|err| Error::io(&from, err))?, lock::hash_file(&to).map_err(|err| Error::io(&to, err))?);
         if a != b {
-            return Err(Error::new("io", format!("the copy of {} doesn't have its bytes ({b}, not {a}); the original stays", from.display())).at(&to));
+            return Err(Error::new(ErrorKind::Io, format!("the copy of {} doesn't have its bytes ({b}, not {a}); the original stays", from.display())).at(&to));
         }
     }
     Ok(())
@@ -243,7 +243,7 @@ pub(crate) fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
     // Leaves nothing when it fails; what is at `to` after it is ours to take away.
     lanti_files::clone::copy_file(from, to)?;
     crate::fsio::sync(to)
-        .and_then(|()| (lock::hash_file(from)? == lock::hash_file(to)?).ok_or_else(|| std::io::Error::other("its copy on the other disk doesn't have its bytes")))
+        .and_then(|()| (lock::hash_file(from)? == lock::hash_file(to)?).ok_or_else(|| io::Error::other("its copy on the other disk doesn't have its bytes")))
         .and_then(|()| std::fs::remove_file(from))
         .inspect_err(|_| std::fs::remove_file(to).unwrap_or_default())
 }

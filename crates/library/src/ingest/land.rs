@@ -13,7 +13,7 @@ use crate::lock::{Lock, LockEntry};
 use crate::metadata::Metadata;
 use crate::project::Project;
 use crate::net::Recognized;
-use crate::{Error, Result, collection, guard, key};
+use crate::{Error, ErrorKind, Result, collection, guard, key};
 use std::path::{Path, PathBuf};
 
 /// How many items are written while the project is held once: enough that catching up with the
@@ -80,7 +80,7 @@ impl PdfFile {
         if !(matches!(self.at, At::Ours(_)) && std::fs::rename(from, &*to).is_ok()) {
             let got = copy_hashing(from, &to).map_err(|e| Error::io(from, e))?;
             if self.hash.as_ref().is_some_and(|h| *h != got) {
-                return Err(Error::new("io", format!("{} changed while it was being copied", from.display())).at(from));
+                return Err(Error::new(ErrorKind::Io, format!("{} changed while it was being copied", from.display())).at(from));
             }
         }
         Ok(PdfFile { at: At::Ours(to), ..self })
@@ -161,7 +161,7 @@ impl Ingest<'_> {
     }
 
     pub(super) fn land_one(&mut self, ready: std::result::Result<Ready, AddError>, opts: &AddOptions) -> Outcome {
-        self.land(vec![(ready, opts)]).pop().unwrap_or_else(|| Err(Error::new("io", "nothing was added").into()))
+        self.land(vec![(ready, opts)]).pop().unwrap_or_else(|| Err(Error::new(ErrorKind::Io, "nothing was added").into()))
     }
 
     /// Put what is ready in place: what became of each, in order.
@@ -300,7 +300,7 @@ impl Ingest<'_> {
 /// in one already), and the item they make.
 fn write(n: &Named) -> Result<(Option<Staged>, Item)> {
     let made = if n.new.stage.is_none() { Some(Staged::within(n.to.root(), &n.to.dir)?) } else { None };
-    let Some(stage) = n.new.stage.as_ref().or(made.as_ref()).map(Staged::path) else { return Err(Error::new("io", "no folder to write in")) };
+    let Some(stage) = n.new.stage.as_ref().or(made.as_ref()).map(Staged::path) else { return Err(Error::new(ErrorKind::Io, "no folder to write in")) };
     let attachment = n.attachment();
     let mut files = Vec::new();
     if let (Some(from), Some(a)) = (n.new.pdf.as_ref().and_then(PdfFile::path), &attachment) {

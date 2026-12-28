@@ -1,5 +1,6 @@
 //! `lib cite`: items as citations or a list of references, in a citation style.
 
+use super::exits::Own;
 use super::common::{ProjectDoc, fail, project, project_doc, read_all, warn};
 use super::style::{failed, own_styles};
 use super::{ProjectArgs, schema};
@@ -179,7 +180,7 @@ pub(super) fn run(a: &CiteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail
     }
     // Nothing isn't a citation, and least of all one to write over a file.
     if entries.is_empty() {
-        return Err(Fail::of("nothing_to_cite", "there is nothing to cite"));
+        return Err(Fail::of(Own::NothingToCite, "there is nothing to cite"));
     }
     let mut sheet = Sheet::new(&style, &entries, How { format: format.into(), lang, addresses: a.urls }).map_err(failed)?;
     let key = |i: usize| entries.get(i).map(|e| e.key.clone()).unwrap_or_default();
@@ -218,7 +219,7 @@ pub(super) fn run(a: &CiteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail
         skipped.push(key);
     }
     if out.len() == entries.len() {
-        return Err(Fail::of("nothing_to_cite", format!("{} writes nothing for {}", style.title, if out.len() == 1 { "this item" } else { "any of these items" })));
+        return Err(Fail::of(Own::NothingToCite, format!("{} writes nothing for {}", style.title, if out.len() == 1 { "this item" } else { "any of these items" })));
     }
     if let Some(o) = to_file {
         crate::confine::write(o)?;

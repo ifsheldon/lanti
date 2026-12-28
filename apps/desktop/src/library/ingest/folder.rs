@@ -16,7 +16,7 @@ use crate::library::{KEEP_SHOWN, ask, ingest, links, name_of, notice, reffile};
 use crate::app::App;
 use crate::chrome;
 use lanti_library::ingest::folder::{self, Found};
-use lanti_library::{Collection, Error, Project};
+use lanti_library::{Collection, Error, ErrorKind, Project};
 use reader_i18n::t;
 use rune::time::Instant;
 use rune::{El, Tx, col, el, row, text};
@@ -104,8 +104,8 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
                 i.view = match found {
                     Ok(f) if f.pdfs.is_empty() && f.unread.is_empty() => View::Not { words: t::library_folder_none(name_of(&i.dir)), project: false },
                     Ok(f) => View::Found(f),
-                    Err(e) if e.code == "is_project" => View::Not { words: t::library_folder_is_project(name_of(&i.dir)), project: true },
-                    Err(e) if e.code == "invalid_argument" => View::Not { words: t::library_folder_own(name_of(&i.dir)), project: false },
+                    Err(e) if e.kind == ErrorKind::IsProject => View::Not { words: t::library_folder_is_project(name_of(&i.dir)), project: true },
+                    Err(e) if e.kind == ErrorKind::InvalidArgument => View::Not { words: t::library_folder_own(name_of(&i.dir)), project: false },
                     Err(e) => View::Not { words: why(&e), project: false },
                 };
                 return true;

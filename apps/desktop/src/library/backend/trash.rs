@@ -36,7 +36,7 @@ use crate::app::App;
 use crate::windows::Id;
 use lanti_library::delete::{self, Deleted, Plan};
 use lanti_library::transfer::What;
-use lanti_library::{Collection, Error, Item, listing};
+use lanti_library::{Collection, Error, ErrorKind, Item, listing};
 use reader_i18n::t;
 use rune::Tx;
 use std::collections::{HashMap, HashSet};
@@ -341,7 +341,7 @@ pub fn delete_collection(s: &mut App, path: &str, tx: &mut Tx) {
     let mut plan = match delete::plan(&d.lib, &[], &[collections::parts(path)]) {
         Ok(plan) => plan,
         // Gone from the disk already.
-        Err(e) if e.code == "no_such_collection" => return,
+        Err(e) if e.kind == ErrorKind::NoSuchCollection => return,
         Err(e) => return refuse(s, words::couldnt(name), &e),
     };
     // Those deleted by themselves a moment ago have an Undo of their own.

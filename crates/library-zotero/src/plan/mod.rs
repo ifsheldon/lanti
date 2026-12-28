@@ -17,7 +17,8 @@ use lanti_library::bibtex::Entry;
 use lanti_library::ids::EntryIds;
 use lanti_library::ingest::dup::{self, Index, Rule};
 use lanti_library::item::{ASSETS_DIR, is_item_file};
-use lanti_library::{Collection, Error, Project, Result, collection, key};
+use crate::{Error, ErrorKind, Result};
+use lanti_library::{Collection, Project, collection, key};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -239,7 +240,7 @@ fn pick(data: &Data, wanted: Option<&[i64]>) -> Result<Vec<Library>> {
     let Some(ids) = wanted else { return Ok(data.libraries.iter().filter(|l| l.group.is_none()).cloned().collect()) };
     let mut out: Vec<Library> = Vec::new();
     for id in ids {
-        let l = data.libraries.iter().find(|l| l.id == *id).ok_or_else(|| Error::new("no_such_library", format!("Zotero has no library with the id {id}")))?;
+        let l = data.libraries.iter().find(|l| l.id == *id).ok_or_else(|| Error::zotero(ErrorKind::NoSuchLibrary, format!("Zotero has no library with the id {id}"), None))?;
         if !out.iter().any(|o| o.id == l.id) {
             out.push(l.clone());
         }

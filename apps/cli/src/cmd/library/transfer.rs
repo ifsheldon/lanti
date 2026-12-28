@@ -12,7 +12,7 @@ use crate::{Global, brand};
 use clap::Args;
 use lanti_library::takeout::{self, Taken};
 use lanti_library::transfer::{self, Mode, Options, Status, What};
-use lanti_library::{Project, Run};
+use lanti_library::{ErrorKind, Project, Run};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::PathBuf;
@@ -265,7 +265,7 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
             Status::Done => done_status(if r.copied { Mode::Copy } else { mode }),
             Status::Unchanged => TransferStatus::Unchanged,
             Status::Duplicate { rule, key, dir } => {
-                let f = Fail::of("duplicate", format!("the project at {} has it already: {key} ({})", to_p.root.display(), rule.describe()));
+                let f = Fail::of(ErrorKind::Duplicate, format!("the project at {} has it already: {key} ({})", to_p.root.display(), rule.describe()));
                 d.error = Some(ErrorDoc::of(f, &mut first_exit));
                 d.existing = Some(ExistingDoc::new(key.clone(), rel(&to_p.root, dir), Some(rule.code().into())));
                 TransferStatus::Duplicate
@@ -326,12 +326,7 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
     if doc.done > 0 && !a.dry_run {
         explain(mode);
     }
-    let code = match mode {
-        Mode::Copy => "copy_failed",
-        Mode::Move => "move_failed",
-        Mode::Link => "link_failed",
-    };
-    ended(first_exit, code)
+    ended(first_exit)
 }
 
 fn print_doc(doc: &LibTransferDoc) -> Result<(), Fail> {
@@ -440,5 +435,5 @@ pub fn unlink(a: &UnlinkArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
         }
     }
     warn_of_links(&doc.bad_links, a.dry_run, &mut first_exit);
-    ended(first_exit, "unlink_failed")
+    ended(first_exit)
 }

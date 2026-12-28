@@ -5,7 +5,7 @@ use super::AddOptions;
 use super::staged::looks_like_pdf;
 use crate::bibtex::{self, Comment, Entry};
 use crate::ids::{self, Identifier};
-use crate::{Error, Result};
+use crate::{Error, ErrorKind, Result};
 use ref_formats::audit::{self, Loss, LossKind};
 use ref_formats::export::{self, Target};
 use ref_formats::{ReadError, Records};
@@ -82,7 +82,7 @@ pub fn classify(arg: &str) -> Result<Vec<Request>> {
             // Nothing says it was meant as a reference file: a PDF, as before (adding it then
             // says it isn't one).
             Err(ReadError::NotRecognised { expected } | ReadError::NotUtf8 { looks_like: None, expected }) if expected.is_empty() => pdf(),
-            Err(e) => Err(Error::new("unparseable", e.to_string()).at(path)),
+            Err(e) => Err(Error::new(ErrorKind::Unparseable, e.to_string()).at(path)),
         };
     }
     if let Some(id) = Identifier::parse(arg) {
@@ -93,9 +93,9 @@ pub fn classify(arg: &str) -> Result<Vec<Request>> {
         return Ok(vec![Request { label: arg.to_string(), input: Input::PdfUrl(arg.to_string()), lost: Vec::new() }]);
     }
     if path.exists() {
-        return Err(Error::new("invalid_argument", format!("{arg} isn't a file")).at(path));
+        return Err(Error::new(ErrorKind::InvalidArgument, format!("{arg} isn't a file")).at(path));
     }
-    Err(Error::new("invalid_argument", format!("{arg}: not a file, DOI, arXiv id, ISBN or URL")))
+    Err(Error::new(ErrorKind::InvalidArgument, format!("{arg}: not a file, DOI, arXiv id, ISBN or URL")))
 }
 
 /// `arg` as an item whatever it is, for what [`classify`] and [`from_text`] make nothing of and
@@ -128,7 +128,7 @@ pub fn unsure(r: &Request) -> bool {
 pub fn from_text(text: &str, label: &str) -> Option<Result<Vec<Request>>> {
     let parsed = ref_formats::read(text.as_bytes(), None).ok()?;
     // No path to say where it is.
-    Some(requests_of(parsed, label).map_err(|e| Error::new(e.code, format!("{label}: {}", e.message))))
+    Some(requests_of(parsed, label).map_err(|e| Error::new(e.kind, format!("{label}: {}", e.message))))
 }
 
 /// What free text names (pasted, or on stdin): each word that's a DOI, an arXiv id or a URL. A
@@ -139,7 +139,7 @@ pub fn named_in(text: &str) -> Vec<Request> {
 
 /// Why text `label` names isn't anything [`from_text`] reads.
 pub fn not_references(label: &str) -> Error {
-    Error::new("unparseable", format!("{label}: {}", ReadError::NotRecognised { expected: Vec::new() }))
+    Error::new(ErrorKind::Unparseable, format!("{label}: {}", ReadError::NotRecognised { expected: Vec::new() }))
 }
 
 /// A reference file's records as requests: BibTeX's entries as they are, any other format's
@@ -152,7 +152,7 @@ fn requests_of(parsed: ref_formats::Parsed, label: &str) -> Result<Vec<Request>>
     };
     let name = parsed.format.name;
     if records.is_empty() {
-        return Err(Error::new("unparseable", format!("no {name} record")));
+        return Err(Error::new(ErrorKind::Unparseable, format!("no {name} record")));
     }
     let mut out = Vec::with_capacity(records.len());
     for (n, r) in records.into_iter().enumerate() {
@@ -164,7 +164,7 @@ fn requests_of(parsed: ref_formats::Parsed, label: &str) -> Result<Vec<Request>>
                 Input::Bib(entry_of(&item))
             }
             // The report names the record (`SOURCE#N: why`).
-            Err(why) => Input::Unreadable(Error::new("unparseable", why.to_string())),
+            Err(why) => Input::Unreadable(Error::new(ErrorKind::Unparseable, why.to_string())),
         };
         out.push(Request { label, input, lost });
     }
@@ -172,7 +172,7 @@ fn requests_of(parsed: ref_formats::Parsed, label: &str) -> Result<Vec<Request>>
         && out.iter().all(|r| matches!(r.input, Input::Unreadable(_)))
     {
         let first = &first.message;
-        return Err(Error::new("unparseable", if out.len() == 1 { format!("{label}: {first}") } else { format!("{label}: none of its {} {name} records can be read (the first: {first})", out.len()) }));
+        return Err(Error::new(ErrorKind::Unparseable, if out.len() == 1 { format!("{label}: {first}") } else { format!("{label}: none of its {} {name} records can be read (the first: {first})", out.len()) }));
     }
     Ok(out)
 }
@@ -204,9 +204,9 @@ pub(crate) fn comments_lost(comments: &[Comment], n: usize, of: usize) -> Vec<Lo
 /// Every entry of a `.bib` text (`@string` macros written into the fields that use them; a
 /// `ref.bib` can't hold them). `label` names the source in reports.
 fn from_bib_text(text: &str, label: &str) -> Result<Vec<Request>> {
-    let f = bibtex::parse_file(text).map_err(|e| Error::new("unparseable", e.to_string()))?;
+    let f = bibtex::parse_file(text).map_err(|e| Error::new(ErrorKind::Unparseable, e.to_string()))?;
     if f.entries.is_empty() {
-        return Err(Error::new("unparseable", "no BibTeX entry"));
+        return Err(Error::new(ErrorKind::Unparseable, "no BibTeX entry"));
     }
     let mut out = Vec::new();
     // `ref.bib` holds the entry alone.

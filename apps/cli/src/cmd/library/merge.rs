@@ -127,7 +127,7 @@ pub fn run(a: &MergeArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         print_doc(&doc)?;
     }
     warn_of_links(&doc.bad_links, a.dry_run, &mut first_exit);
-    ended(first_exit, "merge_failed")
+    ended(first_exit)
 }
 
 fn print_doc(doc: &LibMergeDoc) -> Result<(), Fail> {

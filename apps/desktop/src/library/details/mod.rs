@@ -16,7 +16,7 @@ use editing::{Editor, What};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
-use lanti_library::Item;
+use lanti_library::{ErrorKind, Item};
 use rune::{El, ScrollSpec, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
@@ -109,7 +109,7 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
     out = out.child(actions(s, item, k)).children(citing::entry(s, item, k, dark));
     // Files that don't read: what and why, so the item's state is never a mystery.
     for e in &item.errors {
-        out = out.child(crate::chrome::inline_error("library-item-error", format!("{}: {}", e.file, errors::why(&lanti_library::Error { os_error: e.os_error, ..lanti_library::Error::new("io", e.message.clone()).at(item.dir.join(&e.file)) })), k));
+        out = out.child(crate::chrome::inline_error("library-item-error", format!("{}: {}", e.file, errors::why(&lanti_library::Error { os_error: e.os_error, ..lanti_library::Error::new(ErrorKind::Io, e.message.clone()).at(item.dir.join(&e.file)) })), k));
     }
     if let Some(e) = entry {
         let f = &s.library.fields;

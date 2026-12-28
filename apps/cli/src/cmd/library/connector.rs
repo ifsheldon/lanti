@@ -2,6 +2,7 @@
 //! run for one project until it is stopped. What it did is reported as it happens: a line each,
 //! or with `--json` a `lanti.lib-connector/1` document each (JSON Lines).
 
+use super::exits::Own;
 use super::common::{given_collection, rel};
 use super::{ProjectArgs, project, schema};
 use crate::Global;
@@ -134,7 +135,7 @@ pub fn run(a: &ConnectorArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> 
     let host = Cli { project, collection, dry_run: a.dry_run, json: g.json, net: Net::from_env(), remember: Mutex::default() };
     let running = lanti_connector::serve(a.port, Arc::new(host)).map_err(|e| {
         if e.kind() == std::io::ErrorKind::AddrInUse {
-            Fail::of("port_in_use", format!("port {} is taken: the app, another `{BIN} lib connector` or another program listens there", a.port)).hint("--port picks another; the browser extension has to be given it too")
+            Fail::of(Own::PortInUse, format!("port {} is taken: the app, another `{BIN} lib connector` or another program listens there", a.port)).hint("--port picks another; the browser extension has to be given it too")
         } else {
             Fail::io(format!("can't listen on port {}: {e}", a.port))
         }

@@ -1,7 +1,7 @@
 //! The hidden names files and folders have on their way to their places. A scan never takes one for
 //! an item or a file, and what a killed program left under them is known by them.
 
-use crate::{Error, Result};
+use crate::{Error, ErrorKind, Result};
 use lanti_files::clone::COPYING;
 use lanti_files::temp::{self, temp_in};
 use std::collections::BTreeSet;
@@ -81,7 +81,7 @@ pub(crate) fn file(dir: &Path) -> Hidden {
 /// [`crate::tree::into_place`] takes what was put in it from there.
 pub fn folder(refs: &Path, to: &Path) -> Result<Hidden> {
     let made = |dir: &Path| {
-        let there = dir.ancestors().find(|d| d.is_dir()).ok_or_else(|| Error::new("io", format!("no folder to make {} in", dir.display())).at(dir))?;
+        let there = dir.ancestors().find(|d| d.is_dir()).ok_or_else(|| Error::new(ErrorKind::Io, format!("no folder to make {} in", dir.display())).at(dir))?;
         sweep(there);
         let stage = temp_in(there, "adding");
         // Not create_dir_all: a folder already there is someone else's to keep.

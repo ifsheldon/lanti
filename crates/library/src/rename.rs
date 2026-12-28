@@ -18,7 +18,7 @@ use crate::link;
 use crate::project::Project;
 use crate::scan::{self, Library};
 use crate::tree::{self, folded, listed, rename_fresh};
-use crate::{Error, Result, bibtex, edit, fsio, guard, item, key, related};
+use crate::{Error, ErrorKind, Result, bibtex, edit, fsio, guard, item, key, related};
 use ref_formats::bibtex_edit;
 use std::path::{Path, PathBuf};
 
@@ -83,7 +83,7 @@ pub(crate) type Rewrites = (Vec<(String, String)>, Vec<(String, String)>);
 pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
     // Read again: the files as they are now, not as the scan saw them.
     let (src, _) = crate::item::read_bib(dir).map_err(Error::fix_first)?;
-    let bib = bibtex_edit::rekey(&src, &bibtex::parse_loose(&src), &[(0, new.to_string())]).map_err(|e| Error::new("unparseable", e.to_string()).at(dir.join(BIB_FILE)))?;
+    let bib = bibtex_edit::rekey(&src, &bibtex::parse_loose(&src), &[(0, new.to_string())]).map_err(|e| Error::new(ErrorKind::Unparseable, e.to_string()).at(dir.join(BIB_FILE)))?;
     let mut writes = vec![(BIB_FILE.to_string(), bib)];
     let mut moves = Vec::new();
     let entries = tree::entries_of(dir)?;
@@ -93,7 +93,7 @@ pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
         if let Some(r) = renamed(n, old, new) {
             // Without case: on macOS and Windows the one would replace the other.
             if let Some(there) = names.iter().find(|m| *m != n && folded(m) == folded(&r)) {
-                return Err(Error::new("key_exists", format!("{there} exists beside {n}, which would be {r}")).at(dir.join(there)));
+                return Err(Error::new(ErrorKind::KeyExists, format!("{there} exists beside {n}, which would be {r}")).at(dir.join(there)));
             }
             moves.push((n.clone(), r));
         }
@@ -111,7 +111,7 @@ pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
     }
     // Written through the link, it would take this key in the other item it is of, too.
     if let Some((name, _)) = writes.iter().find(|(name, _)| dir.join(name).is_symlink()) {
-        return Err(Error::new("invalid_argument", format!("{name} is a link to a file another item may use, whose key would change too; put a copy in its place first")).at(dir.join(name)));
+        return Err(Error::new(ErrorKind::InvalidArgument, format!("{name} is a link to a file another item may use, whose key would change too; put a copy in its place first")).at(dir.join(name)));
     }
     Ok((moves, writes))
 }
@@ -121,16 +121,16 @@ pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
     // The key as the item spells it, whatever case it was asked for in: the files are named by it.
     let old = item.key.as_str();
     if !key::is_valid(new) {
-        return Err(Error::new("invalid_key", format!("{new:?} isn't a valid citation key (ASCII letters, digits, _ - and ., starting with a letter or digit)")));
+        return Err(Error::new(ErrorKind::InvalidKey, format!("{new:?} isn't a valid citation key (ASCII letters, digits, _ - and ., starting with a letter or digit)")));
     }
     if key::is_reserved(new) {
-        return Err(Error::new("invalid_key", format!("{new} is a name Windows reserves: no folder can have it there")));
+        return Err(Error::new(ErrorKind::InvalidKey, format!("{new} is a name Windows reserves: no folder can have it there")));
     }
     if new == old {
-        return Err(Error::new("invalid_argument", format!("the item is called {old} already")));
+        return Err(Error::new(ErrorKind::InvalidArgument, format!("the item is called {old} already")));
     }
     if item.outside {
-        return Err(Error::new("outside_project", format!("{old} is another project's, here by a link: rename it in its own ({})", item.dir.display())).at(&item.dir));
+        return Err(Error::new(ErrorKind::OutsideProject, format!("{old} is another project's, here by a link: rename it in its own ({})", item.dir.display())).at(&item.dir));
     }
     if !key::same(old, new) && lib.is_taken(new) {
         return Err(taken(new));
@@ -147,7 +147,7 @@ fn names_of(writes: Vec<(String, String)>) -> Vec<String> {
 }
 
 fn taken(new: &str) -> Error {
-    Error::new("key_exists", format!("the project has an item {new} already"))
+    Error::new(ErrorKind::KeyExists, format!("the project has an item {new} already"))
 }
 
 /// What the item in `from` going to `to` changes in it, from its files as they are now.
@@ -179,7 +179,7 @@ pub fn suggested(lib: &Library, item: &Item) -> Option<String> {
     key::of_entry(entry)?;
     // Taken: another item's key, or a collection beside the item (the folder it would be renamed
     // to), as the scan listed them. A loose file of that name beside it isn't known without
-    // looking: the rename then refuses it (`key_exists`) and says so.
+    // looking: the rename then refuses it (`KeyExists`) and says so.
     let beside = |k: &str| lib.collections.iter().any(|c| c.len() == item.collection.len() + 1 && c.starts_with(&item.collection) && c.last().is_some_and(|n| key::same(n, k)));
     let k = key::generate(Some(entry), None, |k| !key::same(k, &item.key) && (lib.is_taken(k) || beside(k)));
     (!key::same(&k, &item.key)).then_some(k)
@@ -225,7 +225,7 @@ impl RenamePlan {
         let _project = guard::projects([project.root.as_path()])?;
         let now = scan::folders(&project);
         if !now.items.contains(&what.from) {
-            return Err(Error::new("no_such_item", format!("{} moved or was renamed meanwhile", what.old)).at(&what.from));
+            return Err(Error::new(ErrorKind::NoSuchItem, format!("{} moved or was renamed meanwhile", what.old)).at(&what.from));
         }
         if !key::same(&what.old, &what.new) && now.keys().any(|k| key::same(&k, &what.new)) {
             return Err(taken(&what.new));

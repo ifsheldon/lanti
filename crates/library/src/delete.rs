@@ -17,7 +17,7 @@ use crate::project::Project;
 use crate::scan::{self, Library};
 use crate::takeout;
 use crate::tree::Moves;
-use crate::{Collection, Error, Item, Result, collection, guard, related};
+use crate::{Collection, Error, ErrorKind, Item, Result, collection, guard, related};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -67,19 +67,19 @@ pub struct Deleted {
 
 /// Only the project's own items are deleted from it.
 pub fn check_own(i: &Item) -> Result<()> {
-    (!i.outside).ok_or_else(|| Error::new("outside_project", format!("{} is another project's, here by a link: delete it in its own", i.key)).at(&i.dir))
+    (!i.outside).ok_or_else(|| Error::new(ErrorKind::OutsideProject, format!("{} is another project's, here by a link: delete it in its own", i.key)).at(&i.dir))
 }
 
 /// To delete the items in the folders `dirs` (a key may be two folders' by mistake) and the
-/// `collections` with all in them, as one: what is in two of them goes. `no_such_item` when a
-/// folder isn't an item of the project, `outside_project` for another's, `no_such_collection`.
+/// `collections` with all in them, as one: what is in two of them goes. `NoSuchItem` when a
+/// folder isn't an item of the project, `OutsideProject` for another's, `NoSuchCollection`.
 pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Collection]) -> Result<Plan> {
     let wanted: HashSet<&Path> = dirs.iter().map(PathBuf::as_path).collect();
     let found: Vec<&Item> = lib.items.iter().filter(|i| wanted.contains(i.dir.as_path())).collect();
     found.iter().try_for_each(|i| check_own(i))?;
     if found.len() < wanted.len() {
         let not = dirs.iter().find(|d| !found.iter().any(|i| i.dir == **d));
-        return Err(Error::new("no_such_item", format!("no item is in {}", not.map_or_default(|d| d.display().to_string()))));
+        return Err(Error::new(ErrorKind::NoSuchItem, format!("no item is in {}", not.map_or_default(|d| d.display().to_string()))));
     }
     let mut folders = Vec::new();
     for c in collections {
@@ -154,7 +154,7 @@ impl Plan {
     }
 
     /// Do it. An error when none of it was done, the project being held by someone else for too
-    /// long (`project_busy`); after that each item and folder has its own outcome.
+    /// long (`ProjectBusy`); after that each item and folder has its own outcome.
     pub fn apply(&self, trash: &impl Trash) -> Result<Deleted> {
         let _held = guard::projects([self.project.root.as_path()])?;
         // As it is now: an item linked elsewhere since the plan was made stays, there.
@@ -180,7 +180,7 @@ impl Plan {
         let there: HashSet<&Path> = now.items.iter().map(PathBuf::as_path).collect();
         for (dir, key) in &self.named {
             if !there.contains(dir.as_path()) {
-                out.items.push((dir.clone(), key.clone(), Err(Error::new("no_such_item", format!("{key} moved or was removed meanwhile")).at(dir))));
+                out.items.push((dir.clone(), key.clone(), Err(Error::new(ErrorKind::NoSuchItem, format!("{key} moved or was removed meanwhile")).at(dir))));
             } else if !self.folders.iter().any(|f| dir.starts_with(f)) {
                 out.items.push((dir.clone(), key.clone(), put(dir)));
             }

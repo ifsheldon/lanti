@@ -87,13 +87,22 @@ enum Reply {
     Opened(Vec<(String, Kept)>),
     /// What the store has of those of [`Cmd::ReadTo`] now.
     ReadTo(Vec<(String, Kept)>),
-    /// The store can't be had (its error code).
-    Unavailable(&'static str),
+    /// The store can't be had: the log says why.
+    Unavailable,
     /// It was damaged: a new one is in its place.
     Renewed,
     Searches(PathBuf, Vec<String>),
     FirstSeen(PathBuf, i64),
     Hashed(PathBuf, Option<String>),
+}
+
+/// Why there is no store.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Without {
+    /// None is wanted.
+    Off,
+    /// There should be one: the person is told, once.
+    Failed,
 }
 
 #[derive(Default)]
@@ -103,7 +112,7 @@ pub struct Remember {
     started: bool,
     loaded: bool,
     /// Why the store can't be had, once known; said once.
-    unavailable: Option<&'static str>,
+    unavailable: Option<Without>,
     said: bool,
     /// The store was damaged and a new one made, not said yet.
     renewed: bool,
@@ -222,7 +231,7 @@ impl Remember {
             return;
         }
         if !on {
-            self.unavailable = Some("off");
+            self.unavailable = Some(Without::Off);
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -239,12 +248,12 @@ impl Remember {
                 self.tx = Some(tx);
                 self.rx = Some(rrx);
             } else {
-                self.unavailable = Some("io");
+                self.unavailable = Some(Without::Failed);
             }
         }
         #[cfg(target_arch = "wasm32")]
         {
-            self.unavailable = Some("off");
+            self.unavailable = Some(Without::Off);
         }
     }
 
@@ -319,7 +328,7 @@ impl Backend {
                 // knew goes on without it.
                 Err(TryRecvError::Disconnected) => {
                     r.rx = None;
-                    replies.push(Reply::Unavailable("io"));
+                    replies.push(Reply::Unavailable);
                 }
             }
         }
@@ -352,7 +361,7 @@ impl Backend {
                 Reply::FirstSeen(root, t) => {
                     r.first_seen.insert(root, t);
                 }
-                Reply::Unavailable(code) => r.unavailable = Some(code),
+                Reply::Unavailable => r.unavailable = Some(Without::Failed),
                 Reply::Renewed => r.renewed = true,
                 Reply::Searches(p, list) => {
                     r.searches.insert(p, list);
@@ -365,7 +374,7 @@ impl Backend {
             }
         }
         // Said once, quietly: a neutral notice, no error (nothing is lost but convenience).
-        let say = r.unavailable.is_some_and(|code| !std::mem::replace(&mut r.said, true) && code != "off");
+        let say = r.unavailable.is_some_and(|why| !std::mem::replace(&mut r.said, true) && why != Without::Off);
         let renewed = std::mem::take(&mut r.renewed);
         if some {
             r.rev += 1;

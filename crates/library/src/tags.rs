@@ -5,7 +5,7 @@
 
 use crate::item::Item;
 use crate::scan::Library;
-use crate::{Error, Result, edit};
+use crate::{Error, ErrorKind, Result, edit};
 use std::path::PathBuf;
 
 /// Tags put on an item, and taken off it.
@@ -61,7 +61,7 @@ impl Change {
 pub fn name(typed: &str) -> Result<String> {
     let tag = typed.trim();
     if tag.is_empty() {
-        return Err(Error::new("invalid_argument", "a tag can't be empty"));
+        return Err(Error::new(ErrorKind::InvalidArgument, "a tag can't be empty"));
     }
     Ok(tag.to_string())
 }

@@ -2,6 +2,7 @@
 //! (XFDF, or the annotations a PDF's pages have). `lanti-library` reads and writes XFDF,
 //! `lanti-library-pdf`'s `own` does the rest; this wires them to arguments and output.
 
+use crate::cmd::library::exits::Own;
 use super::{annotation_value, item_named, rel_file};
 use crate::Global;
 use crate::cmd::library::common::warn;
@@ -130,7 +131,7 @@ fn open(input: &Input, password: Option<&str>) -> Result<Pdf, Fail> {
 /// The marks a PDF brings, or why the person has to choose.
 fn bring(input: &Input, password: Option<&str>, hidden: &[&str], which: Option<FromArg>) -> Result<exchange::Brought, Fail> {
     let brought = open(input, password)?.bring(hidden, which.map(Source::from)).map_err(|Differs(n)| {
-        Fail::of("annotations_differ", format!("{}: the XFDF in it and its pages differ in {n} annotations: another program changed or deleted them since it was exported", input.name))
+        Fail::of(Own::AnnotationsDiffer, format!("{}: the XFDF in it and its pages differ in {n} annotations: another program changed or deleted them since it was exported", input.name))
             .hint("--from pages takes what the pages show now, --from embedded what was exported")
     })?;
     if let Some(e) = &brought.unread {

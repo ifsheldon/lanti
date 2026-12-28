@@ -2,13 +2,10 @@
 
 use crate::library::wake;
 use crate::windows::{Id, Windows};
-use lanti_library::Error;
+use lanti_library::{Error, ErrorKind};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
-
-/// `Error::code` of work that panicked (`errors` has its words).
-pub const PANICKED: &str = "panicked";
 
 /// One piece of work on a thread of its own. It always answers: `Err` when no thread could be
 /// had for it, or when it panicked, which without this would leave whoever waits for it waiting
@@ -28,7 +25,7 @@ impl<T: Send + 'static> Job<T> {
             }
         });
         if let Err(e) = spawned
-            && none.send(Err(Error::new("io", e.to_string()))).is_ok()
+            && none.send(Err(Error::new(ErrorKind::Io, e.to_string()))).is_ok()
         {
             wake();
         }
@@ -77,9 +74,10 @@ impl<T: Send + 'static> Asked<T> {
     }
 }
 
-/// What `work` gives, or its panic as an error: for a thread that has more to do after it.
+/// What `work` gives, or its panic as an error (`ErrorKind::Internal`): for a thread that has more to
+/// do after it.
 /// (The panic itself is in the log already, by the app's hook.)
 pub fn guarded<T>(work: impl FnOnce() -> T) -> Result<T, Error> {
     // Nothing of it is used after a panic: what it had is dropped with it.
-    catch_unwind(AssertUnwindSafe(work)).map_err(|_panic| Error::new(PANICKED, "something went wrong inside the app"))
+    catch_unwind(AssertUnwindSafe(work)).map_err(|_panic| Error::new(ErrorKind::Internal, "something went wrong inside the app"))
 }

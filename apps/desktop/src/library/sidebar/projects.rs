@@ -6,7 +6,7 @@ use crate::library::backend::{Known, trash};
 use crate::library::errors::{why, why_at};
 use crate::library::{Failed, Load, export, ingest, save_prefs, show};
 use crate::app::App;
-use lanti_library::Project;
+use lanti_library::{ErrorKind, Project};
 use lanti_library::registry::{Adoption, AsGlobal, Damaged, KnownProject, Registry};
 use rune::Tx;
 use std::path::{Path, PathBuf};
@@ -170,7 +170,7 @@ impl Refused {
 /// Take `dir` as a project, making one there unless it is one, and add it to the registry. A
 /// folder the system keeps the app out of is refused here, where another can be chosen.
 pub fn use_folder(dir: &Path, global: AsGlobal, damaged: Damaged) -> lanti_library::Result<()> {
-    let path = registry_path().ok_or_else(|| lanti_library::Error::new("io", "no config folder"))?;
+    let path = registry_path().ok_or_else(|| lanti_library::Error::new(ErrorKind::Io, "no config folder"))?;
     let adoption = Adoption::begin(&path, damaged)?;
     Project::open_or_make(dir, crate::brand::PROJECT_FILE)?;
     if let Some(kept) = adoption.finish(dir, None, global)? {

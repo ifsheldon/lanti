@@ -15,6 +15,7 @@
 //! the file's; any other that reads as an object number is one of the PDF's own annotations,
 //! which are read-only on an item.
 
+use crate::cmd::library::exits::Own;
 use super::{LibAnnotateDoc, rel_file};
 use crate::cmd::annotate::{AnnotateAddArgs, AnnotateDeleteArgs, AnnotateEditArgs, AnnotateMoveArgs, box_of, dash_of, font_spec, parse_xy, shape_of};
 use crate::cmd::edit::EditFiles;
@@ -25,7 +26,7 @@ use crate::input::Input;
 use crate::out::{BIN, Fail, line, print_json};
 use reader_core::Document;
 use lanti_library::annotate;
-use lanti_library::{Annotation, Json, Run, time};
+use lanti_library::{Annotation, ErrorKind, Json, Run, time};
 use lanti_library_pdf::markup as records;
 use lanti_library_pdf::space::PageSpace;
 use reader_ops::edit::annots::{self, Markup, Shape};
@@ -48,7 +49,7 @@ fn copy_hint(r: &ItemRef) -> String {
 /// An option the annotation file has no place for, refused rather than dropped.
 fn no_place(r: &ItemRef, flags: &[(&str, bool)]) -> Result<(), Fail> {
     let given: Vec<&str> = flags.iter().filter(|(_, g)| *g).map(|(f, _)| *f).collect();
-    given.is_empty().ok_or_else(|| Fail::of("not_in_annotation_file", format!("{} {} no place in {}'s annotation file (it keeps kind, look, place, comment and by)", given.join(", "), if given.len() == 1 { "has" } else { "have" }, r.item.key)).hint(copy_hint(r)))
+    given.is_empty().ok_or_else(|| Fail::of(Own::NotInAnnotationFile, format!("{} {} no place in {}'s annotation file (it keeps kind, look, place, comment and by)", given.join(", "), if given.len() == 1 { "has" } else { "have" }, r.item.key)).hint(copy_hint(r)))
 }
 
 /// A colour given for a mark of `kind`: a name (the app's shade of it for that kind) or `#rrggbb`.
@@ -167,9 +168,9 @@ fn record(r: &ItemRef, id: &str, page: usize) -> Result<Annotation, Fail> {
     let mut it = id.split_whitespace();
     let pdf_ref = it.next().is_some_and(|n| n.parse::<u32>().is_ok()) && it.next().is_none_or(|g| g.parse::<u16>().is_ok()) && it.next().is_none();
     if pdf_ref {
-        return Err(Fail::of("read_only", format!("annotation {id} is the PDF's own, and a library attachment's own annotations are read-only")).hint(copy_hint(r)));
+        return Err(Fail::of(Own::ReadOnly, format!("annotation {id} is the PDF's own, and a library attachment's own annotations are read-only")).hint(copy_hint(r)));
     }
-    Err(Fail::of("no_such_annotation", format!("no annotation {id} in {}", rel_file(r).display())).hint(format!("`{BIN} annotations @{}` lists them with their ids", r.item.key)))
+    Err(Fail::of(ErrorKind::NoSuchAnnotation, format!("no annotation {id} in {}", rel_file(r).display())).hint(format!("`{BIN} annotations @{}` lists them with their ids", r.item.key)))
 }
 
 /// A record as it is drawn, in its page's space, with the rectangle around it.
@@ -336,5 +337,5 @@ pub fn sign(files: &EditFiles) -> Option<Result<(), Fail>> {
         Ok(r) => r,
         Err(e) => return Some(Err(e)),
     };
-    Some(Err(Fail::of("library_attachment", format!("{}'s attachment {} is in the library: a signature changes the page, and a library attachment is never changed", r.item.key, r.file)).hint(copy_hint(&r))))
+    Some(Err(Fail::of(Own::LibraryAttachment, format!("{}'s attachment {} is in the library: a signature changes the page, and a library attachment is never changed", r.item.key, r.file)).hint(copy_hint(&r))))
 }

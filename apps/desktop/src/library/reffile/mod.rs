@@ -43,6 +43,7 @@ use lanti_library::columns::Column;
 use lanti_library::ingest::dup;
 use lanti_library::listing::Sort;
 use lanti_library::reffile::RefFile;
+use lanti_library::ErrorKind;
 use reader_i18n::t;
 use rune::Tx;
 use rune_kit::{SortDir, TableState};
@@ -355,9 +356,9 @@ fn change(s: &mut App, id: u64, make: impl FnOnce(&RefFile) -> lanti_library::Re
     let Some(d) = find(s, id) else { return Ok(()) };
     d.change(make).map(|_| ()).map_err(|e| {
         tracing::debug!("a reference file wasn't changed: {e}");
-        match e.code {
-            "key_exists" => t::library_file_key_taken().to_string(),
-            _ if e.message.contains("brace") => t::library_braces().to_string(),
+        match e.kind {
+            ErrorKind::KeyExists => t::library_file_key_taken().to_string(),
+            ErrorKind::UnbalancedBraces => t::library_braces().to_string(),
             _ => errors::why(&e),
         }
     })

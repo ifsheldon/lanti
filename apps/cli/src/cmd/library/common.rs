@@ -3,7 +3,7 @@
 
 use super::ProjectArgs;
 use crate::brand;
-use crate::meta::exit_of;
+use super::exits::{Exit, Own};
 use crate::out::{BIN, Fail, about, err_line, note};
 use lanti_library::columns::{Column, Date};
 pub(super) use lanti_library::project::rel;
@@ -11,7 +11,7 @@ use lanti_library::item::{BIB_FILE, is_own_file};
 use lanti_library::link::Unlinked;
 use lanti_library::listing::short_people;
 use lanti_library::transfer::{self, What};
-use lanti_library::{Collection, Entry, Error, Item, Library, Person, Project, Registry, scan};
+use lanti_library::{Collection, Entry, Error, ErrorKind, Item, Library, Person, Project, Registry, scan};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -23,28 +23,31 @@ pub(super) fn warn(s: impl AsRef<str>) {
 }
 
 impl Fail {
-    /// The failure `code`, with the exit status the table that `commands` documents gives it
-    /// (`meta.rs`).
-    pub(crate) fn of(code: &'static str, message: impl Into<String>) -> Self {
-        Self::new(code, exit_of(code), message)
+    /// A failure of `kind`, with its word and exit status ([`super::exits`]).
+    pub(crate) fn of(kind: impl Exit, message: impl Into<String>) -> Self {
+        Self::new(kind.word(), kind.exit(), message)
+    }
+
+    pub(crate) fn is(&self, kind: impl Exit) -> bool {
+        self.code == kind.word()
     }
 }
 
 /// The library's errors as the CLI's, with a hint where one helps.
 pub(crate) fn fail(e: lanti_library::Error) -> Fail {
-    let hint = match e.code {
+    let hint = match e.kind {
         _ if e.half_done => Some(format!("`{BIN} lib check` shows what is where")),
-        "not_a_project" => Some(format!("`{BIN} lib init` makes one here; --project DIR or --global picks another")),
-        "no_such_item" => Some(format!("`{BIN} lib list` lists the keys")),
-        "duplicate_key" => Some(format!("`{BIN} lib check` lists the problems")),
+        ErrorKind::NotAProject => Some(format!("`{BIN} lib init` makes one here; --project DIR or --global picks another")),
+        ErrorKind::NoSuchItem => Some(format!("`{BIN} lib list` lists the keys")),
+        ErrorKind::DuplicateKey => Some(format!("`{BIN} lib check` lists the problems")),
         // Of the project's own files: `lib check` doesn't read one that was given.
-        "unparseable" if e.path.as_deref().is_some_and(|p| is_own_file(p, brand::PROJECT_FILE)) => Some(format!("`{BIN} lib check` lists the problems")),
-        "encrypted" => Some("give its password with --password-file PATH or --password-stdin".to_string()),
-        "changed" => Some("run it again".to_string()),
-        "network" | "unavailable" => Some("the network or the service failed: try again later".to_string()),
+        ErrorKind::Unparseable if e.path.as_deref().is_some_and(|p| is_own_file(p, brand::PROJECT_FILE)) => Some(format!("`{BIN} lib check` lists the problems")),
+        ErrorKind::Encrypted => Some("give its password with --password-file PATH or --password-stdin".to_string()),
+        ErrorKind::Changed => Some("run it again".to_string()),
+        ErrorKind::Network | ErrorKind::Unavailable => Some("the network or the service failed: try again later".to_string()),
         _ => None,
     };
-    let mut f = Fail::of(e.code, e.message);
+    let mut f = Fail::of(e.kind, e.message);
     if let Some(p) = &e.path {
         f = f.file(&p.to_string_lossy());
     }
@@ -84,8 +87,8 @@ impl ErrorDoc {
 
 /// The end of a command that has reported each thing that failed: the exit status is what is left
 /// to give, and there is none when nothing did.
-pub(super) fn ended(first_exit: Option<u8>, code: &'static str) -> Result<(), Fail> {
-    first_exit.map_or(Ok(()), |exit| Err(Fail { reported: true, ..Fail::new(code, exit, "") }))
+pub(super) fn ended(first_exit: Option<u8>) -> Result<(), Fail> {
+    first_exit.map_or(Ok(()), |exit| Err(Fail { reported: true, ..Fail::new("failed", exit, "") }))
 }
 
 pub(super) fn registry_path() -> Option<PathBuf> {
@@ -119,7 +122,7 @@ pub(super) fn find_project(at: &ProjectArgs) -> Result<Project, Fail> {
 }
 
 pub(super) fn global_project() -> Result<Project, Fail> {
-    let g = registry()?.global().ok_or_else(|| Fail::of("no_global_project", "no global project is set").hint(format!("`{BIN} lib init DIR --set-global` makes one")))?;
+    let g = registry()?.global().ok_or_else(|| Fail::of(Own::NoGlobalProject, "no global project is set").hint(format!("`{BIN} lib init DIR --set-global` makes one")))?;
     Project::open(&g, brand::PROJECT_FILE).map_err(fail)
 }
 
@@ -131,14 +134,14 @@ pub(super) fn given_collection(path: Option<&str>) -> Result<Collection, Fail> {
 /// What `arg` names in `lib`: with a `/` in it a collection; else the item of that key
 /// (`@KEY` too), or the collection of that name at the top. One that is both is refused.
 pub(super) fn what_named(lib: &Library, arg: &str) -> lanti_library::Result<What> {
-    let invalid = |m: String| Error::new("invalid_argument", m);
+    let invalid = |m: String| Error::new(ErrorKind::InvalidArgument, m);
     if arg.contains('/') {
         let parts = lib.collection(arg)?;
         if parts.is_empty() {
             return Err(invalid(format!("`{arg}` is the whole project: name the collections and items in it")));
         }
         return match transfer::check_collection(lib, &parts) {
-            Err(e) if arg.starts_with('@') && e.code == "no_such_collection" => Err(invalid(format!("`{arg}` is a file of an item, and this takes items (KEY or @KEY) and collections"))),
+            Err(e) if arg.starts_with('@') && e.kind == ErrorKind::NoSuchCollection => Err(invalid(format!("`{arg}` is a file of an item, and this takes items (KEY or @KEY) and collections"))),
             found => found.map(|()| What::Collection(parts)),
         };
     }
@@ -151,8 +154,8 @@ pub(super) fn what_named(lib: &Library, arg: &str) -> lanti_library::Result<What
         (false, Some(c)) => Ok(What::Collection(c)),
         (false, None) => Err(match lib.find(k) {
             // A folder that can't be read: it may be in there.
-            Err(e) if e.code != "no_such_item" => e,
-            _ => Error::new("no_such_item", format!("no item or collection {arg} in the project at {}", lib.project.root.display())),
+            Err(e) if e.kind != ErrorKind::NoSuchItem => e,
+            _ => Error::new(ErrorKind::NoSuchItem, format!("no item or collection {arg} in the project at {}", lib.project.root.display())),
         }),
     }
 }
@@ -319,7 +322,7 @@ pub(super) fn warn_of_links(bad: &[BadLinkDoc], dry_run: bool, first_exit: &mut 
             false if crossrefs == bad.len() => format!("the rest is done, but {what} couldn't be put right (exit status 1)"),
             false => format!("the rest is done, but {what} couldn't be put right (exit status 1); `{BIN} lib check` lists the links that lead nowhere"),
         });
-        *first_exit = Some(exit_of("bad_links"));
+        *first_exit = Some(Own::BadLinks.exit());
     }
 }
 

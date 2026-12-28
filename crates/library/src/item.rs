@@ -7,7 +7,7 @@ use crate::lock::{Lock, LockEntry};
 use crate::metadata::Metadata;
 use crate::project::Project;
 use crate::scan::{Changed, Places};
-use crate::{Collection, Error, Result};
+use crate::{Collection, Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
 
 pub const BIB_FILE: &str = "ref.bib";
@@ -469,11 +469,11 @@ fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) {
 }
 
 /// One of the item's files in `dir`, read and parsed now: `None` when it isn't there, an
-/// `unparseable` error at the file when it doesn't parse. What every edit starts from.
+/// `Unparseable` error at the file when it doesn't parse. What every edit starts from.
 fn read_parsed<T>(dir: &Path, name: &str, parse: impl FnOnce(&str) -> std::result::Result<T, String>) -> Result<Option<T>> {
     let path = dir.join(name);
     match read_opt(&path)? {
-        Some(s) => parse(&s).map(Some).map_err(|e| Error::new("unparseable", e).at(&path)),
+        Some(s) => parse(&s).map(Some).map_err(|e| Error::new(ErrorKind::Unparseable, e).at(&path)),
         None => Ok(None),
     }
 }
@@ -495,7 +495,7 @@ pub fn read_lock(dir: &Path) -> Result<Lock> {
 
 /// `ref.bib` in `dir`: its text and entry, read now.
 pub fn read_bib(dir: &Path) -> Result<(String, Entry)> {
-    read_parsed(dir, BIB_FILE, |s| Entry::parse_one(s).map(|e| (s.to_string(), e)).map_err(|e| e.to_string()))?.ok_or_else(|| Error::new("unparseable", "missing").at(dir.join(BIB_FILE)))
+    read_parsed(dir, BIB_FILE, |s| Entry::parse_one(s).map(|e| (s.to_string(), e)).map_err(|e| e.to_string()))?.ok_or_else(|| Error::new(ErrorKind::Unparseable, "missing").at(dir.join(BIB_FILE)))
 }
 
 /// Write an item's `ref.bib`: the entry in the canonical form, and whatever the file has around it
@@ -526,7 +526,7 @@ pub fn write_lock(dir: &Path, l: &Lock) -> Result<()> {
     write_atomic(&dir.join(LOCK_FILE), l.to_string().as_bytes())
 }
 
-/// Refused (`invalid_argument`) with a number that isn't finite: it wouldn't read again.
+/// Refused (`InvalidArgument`) with a number that isn't finite: it wouldn't read again.
 pub fn write_annotations(dir: &Path, a: &AnnotationFile) -> Result<()> {
     crate::annotate::check_numbers(&a.annotations)?;
     write_atomic(&dir.join(ANNOTATION_FILE), a.to_string().as_bytes())

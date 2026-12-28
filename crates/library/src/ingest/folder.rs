@@ -4,7 +4,7 @@
 
 use super::{AddOptions, Input, Request};
 use crate::project::Project;
-use crate::{Collection, Error, Result, collection};
+use crate::{Collection, Error, ErrorKind, Result, collection};
 use std::path::{Path, PathBuf};
 
 /// What a folder has to add.
@@ -37,19 +37,19 @@ impl Found {
 
 /// The PDFs in `dir` and the folders below it, by name (`.pdf`), to be added to `project`. What is
 /// hidden isn't looked at, nor folders that are links, projects (`marker` is in them) or `project`'s
-/// own reference directories. `is_project` when `dir` is a project, `invalid_argument` when it is
+/// own reference directories. `IsProject` when `dir` is a project, `InvalidArgument` when it is
 /// in `project`'s library.
 pub fn look(dir: &Path, project: &Project, marker: &str) -> Result<Found> {
     let real = dir.canonicalize().map_err(|e| Error::io(dir, e))?;
     if !real.is_dir() {
-        return Err(Error::new("invalid_argument", format!("{} isn't a folder", dir.display())).at(dir));
+        return Err(Error::new(ErrorKind::InvalidArgument, format!("{} isn't a folder", dir.display())).at(dir));
     }
     if real.join(marker).is_file() {
-        return Err(Error::new("is_project", format!("{} is a project, not a folder of PDFs", dir.display())).at(dir));
+        return Err(Error::new(ErrorKind::IsProject, format!("{} is a project, not a folder of PDFs", dir.display())).at(dir));
     }
     let own: Vec<PathBuf> = project.refs_dirs().into_iter().filter_map(|(_, r)| r.canonicalize().ok()).collect();
     if own.iter().any(|r| real.starts_with(r)) {
-        return Err(Error::new("invalid_argument", format!("{} is in this project's library already", dir.display())).at(dir));
+        return Err(Error::new(ErrorKind::InvalidArgument, format!("{} is in this project's library already", dir.display())).at(dir));
     }
     let mut found = Found::default();
     let mut todo = vec![(real, Collection::default())];

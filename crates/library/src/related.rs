@@ -19,7 +19,7 @@ use crate::link::Unlinked;
 use crate::marker::{ProjectConfig, Wrong};
 use crate::project::Project;
 use crate::scan::Library;
-use crate::{Error, Item, Result, Run, fsio, guard, key, toml_list};
+use crate::{Error, ErrorKind, Item, Result, Run, fsio, guard, key, toml_list};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use toml_edit::{Array, DocumentMut, Value};
 
@@ -245,13 +245,13 @@ impl Change {
 }
 
 /// The relations of the project as they are on disk changed by `f`, and written when it changes
-/// them; what changed. `invalid_project` when the marker file has to be put right by hand first.
+/// them; what changed. `InvalidProject` when the marker file has to be put right by hand first.
 fn change(project: &Project, run: Run, f: impl FnOnce(&mut Pairs)) -> Result<Change> {
     let _held = run.is_real().then(|| guard::projects([project.root.as_path()])).transpose()?;
     let path = project.marker_path();
     let text = fsio::read_opt(&path)?.unwrap_or_default();
     let config = ProjectConfig::parse(&text);
-    let unsound = |why: String| Error::new("invalid_project", why).at(&path);
+    let unsound = |why: String| Error::new(ErrorKind::InvalidProject, why).at(&path);
     let now = Pairs::of(&config.related).ok_or_else(|| unsound("it relates more items to each other than can be changed here".to_string()))?;
     let mut after = now.clone();
     f(&mut after);
@@ -319,7 +319,7 @@ fn own<'a>(lib: &'a Library, keys: &[String]) -> Result<Vec<&'a Item>> {
     for k in keys {
         let i = lib.find(k)?;
         if i.outside {
-            return Err(Error::new("outside_project", format!("{} is another project's, here by a link: only items of one project can be related", i.key)).at(&i.dir));
+            return Err(Error::new(ErrorKind::OutsideProject, format!("{} is another project's, here by a link: only items of one project can be related", i.key)).at(&i.dir));
         }
         if !out.iter().any(|o| o.dir == i.dir) {
             out.push(i);
@@ -344,10 +344,10 @@ pub fn relate(lib: &mut Library, keys: &[String], run: Run) -> Result<Change> {
     let _held = hold(lib, run)?;
     let items = own(lib, keys)?;
     if items.len() < 2 {
-        return Err(Error::new("invalid_argument", "name two items at least: they are related to each other"));
+        return Err(Error::new(ErrorKind::InvalidArgument, "name two items at least: they are related to each other"));
     }
     if items.len() > MOST {
-        return Err(Error::new("invalid_argument", format!("{} items are too many to relate to each other: {MOST} at most", items.len())));
+        return Err(Error::new(ErrorKind::InvalidArgument, format!("{} items are too many to relate to each other: {MOST} at most", items.len())));
     }
     let group: Group = items.iter().map(|i| i.key.clone()).collect();
     change(&lib.project, run, |p| p.join(&group))

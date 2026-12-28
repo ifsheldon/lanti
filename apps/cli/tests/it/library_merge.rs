@@ -5,7 +5,7 @@
 use crate::common::*;
 use crate::library::{project, put, snapshot};
 use lanti_library::combine::{self, How, What};
-use lanti_library::{Error, Project, delete, scan};
+use lanti_library::{Error, ErrorKind, Project, delete, scan};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -16,7 +16,7 @@ struct Bin(PathBuf, bool);
 impl delete::Trash for Bin {
     fn put(&self, dir: &Path) -> Result<(), Error> {
         if self.1 {
-            return Err(Error::new("trash", "full"));
+            return Err(Error::new(ErrorKind::Trash, "full"));
         }
         std::fs::create_dir_all(&self.0).unwrap();
         std::fs::rename(dir, self.0.join(dir.file_name().unwrap())).map_err(|e| Error::io(dir, e))
@@ -144,7 +144,7 @@ fn two_items_become_one_and_two_again() {
 
     // With a trash that takes nothing, nothing is merged.
     let again = || combine::plan(&p, &combine::read(&p, &[dir.join("refs/nlp/pre2018"), dir.join("refs/reading/bert2019")]).unwrap(), &choice).unwrap().apply().unwrap();
-    assert_eq!(again().finish(&Bin(bin.0.clone(), true)).unwrap_err().code, "trash");
+    assert_eq!(again().finish(&Bin(bin.0.clone(), true)).unwrap_err().kind, ErrorKind::Trash);
     assert_eq!(differ(&snapshot(&dir), &before), none);
 
     let done = again().finish(&bin).unwrap();
@@ -163,7 +163,7 @@ fn two_items_become_one_and_two_again() {
     let plan = combine::plan(&p, &sources, &combine::suggest(&sources)).unwrap();
     std::fs::write(one.join("ref.bib"), format!("{bib}% more\n")).unwrap();
     let now = snapshot(&dir);
-    assert_eq!(plan.apply().unwrap_err().code, "changed");
+    assert_eq!(plan.apply().unwrap_err().kind, ErrorKind::Changed);
     assert_eq!(differ(&snapshot(&dir), &now), none);
 }
 

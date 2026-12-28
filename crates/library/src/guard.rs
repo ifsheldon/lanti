@@ -15,7 +15,7 @@
 //! than not at all.
 
 use crate::item::BIB_FILE;
-use crate::{Error, Result};
+use crate::{Error, ErrorKind, Result};
 use std::cell::{Cell, RefCell};
 use std::fs::{File, TryLockError};
 use std::marker::PhantomData;
@@ -88,7 +88,7 @@ fn open(dir: &Path, what: &str, digits: usize) -> Option<File> {
     std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(locks.join(name)).ok()
 }
 
-/// `f`, opened for `at`, locked: once another writer lets go, or `project_busy` when it doesn't
+/// `f`, opened for `at`, locked: once another writer lets go, or `ProjectBusy` when it doesn't
 /// within `patience`. `None` where there are no locks (some network file systems).
 fn wait(f: Option<File>, at: &Path, patience: Duration) -> Result<Option<File>> {
     let Some(f) = f else { return Ok(None) };
@@ -98,14 +98,14 @@ fn wait(f: Option<File>, at: &Path, patience: Duration) -> Result<Option<File>> 
         match f.try_lock() {
             Ok(()) => return Ok(Some(f)),
             Err(TryLockError::WouldBlock) if since.get_or_insert_with(Instant::now).elapsed() < patience => std::thread::sleep(Duration::from_millis(3)),
-            Err(TryLockError::WouldBlock) => return Err(Error::new("project_busy", "another program is changing this; try again in a moment").at(at)),
+            Err(TryLockError::WouldBlock) => return Err(Error::new(ErrorKind::ProjectBusy, "another program is changing this; try again in a moment").at(at)),
             Err(TryLockError::Error(_)) => return Ok(None),
         }
     }
 }
 
 /// The item folder `dir`, for as long as the guard is held. Never held twice by one thread.
-/// `project_busy` when another writer doesn't let go in time ([`hurry`]).
+/// `ProjectBusy` when another writer doesn't let go in time ([`hurry`]).
 pub fn item(dir: &Path) -> Result<Guard> {
     Ok(Guard { _file: wait(open(dir, "", 2), dir, ITEM_PATIENCE.get())? })
 }
@@ -134,7 +134,7 @@ pub fn bib(path: &Path) -> Result<Guard> {
 /// The projects at `roots`, for making, moving, renaming or removing folders in them. In one
 /// order whoever asks, so two writers with the same two projects never wait for each other; all
 /// that will be needed are asked for at once. One this thread holds already is held on.
-/// `project_busy` when another writer doesn't let go in time.
+/// `ProjectBusy` when another writer doesn't let go in time.
 pub fn projects<'a>(roots: impl IntoIterator<Item = &'a Path>) -> Result<Projects> {
     let mut wanted: Vec<PathBuf> = roots.into_iter().map(|r| r.canonicalize().unwrap_or_else(|_| r.to_path_buf())).collect();
     wanted.sort();

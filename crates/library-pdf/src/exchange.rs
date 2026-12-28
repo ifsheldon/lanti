@@ -6,7 +6,7 @@ use crate::own::{Mark, Own, read};
 use crate::space::PageSpace;
 use crate::{ocr, of_engine};
 use lanti_library::incoming::{self, BroughtIn, Index, close_in};
-use lanti_library::{Annotation, AnnotationFile, Error, Json, Result, Run, annotate, look, xfdf};
+use lanti_library::{Annotation, AnnotationFile, Error, ErrorKind, Json, Result, Run, annotate, look, xfdf};
 use reader_core::Document;
 use reader_ops::edit::attachments::{AttachmentSpec, add_attachment, remove_attachment};
 use reader_ops::edit::{EditDoc, open_engine};
@@ -119,7 +119,7 @@ impl Pdf {
     /// One that is open already, with this password. What was recognised on its scanned pages
     /// (`ocr::apply`) is there for the marks on them when `doc` has it.
     pub fn of(doc: &Document, password: Option<&str>) -> Result<Pdf> {
-        let engine = doc.engine_pdf().ok_or_else(|| Error::new("unsupported", "its annotations can't be read here"))?;
+        let engine = doc.engine_pdf().ok_or_else(|| Error::new(ErrorKind::Unsupported, "its annotations can't be read here"))?;
         let edit = open_engine(engine, password, None).map_err(of_engine)?;
         Ok(Pdf { doc: doc.clone(), edit })
     }

@@ -1,6 +1,8 @@
 //! `paths`: where the app and this command keep what isn't in a project, and which project a library
 //! command run here would use.
 
+use lanti_library::ErrorKind;
+use super::exits::Own;
 use super::common::{global_project, path_str, project, registry_path, warn};
 use super::{ProjectArgs, schema};
 use crate::out::{Fail, line, print_json};
@@ -83,7 +85,7 @@ pub fn run(a: &PathsArgs, g: &Global) -> Result<(), Fail> {
         None => Name::value_variants().iter().filter_map(|n| match find(*n, &g.project) {
             Ok(p) => Some((*n, p)),
             Err(e) => {
-                if !matches!(e.code, "not_a_project" | "no_global_project") {
+                if !e.is(ErrorKind::NotAProject) && !e.is(Own::NoGlobalProject) {
                     warn(format!("{}{}", e.file.map_or_default(|f| format!("{f}: ")), e.message));
                 }
                 None

@@ -2,9 +2,9 @@
 //! the target, are synced, and the file is renamed over the target, so git, a sync service or
 //! the app watching the folder sees the old file or the new one, never half of one.
 
-use crate::{Error, Result};
+use crate::{Error, ErrorKind, Result};
 use std::fs::{File, Metadata, Permissions};
-use std::io::{ErrorKind, Read, Seek, Write};
+use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -18,7 +18,7 @@ pub fn read_opt(path: &Path) -> Result<Option<String>> {
 /// coding `ref_formats::decode` knows.
 pub(crate) fn read_foreign(path: &Path) -> Result<Option<String>> {
     let Some((b, _)) = read_bytes(path)? else { return Ok(None) };
-    ref_formats::decode(&b).map(|t| Some(t.into_owned())).ok_or_else(|| Error::new("unparseable", "it isn't UTF-8 text: save it as UTF-8 and add it again").at(path))
+    ref_formats::decode(&b).map(|t| Some(t.into_owned())).ok_or_else(|| Error::new(ErrorKind::Unparseable, "it isn't UTF-8 text: save it as UTF-8 and add it again").at(path))
 }
 
 /// The most a text file is read of: far more than any reference file or annotation file comes to,
@@ -32,7 +32,7 @@ pub(crate) fn open(path: &Path) -> std::io::Result<(File, Metadata)> {
         // Not `is_dir`: devices, pipes and sockets are what this is for.
         #[expect(clippy::filetype_is_file, reason = "whatever isn't a plain file is refused, links having been followed")]
         let is = meta.file_type().is_file();
-        is.ok_or_else(|| std::io::Error::new(ErrorKind::InvalidInput, "isn't a regular file")).map(|()| meta)
+        is.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "isn't a regular file")).map(|()| meta)
     };
     // Before it is opened too: opening a pipe waits until someone writes to it.
     #[cfg(unix)]
@@ -45,7 +45,7 @@ pub(crate) fn open(path: &Path) -> std::io::Result<(File, Metadata)> {
 /// The file's text and when it last changed (Unix seconds), `None` when it doesn't exist.
 pub(crate) fn read_with_time(path: &Path) -> Result<Option<(String, Option<i64>)>> {
     let Some((b, at)) = read_bytes(path)? else { return Ok(None) };
-    String::from_utf8(b).map(|s| Some((s, at))).map_err(|e| Error::new("unparseable", format!("not UTF-8 text (from byte {})", e.utf8_error().valid_up_to())).at(path))
+    String::from_utf8(b).map(|s| Some((s, at))).map_err(|e| Error::new(ErrorKind::Unparseable, format!("not UTF-8 text (from byte {})", e.utf8_error().valid_up_to())).at(path))
 }
 
 /// The file's bytes and when it last changed. The time is the open file's, from the one `fstat`
@@ -57,14 +57,14 @@ fn read_bytes(path: &Path) -> Result<Option<(Vec<u8>, Option<i64>)>> {
         let mut b = Vec::with_capacity(usize::try_from(meta.len().min(MAX_TEXT)).unwrap_or(0));
         // One past the most, to see that there is more.
         if f.take(MAX_TEXT + 1).read_to_end(&mut b)? as u64 > MAX_TEXT {
-            return Err(std::io::Error::new(ErrorKind::FileTooLarge, format!("is larger than {} MB", MAX_TEXT >> 20)));
+            return Err(io::Error::new(io::ErrorKind::FileTooLarge, format!("is larger than {} MB", MAX_TEXT >> 20)));
         }
         Ok((b, at))
     };
     match read() {
         Ok(read) => Ok(Some(read)),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-        Err(e) if matches!(e.kind(), ErrorKind::InvalidInput | ErrorKind::FileTooLarge) => Err(Error::new("unparseable", e.to_string()).at(path)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) if matches!(e.kind(), io::ErrorKind::InvalidInput | io::ErrorKind::FileTooLarge) => Err(Error::new(ErrorKind::Unparseable, e.to_string()).at(path)),
         Err(e) => Err(Error::io(path, e)),
     }
 }
@@ -166,7 +166,7 @@ fn beside(path: &Path, ending: &str, permissions: Option<Permissions>, bytes: &[
 /// skipped by every listing.
 fn drop_beside(new: &Path, e: Error) -> Error {
     match std::fs::remove_file(new) {
-        Err(rm) if rm.kind() != ErrorKind::NotFound => e.also(format!("and {} was left behind ({rm})", new.display())),
+        Err(rm) if rm.kind() != io::ErrorKind::NotFound => e.also(format!("and {} was left behind ({rm})", new.display())),
         _ => e,
     }
 }
@@ -205,12 +205,12 @@ fn target(path: &Path, any_link: bool) -> Result<(PathBuf, Option<Permissions>)>
             return Ok((if any_link { led_to(path) } else { to }, None));
         };
         if !any_link && led.file_name() != path.file_name() {
-            return Err(Error::new("io", format!("is a link to a file of another name ({}), and isn't written through", led.display())).at(path));
+            return Err(Error::new(ErrorKind::Io, format!("is a link to a file of another name ({}), and isn't written through", led.display())).at(path));
         }
         (to, meta) = (led, there);
     }
     if meta.permissions().readonly() {
-        return Err(Error::new("read_only_file", "the file is read-only").at(path));
+        return Err(Error::new(ErrorKind::ReadOnlyFile, "the file is read-only").at(path));
     }
     Ok((to, Some(meta.permissions())))
 }
@@ -245,8 +245,8 @@ fn sweep(path: &Path) {
 #[cfg(target_vendor = "apple")]
 pub(crate) fn sync_file(f: &File) -> std::io::Result<()> {
     use rustix::io::Errno;
-    let unsupported = |e: &std::io::Error| {
-        e.kind() == ErrorKind::Unsupported || matches!(Errno::from_io_error(e), Some(Errno::NOTSUP | Errno::OPNOTSUPP | Errno::NOTTY | Errno::INVAL | Errno::NODEV))
+    let unsupported = |e: &io::Error| {
+        e.kind() == io::ErrorKind::Unsupported || matches!(Errno::from_io_error(e), Some(Errno::NOTSUP | Errno::OPNOTSUPP | Errno::NOTTY | Errno::INVAL | Errno::NODEV))
     };
     match f.sync_all() {
         Err(e) if unsupported(&e) => Ok(rustix::io::retry_on_intr(|| rustix::fs::fsync(f))?),

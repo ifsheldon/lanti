@@ -21,14 +21,27 @@ pub mod relocate;
 pub mod space;
 pub mod stamp;
 
-use lanti_library::{Error, Run};
+use lanti_library::{Error, ErrorKind, Run};
 use lanti_library::ingest::{FirstLook, PdfReader, Relocated};
 use std::path::Path;
 
-/// The engine's error as the library's, under the same code (`io`, `invalid_pdf`, `truncated`,
-/// `encrypted`…).
+/// The engine's error as the library's, under the same word.
 fn of_engine(e: reader_core::Error) -> Error {
-    Error::new(e.code(), e.message)
+    use reader_core::ErrorKind as Engine;
+    let kind = match e.kind {
+        Engine::Io => ErrorKind::Io,
+        Engine::InvalidPdf => ErrorKind::InvalidPdf,
+        Engine::Truncated => ErrorKind::Truncated,
+        Engine::Encrypted => ErrorKind::Encrypted,
+        Engine::PageOutOfRange => ErrorKind::PageOutOfRange,
+        Engine::InvalidArgument => ErrorKind::InvalidArgument,
+        Engine::Cancelled => ErrorKind::Cancelled,
+        Engine::Render | Engine::IncompleteRender => ErrorKind::RenderFailed,
+        Engine::Unsupported => ErrorKind::Unsupported,
+        Engine::Limit => ErrorKind::Limit,
+        Engine::Changed => ErrorKind::Changed,
+    };
+    Error::new(kind, e.message)
 }
 
 /// [`PdfReader`] on the engine.

@@ -8,7 +8,7 @@ use crate::bibtex::{Entry, VENUES, is_entry_type, is_field_name, parse_loose};
 use crate::item::{BIB_FILE, read_bib, read_metadata, write_bib, write_metadata};
 use crate::metadata::Metadata;
 use crate::tags::Change;
-use crate::{Error, Result, fsio, guard, key, kind, latex};
+use crate::{Error, ErrorKind, Result, fsio, guard, key, kind, latex};
 use ref_formats::bibtex_edit;
 use std::path::Path;
 
@@ -74,7 +74,7 @@ pub fn venue_field(e: &Entry) -> &'static str {
 /// its proceedings, a book's publisher and a thesis's school.
 pub fn set_kind(dir: &Path, kind: &str) -> Result<()> {
     if !is_entry_type(kind) {
-        return Err(Error::new("invalid_argument", format!("{kind:?} isn't a BibTeX entry type")));
+        return Err(Error::new(ErrorKind::InvalidArgument, format!("{kind:?} isn't a BibTeX entry type")));
     }
     entry(dir, |e| {
         if e.kind == kind {
@@ -108,7 +108,7 @@ pub(crate) fn name_anew(dir: &Path, old: &str, new: &str) -> Result<()> {
         // Read anew for each: what the one before changed moved the places after it.
         let file = parse_loose(&text);
         if let Some(e) = file.entries.first().filter(|e| e.entry.clean(field).is_some_and(|k| key::same(&k, old))) {
-            text = bibtex_edit::set_field(&text, e, field, new).map_err(|e| Error::new("unparseable", e.to_string()).at(dir.join(BIB_FILE)))?;
+            text = bibtex_edit::set_field(&text, e, field, new).map_err(|e| Error::new(ErrorKind::Unparseable, e.to_string()).at(dir.join(BIB_FILE)))?;
         }
     }
     if text == was { Ok(()) } else { fsio::write_atomic(&dir.join(BIB_FILE), text.as_bytes()) }
@@ -132,7 +132,7 @@ pub(crate) fn without_controls(s: &mut String) {
 /// when an entry can't have such a field or the file wouldn't read again.
 pub(crate) fn checked_field(field: &str, text: &str) -> Result<Option<String>> {
     if !is_field_name(field) {
-        return Err(Error::new("invalid_argument", format!("{field:?} isn't a BibTeX field name")));
+        return Err(Error::new(ErrorKind::InvalidArgument, format!("{field:?} isn't a BibTeX field name")));
     }
     let mut text = text.to_string();
     without_controls(&mut text);
@@ -149,7 +149,7 @@ pub(crate) fn checked_field(field: &str, text: &str) -> Result<Option<String>> {
         }
     }
     if depth != 0 {
-        return Err(Error::new("invalid_argument", "the braces { } don't balance"));
+        return Err(Error::new(ErrorKind::UnbalancedBraces, "the braces { } don't balance"));
     }
     Ok(Some(text.trim().to_string()).filter(|t| !t.is_empty()))
 }

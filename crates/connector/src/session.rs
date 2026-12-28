@@ -86,7 +86,7 @@ impl Saved {
             Status::Created(why) => ("created", why.as_ref().map(|i| (i.reason.code(), &i.message))),
             Status::Duplicate => ("duplicate", None),
             Status::OtherVersion { .. } => ("other_version", None),
-            Status::Failed(e) => ("failed", Some((e.code, &e.message))),
+            Status::Failed(e) => ("failed", Some((e.code(), &e.message))),
         };
         let mut v = json!({ "id": self.id, "status": status, "title": self.title, "key": self.key, "hasPDF": self.has_pdf, "itemType": self.kind });
         if let Status::OtherVersion { have, new } = self.status {

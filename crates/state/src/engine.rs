@@ -9,14 +9,14 @@
 //! database without writing to it; and it is the file format's own implementation. Bundled (see
 //! Cargo.toml): one known SQLite version on every platform.
 
-use crate::{Error, Result};
+use crate::{Error, ErrorKind, Result};
 use rusqlite::types::{Assign, ValueRef};
 use rusqlite::{Connection, OpenFlags, ToSql, params_from_iter};
 use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// How long a statement waits for another process's write to finish before giving up as `locked`.
+/// How long a statement waits for another process's write to finish before giving up as `Locked`.
 /// A write here takes microseconds (a reading place: 7 µs median) and the CLI's are as short, so
 /// any wait is short; one that runs this long means something holds a transaction open, which is
 /// better reported than waited on without end. Long enough to ride out a checkpoint or a slow
@@ -104,26 +104,26 @@ fn from_sql(v: ValueRef<'_>) -> Val {
     }
 }
 
-/// The engine's errors as this crate's codes. A file that isn't a database or whose pages don't
-/// read is `corrupt` wherever it shows (at open, or later on a page first read then); another
-/// process's write lasting longer than [`BUSY_TIMEOUT`] is `locked`.
+/// The engine's errors as this crate's. A file that isn't a database or whose pages don't
+/// read is `Corrupt` wherever it shows (at open, or later on a page first read then); another
+/// process's write lasting longer than [`BUSY_TIMEOUT`] is `Locked`.
 fn map(e: rusqlite::Error, path: &Path) -> Error {
     use rusqlite::ffi::ErrorCode as C;
-    let (code, msg) = match &e {
+    let (kind, msg) = match &e {
         rusqlite::Error::SqliteFailure(f, m) => {
             let msg = m.clone().unwrap_or_else(|| e.to_string());
-            let code = match f.code {
-                C::NotADatabase | C::DatabaseCorrupt => "corrupt",
-                C::DatabaseBusy | C::DatabaseLocked => "locked",
-                C::CannotOpen | C::PermissionDenied | C::SystemIoFailure | C::DiskFull | C::ReadOnly | C::NoLargeFileSupport => "io",
-                _ => "engine",
+            let kind = match f.code {
+                C::NotADatabase | C::DatabaseCorrupt => ErrorKind::Corrupt,
+                C::DatabaseBusy | C::DatabaseLocked => ErrorKind::Locked,
+                C::CannotOpen | C::PermissionDenied | C::SystemIoFailure | C::DiskFull | C::ReadOnly | C::NoLargeFileSupport => ErrorKind::Io,
+                _ => ErrorKind::Engine,
             };
-            (code, msg)
+            (kind, msg)
         }
-        _ => ("engine", e.to_string()),
+        _ => (ErrorKind::Engine, e.to_string()),
     };
-    let msg = if code == "locked" { format!("another process kept the store busy for over {} s ({msg})", BUSY_TIMEOUT.as_secs()) } else { msg };
-    Error::new(code, msg).at(path)
+    let msg = if kind == ErrorKind::Locked { format!("another process kept the store busy for over {} s ({msg})", BUSY_TIMEOUT.as_secs()) } else { msg };
+    Error::new(kind, msg).at(path)
 }
 
 /// An open database file: one connection, used from one thread at a time (rusqlite's
@@ -165,7 +165,7 @@ impl Db {
         let mut pause = Duration::from_millis(1);
         let mode = loop {
             match self.row("PRAGMA journal_mode = WAL", vec![]) {
-                Err(e) if e.code == "locked" && std::time::Instant::now() + pause < deadline => {
+                Err(e) if e.kind == ErrorKind::Locked && std::time::Instant::now() + pause < deadline => {
                     std::thread::sleep(pause);
                     pause = (pause * 2).min(Duration::from_millis(20));
                 }
@@ -174,7 +174,7 @@ impl Db {
         };
         let mode = mode.and_then(|r| r.into_iter().next());
         if mode.as_ref().and_then(Val::text).is_none_or(|m| !m.eq_ignore_ascii_case("wal")) {
-            return Err(Error::new("io", format!("the store couldn't use a write-ahead log (journal mode {mode:?})")).at(&self.path));
+            return Err(Error::new(ErrorKind::Io, format!("the store couldn't use a write-ahead log (journal mode {mode:?})")).at(&self.path));
         }
         self.batch("PRAGMA synchronous = NORMAL")
     }

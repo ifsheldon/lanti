@@ -1,5 +1,6 @@
 //! `annotate @KEY --quote TEXT`: marks the one place that has the text.
 
+use crate::cmd::library::exits::Own;
 use super::{LibAnnotateDoc, item_named, rel_file};
 use crate::Global;
 use crate::cmd::library::fail;
@@ -8,7 +9,7 @@ use crate::out::{BIN, Fail, line, print_json};
 use clap::Args;
 use lanti_library::annotate::{self, KINDS, TextAnnotation};
 use lanti_library::look::Passage;
-use lanti_library::{Annotation, Run, time};
+use lanti_library::{Annotation, ErrorKind, Run, time};
 use lanti_library_pdf::quote::{self, QuoteMatch};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -90,7 +91,7 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
     let input = Input::open(&r.path.to_string_lossy(), a.password.get()?)?;
     let doc = input.doc()?;
     let pages = match a.page {
-        Some(p) if p == 0 || p > doc.page_count() => return Err(Fail::of("page_out_of_range", format!("page {p} is not in the document ({} pages)", doc.page_count()))),
+        Some(p) if p == 0 || p > doc.page_count() => return Err(Fail::of(ErrorKind::PageOutOfRange, format!("page {p} is not in the document ({} pages)", doc.page_count()))),
         Some(p) => Some(vec![p - 1]),
         None => None,
     };
@@ -102,13 +103,13 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
             print_json(&LibAnnotateDoc { written: false, ..doc_of(&[]) })?;
         }
         if found.is_empty() {
-            return Err(Fail::of("quote_not_found", format!("the quote isn't {where_}")).hint(format!(
+            return Err(Fail::of(Own::QuoteNotFound, format!("the quote isn't {where_}")).hint(format!(
                 "letters, case and accents must match the page's text (whitespace and line-break hyphens needn't): `{BIN} search @{} TEXT` shows what it has",
                 r.item.key
             )));
         }
         let list: Vec<String> = found.iter().map(context_line).collect();
-        return Err(Fail::of("quote_ambiguous", format!("the quote matches {} places {where_}:\n  {}", found.len(), list.join("\n  "))).hint("give --page P, or a longer quote that only one place has"));
+        return Err(Fail::of(Own::QuoteAmbiguous, format!("the quote matches {} places {where_}:\n  {}", found.len(), list.join("\n  "))).hint("give --page P, or a longer quote that only one place has"));
     }
     let m = &found[0];
     let t = TextAnnotation {

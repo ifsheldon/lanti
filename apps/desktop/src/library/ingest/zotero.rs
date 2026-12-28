@@ -22,8 +22,8 @@ use crate::app::App;
 use crate::chrome::{self, TNUM};
 use crate::tokens;
 use crate::windows::{Id, News};
-use lanti_library::{Error, Project, scan};
-use lanti_library_zotero::{self as zotero, Data, Options, ProblemKind, Report, Status};
+use lanti_library::{Project, scan};
+use lanti_library_zotero::{self as zotero, Data, ErrorKind, Options, ProblemKind, Report, Status};
 use reader_i18n::t;
 use rune::time::Instant;
 use rune::{El, GrowthSpec, ScrollSpec, Tx, col, el, icon, row, text};
@@ -74,7 +74,7 @@ enum Looked {
     /// None where Zotero keeps it.
     None,
     Read(Data),
-    Failed(Option<PathBuf>, Error),
+    Failed(Option<PathBuf>, zotero::Error),
 }
 
 struct Found {
@@ -87,7 +87,7 @@ struct Found {
 
 struct Running {
     found: Found,
-    job: Job<Result<Report, Error>>,
+    job: Job<zotero::Result<Report>>,
     far: Arc<Far>,
     /// `far` as last drawn.
     shown: (usize, usize),
@@ -234,13 +234,21 @@ fn close(s: &mut App) {
 }
 
 /// Why Zotero's library can't be read, in the person's words.
-fn couldnt_read(e: &Error) -> String {
-    match e.code {
-        "no_zotero" => t::library_zotero_not_here(e.path.as_deref().map_or_default(crate::library::name_of)),
-        "zotero_busy" => t::library_zotero_busy().to_string(),
-        "unsupported_zotero" => t::library_zotero_old().to_string(),
-        "unparseable" => t::library_zotero_damaged().to_string(),
-        _ => t::library_zotero_unreadable(why(e)),
+fn couldnt_read(e: &zotero::Error) -> String {
+    match e {
+        zotero::Error::Zotero { kind: ErrorKind::NoZotero, path, .. } => t::library_zotero_not_here(path.as_deref().map_or_default(crate::library::name_of)),
+        zotero::Error::Zotero { kind: ErrorKind::Busy, .. } => t::library_zotero_busy().to_string(),
+        zotero::Error::Zotero { kind: ErrorKind::Unsupported, .. } => t::library_zotero_old().to_string(),
+        zotero::Error::Zotero { kind: ErrorKind::Damaged, .. } => t::library_zotero_damaged().to_string(),
+        _ => t::library_zotero_unreadable(import_why(e)),
+    }
+}
+
+/// Why it wasn't brought in.
+fn import_why(e: &zotero::Error) -> String {
+    match e {
+        zotero::Error::Zotero { message, .. } => message.clone(),
+        zotero::Error::Library(e) => why(e),
     }
 }
 
@@ -290,7 +298,7 @@ fn stop(s: &mut App) {
 pub fn on_quit(backend: &Backend) {
     let Some(Import { root, view: View::Running(r), .. }) = backend.import.borrow_mut().take() else { return };
     r.far.stop.store(true, Ordering::Relaxed);
-    match r.job.wait(QUIT_WAIT).map(Result::flatten) {
+    match r.job.wait(QUIT_WAIT).map(|r| r.map_err(zotero::Error::from).flatten()) {
         Some(Ok(report)) => remember::read_to(backend, &root, &report),
         Some(Err(e)) => tracing::warn!("couldn't import from Zotero: {e}"),
         None => tracing::warn!("quitting before the import from Zotero had stopped"),
@@ -331,7 +339,7 @@ impl Backend {
         if let Some(l) = &mut i.looking {
             if let Some(looked) = l.job.poll() {
                 i.looking = None;
-                looked_at(&mut i.view, looked.unwrap_or_else(|e| Looked::Failed(None, e)));
+                looked_at(&mut i.view, looked.unwrap_or_else(|e| Looked::Failed(None, e.into())));
                 self.redraw();
             } else if !l.slow {
                 let left = KEEP_SHOWN.saturating_sub(l.since.elapsed());
@@ -344,7 +352,7 @@ impl Backend {
             }
         }
         let View::Running(r) = &mut i.view else { return due };
-        if let Some(result) = r.job.poll().map(Result::flatten) {
+        if let Some(result) = r.job.poll().map(|r| r.map_err(zotero::Error::from).flatten()) {
             let root = i.root.clone();
             let View::Running(r) = std::mem::replace(&mut i.view, View::Asked) else { return due };
             let report = match result {
@@ -354,7 +362,7 @@ impl Backend {
                 }
                 Err(e) => {
                     tracing::warn!("couldn't import from Zotero: {e}");
-                    i.view = View::Found(Found { error: Some(why(&e)), ..r.found });
+                    i.view = View::Found(Found { error: Some(import_why(&e)), ..r.found });
                     None
                 }
             };

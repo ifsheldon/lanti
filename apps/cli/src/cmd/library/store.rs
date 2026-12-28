@@ -29,8 +29,8 @@ impl Remember {
     fn store(&self) -> Option<&Store> {
         self.store
             .get_or_init(|| {
-                let r = lanti_state::default_path(brand::BUNDLE_ID).ok_or_else(|| lanti_state::Error::new("io", "no home folder to find the app's state folder in")).and_then(|p| Store::open(&p));
-                r.inspect_err(|e| warn(format!("the app's state store can't be used ({}): {e}; the project's files are written all the same", e.code))).ok()
+                let r = lanti_state::default_path(brand::BUNDLE_ID).ok_or_else(|| lanti_state::Error::new(lanti_state::ErrorKind::Io, "no home folder to find the app's state folder in")).and_then(|p| Store::open(&p));
+                r.inspect_err(|e| warn(format!("the app's state store can't be used ({}): {e}; the project's files are written all the same", e.code()))).ok()
             })
             .as_ref()
     }
@@ -39,7 +39,7 @@ impl Remember {
         if let Some(s) = self.store()
             && let Err(e) = f(s)
         {
-            warn(format!("couldn't keep {what} in the app's state store ({}): {e}", e.code));
+            warn(format!("couldn't keep {what} in the app's state store ({}): {e}", e.code()));
         }
     }
 
@@ -80,7 +80,7 @@ impl Statuses {
     /// none: no state folder, no store yet (the app hasn't run here), or the store's own error
     /// (`locked`, `corrupt`, `newer_schema`). A missing store isn't made.
     pub fn read(roots: &[&Path]) -> Result<Statuses, Fail> {
-        let fail = |e: lanti_state::Error| Fail::of(e.code, format!("the app's state store can't be used ({}): {e}", e.code));
+        let fail = |e: lanti_state::Error| Fail::of(e.kind, format!("the app's state store can't be used ({}): {e}", e.code()));
         let path = lanti_state::default_path(brand::BUNDLE_ID).ok_or_else(|| Fail::io("no home folder to find the app's state store in"))?;
         if !path.is_file() {
             return Err(Fail::io(format!("the app's state store isn't there ({}): reading status is kept there once the app has run", path.display())));

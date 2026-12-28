@@ -92,7 +92,7 @@ pub fn run(a: &DeleteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         print_doc(&doc)?;
     }
     warn_of_links(&doc.bad_links, a.dry_run, &mut out.first_exit);
-    ended(out.first_exit, "delete_failed")
+    ended(out.first_exit)
 }
 
 struct Report<'a> {

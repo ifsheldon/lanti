@@ -19,7 +19,7 @@ use super::{Failed, ask, errors, targets};
 use crate::app::App;
 use crate::tokens;
 use lanti_library::combine::{self, Choice, How, MOST, Row, Source, What};
-use lanti_library::{Error, Item, Project};
+use lanti_library::{Error, ErrorKind, Item, Project};
 use reader_i18n::t;
 use rune::time::Instant;
 use rune::{El, TextEdit, TextStyle, Tx, col, el, icon, row, text, text_input};
@@ -279,7 +279,7 @@ fn go(s: &mut App, tx: &mut Tx) {
     let Some(t) = table(s) else { return };
     let choice = t.chosen();
     if let Some((name, e)) = choice.unsound() {
-        let why = if e.code == "invalid_argument" { t::library_braces().to_string() } else { errors::why(&e) };
+        let why = if e.kind == ErrorKind::UnbalancedBraces { t::library_braces().to_string() } else { errors::why(&e) };
         t.error = Some(Wrong { field: Some((name.to_string(), t.text(name).to_string())), why });
         tx.focus(field_key(name), true);
         return;
@@ -312,7 +312,7 @@ pub fn landed(s: &mut App, of: &Arc<[Source]>, r: Result<PathBuf, Error>, tx: &m
     let Some(m) = s.library.merging.as_mut().filter(|m| ours(m)) else { return couldnt(s, &e) };
     let Some(t) = &mut m.table else { return };
     t.going = false;
-    if matches!(e.code, "changed" | "no_such_item") {
+    if matches!(e.kind, ErrorKind::Changed | ErrorKind::NoSuchItem) {
         // Read again, which says what is another now, or that one is gone.
         m.rev = 0;
     } else {

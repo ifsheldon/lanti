@@ -8,7 +8,8 @@
 //! and is never written or removed unless they say so.
 
 use lanti_files::dirs::{self, var};
-use lanti_library::{Error, Result, fsio};
+use lanti_library::fsio;
+use std::fmt;
 use std::path::{Path, PathBuf};
 
 /// The skill, as the repository has it.
@@ -41,10 +42,43 @@ impl State {
     }
 }
 
+/// Why the skill wasn't put where it goes, or taken from there.
+#[derive(Clone, Debug)]
+pub enum Error {
+    /// There is a file of the person's own at this path ([`State::Theirs`]).
+    Theirs(PathBuf),
+    File(lanti_library::Error),
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+impl Error {
+    fn io(path: &Path, e: std::io::Error) -> Self {
+        Self::File(lanti_library::Error::io(path, e))
+    }
+}
+
+impl From<lanti_library::Error> for Error {
+    fn from(e: lanti_library::Error) -> Self {
+        Self::File(e)
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Theirs(p) => write!(f, "{}: there is a skill of your own here, which was not replaced", p.display()),
+            Self::File(e) => e.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
 /// What to do about a file of the person's own ([`State::Theirs`]) where the skill is to go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Theirs {
-    /// It is the error `skill_exists`, and nothing is written anywhere.
+    /// It is an error ([`Error::Theirs`]), and nothing is written anywhere.
     Refuse,
     Replace,
 }
@@ -99,7 +133,7 @@ pub fn status(folders: &[PathBuf]) -> Result<Vec<Copy>> {
 pub fn could_install(folders: &[PathBuf], theirs: Theirs) -> Result<Vec<Copy>> {
     let found = status(folders)?;
     match found.iter().find(|c| theirs == Theirs::Refuse && c.state == State::Theirs) {
-        Some(theirs) => Err(Error::new("skill_exists", "there is a skill of your own here, which was not replaced").at(&theirs.path)),
+        Some(theirs) => Err(Error::Theirs(theirs.path.clone())),
         None => Ok(found),
     }
 }

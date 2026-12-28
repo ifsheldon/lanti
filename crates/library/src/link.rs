@@ -22,7 +22,7 @@
 use crate::item::is_item;
 use crate::project::Project;
 use crate::tree::{Moves, taken};
-use crate::{Collection, Error, Result, fsio};
+use crate::{Collection, Error, ErrorKind, Result, fsio};
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use toml_edit::{DocumentMut, value};
@@ -119,7 +119,7 @@ fn path_to(dir: &Path, to: &Path) -> Result<String> {
 /// The path from the folder `dir` to `to`, both absolute. An error when there is none (two
 /// Windows drives) or a folder on the way has a name a link can't hold.
 fn relative(dir: &Path, to: &Path) -> Result<String> {
-    let no = |why: String| Error::new("invalid_argument", format!("{} can't be linked from {}: {why}", to.display(), dir.display())).at(dir);
+    let no = |why: String| Error::new(ErrorKind::InvalidArgument, format!("{} can't be linked from {}: {why}", to.display(), dir.display())).at(dir);
     let (dir, to) = (plain(dir), plain(to));
     let (a, b): (Vec<Component<'_>>, Vec<Component<'_>>) = (dir.components().collect(), to.components().collect());
     let same = a.iter().zip(&b).take_while(|(x, y)| x == y).count();

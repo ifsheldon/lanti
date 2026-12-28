@@ -124,5 +124,5 @@ pub fn run(a: &TagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     if !doc.outside.is_empty() {
         warn(format!("not changed, for they are another project's, linked here: {}", doc.outside.join(", ")));
     }
-    ended(exit, "tag_failed")
+    ended(exit)
 }

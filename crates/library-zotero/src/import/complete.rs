@@ -9,7 +9,7 @@ use crate::plan::MoreJob;
 use lanti_library::hidden;
 use lanti_library::tree::{into_place, refuse_symlinks};
 use lanti_library::item::{self, ASSETS_DIR};
-use lanti_library::{Error, Result, annotate, guard, lock};
+use lanti_library::{Error, ErrorKind, Result, annotate, guard, lock};
 use reader_core::Document;
 use std::path::Path;
 
@@ -45,7 +45,7 @@ pub(super) fn complete(run: &Run, job: &MoreJob, out: &mut Outcome) -> Result<()
     // Read under the lock: the plan's view of it may be minutes old.
     let mut meta = item::read_metadata(dir)?;
     if !meta.zotero().contains(&job.link.as_str()) {
-        return Err(Error::new("no_such_item", "the item was moved or deleted meanwhile: importing again looks for it anew").at(dir));
+        return Err(Error::new(ErrorKind::NoSuchItem, "the item was moved or deleted meanwhile: importing again looks for it anew").at(dir));
     }
     let mut left = meta.zotero_left();
     // Another import may have brought one since.

@@ -5,6 +5,7 @@
 //! whole or not at all; [`dry_run`] says what `run` would, and writes nothing.
 
 mod entry;
+mod error;
 mod import;
 mod marks;
 mod names;
@@ -12,6 +13,7 @@ mod note;
 mod plan;
 mod source;
 
+pub use error::{Error, ErrorKind, Result};
 pub use import::{Outcome, Progress, ReadAt, Report, Status, dry_run, run};
 pub use plan::{Options, Plan, Problem, ProblemKind, plan};
 pub use source::{Data, Group, Library, Location, at, found, read};

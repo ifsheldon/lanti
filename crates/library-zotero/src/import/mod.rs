@@ -15,7 +15,7 @@ use lanti_library::item::{self, ASSETS_DIR, BIB_FILE};
 use lanti_files::clone;
 use lanti_files::parallel::{at_once, par_map};
 use lanti_library::related::{self, Change};
-use lanti_library::{AnnotationFile, Error, Item, Library, Lock, Metadata, Result, guard};
+use lanti_library::{AnnotationFile, Error, ErrorKind, Item, Library, Lock, Metadata, Result, guard};
 use ref_formats::text::collapse_ws;
 use reader_core::Document;
 use std::collections::{BTreeMap, HashSet};
@@ -134,12 +134,12 @@ struct Made<'a> {
 
 /// A folder has the item's name, made since the plan: importing again gives the item another key.
 fn taken(job: &ItemJob) -> Error {
-    Error::new("key_exists", format!("something else got the name {} meanwhile: importing again brings this in", job.key)).at(job.parent.join(&job.key))
+    Error::new(ErrorKind::KeyExists, format!("something else got the name {} meanwhile: importing again brings this in", job.key)).at(job.parent.join(&job.key))
 }
 
 /// The collection `dir` was there when the import began, and isn't any more: it isn't made again.
 fn gone(dir: &Path) -> Error {
-    Error::new("no_such_collection", format!("the collection {} was renamed or removed meanwhile: importing again brings this in", dir.file_name().unwrap_or_default().display())).at(dir)
+    Error::new(ErrorKind::NoSuchCollection, format!("the collection {} was renamed or removed meanwhile: importing again brings this in", dir.file_name().unwrap_or_default().display())).at(dir)
 }
 
 /// Whether `job` can still go where the plan has it.
@@ -459,7 +459,7 @@ fn items(run: &Run, lib: &mut Library, stop: &AtomicBool, told: &dyn Fn(usize)) 
         }
         // One whose name was taken before it was begun may be here by another import.
         for (at, out) in &mut done {
-            if matches!(&out.status, Status::Failed(e) if e.code == "key_exists")
+            if matches!(&out.status, Status::Failed(e) if e.kind == ErrorKind::KeyExists)
                 && let Some(there) = jobs.get(*at).and_then(|j| here.before(j))
             {
                 *out = there;
@@ -490,7 +490,7 @@ fn more(run: &Run, stop: &AtomicBool, told: &(dyn Fn() + Sync)) -> Vec<Option<Ou
 
 /// Write the notes that belong to no item.
 fn loose(run: &Run, report: &mut Report) {
-    let taken = |p: &Path| Error::new("key_exists", format!("{} is there already: importing again brings this in", p.display())).at(p);
+    let taken = |p: &Path| Error::new(ErrorKind::KeyExists, format!("{} is there already: importing again brings this in", p.display())).at(p);
     let written = at_once(&run.plan.notes, |n| {
         let path = n.parent.join(&n.note.name);
         let mut problems = n.note.problems();

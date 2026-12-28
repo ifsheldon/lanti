@@ -28,7 +28,7 @@ use lanti_library::takeout::{self, Taken};
 use lanti_library::rename;
 use lanti_library::scan::Library;
 use lanti_library::transfer::{self, ItemResult, Mode, Options, Report, Status, What};
-use lanti_library::{Collection, Error, Project, Run, collection, delete};
+use lanti_library::{Collection, Error, ErrorKind, Project, Run, collection, delete};
 use reader_i18n::t;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -674,8 +674,8 @@ impl Backend {
         let mut report = match r {
             Ok(r) => r,
             Err(e) => {
-                let title = match e.code {
-                    "into_itself" => t::library_paste_into_itself().to_string(),
+                let title = match e.kind {
+                    ErrorKind::IntoItself => t::library_paste_into_itself().to_string(),
                     _ if c.paste && c.mode != Mode::Link => t::library_couldnt_paste_here().to_string(),
                     _ => couldnt(c.what.len() as u64),
                 };

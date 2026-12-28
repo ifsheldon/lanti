@@ -13,7 +13,7 @@ use crate::space::PageSpace;
 use reader_core::{CancelToken, Document, FindEvent, FindRequest, Query, SearchOptions, TextPage};
 use lanti_library::annotate::CONTEXT_CHARS;
 use lanti_library::look::Passage;
-use lanti_library::{Error, Result};
+use lanti_library::{Error, ErrorKind, Result};
 
 /// One place a quote matched.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,7 +30,7 @@ pub struct QuoteMatch {
 const EXACT: SearchOptions = SearchOptions { case_sensitive: true, whole_word: false, ignore_diacritics: false, regex: false };
 
 fn query(quote: &str) -> Result<Query> {
-    Query::new(quote, EXACT).map_err(|e| Error::new("invalid_argument", e.message))
+    Query::new(quote, EXACT).map_err(|e| Error::new(ErrorKind::InvalidArgument, e.message))
 }
 
 /// Whether `quote` has anything the search can look for. Text of invisible characters alone (a
@@ -41,7 +41,7 @@ pub(crate) fn searchable(quote: &str) -> bool {
 }
 
 /// Every place `quote` matches, in page order: on `pages` (0-based) only, or the whole document.
-/// `invalid_argument` for a quote with nothing in it to look for; else a page that can't be read,
+/// `InvalidArgument` for a quote with nothing in it to look for; else a page that can't be read,
 /// under the engine's own code.
 pub fn find(doc: &Document, quote: &str, pages: Option<Vec<usize>>) -> Result<Vec<QuoteMatch>> {
     run(doc, query(quote)?, pages)

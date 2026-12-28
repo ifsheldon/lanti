@@ -6,7 +6,7 @@
 //! cases a copy in a private temporary folder is read instead ([`open`]).
 
 use lanti_files::private_dir::PrivateDir;
-use lanti_library::{Error, Result};
+use crate::{Error, ErrorKind, Result};
 use ref_formats::schema::is_date_field;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
@@ -103,7 +103,7 @@ pub fn at(path: &Path) -> Result<Location> {
         {
             return Ok(Location { data, linked_base });
         }
-        return Err(Error::new("no_zotero", format!("no {DB} in {}", path.display())).at(&path));
+        return Err(Error::zotero(ErrorKind::NoZotero, format!("no {DB} in {}", path.display()), Some(&path)));
     }
     // The folder alone doesn't say where linked files are: a profile that uses it does, else any.
     let known = std::env::home_dir().map_or_default(|h| profiles(&profiles_root(&h)));
@@ -113,11 +113,11 @@ pub fn at(path: &Path) -> Result<Location> {
 }
 
 fn sql(e: rusqlite::Error, path: &Path) -> Error {
-    let code = match e.sqlite_error_code() {
-        Some(rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt) => "unparseable",
-        _ => "io",
+    let kind = match e.sqlite_error_code() {
+        Some(rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt) => ErrorKind::Damaged,
+        _ => ErrorKind::Io,
     };
-    Error::new(code, format!("Zotero's database: {e}")).at(path)
+    Error::zotero(kind, format!("Zotero's database: {e}"), Some(path))
 }
 
 /// An open copy of a database, removed with it, and where the database itself is.
@@ -151,7 +151,7 @@ fn state(db: &Path) -> Vec<(PathBuf, Option<(SystemTime, u64)>)> {
 
 /// `db` copied with its journals into a folder only this person can read.
 fn copy(db: &Path) -> Result<PrivateDir> {
-    let to = PrivateDir::new("lanti-zotero-").map_err(|e| Error::io(std::env::temp_dir(), e))?;
+    let to = PrivateDir::new("lanti-zotero-").map_err(|e| Error::io(&std::env::temp_dir(), e))?;
     for (from, is) in state(db) {
         if is.is_some()
             && let Some(name) = from.file_name()
@@ -185,7 +185,7 @@ fn open(db: &Path) -> Result<Db> {
             Err(e) => last = Some(sql(e, db)),
         }
     }
-    Err(last.unwrap_or_else(|| Error::new("zotero_busy", "Zotero is writing to its database: try again when it is idle, or close it").at(db)))
+    Err(last.unwrap_or_else(|| Error::zotero(ErrorKind::Busy, "Zotero is writing to its database: try again when it is idle, or close it", Some(db))))
 }
 
 /// A row's values, as text whatever type SQLite kept them in.
@@ -411,7 +411,7 @@ impl Data {
             out.extend(self.libraries.iter().filter(|l| l.group.as_ref().map_or(own, |g| g.name.eq_ignore_ascii_case(n) || g.id.to_string() == *n)).map(|l| l.id));
             if out.len() == before {
                 let there: Vec<&str> = self.libraries.iter().map(Library::name).collect();
-                return Err(Error::new("no_such_library", format!("Zotero has no library {n:?}: it has {}", there.join(", "))));
+                return Err(Error::zotero(ErrorKind::NoSuchLibrary, format!("Zotero has no library {n:?}: it has {}", there.join(", ")), None));
             }
         }
         Ok(out)
@@ -528,7 +528,7 @@ pub fn read(at: &Location) -> Result<Data> {
     let path = at.db();
     let db = open(&path)?;
     if !db.has("libraries", &["libraryID", "type"]) || !db.has("items", &["itemID", "libraryID", "key", "dateAdded"]) || !db.has("itemAttachments", &["parentItemID", "linkMode"]) {
-        return Err(Error::new("unsupported_zotero", "this isn't a Zotero 5 or newer database: open it once with a current Zotero, which brings it up to date").at(&path));
+        return Err(Error::zotero(ErrorKind::Unsupported, "this isn't a Zotero 5 or newer database: open it once with a current Zotero, which brings it up to date", Some(&path)));
     }
     let mut data = Data {
         at: at.clone(),

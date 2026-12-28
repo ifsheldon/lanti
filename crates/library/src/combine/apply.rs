@@ -8,7 +8,7 @@ use crate::link::{self, LINK_FILE, Unlinked};
 use crate::project::Project;
 use crate::related::{self, Change};
 use crate::tree::{Moves, into_place, taken};
-use crate::{Error, Result, fsio, guard, hidden, item, key, scan};
+use crate::{Error, ErrorKind, Result, fsio, guard, hidden, item, key, scan};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -58,7 +58,7 @@ pub struct Finished {
 
 impl Plan {
     /// Do it, on the project as it is now. An error when it couldn't be done, and then nothing is:
-    /// `changed` when one of the items isn't as it was.
+    /// `Changed` when one of the items isn't as it was.
     pub fn apply(&self) -> Result<Merged> {
         // The copies first, with no one kept waiting: whether an item changed meanwhile is looked at
         // when it is set aside.
@@ -68,7 +68,7 @@ impl Plan {
         let now = scan::folders(&self.project);
         let dirs: Vec<&Path> = self.of.iter().map(|(d, ..)| d.as_path()).collect();
         if let Some((dir, key, _)) = self.of.iter().find(|(d, ..)| !now.items.contains(d)) {
-            return Err(Error::new("no_such_item", format!("{key} moved or was removed meanwhile")).at(dir));
+            return Err(Error::new(ErrorKind::NoSuchItem, format!("{key} moved or was removed meanwhile")).at(dir));
         }
         let links = links_to(&now.links, &dirs);
         self.check_free(&links)?;
@@ -112,7 +112,7 @@ impl Plan {
             // An annotation being written is waited for, and then it isn't as it was.
             let _item = guard::item(dir)?;
             if stamps_of(dir).ok().as_ref() != Some(stamps) {
-                return Err(Error::new("changed", format!("{key} has changed meanwhile: look at it again before merging")).at(dir));
+                return Err(Error::new(ErrorKind::Changed, format!("{key} has changed meanwhile: look at it again before merging")).at(dir));
             }
             let at = hidden::moving(dir.parent().unwrap_or(dir), key);
             std::fs::rename(dir, &at).map_err(|e| Error::io(dir, e))?;
@@ -184,7 +184,7 @@ impl Merged {
         let mut left = Vec::new();
         for a in std::mem::take(&mut self.aside) {
             if let Err(e) = std::fs::rename(&a.at, &a.from) {
-                left.push((a.from.clone(), Error::new("io", format!("{} is at {} ({e})", a.key, a.at.display())).at(&a.at)));
+                left.push((a.from.clone(), Error::new(ErrorKind::Io, format!("{} is at {} ({e})", a.key, a.at.display())).at(&a.at)));
                 self.aside.push(a);
             }
         }

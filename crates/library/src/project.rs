@@ -13,7 +13,7 @@
 
 use crate::fsio::{read_opt, write_atomic};
 pub use crate::marker::{DEFAULT_REFS, ProjectConfig};
-use crate::{Error, Result, guard};
+use crate::{Error, ErrorKind, Result, guard};
 use std::path::{Path, PathBuf};
 use toml_edit::DocumentMut;
 
@@ -43,7 +43,7 @@ impl Project {
     pub fn open(root: &Path, marker: &str) -> Result<Project> {
         let root = absolute(root)?;
         let path = root.join(marker);
-        let text = read_opt(&path)?.ok_or_else(|| Error::new("not_a_project", format!("no {marker} in {}", root.display())).at(&root))?;
+        let text = read_opt(&path)?.ok_or_else(|| Error::new(ErrorKind::NotAProject, format!("no {marker} in {}", root.display())).at(&root))?;
         Ok(Project { root, marker: marker.to_string(), config: ProjectConfig::parse(&text) })
     }
 
@@ -66,7 +66,7 @@ impl Project {
             }
             at = dir.parent();
         }
-        Err(Error::new("not_a_project", format!("no {marker} in {} or any folder above it", start.display())).at(&start))
+        Err(Error::new(ErrorKind::NotAProject, format!("no {marker} in {} or any folder above it", start.display())).at(&start))
     }
 
     pub fn marker_path(&self) -> PathBuf {
@@ -77,12 +77,12 @@ impl Project {
         self.config.name.clone().unwrap_or_else(|| self.root.file_name().map_or_default(|n| n.to_string_lossy().into_owned()))
     }
 
-    /// An error (`invalid_project`) when the marker file is wrong where it says the reference
+    /// An error (`InvalidProject`) when the marker file is wrong where it says the reference
     /// directories: there may be more of them. What adds must know them all, for it would put papers in
     /// the wrong one, and not see that the project has them; so must what is said to be everything.
     pub(crate) fn refs_known(&self) -> Result<()> {
         match self.config.faults.iter().find(|f| f.hides_refs) {
-            Some(f) => Err(Error::new("invalid_project", format!("{}: {f}. Put it right first: the project may have reference directories it doesn't tell of", self.marker)).at(self.marker_path())),
+            Some(f) => Err(Error::new(ErrorKind::InvalidProject, format!("{}: {f}. Put it right first: the project may have reference directories it doesn't tell of", self.marker)).at(self.marker_path())),
             None => Ok(()),
         }
     }
@@ -145,13 +145,13 @@ pub fn plan_init(root: &Path, marker: &str, opts: &InitOptions) -> Result<InitPl
         return Err(already(&root, &marker_path));
     }
     if root.exists() && !root.is_dir() {
-        return Err(Error::new("invalid_argument", format!("{} isn't a folder", root.display())).at(&root));
+        return Err(Error::new(ErrorKind::InvalidArgument, format!("{} isn't a folder", root.display())).at(&root));
     }
     if let Some(parent) = root.parent()
         && let Ok(outer) = Project::find(parent, marker)
         && outer.refs_dirs().iter().any(|(_, d)| root.starts_with(d))
     {
-        return Err(Error::new("inside_project", format!("{} is inside the reference directory of the project at {}", root.display(), outer.root.display())).at(&root));
+        return Err(Error::new(ErrorKind::InsideProject, format!("{} is inside the reference directory of the project at {}", root.display(), outer.root.display())).at(&root));
     }
     let mut create_dirs = Vec::new();
     if !root.exists() {
@@ -182,7 +182,7 @@ fn ignoring(root: &Path) -> Result<GitignoreChange> {
 }
 
 fn already(root: &Path, marker: &Path) -> Error {
-    Error::new("project_exists", format!("{} is a project already", root.display())).at(marker)
+    Error::new(ErrorKind::ProjectExists, format!("{} is a project already", root.display())).at(marker)
 }
 
 impl InitPlan {

@@ -2,6 +2,7 @@
 //! another format, its citation keys made by the convention, its entries changed. None of them
 //! needs a project, and none puts anything in one (`lib add` does).
 
+use super::exits::Own;
 use super::common::warn;
 use super::item_ref::attachment_of;
 use super::{fail, schema};
@@ -10,7 +11,7 @@ use crate::out::{BIN, Fail, emit, err_line, line, note, print_json};
 use clap::{Args, Subcommand, ValueEnum};
 use lanti_library::listing::short_people;
 use lanti_library::reffile::{self, Lost, RefFile};
-use lanti_library::{Entry, Error, Person, fsio, guard};
+use lanti_library::{Entry, Error, ErrorKind, Person, fsio, guard};
 use ref_formats::audit::LossKind;
 use ref_formats::export::Target;
 use schemars::JsonSchema;
@@ -315,7 +316,7 @@ fn open_bib(path: &Path, in_place: bool) -> Result<(RefFile, Source<'_>), Fail> 
     };
     let file = RefFile::read(&disk, path.extension().map(|e| e.to_string_lossy()).as_deref()).map_err(|e| fail(e.at(path)))?;
     if !file.is_bib() {
-        return Err(fail(Error::new("invalid_argument", format!("it is {}, and only .bib files are changed where they are", file.format().name)).at(path)).hint(format!("`{BIN} lib file convert` makes a .bib of it")));
+        return Err(fail(Error::new(ErrorKind::InvalidArgument, format!("it is {}, and only .bib files are changed where they are", file.format().name)).at(path)).hint(format!("`{BIN} lib file convert` makes a .bib of it")));
     }
     Ok((file, Source { path, disk, held }))
 }
@@ -375,7 +376,7 @@ fn new_file(output: Option<&str>, force: bool) -> Result<Option<&Path>, Fail> {
     crate::confine::write(o)?;
     let p = Path::new(o);
     if !force && p.exists() {
-        return Err(Fail::of("would_overwrite_input", format!("{o} is there already")).hint("--force writes over it"));
+        return Err(Fail::of(Own::WouldOverwriteInput, format!("{o} is there already")).hint("--force writes over it"));
     }
     Ok(Some(p))
 }
@@ -424,13 +425,13 @@ fn convert(a: &FileConvertArgs, g: &Global) -> Result<(), Fail> {
     if written {
         return Ok(());
     }
-    let f = Fail::of("would_lose", "nothing was written: something would be lost (--strict)");
+    let f = Fail::of(Own::WouldLose, "nothing was written: something would be lost (--strict)");
     Err(if g.json { Fail { reported: true, ..f } } else { f })
 }
 
 /// The place of the entry with this key.
 fn place(f: &RefFile, key: &str) -> Result<usize, Fail> {
-    f.find(key).ok_or_else(|| Fail::of("no_such_item", format!("the file has no record {key}")).hint(format!("`{BIN} lib file show FILE` lists them")))
+    f.find(key).ok_or_else(|| Fail::of(ErrorKind::NoSuchItem, format!("the file has no record {key}")).hint(format!("`{BIN} lib file show FILE` lists them")))
 }
 
 /// A changed `.bib`, written where it goes: over itself, to a new file or on stdout. The file
@@ -515,7 +516,7 @@ fn edit(a: &FileEditArgs, g: &Global) -> Result<(), Fail> {
         let gone: Vec<usize> = a.delete.iter().map(|k| place(&f, k)).collect::<Result<_, _>>()?;
         let named: Vec<String> = f.left_dangling(&gone).into_iter().filter_map(|(i, field)| Some(format!("{}'s {field}", f.entries().get(i)?.key))).collect();
         if !named.is_empty() && !a.force {
-            return Err(Fail::of("invalid_argument", format!("{} would name no entry", named.join(", "))).hint("--force deletes it all the same"));
+            return Err(Fail::of(ErrorKind::InvalidArgument, format!("{} would name no entry", named.join(", "))).hint("--force deletes it all the same"));
         }
         let new = f.without(&gone).map_err(fail)?;
         f = f.with_text(new);

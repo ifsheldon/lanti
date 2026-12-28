@@ -9,7 +9,7 @@ use super::land::{BATCH, NewItem, PdfFile, Ready, clean};
 use super::version::{Slot, Source, pinned};
 use super::{AddError, AddOptions, Added, Ingest, dup, looks_like_pdf};
 use crate::bibtex::Entry;
-use crate::{Error, Result, ids};
+use crate::{Error, ErrorKind, Result, ids};
 use ref_formats::item::{Creator, Item};
 use ref_formats::names::clean_author;
 use ref_formats::schema::item_type;
@@ -65,7 +65,7 @@ fn take_version(item: &mut Item) -> Option<u32> {
 /// `ref.bib` gets. The publisher's keywords are the entry's `keywords`. Its key is empty: the
 /// library makes it, whatever key the page suggests.
 pub fn entry(record: &Value, today: &str) -> Result<Record> {
-    let bad = |why: &str| Error::new("invalid_argument", format!("the page's record {why}"));
+    let bad = |why: &str| Error::new(ErrorKind::InvalidArgument, format!("the page's record {why}"));
     let o = record.as_object().ok_or_else(|| bad("isn't an object"))?;
     let kind = o.get("itemType").and_then(Value::as_str).ok_or_else(|| bad("has no item type"))?;
     if matches!(kind, "attachment" | "note" | "annotation") || item_type(kind).is_none() {
@@ -120,7 +120,7 @@ pub fn entry(record: &Value, today: &str) -> Result<Record> {
 
 /// A page no translator knows: its title, its address and the day.
 pub fn page(title: &str, url: &str, today: &str) -> Result<Record> {
-    let url = public_url(url).ok_or_else(|| Error::new("invalid_argument", "the page has no address that can be kept (http or https)"))?;
+    let url = public_url(url).ok_or_else(|| Error::new(ErrorKind::InvalidArgument, "the page has no address that can be kept (http or https)"))?;
     let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut item = Item::new("webpage");
     item.set("title", Some(if title.is_empty() { url.clone() } else { title }));
@@ -194,7 +194,7 @@ pub fn file_name(url: &str) -> String {
 impl Received {
     fn file(&self, ing: &Ingest<'_>) -> Result<PdfFile> {
         if !looks_like_pdf(&self.path)? {
-            return Err(Error::new("not_a_pdf", format!("{} isn't a PDF: the site answered with something else (a page to sign in?)", self.file_name)));
+            return Err(Error::new(ErrorKind::NotAPdf, format!("{} isn't a PDF: the site answered with something else (a page to sign in?)", self.file_name)));
         }
         let url = self.url.clone().map(|u| pinned(ing.services.pdf, u, &self.path, None));
         Ok(PdfFile::at(self.path.clone(), self.hash.clone(), url))

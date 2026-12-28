@@ -5,7 +5,7 @@ use crate::Place;
 use crate::http::Reply;
 use crate::service::{Answered, Service};
 use crate::session::lock;
-use lanti_library::{Collection, Error, Project, scan};
+use lanti_library::{Collection, Error, ErrorKind, Project, scan};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -61,7 +61,7 @@ impl Service {
 
     /// [`Service::still`], for the library to ask once a paper is looked up: that takes seconds.
     pub(super) fn still_then(&self, p: &Place) -> Result<(), Error> {
-        self.takes(p).ok_or_else(|| Error::new("no_such_collection", GONE))
+        self.takes(p).ok_or_else(|| Error::new(ErrorKind::NoSuchCollection, GONE))
     }
 
     fn takes(&self, p: &Place) -> bool {
@@ -80,7 +80,7 @@ impl Service {
     }
 
     pub(super) fn open(&self, root: &Path) -> Result<Project, Reply> {
-        Project::open(root, self.host.marker()).map_err(|e| Reply::json(500, &json!({ "error": e.code, "message": e.message, "libraryEditable": false })))
+        Project::open(root, self.host.marker()).map_err(|e| Reply::json(500, &json!({ "error": e.code(), "message": e.message, "libraryEditable": false })))
     }
 
     pub(super) fn selected(&self, v: &Value) -> Answered {

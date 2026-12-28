@@ -4,7 +4,7 @@
 //! last checked; per project when it was first seen; network tasks still to do; recent searches.
 //!
 //! Losing this file loses convenience, never data: nothing here can't be rebuilt or done without.
-//! So a file that doesn't read is reported as `corrupt`, and replaced by a new one: when it is
+//! So a file that doesn't read is reported as `Corrupt`, and replaced by a new one: when it is
 //! opened, by [`Store::open_or_reset`]; by [`Store::reset`] when the damage is further in and shows
 //! only once a statement comes upon it.
 //!
@@ -13,18 +13,12 @@
 //! meanwhile): see [`Store::open`].
 
 mod engine;
+mod error;
 mod schema;
 
-pub use schema::VERSION as SCHEMA_VERSION;
-
-/// The store's own codes, beside `io` and `invalid_argument`: `corrupt` (not a database, or not this
-/// store's, or a page that doesn't read: move it aside and start again); `locked` (another process
-/// kept it busy writing for longer than a statement waits, about two seconds); `newer_schema` (a
-/// newer build wrote it: leave it alone); `no_such_task`; `engine` (any other failure inside the
-/// database engine).
-pub use lanti_library::{Error, Result};
-
+pub use error::{Error, ErrorKind, Result};
 pub use lanti_library::reading::ReadingStatus;
+pub use schema::VERSION as SCHEMA_VERSION;
 
 use engine::{Db, Val};
 use lanti_files::dirs::app_state_dir;
@@ -37,7 +31,7 @@ use std::path::{Path, PathBuf};
 /// The hash must be the library's form (`blake3:` and 64 lowercase hex digits): one attachment,
 /// one row, however its hash was spelled.
 fn check_hash(hash: &str) -> Result<()> {
-    lanti_library::lock::is_hash(hash).ok_or_else(|| Error::new("invalid_argument", format!("{hash:?} is not a content hash (blake3:<64 hex digits>)")))
+    lanti_library::lock::is_hash(hash).ok_or_else(|| Error::new(ErrorKind::InvalidArgument, format!("{hash:?} is not a content hash (blake3:<64 hex digits>)")))
 }
 
 /// A project's root as the key of its rows: canonical where it exists, so the app (which knows
@@ -177,10 +171,11 @@ impl Store {
     /// Other processes may have it open at the same time and read and write meanwhile: a write
     /// waits for another's to finish (they take microseconds), up to about two seconds.
     ///
-    /// Errors: `corrupt` ([`open_or_reset`](Store::open_or_reset) starts a new one); `newer_schema`; `locked` (another
-    /// process held a write for longer than that). A file refused as `corrupt` or `newer_schema`
-    /// is left byte for byte as it was. Opening an existing store takes well under a millisecond
-    /// (0.3 ms) and making one about 13 ms; the `Store` can be moved to another thread.
+    /// Errors: `Corrupt` ([`open_or_reset`](Store::open_or_reset) starts a new one);
+    /// `NewerSchema`; `Locked` (another process held a write for longer than that). A file refused as
+    /// `Corrupt` or `NewerSchema` is left byte for byte as it was. Opening an existing store takes
+    /// well under a millisecond (0.3 ms) and making one about 13 ms; the `Store` can be moved to
+    /// another thread.
     pub fn open(path: &Path) -> Result<Store> {
         let _lock = lock(path)?;
         Store::open_locked(path)
@@ -188,7 +183,7 @@ impl Store {
 
     fn open_locked(path: &Path) -> Result<Store> {
         if path.is_dir() {
-            return Err(Error::new("io", "is a folder, not the store").at(path));
+            return Err(Error::new(ErrorKind::Io, "is a folder, not the store").at(path));
         }
         let at = |e: Error| e.at(path);
         let db = Db::open(path)?;
@@ -205,16 +200,16 @@ impl Store {
         Ok(Store { db, path: path.to_path_buf() })
     }
 
-    /// [`open`](Store::open), and when the file is `corrupt`, move it aside and start a new one,
-    /// with what still reads of the old. The second value is where the old file went. A `newer_schema` file is never replaced.
+    /// [`open`](Store::open), and when the file is `Corrupt`, move it aside and start a new one,
+    /// with what still reads of the old. The second value is where the old file went. A `NewerSchema` file is never replaced.
     pub fn open_or_reset(path: &Path) -> Result<(Store, Option<PathBuf>)> {
         match Store::open(path) {
-            Err(e) if e.code == "corrupt" => replace(path),
+            Err(e) if e.kind == ErrorKind::Corrupt => replace(path),
             r => r.map(|s| (s, None)),
         }
     }
 
-    /// A statement came upon damage (`corrupt`): move the file aside and start a new one, with
+    /// A statement came upon damage (`Corrupt`): move the file aside and start a new one, with
     /// what still reads of the old. The second value is where the old file went; `None` when
     /// another process had replaced it already.
     pub fn reset(self) -> Result<(Store, Option<PathBuf>)> {
@@ -223,12 +218,12 @@ impl Store {
         replace(&path)
     }
 
-    /// Read the whole file for damage: `corrupt` when there is any. Opening looks only at the first
+    /// Read the whole file for damage: `Corrupt` when there is any. Opening looks only at the first
     /// pages, and what a statement doesn't touch it says nothing of.
     pub fn check(&self) -> Result<()> {
         let said = self.db.row("PRAGMA quick_check(1)", vec![])?.and_then(|r| r.into_iter().next());
         let said = said.as_ref().and_then(Val::text).unwrap_or_default();
-        (said == "ok").ok_or_else(|| Error::new("corrupt", said).at(&self.path))
+        (said == "ok").ok_or_else(|| Error::new(ErrorKind::Corrupt, said).at(&self.path))
     }
 
     pub fn path(&self) -> &Path {
@@ -265,7 +260,7 @@ impl Store {
     pub fn set_position(&self, hash: &str, p: Position) -> Result<()> {
         check_hash(hash)?;
         if !p.offset.is_finite() {
-            return Err(Error::new("invalid_argument", "the offset must be a number"));
+            return Err(Error::new(ErrorKind::InvalidArgument, "the offset must be a number"));
         }
         self.db.exec(
             "INSERT INTO attachment (hash, page, offset) VALUES (?1, ?2, ?3) ON CONFLICT (hash) DO UPDATE SET page = excluded.page, offset = excluded.offset",
@@ -277,7 +272,7 @@ impl Store {
     pub fn set_zoom(&self, hash: &str, z: Zoom) -> Result<()> {
         check_hash(hash)?;
         if !(z.factor.is_finite() && z.factor > 0.0) {
-            return Err(Error::new("invalid_argument", "the zoom factor must be a positive number"));
+            return Err(Error::new(ErrorKind::InvalidArgument, "the zoom factor must be a positive number"));
         }
         self.db.exec(
             "INSERT INTO attachment (hash, fit, zoom) VALUES (?1, ?2, ?3) ON CONFLICT (hash) DO UPDATE SET fit = excluded.fit, zoom = excluded.zoom",
@@ -427,7 +422,7 @@ impl Store {
     /// not queued twice: its id is given back.
     pub fn enqueue(&self, kind: &str, payload: &str) -> Result<i64> {
         if kind.is_empty() {
-            return Err(Error::new("invalid_argument", "a task needs a kind"));
+            return Err(Error::new(ErrorKind::InvalidArgument, "a task needs a kind"));
         }
         self.db.tx(|db| {
             if let Some(r) = db.row("SELECT id FROM task WHERE kind = ?1 AND payload = ?2 AND status IN ('pending', 'running')", vec![kind.into(), payload.into()])? {
@@ -435,7 +430,7 @@ impl Store {
             }
             let t = now();
             let r = db.row("INSERT INTO task (kind, payload, created_at, updated_at) VALUES (?1, ?2, ?3, ?3) RETURNING id", vec![kind.into(), payload.into(), t.into()])?;
-            r.and_then(|r| r[0].int()).ok_or_else(|| Error::new("engine", "the new task has no id"))
+            r.and_then(|r| r[0].int()).ok_or_else(|| Error::new(ErrorKind::Engine, "the new task has no id"))
         })
     }
 
@@ -466,7 +461,7 @@ impl Store {
     /// The task is done: it leaves the queue.
     pub fn finish_task(&self, id: i64) -> Result<()> {
         let found = self.db.exec("DELETE FROM task WHERE id = ?1", vec![id.into()])? != 0;
-        found.ok_or_else(|| Error::new("no_such_task", format!("no task {id}")))
+        found.ok_or_else(|| Error::new(ErrorKind::NoSuchTask, format!("no task {id}")))
     }
 
     /// The task failed with `error`, and is to be tried again: back in the queue at its old place
@@ -482,7 +477,7 @@ impl Store {
 
     fn fail_task(&self, id: i64, error: &str, now_is: TaskStatus) -> Result<()> {
         let found = self.db.exec("UPDATE task SET status = ?2, last_error = ?3, updated_at = ?4 WHERE id = ?1", vec![id.into(), now_is.as_str().into(), error.into(), now().into()])? != 0;
-        found.ok_or_else(|| Error::new("no_such_task", format!("no task {id}")))
+        found.ok_or_else(|| Error::new(ErrorKind::NoSuchTask, format!("no task {id}")))
     }
 
     // Searches
@@ -566,7 +561,7 @@ fn task_from(r: &[Val]) -> Task {
 /// `lanti_library::guard`, whose lock is the folder's, and the project list's on macOS as well.
 fn lock(path: &Path) -> Result<Option<File>> {
     if let Some(dir) = path.parent().filter(|d| !d.is_empty()) {
-        std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+        std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, &e))?;
     }
     let mut name = path.as_os_str().to_os_string();
     name.push(".lock");
@@ -581,7 +576,7 @@ fn replace(path: &Path) -> Result<(Store, Option<PathBuf>)> {
     let _lock = lock(path)?;
     match Store::open_locked(path).and_then(|s| s.check().map(|()| s)) {
         Ok(s) => return Ok((s, None)),
-        Err(e) if e.code == "corrupt" => {}
+        Err(e) if e.kind == ErrorKind::Corrupt => {}
         Err(e) => return Err(e),
     }
     // The file closed again before it moves.
@@ -596,7 +591,7 @@ fn replace(path: &Path) -> Result<(Store, Option<PathBuf>)> {
 /// way, to `<name>.broken-<unix seconds>` in the same folder, so [`Store::open`] starts a new
 /// one. Where the main file went. The store must not be open here.
 fn move_aside(path: &Path) -> Result<PathBuf> {
-    let name = path.file_name().ok_or_else(|| Error::new("invalid_argument", "the store's path has no file name").at(path))?;
+    let name = path.file_name().ok_or_else(|| Error::new(ErrorKind::InvalidArgument, "the store's path has no file name").at(path))?;
     let mut stamp = now();
     let target = |stamp: i64, suffix: &str| {
         let mut n = name.to_os_string();
@@ -612,11 +607,11 @@ fn move_aside(path: &Path) -> Result<PathBuf> {
         side.push(suffix);
         let side = path.with_file_name(side);
         if side.exists() {
-            std::fs::rename(&side, target(stamp, suffix)).map_err(|e| Error::io(&side, e))?;
+            std::fs::rename(&side, target(stamp, suffix)).map_err(|e| Error::io(&side, &e))?;
         }
     }
     let to = target(stamp, "");
-    std::fs::rename(path, &to).map_err(|e| Error::io(path, e))?;
+    std::fs::rename(path, &to).map_err(|e| Error::io(path, &e))?;
     Ok(to)
 }
 

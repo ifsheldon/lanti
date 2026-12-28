@@ -5,7 +5,7 @@ use super::{ProjectArgs, schema};
 use crate::Global;
 use crate::out::{BIN, Fail, line, print_json};
 use clap::Args;
-use lanti_library::check::{CheckOptions, Severity};
+use lanti_library::check::{CheckOptions, ProblemKind, Severity};
 use lanti_library::{check, scan};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -49,9 +49,9 @@ pub struct LibCheckDoc {
 
 fn hint(p: &check::Problem) -> Option<String> {
     let key = p.key.as_ref()?;
-    match p.code {
-        "reserved_key" => Some(format!("`{BIN} lib rename {key} NEW` gives it another")),
-        "related_missing" => Some(format!("`{BIN} lib unrelate {key}` takes it out")),
+    match p.kind {
+        ProblemKind::ReservedKey => Some(format!("`{BIN} lib rename {key} NEW` gives it another")),
+        ProblemKind::RelatedMissing => Some(format!("`{BIN} lib unrelate {key}` takes it out")),
         _ => None,
     }
 }
@@ -60,7 +60,7 @@ pub(super) fn check_cmd(a: &CheckArgs, at: &ProjectArgs, g: &Global) -> Result<(
     let p = find_project(at)?;
     let lib = scan::scan(&p);
     let problems = check::check(&lib, CheckOptions { hashes: !a.no_hash });
-    let errors = problems.iter().filter(|p| p.severity == Severity::Error).count();
+    let errors = problems.iter().filter(|p| p.kind.severity() == Severity::Error).count();
     let doc = LibCheckDoc {
         schema: schema("lib-check"),
         project: project_doc(&p),
@@ -68,7 +68,7 @@ pub(super) fn check_cmd(a: &CheckArgs, at: &ProjectArgs, g: &Global) -> Result<(
         errors,
         warnings: problems.len() - errors,
         hashes: !a.no_hash,
-        problems: problems.iter().map(|p| ProblemDoc { code: p.code.to_string(), severity: p.severity.as_str().to_string(), key: p.key.clone(), path: p.path.clone(), message: p.message.clone(), hint: hint(p) }).collect(),
+        problems: problems.iter().map(|p| ProblemDoc { code: p.kind.code().to_string(), severity: p.kind.severity().as_str().to_string(), key: p.key.clone(), path: p.path.clone(), message: p.message.clone(), hint: hint(p) }).collect(),
     };
     if g.json {
         print_json(&doc)?;
@@ -79,5 +79,5 @@ pub(super) fn check_cmd(a: &CheckArgs, at: &ProjectArgs, g: &Global) -> Result<(
         }
         line(format!("{} items, {} errors, {} warnings", doc.items, doc.errors, doc.warnings))?;
     }
-    ended((errors > 0).then_some(1), "problems_found")
+    ended((errors > 0).then_some(1))
 }

@@ -19,7 +19,7 @@
 
 use crate::fsio::{self, read_opt};
 use crate::link::same_dir;
-use crate::{Error, Result, guard};
+use crate::{Error, ErrorKind, Result, guard};
 use lanti_files::dirs;
 use std::path::{Path, PathBuf};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
@@ -95,7 +95,7 @@ impl<'a> Adoption<'a> {
 
 /// What is in the registry is no list of projects; not one the system keeps the app out of.
 fn is_damaged(e: &Error) -> bool {
-    matches!(e.code, "invalid_registry" | "unparseable")
+    matches!(e.kind, ErrorKind::InvalidRegistry | ErrorKind::Unparseable)
 }
 
 /// The damaged registry at `path` moved to a name beside it that is free, and that name.
@@ -120,11 +120,11 @@ impl Registry {
     /// Read the file at `path`; empty when it isn't there.
     pub fn load(path: &Path) -> Result<Registry> {
         let doc = match read_opt(path)? {
-            Some(s) => s.parse::<DocumentMut>().map_err(|e| Error::new("invalid_registry", e.message().to_string()).at(path))?,
+            Some(s) => s.parse::<DocumentMut>().map_err(|e| Error::new(ErrorKind::InvalidRegistry, e.message().to_string()).at(path))?,
             None => DocumentMut::new(),
         };
         if doc.get("project").is_some_and(|p| p.as_array_of_tables().is_none()) || doc.get("global").is_some_and(|g| g.as_str().is_none()) {
-            return Err(Error::new("invalid_registry", "expected global = \"PATH\" and [[project]] tables").at(path));
+            return Err(Error::new(ErrorKind::InvalidRegistry, "expected global = \"PATH\" and [[project]] tables").at(path));
         }
         Ok(Registry { doc })
     }

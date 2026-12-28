@@ -44,16 +44,6 @@ pub enum Passed {
     Unreadable,
 }
 
-impl Passed {
-    pub fn code(self) -> &'static str {
-        match self {
-            Passed::RefsMissing => "refs_missing",
-            Passed::RefsNested => "refs_nested",
-            Passed::Unreadable => "unreadable",
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScanProblem {
     pub why: Passed,
@@ -75,9 +65,9 @@ impl ScanProblem {
         self.why != Passed::RefsNested
     }
 
-    /// For what can't be told without the items it hides.
-    pub(crate) fn error(&self) -> crate::Error {
-        crate::Error { os_error: self.os_error, ..crate::Error::new("io", self.message.clone()).at(&self.path) }
+    /// As an error, for what can't be told without the items it hides.
+    pub fn error(&self) -> crate::Error {
+        crate::Error { os_error: self.os_error, ..crate::Error::new(crate::ErrorKind::Io, self.message.clone()).at(&self.path) }
     }
 }
 
@@ -239,8 +229,8 @@ fn tell_links(items: &mut [Item], links: &[Link]) {
 /// The item `k` of `project`, found by walking the reference directories' folders without
 /// reading any other item, comparing without case as every lookup by key does ([`key::same`]),
 /// and read as a scan reads it; another project's that a link here leads to is found too.
-/// `no_such_item` when there is none (`io` when a folder couldn't be read, as it may be in there);
-/// `duplicate_key`, naming every folder, when more than one
+/// `NoSuchItem` when there is none (`Io` when a folder couldn't be read, as it may be in there);
+/// `DuplicateKey`, naming every folder, when more than one
 /// holds the key without case (`lib check`'s duplicates), so a command never picks one of them
 /// silently.
 pub fn find_item(project: &Project, k: &str) -> crate::Result<Item> {
@@ -260,12 +250,12 @@ pub(crate) fn only<I: std::borrow::Borrow<Item>>(project: &Project, k: &str, mut
     if items.len() > 1 {
         let mut rel: Vec<String> = items.iter().map(|i| i.borrow().rel_dir()).collect();
         rel.sort();
-        return Err(crate::Error::new("duplicate_key", format!("the key {k} is held by {} folders: {}", items.len(), rel.join(", "))));
+        return Err(crate::Error::new(crate::ErrorKind::DuplicateKey, format!("the key {k} is held by {} folders: {}", items.len(), rel.join(", "))));
     }
     items.pop().ok_or_else(|| match problems.iter().find(|p| p.hides_items() && !p.made_by_adding) {
         // It may be in there.
         Some(p) => p.error(),
-        None => crate::Error::new("no_such_item", format!("no item {k} in the project at {}", project.root.display())),
+        None => crate::Error::new(crate::ErrorKind::NoSuchItem, format!("no item {k} in the project at {}", project.root.display())),
     })
 }
 
@@ -407,7 +397,7 @@ impl Library {
         keys
     }
 
-    /// The item `k` names (case ignored): one, else `no_such_item`, or `duplicate_key` when two
+    /// The item `k` names (case ignored): one, else `NoSuchItem`, or `DuplicateKey` when two
     /// folders hold it.
     pub fn find(&self, k: &str) -> crate::Result<&Item> {
         only(&self.project, k, self.items.iter().filter(|i| key::same(&i.key, k)).collect(), &self.problems)

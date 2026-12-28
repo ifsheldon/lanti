@@ -12,7 +12,7 @@ use crate::{API_VERSION, About, Event, Host, Place, What};
 use lanti_library::ingest::dup::Index;
 use lanti_library::ingest::{Added, AddError, AddOptions, Ingest, Slot, web};
 use lanti_library::transfer::{self, Mode};
-use lanti_library::{Collection, Error, Item, Library, Project, collection, edit, guard, ids, key, scan, time};
+use lanti_library::{Collection, Error, ErrorKind, Item, Library, Project, collection, edit, guard, ids, key, scan, time};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
@@ -36,16 +36,16 @@ pub struct Service {
 }
 
 fn bad(message: &str) -> Reply {
-    Reply::error(400, "invalid_argument", message)
+    Reply::error(400, ErrorKind::InvalidArgument.code(), message)
 }
 
 fn of_error(e: &Error) -> Reply {
-    let status = match e.code {
-        "duplicate" | "key_exists" | "hash_mismatch" => 409,
-        "invalid_argument" | "not_a_pdf" | "no_such_item" | "no_such_collection" => 400,
+    let status = match e.kind {
+        ErrorKind::Duplicate | ErrorKind::KeyExists | ErrorKind::HashMismatch => 409,
+        ErrorKind::InvalidArgument | ErrorKind::UnbalancedBraces | ErrorKind::NotAPdf | ErrorKind::NoSuchItem | ErrorKind::NoSuchCollection => 400,
         _ => 500,
     };
-    Reply::error(status, e.code, &e.message)
+    Reply::error(status, e.code(), &e.message)
 }
 
 /// The item of the save `s` that the extension names `id`.
@@ -236,7 +236,7 @@ impl Service {
         if s.items.iter().all(|i| matches!(i.status, Status::Failed(_)))
             && let Some(Saved { status: Status::Failed(e), .. }) = s.items.first()
         {
-            return Err(Reply::json(500, &json!({ "error": e.code, "message": e.message, "items": v["items"] })));
+            return Err(Reply::json(500, &json!({ "error": e.code(), "message": e.message, "items": v["items"] })));
         }
         self.used(p);
         s.answer = Some((201, v.clone()));
@@ -358,7 +358,7 @@ impl Service {
             } else {
                 saved.file = None;
             }
-            let failed = if let Status::Failed(e) = &saved.status { Some(Reply::error(if matches!(e.code, "not_a_pdf" | "no_such_collection") { 400 } else { 500 }, e.code, &e.message)) } else { None };
+            let failed = if let Status::Failed(e) = &saved.status { Some(Reply::error(if matches!(e.kind, ErrorKind::NotAPdf | ErrorKind::NoSuchCollection) { 400 } else { 500 }, e.code(), &e.message)) } else { None };
             s.items.push(saved);
             if let Some(r) = failed {
                 return Err(r);
@@ -523,7 +523,7 @@ impl Service {
         if let Some(e) = problems.into_values().next() {
             let r = of_error(&e);
             let mut v = self.report(&s);
-            v["error"] = json!(e.code);
+            v["error"] = json!(e.code());
             v["message"] = json!(e.message);
             return Err(Reply::json(r.status, &v));
         }
@@ -551,10 +551,10 @@ impl Service {
         let opts = transfer::Options { collection: to.collection.clone(), from: None, dry_run: false };
         let report = transfer::transfer(&mut src, dst.as_mut(), &[transfer::What::Item(i.key.clone())], Mode::Move, &opts)?;
         self.host.keep(&report.kept);
-        let Some(r) = report.items.into_iter().next() else { return Err(Error::new("no_such_item", format!("no item {}", i.key))) };
+        let Some(r) = report.items.into_iter().next() else { return Err(Error::new(ErrorKind::NoSuchItem, format!("no item {}", i.key))) };
         match r.status {
             transfer::Status::Done | transfer::Status::Unchanged => {}
-            transfer::Status::Duplicate { key, .. } => return Err(Error::new("duplicate", format!("that project has it already, as {key}: it stays where it is"))),
+            transfer::Status::Duplicate { key, .. } => return Err(Error::new(ErrorKind::Duplicate, format!("that project has it already, as {key}: it stays where it is"))),
             transfer::Status::Failed(e) => return Err(e),
         }
         i.root.clone_from(&to.root);
@@ -591,7 +591,7 @@ impl Service {
 /// The session's item in the project, if it is still that one: renamed or deleted meanwhile, or
 /// another made under its key, it isn't, and nothing is written into it.
 fn meant<'a>(lib: &'a Library, i: &Saved) -> Result<&'a Item, Error> {
-    lib.get(&i.key).filter(|x| key::same(&x.key, &i.key) && x.added == i.added).ok_or_else(|| Error::new("no_such_item", format!("{} was renamed or removed meanwhile", i.key)))
+    lib.get(&i.key).filter(|x| key::same(&x.key, &i.key) && x.added == i.added).ok_or_else(|| Error::new(ErrorKind::NoSuchItem, format!("{} was renamed or removed meanwhile", i.key)))
 }
 
 fn new_saved(id: &str, title: &str, p: &Place, tags: &[String]) -> Saved {

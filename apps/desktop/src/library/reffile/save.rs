@@ -8,8 +8,8 @@ use super::{Doc, News, close, commit, doc, drop_doc, failed, find, follow, prepa
 use crate::app::App;
 use crate::edit::Closing;
 use lanti_library::export::Target;
-use lanti_library::guard;
 use lanti_library::reffile as files;
+use lanti_library::{ErrorKind, guard};
 use reader_i18n::t;
 use rune::Tx;
 use std::path::{Path, PathBuf};
@@ -65,7 +65,7 @@ pub(super) fn save(s: &mut App, id: u64, closing: Option<Closing>, over: bool, t
         let done = guard::bib(&path).and_then(|held| files::write_over(&held, &path, (!over).then_some(&*disk), &bytes));
         News::Saved(id, match done {
             Ok(()) => Ok(Some(bytes.into())),
-            Err(e) if e.code == "changed" => Ok(None),
+            Err(e) if e.kind == ErrorKind::Changed => Ok(None),
             Err(e) => Err(why(&e)),
         })
     }, move |why| Some(News::Saved(id, Err(why))));

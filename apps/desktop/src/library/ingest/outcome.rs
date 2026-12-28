@@ -11,7 +11,7 @@ use super::queue::{Done, ToAdd, into};
 use super::{Adds, Question, by_hand};
 use crate::app::App;
 use reader_i18n::t;
-use lanti_library::Collection;
+use lanti_library::{Collection, ErrorKind};
 use lanti_library::ingest::{self, AddError, Added, Input, NewVersion};
 use lanti_library::reffile::{Lost, by_kind};
 use rune::{TextEdit, Tx};
@@ -327,7 +327,7 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
             s.library.ingest.questions.push_back(Question { job, key, have, new });
         }
         // A web page, not a PDF: it may still be worth an item with its address.
-        Err(AddError::Failed { error: e, .. }) if e.code == "not_a_pdf" && matches!(job.req.input, Input::PdfUrl(_)) => {
+        Err(AddError::Failed { error: e, .. }) if e.kind == ErrorKind::NotAPdf && matches!(job.req.input, Input::PdfUrl(_)) => {
             let Input::PdfUrl(url) = job.req.input else { return };
             ask(s, super::What::Text(url, t::library_unsure_not_pdf()), job.root, job.opts.collection);
         }

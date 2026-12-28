@@ -2,6 +2,7 @@
 //! from the same definitions clap parses) and `schema` (JSON Schemas of the outputs, generated
 //! from the output types).
 
+use crate::cmd::library::exits;
 use crate::out::{Fail, line, print_json, schema as schema_name};
 use crate::{Cli, Global, cmd};
 use clap::{Args, CommandFactory};
@@ -356,10 +357,10 @@ struct ActionDoc {
 }
 
 #[derive(Serialize, JsonSchema)]
-struct ExitDoc {
-    exit: u8,
-    codes: Vec<&'static str>,
-    meaning: &'static str,
+pub(crate) struct ExitDoc {
+    pub(crate) exit: u8,
+    pub(crate) codes: Vec<&'static str>,
+    pub(crate) meaning: &'static str,
 }
 
 /// `reader.commands/1`
@@ -428,29 +429,17 @@ pub fn commands_doc() -> CommandsDoc {
         name: root.get_name().to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         commands,
-        exit_codes: exit_codes(),
+        exit_codes: exits::with_ours(vec![
+            ExitDoc { exit: 0, codes: vec![], meaning: "success (also when stdout's reader goes away, as with | head)" },
+            ExitDoc { exit: 1, codes: vec!["no_match", "different", "validation_failed", "verification_failed"], meaning: "no grep match, differences found, a form value rejected, or signature verification failed or unsupported" },
+            ExitDoc { exit: 2, codes: vec!["invalid_argument", "page_out_of_range", "would_overwrite_input", "outside_root", "certificate"], meaning: "bad arguments or signing identity" },
+            ExitDoc { exit: 3, codes: vec!["io"], meaning: "reading or writing a file failed" },
+            ExitDoc { exit: 4, codes: vec!["invalid_pdf", "truncated"], meaning: "not a PDF the engine can read, or one cut short before any of its pages" },
+            ExitDoc { exit: 5, codes: vec!["encrypted"], meaning: "PDF password missing or wrong, or signing an encrypted PDF" },
+            ExitDoc { exit: 6, codes: vec!["render_failed", "unsupported", "cancelled", "write_failed", "output_too_large", "busy", "internal", "network", "untrusted_release", "not_replaceable", "update_failed", "printer_not_found", "no_default_printer", "print_unavailable", "print_failed"], meaning: "the operation failed" },
+            ExitDoc { exit: 7, codes: vec!["scanner_not_found", "scanner_busy", "scanner_offline", "no_paper", "paper_jam", "double_feed", "cover_open", "scanner_error", "no_pages"], meaning: "the scanner isn't there, is in use, or needs the person at it" },
+        ]),
     }
-}
-
-/// Every error code and its exit status. The library's commands take theirs from here too
-/// (`exit_of`).
-fn exit_codes() -> Vec<ExitDoc> {
-    vec![
-        ExitDoc { exit: 0, codes: vec![], meaning: "success (also when stdout's reader goes away, as with | head)" },
-        ExitDoc { exit: 1, codes: vec!["no_match", "different", "validation_failed", "verification_failed", "problems_found", "duplicate", "other_version", "not_found", "unrecognized", "no_text", "no_url", "hash_mismatch", "skill_exists", "would_lose", "bad_links", "nothing_to_cite"], meaning: "grep found nothing; diff and textdiff found differences; a form's validation rejected a value; signature verification failed or unsupported; lib check found errors; lib add, complete, fetch and import folder: the project has the paper already (for import folder that is no failure), or another arXiv version of it, no source knows it, it isn't recognised, a folder has no PDFs, lock.toml gives no URL, or the bytes aren't the ones lock.toml lists; skill install: a skill of that name that isn't this one is there; lib file convert --strict: something would be lost; lib cite: none of the items reads, or there are none; lib rename, move, unlink, delete and collection rename: it is done, but links to it couldn't be put right" },
-        ExitDoc { exit: 2, codes: vec!["invalid_argument", "page_out_of_range", "would_overwrite_input", "outside_root", "certificate", "not_a_project", "project_exists", "is_project", "inside_project", "no_such_item", "invalid_key", "key_exists", "no_global_project", "no_such_annotation", "not_incomplete", "library_attachment", "attachment_missing", "read_only", "not_in_annotation_file", "library_file", "quote_not_found", "quote_ambiguous", "annotations_differ", "no_such_task", "no_such_collection", "not_in_collection", "outside_project", "into_itself", "no_zotero", "no_such_library", "no_such_style", "style_comes_with", "style_outside", "password_file", "plugin_package", "no_session", "session_exists"], meaning: "bad arguments or signing identity (and a library attachment or a file the library keeps itself, which are never written, nor its own annotations; what an annotation file has no place for; a quote that matches no place or several; a PDF whose XFDF and pages differ)" },
-        ExitDoc { exit: 3, codes: vec!["io", "read_only_file", "trash", "changed", "locked", "project_busy", "port_in_use", "zotero_busy"], meaning: "reading or writing a file failed, or it changed meanwhile; the system's trash didn't take it; another program kept changing the project past the wait; lib connector's port is taken; the app-state store was kept busy by another process past the wait; Zotero kept writing to its library" },
-        ExitDoc { exit: 4, codes: vec!["invalid_pdf", "truncated", "unparseable", "invalid_project", "invalid_registry", "duplicate_key", "not_a_pdf", "unreadable", "corrupt", "newer_schema", "invalid_xfdf", "unsupported_zotero", "invalid_style", "style_too_old"], meaning: "not a PDF the engine can read, or one cut short before any of its pages; a library file that doesn't read, or a key two items hold; an app-state store that doesn't read or is a newer version's; an XFDF file that doesn't read; a Zotero library of a version this can't read; a citation style that can't be used" },
-        ExitDoc { exit: 5, codes: vec!["encrypted"], meaning: "PDF password missing or wrong, or signing an encrypted PDF" },
-        ExitDoc { exit: 6, codes: vec!["render_failed", "unsupported", "cancelled", "write_failed", "output_too_large", "busy", "link_broken", "link_failed", "engine", "internal", "limit", "redaction_incomplete", "plugin_denied", "plugin_limit", "plugin_script", "plugin_shader", "plugin_protocol", "plugin_unavailable", "plugin_proposal", "no_proposal", "no_texture", "untrusted_release", "not_replaceable", "update_failed", "printer_not_found", "no_default_printer", "print_unavailable", "print_failed"], meaning: "the operation failed" },
-        ExitDoc { exit: 7, codes: vec!["scanner_not_found", "scanner_busy", "scanner_offline", "no_paper", "paper_jam", "double_feed", "cover_open", "scanner_error", "no_pages"], meaning: "the scanner isn't there, is in use, or needs the person at it" },
-        ExitDoc { exit: 8, codes: vec!["network", "unavailable", "rejected", "too_large"], meaning: "the network or an online service failed, refused the request, or sent more than the limit (lib add, complete, fetch; update): try again later" },
-    ]
-}
-
-/// The exit status of `code`: 6 for one the table leaves out.
-pub fn exit_of(code: &str) -> u8 {
-    exit_codes().iter().find(|e| e.codes.contains(&code)).map_or(6, |e| e.exit)
 }
 
 #[derive(Args, Debug)]

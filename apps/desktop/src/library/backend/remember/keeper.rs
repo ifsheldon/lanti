@@ -18,7 +18,7 @@ struct Keeper {
 impl Keeper {
     fn open(path: Option<PathBuf>, tx: Sender<Reply>) -> Keeper {
         let mut k = Keeper { store: None, renewed: false, tx };
-        match path.ok_or_else(|| lanti_state::Error::new("io", "no state folder")).and_then(|p| lanti_state::Store::open_or_reset(&p)) {
+        match path.ok_or_else(|| lanti_state::Error::new(lanti_state::ErrorKind::Io, "no state folder")).and_then(|p| lanti_state::Store::open_or_reset(&p)) {
             Ok((s, moved)) => {
                 k.store = Some(s);
                 if let Some(m) = moved {
@@ -44,9 +44,9 @@ impl Keeper {
     }
 
     fn lost(&mut self, e: &lanti_state::Error) {
-        tracing::warn!("running without the app's state store ({}): {e}", e.code);
+        tracing::warn!("running without the app's state store ({}): {e}", e.code());
         self.store = None;
-        self.reply(Reply::Unavailable(if e.code == "locked" || e.code == "newer_schema" { e.code } else { "io" }));
+        self.reply(Reply::Unavailable);
     }
 
     /// `f` on the store: `None` without one, or when it fails, which the log says (`what`: what
@@ -54,7 +54,7 @@ impl Keeper {
     fn with<T>(&mut self, what: &str, f: impl Fn(&lanti_state::Store) -> lanti_state::Result<T>) -> Option<T> {
         let mut r = f(self.store.as_ref()?);
         if let Err(e) = &r
-            && e.code == "corrupt"
+            && e.kind == lanti_state::ErrorKind::Corrupt
         {
             tracing::warn!("{what} in the app's state store: {e}");
             if self.renewed {

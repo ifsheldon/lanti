@@ -19,7 +19,7 @@ use crate::item::Item;
 use crate::project::Project;
 use crate::scan::Places;
 use crate::tree::stamps;
-use crate::{Collection, Error, Result, delete, edit, key};
+use crate::{Collection, Error, ErrorKind, Result, delete, edit, key};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -71,15 +71,15 @@ pub fn read(project: &Project, dirs: &[PathBuf]) -> Result<Vec<Source>> {
     let mut seen = HashSet::new();
     let dirs: Vec<&PathBuf> = dirs.iter().filter(|d| seen.insert(d.as_path())).collect();
     if dirs.len() < 2 {
-        return Err(Error::new("invalid_argument", "name two items at least: they become one"));
+        return Err(Error::new(ErrorKind::InvalidArgument, "name two items at least: they become one"));
     }
     if dirs.len() > MOST {
-        return Err(Error::new("invalid_argument", format!("{} items are too many to merge at once: {MOST} at most", dirs.len())));
+        return Err(Error::new(ErrorKind::InvalidArgument, format!("{} items are too many to merge at once: {MOST} at most", dirs.len())));
     }
     let places = Places::new(project);
     let one = |dir: &PathBuf| {
         let stamps = stamps_of(dir)?;
-        let item = places.load(dir).ok_or_else(|| Error::new("no_such_item", format!("no item is in {}", dir.display())).at(dir))?;
+        let item = places.load(dir).ok_or_else(|| Error::new(ErrorKind::NoSuchItem, format!("no item is in {}", dir.display())).at(dir))?;
         delete::check_own(&item)?;
         let (text, entry) = item.read_bib().map_err(Error::fix_first)?;
         let entry = Entry::parse_one(&entry.to_canonical()).unwrap_or(entry);
@@ -136,7 +136,7 @@ impl Choice {
     fn entry(&self, sources: &[Source]) -> Result<Entry> {
         let key = sources.get(self.key).map_or_default(Source::key);
         if !crate::bibtex::is_entry_type(&self.kind) {
-            return Err(Error::new("invalid_argument", format!("{:?} isn't a BibTeX entry type", self.kind)));
+            return Err(Error::new(ErrorKind::InvalidArgument, format!("{:?} isn't a BibTeX entry type", self.kind)));
         }
         let mut out = Entry::new(&self.kind, key);
         for (name, text) in &self.fields {
@@ -329,7 +329,7 @@ pub fn left_out<'a>(sources: &'a [Source], choice: &Choice) -> Vec<(String, &'a 
 }
 
 /// What `choice` makes of the items `sources`, worked out from their files as they are now. Nothing
-/// is changed. `changed` when one of them isn't as it was read: what was chosen from isn't there
+/// is changed. `Changed` when one of them isn't as it was read: what was chosen from isn't there
 /// any more.
 pub fn plan(project: &Project, sources: &[Source], choice: &Choice) -> Result<Plan> {
     if let Some(s) = sources.iter().find(|s| s.is_stale()) {
@@ -339,7 +339,7 @@ pub fn plan(project: &Project, sources: &[Source], choice: &Choice) -> Result<Pl
 }
 
 fn changed(s: &Source) -> Error {
-    Error::new("changed", format!("{} has changed meanwhile: look at it again before merging", s.key())).at(&s.item.dir)
+    Error::new(ErrorKind::Changed, format!("{} has changed meanwhile: look at it again before merging", s.key())).at(&s.item.dir)
 }
 
 /// The collections the one is in: its own first.

@@ -11,7 +11,7 @@ use crate::item::{self, Item, is_item};
 use crate::lock::{self, LockEntry};
 use crate::net::{Address, DownloadOptions};
 use crate::scan::Library;
-use crate::{Error, Result, guard, key};
+use crate::{Error, ErrorKind, Result, guard, key};
 use std::path::{Path, PathBuf};
 
 /// A PDF still to be downloaded.
@@ -55,7 +55,7 @@ pub struct Relocated {
     pub missing: Vec<String>,
 }
 
-/// What a PDF put into `item` is called there; `key_exists` when there is no room for one.
+/// What a PDF put into `item` is called there; `KeyExists` when there is no room for one.
 fn name_in(item: &Item, slot: Slot) -> Result<String> {
     let key = &item.key;
     let name = match slot {
@@ -67,7 +67,7 @@ fn name_in(item: &Item, slot: Slot) -> Result<String> {
     // Its main PDF under another name; one only listed, with an address, was never here.
     let main = |a: &item::Attachment| slot == Slot::Main && a.primary && a.name != name && (a.on_disk || a.hash.is_some());
     let there = if item.files.contains(&name) || item.dir.join(&name).exists() { Some(name.clone()) } else { item.attachments().into_iter().find(main).map(|a| a.name) };
-    there.map_or(Ok(name), |n| Err(Error::new("key_exists", format!("{key} has {n} already")).at(item.dir.join(n))))
+    there.map_or(Ok(name), |n| Err(Error::new(ErrorKind::KeyExists, format!("{key} has {n} already")).at(item.dir.join(n))))
 }
 
 impl Ingest<'_> {
@@ -87,7 +87,7 @@ impl Ingest<'_> {
             return Ok(pos);
         }
         self.catch_up();
-        find(self.lib).ok_or_else(|| Error::new("no_such_item", format!("no item {key} in the project")))
+        find(self.lib).ok_or_else(|| Error::new(ErrorKind::NoSuchItem, format!("no item {key} in the project")))
     }
 
     /// `item` held to be written to, with the project its folder is in; and its place in the
@@ -99,7 +99,7 @@ impl Ingest<'_> {
         let same = |i: &Item| i.outside == item.outside && key::same(&i.key, &item.key) && i.added == item.added && is_item(&i.dir);
         let items = &self.lib.items;
         let pos = items.iter().position(|i| i.dir == item.dir && same(i)).or_else(|| items.iter().position(same));
-        let pos = pos.ok_or_else(|| Error::new("no_such_item", format!("{} was renamed or removed meanwhile", item.key)).at(&item.dir))?;
+        let pos = pos.ok_or_else(|| Error::new(ErrorKind::NoSuchItem, format!("{} was renamed or removed meanwhile", item.key)).at(&item.dir))?;
         let held = (project, guard::item(&items[pos].dir)?);
         self.read_again(pos);
         Ok((pos, held))
@@ -121,7 +121,7 @@ impl Ingest<'_> {
             Input::PdfUrl(u) => Source::Url(ToDownload { url: u.clone(), from: Address::Given }),
             // An arXiv PDF's address is read as the paper's id.
             Input::Id(id) if req.is_pdf_url() => Source::Url(ToDownload { url: ids::arxiv_pdf_url(id.value()), from: Address::Ours }),
-            _ => return Err(Error::new("invalid_argument", format!("{}: only a PDF can be given to an item", req.label)).into()),
+            _ => return Err(Error::new(ErrorKind::InvalidArgument, format!("{}: only a PDF can be given to an item", req.label)).into()),
         };
         self.place(pos, Slot::Main, from, opts)
     }
@@ -133,7 +133,7 @@ impl Ingest<'_> {
             Some(NewVersion::Replace) => Slot::Replace,
             _ => Slot::Version(version),
         };
-        let pos = self.lib.items.iter().position(|i| i.dir == dir).ok_or_else(|| Error::new("no_such_item", format!("no item at {}", dir.display())))?;
+        let pos = self.lib.items.iter().position(|i| i.dir == dir).ok_or_else(|| Error::new(ErrorKind::NoSuchItem, format!("no item at {}", dir.display())))?;
         self.place(pos, slot, from, opts)
     }
 
@@ -145,7 +145,7 @@ impl Ingest<'_> {
         reserve(&to).map_err(|e| Error::io(&*to, e))?;
         let got = self.services.downloader.download(&d.url, &DownloadOptions { max_bytes: MAX_PDF_BYTES, from: d.from }, &to)?;
         if !looks_like_pdf(&to)? {
-            return Err(Error::new("not_a_pdf", format!("{} didn't give a PDF", d.url)));
+            return Err(Error::new(ErrorKind::NotAPdf, format!("{} didn't give a PDF", d.url)));
         }
         let url = web::public_url(&d.url).map(|u| pinned(self.services.pdf, u, &to, got.file_name.as_deref()));
         Ok(Got { pdf: PdfFile::downloaded(to, lock::hash_text(&got.hash), url), file_name: got.file_name })
@@ -204,7 +204,7 @@ impl Ingest<'_> {
             if let (Some(want), Some(got)) = (&listed.hash, &pdf.hash)
                 && want != got
             {
-                return Err(Error::new("hash_mismatch", format!("{key}'s lock.toml lists {name} as another file ({want}, not {got})")).at(&target).into());
+                return Err(Error::new(ErrorKind::HashMismatch, format!("{key}'s lock.toml lists {name} as another file ({want}, not {got})")).at(&target).into());
             }
             pdf.url = pdf.url.or(listed.url);
         }

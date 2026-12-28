@@ -18,7 +18,7 @@ use crate::annotation::{Annotation, Json};
 use crate::foreign::{STANDARD, Style, UNSEEN, is_own_id, iso_date, join_reply, pdf_date};
 use crate::look::{self, ENDS, TEXT_SIZE, WIDTH, has_line, lists, nums, on_text, usual_opacity};
 use crate::color::{self, Shade};
-use crate::{Error, Result};
+use crate::{Error, ErrorKind, Result};
 use roxmltree::{Document, Node, ParsingOptions};
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
@@ -311,7 +311,7 @@ pub fn read_bytes(bytes: &[u8]) -> Result<Read> {
 }
 
 fn bad(why: String) -> Error {
-    Error::new("invalid_xfdf", why)
+    Error::new(ErrorKind::InvalidXfdf, why)
 }
 
 /// Refuse what the parser would take minutes over ([`MOST_ATTRIBUTES`], [`MOST_NAMESPACES`]), by

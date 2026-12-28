@@ -79,5 +79,5 @@ fn rename(a: &CollectionRenameArgs, at: &ProjectArgs, g: &Global) -> Result<(), 
     }
     let mut exit = None;
     warn_of_links(&doc.bad_links, a.dry_run, &mut exit);
-    ended(exit, "bad_links")
+    ended(exit)
 }

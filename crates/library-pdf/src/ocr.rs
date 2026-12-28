@@ -8,7 +8,7 @@
 
 use crate::of_engine;
 use lanti_library::item::OCR_SUFFIX;
-use lanti_library::{Error, Result, fsio, guard};
+use lanti_library::{Error, ErrorKind, Result, fsio, guard};
 use reader_core::{Document, OcrLine, OcrPage, OcrRegion, OcrWord, Point, Quad, Rect};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -146,7 +146,7 @@ fn save(dir: &Path, name: &str, records: Vec<PageOcr>) -> Result<()> {
     }
     for r in records.into_iter().filter(|r| !r.regions.is_empty()) {
         // As text at once: by way of a `Value`, 72.1 becomes 72.0999984741211.
-        pages.insert(r.page, serde_json::to_string(&PageOcr { file: name.to_string(), ..r }).map_err(|e| Error::new("io", e.to_string()).at(&path))?);
+        pages.insert(r.page, serde_json::to_string(&PageOcr { file: name.to_string(), ..r }).map_err(|e| Error::new(ErrorKind::Io, e.to_string()).at(&path))?);
     }
     if pages.is_empty() {
         return Ok(());
@@ -186,11 +186,12 @@ impl Keep {
         (self.dir, self.file) = (dir.to_path_buf(), file.to_string());
     }
 
-    /// Keep `records` beside it, replacing what was there for those pages, unless it was replaced or moved meanwhile (`changed`).
+    /// Keep `records` beside it, replacing what was there for those pages, unless it was replaced or
+    /// moved meanwhile (`Changed`).
     pub fn save(&self, records: Vec<PageOcr>) -> Result<()> {
         let at = self.dir.join(&self.file);
         if self.was.is_none() || size_and_time(&at) != self.was {
-            return Err(Error::new("changed", "it was replaced or moved meanwhile: what was recognised isn't kept beside it").at(at));
+            return Err(Error::new(ErrorKind::Changed, "it was replaced or moved meanwhile: what was recognised isn't kept beside it").at(at));
         }
         save(&self.dir, &self.file, records)
     }
@@ -212,7 +213,7 @@ pub struct Applied {
 
 /// The attachment `name` of the item at `dir`, with the words its OCR file has for its scanned
 /// pages: a mark on one is found by them, and has its text from them. The engine's errors as the
-/// library's (`io`, `invalid_pdf`, `truncated`, `encrypted`), at the file.
+/// library's (`Io`, `InvalidPdf`, `Truncated`, `Encrypted`), at the file.
 pub(crate) fn open(dir: &Path, name: &str, password: Option<&str>) -> Result<Document> {
     let path = dir.join(name);
     let doc = Document::open_with_password(&path, password).map_err(|e| of_engine(e).at(path))?;

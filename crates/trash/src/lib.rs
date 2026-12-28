@@ -2,7 +2,7 @@
 //! app's Delete and the command line's `lib delete` share it. A browser has none: there Delete says
 //! it couldn't.
 
-use lanti_library::Error;
+use lanti_library::{Error, ErrorKind};
 use std::path::Path;
 
 /// The system's trash, for `lanti_library::delete`.
@@ -22,7 +22,7 @@ fn to_trash(path: &Path) -> Result<(), Error> {
     trash::TrashContext::new().delete(path).map_err(|e| match e {
         #[cfg(unix)]
         trash::Error::FileSystem { path, source } => Error::io(&path, source),
-        e => Error::new("trash", e.to_string()).at(path),
+        e => Error::new(ErrorKind::Trash, e.to_string()).at(path),
     })
 }
 
@@ -37,7 +37,7 @@ fn to_trash(path: &Path) -> Result<(), Error> {
     let is_dir = path.symlink_metadata().map_err(|e| Error::io(path, e))?.is_dir();
     let url = if is_dir { NSURL::from_directory_path(path) } else { NSURL::from_file_path(path) };
     // Only when the URL names this very file: a name that isn't UTF-8 may come out as another.
-    let url = url.filter(|u| u.to_file_path().is_some_and(|p| p == path)).ok_or_else(|| Error::new("trash", format!("no file URL for {}", path.display())).at(path))?;
+    let url = url.filter(|u| u.to_file_path().is_some_and(|p| p == path)).ok_or_else(|| Error::new(ErrorKind::Trash, format!("no file URL for {}", path.display())).at(path))?;
     /// The system's number for `e`, which Foundation wraps in errors of its own.
     fn os_error(e: &NSError) -> Option<i32> {
         // The text of `NSPOSIXErrorDomain`, itself an extern static that takes `unsafe` to read.
@@ -58,10 +58,10 @@ fn to_trash(path: &Path) -> Result<(), Error> {
     }
     NSFileManager::defaultManager()
         .trashItemAtURL_resultingItemURL_error(&url, None)
-        .map_err(|e| os_error(&e).map_or_else(|| Error::new("trash", e.localizedDescription().to_string()).at(path), |n| Error::io(path, std::io::Error::from_raw_os_error(n))))
+        .map_err(|e| os_error(&e).map_or_else(|| Error::new(ErrorKind::Trash, e.localizedDescription().to_string()).at(path), |n| Error::io(path, std::io::Error::from_raw_os_error(n))))
 }
 
 #[cfg(target_arch = "wasm32")]
 fn to_trash(_: &Path) -> Result<(), Error> {
-    Err(Error::new("trash", "no trash here"))
+    Err(Error::new(ErrorKind::Trash, "no trash here"))
 }

@@ -1,5 +1,6 @@
 //! `lib style`: the citation styles there are, and the person's own.
 
+use super::exits::{Own, exit_of};
 use super::common::{fail, warn};
 use super::schema;
 use crate::Global;
@@ -196,7 +197,7 @@ pub(super) fn failed(e: Error) -> Fail {
         "invalid_style" => Some(format!("`{BIN} lib style check FILE` says where")),
         _ => None,
     };
-    let f = Fail::of(e.code, e.message);
+    let f = Fail::new(e.code, exit_of(e.code), e.message);
     match hint {
         Some(h) => f.hint(h),
         None => f,
@@ -244,7 +245,7 @@ fn find(a: &StyleSearchArgs, g: &Global) -> Result<(), Fail> {
     let found = lanti_styles::search(&all, &a.words.join(" "), Filter { kind: a.kind.map(Kind::from), field: a.field.as_deref() });
     let shown = if a.limit == 0 { found.len() } else { a.limit.min(found.len()) };
     say(found.get(..shown).unwrap_or_default(), found.len(), Vec::new(), g)?;
-    if found.is_empty() { Err(Fail { reported: g.json, ..Fail::of("no_match", "no style has that name") }) } else { Ok(()) }
+    if found.is_empty() { Err(Fail { reported: g.json, ..Fail::of(Own::NoMatch, "no style has that name") }) } else { Ok(()) }
 }
 
 /// The style's text, from a file or an address.
@@ -314,7 +315,7 @@ fn check(a: &StyleCheckArgs, g: &Global) -> Result<(), Fail> {
         }
         return Ok(());
     }
-    Err(Fail { reported: g.json, ..Fail::of("problems_found", match n {
+    Err(Fail { reported: g.json, ..Fail::of(Own::ProblemsFound, match n {
         1 => "1 problem".into(),
         MOST.. => format!("{n} problems, and maybe more"),
         _ => format!("{n} problems"),

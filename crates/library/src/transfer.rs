@@ -48,7 +48,7 @@ use crate::rename;
 use crate::scan::{self, Library};
 use crate::takeout;
 use crate::tree::{Renamed, entries_of, move_file, refuse_symlinks, regular, stamps, survey, taken};
-use crate::{Collection, Error, Result, guard, key, related};
+use crate::{Collection, Error, ErrorKind, Result, guard, key, related};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -163,7 +163,7 @@ struct Source {
 }
 
 fn invalid(msg: String) -> Error {
-    Error::new("invalid_argument", msg)
+    Error::new(ErrorKind::InvalidArgument, msg)
 }
 
 /// The collection `parts` in `lib`'s project: its folder in every reference directory that has
@@ -409,7 +409,7 @@ impl<'a> Run<'a> {
             r.outside = false;
             Status::Duplicate { rule, key: have.key.clone(), dir: have.dir.clone() }
         } else if self.is_at(&r.to) || (self.dst.is_some() && self.taken(item, &item.key)) {
-            Status::Failed(Error::new("key_exists", format!("another item or a collection is called {} there", item.key)).at(&r.to))
+            Status::Failed(Error::new(ErrorKind::KeyExists, format!("another item or a collection is called {} there", item.key)).at(&r.to))
         } else if self.dry {
             Status::Done
         } else {
@@ -717,14 +717,14 @@ impl<'a> Run<'a> {
 
     /// Where the link `l` goes in `parent`, and the item folder it leads to there.
     fn link_there<'l>(&self, l: &'l Link, parent: &Path) -> Result<(&'l Link, PathBuf, PathBuf)> {
-        let leads_nowhere = || Error::new("link_broken", format!("{} leads nowhere: it stays where it is", l.rel_dir()));
+        let leads_nowhere = || Error::new(ErrorKind::LinkBroken, format!("{} leads nowhere: it stays where it is", l.rel_dir()));
         let target = l.target.as_deref().ok_or_else(leads_nowhere)?;
         if self.dst.is_some() && l.state == State::Broken {
             return Err(leads_nowhere());
         }
         let to = match self.landed.get(target) {
             Some(to) => to.clone(),
-            None if self.dst.is_some() => return Err(Error::new("link_failed", format!("{} couldn't be copied there: {} stays where it is", l.item, l.rel_dir()))),
+            None if self.dst.is_some() => return Err(Error::new(ErrorKind::LinkFailed, format!("{} couldn't be copied there: {} stays where it is", l.item, l.rel_dir()))),
             None => target.to_path_buf(),
         };
         // As its item is called there; a folder the person named otherwise keeps its name.
@@ -739,7 +739,7 @@ impl<'a> Run<'a> {
         if !dir.is_dir() {
             // The outermost of them: those in it went with it.
             if let Some(was) = dir.ancestors().filter(|d| self.there.contains(*d) && !d.is_dir()).last() {
-                return Err(Error::new("no_such_collection", format!("the collection {} was renamed or removed meanwhile", was.file_name().unwrap_or_default().display())).at(was));
+                return Err(Error::new(ErrorKind::NoSuchCollection, format!("the collection {} was renamed or removed meanwhile", was.file_name().unwrap_or_default().display())).at(was));
             }
             self.hold()?;
             std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
@@ -928,8 +928,8 @@ fn free_name(roots: &[PathBuf], name: &str) -> String {
 
 /// Copy, move or link `what` from the project `src` into the collection `opts.collection` of the
 /// project `dst` (`None`: the same project). Checked whole first: an error here changes nothing.
-/// `into_itself`: a collection into itself or below itself; `no_such_item`,
-/// `no_such_collection`, `duplicate_key`; `invalid_argument` for a target that is an item or a
+/// `IntoItself`: a collection into itself or below itself; `NoSuchItem`,
+/// `NoSuchCollection`, `DuplicateKey`; `InvalidArgument` for a target that is an item or a
 /// symbolic link, and for linking a collection, or at the top of the same project (where every
 /// item shows anyway). Then each item's outcome is in the report.
 ///
@@ -977,7 +977,7 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
                 let name = parts.last().cloned().unwrap_or_default();
                 for root in &s.roots {
                     if same && (to.dir.starts_with(root) || link::same_dir(&to.dir, root)) {
-                        return Err(Error::new("into_itself", format!("the collection {parts} can't go into itself or a collection inside it")));
+                        return Err(Error::new(ErrorKind::IntoItself, format!("the collection {parts} can't go into itself or a collection inside it")));
                     }
                     // A copy beside the original goes under a name of its own: nothing to merge.
                     if !(mode == Mode::Copy && root.parent() == Some(to.dir.as_path())) {

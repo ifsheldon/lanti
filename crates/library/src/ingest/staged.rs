@@ -97,7 +97,7 @@ impl Staged {
     }
 
     /// The folder in its place, with every file in it, as `dir`; the collection is made with it.
-    /// `key_exists` when a folder has the name.
+    /// `KeyExists` when a folder has the name.
     pub fn place_as(self, dir: &Path) -> Result<()> {
         if dir.exists() {
             return Err(taken(dir));

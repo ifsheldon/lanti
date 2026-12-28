@@ -7,7 +7,7 @@ use crate::link::{self, DS_STORE, LINK_FILE, Link, Unlinked, same_dir};
 use crate::moving::move_item;
 use crate::scan::Library;
 use crate::tree::taken;
-use crate::{Collection, Error, Item, Result, Run, guard};
+use crate::{Collection, Error, ErrorKind, Item, Result, Run, guard};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -37,7 +37,7 @@ pub struct TookOut {
 /// the top when it has none. One named twice is taken out once. `lib` is brought up to date first.
 pub fn take_out(lib: &mut Library, keys: &[String], c: &Collection, run: Run) -> Result<TookOut> {
     if c.is_empty() {
-        return Err(Error::new("invalid_argument", "every item is in the project: name a collection to take it out of"));
+        return Err(Error::new(ErrorKind::InvalidArgument, "every item is in the project: name a collection to take it out of"));
     }
     let _held = run.is_real().then(|| guard::projects([lib.project.root.as_path()])).transpose()?;
     if run.is_real() {
@@ -72,7 +72,7 @@ pub fn take_out(lib: &mut Library, keys: &[String], c: &Collection, run: Run) ->
 }
 
 pub(crate) fn not_in(item: &Item, c: &Collection) -> Error {
-    Error::new("not_in_collection", format!("{} isn't in the collection {c}", item.key))
+    Error::new(ErrorKind::NotInCollection, format!("{} isn't in the collection {c}", item.key))
 }
 
 /// `item` out of the collection `c`; `mine` are its links.
@@ -131,7 +131,7 @@ pub fn put_back(lib: &mut Library, took: &[(PathBuf, Taken)]) -> Result<PutBack>
         match t {
             Taken::Link(_) if !is_item(item) => {
                 let key = item.file_name().unwrap_or_default().display();
-                out.failed.push(Error::new("no_such_item", format!("{key} was moved, renamed or removed meanwhile")).at(item));
+                out.failed.push(Error::new(ErrorKind::NoSuchItem, format!("{key} was moved, renamed or removed meanwhile")).at(item));
             }
             Taken::Link(dir) => out.failed.extend(link::create(dir, item).err()),
             Taken::ToLink { from, to, .. } | Taken::ToTop { from, to } => match move_item(to, from, None) {

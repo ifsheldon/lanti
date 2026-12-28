@@ -13,7 +13,7 @@ use crate::library::{Failed, TABLE, details, errors, ingest, reload_items};
 use crate::app::App;
 use crate::edit::Closing;
 use lanti_library::tree::Moves;
-use lanti_library::{Error, Item, edit};
+use lanti_library::{Error, ErrorKind, Item, edit};
 use reader_i18n::t;
 use rune::Tx;
 use std::path::{Path, PathBuf};
@@ -200,8 +200,8 @@ pub fn write(s: &mut App, item: &Path, what: &What) -> bool {
         s.library.failed = Some(Failed { title: t::library_couldnt_save().to_string(), details: Some(format!("{gone}\n{typed}")), shown: true });
         return true;
     }
-    let words = match e.code {
-        "invalid_argument" => t::library_braces().to_string(),
+    let words = match e.kind {
+        ErrorKind::UnbalancedBraces => t::library_braces().to_string(),
         _ => errors::known(&e).unwrap_or_else(|| t::library_couldnt_save().to_string()),
     };
     if let Some(f) = s.library.edits.get_mut(item, what) {
@@ -304,9 +304,9 @@ pub fn keyed(s: &mut App, k: &NewKey, r: Result<PathBuf, Error>, tx: &mut Tx) {
         }
         Err(e) => {
             tracing::warn!("couldn't rename {} to {}: {e}", k.old, k.new);
-            let words = match e.code {
-                "invalid_key" => errors::not_a_key(&k.new),
-                "key_exists" => t::library_key_taken(&k.new),
+            let words = match e.kind {
+                ErrorKind::InvalidKey => errors::not_a_key(&k.new),
+                ErrorKind::KeyExists => t::library_key_taken(&k.new),
                 // The library's own words (English, a path) go to the log above, not under the field.
                 _ => errors::known(&e).unwrap_or_else(|| t::library_couldnt_rename().to_string()),
             };

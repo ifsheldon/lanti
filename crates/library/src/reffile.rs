@@ -11,7 +11,7 @@
 use crate::bibtex::{self, Comment, Entry, Loose, Part};
 use crate::ingest::dup::{self, Same};
 use crate::ingest::{self, Input, Request};
-use crate::{Error, Result, fsio, guard, key};
+use crate::{Error, ErrorKind, Result, fsio, guard, key};
 use ref_formats::audit::{self, Loss, LossKind};
 use ref_formats::bibtex_edit::EditError;
 use ref_formats::export::{self, Target};
@@ -92,7 +92,7 @@ impl RefFile {
             Ok(p) => p,
             // A `.bib` with no entry yet (empty, or macros alone) is one all the same.
             Err(ReadError::NotRecognised { .. }) if extension.is_some_and(|e| e.eq_ignore_ascii_case("bib")) => return Ok(RefFile::of_bib(bytes)),
-            Err(e) => return Err(Error::new("unparseable", e.to_string())),
+            Err(e) => return Err(Error::new(ErrorKind::Unparseable, e.to_string())),
         };
         let records = match parsed.records {
             Records::Bibtex(_) => return Ok(RefFile::of_bib(bytes)),
@@ -304,7 +304,7 @@ impl RefFile {
     fn bib(&self) -> Result<(&str, &Loose)> {
         match &self.body {
             Body::Bib { text, loose, .. } => Ok((text, loose)),
-            Body::Items { .. } => Err(Error::new("invalid_argument", format!("{} isn't changed where it is: convert it to BibTeX first", self.format.name))),
+            Body::Items { .. } => Err(Error::new(ErrorKind::InvalidArgument, format!("{} isn't changed where it is: convert it to BibTeX first", self.format.name))),
         }
     }
 
@@ -325,10 +325,10 @@ impl RefFile {
         }
         for (_, k) in keys {
             if !key::is_valid(k) {
-                return Err(Error::new("invalid_key", format!("{k:?} isn't a citation key: ASCII letters, digits, `_`, `-` and `.`, starting with a letter or digit")));
+                return Err(Error::new(ErrorKind::InvalidKey, format!("{k:?} isn't a citation key: ASCII letters, digits, `_`, `-` and `.`, starting with a letter or digit")));
             }
             if held.get(&k.to_ascii_lowercase()).is_some_and(|n| *n > 1) {
-                return Err(Error::new("key_exists", format!("two entries would have the key {k}")));
+                return Err(Error::new(ErrorKind::KeyExists, format!("two entries would have the key {k}")));
             }
         }
         bibtex_edit::rekey(text, loose, keys).map_err(refused)
@@ -353,7 +353,7 @@ impl RefFile {
     pub fn without_field(&self, record: usize, name: &str) -> Result<String> {
         let (text, e) = self.entry(record)?;
         bibtex_edit::remove_field(text, e, name).map_err(|why| match why {
-            EditError::NoSuchField(name) => Error::new("invalid_argument", format!("{} has no field {name}", e.entry.key)),
+            EditError::NoSuchField(name) => Error::new(ErrorKind::InvalidArgument, format!("{} has no field {name}", e.entry.key)),
             why => refused(why),
         })
     }
@@ -401,22 +401,23 @@ impl RefFile {
 
 /// Why a `.bib` can't be changed so.
 fn refused(why: EditError) -> Error {
-    let code = match why {
-        EditError::NoSuchEntry => "no_such_item",
-        EditError::InvalidKey(_) => "invalid_key",
-        _ => "invalid_argument",
+    let kind = match why {
+        EditError::NoSuchEntry => ErrorKind::NoSuchItem,
+        EditError::InvalidKey(_) => ErrorKind::InvalidKey,
+        EditError::UnbalancedBraces => ErrorKind::UnbalancedBraces,
+        _ => ErrorKind::InvalidArgument,
     };
-    Error::new(code, why.to_string())
+    Error::new(kind, why.to_string())
 }
 
 /// Write a changed `.bib` where it is, with its lock ([`guard::bib`]) `_held`. `was` is what it had
 /// when it was read: an editor or a sync service asks for no lock, and what one wrote there since
-/// isn't written over (`changed`), unless `was` is `None`. A file that is gone is no one's change:
+/// isn't written over (`Changed`), unless `was` is `None`. A file that is gone is no one's change:
 /// it is written again.
 pub fn write_over(_held: &guard::Guard, path: &Path, was: Option<&[u8]>, bytes: &[u8]) -> Result<()> {
     if let Some(was) = was {
         match std::fs::read(path) {
-            Ok(now) if now != was => return Err(Error::new("changed", "another program changed the file meanwhile: nothing was written").at(path)),
+            Ok(now) if now != was => return Err(Error::new(ErrorKind::Changed, "another program changed the file meanwhile: nothing was written").at(path)),
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(Error::io(path, e)),
             Ok(_) | Err(_) => {}
         }

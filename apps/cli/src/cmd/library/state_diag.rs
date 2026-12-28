@@ -10,7 +10,7 @@ use crate::brand;
 use crate::cmd::library::ProjectArgs;
 use crate::out::{Fail, line, print_json};
 use clap::{Args, Subcommand};
-use lanti_state::{AttachmentState, Fit, ItemState, Position, ReadingStatus, Store, Task, Zoom};
+use lanti_state::{AttachmentState, ErrorKind, Fit, ItemState, Position, ReadingStatus, Store, Task, Zoom};
 use lanti_library::kept::{Kept, Of};
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -82,17 +82,16 @@ pub enum StateCommand {
     Reset,
 }
 
-/// The store's errors as the CLI's (`Fail::of`): 2 for the arguments, 3 for I/O and a
-/// store another process kept busy, 4 for a file that doesn't read or is a newer build's.
+/// The store's errors as the CLI's.
 pub(crate) fn fail(e: lanti_state::Error) -> Fail {
-    let hint = match e.code {
-        "corrupt" => Some("`lib state reset` moves it aside and starts a new one with what still reads"),
-        "locked" => Some("another process (the app, or another command) kept the store busy writing; try again"),
-        "newer_schema" => Some("a newer version wrote this store; use that version"),
+    let hint = match e.kind {
+        ErrorKind::Corrupt => Some("`lib state reset` moves it aside and starts a new one with what still reads"),
+        ErrorKind::Locked => Some("another process (the app, or another command) kept the store busy writing; try again"),
+        ErrorKind::NewerSchema => Some("a newer version wrote this store; use that version"),
         _ => None,
     };
     let file = e.path.as_ref().map(|p| p.to_string_lossy().into_owned());
-    let mut f = Fail::of(e.code, e.message);
+    let mut f = Fail::of(e.kind, e.message);
     if let Some(h) = hint {
         f = f.hint(h);
     }
@@ -159,7 +158,7 @@ pub fn run(a: &StateArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     if let StateCommand::Reset = a.command {
         let (mut s, mut moved) = Store::open_or_reset(&path).map_err(fail)?;
         match s.check() {
-            Err(e) if e.code == "corrupt" => (s, moved) = s.reset().map_err(fail)?,
+            Err(e) if e.kind == ErrorKind::Corrupt => (s, moved) = s.reset().map_err(fail)?,
             r => r.map_err(fail)?,
         }
         return out(g, "reset", json!({"path": s.path().to_string_lossy(), "moved_to": moved.map(|m| m.to_string_lossy().into_owned())}));

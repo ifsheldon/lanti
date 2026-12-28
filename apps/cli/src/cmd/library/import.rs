@@ -10,6 +10,7 @@ use crate::Global;
 use crate::out::{BIN, Fail, line, note, print_json};
 use clap::{Args, Subcommand};
 use lanti_library::ingest::{self, AddOptions};
+use lanti_library::ErrorKind;
 use lanti_library_zotero as zotero;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -175,9 +176,8 @@ fn folder(a: &FolderArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
     let under = given_collection(a.collection.as_deref())?;
     let found = ingest::folder::look(&a.dir, &p, crate::brand::PROJECT_FILE).map_err(|e| {
-        let is_project = e.code == "is_project";
         let f = fail(e);
-        if is_project { f.hint(format!("it is used where it is: `{BIN} lib list --project DIR`; its PDFs can be given to `{BIN} lib add`")) } else { f }
+        if f.is(ErrorKind::IsProject) { f.hint(format!("it is used where it is: `{BIN} lib list --project DIR`; its PDFs can be given to `{BIN} lib add`")) } else { f }
     })?;
     for dir in &found.projects {
         warn(format!("{} is a project of its own: passed over", dir.display()));
@@ -186,9 +186,20 @@ fn folder(a: &FolderArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let mut asked: Vec<super::ingest::Asked> = found.requests(&under, &opts).into_iter().map(Ok).collect();
     asked.extend(found.unread.into_iter().map(|e| Err((e.path.as_deref().unwrap_or(&a.dir).to_string_lossy().into_owned(), fail(e)))));
     if asked.is_empty() {
-        return Err(Fail::of("not_found", format!("no PDFs in {}", a.dir.display())));
+        return Err(Fail::of(ErrorKind::NotFound, format!("no PDFs in {}", a.dir.display())));
     }
-    ended(super::ingest::add_all(&p, asked, a.dry_run, true, g)?, "add_failed")
+    ended(super::ingest::add_all(&p, asked, a.dry_run, true, g)?)
+}
+
+/// The importer's errors as the CLI's.
+fn failed(e: zotero::Error) -> Fail {
+    match e {
+        zotero::Error::Zotero { kind, message, path } => {
+            let f = Fail::of(kind, message);
+            path.iter().fold(f, |f, p| f.file(&p.to_string_lossy()))
+        }
+        zotero::Error::Library(e) => fail(e),
+    }
 }
 
 pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
@@ -199,21 +210,21 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
     let collection = given_collection(a.collection.as_deref())?;
     let mut place = match &a.from {
-        Some(d) => zotero::at(d).map_err(fail)?,
-        None => zotero::found().into_iter().next().ok_or_else(|| Fail::of("no_zotero", "no Zotero library found on this computer").hint("`--from DIR` names Zotero's data folder: the one with zotero.sqlite in it"))?,
+        Some(d) => zotero::at(d).map_err(failed)?,
+        None => zotero::found().into_iter().next().ok_or_else(|| Fail::of(zotero::ErrorKind::NoZotero, "no Zotero library found on this computer").hint("`--from DIR` names Zotero's data folder: the one with zotero.sqlite in it"))?,
     };
     if let Some(d) = &a.linked_files {
         place.linked_base = Some(std::path::absolute(d).map_err(|e| Fail::io(e.to_string()))?);
     }
     let data = zotero::read(&place).map_err(|e| {
-        let damaged = e.code == "unparseable";
-        let f = fail(e);
+        let damaged = e.kind() == Some(zotero::ErrorKind::Damaged);
+        let f = failed(e);
         if damaged { f.hint("this file is damaged or isn't Zotero's: a Zotero that opens it offers to repair it") } else { f }
     })?;
     let mut lib = super::read_to_add(&p);
-    let libraries = (!a.libraries.is_empty()).then(|| data.libraries_named(&a.libraries)).transpose().map_err(fail)?;
+    let libraries = (!a.libraries.is_empty()).then(|| data.libraries_named(&a.libraries)).transpose().map_err(failed)?;
     let options = zotero::Options { libraries, collection, force: a.force };
-    let plan = zotero::plan(&data, &lib, &options).map_err(fail)?;
+    let plan = zotero::plan(&data, &lib, &options).map_err(failed)?;
     if data.lacks_linked_base() {
         // Said before the work: it is a long one to do twice.
         warn("some files are linked from a folder this Zotero library doesn't name: `--linked-files DIR` names it, now or when importing again");
@@ -229,7 +240,7 @@ pub fn run(a: &ImportArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     if let Some(e) = report.error {
         return Err(Fail { reported: g.json, ..fail(e) });
     }
-    ended(first_exit, "import_failed")
+    ended(first_exit)
 }
 
 /// The import itself, with a count on a terminal, and where each file was last read at kept in the
@@ -285,7 +296,7 @@ fn document(p: &lanti_library::Project, place: &zotero::Location, data: &zotero:
             zotero::Status::Imported => ("imported", None),
             zotero::Status::Completed => ("completed", None),
             zotero::Status::Already => ("already", None),
-            zotero::Status::Duplicate(rule) => ("duplicate", Some(ErrorDoc::of(Fail::of("duplicate", format!("the project has it: {} ({})", i.key, rule.describe())), &mut None))),
+            zotero::Status::Duplicate(rule) => ("duplicate", Some(ErrorDoc::of(Fail::of(ErrorKind::Duplicate, format!("the project has it: {} ({})", i.key, rule.describe())), &mut None))),
             zotero::Status::Failed(e) => ("failed", Some(ErrorDoc::of(fail(e.clone()), first_exit))),
         };
         results.push(ImportResultDoc {
