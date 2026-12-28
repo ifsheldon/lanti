@@ -1,6 +1,6 @@
 ---
 name: lanti
-description: Manage papers in a Lanti research project with the lanti command. Use for importing references, finding citation keys, checking claims against local PDFs, adding highlights, organising collections and tags, seeing what is being read, or preparing a bibliography for a draft.
+description: Manage papers in a Lanti research project with the lanti command. Use for importing references, finding citation keys, checking claims against local PDFs, adding highlights, organising collections and tags, seeing what is being read, or preparing a draft's citations and bibliography, as BibTeX or in a style such as APA.
 ---
 
 # Work in the right project
@@ -61,6 +61,7 @@ A command given several keys does the others when one fails: that one's `error` 
 
 - `not_a_project`: go to the project's folder or pass `--project DIR`.
 - `no_such_item`: list the keys with `lanti lib list`.
+- `no_such_style`: take an ID from `lanti lib style search WORDS`.
 - `attachment_missing`: the PDF isn't on this computer. Offer `lanti lib fetch KEY`.
 - `bad_links` in the output, with a warning (exit 1): the rename, move or delete is done, but links to it couldn't be put right. Don't run it again; `lanti lib check` lists the links that lead nowhere.
 - `network`, `unavailable` (exit 8): the network or an online service failed. Try again later, not in a loop.
@@ -70,6 +71,8 @@ A command given several keys does the others when one fails: that one's `error` 
 # Hand back the result
 
 For a bibliography, use `lanti lib bib` to read the project's BibTeX, `lanti lib bib KEY…` or `--collection PATH` for some of it. `--to ris|csl-json|endnote-xml` writes another format and says what it can't hold.
+For references as a reader sees them, in APA, IEEE, GB/T 7714 or any of some 11,000 other styles, use `lanti lib cite` and never write them yourself. `lanti lib cite KEY KEY` is one citation for the text, with `--locator "p. 5"` for a single key; `--bibliography` with keys is the list of references, and `--collection PATH` a collection's.
+Without `--style` it is the project's own style, else APA; `lanti lib style search nature` finds the ID of another. `--format markdown`, `html` or `rtf` keeps the italics. A paper without a year or an author comes out bare: say which.
 For a user's own `.bib` or RIS file, use `lanti lib file show|convert|rekey|edit|duplicates FILE`: it changes only what it names in a `.bib`, and says what a conversion loses. Try `rekey --dry-run` first; `\cite` in the paper doesn't follow.
 Write to an output path only if requested.
 After edits, run `lanti lib check --json` and distinguish pre-existing problems from new ones.
