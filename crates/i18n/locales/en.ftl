@@ -5523,8 +5523,8 @@ tour-mark-library = In an open paper, select a sentence and highlight it. Annota
 tour-back = Back to the library: one more thing.
 # The last tip, beside the Copy BibTeX button.
 tour-cite = When you write, cite from here: this copies the paper’s BibTeX.
-# The last tip where that button doesn't show, beside the paper's row. Name the command as library-copy-bibtex does.
-tour-cite-menu = When you write, cite from here: right-click the paper, then Copy BibTeX.
+# The last tip where that button doesn't show, beside the paper's row. Name the menu as library-copy-as does.
+tour-cite-menu = When you write, cite from here: right-click the paper, then Copy as.
 # The last tip's button: closes it.
 tour-ok = Got it
 # A tip's button: goes to the next one, whether or not what this one says was done.
