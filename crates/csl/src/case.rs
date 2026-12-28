@@ -221,12 +221,87 @@ struct Quote {
     at: Option<usize>,
 }
 
+/// Whether a text ends in a word of one letter, as `Growth of E` does.
+pub fn ends_in_letter(s: &str) -> bool {
+    let word = s.rsplit(gap).next().unwrap_or_default();
+    len(word) == 1 && word.chars().all(char::is_alphabetic)
+}
+
+/// The rest of a family name that begins so: `van der Waals`, `de la Cruz`.
+fn goes_on(before: &str, lower: &str) -> bool {
+    match before {
+        "van" | "von" => matches!(lower, "der" | "den" | "dem" | "het"),
+        "de" => matches!(lower, "la" | "las" | "los"),
+        "et" => lower == "al",
+        _ => false,
+    }
+}
+
+/// Words a title in capitals keeps so.
+const CAPITALS: &str = "ACM ADHD AI AIDS ANOVA API ASEAN BBC BMI BRCA BRICS CIA COPD COVID CT DARPA DNA DOI EEG EKG ECG ECMO EPA ESA ESL EU EUV FAO FBI FDA GDP GIS GPU HIV HPV IBM ICU IEEE IMF IOT IQ IPA IPCC ISO IUCN IVF LGBTQ LIGO LLM MIT MOOC NASA NATO NIH NOAA NSA NSAID OCD OECD OPEC PISA PLOS PTSD RCT RNA SARS SIAM TESOL UAE UAV UK UN UNESCO UNICEF USA US USSR UV WHO WTO";
+
+/// Whether a word in capitals is one that always is: a number's, a short form's.
+fn stays(w: &str) -> bool {
+    let vowels = |c| matches!(c, 'A' | 'E' | 'I' | 'O' | 'U' | 'Y');
+    w.chars().any(|c| c.is_ascii_digit()) || w == "I" || w.is_ascii() && !w.contains(vowels) || !w.contains(|c| !matches!(c, 'I' | 'V' | 'X')) || CAPITALS.split(' ').any(|k| k == w)
+}
+
+/// A title all in capitals in small ones, but for the words that stay; none when it isn't one. Two words
+/// of it at least have to be no short form: `HIV/AIDS IN THE UK` may be meant so.
+pub fn calm(s: &str, letters: Letters) -> Option<String> {
+    let mut out = String::with_capacity(s.len());
+    let mut plain = 0;
+    let mut kept = 0u32;
+    let mut left = s;
+    while let Some(c) = left.chars().next() {
+        if c == '<' && let Some((tag, after)) = left.split_once('>') {
+            // What is marked to keep its case has it.
+            if tag.starts_with("<span") {
+                kept += 1;
+            } else if tag == "</span" {
+                kept = kept.saturating_sub(1);
+            }
+            out.push_str(tag);
+            out.push('>');
+            left = after;
+            continue;
+        }
+        let end = left.find(|c: char| !c.is_alphanumeric() && !matches!(c, '\'' | '’')).unwrap_or(left.len());
+        if end == 0 {
+            out.push(c);
+            left = crate::chars::rest(left);
+            continue;
+        }
+        let (w, after) = left.split_at_checked(end)?;
+        left = after;
+        if kept > 0 {
+            out.push_str(w);
+            continue;
+        }
+        if w.chars().any(char::is_lowercase) {
+            return None;
+        }
+        let decade = w.strip_suffix("0S").is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()));
+        // `VITAMIN A`, but `A REVIEW`.
+        let letter = len(w) == 1 && !after.starts_with(' ');
+        if !decade && (letter || stays(w)) {
+            out.push_str(w);
+        } else {
+            plain += usize::from(len(w) > 2);
+            out.push_str(&letters.lower(w));
+        }
+    }
+    (plain > 1).then_some(out)
+}
+
 struct Run<'a> {
     case: Case,
     letters: Letters,
     small: Option<&'a Small>,
     first: bool,
     after_punct: bool,
+    /// The next word stays: a species after its genus in short, `E. coli`, or the rest of a word.
+    kept: bool,
     /// The last word: the text it is in, and where.
     last: Option<(usize, usize)>,
 }
@@ -279,16 +354,20 @@ impl Run<'_> {
         let words = words(s);
         let n = words.len();
         let mut from = 0;
+        let mut before = String::new();
+        let mut next = std::mem::take(&mut self.kept);
         for (j, (start, w)) in words.into_iter().enumerate() {
             if w.is_empty() {
                 continue;
             }
             let lower = self.letters.lower(w);
+            let kept = std::mem::take(&mut next) || goes_on(&before, &lower);
+            before.clone_from(&lower);
             let change = match self.case {
                 Case::Title => {
-                    let big = len(w) > 1 && !self.is_small(&lower) || j + 1 == n && next_tag == Some("-") || self.first || self.after_punct;
+                    let big = len(w) > 1 && !kept && !self.is_small(&lower) || j + 1 == n && next_tag == Some("-") || self.first || self.after_punct;
                     self.after_punct = false;
-                    self.last = Some((at, out.len() + start - from));
+                    self.last = (!kept).then_some((at, out.len() + start - from));
                     big
                 }
                 Case::First => self.first,
@@ -321,13 +400,26 @@ fn restore(p: &mut Pieces, at: usize) {
     }
 }
 
+/// The mark before the one at `i`.
+fn before(i: usize, p: &Pieces) -> Option<&String> {
+    p.tags.get(i.checked_sub(1)?)
+}
+
+/// A text that ends in the first letter of `x-ray` or `e-learning`, that letter a capital.
+fn prefixed(text: &str, after: Option<&String>) -> Option<String> {
+    let after = after?;
+    let start = text.strip_suffix(['x', 'e']).filter(|t| t.is_empty() || t.ends_with(gap))?;
+    let word = if text.ends_with('x') { after.get(..3).is_some_and(|r| r.eq_ignore_ascii_case("ray")) } else { after.starts_with(char::is_alphabetic) };
+    word.then(|| format!("{start}{}", if text.ends_with('x') { 'X' } else { 'E' }))
+}
+
 /// `s` in the case.
 pub fn apply(case: Case, s: &str, letters: Letters, small: Option<&Small>) -> String {
     if s.is_empty() || matches!(case, Case::Keep) {
         return s.to_owned();
     }
     let quoting = !matches!(case, Case::Lower | Case::Upper);
-    let mut run = Run { case, letters, small, first: matches!(case, Case::Sentence | Case::Title | Case::First), after_punct: false, last: None };
+    let mut run = Run { case, letters, small, first: matches!(case, Case::Sentence | Case::Title | Case::First), after_punct: false, kept: false, last: None };
     let mut p = split(s);
     if let Some(t) = p.texts.first_mut().filter(|t| !trim(t).is_empty()) {
         *t = run.text(t, 0, p.tags.first().map(String::as_str));
@@ -350,8 +442,24 @@ pub fn apply(case: Case, s: &str, letters: Letters, small: Option<&Small>) -> St
         if case == Case::Title && tag.ends_with(['!', '?', ':']) {
             run.after_punct = true;
         }
+        // What was asked is over: `“Who?” and Other Questions`.
+        if matches!(tag.as_str(), "\"" | "'" | "”" | "’" | "</i>") && p.was.get(i).is_some_and(String::is_empty) && before(i, &p).is_some_and(|t| t.ends_with(['!', '?'])) {
+            run.after_punct = false;
+        }
+        // Not after `U.S.`, whose last letter follows a mark.
+        run.kept = tag == "."
+            && text.starts_with(gap)
+            && p.was.get(i).is_some_and(|w| ends_in_letter(w) && (w.contains(gap) || before(i, &p).is_none_or(|t| t != ".")));
+        // `(Re)thinking`, `wom(e)n`: the rest of a word. `t-test` begins with a sign, `x-ray` with a word.
+        let inside = match tag.as_str() {
+            "(" | "[" => p.was.get(i).is_some_and(|w| w.ends_with(char::is_alphanumeric)),
+            ")" | "]" => p.was.get(i).is_some_and(|w| w.ends_with(char::is_alphabetic)),
+            _ => false,
+        };
+        run.kept |= inside && text.starts_with(char::is_alphabetic);
         if open.is_empty() {
-            let text = run.text(text, i + 1, None);
+            let text = if case == Case::Title && p.tags.get(i + 1).is_some_and(|t| t == "-") { prefixed(text, p.was.get(i + 2)) } else { None }.unwrap_or_else(|| text.clone());
+            let text = run.text(&text, i + 1, None);
             if let Some(t) = p.texts.get_mut(i + 1) {
                 *t = text;
             }

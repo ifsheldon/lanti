@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use crate::blob::{Blob, Body, Decor, Look, Num, Numeral};
-use crate::case::Case;
+use crate::case::{self, Case};
 use crate::engine::{Area, Context, Engine, Trace};
 use crate::locale::resolve;
 use crate::numbers::Parsed;
@@ -571,6 +571,9 @@ impl Engine {
         }
         if look.case == Some(Case::Title) && !self.title_language() {
             look.case = Some(Case::Keep);
+        }
+        if v == "title" && look.case == Some(Case::Title) && let Some(calm) = case::calm(&s, self.locales[self.main].letters) {
+            s = calm;
         }
         if v == "title" && let Some(how) = &t.noise {
             s = self.noise(&s, how == "demote");

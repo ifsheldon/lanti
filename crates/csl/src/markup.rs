@@ -156,7 +156,21 @@ impl Pieces {
     fn pair(&mut self, q: &Quotes) {
         let mut open: Vec<Open> = Vec::new();
         for i in 0..self.tags.len() {
+            // `Rock 'n' roll`: both are apostrophes.
+            if matches!(self.tag(i), " '" | "‘")
+                && matches!(self.tag(i + 1), "'" | "’")
+                && self.texts.get(i).is_some_and(|t| t.trim_end().ends_with(char::is_alphanumeric))
+                && self.texts.get(i + 1).is_some_and(|t| t.eq_ignore_ascii_case("n"))
+                && self.texts.get(i + 2).is_some_and(|t| t.starts_with(' '))
+            {
+                let before = if self.tag(i) == "‘" { "’" } else { " ’" };
+                self.give_up(i, before);
+                self.give_up(i + 1, "’");
+            }
             let tag = self.tag(i).to_owned();
+            if tag.is_empty() {
+                continue;
+            }
             let after = self.texts.get(i + 1).and_then(|t| t.chars().next());
             if tag == "'" && after.is_some_and(|c| !matches!(c, ',' | '.' | '?' | ':' | ';' | ' ')) {
                 self.give_up(i, "’");

@@ -4,12 +4,14 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::case::ends_in_letter;
 use crate::chars;
 use crate::item::Item;
 
 static SPLIT: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\.\s+|!\s+|\?\s+|\s*::*\s+|\s*—\s*|\s+-\s+|\s*---*\s*").ok());
 
-/// The title in pieces, what joins them between; a capital before a joint, as in `J. Doe`, isn't an end.
+/// The title in pieces, what joins them between; a capital before a joint, as in `J. Doe`, isn't an end,
+/// nor is a letter by itself before a small one: `e. coli`.
 pub fn split(title: &str) -> Vec<String> {
     let Some(p) = SPLIT.as_ref() else { return vec![title.to_owned()] };
     let mut parts: Vec<&str> = Vec::new();
@@ -27,7 +29,8 @@ pub fn split(title: &str) -> Vec<String> {
         let capital = |s: &str| s.chars().next_back().is_some_and(|c| c.to_lowercase().ne([c]));
         // What went before ended in a capital: it goes on.
         if let Some(j) = i.checked_sub(1).and_then(|i| joints.get(i)) {
-            if parts.get(i - 1).is_some_and(|p| capital(p.trim())) {
+            let short = |p: &str| j.starts_with('.') && ends_in_letter(p) && part.starts_with(char::is_lowercase);
+            if parts.get(i - 1).is_some_and(|p| capital(p.trim()) || short(p.trim())) {
                 if let Some(l) = out.last_mut() {
                     l.push_str(j);
                     l.push_str(part);
