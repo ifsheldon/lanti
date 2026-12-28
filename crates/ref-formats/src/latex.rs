@@ -1,4 +1,4 @@
-//! LaTeX in BibTeX values. Three jobs:
+//! LaTeX in BibTeX values. Four jobs:
 //! - [`clean`]: plain Unicode text for display and search: escapes become characters,
 //!   protective braces and formatting commands go, `--` becomes an en dash.
 //! - [`unescape`]: the canonical form `ref.bib` is written in (spec 4.4: UTF-8 written directly):
@@ -7,6 +7,10 @@
 //! - [`escape`]: plain text as LaTeX. A port of `escapeSpecialCharacters` in Zotero's "BibTeX"
 //!   translator (`BibTeX.js`), "Copyright (C) 2019 CHNM, Simon Kornblith, Richard Karnesky and
 //!   Emiliano heyns". Licensed under the GNU Affero General Public License, version 3 or later.
+//! - [`retyped`]: LaTeX that a person read as plain text and changed, as LaTeX again.
+
+mod typed;
+pub use typed::retyped;
 
 use crate::text::collapse_ws;
 use unicode_normalization::UnicodeNormalization;
@@ -509,6 +513,8 @@ fn raw_arg(c: &[char], i: &mut usize) -> String {
     let (start, mut depth) = (*i, 1);
     while *i < c.len() {
         match c[*i] {
+            // `\vphantom{\}}`: one that is escaped is no brace.
+            '\\' => *i += 1,
             '{' => depth += 1,
             '}' => {
                 depth -= 1;
@@ -613,6 +619,8 @@ fn command(c: &[char], i: &mut usize, out: &mut String, kind: Kind, depth: usize
         }
         "url" | "path" | "nolinkurl" if kind == Kind::Address => out.push_str(&address_arg(c, i, depth)),
         "url" | "path" => out.push_str(&raw_arg(c, i)),
+        // A formula's functions are named by their commands: `$n \log n$`.
+        "log" | "ln" | "lg" | "exp" | "sin" | "cos" | "tan" | "tanh" | "min" | "max" | "inf" | "sup" | "lim" | "det" | "dim" | "deg" | "gcd" | "arg" | "ker" | "Pr" => out.push_str(&name),
         "enquote" | "mkbibquote" => {
             out.push('“');
             out.push_str(&clean_arg(c, i, kind, depth));

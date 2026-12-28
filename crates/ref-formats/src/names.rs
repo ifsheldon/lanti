@@ -8,6 +8,9 @@
 //! for History and New Media, George Mason University, Fairfax, Virginia, USA. Licensed under the
 //! GNU Affero General Public License, version 3 or later.
 
+mod typed;
+pub use typed::{retyped, shown};
+
 use crate::item::Creator;
 use crate::latex;
 use crate::text::{first_ws_to_space, is_dash};

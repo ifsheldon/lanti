@@ -19,6 +19,7 @@ pub mod bibtex;
 pub mod bibtex_edit;
 #[doc(hidden)]
 pub mod bibtex_item;
+pub mod bibtex_text;
 mod bookmarks;
 mod citavi;
 pub mod cite;

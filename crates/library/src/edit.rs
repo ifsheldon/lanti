@@ -4,11 +4,11 @@
 //! scan) and writes it back atomically, in the canonical form (spec 4.4, 4.5); an edit that changes
 //! nothing writes nothing.
 
-use crate::bibtex::{Entry, VENUES, is_entry_type, is_field_name, parse_loose};
+use crate::bibtex::{Entry, VENUES, Value, is_entry_type, is_field_name, parse_loose};
 use crate::item::{BIB_FILE, read_bib, read_metadata, write_bib, write_metadata};
 use crate::metadata::Metadata;
 use crate::tags::Change;
-use crate::{Error, ErrorKind, Result, fsio, guard, key, kind, latex};
+use crate::{Error, ErrorKind, Result, bibtex_text, fsio, guard, key, kind, latex};
 use ref_formats::bibtex_edit;
 use std::path::Path;
 
@@ -114,8 +114,9 @@ pub(crate) fn name_anew(dir: &Path, old: &str, new: &str) -> Result<()> {
     if text == was { Ok(()) } else { fsio::write_atomic(&dir.join(BIB_FILE), text.as_bytes()) }
 }
 
-/// A field's text to edit: as the canonical `ref.bib` writes it (accents as characters; braces,
-/// math and `\&` as written, since LaTeX needs them), empty when absent.
+/// A field as the canonical `ref.bib` writes it (accents as characters; braces, math and `\&` as
+/// written, since LaTeX needs them), empty when absent. For a program: a person reads and types it as
+/// [`bibtex_text::shown`] has it.
 pub fn field_source(e: &Entry, field: &str) -> String {
     e.get(field).map_or_default(|v| latex::unescape(&v.latex()))
 }
@@ -154,17 +155,33 @@ pub(crate) fn checked_field(field: &str, text: &str) -> Result<Option<String>> {
     Ok(Some(text.trim().to_string()).filter(|t| !t.is_empty()))
 }
 
-/// Set `field` of the item in `dir` to `text` (its LaTeX, as `field_source` gives it), or take
-/// it out when `text` is blank. The entry is written in the canonical form.
+/// What `e` has to have once a person made `text` of a field's ([`bibtex_text::shown`]): the fields to
+/// set, or to take out where they have no value. An error when an entry can't have such a field, or
+/// text that is kept as it is typed, an identifier's, would end it early.
+pub fn typed(e: &Entry, field: &str, text: &str) -> Result<Vec<(String, Option<Value>)>> {
+    // Its name, before its text is looked at.
+    checked_field(field, "")?;
+    let mut text = text.to_string();
+    without_controls(&mut text);
+    let changes = bibtex_text::typed(e, field, &text);
+    for (name, value) in &changes {
+        checked_field(name, &value.as_ref().map(Value::latex).unwrap_or_default())?;
+    }
+    Ok(changes)
+}
+
+/// Set `field` of the item in `dir` to what a person made of its text, or take it out when that is
+/// blank ([`typed`]). The entry is written in the canonical form.
 pub fn set_field(dir: &Path, field: &str, text: &str) -> Result<()> {
-    let field = field.to_ascii_lowercase();
-    let text = checked_field(&field, text)?;
     entry(dir, |e| {
-        let Some(text) = text else { return Ok(e.remove(&field).is_some()) };
-        if e.get(&field).is_some() && field_source(e, &field) == text {
-            return Ok(false);
+        let changes = typed(e, field, text)?;
+        let any = !changes.is_empty();
+        for (name, value) in changes {
+            match value {
+                Some(v) => e.put(&name, v),
+                None => drop(e.remove(&name)),
+            }
         }
-        e.set(&field, text);
-        Ok(true)
+        Ok(any)
     })
 }

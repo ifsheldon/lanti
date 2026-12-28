@@ -6,6 +6,8 @@
 use super::details::shown_fields::KEY;
 use crate::app::App;
 use crate::tokens;
+use lanti_library::bibtex::Value;
+use lanti_library::{Entry, names};
 use reader_i18n::t;
 use rune::{Align, Color, Direction, El, Key, KeyEvent, TextEdit, TextStyle, Tx, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
@@ -16,7 +18,7 @@ use std::rc::Rc;
 const LABEL_W: f32 = 96.0;
 /// How many authors show before the rest is asked for: a paper of a large collaboration has
 /// thousands, and the fields below them were pages away.
-pub const AUTHORS: usize = 20;
+const AUTHORS: usize = 20;
 
 /// Words being typed, until they are written.
 #[derive(Default)]
@@ -204,6 +206,16 @@ pub fn value_cell(key: impl Into<String>, label: &str, spoken: String, value: El
         .hover_group()
         .child(value.grow(1.0).shrink().min_w(0.0))
         .child(pencil)
+}
+
+/// The authors of `e` as they show at first, and how many there are in all where those are more.
+pub fn first_authors(e: &Entry) -> (String, Option<usize>) {
+    let tex = e.get("author").map(Value::latex).unwrap_or_default();
+    let names = names::split(&tex);
+    match names.get(..AUTHORS).filter(|_| names.len() > AUTHORS) {
+        Some(first) => (names::shown(&first.join(" and ")), Some(names.len())),
+        None => (names::shown(&tex), None),
+    }
 }
 
 /// The button that shows the rest of `n` authors.

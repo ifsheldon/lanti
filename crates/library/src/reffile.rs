@@ -8,11 +8,11 @@
 //! Zotero would and not the rest, so they are never written over: the first change makes a `.bib`
 //! of them ([`RefFile::as_bib`]).
 
-use crate::bibtex::{self, Comment, Entry, Loose, Part};
+use crate::bibtex::{self, Comment, Entry, Loose, Part, Value};
 use crate::ingest::dup::{self, Same};
 use crate::ingest::{self, Input, Request};
 use crate::guard::BibFile;
-use crate::{Error, ErrorKind, Result, fsio, key};
+use crate::{Error, ErrorKind, Result, bibtex_text, fsio, key};
 use ref_formats::audit::{self, Loss, LossKind};
 use ref_formats::bibtex_edit::EditError;
 use ref_formats::export::{self, Target};
@@ -337,8 +337,23 @@ impl RefFile {
 
     /// Its text with one field set, to LaTeX text as the file has it.
     pub fn with_field(&self, record: usize, name: &str, value: &str) -> Result<String> {
+        self.with_value(record, name, &Value::text(value))
+    }
+
+    /// Its text with one field what a person made of its text ([`bibtex_text::value_shown`]), or without
+    /// it when nothing is left.
+    pub fn with_typed(&self, record: usize, name: &str, typed: &str) -> Result<String> {
+        let was = self.entry(record)?.1.entry.get(name);
+        match bibtex_text::value(&name.to_ascii_lowercase(), was, typed) {
+            Some(v) => self.with_value(record, name, &v),
+            None if was.is_some() => self.without_field(record, name),
+            None => Ok(self.bib()?.0.to_string()),
+        }
+    }
+
+    fn with_value(&self, record: usize, name: &str, value: &Value) -> Result<String> {
         let (text, e) = self.entry(record)?;
-        let new = bibtex_edit::set_field(text, e, name, value).map_err(refused)?;
+        let new = bibtex_edit::set_value(text, e, name, value).map_err(refused)?;
         // Read again: whatever the value has in it, the entries are the same ones.
         let (was, now) = (self.bib()?.1, bibtex::parse_loose(&new));
         (was.entries.len() == now.entries.len() && was.broken.len() == now.broken.len()).ok_or_else(|| refused(EditError::UnbalancedBraces))?;

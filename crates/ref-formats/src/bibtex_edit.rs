@@ -6,7 +6,7 @@
 //! Every function takes the text and what [`parse_loose`](crate::bibtex::parse_loose) read from
 //! it, and gives the new text. What would make the file read as something else is an [`EditError`].
 
-use crate::bibtex::{Keys, Loose, Part, Placed, balanced, is_entry_type, is_field_name, is_key};
+use crate::bibtex::{Keys, Loose, Part, Placed, Value, balanced, is_entry_type, is_field_name, is_key};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
@@ -44,7 +44,7 @@ impl std::fmt::Display for EditError {
 impl std::error::Error for EditError {}
 
 /// The fields whose values name other entries of the file, one key or several with commas.
-const REFERRING: &[&str] = &["crossref", "xref", "xdata", "related", "entryset"];
+pub(crate) const REFERRING: &[&str] = &["crossref", "xref", "xdata", "related", "entryset"];
 
 /// `text` with each span replaced, last to first so that the places before stay right.
 fn replace(text: &str, mut changes: Vec<((usize, usize), String)>) -> String {
@@ -121,11 +121,17 @@ fn renaming(text: &str, file: &Loose, new: &HashMap<usize, &str>) -> Vec<((usize
     changed.filter(|(_, was, k)| was != k).map(|(at, was, k)| ((at, at + was.len()), k.to_string())).collect()
 }
 
-/// A value as it is written: in braces, or in the quotes the old one had, its lines ending as the
-/// text's do.
-fn written(value: &str, quoted: bool, end: &str) -> String {
-    let value = value.replace("\r\n", "\n").replace('\r', "\n").replace('\n', end);
-    if quoted && !value.contains('"') { format!("\"{value}\"") } else { format!("{{{value}}}") }
+/// A value as it is written: its text in braces, or in the quotes the old one had, the lines ending as
+/// the file's do.
+fn written(value: &Value, quoted: bool, end: &str) -> String {
+    let one = |p: &Part| match p {
+        Part::Braced(t) | Part::Quoted(t) => {
+            let t = t.replace("\r\n", "\n").replace('\r', "\n").replace('\n', end);
+            if quoted && !t.contains('"') { format!("\"{t}\"") } else { format!("{{{t}}}") }
+        }
+        Part::Number(t) | Part::Macro(t) => t.clone(),
+    };
+    value.parts.iter().map(one).collect::<Vec<_>>().join(" # ")
 }
 
 /// The line end the text uses.
@@ -140,17 +146,26 @@ fn line_end(text: &str) -> &'static str {
 /// Set one field of an entry to LaTeX text, adding it after the others when it isn't there, laid
 /// out as the last one is.
 pub fn set_field(text: &str, entry: &Placed, name: &str, value: &str) -> Result<String, EditError> {
+    set_value(text, entry, name, &Value::text(value))
+}
+
+/// The same to a value that may have a macro in it (`month = jun`).
+pub fn set_value(text: &str, entry: &Placed, name: &str, value: &Value) -> Result<String, EditError> {
     if !is_field_name(name) {
         return Err(EditError::InvalidFieldName(name.to_string()));
     }
-    if !balanced(value) {
+    let sound = |p: &Part| match p {
+        Part::Braced(t) | Part::Quoted(t) => balanced(t),
+        Part::Number(t) | Part::Macro(t) => is_field_name(t) || t.bytes().all(|b| b.is_ascii_digit()),
+    };
+    if !value.parts.iter().all(sound) {
         return Err(EditError::UnbalancedBraces);
     }
     // Every place there is comes from the entry.
     with_field(text, entry, name, value).ok_or(EditError::NoSuchEntry)
 }
 
-fn with_field(text: &str, entry: &Placed, name: &str, value: &str) -> Option<String> {
+fn with_field(text: &str, entry: &Placed, name: &str, value: &Value) -> Option<String> {
     let end = line_end(text);
     if let Some(i) = entry.entry.fields.iter().position(|f| f.name.eq_ignore_ascii_case(name)) {
         let quoted = matches!(entry.entry.fields[i].value.parts.as_slice(), [Part::Quoted(_)]);

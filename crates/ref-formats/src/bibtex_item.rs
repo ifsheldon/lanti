@@ -152,7 +152,7 @@ const EXTRA_FIELDS: &[(&str, &str)] = &[("origtitle", "original-title"), ("event
 pub const NUMBERS: [&str; 4] = ["reportNumber", "issue", "seriesNumber", "patentNumber"];
 
 /// Fields whose capitals are protected with braces.
-const CASE_PROTECTED: &[&str] = &["title", "type", "shorttitle", "booktitle", "series"];
+pub(crate) const CASE_PROTECTED: &[&str] = &["title", "type", "shorttitle", "booktitle", "series"];
 
 /// `Extra` lines that are identifiers BibTeX has fields for, both ways.
 const EXTRA_IDS: &[(&str, &str)] = &[("DOI", "doi"), ("LCCN", "lccn"), ("MR", "mrnumber"), ("Zbl", "zmnumber"), ("PMID", "pmid"), ("PMCID", "pmcid")];

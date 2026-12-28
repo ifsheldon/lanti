@@ -68,7 +68,7 @@ pub mod xfdf;
 
 // The reference formats' crate: BibTeX's parser and writer, its LaTeX and its names, as this
 // crate's own modules have always been reached.
-pub use ref_formats::{audit, bibtex, bibtex_item, export, latex, names};
+pub use ref_formats::{audit, bibtex, bibtex_item, bibtex_text, export, latex, names};
 
 // The lookups' crate: what a paper is by its identifiers, and the network ingest goes through.
 pub use lanti_lookup::{self as net, ids};

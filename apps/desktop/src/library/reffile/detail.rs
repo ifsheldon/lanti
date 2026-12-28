@@ -5,14 +5,14 @@
 
 use crate::library::details::shown_fields::{self, KEY};
 use crate::library::errors;
-use crate::library::field_editor::{self, AUTHORS, Field, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
+use crate::library::field_editor::{self, Field, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
 use crate::library::ingest::by_hand;
 use super::doc::Editing;
 use super::{Doc, TABLE, change, commit, doc, doc_mut, find};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use crate::tokens;
-use lanti_library::Entry;
+use lanti_library::{Entry, bibtex_text};
 use reader_i18n::t;
 use rune::{El, ScrollSpec, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, ScrollBar};
@@ -23,10 +23,10 @@ const ADD: &str = "file-add-field";
 /// Fields offered when an entry hasn't got them; any other is typed.
 const USUAL: [&str; 16] = ["author", "title", "year", "journal", "booktitle", "publisher", "volume", "number", "pages", "editor", "doi", "url", "isbn", "keywords", "abstract", "note"];
 
-/// A field as the file has it, its LaTeX and all: only what is changed is written, so an accent
-/// spelled `{\"u}` is shown that way too, and stays.
+/// A field as a person reads and types it, by the file's own name for it. Only what is changed is
+/// written: an accent spelled `{\"u}` stays so.
 fn source(e: &Entry, field: &str) -> String {
-    if field == KEY { e.key.clone() } else { e.get(field).map(|v| v.latex().into_owned()).unwrap_or_default() }
+    if field == KEY { e.key.clone() } else { e.get(field).map(|v| bibtex_text::value_shown(field, v)).unwrap_or_default() }
 }
 
 /// A field's name, as the library's details have it.
@@ -70,17 +70,16 @@ fn fields(d: &Doc, at: usize, e: &Entry, k: &Kit) -> El {
     let key = pair(None, t::library_citation_key().to_string(), value(d, KEY, t::library_citation_key().to_string(), source(e, KEY), k), k);
     let rest = e.fields.iter().map(|f| {
         let (label, mut shown, mut more) = (field_label(&f.name), source(e, &f.name), None);
-        if f.name == "author" && d.all_authors != d.id_at(at) && d.field.as_ref().is_none_or(|f| f.field != "author") {
-            let names = lanti_library::names::split(&shown);
-            if names.len() > AUTHORS {
-                let n = names.len();
-                shown = names.into_iter().take(AUTHORS).collect::<Vec<_>>().join(" and ");
-                more = Some(all_authors(n, k).on_press(move |s: &mut App| {
-                    if let Some(d) = doc_mut(s) {
-                        d.all_authors = d.id_at(at);
-                    }
-                }));
-            }
+        let editing = d.field.as_ref().is_some_and(|open| open.field == f.name);
+        if f.name == "author" && !editing && d.all_authors != d.id_at(at)
+            && let (names, Some(n)) = field_editor::first_authors(e)
+        {
+            shown = names;
+            more = Some(all_authors(n, k).on_press(move |s: &mut App| {
+                if let Some(d) = doc_mut(s) {
+                    d.all_authors = d.id_at(at);
+                }
+            }));
         }
         pair(Some(&f.name), label.clone(), with_more(value(d, &f.name, label, shown, k), more), k)
     });
@@ -181,15 +180,12 @@ pub fn commit_in(s: &mut App, id: u64) -> bool {
         return true;
     };
     let was = source(e, &field);
-    let has = e.get(&field).is_some();
     let done = match () {
         // Typed text is taken without the blanks around it: those the file has aren't a change.
         () if typed == was.trim() => Ok(()),
         () if field == KEY && !lanti_library::key::is_valid(&typed) => Err(errors::not_a_key(&typed)),
         () if field == KEY => change(s, id, |f| f.rekeyed(&[(at, typed)])),
-        () if typed.is_empty() && has => change(s, id, |f| f.without_field(at, &field)),
-        () if typed.is_empty() => Ok(()),
-        () => change(s, id, |f| f.with_field(at, &field, &typed)),
+        () => change(s, id, |f| f.with_typed(at, &field, &typed)),
     };
     let Some(d) = find(s, id) else { return true };
     match done {

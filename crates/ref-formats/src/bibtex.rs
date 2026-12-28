@@ -878,8 +878,12 @@ impl Entry {
 
     /// Set a field to braced text, keeping its place (or adding it at the end).
     pub fn set(&mut self, name: &str, text: impl Into<String>) {
+        self.put(name, Value::text(text));
+    }
+
+    /// Set a field, keeping its place (or adding it at the end).
+    pub fn put(&mut self, name: &str, value: Value) {
         let name = name.to_ascii_lowercase();
-        let value = Value::text(text);
         match self.fields.iter_mut().find(|f| f.name == name) {
             Some(f) => f.value = value,
             None => self.fields.push(Field { name, value }),

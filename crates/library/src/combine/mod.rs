@@ -13,13 +13,13 @@ mod files;
 pub use apply::{Finished, Merged, Original};
 pub use files::{MainPdf, Plan, PlannedFile};
 
-use crate::bibtex::Entry;
+use crate::bibtex::{Entry, Value};
 use crate::ids;
 use crate::item::Item;
 use crate::project::Project;
 use crate::scan::Places;
 use crate::tree::stamps;
-use crate::{Collection, Error, ErrorKind, Result, delete, edit, key};
+use crate::{Collection, Error, ErrorKind, Result, bibtex_text, delete, edit, key};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -99,8 +99,8 @@ pub struct Choice {
     pub pdf: Option<usize>,
     /// The entry's type.
     pub kind: String,
-    /// Its fields as LaTeX ([`edit::field_source`]). A blank one is left out.
-    pub fields: Vec<(String, String)>,
+    /// Its fields. A blank one is left out.
+    pub fields: Vec<(String, Value)>,
 }
 
 /// A field whose text an entry can't have ([`Choice::unsound`]).
@@ -120,20 +120,40 @@ pub struct LeftOut<'a> {
 }
 
 impl Choice {
-    pub fn field(&self, name: &str) -> Option<&str> {
-        self.fields.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str()).filter(|v| !v.trim().is_empty())
+    pub fn field(&self, name: &str) -> Option<&Value> {
+        self.fields.iter().find(|(n, _)| n == name).map(|(_, v)| v).filter(|v| !v.latex().trim().is_empty())
     }
 
-    fn set(&mut self, name: &str, text: &str) {
-        match self.fields.iter_mut().find(|(n, _)| n == name) {
-            Some((_, v)) => *v = text.to_string(),
-            None => self.fields.push((name.to_string(), text.to_string())),
+    /// The text of the field `name`, as a person reads it.
+    pub fn shown(&self, name: &str) -> String {
+        self.field(name).map(|v| bibtex_text::value_shown(name, v)).unwrap_or_default()
+    }
+
+    /// Give it the field `name` as `value` has it, or none.
+    pub fn set(&mut self, name: &str, value: Option<Value>) {
+        let at = self.fields.iter().position(|(n, _)| n == name);
+        match (at, value) {
+            (Some(at), Some(v)) => self.fields[at].1 = v,
+            (Some(at), None) => drop(self.fields.remove(at)),
+            (None, Some(v)) => self.fields.push((name.to_string(), v)),
+            (None, None) => {}
         }
+    }
+
+    /// Give it the field `name` as a person typed it over what [`Choice::shown`] gives: as one of the
+    /// items has it where that reads the same.
+    pub fn set_typed(&mut self, sources: &[Source], name: &str, text: &str) {
+        let text = text.trim();
+        if self.shown(name) == text {
+            return;
+        }
+        let theirs = sources.iter().filter_map(|s| s.entry.get(name)).find(|v| bibtex_text::value_shown(name, v) == text);
+        self.set(name, theirs.cloned().or_else(|| bibtex_text::value(name, self.field(name), text)));
     }
 
     /// The first field whose text an entry can't have.
     pub fn unsound(&self) -> Option<Unsound<'_>> {
-        self.fields.iter().find_map(|(field, text)| Some(Unsound { field, why: edit::checked_field(field, text).err()? }))
+        self.fields.iter().find_map(|(field, v)| Some(Unsound { field, why: edit::checked_field(field, &v.latex()).err()? }))
     }
 
     /// All of the item at `at`, and nothing of the others.
@@ -144,7 +164,7 @@ impl Choice {
             key: at,
             pdf: if pdf_of(sources, at).is_some() { Some(at) } else { (0..sources.len()).find(|i| pdf_of(sources, *i).is_some()) },
             kind: entry.map_or_default(|e| e.kind.clone()),
-            fields: entry.map_or_default(|e| e.fields.iter().filter(|f| f.name != IDS).map(|f| (f.name.clone(), edit::field_source(e, &f.name))).collect()),
+            fields: entry.map_or_default(|e| e.fields.iter().filter(|f| f.name != IDS).map(|f| (f.name.clone(), f.value.clone())).collect()),
         }
     }
 
@@ -155,17 +175,9 @@ impl Choice {
             return Err(Error::new(ErrorKind::InvalidArgument, format!("{:?} isn't a BibTeX entry type", self.kind)));
         }
         let mut out = Entry::new(&self.kind, key);
-        for (name, text) in &self.fields {
-            let Some(text) = edit::checked_field(name, text)? else { continue };
-            // As one of them has it, where it is that one's: `month = jan` stays a macro.
-            match sources.iter().find(|s| edit::field_source(&s.entry, name) == text).and_then(|s| s.entry.get(name)) {
-                Some(v) => {
-                    out.set(name, "");
-                    if let Some(f) = out.fields.iter_mut().find(|f| f.name == *name) {
-                        f.value = v.clone();
-                    }
-                }
-                None => out.set(name, text),
+        for (name, value) in &self.fields {
+            if edit::checked_field(name, &value.latex())?.is_some() {
+                out.put(name, value.clone());
             }
         }
         let mut ids: Vec<String> = Vec::new();
@@ -240,15 +252,16 @@ pub fn suggest(sources: &[Source]) -> Choice {
         let taken: Vec<&str> = e
             .fields
             .iter()
+            .filter(|f| !f.value.latex().trim().is_empty())
             .map(|f| f.name.as_str())
             .filter(|n| *n != IDS && out.field(n).is_none() && (!PUBLISHED.contains(n) || publication) && (!ARCHIVED.contains(n) || archive))
             // Two names of one thing.
             .filter(|n| !(*n == "date" && out.field("year").is_some() || *n == "year" && out.field("date").is_some()))
             // The day an address was looked at is of that address.
-            .filter(|n| *n != "urldate" || out.field("url").is_none_or(|u| edit::field_source(e, "url") == u))
+            .filter(|n| *n != "urldate" || out.field("url").is_none_or(|u| e.get("url") == Some(u)))
             .collect();
         for n in taken {
-            out.set(n, &edit::field_source(e, n));
+            out.set(n, e.get(n).cloned());
         }
     }
     out
@@ -277,7 +290,8 @@ pub enum How {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
     pub what: What,
-    /// One for each item, as [`Choice`] has it; the PDF's by its name.
+    /// One for each item: the PDF's name, a field's text as a person reads it
+    /// ([`bibtex_text::value_shown`]).
     pub values: Vec<Option<String>>,
     pub how: How,
 }
@@ -318,8 +332,8 @@ pub fn rows(sources: &[Source]) -> Vec<Row> {
         .fields
         .iter()
         .map(|f| {
-            let values = sources.iter().map(|s| Some(edit::field_source(&s.entry, &f.name)).filter(|v| !v.trim().is_empty())).collect();
-            row(What::Field(f.name.clone()), values, &|_, v| if f.name == "doi" { ids::doi_key(v) } else { crate::latex::clean(v).split_whitespace().collect::<Vec<_>>().join(" ") })
+            let values = sources.iter().map(|s| s.entry.get(&f.name).map(|v| bibtex_text::value_shown(&f.name, v)).filter(|v| !v.trim().is_empty())).collect();
+            row(What::Field(f.name.clone()), values, &|_, v| if f.name == "doi" { ids::doi_key(v) } else { v.split_whitespace().collect::<Vec<_>>().join(" ") })
         })
         .filter(|r| r.values.iter().any(Option::is_some))
         .collect();
@@ -329,15 +343,15 @@ pub fn rows(sources: &[Source]) -> Vec<Row> {
 }
 
 /// What was chosen that `choice` isn't any more, of fields the items disagree on: for a caller that
-/// can't show them beside each other, what each of the others said.
+/// can't show them beside each other, what each of the others said, as `ref.bib` has it.
 pub fn left_out<'a>(sources: &'a [Source], choice: &Choice) -> Vec<LeftOut<'a>> {
     let mut out = Vec::new();
     for r in rows(sources).into_iter().filter(|r| r.how != How::Same) {
         let What::Field(name) = &r.what else { continue };
-        let now = choice.field(name).map(crate::latex::clean).unwrap_or_default();
+        let now = plain(&choice.shown(name));
         for (s, v) in sources.iter().zip(&r.values) {
-            if let Some(v) = v.as_ref().filter(|v| plain(&crate::latex::clean(v)) != plain(&now)) {
-                out.push(LeftOut { field: name.clone(), key: s.key(), value: v.clone() });
+            if v.as_ref().is_some_and(|v| plain(v) != now) {
+                out.push(LeftOut { field: name.clone(), key: s.key(), value: edit::field_source(&s.entry, name) });
             }
         }
     }

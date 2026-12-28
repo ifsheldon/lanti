@@ -46,6 +46,40 @@ pub fn collapse_ws(s: &str) -> String {
     out
 }
 
+/// Which of `new` each of `old` is: as many as can be, in order (their longest common subsequence).
+/// Where there are too many to compare, only those the two begin and end with.
+pub(crate) fn in_common<T: PartialEq>(old: &[T], new: &[T]) -> Vec<Option<usize>> {
+    const MOST: usize = 4_000_000;
+    let head = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+    let (a, b) = (&old[head..], &new[head..]);
+    let tail = a.iter().rev().zip(b.iter().rev()).take_while(|(a, b)| a == b).count();
+    let (a, b) = (&a[..a.len() - tail], &b[..b.len() - tail]);
+    let mut out: Vec<Option<usize>> = (0..head).map(Some).chain(a.iter().map(|_| None)).chain((new.len() - tail..new.len()).map(Some)).collect();
+    if a.len().saturating_mul(b.len()) > MOST {
+        return out;
+    }
+    let w = b.len() + 1;
+    // How many the rest of each have in common.
+    let mut common = vec![0u32; (a.len() + 1) * w];
+    for i in (0..a.len()).rev() {
+        for j in (0..b.len()).rev() {
+            common[i * w + j] = if a[i] == b[j] { common[(i + 1) * w + j + 1] + 1 } else { common[(i + 1) * w + j].max(common[i * w + j + 1]) };
+        }
+    }
+    let (mut i, mut j) = (0, 0);
+    while i < a.len() && j < b.len() {
+        if a[i] == b[j] {
+            out[head + i] = Some(head + j);
+            (i, j) = (i + 1, j + 1);
+        } else if common[(i + 1) * w + j] >= common[i * w + j + 1] {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+    out
+}
+
 /// Only the first run of white space made one space (`replace(/[\s\u00A0]+/, ' ')`; U+00A0 is
 /// white space to `char::is_whitespace` too).
 pub(crate) fn first_ws_to_space(s: &str) -> String {

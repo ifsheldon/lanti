@@ -99,7 +99,7 @@ fn two_items_become_one_and_two_again() {
     // The published one, with what only the preprint says of the work and not of where it came out.
     let mut choice = combine::suggest(&sources);
     assert_eq!((choice.base, choice.key, choice.pdf), (1, 1, Some(1)));
-    assert_eq!((choice.field("eprint"), choice.field("note"), choice.field("howpublished")), (Some("1810.04805"), Some("Mine"), None));
+    assert_eq!((choice.shown("eprint"), choice.shown("note"), choice.shown("howpublished")), ("1810.04805".into(), "Mine".into(), String::new()));
     choice.key = 0;
 
     let merged = combine::plan(&p, &sources, &choice).unwrap().apply().unwrap();

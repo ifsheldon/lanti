@@ -52,8 +52,9 @@ struct Table {
     rows: Vec<Row>,
     /// What was taken for the person.
     suggested: Choice,
-    /// What is taken now, but for the fields: those are what is typed.
+    /// What is taken now.
     choice: Choice,
+    /// The fields' text, as it was taken and typed over since.
     typed: Vec<(String, TextEdit)>,
     /// The rows that are the same show too.
     all: bool,
@@ -149,7 +150,7 @@ impl Merging {
 impl Table {
     fn new(sources: Vec<Source>) -> Table {
         let (rows, suggested) = (combine::rows(&sources), combine::suggest(&sources));
-        let typed = fields(&rows).map(|(name, _)| (name.to_string(), TextEdit::new(suggested.field(name).unwrap_or_default()))).collect();
+        let typed = fields(&rows).map(|(name, _)| (name.to_string(), TextEdit::new(suggested.shown(name)))).collect();
         Table { sources: sources.into(), rows, choice: suggested.clone(), suggested, typed, all: false, changed: false, going: false, error: None }
     }
 
@@ -168,13 +169,17 @@ impl Table {
         }
         for (name, edit) in &self.typed {
             let was = &edit.text;
-            if first.field(name).unwrap_or_default() == was {
+            if first.shown(name) == *was {
                 continue;
             }
             let of = What::Field(name.clone());
-            let from = (0..self.sources.len()).find(|i| self.value(&of, *i).unwrap_or_default() == was);
-            let text = from.map_or_else(|| was.clone(), |i| now.value(&of, i).unwrap_or_default().to_string());
-            now.put(name, &text);
+            match (0..self.sources.len()).find(|i| self.value(&of, *i).unwrap_or_default() == was) {
+                Some(i) => now.take(&of, i),
+                None => {
+                    now.choice.set(name, self.choice.field(name).cloned());
+                    now.put(name, was);
+                }
+            }
         }
         now
     }
@@ -214,7 +219,10 @@ impl Table {
             What::Kind => self.choice.kind = value.unwrap_or_default(),
             What::Pdf if value.is_some() => self.choice.pdf = Some(at),
             What::Pdf => {}
-            What::Field(name) => self.put(name, &value.unwrap_or_default()),
+            What::Field(name) => {
+                self.choice.set(name, self.sources.get(at).and_then(|s| s.entry.get(name)).cloned());
+                self.put(name, &value.unwrap_or_default());
+            }
         }
         self.error = None;
     }
@@ -223,7 +231,7 @@ impl Table {
     fn take_all(&mut self, at: usize) {
         self.choice = Choice::all_of(&self.sources, at);
         for (name, e) in &mut self.typed {
-            *e = TextEdit::new(self.choice.field(name).unwrap_or_default());
+            *e = TextEdit::new(self.choice.shown(name));
         }
         self.error = None;
     }
@@ -235,7 +243,11 @@ impl Table {
 
     /// The choice, with what is typed.
     fn chosen(&self) -> Choice {
-        Choice { fields: self.typed.iter().map(|(n, e)| (n.clone(), e.text.clone())).collect(), ..self.choice.clone() }
+        let mut out = self.choice.clone();
+        for (name, e) in &self.typed {
+            out.set_typed(&self.sources, name, &e.text);
+        }
+        out
     }
 }
 

@@ -80,11 +80,8 @@ impl Fields {
 fn extras(item: &Item) -> Vec<&str> {
     const PLACED: [&str; 9] = ["title", "author", "year", "journal", "booktitle", "doi", "url", ABSTRACT, "date"];
     let Some(e) = &item.bib else { return Vec::new() };
-    // Editors stand in for the authors of an edited book, a director for a film's: a field of
-    // their own only beside them.
-    let people = e.people_field();
     let venue = edit::venue_field(e);
-    e.fields.iter().map(|f| f.name.as_str()).filter(|n| !PLACED.contains(n) && *n != venue && Some(*n) != people).collect()
+    e.fields.iter().map(|f| f.name.as_str()).filter(|n| !PLACED.contains(n) && *n != venue).collect()
 }
 
 /// A field's name in the pane and the menu. BibTeX's own stay as `ref.bib` has them.

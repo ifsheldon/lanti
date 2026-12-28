@@ -511,6 +511,30 @@ fn rename_changes_everything_together() {
 /// A bug found: the other arXiv version kept beside the PDF (`<key>-v2.pdf`, spec 7.2) kept the
 /// old key when the item was renamed. It follows now, in `lock.toml` and the annotations too;
 /// another file that only starts with the key stays.
+/// The details pane shows a field's text and takes text (spec 8): the file gets BibTeX, and what the
+/// person left keeps the way it was written.
+#[test]
+fn text_typed_in_the_app_is_written_as_bibtex() {
+    let (p, _) = project("typed");
+    let dir = put(&p, "refs/afs2022", &[(
+        "ref.bib",
+        "@inproceedings{afs2022,\n  author = {{ACM Group} and van der Berg, Jan},\n  title = {{AFS}: Fast \\& $O(n)$ Decoding},\n  booktitle = {{HPCA} 2022},\n  year = {2022},\n  month = apr,\n  doi = {10.1/a},\n}\n",
+    )]);
+    let bib = || std::fs::read_to_string(dir.join("ref.bib")).unwrap();
+    let set = |field: &str, text: &str| lanti_library::edit::set_field(&dir, field, text);
+    let was = bib();
+    for (field, same) in [("author", "ACM Group; Jan van der Berg"), ("title", "AFS: Fast & O(n) Decoding"), ("month", "April")] {
+        set(field, same).unwrap();
+        assert_eq!(bib(), was, "{field} was left as it is");
+    }
+    assert!(set("doi", "10.1/{a").is_err(), "an identifier is kept as typed, and this one would end early");
+    assert_eq!(bib(), was);
+    for (field, text) in [("author", "ACM Group; 张三; Jan van der Berg; et al."), ("title", "AFS: Fast & O(n) Decoding of 5% NISQ_1"), ("booktitle", ""), ("month", "6月"), ("pages", "1–12")] {
+        set(field, text).unwrap();
+    }
+    assert_eq!(bib(), "@inproceedings{afs2022,\n  author = {{ACM Group} and 张三 and van der Berg, Jan and others},\n  title = {{AFS}: Fast \\& $O(n)$ Decoding of 5\\% {NISQ}\\_1},\n  pages = {1--12},\n  year = {2022},\n  month = jun,\n  doi = {10.1/a},\n}\n");
+}
+
 #[test]
 fn rename_to_another_case_never_replaces_a_file() {
     let (p, root) = project("rename-case");

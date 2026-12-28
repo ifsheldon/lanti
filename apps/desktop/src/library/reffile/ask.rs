@@ -12,7 +12,7 @@ use super::{Doc, change, delete, failed, find, go_on, load, load_over, save, sho
 use crate::app::App;
 use crate::edit::Closing;
 use lanti_library::audit::LossKind;
-use lanti_library::edit::field_source;
+use lanti_library::bibtex_text;
 use lanti_library::export::Target;
 use lanti_library::reffile::{Converted, RefFile, by_kind};
 use reader_i18n::t;
@@ -497,7 +497,7 @@ fn twins(s: &App, id: u64, tw: &Twins, k: &Kit, layer: &mut Vec<El>) {
     };
     let keys = line(KEY, t::library_citation_key().to_string(), entries.iter().map(|(_, e)| e.key.clone()).collect(), k.ty.mono);
     let kinds = line("", t::library_col_item_type().to_string(), entries.iter().map(|(_, e)| by_hand::name(&e.kind).into_owned()).collect(), k.ty.small);
-    let rest = names.into_iter().map(|n| line(n, field_label(n), entries.iter().map(|(_, e)| field_source(e, n)).collect(), k.ty.small));
+    let rest = names.into_iter().map(|n| line(n, field_label(n), entries.iter().map(|(_, e)| e.get(n).map(|v| bibtex_text::value_shown(n, v)).unwrap_or_default()).collect(), k.ty.small));
     let keep = entries.iter().map(|&(i, _)| {
         let go = move |s: &mut App, _: &mut Tx| keep(s, i);
         row().w(COL_W).child(Button::new(t::library_file_keep()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(go).build(k).key(format!("file-keep-{i}")))

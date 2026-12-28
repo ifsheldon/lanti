@@ -8,7 +8,7 @@ pub mod shown_fields;
 
 use shown_fields::{ABSTRACT, TYPE};
 use super::backend::{remember, trash};
-use super::field_editor::{self, AUTHORS, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
+use super::field_editor::{self, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
 use super::ingest::{by_hand, complete};
 use super::table::tagging;
 use super::{citing, errors, export, links, merging, related};
@@ -16,7 +16,7 @@ use editing::{Editor, What};
 use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
-use lanti_library::{ErrorKind, Item};
+use lanti_library::{ErrorKind, Item, bibtex_text};
 use rune::{El, ScrollSpec, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
@@ -122,15 +122,12 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         for (at, field) in usual(e).into_iter().filter(|(at, _)| f.shows(at, true)) {
             let mut more = None;
             let value = match at {
-                "author" => {
-                    let a = e.people();
-                    let all = a.len() <= AUTHORS || s.library.all_authors.as_ref() == Some(&item.dir) || s.library.edits.get(&item.dir, &What::Field(field.to_string())).is_some();
-                    more = (!all).then_some(a.len());
-                    a.iter().take(if all { a.len() } else { AUTHORS }).map(lanti_library::Person::display).collect::<Vec<_>>().join("; ")
+                "author" if s.library.all_authors.as_ref() != Some(&item.dir) && s.library.edits.get(&item.dir, &What::Field(field.to_string())).is_none() => {
+                    let (names, rest) = field_editor::first_authors(e);
+                    more = rest;
+                    names
                 }
-                "year" => e.year().unwrap_or_default(),
-                shown_fields::VENUE => e.venue().unwrap_or_default(),
-                _ => e.clean(field).unwrap_or_default(),
+                _ => bibtex_text::shown(e, field),
             };
             let font = if matches!(at, "doi" | "url") { k.ty.mono } else { k.ty.ui };
             // A book's publisher or a thesis's school stands there too, by its own name.
@@ -146,7 +143,7 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         // The rest of the entry, edited in place too: data, so the names are BibTeX's own.
         for field in f.others(item, by_hand) {
             let label = shown_fields::name(field);
-            grid = grid.child(pair(field, &label, editable(s, item, field, &label, e.clean(field).unwrap_or_default(), k.ty.ui, tk.text, k), k));
+            grid = grid.child(pair(field, &label, editable(s, item, field, &label, bibtex_text::shown(e, field), k.ty.ui, tk.text, k), k));
         }
         // The citation key: monospace, with its copy button.
         if f.shows(shown_fields::KEY, true) {
@@ -355,9 +352,10 @@ fn item_in<'a>(s: &'a App, dir: &Path) -> Option<&'a Item> {
     Some(&d.lib.items[d.at(dir)?])
 }
 
-/// A field's value, which a click turns into its editor: the field's BibTeX text (accents as
-/// characters), Return or leaving it writes it, Esc goes back. A write that fails keeps the
-/// editor open with what was typed and says why under it (interaction.md: errors).
+/// A field's value, which a click turns into its editor, with the same words: what BibTeX needs around
+/// them is the library's to write (`edit::typed`). Return or leaving it writes it, Esc goes back. A
+/// write that fails keeps the editor open with what was typed and says why under it (interaction.md:
+/// errors).
 #[expect(clippy::too_many_arguments, reason = "a view builder: each argument is a part of the field as drawn, and a struct for them would be built at one call")]
 fn editable(s: &App, item: &Item, field: &str, label: &str, shown: String, font: rune::TextStyle, ink: rune::Color, k: &Kit) -> El {
     let c = &k.c;
@@ -383,8 +381,8 @@ fn editable(s: &App, item: &Item, field: &str, label: &str, shown: String, font:
 
 pub(super) fn start_edit(s: &mut App, item: &Path, field: &str, tx: &mut Tx) {
     let Some(e) = item_in(s, item).and_then(|i| i.bib.as_ref()) else { return };
-    let source = lanti_library::edit::field_source(e, field);
-    s.library.edits.open(item, What::Field(field.to_string()), Typed::selected(source));
+    let words = bibtex_text::shown(e, field);
+    s.library.edits.open(item, What::Field(field.to_string()), Typed::selected(words));
     tx.focus_when_shown(field_key(field), false);
 }
 
