@@ -10,7 +10,7 @@ use crate::blob::{Blob, Body, Decor, Look, Num, Numeral};
 use crate::chars::parse_int;
 use crate::engine::Engine;
 use crate::item::Date;
-use crate::locale::Gender;
+use crate::locale::{Gender, Locale};
 use crate::queue::How;
 use crate::style::{Collapse, Date as DateNode, DateLook, DatePart, Unit};
 
@@ -230,9 +230,15 @@ fn part(d: &Date, end: bool, unit: Unit) -> Option<i64> {
 }
 
 impl Engine {
-    /// A date's form in the language in use, made once.
+    /// A date's form in the language in use, made once. A style for Chinese and other entries has one
+    /// form for a date in numbers, `2024-03-09`: the American `03/09/2024` of its English rules is nobody's
+    /// wish.
     pub(crate) fn date_look(&mut self, d: &DateNode) -> Rc<DateLook> {
-        let (style, locale) = (d, &self.locales[self.lang]);
+        let zh = |l: &Locale| l.lang.starts_with("zh");
+        let used = &self.locales[self.lang];
+        let year_alone = d.attrs.iter().any(|(k, v)| k == "date-parts" && v == "year");
+        let numbers = d.form.as_deref() == Some("numeric") && !year_alone && !zh(used) && !used.own_numeric;
+        let (style, locale) = (d, self.locales.iter().find(|l| numbers && zh(l)).unwrap_or(used));
         Rc::clone(self.dates.entry((d.id, self.lang)).or_insert_with(|| Rc::new(DateLook::new(style, locale).unwrap_or_else(|| DateLook { look: d.look.clone(), parts: Vec::new() }))))
     }
 

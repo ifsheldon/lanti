@@ -421,6 +421,7 @@ fn locale(style: roxmltree::Node<'_, '_>, words: Words<'_>, spec: &Spec, main: b
     for want in [None, Some(&spec.bare), Some(&spec.base)].into_iter().chain(best.map(Some)) {
         for n in own.iter().filter(|n| lang(n).as_ref() == want) {
             out.lay(*n);
+            out.own_numeric |= n.children().any(|c| c.tag_name().name() == "date" && c.attribute("form") == Some("numeric"));
         }
     }
     out.settle(main);

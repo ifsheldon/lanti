@@ -82,6 +82,8 @@ pub struct Locale {
     ordinal_keys: Vec<String>,
     pub genders: HashMap<String, Gender>,
     pub dates: HashMap<String, DateForm>,
+    /// The style itself says how a date in numbers is written.
+    pub own_numeric: bool,
     pub quotes: Quotes,
     pub letters: Letters,
     pub punct_in_quote: bool,
