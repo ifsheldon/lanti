@@ -44,7 +44,7 @@ fn letters(s: &str) -> String {
 pub fn comment_of(m: &Mark) -> String {
     let mut c = plain(&m.comment);
     if !m.object.tags.is_empty() {
-        let tags: Vec<String> = m.object.tags.iter().map(|(t, _)| format!("#{}", t.split_whitespace().collect::<Vec<_>>().join("_"))).collect();
+        let tags: Vec<String> = m.object.tags.iter().map(|t| format!("#{}", t.name.split_whitespace().collect::<Vec<_>>().join("_"))).collect();
         if !c.is_empty() {
             c.push('\n');
         }

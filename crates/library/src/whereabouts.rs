@@ -4,6 +4,7 @@
 //! a project read again are elsewhere now ([`Elsewhere`]), for whoever remembers them by place.
 
 use crate::index::{Index, ReadItem};
+use crate::tree::Move;
 use crate::{Collection, Item, Library};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -53,13 +54,13 @@ impl Seen {
     }
 }
 
-/// What is elsewhere in a project read again (from, to): renamed or moved from outside the app,
+/// What is elsewhere in a project read again: renamed or moved from outside the app,
 /// where nothing says so.
 #[derive(Debug, Default)]
 pub struct Elsewhere {
-    pub items: Vec<(Seen, Seen)>,
+    pub items: Vec<Move<Seen>>,
     /// The deepest first: one renamed inside one renamed is under its own new name.
-    pub collections: Vec<(Collection, Collection)>,
+    pub collections: Vec<Move<Collection>>,
 }
 
 impl Elsewhere {
@@ -82,7 +83,7 @@ impl Elsewhere {
 
 /// Which of the items gone is which of the new ones: the one with its key, else with one of its
 /// attachments, else with its entry. Where several have it nothing tells them apart, and none is.
-fn pairs(gone: Vec<Seen>, fresh: Vec<Seen>) -> Vec<(Seen, Seen)> {
+fn pairs(gone: Vec<Seen>, fresh: Vec<Seen>) -> Vec<Move<Seen>> {
     let (mut from, mut to): (Vec<Option<Seen>>, Vec<Option<Seen>>) = (gone.into_iter().map(Some).collect(), fresh.into_iter().map(Some).collect());
     let rules: [fn(&Seen) -> Vec<&str>; 3] = [|s| vec![s.key.as_str()], |s| s.hashes.iter().map(String::as_str).collect(), |s| s.entry.as_deref().into_iter().collect()];
     let mut out = Vec::new();
@@ -103,7 +104,7 @@ fn pairs(gone: Vec<Seen>, fresh: Vec<Seen>) -> Vec<(Seen, Seen)> {
             if to.get(j).is_some_and(Option::is_some)
                 && let (Some(a), Some(b)) = (from.get_mut(i).and_then(Option::take), to.get_mut(j).and_then(Option::take))
             {
-                out.push((a, b));
+                out.push(Move { from: a, to: b });
             }
         }
     }
@@ -123,13 +124,13 @@ fn by_mark(all: &[Option<Seen>], marks: fn(&Seen) -> Vec<&str>) -> HashMap<&str,
 
 /// The collections there were that aren't any more, and are one that wasn't there now: as the
 /// items that went from one to the other say, all of them alike.
-fn collections(before: &[Collection], after: &[Collection], items: &[(Seen, Seen)]) -> Vec<(Collection, Collection)> {
+fn collections(before: &[Collection], after: &[Collection], items: &[Move<Seen>]) -> Vec<Move<Collection>> {
     let [was, now] = [before, after].map(|all| all.iter().map(|c| &**c).collect::<HashSet<&[String]>>());
     let gone = |c: &[String]| was.contains(c) && !now.contains(c);
     let new = |c: &[String]| now.contains(c) && !was.contains(c);
     let mut to: BTreeMap<&[String], Option<&[String]>> = BTreeMap::new();
-    for (a, b) in items {
-        let (mut f, mut t) = (&*a.collection, &*b.collection);
+    for m in items {
+        let (mut f, mut t) = (&*m.from.collection, &*m.to.collection);
         // One above it was renamed, and it only went along.
         while let (Some((x, above)), Some((y, there))) = (f.split_last(), t.split_last())
             && x == y
@@ -142,7 +143,7 @@ fn collections(before: &[Collection], after: &[Collection], items: &[(Seen, Seen
             to.entry(f).and_modify(|at| *at = at.filter(|a| *a == t)).or_insert(Some(t));
         }
     }
-    let mut out: Vec<(Collection, Collection)> = to.into_iter().filter_map(|(f, t)| Some((f.iter().cloned().collect(), t?.iter().cloned().collect()))).collect();
-    out.sort_by_key(|(f, _)| std::cmp::Reverse(f.len()));
+    let mut out: Vec<Move<Collection>> = to.into_iter().filter_map(|(f, t)| Some(Move { from: f.iter().cloned().collect(), to: t?.iter().cloned().collect() })).collect();
+    out.sort_by_key(|m| std::cmp::Reverse(m.from.len()));
     out
 }

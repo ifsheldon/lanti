@@ -156,12 +156,12 @@ fn out(g: &Global, name: &str, mut v: Value) -> Result<(), Fail> {
 pub fn run(a: &StateArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let path = store_path(a)?;
     if let StateCommand::Reset = a.command {
-        let (mut s, mut moved) = Store::open_or_reset(&path).map_err(fail)?;
-        match s.check() {
-            Err(e) if e.kind == ErrorKind::Corrupt => (s, moved) = s.reset().map_err(fail)?,
+        let mut s = Store::open_or_reset(&path).map_err(fail)?;
+        match s.store.check() {
+            Err(e) if e.kind == ErrorKind::Corrupt => s = s.store.reset().map_err(fail)?,
             r => r.map_err(fail)?,
         }
-        return out(g, "reset", json!({"path": s.path().to_string_lossy(), "moved_to": moved.map(|m| m.to_string_lossy().into_owned())}));
+        return out(g, "reset", json!({"path": s.store.path().to_string_lossy(), "moved_to": s.set_aside.map(|m| m.to_string_lossy().into_owned())}));
     }
     let s = Store::open(&path).map_err(fail)?;
     let attachment = |s: &Store, hash: &str| -> Result<(), Fail> {

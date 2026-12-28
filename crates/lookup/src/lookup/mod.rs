@@ -27,7 +27,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// One lookup, all its requests, at most this long.
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(20);
 
-/// The status and text of a GET.
+/// The status and text of an answer.
 pub struct Reply {
     pub status: u16,
     pub body: String,

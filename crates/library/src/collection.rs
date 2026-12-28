@@ -6,7 +6,7 @@
 use crate::fsio::is_safe_relative;
 use crate::link;
 use crate::project::Project;
-use crate::tree::{folded, listed, rename_fresh};
+use crate::tree::{Move, folded, listed, rename_fresh};
 use crate::{Error, ErrorKind, Result, guard, key, scan};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -331,8 +331,8 @@ pub fn renamable(project: &Project, c: &Collection, name: &str) -> Result<Vec<Pa
 /// What [`rename`] did.
 #[derive(Debug, Default)]
 pub struct Renamed {
-    /// The collection's folders (from, to).
-    pub folders: Vec<(PathBuf, PathBuf)>,
+    /// The collection's folders.
+    pub folders: Vec<Move>,
     /// The links that couldn't be made right, with why.
     pub unlinked: Vec<link::Unlinked>,
 }
@@ -345,15 +345,15 @@ pub fn rename(project: &Project, c: &Collection, name: &str) -> Result<Renamed> 
     // As they are now, not as the caller last read the project.
     let links = scan::folders(project).links;
     let found = renamable(project, c, name)?;
-    let mut done: Vec<(PathBuf, PathBuf)> = Vec::new();
+    let mut done: Vec<Move> = Vec::new();
     for from in found {
         let to = from.with_file_name(name);
         if let Err(e) = rename_fresh(&from, &to) {
             // The folders renamed before this one go back.
-            let left: Vec<String> = done.iter().rev().filter_map(|(a, b)| rename_fresh(b, a).err().map(|e| format!("{} couldn't be renamed back ({})", b.display(), e.message))).collect();
+            let left: Vec<String> = done.iter().rev().filter_map(|m| rename_fresh(&m.to, &m.from).err().map(|e| format!("{} couldn't be renamed back ({})", m.to.display(), e.message))).collect();
             return Err(if left.is_empty() { e } else { e.also(left.join("; ")) });
         }
-        done.push((from, to));
+        done.push(Move { from, to });
     }
     let unlinked = link::relink(&held, &links, &done);
     Ok(Renamed { folders: done, unlinked })

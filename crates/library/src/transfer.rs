@@ -47,7 +47,7 @@ use crate::moving::{copy_to_stage, put_in_place, remove_original, rename_to};
 use crate::rename;
 use crate::scan::{self, Library};
 use crate::takeout;
-use crate::tree::{Renamed, entries_of, move_file, refuse_symlinks, regular, stamps, survey, taken};
+use crate::tree::{Move, Renamed, entries_of, move_file, refuse_symlinks, regular, stamps, survey, taken};
 use crate::{Collection, Error, ErrorKind, Result, guard, key, related};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
@@ -115,6 +115,23 @@ pub struct ItemResult {
     pub copied: bool,
 }
 
+/// What became of a folder of a collection named.
+#[derive(Clone, Debug)]
+pub struct CollectionResult {
+    pub from: PathBuf,
+    pub to: PathBuf,
+    /// Never a duplicate.
+    pub status: Status,
+}
+
+/// An item that is at the target now ([`Report::landed`]).
+pub struct Landed<'a> {
+    pub item: &'a ItemResult,
+    /// It left where it was. A collection moved to another project takes copies of what it only
+    /// links to.
+    pub moved: bool,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Report {
     /// Source and target are one project.
@@ -122,9 +139,8 @@ pub struct Report {
     /// The collection it all went into, spelled as its folders are ([`collection::target`]).
     pub into: Collection,
     pub items: Vec<ItemResult>,
-    /// The collections named: each folder, where it went and how that was (never a duplicate). One
-    /// something stayed in is in `left` alone.
-    pub named: Vec<(PathBuf, PathBuf, Status)>,
+    /// The collections named, by their folders. One something stayed in is in `left` alone.
+    pub named: Vec<CollectionResult>,
     /// Collection folders made at the target.
     pub collections: Vec<PathBuf>,
     /// After a move: source collection folders removed (emptied), and those left because
@@ -147,11 +163,10 @@ impl Report {
         self.items.iter().filter(|r| matches!(r.status, Status::Done)).count()
     }
 
-    /// The items copied or moved, links to them aside, and whether each left where it was: a
-    /// collection moved to another project takes copies of what it only links to.
-    pub fn landed(&self, mode: Mode) -> impl Iterator<Item = (&ItemResult, bool)> {
+    /// The items copied or moved, links to them aside.
+    pub fn landed(&self, mode: Mode) -> impl Iterator<Item = Landed<'_>> {
         let themselves = self.items.iter().filter(move |r| mode != Mode::Link && !r.link && matches!(r.status, Status::Done));
-        themselves.map(move |r| (r, mode == Mode::Move && !r.copied))
+        themselves.map(move |item| Landed { item, moved: mode == Mode::Move && !item.copied })
     }
 }
 
@@ -274,9 +289,9 @@ struct Run<'a> {
     /// What stays in them besides items and links: a file whose name is taken, a hidden folder.
     stay: Vec<PathBuf>,
     /// Folders that moved, for the links.
-    moved: Vec<(PathBuf, PathBuf)>,
+    moved: Vec<Move>,
     /// Those of them that are collections, moved with all in them by one rename.
-    renamed: Vec<(PathBuf, PathBuf)>,
+    renamed: Vec<Move>,
     /// The links made for items by themselves ([`Options::from`]) and the item each leads to, which may
     /// still go somewhere itself, with a collection named after it.
     relinked: Vec<(PathBuf, PathBuf)>,
@@ -361,7 +376,7 @@ impl<'a> Run<'a> {
 
     /// Where what a collection's rename took to `at` was before it, and in a dry run still is.
     fn renamed_from(&self, at: &Path) -> Option<PathBuf> {
-        self.renamed.iter().find_map(|(from, to)| Some(from.join(at.strip_prefix(to).ok()?)))
+        self.renamed.iter().find_map(|m| Some(m.from.join(at.strip_prefix(&m.to).ok()?)))
     }
 
     /// Whether what is at `at` is a link to the item folder `item`, or in a dry run would be.
@@ -456,7 +471,7 @@ impl<'a> Run<'a> {
             let within = self.out_of.clone().unwrap_or_default();
             if item.outside || (self.out_of.is_some() && item.is_linked_in(&within)) {
                 let links = self.links_to.get(item.dir.as_path()).map_or(&[][..], Vec::as_slice).iter().copied().filter(|l| l.collection.starts_with(&within));
-                let (went, here): (Vec<&Link>, Vec<&Link>) = links.partition(|l| self.seen.contains(&l.dir) || self.renamed.iter().any(|(from, _)| l.dir.starts_with(from)));
+                let (went, here): (Vec<&Link>, Vec<&Link>) = links.partition(|l| self.seen.contains(&l.dir) || self.renamed.iter().any(|m| l.dir.starts_with(&m.from)));
                 // Gone already, by itself or with its collection.
                 if here.is_empty() && !went.is_empty() {
                     return;
@@ -593,7 +608,7 @@ impl<'a> Run<'a> {
         self.keys.insert(new.to_ascii_lowercase());
         self.landed.insert(item.dir.clone(), fin.clone());
         if mode == Mode::Move {
-            self.moved.push((item.dir.clone(), fin.clone()));
+            self.moved.push(Move { from: item.dir.clone(), to: fin.clone() });
         }
         if let Some(dst) = &mut self.dst {
             let landed = if self.dry {
@@ -868,7 +883,7 @@ impl<'a> Run<'a> {
             }
         }
         if self.dst.is_some() {
-            let gone: HashMap<&PathBuf, &PathBuf> = self.moved.iter().map(|(from, to)| (from, to)).collect();
+            let gone: HashMap<&PathBuf, &PathBuf> = self.moved.iter().map(|m| (&m.from, &m.to)).collect();
             // By the name the link has now: it followed its item's new key.
             let now = |l: &Link| {
                 let to = gone.get(l.target.as_ref()?)?;
@@ -883,7 +898,7 @@ impl<'a> Run<'a> {
             if gone { &mut self.report.removed } else { &mut self.report.left }.push(dir);
         }
         let left = &self.report.left;
-        self.report.named.retain(|(from, ..)| !left.contains(from));
+        self.report.named.retain(|c| !left.contains(&c.from));
         if !self.dry {
             self.report.kept = self.kept();
             let bad = self.relations();
@@ -896,20 +911,20 @@ impl<'a> Run<'a> {
     /// among them; one that left isn't related to anything where it was.
     fn relations(&self) -> Vec<Unlinked> {
         let Some(dst) = self.dst.as_deref().filter(|_| self.mode != Mode::Link) else { return Vec::new() };
-        let there = self.report.landed(self.mode).map(|(r, _)| (&r.key, &r.new_key));
+        let there = self.report.landed(self.mode).map(|l| (&l.item.key, &l.item.new_key));
         let had = self.report.items.iter().filter_map(|r| if let Status::Duplicate { key, .. } = &r.status { Some((&r.key, key)) } else { None });
         let brought = related::brought(&self.src.project, &dst.project, there.chain(had));
-        let left = self.report.landed(self.mode).filter(|(_, moved)| *moved).map(|(r, _)| &r.key);
+        let left = self.report.landed(self.mode).filter(|l| l.moved).map(|l| &l.item.key);
         brought.into_iter().chain(related::gone(&self.src.project, left)).collect()
     }
 
     /// For what is kept of the items: one moved within its project has its project and key still.
     fn kept(&self) -> Vec<Kept> {
         let to = self.dst.as_deref().unwrap_or(self.src);
-        let landed = self.report.landed(self.mode).filter(|(_, moved)| !moved || self.dst.is_some());
+        let landed = self.report.landed(self.mode).filter(|l| !l.moved || self.dst.is_some());
         landed
-            .map(|(r, moved)| {
-                let (from, to) = (Of::new(&self.src.project.root, &r.key), Of::new(&to.project.root, &r.new_key));
+            .map(|Landed { item, moved }| {
+                let (from, to) = (Of::new(&self.src.project.root, &item.key), Of::new(&to.project.root, &item.new_key));
                 if moved { Kept::Moved { from, to } } else { Kept::Copied { from, to } }
             })
             .collect()
@@ -1039,7 +1054,7 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
                         for i in src.items.iter().filter(|i| i.dir.starts_with(root)) {
                             run.item(i, &Place { dir: i.dir.parent().unwrap_or(root).to_path_buf(), refs: to.refs.clone(), collection: i.collection.clone() });
                         }
-                        run.report.named.push((root.clone(), root.clone(), Status::Unchanged));
+                        run.report.named.push(CollectionResult { from: root.clone(), to: root.clone(), status: Status::Unchanged });
                         continue;
                     }
                     // In one project, a collection not yet at the target goes in one rename. (A dry
@@ -1056,15 +1071,16 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
                             run.landed.insert(i.dir.clone(), now.clone());
                             run.report.items.push(result(i, now));
                         }
-                        run.moved.push((root.clone(), at.clone()));
-                        run.renamed.push((root.clone(), at.clone()));
+                        let went = Move { from: root.clone(), to: at.clone() };
+                        run.moved.push(went.clone());
+                        run.renamed.push(went);
                         run.report.collections.push(at.clone());
                         run.report.removed.push(root.clone());
-                        run.report.named.push((root.clone(), at.clone(), Status::Done));
+                        run.report.named.push(CollectionResult { from: root.clone(), to: at.clone(), status: Status::Done });
                         continue;
                     }
                     let went = run.collection(root, &into);
-                    run.report.named.push((root.clone(), at.clone(), went.map_or_else(Status::Failed, |()| Status::Done)));
+                    run.report.named.push(CollectionResult { from: root.clone(), to: at.clone(), status: went.map_or_else(Status::Failed, |()| Status::Done) });
                 }
             }
         }

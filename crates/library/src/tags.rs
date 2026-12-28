@@ -91,10 +91,19 @@ pub fn change(items: &[(PathBuf, Change)]) -> Changed {
     out
 }
 
+/// The items that have a tag ([`Library::tagged`]).
+#[derive(Clone, Debug, Default)]
+pub struct Tagged<'a> {
+    /// The project's.
+    pub own: Vec<&'a Item>,
+    /// Those linked here from another project, which are that one's to change when a tag is renamed
+    /// or removed everywhere.
+    pub outside: Vec<&'a Item>,
+}
+
 impl Library {
-    /// The items tagged `tag`: this project's own, and those linked here from another, which are
-    /// that one's to change when a tag is renamed or removed everywhere.
-    pub fn tagged(&self, tag: &str) -> (Vec<&Item>, Vec<&Item>) {
-        self.items.iter().filter(|i| i.tags.iter().any(|t| t == tag)).partition(|i| !i.outside)
+    pub fn tagged(&self, tag: &str) -> Tagged<'_> {
+        let (own, outside) = self.items.iter().filter(|i| i.tags.iter().any(|t| t == tag)).partition(|i| !i.outside);
+        Tagged { own, outside }
     }
 }

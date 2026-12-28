@@ -21,6 +21,7 @@
 //! for 基于BERT).
 
 use crate::Collection;
+use crate::bibtex::Credits;
 use crate::columns::{Column, DateRange};
 use crate::facet::{self, Counted, Facet, Picked};
 use crate::item::Item;
@@ -99,7 +100,7 @@ impl Filter {
                 column.date(item, read).is_some_and(|d| range.contains(d))
             })
             && self.picked.iter().all(|p| Some(p.facet) == but || p.passes(item, &row, &status))
-            && (self.author.is_empty() || item.bib.as_ref().map(crate::Entry::authors_and_others).is_some_and(|(a, o)| a.iter().chain(&o).any(|p| Hay::of_person(p).matches_any(&self.author))))
+            && (self.author.is_empty() || item.bib.as_ref().is_some_and(|e| e.credits().everyone().any(|p| Hay::of_person(p).matches_any(&self.author))))
             && (self.venue.is_empty() || Hay::of_text(&row().venue).matches_any(&self.venue))
             && (self.publisher.is_empty() || Hay::of_text(&row().publisher).matches_any(&self.publisher))
             && (self.without.is_empty() || self.without.iter().any(|w| w.is_of(item, &row)))
@@ -182,9 +183,8 @@ impl Hay {
 pub(crate) fn haystack(item: &Item) -> Hay {
     let e = item.bib.as_ref();
     let title = e.and_then(super::bibtex::Entry::title);
-    let (authors, editors) = e.map_or_default(super::bibtex::Entry::authors_and_others);
     let fields = e.map_or_default(hay_fields);
-    haystack_of(item, title.as_deref(), &fields, &authors, &editors)
+    haystack_of(item, title.as_deref(), &fields, &e.map_or_default(crate::Entry::credits))
 }
 
 /// The fields besides the title that search looks in, in this order (`hay_fields`).
@@ -196,9 +196,9 @@ pub(crate) fn hay_fields(e: &crate::Entry) -> [Option<String>; 9] {
 }
 
 /// [`haystack`] from what the caller has worked out already (the entry's clean title, its
-/// [`hay_fields`], its authors and editors): parsing names is most of a row's cost, and
-/// `listing` needs them too.
-pub(crate) fn haystack_of(item: &Item, title: Option<&str>, fields: &[Option<String>], authors: &[Person], editors: &[Person]) -> Hay {
+/// [`hay_fields`], its people): parsing names is most of a row's cost, and `listing` needs them
+/// too.
+pub(crate) fn haystack_of(item: &Item, title: Option<&str>, fields: &[Option<String>], credits: &Credits) -> Hay {
     let mut s = String::new();
     let mut pinyin = Runs::default();
     let mut add = |t: &str, pinyin: &mut Runs| {
@@ -217,7 +217,7 @@ pub(crate) fn haystack_of(item: &Item, title: Option<&str>, fields: &[Option<Str
         for v in fields.iter().flatten() {
             add(v, &mut pinyin);
         }
-        for p in authors.iter().chain(editors) {
+        for p in credits.everyone() {
             s.push_str(&p.search_text());
             s.push('\n');
             pinyin.person(p);

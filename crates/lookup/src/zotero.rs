@@ -20,7 +20,7 @@
 //! (`[{firstName, lastName}]`), `abstract`, `year`, `pages`, `volume`, `issue`, `ISSN`,
 //! `container`, `publisher`, `url`, `language`, `type`. Empty or `null`: nothing found.
 
-use super::{NetError, NetErrorKind, Recognized, RecognizerInput};
+use super::{NetError, NetErrorKind, Recognized, RecognizedAuthor, RecognizerInput};
 use serde_json::{Map, Value, json};
 
 #[cfg(feature = "net")]
@@ -81,7 +81,7 @@ pub fn parse_reply(body: &str) -> Result<Option<Recognized>, NetError> {
     let authors = v
         .get("authors")
         .and_then(Value::as_array)
-        .map_or_default(|a| a.iter().map(|p| (text(p, "firstName").unwrap_or_default(), text(p, "lastName").unwrap_or_default())).filter(|(g, f)| !g.is_empty() || !f.is_empty()).collect());
+        .map_or_default(|a| a.iter().map(|p| RecognizedAuthor { given: text(p, "firstName").unwrap_or_default(), family: text(p, "lastName").unwrap_or_default() }).filter(|a| *a != RecognizedAuthor::default()).collect());
     let r = Recognized {
         arxiv: text(&v, "arxiv"),
         doi: text(&v, "doi"),
@@ -139,7 +139,7 @@ impl super::Recognizer for ZoteroRecognizer {
             }
             let result = super::http::post_json(URL, &body, MAX_REPLY);
             *last = Some(std::time::Instant::now());
-            let (status, reply) = result?;
+            let super::lookup::Reply { status, body: reply } = result?;
             if status != 200 {
                 let kind = if status >= 500 { NetErrorKind::Network } else { NetErrorKind::Rejected };
                 let snippet: String = reply.chars().take(300).collect();

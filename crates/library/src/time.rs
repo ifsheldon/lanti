@@ -1,6 +1,6 @@
 //! UTC timestamps as RFC 3339 text (`2026-12-20T10:00:00Z`), and the day one is on this computer.
 
-use ref_formats::date::civil;
+use ref_formats::date::Utc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Now, in seconds since 1970.
@@ -15,8 +15,8 @@ pub fn now_utc() -> String {
 
 /// Seconds since 1970 as `YYYY-MM-DDTHH:MM:SSZ`.
 pub fn format_utc(secs: i64) -> String {
-    let (rem, (y, m, d)) = (secs.rem_euclid(86_400), civil(secs.div_euclid(86_400)));
-    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, rem / 60 % 60, rem % 60)
+    let Utc { year, month, day, hour, minute, second } = Utc::at(secs);
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
 }
 
 /// The year, month and day on this computer's clock at `secs` since 1970, by its time zone as the
@@ -32,9 +32,8 @@ pub(crate) fn local_day(secs: i64) -> Option<(u32, u32, u32)> {
 pub(crate) fn local_day(secs: i64) -> Option<(u32, u32, u32)> {
     use windows_sys::Win32::Foundation::SYSTEMTIME;
     use windows_sys::Win32::System::Time::SystemTimeToTzSpecificLocalTimeEx;
-    let (rem, (y, m, d)) = (secs.rem_euclid(86_400), civil(secs.div_euclid(86_400)));
-    let part = |n: i64| u16::try_from(n).ok();
-    let utc = SYSTEMTIME { wYear: u16::try_from(y).ok()?, wMonth: u16::try_from(m).ok()?, wDayOfWeek: 0, wDay: u16::try_from(d).ok()?, wHour: part(rem / 3600)?, wMinute: part(rem / 60 % 60)?, wSecond: part(rem % 60)?, wMilliseconds: 0 };
+    let t = Utc::at(secs);
+    let utc = SYSTEMTIME { wYear: u16::try_from(t.year).ok()?, wMonth: t.month.into(), wDayOfWeek: 0, wDay: t.day.into(), wHour: t.hour.into(), wMinute: t.minute.into(), wSecond: t.second.into(), wMilliseconds: 0 };
     let mut local = utc;
     // SAFETY: a null zone means the current one; both times are valid for the call, which only
     // reads the first and fills the second.

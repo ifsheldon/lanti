@@ -278,13 +278,13 @@ fn run(a: &TransferArgs, from: Option<&str>, at: &ProjectArgs, g: &Global, mode:
         results.push(d);
     }
     let mut named = Vec::new();
-    for (from, to, status) in &report.named {
-        let (status, error) = match status {
+    for c in &report.named {
+        let (status, error) = match &c.status {
             Status::Done => (done_status(mode), None),
             Status::Failed(e) => (TransferStatus::Failed, Some(ErrorDoc::of(fail(e.clone()), &mut first_exit))),
             Status::Unchanged | Status::Duplicate { .. } => (TransferStatus::Unchanged, None),
         };
-        named.push(TransferCollectionDoc { status, from: rel(&src_p.root, from), to: rel(&to_p.root, to), error });
+        named.push(TransferCollectionDoc { status, from: rel(&src_p.root, &c.from), to: rel(&to_p.root, &c.to), error });
     }
     let done = report.done();
     let doc = LibTransferDoc {

@@ -77,8 +77,8 @@ impl Related {
         out
     }
 
-    /// Of `keys`, whether some two are related, and whether every two are.
-    pub fn among(&self, keys: &[&str]) -> (bool, bool) {
+    /// How many of the pairs `keys` make are related.
+    pub fn among(&self, keys: &[&str]) -> Among {
         let all: HashSet<String> = keys.iter().map(|k| folded(k)).collect();
         let (mut any, mut every) = (false, all.len() > 1);
         for k in keys {
@@ -89,8 +89,20 @@ impl Related {
                 break;
             }
         }
-        (any, every)
+        match (any, every) {
+            (false, _) => Among::None,
+            (true, false) => Among::Some,
+            (true, true) => Among::All,
+        }
     }
+}
+
+/// How many of the pairs some items make are related ([`Related::among`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Among {
+    None,
+    Some,
+    All,
 }
 
 /// Which two are related.

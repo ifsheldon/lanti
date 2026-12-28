@@ -72,7 +72,7 @@ pub(super) fn rename_cmd(a: &RenameArgs, at: &ProjectArgs, g: &Global) -> Result
         new: what.new,
         from: rel(&p.root, &what.from),
         to: rel(&p.root, &what.to),
-        moves: what.moves.into_iter().map(|(from, to)| MoveDoc { from, to }).collect(),
+        moves: what.moves.into_iter().map(|m| MoveDoc { from: m.from, to: m.to }).collect(),
         writes: what.rewritten,
         crossrefs: what.naming.iter().map(|dir| rel(&p.root, &dir.join(BIB_FILE))).collect(),
         dry_run: a.dry_run,

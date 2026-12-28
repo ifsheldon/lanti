@@ -9,9 +9,10 @@ use super::undo::Done;
 use super::{Backend, News, remember};
 use crate::library::errors::why;
 use crate::windows::Id;
-use lanti_library::combine::{self, Choice, Finished, Merged, Source};
+use lanti_library::combine::{self, Choice, Finished, MainPdf, Merged, Source};
 use lanti_library::link::Unlinked;
 use lanti_library::transfer::What;
+use lanti_library::tree::Move;
 use lanti_library::{Error, Project};
 use reader_i18n::t;
 use std::path::{Path, PathBuf};
@@ -29,8 +30,8 @@ pub struct Merge {
 #[derive(Clone)]
 pub struct One {
     pub merged: Merged,
-    /// The originals' PDFs with when they came in, and the one's: how far they were read.
-    read: Vec<(String, Option<i64>)>,
+    /// The originals' PDFs, and the hash of the one's: how far they were read.
+    read: Vec<MainPdf>,
     pdf: Option<String>,
     /// What the reading status of its PDF was, when that is another now.
     status: Option<(String, remember::Status)>,
@@ -83,7 +84,7 @@ impl Backend {
             self.own(one.dirs());
             let dir = one.merged.dir.clone();
             let name = |key: &str| (root.to_path_buf(), What::Item(key.to_string()));
-            let moved = Moved { folders: one.merged.moved(), names: one.merged.keys().map(|k| (name(k), name(&one.merged.key))).collect(), ..Moved::default() };
+            let moved = Moved { folders: one.merged.moved(), names: one.merged.keys().map(|k| Move { from: name(k), to: name(&one.merged.key) }).collect(), ..Moved::default() };
             self.unlinked(to, &one.merged.unlinked);
             if let Some(pdf) = one.pdf.take() {
                 one.status = remember::read_as_far(self, root, &one.read, &pdf).map(|was| (pdf, was));
@@ -120,7 +121,7 @@ impl Backend {
             remember::put_status(self, pdf, *was);
         }
         let name = |key: &str| (root.to_path_buf(), What::Item(key.to_string()));
-        let names = if m.keys().any(|k| k == m.key) { Vec::new() } else { vec![(name(&m.key), name(m.base()))] };
+        let names = if m.keys().any(|k| k == m.key) { Vec::new() } else { vec![Move { from: name(&m.key), to: name(m.base()) }] };
         self.moved(Moved { folders: m.moved_back(), names, ..Moved::default() });
         self.reload(root, &one.dirs());
     }
@@ -130,7 +131,7 @@ impl Backend {
         let refused = match went {
             Ok(done) => {
                 remember::keep(self, done.kept);
-                let refused: Vec<(String, PathBuf, Error)> = done.originals.into_iter().filter_map(|(key, dir, r)| Some((key, dir, r.err()?))).collect();
+                let refused: Vec<(String, PathBuf, Error)> = done.originals.into_iter().filter_map(|o| Some((o.key, o.dir, o.went.err()?))).collect();
                 // Beside the one again.
                 self.reload(f.one.merged.root(), &refused.iter().map(|(_, dir, _)| dir.clone()).collect::<Vec<_>>());
                 refused

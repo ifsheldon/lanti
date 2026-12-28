@@ -87,11 +87,11 @@ pub fn short_people(e: &Entry) -> String {
 pub fn listing(item: &Item) -> Listing {
     let e = item.bib.as_ref();
     // Each name list parsed and the title cleaned once, for the columns and the haystack alike.
-    let (authors_all, editors) = e.map_or_default(Entry::authors_and_others);
-    let people = if authors_all.is_empty() { &editors } else { &authors_all };
+    let credits = e.map_or_default(Entry::credits);
+    let people = credits.people();
     let clean_title = e.and_then(Entry::title);
     let mut fields = e.map_or_default(search::hay_fields);
-    let hay = search::haystack_of(item, clean_title.as_deref(), &fields, &authors_all, &editors);
+    let hay = search::haystack_of(item, clean_title.as_deref(), &fields, &credits);
     // `Entry::venue`'s order, from the fields cleaned for the haystack (taken: they aren't
     // used again).
     let mut field = |name: &str| search::HAY_FIELDS.iter().position(|f| *f == name).and_then(|i| fields.get_mut(i)?.take());

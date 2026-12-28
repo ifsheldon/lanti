@@ -339,22 +339,47 @@ pub fn edtf(s: &str) -> Option<Edtf> {
     Some(Edtf { begin, end: end.map(|(d, _)| d), circa: circa || about || end.is_some_and(|(_, c)| c) })
 }
 
-/// Days since 1970 as a year, a month and a day: Howard Hinnant's `civil_from_days`.
-pub fn civil(days: i64) -> (i64, i64, i64) {
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    (yoe + era * 400 + i64::from(month <= 2), month, doy - (153 * mp + 2) / 5 + 1)
+/// A moment to the second, in UTC.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Utc {
+    pub year: i64,
+    /// From 1, as the day.
+    pub month: u8,
+    pub day: u8,
+    pub hour: u8,
+    pub minute: u8,
+    pub second: u8,
+}
+
+impl Utc {
+    /// The moment `secs` seconds after 1970 began (before it: negative). The day is by Howard
+    /// Hinnant's `civil_from_days`.
+    pub fn at(secs: i64) -> Utc {
+        let (days, left) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+        let z = days + 719_468;
+        let era = z.div_euclid(146_097);
+        let doe = z - era * 146_097;
+        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let month = if mp < 10 { mp + 3 } else { mp - 9 };
+        // Each at most 59.
+        let small = |n: i64| u8::try_from(n).unwrap_or_default();
+        Utc {
+            year: yoe + era * 400 + i64::from(month <= 2),
+            month: small(month),
+            day: small(doy - (153 * mp + 2) / 5 + 1),
+            hour: small(left / 3600),
+            minute: small(left / 60 % 60),
+            second: small(left % 60),
+        }
+    }
 }
 
 /// The current year (UTC), from the system clock.
 fn this_year() -> i64 {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
-    civil(secs.div_euclid(86_400)).0
+    Utc::at(secs).year
 }
 
 /// `Zotero.Date.strToISO`: `YYYY`, `YYYY-MM` or `YYYY-MM-DD`; `None` without a year.

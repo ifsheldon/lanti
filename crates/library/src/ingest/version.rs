@@ -7,7 +7,7 @@ use super::{Action, AddError, AddOptions, Added, FirstLook, Ingest, Input, MAX_P
 use crate::bibtex::Entry;
 use crate::guard::{self, ItemFolder, Projects};
 use crate::hidden;
-use crate::ids::{self, EntryIds};
+use crate::ids::{self, ArxivPaper, EntryIds};
 use crate::item::{self, Item, is_item};
 use crate::lock::{self, LockEntry};
 use crate::net::{Address, DownloadOptions};
@@ -139,7 +139,7 @@ impl Ingest<'_> {
 
     /// Another version of the arXiv paper of the item in `dir`: in place of its PDF or beside it.
     pub(super) fn add_version(&mut self, dir: &Path, from: Source, ids: &EntryIds, opts: &AddOptions) -> std::result::Result<Added, AddError> {
-        let version = ids.arxiv.as_ref().and_then(|(_, v)| *v).unwrap_or(0);
+        let version = ids.arxiv.as_ref().and_then(|a| a.version).unwrap_or(0);
         let slot = match opts.new_version {
             Some(NewVersion::Replace) => Slot::Replace,
             _ => Slot::Version(version),
@@ -257,9 +257,9 @@ impl Ingest<'_> {
 /// The address of an arXiv PDF with its version, when `url` leaves it out: the server's name
 /// for the file says it (`1706.03762v7.pdf`), else the stamp on its first page.
 pub(super) fn pinned(reader: &dyn PdfReader, url: String, pdf: &Path, name: Option<&str>) -> String {
-    let Some(id) = ids::is_arxiv_pdf_url(&url).then(|| ids::parse_arxiv(&url)).flatten().filter(|i| ids::arxiv_split(i).1.is_none()) else { return url };
+    let Some(id) = ids::is_arxiv_pdf_url(&url).then(|| ids::parse_arxiv(&url)).flatten().filter(|i| ids::arxiv_unversioned(i) == i) else { return url };
     let stamped = || match reader.first_look(pdf, "") {
-        Ok(FirstLook::Stamp(s)) if ids::arxiv_key(&s.id).0 == ids::arxiv_key(&id).0 => Some(s.version),
+        Ok(FirstLook::Stamp(s)) if ArxivPaper::of(&s.id).id == ArxivPaper::of(&id).id => Some(s.version),
         _ => None,
     };
     name.and_then(|n| served_version(&id, n)).or_else(stamped).map_or(url, |v| ids::arxiv_pdf_url(&format!("{id}v{v}")))

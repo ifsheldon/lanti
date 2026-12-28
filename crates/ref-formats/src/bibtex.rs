@@ -825,6 +825,25 @@ fn in_order(a: &str, b: &str) -> std::cmp::Ordering {
     rank(a).cmp(&rank(b)).then_with(|| a.cmp(b))
 }
 
+/// Everyone an entry is found by ([`Entry::credits`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Credits {
+    pub authors: Vec<Person>,
+    /// Its editors; where it has neither, [`Entry::people`].
+    pub others: Vec<Person>,
+}
+
+impl Credits {
+    /// Whose work it is, as [`Entry::people`] says.
+    pub fn people(&self) -> &[Person] {
+        if self.authors.is_empty() { &self.others } else { &self.authors }
+    }
+
+    pub fn everyone(&self) -> impl Iterator<Item = &Person> {
+        self.authors.iter().chain(&self.others)
+    }
+}
+
 impl Entry {
     /// An entry without fields.
     pub fn new(kind: &str, key: &str) -> Self {
@@ -915,11 +934,11 @@ impl Entry {
         self.who().map(|w| w.0)
     }
 
-    /// Its authors, and who else it is found by: its editors, or with neither [`Entry::people`].
-    pub fn authors_and_others(&self) -> (Vec<Person>, Vec<Person>) {
+    /// Everyone it is found by.
+    pub fn credits(&self) -> Credits {
         let (authors, editors) = (self.authors(), self.editors());
         let others = if authors.is_empty() && editors.is_empty() { self.people() } else { editors };
-        (authors, others)
+        Credits { authors, others }
     }
 
     /// Where it appeared ([`VENUES`]).

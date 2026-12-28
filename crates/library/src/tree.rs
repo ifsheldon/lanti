@@ -70,12 +70,20 @@ pub(crate) fn rename_or(from: &Path, to: &Path) -> std::io::Result<Renamed> {
     }
 }
 
-/// Folders that one operation moved, from where to where.
+/// What was `from` is `to` now: a folder that moved, a file with another name, an item that was
+/// another.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Move<T = PathBuf> {
+    pub from: T,
+    pub to: T,
+}
+
+/// Folders that one operation moved, looked up by where they were.
 pub struct Moves<'a>(HashMap<&'a Path, &'a Path>);
 
 impl<'a> Moves<'a> {
-    pub fn of(moved: &'a [(PathBuf, PathBuf)]) -> Moves<'a> {
-        Moves(moved.iter().map(|(from, to)| (from.as_path(), to.as_path())).collect())
+    pub fn of(moved: &'a [Move]) -> Moves<'a> {
+        Moves(moved.iter().map(|m| (m.from.as_path(), m.to.as_path())).collect())
     }
 
     /// Where `path` is now, as the innermost of them that it is or is in says; none: where it was.

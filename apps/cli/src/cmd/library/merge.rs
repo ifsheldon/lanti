@@ -6,7 +6,8 @@ use super::{ProjectArgs, ProjectDoc, schema};
 use crate::Global;
 use crate::out::{Fail, line, print_json};
 use clap::Args;
-use lanti_library::{Collection, combine, key};
+use lanti_library::combine::{self, Original};
+use lanti_library::{Collection, key};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::PathBuf;
@@ -88,10 +89,10 @@ pub fn run(a: &MergeArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         choice.key = sources.iter().position(|s| key::same(s.key(), k)).ok_or_else(|| Fail::usage(format!("{k} isn't one of the items to merge")))?;
     }
     let plan = combine::plan(&p, &sources, &choice).map_err(fail)?;
-    let left_out = combine::left_out(&sources, &choice).into_iter().map(|(field, key, value)| LeftOutDoc { field, key: key.to_string(), value }).collect();
-    let files = plan.files.iter().filter_map(|(i, from, to)| Some(MergedFileDoc { key: sources.get(*i)?.key().to_string(), from: from.clone(), to: to.clone() })).collect();
+    let left_out = combine::left_out(&sources, &choice).into_iter().map(|l| LeftOutDoc { field: l.field, key: l.key.to_string(), value: l.value }).collect();
+    let files = plan.files.iter().filter_map(|f| Some(MergedFileDoc { key: sources.get(f.of)?.key().to_string(), from: f.from.clone(), to: f.to.clone() })).collect();
     let mut first_exit = None;
-    let originals: Vec<_> = sources.iter().map(|s| (s.key().to_string(), s.item.dir.clone(), Ok(()))).collect();
+    let originals: Vec<_> = sources.iter().map(|s| Original { key: s.key().to_string(), dir: s.item.dir.clone(), went: Ok(()) }).collect();
     let (originals, bad) = if a.dry_run {
         (originals, Vec::new())
     } else {
@@ -103,7 +104,7 @@ pub fn run(a: &MergeArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
         kept.read_as_far(&p.root, &plan);
         (done.originals, bad)
     };
-    let one = |(key, dir, went): (String, PathBuf, lanti_library::Result<()>)| {
+    let one = |Original { key, dir, went }| {
         let error = went.err().map(|e| ErrorDoc::of(fail(e), &mut first_exit));
         MergedDoc { key, path: rel(&p.root, &dir), status: if error.is_some() { "failed" } else { "merged" }, error }
     };

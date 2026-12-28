@@ -137,27 +137,46 @@ pub(crate) fn arxiv_of_doi(doi: &str) -> Option<String> {
     arxiv_re().is_match(id).then(|| id.to_string())
 }
 
-/// An arXiv id split into the id and its version: `1706.03762v5` → (`1706.03762`, `Some(5)`).
-pub fn arxiv_split(id: &str) -> (&str, Option<u32>) {
-    if let Some((head, v)) = id.rsplit_once('v')
-        && head.ends_with(|c: char| c.is_ascii_digit())
-        && !v.is_empty()
-        && v.bytes().all(|c| c.is_ascii_digit())
-    {
-        return (head, v.parse().ok());
+/// An arXiv id without its version: `1706.03762v5` is `1706.03762`.
+pub fn arxiv_unversioned(id: &str) -> &str {
+    match id.rsplit_once('v') {
+        Some((head, v)) if head.ends_with(|c: char| c.is_ascii_digit()) && !v.is_empty() && v.bytes().all(|c| c.is_ascii_digit()) => head,
+        _ => id,
     }
-    (id, None)
 }
 
-/// The form arXiv ids are compared in, and the version when one is written. An old-style id is its
-/// archive's and number alone: `math.GT/0309136` is `math/0309136`, and arXiv answers to both.
-pub fn arxiv_key(id: &str) -> (String, Option<u32>) {
-    let (id, v) = arxiv_split(id);
-    let key = match id.split_once('/') {
-        Some((archive, n)) => format!("{}/{n}", archive.split('.').next().unwrap_or(archive).to_ascii_lowercase()),
-        None => id.to_string(),
-    };
-    (key, v)
+/// A paper on arXiv, as two ids are compared, and which of its versions, when that is written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ArxivPaper {
+    /// An old-style id is its archive's and number alone: `math.GT/0309136` is `math/0309136`, and
+    /// arXiv answers to both.
+    pub id: String,
+    pub version: Option<u32>,
+}
+
+impl ArxivPaper {
+    /// The one `id` names (`1706.03762v5`).
+    pub fn of(id: &str) -> ArxivPaper {
+        let base = arxiv_unversioned(id);
+        let paper = match base.split_once('/') {
+            Some((archive, n)) => format!("{}/{n}", archive.split('.').next().unwrap_or(archive).to_ascii_lowercase()),
+            None => base.to_string(),
+        };
+        ArxivPaper { id: paper, version: id.get(base.len() + 1..).and_then(|v| v.parse().ok()) }
+    }
+
+    /// The one whose page or PDF `url` is (`https://arxiv.org/pdf/1706.03762v7`).
+    pub fn of_url(url: &str) -> Option<ArxivPaper> {
+        Some(ArxivPaper::of(&arxiv_in_text_re().captures(url)?[1]))
+    }
+}
+
+/// Its id as arXiv writes it: `1706.03762v5`, or without a version.
+impl std::fmt::Display for ArxivPaper {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.id)?;
+        self.version.map_or(Ok(()), |v| write!(f, "v{v}"))
+    }
 }
 
 /// An ISBN typed or pasted (`ISBN 978-0-262-03561-3`, `0262035618`): its digits when the check
@@ -179,8 +198,7 @@ pub fn parse_isbn(s: &str) -> Option<String> {
 pub struct EntryIds {
     /// Lowercase.
     pub doi: Option<String>,
-    /// [`arxiv_key`]'s, and the version when one is written.
-    pub arxiv: Option<(String, Option<u32>)>,
+    pub arxiv: Option<ArxivPaper>,
     /// ISBN-13 each.
     pub isbns: Vec<String>,
 }
@@ -193,7 +211,7 @@ impl EntryIds {
         for id in list {
             match id {
                 Identifier::Doi(d) => drop(ids.doi.get_or_insert_with(|| doi_key(d))),
-                Identifier::Arxiv(a) => drop(ids.arxiv.get_or_insert_with(|| arxiv_key(a))),
+                Identifier::Arxiv(a) => drop(ids.arxiv.get_or_insert_with(|| ArxivPaper::of(a))),
                 Identifier::Isbn(i) => ids.isbns.extend(to_isbn13(i)),
             }
         }
@@ -212,7 +230,7 @@ impl EntryIds {
         self.doi = self.doi.or(other.doi);
         match (&mut self.arxiv, other.arxiv) {
             (None, theirs) => self.arxiv = theirs,
-            (Some((a, v @ None)), Some((b, w))) if *a == b => *v = w,
+            (Some(ours @ ArxivPaper { version: None, .. }), Some(theirs)) if ours.id == theirs.id => ours.version = theirs.version,
             _ => {}
         }
         for i in other.isbns {
@@ -225,7 +243,7 @@ impl EntryIds {
 
     /// In the order ingest tries them (spec 7.1: arXiv, DOI, ISBN).
     pub fn identifiers(self) -> Vec<Identifier> {
-        let arxiv = self.arxiv.map(|(a, v)| Identifier::Arxiv(v.map_or_else(|| a.clone(), |v| format!("{a}v{v}"))));
+        let arxiv = self.arxiv.map(|a| Identifier::Arxiv(a.to_string()));
         arxiv.into_iter().chain(self.doi.map(Identifier::Doi)).chain(self.isbns.into_iter().map(Identifier::Isbn)).collect()
     }
 }
@@ -260,7 +278,7 @@ pub fn web_page(e: &Entry) -> Option<String> {
     let given = e.clean("url").filter(|u| is_web(u));
     given.or_else(|| {
         let doi = e.clean("doi").and_then(|d| doi_page(&d));
-        doi.or_else(|| of_entry(e).arxiv.map(|(id, _)| format!("https://arxiv.org/abs/{id}")))
+        doi.or_else(|| of_entry(e).arxiv.map(|a| format!("https://arxiv.org/abs/{}", a.id)))
     })
 }
 
@@ -288,9 +306,7 @@ pub fn of_entry(e: &Entry) -> EntryIds {
     let mut ids = EntryIds::default();
     let raw = |n: &str| e.get(n).map(Value::latex).filter(|s| !s.trim().is_empty());
     if let Some(d) = e.clean("doi").and_then(|d| parse_doi(&d)) {
-        if let Some(a) = arxiv_of_doi(&d) {
-            ids.arxiv = Some(arxiv_key(&a));
-        }
+        ids.arxiv = arxiv_of_doi(&d).map(|a| ArxivPaper::of(&a));
         ids.doi = Some(doi_key(&d));
     }
     if ids.arxiv.is_none()
@@ -298,15 +314,13 @@ pub fn of_entry(e: &Entry) -> EntryIds {
     {
         let prefix = raw("archiveprefix").or_else(|| raw("eprinttype")).unwrap_or_default();
         if let Some(a) = parse_arxiv(&ep).filter(|a| prefix.eq_ignore_ascii_case("arxiv") || a.contains('.')) {
-            ids.arxiv = Some(arxiv_key(&a));
+            ids.arxiv = Some(ArxivPaper::of(&a));
         }
     }
     if ids.arxiv.is_none() {
         for f in ["url", "note", "journal", "howpublished", "arxiv"] {
-            if let Some(t) = raw(f)
-                && let Some(c) = arxiv_in_text_re().captures(&t)
-            {
-                ids.arxiv = Some(arxiv_key(&c[1]));
+            ids.arxiv = raw(f).and_then(|t| ArxivPaper::of_url(&t));
+            if ids.arxiv.is_some() {
                 break;
             }
         }
@@ -329,12 +343,6 @@ pub fn of_entry(e: &Entry) -> EntryIds {
     ids
 }
 
-/// The arXiv id in a PDF URL (`https://arxiv.org/pdf/1706.03762v7`), with its version.
-pub fn arxiv_of_url(url: &str) -> Option<(String, Option<u32>)> {
-    let c = arxiv_in_text_re().captures(url)?;
-    Some(arxiv_key(&c[1]))
-}
-
 /// The paper a link in a list of results leads to, when the address says: an arXiv page, doi.org, or
 /// a publisher's page with the DOI in its path (`/doi/abs/10.1145/3292500.3330701`). What follows
 /// a DOI there (`/full`) can't be told from the DOI, so such a link names none that exists.
@@ -342,7 +350,7 @@ pub fn of_link(link: &str) -> EntryIds {
     let path = link.split(['?', '#']).next().unwrap_or_default();
     let path = &percent_decode(path).unwrap_or_else(|| path.to_string());
     let doi = parse_doi(link).or_else(|| path.match_indices("/10.").find_map(|(at, _)| parse_doi(path.get(at + 1..)?)));
-    let arxiv = parse_arxiv(link).or_else(|| doi.as_deref().and_then(arxiv_of_doi)).map(|a| arxiv_key(&a)).or_else(|| arxiv_of_url(path));
+    let arxiv = parse_arxiv(link).or_else(|| doi.as_deref().and_then(arxiv_of_doi)).map(|a| ArxivPaper::of(&a)).or_else(|| ArxivPaper::of_url(path));
     EntryIds { doi: doi.as_deref().map(doi_key), arxiv, isbns: Vec::new() }
 }
 

@@ -35,15 +35,31 @@ pub struct Plan {
     pub(super) copies: Vec<(PathBuf, String)>,
     /// Its own files: name and text.
     pub(super) writes: Vec<(&'static str, String)>,
-    /// What each item's files are called in the one's folder: the item's place in the list, the name
-    /// there and the name here. Two items' copies of one file are one.
-    pub files: Vec<(usize, String, String)>,
+    /// What each item's files are called in the one's folder. Two items' copies of one file are one.
+    pub files: Vec<PlannedFile>,
     /// What isn't copied, only in the originals: links and what else isn't a file.
     pub skipped: Vec<PathBuf>,
-    /// The main PDFs of the items, by their hashes, with when each came in: how far the one has been
-    /// read is as far as any of them was. And that of the one.
-    pub read: Vec<(String, Option<i64>)>,
+    /// The items' main PDFs: the one has been read as far as any of them was.
+    pub read: Vec<MainPdf>,
+    /// The hash of the one's.
     pub pdf: Option<String>,
+}
+
+/// A file of one of the items, and what it is called in the one's folder.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct PlannedFile {
+    /// The item's place in the list.
+    pub of: usize,
+    pub from: String,
+    pub to: String,
+}
+
+/// An item's main PDF, by which how far the item has been read is kept.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MainPdf {
+    pub hash: String,
+    /// When the item came in, in Unix seconds.
+    pub added: Option<i64>,
 }
 
 /// The names in the folder being made, compared without case, as macOS and Windows do.
@@ -453,7 +469,7 @@ pub(super) fn plan(project: &Project, sources: &[Source], choice: &Choice) -> Re
     let dirs: Vec<&Path> = sources.iter().map(|s| s.item.dir.as_path()).collect();
     let links = scan::folders(project).links;
     let to_them = links_to(&links, &dirs);
-    let mut files: Vec<(usize, String, String)> = making.named.now.iter().flat_map(|(i, m)| m.iter().filter(|(f, _)| !f.ends_with('/')).map(|(f, t)| (*i, f.clone(), t.clone()))).collect();
+    let mut files: Vec<PlannedFile> = making.named.now.iter().flat_map(|(i, m)| m.iter().filter(|(f, _)| !f.ends_with('/')).map(|(f, t)| PlannedFile { of: *i, from: f.clone(), to: t.clone() })).collect();
     files.sort();
     Ok(Plan {
         project: project.clone(),
@@ -468,7 +484,7 @@ pub(super) fn plan(project: &Project, sources: &[Source], choice: &Choice) -> Re
         writes,
         files,
         skipped,
-        read: sources.iter().filter_map(|s| Some((s.item.main_hash()?.to_string(), s.item.added.as_deref().and_then(time::parse_utc)))).collect(),
+        read: sources.iter().filter_map(|s| Some(MainPdf { hash: s.item.main_hash()?.to_string(), added: s.item.added.as_deref().and_then(time::parse_utc) })).collect(),
         pdf: choice.pdf.and_then(|i| sources.get(i)?.item.main_hash().map(str::to_string)),
     })
 }

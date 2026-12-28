@@ -6,7 +6,7 @@ mod complete;
 mod fill;
 
 use crate::marks::Writer;
-use crate::plan::{FileJob, ItemJob, Left, LoosePicture, MoreJob, Plan, Problem, ProblemKind};
+use crate::plan::{FileJob, ItemJob, Left, LoosePicture, MoreJob, Plan, Problem, ProblemKind, WebLink};
 use fill::{Came, Run, records, with_words};
 use lanti_library::fsio::{self, write_atomic};
 use lanti_library::ingest::Staged;
@@ -111,7 +111,7 @@ fn links_file(job: &ItemJob) -> Option<String> {
     let mut out = String::new();
     if !job.links.is_empty() {
         out.push_str("# Links\n\n");
-        for (title, url) in &job.links {
+        for WebLink { title, url } in &job.links {
             let title = if title.is_empty() { url } else { title };
             writeln!(out, "- [{}](<{}>)", line(title), url.replace(['<', '>', '\n'], "")).unwrap_or_default();
         }

@@ -401,7 +401,7 @@ impl<'a> Ingest<'a> {
         let item = &self.lib.items[pos];
         let (key, dir) = (item.key.clone(), item.dir.clone());
         match dup::other_version(item, ids).filter(|_| matches!(rule, Rule::Doi | Rule::Arxiv)) {
-            Some((have, new)) => Err(AddError::OtherVersion { key, dir, have, new }),
+            Some(dup::OtherVersion { have, new }) => Err(AddError::OtherVersion { key, dir, have, new }),
             None => Err(AddError::Duplicate { rule, key, dir }),
         }
     }

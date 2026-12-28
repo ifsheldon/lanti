@@ -137,8 +137,7 @@ pub struct Recognized {
     pub doi: Option<String>,
     pub isbn: Option<String>,
     pub title: Option<String>,
-    /// (given, family) each.
-    pub authors: Vec<(String, String)>,
+    pub authors: Vec<RecognizedAuthor>,
     pub abstract_: Option<String>,
     pub year: Option<String>,
     pub pages: Option<String>,
@@ -154,6 +153,25 @@ pub struct Recognized {
     pub kind: Option<String>,
 }
 
+/// An author as the recogniser reads one; either name may be missing.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RecognizedAuthor {
+    pub given: String,
+    pub family: String,
+}
+
+impl RecognizedAuthor {
+    /// `Family, Given`, or the family name alone.
+    fn bibtex(&self) -> Option<String> {
+        let (given, family) = (escape(self.given.trim()), escape(self.family.trim()));
+        match (given.is_empty(), family.is_empty()) {
+            (true, true) => None,
+            (true, false) => Some(family),
+            (false, _) => Some(format!("{family}, {given}")),
+        }
+    }
+}
+
 impl Recognized {
     /// The identifiers to resolve, in the order Zotero tries them: arXiv, DOI, ISBN. arXiv's own
     /// DOI (`10.48550/arXiv.…`) is the arXiv id (spec 7.1), as when it is typed.
@@ -165,8 +183,8 @@ impl Recognized {
         if let Some(d) = self.doi.as_deref().and_then(crate::ids::parse_doi) {
             match crate::ids::arxiv_of_doi(&d) {
                 Some(a) => {
-                    let base = crate::ids::arxiv_split(&a).0;
-                    if !out.iter().any(|i| matches!(i, Identifier::Arxiv(b) if crate::ids::arxiv_split(b).0.eq_ignore_ascii_case(base))) {
+                    let base = crate::ids::arxiv_unversioned(&a);
+                    if !out.iter().any(|i| matches!(i, Identifier::Arxiv(b) if crate::ids::arxiv_unversioned(b).eq_ignore_ascii_case(base))) {
                         out.insert(0, Identifier::Arxiv(a.clone()));
                     }
                 }
@@ -190,7 +208,7 @@ impl Recognized {
             }
         };
         let text = |v: &Option<String>| v.as_deref().map(escape);
-        let authors: Vec<String> = self.authors.iter().filter(|(g, f)| !g.trim().is_empty() || !f.trim().is_empty()).map(|(g, f)| if g.trim().is_empty() { escape(f.trim()) } else { format!("{}, {}", escape(f.trim()), escape(g.trim())) }).collect();
+        let authors: Vec<String> = self.authors.iter().filter_map(RecognizedAuthor::bibtex).collect();
         if !authors.is_empty() {
             set("author", &Some(authors.join(" and ")));
         }

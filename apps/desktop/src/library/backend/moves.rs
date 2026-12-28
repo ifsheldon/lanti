@@ -27,6 +27,7 @@ use lanti_library::tags::{self, Change, Changed};
 use lanti_library::takeout::{self, Taken};
 use lanti_library::rename;
 use lanti_library::scan::Library;
+use lanti_library::tree::Move;
 use lanti_library::transfer::{self, ItemResult, Mode, Options, Report, Status, What};
 use lanti_library::{Collection, Error, ErrorKind, Project, Run, collection, delete};
 use reader_i18n::t;
@@ -167,7 +168,7 @@ impl NewName {
 enum Outcome {
     Carried(Result<Report, Error>),
     Took { took: Vec<(PathBuf, Taken)>, unlinked: Vec<Unlinked>, failed: Vec<(String, Error)> },
-    PutBack { moved: Vec<(PathBuf, PathBuf)>, unlinked: Vec<Unlinked>, failed: Vec<Error> },
+    PutBack { moved: Vec<Move>, unlinked: Vec<Unlinked>, failed: Vec<Error> },
     Cleared(Vec<Unlinked>),
     Keyed(Result<rename::Renamed, Error>),
     /// Nothing renamed for a new collection.
@@ -474,11 +475,11 @@ impl Todo {
     }
 }
 
-/// The item folder a take-out moved (from, to).
-fn moved_by(t: &Taken) -> Option<(PathBuf, PathBuf)> {
+/// The item folder a take-out moved.
+fn moved_by(t: &Taken) -> Option<Move> {
     match t {
         Taken::Link(_) => None,
-        Taken::ToLink { from, to, .. } | Taken::ToTop { from, to } => Some((from.clone(), to.clone())),
+        Taken::ToLink { from, to, .. } | Taken::ToTop { from, to } => Some(Move { from: from.clone(), to: to.clone() }),
     }
 }
 
@@ -561,7 +562,7 @@ impl Backend {
             remember::keep(self, kept);
             self.own([p.from.clone(), p.to.clone()]);
             let name = |key: &String| (k.root.clone(), What::Item(key.clone()));
-            self.moved(Moved { folders: vec![(p.from.clone(), p.to.clone())], files: p.moves, names: vec![(name(&k.old), name(&k.new))], ..Moved::default() });
+            self.moved(Moved { folders: vec![Move { from: p.from.clone(), to: p.to.clone() }], files: p.moves, names: vec![Move { from: name(&k.old), to: name(&k.new) }], ..Moved::default() });
             self.reload(&k.root, &[p.from, p.to.clone()]);
             // Links to it follow; those that couldn't are said.
             self.unlinked(to, &unlinked);
@@ -576,7 +577,7 @@ impl Backend {
                 // The watcher isn't told its folder is ours: it would take what the command line
                 // does beside it in the next seconds, a link made there, for ours too.
                 let name = |c: Collection| (n.root.clone(), What::Collection(c));
-                self.moved(Moved { folders: done.folders, names: vec![(name(old.clone()), name(n.path()))], ..Moved::default() });
+                self.moved(Moved { folders: done.folders, names: vec![Move { from: name(old.clone()), to: name(n.path()) }], ..Moved::default() });
             }
             self.unlinked(to, &done.unlinked);
         });
@@ -593,7 +594,7 @@ impl Backend {
         };
         if n > 0 {
             if let Some((old, new)) = renamed {
-                self.moved(Moved { tags: vec![(r.root.clone(), old.clone(), new.clone())], ..Moved::default() });
+                self.moved(Moved { tags: vec![(r.root.clone(), Move { from: old.clone(), to: new.clone() })], ..Moved::default() });
             }
             self.apply(&r.root, read);
         }
@@ -650,10 +651,10 @@ impl Backend {
         }
     }
 
-    /// Item folders that moved within their project (from, to): the app's own doing for the
+    /// Item folders that moved within their project: the app's own doing for the
     /// watcher, and what remembers them follows them.
-    pub(in crate::library) fn folders_moved(&self, folders: Vec<(PathBuf, PathBuf)>) {
-        self.own(folders.iter().flat_map(|(from, to)| [from.clone(), to.clone()]));
+    pub(in crate::library) fn folders_moved(&self, folders: Vec<Move>) {
+        self.own(folders.iter().flat_map(|m| [m.from.clone(), m.to.clone()]));
         self.moved(Moved { folders, ..Moved::default() });
     }
 
@@ -684,19 +685,19 @@ impl Backend {
         };
         remember::keep(self, std::mem::take(&mut report.kept));
         let done: Vec<&ItemResult> = report.items.iter().filter(|r| matches!(r.status, Status::Done)).collect();
-        let (went, copied): (Vec<_>, Vec<_>) = report.landed(c.mode).partition(|(_, moved)| *moved);
-        self.own(went.iter().flat_map(|(r, _)| [r.from.clone(), r.to.clone()]).chain(copied.iter().map(|(r, _)| r.to.clone())));
+        let (went, copied): (Vec<_>, Vec<_>) = report.landed(c.mode).partition(|l| l.moved);
+        self.own(went.iter().flat_map(|l| [l.item.from.clone(), l.item.to.clone()]).chain(copied.iter().map(|l| l.item.to.clone())));
         let name = |root: &Path, key: &String| (root.to_path_buf(), What::Item(key.clone()));
-        let mut w = Moved { folders: went.iter().map(|(r, _)| (r.from.clone(), r.to.clone())).collect(), ..Moved::default() };
+        let mut w = Moved { folders: went.iter().map(|l| Move { from: l.item.from.clone(), to: l.item.to.clone() }).collect(), ..Moved::default() };
         if c.from != c.to {
-            w.names = went.iter().map(|(r, _)| (name(&c.from, &r.key), name(&c.to, &r.new_key))).collect();
+            w.names = went.iter().map(|l| Move { from: name(&c.from, &l.item.key), to: name(&c.to, &l.item.new_key) }).collect();
         }
         if let ([What::Collection(parts)], Mode::Move) = (c.what.as_slice(), c.mode) {
-            let folders: Vec<_> = report.named.iter().filter(|(.., s)| matches!(s, Status::Done)).map(|(from, to, _)| (from.clone(), to.clone())).collect();
+            let folders: Vec<_> = report.named.iter().filter(|c| matches!(c.status, Status::Done)).map(|c| Move { from: c.from.clone(), to: c.to.clone() }).collect();
             // One that something stayed in is still there.
-            if let Some(name) = folders.first().and_then(|(_, to)| to.file_name()).filter(|_| report.left.is_empty()) {
+            if let Some(name) = folders.first().and_then(|m| m.to.file_name()).filter(|_| report.left.is_empty()) {
                 let into = report.into.iter().cloned().chain([name.to_string_lossy().into_owned()]).collect();
-                w.names.push(((c.from.clone(), What::Collection(parts.clone())), (c.to.clone(), What::Collection(into))));
+                w.names.push(Move { from: (c.from.clone(), What::Collection(parts.clone())), to: (c.to.clone(), What::Collection(into)) });
             }
             if report.same_project {
                 w.folders.extend(folders);

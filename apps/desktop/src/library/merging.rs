@@ -18,7 +18,7 @@ use super::ingest::{self, by_hand};
 use super::{Failed, ask, errors, targets};
 use crate::app::App;
 use crate::tokens;
-use lanti_library::combine::{self, Choice, How, MOST, Row, Source, What};
+use lanti_library::combine::{self, Choice, How, MOST, Row, Source, Unsound, What};
 use lanti_library::{Error, ErrorKind, Item, Project};
 use reader_i18n::t;
 use rune::time::Instant;
@@ -278,10 +278,10 @@ fn couldnt(s: &mut App, e: &Error) {
 fn go(s: &mut App, tx: &mut Tx) {
     let Some(t) = table(s) else { return };
     let choice = t.chosen();
-    if let Some((name, e)) = choice.unsound() {
+    if let Some(Unsound { field, why: e }) = choice.unsound() {
         let why = if e.kind == ErrorKind::UnbalancedBraces { t::library_braces().to_string() } else { errors::why(&e) };
-        t.error = Some(Wrong { field: Some((name.to_string(), t.text(name).to_string())), why });
-        tx.focus(field_key(name), true);
+        t.error = Some(Wrong { field: Some((field.to_string(), t.text(field).to_string())), why });
+        tx.focus(field_key(field), true);
         return;
     }
     (t.going, t.error) = (true, None);

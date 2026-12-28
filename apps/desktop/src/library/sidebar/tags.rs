@@ -33,7 +33,7 @@ pub fn row_key(tag: &str) -> String {
 
 /// The menu of the tag `tag`. None where every item that has it is another project's.
 pub fn menu(s: &mut App, tag: &str, at: At) {
-    let ours = s.library.data.as_ref().is_some_and(|d| !d.lib.tagged(tag).0.is_empty());
+    let ours = s.library.data.as_ref().is_some_and(|d| !d.lib.tagged(tag).own.is_empty());
     if !ours || !crate::library::can_add(s) || !crate::library::ON_DISK {
         return;
     }
@@ -52,8 +52,8 @@ pub fn menu(s: &mut App, tag: &str, at: At) {
 /// `what` on every item of the project's own tagged `tag`.
 fn change(s: &App, tag: &str, what: &Change, how: impl FnOnce(usize) -> How) {
     let Some(d) = &s.library.data else { return };
-    let (ours, theirs) = d.lib.tagged(tag);
-    moves::start(s, Todo::Tags(Retag { root: d.lib.project.root.clone(), items: tags::planned(&ours, what), how: how(theirs.len()) }));
+    let tagged = d.lib.tagged(tag);
+    moves::start(s, Todo::Tags(Retag { root: d.lib.project.root.clone(), items: tags::planned(&tagged.own, what), how: how(tagged.outside.len()) }));
 }
 
 fn edit_of(s: &mut App) -> &mut TextEdit {

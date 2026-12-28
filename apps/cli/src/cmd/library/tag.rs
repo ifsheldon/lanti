@@ -7,7 +7,7 @@ use crate::Global;
 use crate::out::{Fail, line, print_json};
 use clap::{Args, Subcommand};
 use lanti_library::Item;
-use lanti_library::tags::{self, Change, Changed};
+use lanti_library::tags::{self, Change, Changed, Tagged};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::Path;
@@ -94,14 +94,15 @@ pub fn run(a: &TagArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = project(at)?;
     let lib = read_all(&p);
     let named = |keys: &[String]| keys.iter().map(|k| lib.find(k)).collect::<lanti_library::Result<Vec<&Item>>>().map_err(fail);
+    let these = |keys: &[String]| -> Result<Tagged<'_>, Fail> { Ok(Tagged { own: named(keys)?, outside: Vec::new() }) };
     let everywhere = |tag: &str| match lib.tagged(tag) {
-        (ours, theirs) if ours.is_empty() && theirs.is_empty() => Err(Fail::new("no_such_tag", 2, format!("no item is tagged {tag:?}"))),
+        t if t.own.is_empty() && t.outside.is_empty() => Err(Fail::new("no_such_tag", 2, format!("no item is tagged {tag:?}"))),
         found => Ok(found),
     };
-    let (change, (items, outside), dry_run) = match &a.command {
-        TagCommand::Add(x) => (Change::add(&x.tag).map_err(fail)?, (named(&x.keys)?, Vec::new()), x.dry_run),
+    let (change, Tagged { own: items, outside }, dry_run) = match &a.command {
+        TagCommand::Add(x) => (Change::add(&x.tag).map_err(fail)?, these(&x.keys)?, x.dry_run),
         TagCommand::Remove(x) if x.all => (Change::remove(&x.tag), everywhere(&x.tag)?, x.dry_run),
-        TagCommand::Remove(x) => (Change::remove(&x.tag), (named(&x.keys)?, Vec::new()), x.dry_run),
+        TagCommand::Remove(x) => (Change::remove(&x.tag), these(&x.keys)?, x.dry_run),
         TagCommand::Rename(x) => (Change::rename(&x.tag, &x.name).map_err(fail)?, everywhere(&x.tag)?, x.dry_run),
     };
     let planned = tags::planned(&items, &change);

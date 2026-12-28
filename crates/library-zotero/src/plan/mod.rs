@@ -10,7 +10,7 @@ use crate::entry;
 use crate::marks::has_words;
 use crate::names::{self, Taken};
 use crate::note::plain;
-use crate::source::{Annotation, Attachment, Data, Held, Item, Library, Location, Note, Object, uri_path};
+use crate::source::{Annotation, Attachment, Data, Held, Item, Library, Location, Note, Object, Tag, uri_path};
 use find::{ASSET_EXT, Found, PLAIN_TITLES, find, is_html, is_pdf, last_part, web};
 use folders::Folders;
 use lanti_library::bibtex::Entry;
@@ -187,8 +187,8 @@ pub struct ItemJob {
     pub files: Vec<FileJob>,
     pub texts: Vec<TextJob>,
     pub notes: Vec<NoteJob>,
-    /// Web addresses attached to it: title and address.
-    pub links: Vec<(String, String)>,
+    /// Web addresses attached to it.
+    pub links: Vec<WebLink>,
     /// Related items, as Zotero's paths.
     pub related: Vec<String>,
     pub problems: Vec<Problem>,
@@ -268,9 +268,8 @@ impl One<'_> {
         self.files.iter().filter_map(|&i| Some((i, data.attachments.get(i)?)))
     }
 
-    /// Its tags, those of its attachments and notes among them, each with whether Zotero added it
-    /// by itself.
-    fn tags(&self, data: &Data) -> Vec<(String, bool)> {
+    /// Its tags, those of its attachments and notes among them.
+    fn tags(&self, data: &Data) -> Vec<Tag> {
         let mut tags = self.item.object.tags.clone();
         if self.file.is_none() {
             tags.extend(self.attachments(data).flat_map(|(_, a)| a.object.tags.iter().cloned()));
@@ -312,13 +311,21 @@ fn link(l: &Library, o: &Object) -> String {
     format!("zotero://select/{}/items/{}", l.path(), o.key)
 }
 
+/// A web address attached to an item.
+#[derive(Clone, Debug)]
+pub struct WebLink {
+    /// Empty when it was given none.
+    pub title: String,
+    pub url: String,
+}
+
 /// What an item's folder gets besides its entry.
 #[derive(Default)]
 struct Contents {
     files: Vec<FileJob>,
     texts: Vec<TextJob>,
     notes: Vec<NoteJob>,
-    links: Vec<(String, String)>,
+    links: Vec<WebLink>,
     problems: Vec<Problem>,
 }
 
@@ -438,7 +445,7 @@ impl Planner<'_> {
         for (i, a) in one.attachments(self.data) {
             if a.held == Held::Url {
                 if let Some(u) = web(&a.url).filter(|u| u.trim_end_matches('/') != url.trim_end_matches('/')) {
-                    out.links.push((a.title.trim().to_string(), u));
+                    out.links.push(WebLink { title: a.title.trim().to_string(), url: u });
                 }
             } else {
                 found.push((i, a, find(a, self.at)));
@@ -480,9 +487,9 @@ impl Planner<'_> {
         let item = one.item;
         let tags = one.tags(self.data);
         let mut keywords: Vec<String> = Vec::new();
-        for (t, auto) in &tags {
-            if *auto && !keywords.contains(t) {
-                keywords.push(t.clone());
+        for t in &tags {
+            if t.automatic && !keywords.contains(&t.name) {
+                keywords.push(t.name.clone());
             }
         }
         let (mut e, old) = entry::of(item, keywords);
@@ -514,7 +521,7 @@ impl Planner<'_> {
             old_key,
             entry: e,
             ids,
-            tags: tags.into_iter().filter(|(_, auto)| !auto).map(|(t, _)| t).collect(),
+            tags: tags.into_iter().filter(|t| !t.automatic).map(|t| t.name).collect(),
             added: item.object.added.clone(),
             incomplete: one.file.is_some(),
             files: c.files,

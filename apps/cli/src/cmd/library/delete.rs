@@ -8,6 +8,7 @@ use crate::out::{Fail, line, print_json};
 use clap::Args;
 use lanti_library::delete::{self, Deleted};
 use lanti_library::transfer::What;
+use lanti_library::tree::Move;
 use lanti_library::{Collection, Error, Project};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -130,7 +131,7 @@ impl Report<'_> {
         for (dir, key, went) in did.items {
             self.went(Some(key), &dir, went);
         }
-        for (from, to) in did.rescued {
+        for Move { from, to } in did.rescued {
             let key = to.file_name().map(|n| n.to_string_lossy().into_owned());
             self.add(key, &from, "kept", Some(&to), None);
         }

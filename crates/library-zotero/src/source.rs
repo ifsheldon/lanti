@@ -289,8 +289,14 @@ pub struct Object {
     /// UTC, `2026-12-20T10:00:00Z`.
     pub added: String,
     pub modified: String,
-    /// Each with whether Zotero added it by itself.
-    pub tags: Vec<(String, bool)>,
+    pub tags: Vec<Tag>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Tag {
+    pub name: String,
+    /// Zotero added it by itself: one of the paper's keywords.
+    pub automatic: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -546,9 +552,9 @@ pub fn read(at: &Location) -> Result<Data> {
     let gone: HashSet<i64> = db.rows("SELECT itemID FROM deletedItems")?.iter().map(|r| r.int(0)).collect();
     data.collections = collections(&db, &known)?;
 
-    let mut tags: HashMap<i64, Vec<(String, bool)>> = HashMap::new();
+    let mut tags: HashMap<i64, Vec<Tag>> = HashMap::new();
     for r in db.rows("SELECT it.itemID, t.name, it.type FROM itemTags it JOIN tags t USING (tagID) ORDER BY t.name")? {
-        tags.entry(r.int(0)).or_default().push((r.text(1), r.int(2) == 1));
+        tags.entry(r.int(0)).or_default().push(Tag { name: r.text(1), automatic: r.int(2) == 1 });
     }
     let mut fields = fields(&db)?;
     let mut creators: HashMap<i64, Vec<Creator>> = HashMap::new();

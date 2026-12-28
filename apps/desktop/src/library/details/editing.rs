@@ -12,7 +12,7 @@ use crate::library::field_editor::{Field, Typed};
 use crate::library::{Failed, TABLE, details, errors, ingest, reload_items};
 use crate::app::App;
 use crate::edit::Closing;
-use lanti_library::tree::Moves;
+use lanti_library::tree::{Move, Moves};
 use lanti_library::{Error, ErrorKind, Item, edit};
 use reader_i18n::t;
 use rune::Tx;
@@ -39,9 +39,9 @@ pub struct Editing {
 #[derive(Default)]
 pub struct Edits {
     open: Vec<Editing>,
-    /// Folders the rows shown have where they were (from, to), until those are read again: an
+    /// Folders the rows shown have where they were, until those are read again: an
     /// item is asked for by its row's.
-    ahead: Vec<(PathBuf, PathBuf)>,
+    ahead: Vec<Move>,
 }
 
 impl Edits {
@@ -77,7 +77,7 @@ impl Edits {
 
     /// Items are elsewhere now perhaps: what is being typed in them goes on there.
     pub fn follow(&mut self, moved: &Moved) {
-        self.open.iter_mut().map(|e| &mut e.item).chain(self.ahead.iter_mut().map(|(_, to)| to)).for_each(|dir| moved.follow(dir));
+        self.open.iter_mut().map(|e| &mut e.item).chain(self.ahead.iter_mut().map(|m| &mut m.to)).for_each(|dir| moved.follow(dir));
         // Before those there: of two moves from one folder the last here counts, and the list
         // still shows what was in it at the first.
         self.ahead.splice(0..0, moved.folders.iter().cloned());

@@ -22,7 +22,7 @@
 use crate::guard::Projects;
 use crate::item::is_item;
 use crate::project::Project;
-use crate::tree::{Moves, taken};
+use crate::tree::{Move, Moves, taken};
 use crate::{Collection, Error, ErrorKind, Result, fsio};
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
@@ -229,10 +229,10 @@ pub(crate) fn by_item(links: &[Link]) -> HashMap<&Path, Vec<&Link>> {
 /// A link that couldn't be made right after a move: its folder, and why.
 pub type Unlinked = (PathBuf, Error);
 
-/// After the folders `moved` (from, to: items, or collections with all in them) moved, the links
+/// After the folders `moved` (items, or collections with all in them) moved, the links
 /// as they were read before are made right: those to an item that moved, and those that moved
 /// themselves. A link's folder follows its item's new key.
-pub(crate) fn relink<'a>(held: &Projects, links: impl IntoIterator<Item = &'a Link>, moved: &[(PathBuf, PathBuf)]) -> Vec<Unlinked> {
+pub(crate) fn relink<'a>(held: &Projects, links: impl IntoIterator<Item = &'a Link>, moved: &[Move]) -> Vec<Unlinked> {
     if moved.is_empty() {
         return Vec::new();
     }

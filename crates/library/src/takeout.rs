@@ -7,7 +7,7 @@ use crate::item::is_item;
 use crate::link::{self, DS_STORE, LINK_FILE, Link, Unlinked, same_dir};
 use crate::moving::move_item;
 use crate::scan::Library;
-use crate::tree::taken;
+use crate::tree::{Move, taken};
 use crate::{Collection, Error, ErrorKind, Item, Result, Run};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -58,7 +58,7 @@ pub fn take_out(lib: &mut Library, keys: &[String], c: &Collection, run: Run) ->
         let mine = links.get(item.dir.as_path()).map_or(&[][..], Vec::as_slice);
         let r = take_one(held.as_ref(), lib, item, mine, c);
         if let Ok(Taken::ToLink { from, to, .. } | Taken::ToTop { from, to }) = &r {
-            moved.push((from.clone(), to.clone()));
+            moved.push(Move { from: from.clone(), to: to.clone() });
             // The link whose place it took.
             gone.extend(mine.first().map(|l| &l.dir));
         }
@@ -111,8 +111,8 @@ pub(crate) fn check_free(to: &Path, there: Option<&Path>) -> Result<()> {
 /// What [`put_back`] did.
 #[derive(Debug, Default)]
 pub struct PutBack {
-    /// Item folders that moved back (from, to).
-    pub moved: Vec<(PathBuf, PathBuf)>,
+    /// Item folders that moved back.
+    pub moved: Vec<Move>,
     pub failed: Vec<Error>,
     /// The links that couldn't be made right after.
     pub unlinked: Vec<Unlinked>,
@@ -134,7 +134,7 @@ pub fn put_back(lib: &mut Library, took: &[(PathBuf, Taken)]) -> Result<PutBack>
             Taken::Link(dir) => out.failed.extend(link::create(&held, dir, item).err()),
             Taken::ToLink { from, to, .. } | Taken::ToTop { from, to } => match move_item(&held, to, from, None) {
                 Ok(()) => {
-                    out.moved.push((to.clone(), from.clone()));
+                    out.moved.push(Move { from: to.clone(), to: from.clone() });
                     if matches!(t, Taken::ToLink { .. }) {
                         again.push((to, from));
                     }
@@ -148,11 +148,11 @@ pub fn put_back(lib: &mut Library, took: &[(PathBuf, Taken)]) -> Result<PutBack>
     Ok(out)
 }
 
-/// What [`rescue`] did: the folders that moved (from, to), the links that couldn't be made right
+/// What [`rescue`] did: the folders that moved, the links that couldn't be made right
 /// after, and the error that stopped it, if one did. The folders are then not to be deleted.
 #[derive(Debug, Default)]
 pub(crate) struct Rescued {
-    pub moved: Vec<(PathBuf, PathBuf)>,
+    pub moved: Vec<Move>,
     pub unlinked: Vec<Unlinked>,
     pub stopped: Option<Error>,
 }
@@ -175,7 +175,7 @@ pub(crate) fn rescue<'a>(held: &Projects, items: impl Iterator<Item = &'a Path>,
             r.stopped = Some(e);
             break;
         }
-        r.moved.push((dir.to_path_buf(), to));
+        r.moved.push(Move { from: dir.to_path_buf(), to });
     }
     // Those inside too when it stopped: they stay, and what they lead to may have moved.
     r.unlinked = link::relink(held, links.iter().filter(|l| r.stopped.is_some() || !folders.iter().any(|f| l.dir.starts_with(f))), &r.moved);

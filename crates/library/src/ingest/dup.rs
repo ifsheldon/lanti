@@ -3,7 +3,7 @@
 //! title, first author's family name and year — possibly the same, said but not stopped.
 
 use crate::bibtex::Entry;
-use crate::ids::{self, EntryIds};
+use crate::ids::{self, ArxivPaper, EntryIds};
 use crate::item::Item;
 use crate::key::fold_search;
 use crate::scan::Library;
@@ -61,10 +61,10 @@ pub fn entry_ids(e: &Entry) -> EntryIds {
 pub(crate) fn item_ids(i: &Item) -> EntryIds {
     let mut ids = i.bib.as_ref().map_or_default(|e| if i.incomplete { ids::of_entry(e) } else { entry_ids(e) });
     for e in i.lock.iter().filter(|e| !e.is_asset()) {
-        if let Some((a, v)) = e.url.as_deref().and_then(ids::arxiv_of_url) {
+        if let Some(a) = e.url.as_deref().and_then(ArxivPaper::of_url) {
             match &mut ids.arxiv {
-                None => ids.arxiv = Some((a, v)),
-                Some((have, hv)) if *have == a => *hv = (*hv).max(v),
+                None => ids.arxiv = Some(a),
+                Some(have) if have.id == a.id => have.version = have.version.max(a.version),
                 Some(_) => {}
             }
         }
@@ -111,7 +111,7 @@ pub struct Index {
 
 /// What an entry with the identifiers `ids` is found by.
 fn entry_keys(ids: EntryIds, e: Option<&Entry>) -> impl Iterator<Item = Key> {
-    let arxiv = ids.arxiv.map(|(a, _)| Key::Arxiv(a));
+    let arxiv = ids.arxiv.map(|a| Key::Arxiv(a.id));
     ids.doi.map(Key::Doi).into_iter().chain(arxiv).chain(ids.isbns.into_iter().map(Key::Isbn)).chain(e.and_then(hint_key))
 }
 
@@ -189,7 +189,7 @@ impl Index {
     pub fn by_ids(&self, new: &EntryIds, except: Option<usize>) -> Option<(Rule, usize)> {
         let first = |rule, k: Key| self.at(&k).iter().find(|&&p| Some(p) != except).map(|&p| (rule, p));
         let doi = new.doi.clone().and_then(|d| first(Rule::Doi, Key::Doi(d)));
-        let arxiv = || new.arxiv.clone().and_then(|(a, _)| first(Rule::Arxiv, Key::Arxiv(a)));
+        let arxiv = || new.arxiv.as_ref().and_then(|a| first(Rule::Arxiv, Key::Arxiv(a.id.clone())));
         doi.or_else(arxiv).or_else(|| new.isbns.iter().find_map(|n| first(Rule::Isbn, Key::Isbn(n.clone()))))
     }
 
@@ -233,25 +233,22 @@ pub(crate) fn repeated<'a>(entries: impl Iterator<Item = &'a Entry>) -> Vec<Same
 }
 
 /// When the new one names a version of the same arXiv paper and the item has others but not
-/// that one (its entry's, and every attachment's in `lock.toml`): (the item's highest, the new
-/// one's). The same version among them is an ordinary duplicate, as is an item that names none.
-pub(crate) fn other_version(item: &Item, new: &EntryIds) -> Option<(u32, u32)> {
-    let (a, Some(nv)) = new.arxiv.as_ref()? else { return None };
-    let mut have: Vec<u32> = Vec::new();
-    if let Some((b, v)) = item.bib.as_ref().map(ids::of_entry).and_then(|i| i.arxiv)
-        && b == *a
-    {
-        have.extend(v);
-    }
-    for e in item.lock.iter().filter(|e| !e.is_asset()) {
-        if let Some((b, Some(v))) = e.url.as_deref().and_then(ids::arxiv_of_url)
-            && b == *a
-        {
-            have.push(v);
-        }
-    }
+/// that one (its entry's, and every attachment's in `lock.toml`). The same version among them is an
+/// ordinary duplicate, as is an item that names none.
+pub(crate) fn other_version(item: &Item, new: &EntryIds) -> Option<OtherVersion> {
+    let paper = new.arxiv.as_ref()?;
+    let new = paper.version?;
+    let in_entry = item.bib.as_ref().map(ids::of_entry).and_then(|i| i.arxiv);
+    let attached = item.lock.iter().filter(|e| !e.is_asset()).filter_map(|e| ArxivPaper::of_url(e.url.as_deref()?));
+    let have: Vec<u32> = in_entry.into_iter().chain(attached).filter(|a| a.id == paper.id).filter_map(|a| a.version).collect();
     let highest = *have.iter().max()?;
-    (!have.contains(nv)).then_some((highest, *nv))
+    (!have.contains(&new)).then_some(OtherVersion { have: highest, new })
+}
+
+/// Two versions of an arXiv paper: the highest an item has, and one it hasn't.
+pub(crate) struct OtherVersion {
+    pub(crate) have: u32,
+    pub(crate) new: u32,
 }
 
 fn letters(s: &str) -> String {

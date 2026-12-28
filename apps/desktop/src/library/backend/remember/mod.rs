@@ -40,6 +40,7 @@ use super::jobs::guarded;
 use super::{Backend, News, moved};
 use crate::app::App;
 use crate::tab::Fit;
+use lanti_library::combine::MainPdf;
 use lanti_library::{kept, reading};
 use rune::Tx;
 use rune::time::Instant;
@@ -437,15 +438,14 @@ pub fn put_status(b: &Backend, hash: &str, st: Status) {
     b.redraw();
 }
 
-/// The attachments `of` (with when each one's item came in, Unix seconds), of the project at `root`,
-/// are one work's now, whose PDF is `to`: that has been read as far as any of them was. What `to`'s
+/// The PDFs `of`, of the project at `root`, are one work's now, whose own is `to`: that has been read as far as any of them was. What `to`'s
 /// status was, when that changed it. (`Store::read_as_far`, for a copy the UI reads too.)
-pub fn read_as_far(b: &Backend, root: &Path, of: &[(String, Option<i64>)], to: &str) -> Option<Status> {
+pub fn read_as_far(b: &Backend, root: &Path, of: &[MainPdf], to: &str) -> Option<Status> {
     let (was, furthest) = {
         let r = b.remember.borrow();
         let status = |hash: &str, added| r.status_since(root, hash, added);
-        let was = status(to, of.iter().find(|(h, _)| h == to).and_then(|(_, a)| *a))?;
-        (was, of.iter().filter_map(|(h, added)| status(h, *added)).max().unwrap_or(was))
+        let was = status(to, of.iter().find(|p| p.hash == to).and_then(|p| p.added))?;
+        (was, of.iter().filter_map(|p| status(&p.hash, p.added)).max().unwrap_or(was))
     };
     // Even when it is the same by the rule for one never opened: that goes by when the item came
     // in, which may be another day now.

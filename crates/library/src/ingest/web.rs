@@ -209,8 +209,8 @@ impl Ingest<'_> {
         for some in records.chunks(BATCH) {
             let ready = some.iter().map(|r| {
                 let mut ids = dup::entry_ids(&r.entry);
-                if let Some((_, v)) = &mut ids.arxiv {
-                    *v = v.or(r.version);
+                if let Some(a) = &mut ids.arxiv {
+                    a.version = a.version.or(r.version);
                 }
                 (Ok(Ready::New(NewItem { ids, ..NewItem::of(r.entry.clone()) })), opts)
             });

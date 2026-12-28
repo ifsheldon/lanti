@@ -4,6 +4,7 @@
 
 use super::{Address, DownloadOptions, Downloaded, NetError, NetErrorKind, Resolved};
 use crate::ids::Identifier;
+use crate::lookup::Reply;
 use std::io::{Read, Write};
 use std::net::IpAddr;
 use std::path::Path;
@@ -120,13 +121,13 @@ fn net_error(e: ureq::Error) -> NetError {
     NetError::new(kind, e.to_string())
 }
 
-/// POST a JSON body; the status and the reply's text (at most `max_reply` bytes). The recogniser
+/// POST a JSON body; the reply's text is at most `max_reply` bytes. The recogniser
 /// takes a few seconds for a long paper, so the whole call may take a minute.
-pub fn post_json(url: &str, body: &[u8], max_reply: u64) -> Result<(u16, String), NetError> {
+pub fn post_json(url: &str, body: &[u8], max_reply: u64) -> Result<Reply, NetError> {
     let mut r = configured(AGENT.post(url), Duration::from_secs(60), true).header("Content-Type", "application/json").header("Accept", "application/json").send(body).map_err(net_error)?;
     let status = r.status().as_u16();
-    let text = r.body_mut().with_config().limit(max_reply).lossy_utf8(true).read_to_string().map_err(net_error)?;
-    Ok((status, text))
+    let body = r.body_mut().with_config().limit(max_reply).lossy_utf8(true).read_to_string().map_err(net_error)?;
+    Ok(Reply { status, body })
 }
 
 /// The real resolver, and its requests: GET with an `Accept` header, redirects followed (doi.org
@@ -137,11 +138,11 @@ pub struct HttpFetch;
 const MAX_RECORD: u64 = 5 << 20;
 
 impl super::lookup::Fetch for HttpFetch {
-    fn get(&self, url: &str, accept: &str, timeout: Duration) -> Result<super::lookup::Reply, NetError> {
+    fn get(&self, url: &str, accept: &str, timeout: Duration) -> Result<Reply, NetError> {
         let mut r = configured(AGENT.get(url), timeout, true).header("Accept", accept).call().map_err(net_error)?;
         let status = r.status().as_u16();
         let body = r.body_mut().with_config().limit(MAX_RECORD).lossy_utf8(true).read_to_string().map_err(net_error)?;
-        Ok(super::lookup::Reply { status, body })
+        Ok(Reply { status, body })
     }
 }
 

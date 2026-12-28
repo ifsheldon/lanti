@@ -10,8 +10,8 @@
 mod apply;
 mod files;
 
-pub use apply::{Finished, Merged};
-pub use files::Plan;
+pub use apply::{Finished, Merged, Original};
+pub use files::{MainPdf, Plan, PlannedFile};
 
 use crate::bibtex::Entry;
 use crate::ids;
@@ -103,6 +103,22 @@ pub struct Choice {
     pub fields: Vec<(String, String)>,
 }
 
+/// A field whose text an entry can't have ([`Choice::unsound`]).
+#[derive(Clone, Debug)]
+pub struct Unsound<'a> {
+    pub field: &'a str,
+    pub why: Error,
+}
+
+/// What one of the items says that the one won't ([`left_out`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LeftOut<'a> {
+    pub field: String,
+    /// The item's.
+    pub key: &'a str,
+    pub value: String,
+}
+
 impl Choice {
     pub fn field(&self, name: &str) -> Option<&str> {
         self.fields.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str()).filter(|v| !v.trim().is_empty())
@@ -115,9 +131,9 @@ impl Choice {
         }
     }
 
-    /// The first field whose text an entry can't have, and why.
-    pub fn unsound(&self) -> Option<(&str, Error)> {
-        self.fields.iter().find_map(|(name, text)| Some((name.as_str(), edit::checked_field(name, text).err()?)))
+    /// The first field whose text an entry can't have.
+    pub fn unsound(&self) -> Option<Unsound<'_>> {
+        self.fields.iter().find_map(|(field, text)| Some(Unsound { field, why: edit::checked_field(field, text).err()? }))
     }
 
     /// All of the item at `at`, and nothing of the others.
@@ -314,14 +330,14 @@ pub fn rows(sources: &[Source]) -> Vec<Row> {
 
 /// What was chosen that `choice` isn't any more, of fields the items disagree on: for a caller that
 /// can't show them beside each other, what each of the others said.
-pub fn left_out<'a>(sources: &'a [Source], choice: &Choice) -> Vec<(String, &'a str, String)> {
+pub fn left_out<'a>(sources: &'a [Source], choice: &Choice) -> Vec<LeftOut<'a>> {
     let mut out = Vec::new();
     for r in rows(sources).into_iter().filter(|r| r.how != How::Same) {
         let What::Field(name) = &r.what else { continue };
         let now = choice.field(name).map(crate::latex::clean).unwrap_or_default();
         for (s, v) in sources.iter().zip(&r.values) {
             if let Some(v) = v.as_ref().filter(|v| plain(&crate::latex::clean(v)) != plain(&now)) {
-                out.push((name.clone(), s.key(), v.clone()));
+                out.push(LeftOut { field: name.clone(), key: s.key(), value: v.clone() });
             }
         }
     }

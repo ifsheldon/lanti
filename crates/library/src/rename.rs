@@ -18,7 +18,7 @@ use crate::kept::{Kept, Of};
 use crate::link;
 use crate::project::Project;
 use crate::scan::{self, Library};
-use crate::tree::{self, folded, listed, rename_fresh};
+use crate::tree::{self, Move, folded, listed, rename_fresh};
 use crate::{Error, ErrorKind, Result, bibtex, edit, fsio, item, key, related};
 use ref_formats::bibtex_edit;
 use std::path::{Path, PathBuf};
@@ -31,8 +31,8 @@ pub struct Rename {
     /// Its folder, before and after.
     pub from: PathBuf,
     pub to: PathBuf,
-    /// Files in the folder renamed: (old name, new name).
-    pub moves: Vec<(String, String)>,
+    /// Files in the folder renamed.
+    pub moves: Vec<Move<String>>,
     /// Files in the folder rewritten (`ref.bib` always).
     pub rewritten: Vec<String>,
     /// The folders of the other items whose `crossref` or `xref` names it, with the new key now.
@@ -74,18 +74,29 @@ pub(crate) fn renamed(name: &str, old: &str, new: &str) -> Option<String> {
     (rest.starts_with('.') || version().is_some()).then(|| format!("{new}{rest}"))
 }
 
-/// Files to rename (old name, new name) and to rewrite (name, new text).
-pub(crate) type Rewrites = (Vec<(String, String)>, Vec<(String, String)>);
+/// What another key changes in an item's folder.
+#[derive(Debug, Default)]
+pub(crate) struct Rewrites {
+    /// Files that get another name.
+    pub(crate) moves: Vec<Move<String>>,
+    /// Then files with another text, by their new names.
+    pub(crate) writes: Vec<Rewritten>,
+}
 
-/// For the item folder `dir` to go from the key `old` to `new`: the files in it to rename (old
-/// name, new name) and to rewrite (name, new text): `ref.bib`'s key, `lock.toml`'s names and the
-/// annotations' `file`, read now. A rename, and a copy or move that takes a suffix in another
-/// project (`transfer`), both work from it.
+#[derive(Debug)]
+pub(crate) struct Rewritten {
+    pub(crate) name: String,
+    pub(crate) text: String,
+}
+
+/// For the item folder `dir` to go from the key `old` to `new`: the files named after the key, and
+/// where it is written: `ref.bib`, the names in `lock.toml` and the annotations' `file`, read now. A
+/// rename, and a copy or move that takes a suffix in another project (`transfer`), both work from it.
 pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
     // Read again: the files as they are now, not as the scan saw them.
     let (src, _) = crate::item::read_bib(dir).map_err(Error::fix_first)?;
     let bib = bibtex_edit::rekey(&src, &bibtex::parse_loose(&src), &[(0, new.to_string())]).map_err(|e| Error::new(ErrorKind::Unparseable, e.to_string()).at(dir.join(BIB_FILE)))?;
-    let mut writes = vec![(BIB_FILE.to_string(), bib)];
+    let mut writes = vec![Rewritten { name: BIB_FILE.to_string(), text: bib }];
     let mut moves = Vec::new();
     let entries = tree::entries_of(dir)?;
     let mut names: Vec<String> = entries.iter().filter(|e| e.file_type().is_ok_and(|t| !t.is_dir())).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
@@ -96,25 +107,25 @@ pub(crate) fn rewrites(dir: &Path, old: &str, new: &str) -> Result<Rewrites> {
             if let Some(there) = names.iter().find(|m| *m != n && folded(m) == folded(&r)) {
                 return Err(Error::new(ErrorKind::KeyExists, format!("{there} exists beside {n}, which would be {r}")).at(dir.join(there)));
             }
-            moves.push((n.clone(), r));
+            moves.push(Move { from: n.clone(), to: r });
         }
     }
     if dir.join(LOCK_FILE).is_file() {
         let mut l = crate::item::read_lock(dir).map_err(Error::fix_first)?;
         if l.rename(|n| renamed(n, old, new)) > 0 {
-            writes.push((LOCK_FILE.to_string(), l.to_string()));
+            writes.push(Rewritten { name: LOCK_FILE.to_string(), text: l.to_string() });
         }
     }
     if let Some(mut a) = crate::item::read_annotations(dir).map_err(Error::fix_first)?
         && a.rename_file(|n| renamed(n, old, new)) > 0
     {
-        writes.push((ANNOTATION_FILE.to_string(), a.to_string()));
+        writes.push(Rewritten { name: ANNOTATION_FILE.to_string(), text: a.to_string() });
     }
     // Written through the link, it would take this key in the other item it is of, too.
-    if let Some((name, _)) = writes.iter().find(|(name, _)| dir.join(name).is_symlink()) {
+    if let Some(Rewritten { name, .. }) = writes.iter().find(|w| dir.join(&w.name).is_symlink()) {
         return Err(Error::new(ErrorKind::InvalidArgument, format!("{name} is a link to a file another item may use, whose key would change too; put a copy in its place first")).at(dir.join(name)));
     }
-    Ok((moves, writes))
+    Ok(Rewrites { moves, writes })
 }
 
 pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
@@ -137,14 +148,14 @@ pub fn plan(lib: &Library, old: &str, new: &str) -> Result<RenamePlan> {
         return Err(taken(new));
     }
     let to = item.dir.with_file_name(new);
-    let (moves, writes) = changes(&item.dir, &to, old, new)?;
+    let Rewrites { moves, writes } = changes(&item.dir, &to, old, new)?;
     let naming = lib.items.iter().filter(|i| !i.outside && i.dir != item.dir && i.bib.as_ref().is_some_and(|e| edit::names(e, old))).map(|i| i.dir.clone()).collect();
     let what = Rename { old: old.to_string(), new: new.to_string(), from: item.dir.clone(), to, moves, rewritten: names_of(writes), naming };
     Ok(RenamePlan { what, project: lib.project.clone() })
 }
 
-fn names_of(writes: Vec<(String, String)>) -> Vec<String> {
-    writes.into_iter().map(|(name, _)| name).collect()
+fn names_of(writes: Vec<Rewritten>) -> Vec<String> {
+    writes.into_iter().map(|w| w.name).collect()
 }
 
 fn taken(new: &str) -> Error {
@@ -157,15 +168,15 @@ fn changes(from: &Path, to: &Path, old: &str, new: &str) -> Result<Rewrites> {
     if if key::same(old, new) { listed(to) } else { to.exists() } {
         return Err(tree::taken(to));
     }
-    let (moves, mut writes) = rewrites(from, old, new)?;
+    let mut out = rewrites(from, old, new)?;
     if from.join(METADATA_FILE).is_file() {
         let mut m = crate::item::read_metadata(from).map_err(Error::fix_first)?;
         if m.provisional_key() {
             m.set_provisional_key(false);
-            writes.push((METADATA_FILE.to_string(), m.to_string()));
+            out.writes.push(Rewritten { name: METADATA_FILE.to_string(), text: m.to_string() });
         }
     }
-    Ok((moves, writes))
+    Ok(out)
 }
 
 /// The key to offer an item whose key was made before its data was known (`provisional-key`):
@@ -187,7 +198,7 @@ pub fn suggested(lib: &Library, item: &Item) -> Option<String> {
 }
 
 enum Done {
-    Moved(PathBuf, PathBuf),
+    Moved(Move),
     Wrote(PathBuf, Vec<u8>),
 }
 
@@ -196,9 +207,9 @@ fn undo(done: Vec<Done>) -> Vec<String> {
     let mut failed = Vec::new();
     for d in done.into_iter().rev() {
         match d {
-            Done::Moved(a, b) => {
-                if let Err(e) = rename_fresh(&b, &a) {
-                    failed.push(format!("{} couldn't be moved back to {} ({})", b.display(), a.display(), e.message));
+            Done::Moved(Move { from, to }) => {
+                if let Err(e) = rename_fresh(&to, &from) {
+                    failed.push(format!("{} couldn't be moved back to {} ({})", to.display(), from.display(), e.message));
                 }
             }
             Done::Wrote(p, old) => {
@@ -233,12 +244,12 @@ impl RenamePlan {
         }
         {
             let item = guard::item(&what.from)?;
-            let (moves, writes) = changes(&what.from, &what.to, &what.old, &what.new)?;
-            rename_item(&held, &item, &what.to, &moves, &writes)?;
-            (what.moves, what.rewritten) = (moves, names_of(writes));
+            let changes = changes(&what.from, &what.to, &what.old, &what.new)?;
+            rename_item(&held, &item, &what.to, &changes)?;
+            (what.moves, what.rewritten) = (changes.moves, names_of(changes.writes));
         }
         let of = |key: &str| Of::new(&project.root, key);
-        let mut unlinked = link::relink(&held, &now.links, &[(what.from.clone(), what.to.clone())]);
+        let mut unlinked = link::relink(&held, &now.links, &[Move { from: what.from.clone(), to: what.to.clone() }]);
         unlinked.extend(related::renamed(&project, &what.old, &what.new));
         // One gone meanwhile has nothing to change.
         what.naming.retain(|dir| item::is_item(dir));
@@ -255,20 +266,20 @@ impl RenamePlan {
 
 /// The folder of `item` renamed to `to`, then its files as [`rewrites`] says; all put back when
 /// one step fails.
-pub(crate) fn rename_item(held: &Projects, item: &ItemFolder, to: &Path, moves: &[(String, String)], writes: &[(String, String)]) -> Result<()> {
+pub(crate) fn rename_item(held: &Projects, item: &ItemFolder, to: &Path, changes: &Rewrites) -> Result<()> {
     held.must_cover(to);
     let mut done = Vec::new();
     let mut all = || -> Result<()> {
-        let mut step = |a: PathBuf, b: PathBuf| -> Result<()> {
-            rename_fresh(&a, &b)?;
-            done.push(Done::Moved(a, b));
+        let mut step = |from: PathBuf, to: PathBuf| -> Result<()> {
+            rename_fresh(&from, &to)?;
+            done.push(Done::Moved(Move { from, to }));
             Ok(())
         };
         step(item.dir().to_path_buf(), to.to_path_buf())?;
-        for (a, b) in moves {
-            step(to.join(a), to.join(b))?;
+        for m in &changes.moves {
+            step(to.join(&m.from), to.join(&m.to))?;
         }
-        for (name, text) in writes {
+        for Rewritten { name, text } in &changes.writes {
             let p = to.join(name);
             let old = std::fs::read(&p).map_err(|e| Error::io(&p, e))?;
             fsio::write_atomic(&p, text.as_bytes())?;

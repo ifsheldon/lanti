@@ -34,7 +34,7 @@
 //! answer.
 
 use super::{DownloadOptions, Downloaded, NetError, NetErrorKind, Recognized, RecognizerInput, Resolved};
-use crate::ids::{Identifier, arxiv_split};
+use crate::ids::{Identifier, arxiv_unversioned};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -98,9 +98,9 @@ impl super::Resolver for Fake {
             other => other.value().to_string(),
         }];
         if let Identifier::Arxiv(a) = id
-            && let (base, Some(_)) = arxiv_split(a)
+            && arxiv_unversioned(a) != a
         {
-            tries.push(base.to_string());
+            tries.push(arxiv_unversioned(a).to_string());
         }
         for t in tries {
             if let Some(rel) = safe(&format!("{t}.bib"))

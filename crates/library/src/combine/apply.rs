@@ -8,7 +8,7 @@ use crate::kept::{Kept, Of};
 use crate::link::{self, LINK_FILE, Unlinked};
 use crate::project::Project;
 use crate::related::{self, Change};
-use crate::tree::{Moves, into_place, taken};
+use crate::tree::{Move, Moves, into_place, taken};
 use crate::{Error, ErrorKind, Result, fsio, hidden, item, key, scan};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -20,8 +20,8 @@ struct Aside {
     /// Where it was, and where it is.
     from: PathBuf,
     at: PathBuf,
-    /// What its files are called in it, and in the one.
-    files: Vec<(String, String)>,
+    /// What its files are called in it, and are in the one.
+    files: Vec<Move<String>>,
     /// Its place was free once the one was there: it is in it again on its way to the trash.
     passes: bool,
 }
@@ -49,11 +49,20 @@ pub struct Merged {
     base: String,
 }
 
+/// What became of one of the originals.
+#[derive(Debug)]
+pub struct Original {
+    pub key: String,
+    /// Where it was.
+    pub dir: PathBuf,
+    /// Whether it went to the trash. One that didn't is there again.
+    pub went: Result<()>,
+}
+
 /// What became of the originals.
 #[derive(Debug, Default)]
 pub struct Finished {
-    /// Each: its key, where it was, and whether it went to the trash. One that didn't is there again.
-    pub originals: Vec<(String, PathBuf, Result<()>)>,
+    pub originals: Vec<Original>,
     pub kept: Vec<Kept>,
 }
 
@@ -117,7 +126,7 @@ impl Plan {
             }
             let at = hidden::moving(dir.parent().unwrap_or(dir), key);
             std::fs::rename(dir, &at).map_err(|e| Error::io(dir, e))?;
-            let files = self.files.iter().filter(|(of, ..)| *of == i).map(|(_, there, here)| (there.clone(), here.clone())).collect();
+            let files = self.files.iter().filter(|f| f.of == i).map(|f| Move { from: f.from.clone(), to: f.to.clone() }).collect();
             done.aside.push(Aside { key: key.clone(), from: dir.clone(), at, files, passes: false });
         }
         for l in links {
@@ -134,22 +143,22 @@ impl Plan {
 }
 
 impl Merged {
-    /// What is elsewhere now (from, to): the originals' files, and for whatever else is in them
+    /// What is elsewhere now: the originals' files, and for whatever else is in them
     /// their folders.
-    pub fn moved(&self) -> Vec<(PathBuf, PathBuf)> {
-        let files = self.aside.iter().flat_map(|a| a.files.iter().map(|(there, here)| (a.from.join(there), self.dir.join(here))));
-        self.aside.iter().map(|a| (a.from.clone(), self.dir.clone())).chain(files).collect()
+    pub fn moved(&self) -> Vec<Move> {
+        let files = self.aside.iter().flat_map(|a| a.files.iter().map(|f| Move { from: a.from.join(&f.from), to: self.dir.join(&f.to) }));
+        self.aside.iter().map(|a| Move { from: a.from.clone(), to: self.dir.clone() }).chain(files).collect()
     }
 
     /// The same once it is taken back: what was the one's is the original's whose place it has, or
     /// whose file it is a copy of. Not where one of them is again: that is its own.
-    pub fn moved_back(&self) -> Vec<(PathBuf, PathBuf)> {
+    pub fn moved_back(&self) -> Vec<Move> {
         let moved = self.moved();
-        let there: HashSet<&Path> = moved.iter().map(|(from, _)| from.as_path()).collect();
+        let there: HashSet<&Path> = moved.iter().map(|m| m.from.as_path()).collect();
         let base = self.aside.iter().find(|a| a.key == self.base).map(|a| a.from.as_path());
         // Of several that are one now, the last here is the one it goes by: the base's.
-        let mut back: Vec<(PathBuf, PathBuf)> = moved.iter().filter(|(_, one)| !there.contains(one.as_path())).map(|(from, one)| (one.clone(), from.clone())).collect();
-        back.sort_by_key(|(_, from)| base.is_some_and(|b| from.starts_with(b)));
+        let mut back: Vec<Move> = moved.iter().filter(|m| !there.contains(m.to.as_path())).map(|m| Move { from: m.to.clone(), to: m.from.clone() }).collect();
+        back.sort_by_key(|m| base.is_some_and(|b| m.to.starts_with(b)));
         back
     }
 
@@ -198,12 +207,12 @@ impl Merged {
         left
     }
 
-    /// Folders are elsewhere now (from, to): the one renamed, or a collection with what is in it.
-    pub fn follow(&mut self, moves: &[(PathBuf, PathBuf)]) {
+    /// Folders are elsewhere now: the one renamed, or a collection with what is in it.
+    pub fn follow(&mut self, moves: &[Move]) {
         // An item it was, or they were, related to has another key: they are to be related to that. The
         // one's own stays the one it was made with, which is what `undo` calls it by again; and what is
         // the one now is what it was made of.
-        for (from, to) in moves.iter().filter(|(from, to)| *from != self.dir && *to != self.dir && item::is_item(to)) {
+        for Move { from, to } in moves.iter().filter(|m| m.from != self.dir && m.to != self.dir && item::is_item(&m.to)) {
             if let Some((old, new)) = from.file_name().zip(to.file_name()).filter(|(old, new)| old != new) {
                 self.related.rename(&old.to_string_lossy(), &new.to_string_lossy());
             }
@@ -273,21 +282,21 @@ impl Merged {
         while let Some(a) = self.aside.pop() {
             let went = if a.from.exists() { put_from_box(&a, trash) } else { put_from_place(&a, trash) };
             if let Err(e) = &went
-                && out.originals.iter().all(|(.., r)| r.is_err())
+                && out.originals.iter().all(|o| o.went.is_err())
                 && a.at.exists()
             {
                 let e = e.clone();
                 self.aside.push(a);
                 return self.give_up(e, trash);
             }
-            out.originals.push((a.key, a.from, went));
+            out.originals.push(Original { key: a.key, dir: a.from, went });
         }
         let of = |k: &str| Of::new(&self.project.root, k);
         // The original whose place it has keeps what is remembered of it.
         if self.base != self.key {
             out.kept.push(Kept::Moved { from: of(&self.base), to: of(&self.key) });
         }
-        out.kept.extend(out.originals.iter().filter(|(k, _, r)| r.is_ok() && *k != self.base && *k != self.key).map(|(k, ..)| Kept::Gone(of(k))));
+        out.kept.extend(out.originals.iter().filter(|o| o.went.is_ok() && o.key != self.base && o.key != self.key).map(|o| Kept::Gone(of(&o.key))));
         Ok(out)
     }
 

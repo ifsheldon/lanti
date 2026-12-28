@@ -11,39 +11,42 @@ use crate::app::App;
 use lanti_library::Collection;
 use lanti_library::combine::Merged;
 use lanti_library::transfer::What;
-use lanti_library::tree::Moves;
+use lanti_library::tree::{Move, Moves};
 use lanti_library::whereabouts::Elsewhere;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+/// An item or a collection of the project at the root.
+pub type Named = (PathBuf, What);
+
 /// What is elsewhere, and where.
 #[derive(Clone, Default)]
 pub struct Moved {
-    /// Items' folders, then collections' whole (from, to).
-    pub folders: Vec<(PathBuf, PathBuf)>,
-    /// Of the one item whose key it is about: its files that were named by it (from, to).
-    pub files: Vec<(String, String)>,
+    /// Items' folders, then collections' whole.
+    pub folders: Vec<Move>,
+    /// Of the one item whose key it is about: its files that were named by it.
+    pub files: Vec<Move<String>>,
     /// What each is called now, in its project: the items with another key or in another project,
     /// and the collections.
-    pub names: Vec<((PathBuf, What), (PathBuf, What))>,
-    /// Tags with another name, in the project at the root (from, to).
-    pub tags: Vec<(PathBuf, String, String)>,
+    pub names: Vec<Move<Named>>,
+    /// Tags with another name, in the project at the root.
+    pub tags: Vec<(PathBuf, Move<String>)>,
 }
 
 impl Moved {
     /// Seen from outside, in the project at `root`, whose reference directories are `refs`.
     pub fn outside(root: &Path, refs: &[(String, PathBuf)], e: Elsewhere) -> Moved {
         let mut w = Moved::default();
-        for (from, to) in e.items {
+        for Move { from, to } in e.items {
             if from.key != to.key {
-                w.names.push(((root.to_path_buf(), What::Item(from.key)), (root.to_path_buf(), What::Item(to.key))));
+                w.names.push(Move { from: (root.to_path_buf(), What::Item(from.key)), to: (root.to_path_buf(), What::Item(to.key)) });
             }
-            w.folders.push((from.dir, to.dir));
+            w.folders.push(Move { from: from.dir, to: to.dir });
         }
-        for (from, to) in e.collections {
+        for Move { from, to } in e.collections {
             let at = |refs: &Path, c: &[String]| refs.join(c.iter().collect::<PathBuf>());
-            w.folders.extend(refs.iter().map(|(_, r)| (at(r, &from), at(r, &to))));
-            w.names.push(((root.to_path_buf(), What::Collection(from)), (root.to_path_buf(), What::Collection(to))));
+            w.folders.extend(refs.iter().map(|(_, r)| Move { from: at(r, &from), to: at(r, &to) }));
+            w.names.push(Move { from: (root.to_path_buf(), What::Collection(from)), to: (root.to_path_buf(), What::Collection(to)) });
         }
         w
     }
@@ -52,8 +55,8 @@ impl Moved {
     pub fn without(&self, one: &Merged) -> Moved {
         let mut left = self.clone();
         let (places, keys): (Vec<&Path>, Vec<&str>) = (one.places().collect(), one.keys().collect());
-        left.folders.retain(|(from, _)| !places.iter().any(|p| from.starts_with(p)));
-        left.names.retain(|((root, what), _)| !(root == one.root() && matches!(what, What::Item(k) if keys.contains(&k.as_str()))));
+        left.folders.retain(|m| !places.iter().any(|p| m.from.starts_with(p)));
+        left.names.retain(|Move { from: (root, what), .. }| !(root == one.root() && matches!(what, What::Item(k) if keys.contains(&k.as_str()))));
         left
     }
 
@@ -66,16 +69,16 @@ impl Moved {
 
     /// Where the folder or file at `path` is now; none: where it was.
     pub fn path(&self, path: &Path) -> Option<PathBuf> {
-        let named = |(from, to): &(PathBuf, PathBuf)| {
-            let rest = path.strip_prefix(from).ok()?;
-            self.files.iter().find(|(f, _)| rest.as_os_str() == f.as_str()).map(|(_, now)| to.join(now))
+        let named = |folder: &Move| {
+            let rest = path.strip_prefix(&folder.from).ok()?;
+            self.files.iter().find(|f| rest.as_os_str() == f.from.as_str()).map(|f| folder.to.join(&f.to))
         };
         self.folders.iter().find_map(named).or_else(|| Moves::of(&self.folders).follow(path))
     }
 
     /// What `what` of the project at `root` is now, and in which project; none: what it was.
     pub fn what(&self, root: &Path, what: &What) -> Option<(&Path, What)> {
-        self.names.iter().filter(|((at, _), _)| at == root).find_map(|((_, from), (there, to))| {
+        self.names.iter().filter(|m| m.from.0 == root).find_map(|Move { from: (_, from), to: (there, to) }| {
             let now = match (what, from, to) {
                 (What::Item(key), What::Item(from), to) if key == from => to.clone(),
                 (What::Collection(c), What::Collection(from), What::Collection(to)) => What::Collection(c.moved(from, to)?),
@@ -217,7 +220,7 @@ pub fn take(s: &mut App, moved: &Moved) {
         if let Some(n) = &mut c.naming {
             moved.follow_all(&root, &mut n.link);
         }
-        for (_, old, new) in moved.tags.iter().filter(|(at, ..)| *at == root) {
+        for (_, Move { from: old, to: new }) in moved.tags.iter().filter(|(at, _)| *at == root) {
             if let Pick::Tag(t) = &mut st.pick
                 && t == old
             {

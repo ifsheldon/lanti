@@ -2,6 +2,7 @@
 
 use super::{Cmd, Kept, Reply};
 use crate::tab::Fit;
+use lanti_state::Opened;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender};
 
@@ -19,9 +20,9 @@ impl Keeper {
     fn open(path: Option<PathBuf>, tx: Sender<Reply>) -> Keeper {
         let mut k = Keeper { store: None, renewed: false, tx };
         match path.ok_or_else(|| lanti_state::Error::new(lanti_state::ErrorKind::Io, "no state folder")).and_then(|p| lanti_state::Store::open_or_reset(&p)) {
-            Ok((s, moved)) => {
-                k.store = Some(s);
-                if let Some(m) = moved {
+            Ok(Opened { store, set_aside }) => {
+                k.store = Some(store);
+                if let Some(m) = set_aside {
                     k.renew(&m);
                 }
             }
@@ -62,10 +63,10 @@ impl Keeper {
                 return None;
             }
             match self.store.take()?.reset() {
-                Ok((s, moved)) => {
-                    let path = moved.unwrap_or_else(|| s.path().to_path_buf());
-                    r = f(&s);
-                    self.store = Some(s);
+                Ok(Opened { store, set_aside }) => {
+                    let path = set_aside.unwrap_or_else(|| store.path().to_path_buf());
+                    r = f(&store);
+                    self.store = Some(store);
                     self.renew(&path);
                 }
                 Err(e) => {

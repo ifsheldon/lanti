@@ -5,20 +5,21 @@ use crate::fsio::write_atomic;
 use crate::guard::{self, ItemFolder, Projects};
 use crate::hidden::{self, Hidden};
 use crate::item::{ANNOTATION_FILE, BIB_FILE, LOCK_FILE, METADATA_FILE};
+use crate::rename::{self, Rewrites};
 use crate::tree::{Renamed, copy_checked, copy_tree, into_place, rename_fresh, rename_or, taken};
-use crate::{Error, ErrorKind, Result, key, link, rename};
+use crate::{Error, ErrorKind, Result, key, link};
 use std::io;
 use std::path::{Path, PathBuf};
 
 /// The files of an item folder renamed and rewritten in place for its new key (in a folder
 /// being built: a failure throws the folder away).
 fn rekey_in(dir: &Path, old: &str, new: &str) -> Result<()> {
-    let (moves, writes) = rename::rewrites(dir, old, new)?;
-    for (a, b) in moves {
-        rename_fresh(&dir.join(&a), &dir.join(&b))?;
+    let Rewrites { moves, writes } = rename::rewrites(dir, old, new)?;
+    for m in moves {
+        rename_fresh(&dir.join(&m.from), &dir.join(&m.to))?;
     }
-    for (name, text) in writes {
-        write_atomic(&dir.join(name), text.as_bytes())?;
+    for w in writes {
+        write_atomic(&dir.join(w.name), w.text.as_bytes())?;
     }
     Ok(())
 }
@@ -97,14 +98,14 @@ pub(crate) fn rename_to(held: &Projects, src: &Path, fin: &Path, old: &str, ther
     let parent = fin.parent().unwrap_or(fin);
     // An annotation or a field being written is waited for, and the next one finds it moved.
     let item = guard::item(src)?;
-    let (moves, writes) = if key::same(old, &new) { (Vec::new(), Vec::new()) } else { rename::rewrites(src, old, &new)? };
+    let changes = if key::same(old, &new) { Rewrites::default() } else { rename::rewrites(src, old, &new)? };
     std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
     let stage = hidden::moving(parent, &new);
     if let Renamed::OtherDisk = rename_or(src, &stage).map_err(|e| Error::io(src, e))? {
         return Ok(Renamed::OtherDisk);
     }
     let item = item.moved(&stage);
-    let placed = link::in_place_of(held, there, || rename::rename_item(held, &item, fin, &moves, &writes));
+    let placed = link::in_place_of(held, there, || rename::rename_item(held, &item, fin, &changes));
     placed.map(|()| Renamed::Done).map_err(|e| match std::fs::rename(&stage, src) {
         Ok(()) => e,
         Err(back) => e.also(format!("and it couldn't be put back: it is at {} ({back})", stage.display())),

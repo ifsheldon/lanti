@@ -22,6 +22,7 @@ pub use schema::VERSION as SCHEMA_VERSION;
 
 use engine::{Db, Val};
 use lanti_files::dirs::app_state_dir;
+use lanti_library::combine::MainPdf;
 use lanti_library::kept::{Kept, Of};
 use lanti_library::reading::{RECENT_SEARCHES, read_elsewhere, reading_status};
 use lanti_library::time::now;
@@ -165,6 +166,13 @@ pub struct Store {
     path: PathBuf,
 }
 
+/// A store that is there whatever became of its file ([`Store::open_or_reset`], [`Store::reset`]).
+pub struct Opened {
+    pub store: Store,
+    /// Where the damaged file went that it takes the place of.
+    pub set_aside: Option<PathBuf>,
+}
+
 impl Store {
     /// Open the store at `path`, making it (and its folder) if it isn't there.
     ///
@@ -201,18 +209,18 @@ impl Store {
     }
 
     /// [`open`](Store::open), and when the file is `Corrupt`, move it aside and start a new one,
-    /// with what still reads of the old. The second value is where the old file went. A `NewerSchema` file is never replaced.
-    pub fn open_or_reset(path: &Path) -> Result<(Store, Option<PathBuf>)> {
+    /// with what still reads of the old. A `NewerSchema` file is never replaced.
+    pub fn open_or_reset(path: &Path) -> Result<Opened> {
         match Store::open(path) {
             Err(e) if e.kind == ErrorKind::Corrupt => replace(path),
-            r => r.map(|s| (s, None)),
+            r => r.map(|store| Opened { store, set_aside: None }),
         }
     }
 
     /// A statement came upon damage (`Corrupt`): move the file aside and start a new one, with
-    /// what still reads of the old. The second value is where the old file went; `None` when
-    /// another process had replaced it already.
-    pub fn reset(self) -> Result<(Store, Option<PathBuf>)> {
+    /// what still reads of the old. Another process may have replaced it already: then its new one
+    /// is opened, and nothing set aside.
+    pub fn reset(self) -> Result<Opened> {
         let path = self.path.clone();
         drop(self);
         replace(&path)
@@ -307,15 +315,14 @@ impl Store {
         Ok(())
     }
 
-    /// The attachments `of` (with when each one's item came in, Unix seconds) are one work's now,
-    /// whose PDF is `to`: that has been read as far as any of them was. What `to`'s was, when that
+    /// The PDFs `of` are one work's now, whose own is `to`: that has been read as far as any of them was. What `to`'s was, when that
     /// changed it, for [`Store::set_status`] to take it back.
-    pub fn read_as_far(&self, project: &Path, of: &[(String, Option<i64>)], to: &str) -> Result<Option<ReadingStatus>> {
+    pub fn read_as_far(&self, project: &Path, of: &[MainPdf], to: &str) -> Result<Option<ReadingStatus>> {
         self.db.tx(|_| {
             let seen = self.seen_at(project)?.unwrap_or(i64::MAX);
             let status = |hash: &str, added| Ok(reading_status(self.attachment(hash)?.map(|a| a.status), added, seen));
-            let was = status(to, of.iter().find(|(h, _)| h == to).and_then(|(_, a)| *a))?;
-            let furthest = of.iter().map(|(h, added)| status(h, *added)).collect::<Result<Vec<_>>>()?.into_iter().max().unwrap_or(was);
+            let was = status(to, of.iter().find(|p| p.hash == to).and_then(|p| p.added))?;
+            let furthest = of.iter().map(|p| status(&p.hash, p.added)).collect::<Result<Vec<_>>>()?.into_iter().max().unwrap_or(was);
             // Written even when it is the same by the rule for one never opened: that goes by when
             // the item came in, which may be another day now.
             self.set_status(to, furthest)?;
@@ -572,19 +579,19 @@ fn lock(path: &Path) -> Result<Option<File>> {
 /// A new store at `path` in the damaged one's place, with what still reads of that one. Under a
 /// lock, and the file looked at again: of several processes that find the damage at once, one
 /// replaces the file, and the others would have moved its new one aside.
-fn replace(path: &Path) -> Result<(Store, Option<PathBuf>)> {
+fn replace(path: &Path) -> Result<Opened> {
     let _lock = lock(path)?;
     match Store::open_locked(path).and_then(|s| s.check().map(|()| s)) {
-        Ok(s) => return Ok((s, None)),
+        Ok(store) => return Ok(Opened { store, set_aside: None }),
         Err(e) if e.kind == ErrorKind::Corrupt => {}
         Err(e) => return Err(e),
     }
     // The file closed again before it moves.
     let kept = Db::open(path).map_or_default(|db| schema::readable(&db));
     let moved = move_aside(path)?;
-    let s = Store::open_locked(path)?;
-    schema::put(&s.db, &kept)?;
-    Ok((s, Some(moved)))
+    let store = Store::open_locked(path)?;
+    schema::put(&store.db, &kept)?;
+    Ok(Opened { store, set_aside: Some(moved) })
 }
 
 /// Move the store's file (and the engine's files beside it: `-wal`, `-shm`) out of the

@@ -5,6 +5,7 @@
 use crate::common::*;
 use crate::library::{project, put, snapshot};
 use lanti_library::combine::{self, How, What};
+use lanti_library::tree::Move;
 use lanti_library::{Error, ErrorKind, Project, delete, scan};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -136,7 +137,7 @@ fn two_items_become_one_and_two_again() {
     for (from, to) in [("refs/other2020", "z1"), ("refs/reading/pre2018", "z2"), ("refs/z1", "other2020")] {
         let (from, old) = (dir.join(from), Path::new(from).file_name().unwrap().to_str().unwrap());
         lib(&["rename", old, to]);
-        merged.follow(&[(from.clone(), from.with_file_name(to))]);
+        merged.follow(&[Move { to: from.with_file_name(to), from }]);
     }
     assert!(merged.undo(&bin).unwrap().is_empty());
     assert_eq!(differ(&snapshot(&dir), &before), none);
@@ -148,7 +149,7 @@ fn two_items_become_one_and_two_again() {
     assert_eq!(differ(&snapshot(&dir), &before), none);
 
     let done = again().finish(&bin).unwrap();
-    assert!(done.originals.iter().all(|(.., went)| went.is_ok()));
+    assert!(done.originals.iter().all(|o| o.went.is_ok()));
     let there = |key: &str, at: &str| {
         let was = before.iter().filter_map(|(p, b)| Some((p.strip_prefix(at)?.strip_prefix('/')?.to_string(), b.clone()))).collect();
         assert_eq!(differ(&snapshot(&bin.0.join(key)), &was), none, "{key} is in the trash as it was");

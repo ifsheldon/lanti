@@ -16,7 +16,7 @@ use crate::link::{self, Unlinked};
 use crate::project::Project;
 use crate::scan::{self, Library};
 use crate::takeout;
-use crate::tree::Moves;
+use crate::tree::{Move, Moves};
 use crate::{Collection, Error, ErrorKind, Item, Result, collection, guard, related};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -38,8 +38,8 @@ pub struct Plan {
     /// Those in the collections, themselves or by a link, that stay, as they are in another one
     /// too: folder and key.
     pub staying: Vec<(PathBuf, String)>,
-    /// Those of them whose own folder is in a collection that goes: it moves (from, to).
-    moving: Vec<(PathBuf, PathBuf)>,
+    /// Those of them whose own folder is in a collection that goes: it moves.
+    moving: Vec<Move>,
     /// The first of those that can't, as things are, and why: none after it does then, and no
     /// collection goes.
     stopped: Option<(usize, Error)>,
@@ -57,8 +57,8 @@ pub struct Deleted {
     pub items: Vec<(PathBuf, String, Result<()>)>,
     /// Each of the collections' folders, and whether it went.
     pub folders: Vec<(PathBuf, Result<()>)>,
-    /// Items moved out of the collections before they went (from, to).
-    pub rescued: Vec<(PathBuf, PathBuf)>,
+    /// Items moved out of the collections before they went.
+    pub rescued: Vec<Move>,
     /// Links that lead nowhere now: to an item that went or moved. The project's file too, when what
     /// an item was related to couldn't be taken out of it.
     pub unlinked: Vec<Unlinked>,
@@ -108,7 +108,7 @@ pub fn plan(lib: &Library, dirs: &[PathBuf], collections: &[Collection]) -> Resu
     let may_stay = lib.items.iter().map(|i| i.dir.as_path()).filter(|d| !wanted.contains(d));
     let moving = takeout::elsewhere(may_stay, &lib.links, &plan.folders);
     plan.stopped = moving.iter().enumerate().find_map(|(n, (_, l, to))| Some((n, takeout::check_free(to, Some(&l.dir)).err()?)));
-    plan.moving = moving.into_iter().map(|(dir, _, to)| (dir.to_path_buf(), to)).collect();
+    plan.moving = moving.into_iter().map(|(dir, _, to)| Move { from: dir.to_path_buf(), to }).collect();
     Ok(plan)
 }
 
@@ -120,8 +120,8 @@ impl Plan {
         }
     }
 
-    /// Items' folders, or collections' whole, are elsewhere now (from, to): what goes goes from there.
-    pub fn follow(&mut self, moves: &[(PathBuf, PathBuf)]) {
+    /// Items' folders, or collections' whole, are elsewhere now: what goes goes from there.
+    pub fn follow(&mut self, moves: &[Move]) {
         let moves = Moves::of(moves);
         let follow = |dir: &mut PathBuf| {
             if let Some(now) = moves.follow(dir) {
@@ -132,9 +132,9 @@ impl Plan {
             follow(dir);
             *key = dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
         }
-        for (from, to) in &mut self.moving {
-            follow(from);
-            follow(to);
+        for m in &mut self.moving {
+            follow(&mut m.from);
+            follow(&mut m.to);
         }
         self.outside.iter_mut().chain(&mut self.folders).for_each(follow);
     }
@@ -143,7 +143,7 @@ impl Plan {
     pub fn done(&self) -> Deleted {
         let (moved, stays) = self.moving.split_at(self.stopped.as_ref().map_or(self.moving.len(), |(n, _)| *n));
         let goes = |dir: &Path| self.stopped.as_ref().filter(|_| self.folders.iter().any(|f| dir.starts_with(f))).map_or(Ok(()), |(_, e)| Err(e.clone()));
-        let stays = stays.iter().filter_map(|(from, _)| self.staying.iter().find(|(dir, _)| dir == from));
+        let stays = stays.iter().filter_map(|m| self.staying.iter().find(|(dir, _)| *dir == m.from));
         Deleted {
             items: self.items.iter().chain(stays).map(|(dir, key)| (dir.clone(), key.clone(), goes(dir))).collect(),
             folders: self.folders.iter().map(|f| (f.clone(), goes(f))).collect(),
@@ -171,7 +171,7 @@ impl Plan {
         for f in &self.folders {
             out.folders.push((f.clone(), r.stopped.clone().map_or_else(|| put(f), Err)));
         }
-        let moved: HashSet<&Path> = r.moved.iter().map(|(from, _)| from.as_path()).collect();
+        let moved: HashSet<&Path> = r.moved.iter().map(|m| m.from.as_path()).collect();
         for dir in now.items.iter().filter(|d| !moved.contains(d.as_path())) {
             if let Some((_, went)) = out.folders.iter().find(|(f, _)| dir.starts_with(f)) {
                 out.items.push((dir.clone(), dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), went.clone()));

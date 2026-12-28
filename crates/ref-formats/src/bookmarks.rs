@@ -9,7 +9,7 @@
 //! have: each is written as its two quoted forms. The folders (Zotero's collections) are left
 //! out: an item has nowhere to say it is in one.
 
-use crate::date::civil;
+use crate::date::Utc;
 use crate::html::unescape_html;
 use crate::item::Item;
 use crate::pattern::re;
@@ -156,6 +156,6 @@ fn added(s: &str) -> Option<String> {
     if secs.unsigned_abs() > 8_640_000_000_000 {
         return None;
     }
-    let (rem, (year, month, day)) = (secs.rem_euclid(86_400), civil(secs.div_euclid(86_400)));
-    Some(format!("{year:04}-{month:02}-{day:02} {:02}:{:02}:{:02}", rem / 3600, rem % 3600 / 60, rem % 60))
+    let Utc { year, month, day, hour, minute, second } = Utc::at(secs);
+    Some(format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}"))
 }

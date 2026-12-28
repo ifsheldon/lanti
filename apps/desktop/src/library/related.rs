@@ -8,7 +8,7 @@ use crate::app::App;
 use crate::own_menu::Item as MenuItem;
 use lanti_library::Item;
 use lanti_library::listing::Listing;
-use lanti_library::related::MOST;
+use lanti_library::related::{Among, MOST};
 use reader_i18n::t;
 use rune::{El, Tx, col, icon, row, text};
 use rune_kit::{ControlSize, IconButton, IconButtonVariant, Kit};
@@ -29,8 +29,8 @@ pub struct Offers {
 pub fn offers(s: &App, items: &[&Item]) -> Offers {
     let own: Vec<&str> = items.iter().filter(|i| !i.outside).map(|i| i.key.as_str()).collect();
     let Some(d) = s.library.data.as_ref().filter(|_| super::ON_DISK && own.len() > 1) else { return Offers { relate: false, unrelate: false } };
-    let (any, every) = d.lib.project.config.related.among(&own);
-    Offers { relate: !every, unrelate: any }
+    let among = d.lib.project.config.related.among(&own);
+    Offers { relate: among != Among::All, unrelate: among != Among::None }
 }
 
 /// The menu's rows of them.
