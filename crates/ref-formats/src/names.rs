@@ -162,6 +162,16 @@ fn join_clean(ws: &[&str]) -> String {
     }
 }
 
+/// Whether a name's last word comes after the family name. `V` may be an initial.
+pub(crate) fn is_suffix(w: &str) -> bool {
+    matches!(w, "Jr" | "Jr." | "Sr" | "Sr." | "II" | "III" | "IV")
+}
+
+/// Takes a suffix off a name's words when at least `left` of them are left.
+fn pop_suffix(ws: &mut Vec<&str>, left: usize) -> Option<String> {
+    if ws.len() > left { ws.pop_if(|w| is_suffix(w)).map(str::to_string) } else { None }
+}
+
 /// Split "von Last" words: leading lowercase words are the particles (never all of them).
 fn von_last(ws: &[&str]) -> (String, String) {
     let n = ws.iter().take(ws.len().saturating_sub(1)).take_while(|w| is_lower_word(w)).count();
@@ -172,7 +182,11 @@ fn person(name: &str) -> Person {
     let sections: Vec<&str> = split_depth0(name, |s, i| (s.as_bytes()[i] == b',').then_some(1)).into_iter().map(str::trim).collect();
     match sections.len() {
         1 => {
-            let ws = words(name);
+            let mut ws = words(name);
+            // `Martin Luther King Jr.`, whose family name BibTeX takes to be `Jr.`.
+            if let Some(suffix) = pop_suffix(&mut ws, 2) {
+                return Person { suffix, ..person(&ws.join(" ")) };
+            }
             if ws.len() == 1 {
                 let w = ws[0];
                 if w.starts_with('{') && w.ends_with('}') {
@@ -204,8 +218,11 @@ fn person(name: &str) -> Person {
             }
         }
         2 => {
-            let (von, family) = von_last(&words(sections[0]));
-            Person { given: latex::clean(sections[1]), von, family, suffix: String::new() }
+            // `King Jr., Martin Luther`.
+            let mut ws = words(sections[0]);
+            let suffix = pop_suffix(&mut ws, 1).unwrap_or_default();
+            let (von, family) = von_last(&ws);
+            Person { given: latex::clean(sections[1]), von, family, suffix }
         }
         _ => {
             let (von, family) = von_last(&words(sections[0]));

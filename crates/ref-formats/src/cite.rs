@@ -9,6 +9,7 @@
 use crate::bibtex::Entry;
 use crate::date::{Edtf, Ymd, edtf, named_span, era_year, looks_like_edtf, str_to_date};
 use crate::item::Item;
+use crate::names::is_suffix;
 use crate::pattern::re;
 use crate::schema::{CSL_DATES, CSL_NAMES, CSL_TEXT, CSL_TYPES, creator_in_lower, csl_variable, primary_creator};
 use crate::{bibtex_item, latex, names};
@@ -340,11 +341,11 @@ fn particles(family: &str, given: &str) -> Map<String, Value> {
         }
         given = given.get(..m.start()).unwrap_or_default();
     }
-    // `Sammy III`, where Zotero writes `Davis, S. I.`; `V` may be an initial.
+    // `Sammy III`, where Zotero writes `Davis, S. I.`.
     if suffix.is_none() && dropping.is_none()
         && let Some((name, last)) = given.trim_end().rsplit_once(' ')
         && !name.trim().is_empty()
-        && matches!(last, "Jr" | "Jr." | "Sr" | "Sr." | "II" | "III" | "IV")
+        && is_suffix(last)
     {
         suffix = Some(last.to_string());
         given = name.trim_end();

@@ -307,6 +307,7 @@ fn a_style_comes_to_an_end() {
 
 /// Two authors told apart by a given name of which nothing is left once its period is gone went on for ever;
 /// particles, suffixes, a year before the common era and a number were lost on the way to other programs.
+/// `Jr.` without a comma was the family name, and a date without dashes had no year.
 #[test]
 fn names_and_dates_survive() {
     let (p, root) = project("cite-names");
@@ -315,11 +316,14 @@ fn names_and_dates_survive() {
         ("b", "author = {Smith, J.}, year = {2020}"),
         ("c", "author = {van der Maaten, Laurens and King, Jr., Martin Luther}, year = {-44}"),
         ("d", "author = {Doe, J. and others}, number = {TR-12}, year = {2020}, month = jun, datetext = {May 2020}"),
+        ("e", "author = {Martin Luther King Jr. and Davis III, Sammy}, date = {20050315}"),
     ] {
         put(&p, &format!("refs/{key}"), &[("ref.bib", &format!("@phdthesis{{{key}, title = {{T}}, {fields}}}\n"))]);
     }
     assert!(ok(&p, &root, &["cite", "a", "b", "--style", "modern-language-association"]).contains("J. Smith"));
     assert!(ok(&p, &root, &["cite", "--bibliography", "d", "--style", "apa"]).contains("Doe, J. et al. (2020)"));
+    assert!(ok(&p, &root, &["cite", "--bibliography", "e", "--style", "apa"]).contains("King, M. L., Jr., & Davis, S., III. (2005)"));
+    assert!(ok(&p, &root, &["list"]).contains("2005  King and Davis"));
     let json = ok(&p, &root, &["bib", "c", "--to", "csl-json", "--strict"]);
     std::fs::write(p.join("c.json"), json).unwrap();
     let back = ok(&p, &root, &["file", "convert", "c.json", "--to", "bibtex"]);

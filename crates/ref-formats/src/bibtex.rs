@@ -19,6 +19,7 @@
 //! - BibLaTeX's `journaltitle`, `location` and a year-only `date` are written as `journal`,
 //!   `address` and `year` when those aren't there already.
 
+use crate::date::run_together;
 use crate::latex;
 use crate::names::{self, Person};
 use crate::text::collapse_ws;
@@ -899,8 +900,8 @@ impl Entry {
     /// The year's four digits, from `year` (else a BibLaTeX `date`).
     pub fn year(&self) -> Option<String> {
         let four = |s: String| -> Option<String> {
-            let b = s.as_bytes();
-            (0..b.len().saturating_sub(3)).find_map(|i| s.get(i..i + 4).filter(|w| w.bytes().all(|c| c.is_ascii_digit()) && (i == 0 || !b[i - 1].is_ascii_digit()) && b.get(i + 4).is_none_or(|c| !c.is_ascii_digit())).map(str::to_string))
+            // `20050315` begins with one.
+            s.split(|c: char| !c.is_ascii_digit()).find(|n| n.len() == 4 || run_together(n).is_some())?.get(..4).map(str::to_string)
         };
         self.clean("year").and_then(four).or_else(|| self.clean("date").and_then(four))
     }

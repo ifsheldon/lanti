@@ -287,8 +287,8 @@ pub fn looks_like_edtf(s: &str) -> bool {
 }
 
 /// `parseEDTF`: the dates with a year, a month and a day, about or not, and the spans between two of
-/// them; with them the ways such are written elsewhere (`1995-96`, `ca. 1995`, `429 BCE`). Not a
-/// season, whose `2021-22` would be a span of years.
+/// them; with them the ways such are written elsewhere (`20050315`, `1995-96`, `ca. 1995`, `429 BCE`).
+/// Not a season, whose `2021-22` would be a span of years.
 pub fn edtf(s: &str) -> Option<Edtf> {
     static SHORT: OnceLock<Regex> = OnceLock::new();
     static YEARS: OnceLock<Regex> = OnceLock::new();
@@ -315,7 +315,8 @@ pub fn edtf(s: &str) -> Option<Edtf> {
         return None;
     }
     let day = |s: &str| -> Option<(Ymd, bool)> {
-        let m = crate::pattern::re(&DAY, "^(-?[0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?([~?%])?$").captures(s)?;
+        let spaced = run_together(s);
+        let m = crate::pattern::re(&DAY, "^(-?[0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?([~?%])?$").captures(spaced.as_deref().unwrap_or(s))?;
         let part = |i: usize| m.get(i).and_then(|p| p.as_str().parse::<u32>().ok());
         let (y, month, day) = (m[1].parse::<i64>().ok()?, part(2), part(3));
         let days = match month {
