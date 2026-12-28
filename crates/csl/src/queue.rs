@@ -178,20 +178,23 @@ impl Engine {
             self.t.in_cite_predecessor = true;
         }
         let mut b = Blob::new(Body::default(), look);
-        let mut text = s;
-        if !s.starts_with(' ') {
-            let kept = s.trim_start_matches([':', '.', ';', '!', '?', ' ']);
-            if !kept.is_empty() && kept.len() < s.len() {
-                b.prefix.push_str(s.get(..s.len() - kept.len()).unwrap_or_default());
-                text = kept;
-            }
-        }
+        // The marks it begins with are settled with what stands before it, and neither the case nor
+        // `strip-periods` touches them.
+        let kept = if s.starts_with(' ') { s } else { s.trim_start_matches([':', '.', ';', '!', '?', ' ']) };
+        let (lead, kept) = if kept.is_empty() { ("", s) } else { s.split_at(s.len() - kept.len()) };
         let mut text = match look.case {
-            Some(c) => self.cased(c, s),
-            None => text.to_owned(),
+            Some(c) => self.cased(c, kept),
+            None => kept.to_owned(),
         };
         if self.t.strip_periods > 0 && !how.keep_periods {
             text = strip_periods(&text);
+        }
+        // Inside quotation marks they stay: citeproc-js writes `...“...And Justice for All”`, before
+        // the marks, and a second time after them where the style changes the case.
+        if look.decor.iter().any(|d| d.quotes()) {
+            text.insert_str(0, lead);
+        } else {
+            b.prefix.push_str(lead);
         }
         if !text.contains(romanesque) {
             b.decor.retain(|d| d.attr() != Attr::Style);

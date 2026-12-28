@@ -38,6 +38,10 @@ fn entries_are_laid_out_in_a_style() {
     // The address isn't given beside pages.
     let ieee = "[1] K. He, X. Zhang, S. Ren, and J. Sun, “Learning with MRI in vivo,” J. Appl. Phys., vol. 3, pp. 770–778, 2016.\n";
     assert_eq!(cite(&["--bibliography", "he2016", "--style", "IEEE"]), ieee);
+    // What a title begins with is inside its quotation marks, once.
+    put(&p, "refs/net", &[("ref.bib", "@article{net,\n  author = {Doe, Ann},\n  title = {...And .NET for all},\n  journal = {Nature},\n  year = {2020},\n}\n")]);
+    assert_eq!(cite(&["--bibliography", "net", "--style", "modern-language-association"]), "Doe, Ann. “...And .NET for All.” Nature, 2020.\n");
+    std::fs::remove_dir_all(p.join("refs/net")).unwrap();
     // Each in its own language, with no field that says which.
     let gb = cite(&["--bibliography", "--style", "GB-T-7714—2025（顺序编码，双语）"]);
     // By its name, which has a slash.
