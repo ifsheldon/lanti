@@ -208,7 +208,7 @@ impl ItemType {
         }
         // What said it was something else goes: `type = {PhD thesis}`, a subtype that is a type's
         // name.
-        if is_thesis(&e.kind) && degree_said(e).is_some_and(|d| d != self) {
+        if (is_thesis(&e.kind) || is_thesis(kind)) && degree_said(e).is_some_and(|d| d != self) {
             e.remove("type");
         }
         if subtype_says(e) {
