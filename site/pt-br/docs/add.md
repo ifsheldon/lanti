@@ -70,6 +70,8 @@ Se um PDF não for reconhecido, ou se você estiver sem internet ao adicioná-lo
 
 Um DOI, um ID do arXiv ou um ISBN precisa da internet. Sem conexão, nada é adicionado, e você pode clicar em “Tentar de novo” mais tarde.
 
+Você também pode soltar ou colar algo que não seja uma referência, como uma imagem ou um documento do Word. O Lanti pergunta antes e depois cria com isso um item a completar.
+
 Depois disso, a chave de citação não muda sozinha. O Lanti pergunta se você quer a nova.
 
 ## Artigos que você já tem {#duplicates}

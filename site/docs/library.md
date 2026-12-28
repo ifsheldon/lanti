@@ -64,7 +64,7 @@ Click a heading to sort, and drag it to move the column.
 
 Click any field to change it. It’s saved as soon as you’re done. Right-click a field’s name to choose which ones show.
 
-With several papers selected (Shift-click, or ⌘/Ctrl-click), you can copy their BibTeX or citation keys together, or mark them as read.
+With several papers selected (Shift-click, or ⌘/Ctrl-click), you can copy their BibTeX, citation keys or bibliography together, export or tag them, or mark them as read.
 
 ## Related papers {#related}
 

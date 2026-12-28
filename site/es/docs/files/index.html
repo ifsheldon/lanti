@@ -132,6 +132,7 @@
 <div class="table"><table>
 <thead><tr><th>Archivo</th><th>Qué contiene</th><th>¿Puedo editarlo?</th></tr></thead>
 <tbody>
+<tr><td><code>lanti.toml</code></td><td>El nombre del proyecto, su estilo de cita y otros ajustes</td><td>Sí</td></tr>
 <tr><td><code>KEY.pdf</code></td><td>El artículo</td><td>Mejor no: las anotaciones dejarían de estar en su sitio</td></tr>
 <tr><td><code>ref.bib</code></td><td>Una entrada de BibTeX</td><td>Sí</td></tr>
 <tr><td><code>metadata.toml</code></td><td>Etiquetas y cuándo se añadió</td><td>Sí</td></tr>
@@ -144,6 +145,23 @@
 <p>Después de editar, comprueba que todo se sigue leyendo bien:</p>
 <pre class="run"><code>lanti lib check</code></pre>
 <p>Cambia las claves de cita en la app o con <code>lanti lib rename</code>, no renombrando la carpeta: la clave está escrita en varios de los archivos.</p>
+<h2 id="project"><a href="#project">Los ajustes del proyecto</a></h2>
+<pre><code>name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]</code></pre>
+<p>Es el archivo <code>lanti.toml</code>. Todas sus líneas son opcionales, y basta con un archivo vacío.</p>
+<ul>
+<li><code>name</code> es el nombre del proyecto en la app. Si falta, se usa el de la carpeta.</li>
+<li><code>refs</code> son las carpetas donde están los artículos.</li>
+<li><code>style</code> es el estilo de cita, para que todos los que tienen el proyecto obtengan las mismas citas. Si Lanti no incluye ese estilo, pon su archivo <code>.csl</code> junto a <code>lanti.toml</code> y escribe aquí el nombre del archivo.</li>
+<li><code>locale</code> es el idioma de las citas, para los estilos que no fijan uno.</li>
+<li><code>related</code> contiene los <a href="/es/docs/library/#related">artículos relacionados</a>, un grupo por línea.</li>
+</ul>
+<p>Los comentarios que escribas en él se conservan.</p>
 <h2 id="bib"><a href="#bib">Datos</a></h2>
 <pre><code>@misc{vaswani2017attention,
   author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
@@ -193,6 +211,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><a href="#layout">Cómo es</a></li>
 <li><a href="#each">Cada archivo</a></li>
+<li><a href="#project">Los ajustes del proyecto</a></li>
 <li><a href="#bib">Datos</a></li>
 <li><a href="#metadata">Etiquetas</a></li>
 <li><a href="#annotations">Anotaciones</a></li>

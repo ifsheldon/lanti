@@ -28,6 +28,7 @@ lanti lib import zotero
 | 引用键 | Zotero 或 Better BibTeX 里的键能用就保留，不能用的会重新起，并在结果里列出来 |
 | 手动加的标签 | 标签 |
 | 自动加的标签 | BibTeX 的 `keywords` 字段 |
+| 相关的条目 | [相关的论文](/zh/docs/library/#related) |
 | 论文的 PDF | `引用键.pdf` |
 | 其他 PDF、EPUB、文档 | 条目的附件 |
 | 视频、录音、图片、网页快照 | 条目的 `assets/` 文件夹 |
@@ -39,6 +40,7 @@ lanti lib import zotero
 ## 不会导入的 {#left-out}
 
 - Zotero 回收站里的条目和订阅源。
+- 你自己装进 Zotero 的引文样式。兰亭自带 11,000 多种，还缺哪一种，把它的 `.csl` 文件拖到窗口上就行。
 - 找不到的文件。条目照样导入，结果里会列出缺了哪些，[以后可以补](#again)。
 - 文献库里已经有的论文，按 DOI、arXiv 号认，书再看 ISBN。命令行上加 `--force` 可以照样导入。
 

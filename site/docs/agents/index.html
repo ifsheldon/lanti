@@ -130,6 +130,7 @@
 <li>“Read @vaswani2017attention, highlight where it talks about training cost and add a comment.”</li>
 <li>“Check every citation in draft.tex. Does the paper really say that?”</li>
 <li>“Sort the papers I haven’t read into collections by topic.”</li>
+<li>“Make a bibliography in APA of the papers cited in draft.md.”</li>
 </ul>
 <h2 id="annotate"><a href="#annotate">Highlight a sentence</a></h2>
 <pre class="run"><code>lanti annotate @vaswani2017attention --page 2 \
@@ -147,6 +148,11 @@
 <p>Each has an ID in that list. Use it to change one or delete it:</p>
 <pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "supports section 3"
 lanti annotate delete @vaswani2017attention --id ID</code></pre>
+<h2 id="cite"><a href="#cite">Make a bibliography</a></h2>
+<pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature</code></pre>
+<p>The first command writes a bibliography of the papers you name, or of the whole project if you name none. Without <code>--style</code> it uses the project’s style, or else APA. The second finds a style by its name.</p>
 <h2 id="files"><a href="#files">Read and write the files</a></h2>
 <p><code>lanti lib tag</code> tags papers, takes tags off and renames them. There are no commands for changing details or writing notes: agents edit the files in the <a href="/docs/files/">project folder</a> directly, then run <code>lanti lib check</code> to make sure all is well.</p>
 <h2 id="safety"><a href="#safety">What agents can’t break</a></h2>
@@ -162,6 +168,7 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <li><a href="#setup">Set up</a></li>
 <li><a href="#try">Try it</a></li>
 <li><a href="#annotate">Highlight a sentence</a></li>
+<li><a href="#cite">Make a bibliography</a></li>
 <li><a href="#files">Read and write the files</a></li>
 <li><a href="#safety">What agents can’t break</a></li>
 </ul>

@@ -130,6 +130,7 @@
 <li>“Baca @vaswani2017attention, sorot bagian yang membahas biaya pelatihan, dan tambahkan komentar.”</li>
 <li>“Periksa setiap sitasi di draf.tex. Apakah makalahnya memang menyatakan itu?”</li>
 <li>“Kelompokkan makalah yang belum saya baca ke dalam koleksi menurut topik.”</li>
+<li>“Buatkan daftar pustaka APA untuk makalah yang disitasi di draf.md.”</li>
 </ul>
 <h2 id="annotate"><a href="#annotate">Menyorot kalimat</a></h2>
 <pre class="run"><code>lanti annotate @vaswani2017attention --page 2 \
@@ -147,6 +148,11 @@
 <p>Setiap anotasi memiliki ID di daftar itu. Gunakan ID tersebut untuk mengubah atau menghapusnya:</p>
 <pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "mendukung bagian 3"
 lanti annotate delete @vaswani2017attention --id ID</code></pre>
+<h2 id="cite"><a href="#cite">Membuat daftar pustaka</a></h2>
+<pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature</code></pre>
+<p>Perintah pertama menulis daftar pustaka dari makalah yang Anda sebutkan, atau dari seluruh proyek jika tidak ada yang disebutkan. Tanpa <code>--style</code>, yang dipakai adalah gaya proyek, atau APA jika proyek tidak menentukannya. Perintah kedua mencari gaya menurut namanya.</p>
 <h2 id="files"><a href="#files">Membaca dan menulis file</a></h2>
 <p><code>lanti lib tag</code> memberi tag pada makalah, melepasnya, dan mengganti namanya. Tidak ada perintah untuk mengubah detail atau menulis catatan. Agen AI langsung mengedit file di <a href="/id/docs/files/">folder proyek</a>, lalu menjalankan <code>lanti lib check</code> untuk memastikan semuanya beres.</p>
 <h2 id="safety"><a href="#safety">Yang tidak dapat dirusak agen AI</a></h2>
@@ -162,6 +168,7 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <li><a href="#setup">Penyiapan</a></li>
 <li><a href="#try">Coba</a></li>
 <li><a href="#annotate">Menyorot kalimat</a></li>
+<li><a href="#cite">Membuat daftar pustaka</a></li>
 <li><a href="#files">Membaca dan menulis file</a></li>
 <li><a href="#safety">Yang tidak dapat dirusak agen AI</a></li>
 </ul>

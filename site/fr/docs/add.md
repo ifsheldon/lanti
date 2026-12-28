@@ -70,6 +70,8 @@ Si un PDF n’est pas reconnu, ou si vous êtes hors ligne au moment de l’ajou
 
 Un DOI, un identifiant arXiv ou un ISBN demande une connexion. Hors ligne, rien n’est ajouté, et vous pouvez cliquer sur « Réessayer » plus tard.
 
+Vous pouvez aussi déposer ou coller autre chose qu’une référence, par exemple une image ou un document Word. Lanti vous demande d’abord, puis en fait un élément à compléter.
+
 Ensuite, la clé de citation ne change pas toute seule. Lanti vous demande si vous voulez la nouvelle.
 
 ## Articles que vous avez déjà {#duplicates}

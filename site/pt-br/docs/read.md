@@ -18,7 +18,7 @@ Selecione um trecho e clique em “Realce” na barra de ferramentas. Ou escolha
 - **Na página:** nota, desenho, retângulo, elipse, linha, seta, caixa de texto
 - **Medidas:** comprimento, perímetro, área, contagem. Se a página estiver desenhada em escala, escolha antes “Definir escala…”
 
-Clique em uma anotação para mudar a cor, escrever um comentário ou apagá-la. “Outra cor…” permite criar a sua. ⌘Z (Ctrl+Z) desfaz.
+Clique em uma anotação para mudar a cor, escrever um comentário ou apagá-la. “Outra cor…” permite criar a sua. Arraste uma ponta de um realce para incluir mais ou menos texto, ou o canto de uma forma para mudar o tamanho dela. ⌘Z (Ctrl+Z) desfaz.
 
 ![Um artigo aberto para leitura, com alguns realces](/pics/en-read1-light.webp)
 
@@ -76,3 +76,4 @@ O Lanti também é um editor de PDF completo: altere textos e tabelas, adicione 
 - **Outros PDFs:** edite e salve diretamente.
 - **Uma versão mais nova de um PDF:** “Editar › Substituir páginas…” coloca as páginas dela no lugar das antigas e mantém o que você anotou nelas.
 - **Comparar duas versões:** “Visualizar › Visualização dividida › Sobrepor com…” põe uma sobre a outra. O que só existe na antiga aparece em vermelho; o que só existe na nova, em azul.
+- **Texto que não aparece:** “Ferramentas › Mostrar texto oculto” lista as palavras que estão no arquivo, mas não aparecem nas páginas.

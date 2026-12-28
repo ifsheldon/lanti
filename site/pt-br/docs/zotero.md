@@ -28,6 +28,7 @@ lanti lib import zotero
 | Chaves de citação | As do Zotero ou do Better BibTeX são mantidas sempre que possível. As outras são criadas de novo, e o resultado mostra quais |
 | Etiquetas que você adicionou | Etiquetas |
 | Etiquetas automáticas | O campo `keywords` do BibTeX |
+| Itens relacionados | [Artigos relacionados](/pt-br/docs/library/#related) |
 | O PDF do artigo | `KEY.pdf` |
 | Outros PDFs, EPUBs, documentos | Os anexos do item |
 | Vídeos, gravações, imagens, capturas de páginas da web | A pasta `assets/` do item |
@@ -39,6 +40,7 @@ lanti lib import zotero
 ## O que fica para trás {#left-out}
 
 - Os itens da lixeira do Zotero e os feeds.
+- Os estilos de citação que você mesmo adicionou ao Zotero. O Lanti já vem com mais de 11.000. Para adicionar outro, solte o arquivo `.csl` dele sobre a janela.
 - Os arquivos que não são encontrados. O item vem mesmo assim, e o resultado diz o que falta. Você pode [adicioná-los depois](#again).
 - Os artigos que a sua biblioteca já tem, pelo DOI ou ID do arXiv e, no caso de livros, pelo ISBN. Na linha de comando, `--force` traz esses artigos mesmo assim.
 

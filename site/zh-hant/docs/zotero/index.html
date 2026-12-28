@@ -133,6 +133,7 @@ lanti lib import zotero</code></pre>
 <tr><td>引用鍵</td><td>Zotero 或 Better BibTeX 的鍵，能用的都會保留。其他的會重新產生，並列在結果裡</td></tr>
 <tr><td>你加的標籤</td><td>標籤</td></tr>
 <tr><td>自動加入的標籤</td><td>BibTeX 的 <code>keywords</code> 欄位</td></tr>
+<tr><td>相關的條目</td><td><a href="/zh-hant/docs/library/#related">相關的論文</a></td></tr>
 <tr><td>論文的 PDF</td><td><code>KEY.pdf</code></td></tr>
 <tr><td>其他 PDF、EPUB、文件</td><td>條目的附件</td></tr>
 <tr><td>影片、錄音、圖片、網頁快照</td><td>條目的 <code>assets/</code> 資料夾</td></tr>
@@ -144,6 +145,7 @@ lanti lib import zotero</code></pre>
 <h2 id="left-out"><a href="#left-out">不會匯入的內容</a></h2>
 <ul>
 <li>Zotero 垃圾桶裡的條目，以及訂閱來源（feed）。</li>
+<li>你自己加進 Zotero 的引文樣式。蘭亭內建超過 11,000 種，還缺哪一種，把它的 <code>.csl</code> 檔案拖到視窗上就好。</li>
 <li>找不到的檔案。條目還是會匯入，結果裡會寫明缺少哪些，<a href="#again">之後可以補上</a>。</li>
 <li>文獻庫裡已經有的論文，以 DOI 或 arXiv 編號判斷，書則看 ISBN。在命令列加上 <code>--force</code>，還是可以匯入。</li>
 </ul>

@@ -34,7 +34,7 @@ Los PDF que arrastraste tú no tienen dirección, así que envíalos por otro me
 
 ## Compartir con otras personas {#share}
 
-Comparte la carpeta o el repositorio de Git. Cada anotación dice quién la añadió, con el nombre que figura en «Ajustes › General». Lanti no tiene más funciones para trabajar en equipo.
+Comparte la carpeta o el repositorio de Git. Cada anotación dice quién la añadió, con el nombre que figura en «Ajustes › General». Si el proyecto tiene un [estilo de cita](/es/docs/files/#project), las citas salen iguales para todos. Lanti no tiene más funciones para trabajar en equipo.
 
 ## Lo que no se sincroniza {#local}
 

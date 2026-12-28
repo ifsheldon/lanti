@@ -28,6 +28,7 @@ lanti lib import zotero
 | Citation keys | Keys from Zotero or Better BibTeX are kept where they can be. Others are made anew, and the result lists them |
 | Tags you added | Tags |
 | Automatic tags | The `keywords` field in BibTeX |
+| Related items | [Related papers](/docs/library/#related) |
 | The paper’s PDF | `KEY.pdf` |
 | Other PDFs, EPUBs, documents | The item’s attachments |
 | Videos, recordings, pictures, web snapshots | The item’s `assets/` folder |
@@ -39,6 +40,7 @@ lanti lib import zotero
 ## What stays behind {#left-out}
 
 - Items in Zotero’s trash, and feeds.
+- Citation styles you added to Zotero yourself. More than 11,000 come with Lanti. To add another, drop its `.csl` file on the window.
 - Files that can’t be found. The item still comes over, and the result says what is missing. You can [add them later](#again).
 - Papers your library has already, by DOI or arXiv ID, and for books by ISBN. On the command line, `--force` brings them in anyway.
 

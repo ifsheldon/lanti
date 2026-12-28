@@ -28,6 +28,7 @@ lanti lib import zotero
 | 引用鍵 | Zotero 或 Better BibTeX 的鍵，能用的都會保留。其他的會重新產生，並列在結果裡 |
 | 你加的標籤 | 標籤 |
 | 自動加入的標籤 | BibTeX 的 `keywords` 欄位 |
+| 相關的條目 | [相關的論文](/zh-hant/docs/library/#related) |
 | 論文的 PDF | `KEY.pdf` |
 | 其他 PDF、EPUB、文件 | 條目的附件 |
 | 影片、錄音、圖片、網頁快照 | 條目的 `assets/` 資料夾 |
@@ -39,6 +40,7 @@ lanti lib import zotero
 ## 不會匯入的內容 {#left-out}
 
 - Zotero 垃圾桶裡的條目，以及訂閱來源（feed）。
+- 你自己加進 Zotero 的引文樣式。蘭亭內建超過 11,000 種，還缺哪一種，把它的 `.csl` 檔案拖到視窗上就好。
 - 找不到的檔案。條目還是會匯入，結果裡會寫明缺少哪些，[之後可以補上](#again)。
 - 文獻庫裡已經有的論文，以 DOI 或 arXiv 編號判斷，書則看 ISBN。在命令列加上 `--force`，還是可以匯入。
 

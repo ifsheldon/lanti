@@ -70,6 +70,8 @@ Wird ein PDF nicht erkannt oder bist du beim Hinzufügen offline, kommt es trotz
 
 Eine DOI, arXiv-ID oder ISBN braucht das Internet. Bist du offline, wird nichts hinzugefügt, und du kannst später auf „Erneut versuchen“ klicken.
 
+Du kannst auch etwas hineinziehen oder einfügen, das keine Literaturangabe ist, etwa ein Bild oder ein Word-Dokument. Lanti fragt erst nach und legt dann einen Eintrag an, den du vervollständigst.
+
 Der Zitierschlüssel ändert sich danach nicht von selbst. Lanti fragt dich, ob du den neuen möchtest.
 
 ## Artikel, die du schon hast {#duplicates}

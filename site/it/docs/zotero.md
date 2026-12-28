@@ -28,6 +28,7 @@ lanti lib import zotero
 | Chiavi di citazione | Quelle di Zotero o di Better BibTeX vengono mantenute quando è possibile. Le altre vengono create da capo, e il risultato le elenca |
 | Tag aggiunti da te | Tag |
 | Tag automatici | Il campo `keywords` nel BibTeX |
+| Elementi correlati | [Articoli correlati](/it/docs/library/#related) |
 | Il PDF dell’articolo | `KEY.pdf` |
 | Altri PDF, EPUB, documenti | Gli allegati dell’elemento |
 | Video, registrazioni, immagini, istantanee web | La cartella `assets/` dell’elemento |
@@ -39,6 +40,7 @@ lanti lib import zotero
 ## Che cosa non viene importato {#left-out}
 
 - Gli elementi nel cestino di Zotero e i feed.
+- Gli stili di citazione che hai aggiunto tu a Zotero. Lanti ne comprende più di 11.000. Per aggiungerne un altro, trascina il suo file `.csl` sulla finestra.
 - I file che non si trovano. L’elemento viene importato lo stesso, e il risultato dice che cosa manca. Puoi [aggiungerli più tardi](#again).
 - Gli articoli che la tua libreria ha già, in base al DOI o all’ID arXiv, e per i libri all’ISBN. Dalla riga di comando, `--force` li importa comunque.
 

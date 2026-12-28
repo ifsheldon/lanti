@@ -18,7 +18,7 @@ Pilih teks, lalu klik “Sorot” di bilah alat. Atau pilih alatnya dulu, baru t
 - **Pada halaman:** catatan, gambar, persegi panjang, elips, garis, panah, kotak teks
 - **Pengukuran:** panjang, keliling, luas, jumlah. Jika halamannya digambar dengan skala, pilih dulu “Atur skala…”
 
-Klik sebuah anotasi untuk mengubah warnanya, menulis komentar, atau menghapusnya. Di “Warna lain…” Anda dapat meracik warna sendiri. Tekan ⌘Z (Ctrl+Z) untuk mengurungkan.
+Klik sebuah anotasi untuk mengubah warnanya, menulis komentar, atau menghapusnya. Di “Warna lain…” Anda dapat meracik warna sendiri. Seret salah satu ujung sorotan untuk mencakup lebih banyak atau lebih sedikit teks, atau sudut sebuah bentuk untuk mengubah ukurannya. Tekan ⌘Z (Ctrl+Z) untuk mengurungkan.
 
 ![Makalah yang sedang dibaca, dengan beberapa sorotan](/pics/en-read1-light.webp)
 
@@ -76,3 +76,4 @@ Lanti juga merupakan editor PDF lengkap: ubah teks dan tabel, tambahkan gambar, 
 - **PDF lain:** edit dan simpan langsung.
 - **Versi PDF yang lebih baru:** “Edit › Ganti halaman…” menempatkan halamannya di posisi halaman lama dan mempertahankan anotasi Anda di sana.
 - **Membandingkan dua versi:** “Tampilan › Split view › Tumpang tindih dengan…” menumpuk keduanya. Yang hanya ada di versi lama berwarna merah, yang hanya ada di versi baru berwarna biru.
+- **Teks yang tidak terlihat:** “Alat › Tampilkan teks tersembunyi” mendaftar kata-kata yang ada di file tetapi tidak tampak di halamannya.

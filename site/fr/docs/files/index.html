@@ -132,6 +132,7 @@
 <div class="table"><table>
 <thead><tr><th>Fichier</th><th>Contenu</th><th>Puis-je le modifier ?</th></tr></thead>
 <tbody>
+<tr><td><code>lanti.toml</code></td><td>Le nom du projet, son style de citation et d’autres réglages</td><td>Oui</td></tr>
 <tr><td><code>KEY.pdf</code></td><td>L’article</td><td>Mieux vaut éviter : les annotations ne seraient plus au bon endroit</td></tr>
 <tr><td><code>ref.bib</code></td><td>Une entrée BibTeX</td><td>Oui</td></tr>
 <tr><td><code>metadata.toml</code></td><td>Étiquettes et date d’ajout</td><td>Oui</td></tr>
@@ -144,6 +145,23 @@
 <p>Après une modification, vérifiez que tout reste lisible :</p>
 <pre class="run"><code>lanti lib check</code></pre>
 <p>Changez une clé de citation dans l’app ou avec <code>lanti lib rename</code>, pas en renommant le dossier : la clé est écrite dans plusieurs des fichiers.</p>
+<h2 id="project"><a href="#project">Les réglages du projet</a></h2>
+<pre><code>name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]</code></pre>
+<p>C’est le fichier <code>lanti.toml</code>. Toutes ses lignes sont facultatives, et un fichier vide suffit.</p>
+<ul>
+<li><code>name</code> est le nom du projet dans l’app. Sans lui, c’est celui du dossier.</li>
+<li><code>refs</code> donne les dossiers où sont les articles.</li>
+<li><code>style</code> est le style de citation, pour que tous ceux qui ont le projet obtiennent les mêmes citations. Si Lanti ne fournit pas ce style, placez son fichier <code>.csl</code> à côté de <code>lanti.toml</code> et écrivez ici le nom du fichier.</li>
+<li><code>locale</code> est la langue des citations, pour les styles qui n’en fixent pas.</li>
+<li><code>related</code> contient les <a href="/fr/docs/library/#related">articles associés</a>, un groupe par ligne.</li>
+</ul>
+<p>Les commentaires que vous y écrivez sont conservés.</p>
 <h2 id="bib"><a href="#bib">Informations</a></h2>
 <pre><code>@misc{vaswani2017attention,
   author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
@@ -193,6 +211,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><a href="#layout">À quoi il ressemble</a></li>
 <li><a href="#each">Chaque fichier</a></li>
+<li><a href="#project">Les réglages du projet</a></li>
 <li><a href="#bib">Informations</a></li>
 <li><a href="#metadata">Étiquettes</a></li>
 <li><a href="#annotations">Annotations</a></li>

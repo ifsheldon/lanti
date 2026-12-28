@@ -28,6 +28,7 @@ lanti skill install
 - “@vaswani2017attention पढ़ो, जहाँ ट्रेनिंग की लागत की बात है उसे हाइलाइट करो और एक टिप्पणी जोड़ दो।”
 - “draft.tex का हर उद्धरण जाँचो। क्या पेपर में सचमुच यही लिखा है?”
 - “जो पेपर मैंने अभी नहीं पढ़े, उन्हें विषय के हिसाब से संग्रहों में बाँट दो।”
+- “draft.md में उद्धृत पेपरों की APA शैली में संदर्भ सूची बना दो।”
 
 ## एक वाक्य हाइलाइट करें {#annotate}
 
@@ -55,6 +56,16 @@ lanti annotations @vaswani2017attention
 lanti annotate edit @vaswani2017attention --id ID --text "अनुभाग 3 का समर्थन करता है"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+## संदर्भ सूची बनाना {#cite}
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+पहली कमांड आपके बताए पेपरों की संदर्भ सूची लिखती है, या कोई न बताने पर पूरे प्रोजेक्ट की। `--style` न देने पर प्रोजेक्ट की शैली लगती है, और वह तय न हो तो APA। दूसरी कमांड शैली को उसके नाम से खोजती है।
 
 ## फ़ाइलें पढ़ना और लिखना {#files}
 

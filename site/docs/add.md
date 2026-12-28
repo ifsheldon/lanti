@@ -70,6 +70,8 @@ If a PDF isn’t recognised, or you’re offline when you add it, it’s added a
 
 A DOI, arXiv ID or ISBN needs the network. If you’re offline, nothing is added, and you can click “Try again” later.
 
+You can also drop or paste something that isn’t a reference, such as a picture or a Word document. Lanti asks first, then makes an item of it for you to complete.
+
 The citation key doesn’t change by itself afterwards. Lanti asks whether you want the new one.
 
 ## Papers you already have {#duplicates}

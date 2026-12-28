@@ -131,6 +131,7 @@
 <div class="table"><table>
 <thead><tr><th>파일</th><th>내용</th><th>편집해도 되나요?</th></tr></thead>
 <tbody>
+<tr><td><code>lanti.toml</code></td><td>프로젝트의 이름, 인용 스타일, 그 밖의 설정</td><td>예</td></tr>
 <tr><td><code>KEY.pdf</code></td><td>논문</td><td>하지 않는 편이 좋습니다. 주석의 위치가 어긋납니다</td></tr>
 <tr><td><code>ref.bib</code></td><td>BibTeX 항목 하나</td><td>예</td></tr>
 <tr><td><code>metadata.toml</code></td><td>태그와 추가한 날짜</td><td>예</td></tr>
@@ -143,6 +144,23 @@
 <p>편집한 뒤에는 모든 파일이 제대로 읽히는지 확인하세요.</p>
 <pre class="run"><code>lanti lib check</code></pre>
 <p>인용 키는 폴더 이름을 바꾸지 말고 앱이나 <code>lanti lib rename</code>으로 바꾸세요. 키가 여러 파일에 적혀 있기 때문입니다.</p>
+<h2 id="project"><a href="#project">프로젝트 설정</a></h2>
+<pre><code>name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]</code></pre>
+<p><code>lanti.toml</code>의 내용입니다. 어느 줄이든 없어도 되고, 빈 파일이어도 됩니다.</p>
+<ul>
+<li><code>name</code>은 앱에 표시되는 프로젝트 이름입니다. 없으면 폴더 이름을 씁니다.</li>
+<li><code>refs</code>는 논문이 들어 있는 폴더입니다.</li>
+<li><code>style</code>은 인용 스타일입니다. 적어 두면 이 프로젝트를 쓰는 모두의 인용이 똑같아집니다. Lanti에 들어 있지 않은 스타일을 쓰려면 그 <code>.csl</code> 파일을 <code>lanti.toml</code> 옆에 두고 여기에 파일 이름을 적으세요.</li>
+<li><code>locale</code>은 인용에 쓰는 언어입니다. 스타일에 정해진 언어가 없을 때 쓰입니다.</li>
+<li><code>related</code>에는 <a href="/ko/docs/library/#related">서로 관련된 논문</a>이 한 줄에 한 묶음씩 들어갑니다.</li>
+</ul>
+<p>직접 적어 넣은 설명은 그대로 남습니다.</p>
 <h2 id="bib"><a href="#bib">세부 정보</a></h2>
 <pre><code>@misc{vaswani2017attention,
   author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
@@ -192,6 +210,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><a href="#layout">폴더의 구조</a></li>
 <li><a href="#each">각 파일</a></li>
+<li><a href="#project">프로젝트 설정</a></li>
 <li><a href="#bib">세부 정보</a></li>
 <li><a href="#metadata">태그</a></li>
 <li><a href="#annotations">주석</a></li>

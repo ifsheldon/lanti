@@ -34,7 +34,7 @@ Kendiniz sürüklediğiniz PDF’lerin adresi yoktur, onları başka bir yolla g
 
 ## Başkalarıyla paylaşma {#share}
 
-Klasörü veya Git deposunu paylaşın. Her ek açıklamada ekleyenin adı yazar; bu ad “Ayarlar › Genel” bölümündeki addır. Lanti’de birlikte çalışmaya yönelik başka bir özellik yoktur.
+Klasörü veya Git deposunu paylaşın. Her ek açıklamada ekleyenin adı yazar; bu ad “Ayarlar › Genel” bölümündeki addır. Projenin bir [atıf stili](/tr/docs/files/#project) varsa herkesin atıfları aynı görünür. Lanti’de birlikte çalışmaya yönelik başka bir özellik yoktur.
 
 ## Taşınmayanlar {#local}
 

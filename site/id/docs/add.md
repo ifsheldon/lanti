@@ -70,6 +70,8 @@ Jika PDF tidak dikenali, atau Anda sedang offline saat menambahkannya, PDF itu t
 
 DOI, ID arXiv, dan ISBN memerlukan jaringan. Jika Anda sedang offline, tidak ada yang ditambahkan, dan Anda dapat mengeklik “Coba lagi” nanti.
 
+Anda juga dapat menyeret atau menempelkan sesuatu yang bukan referensi, misalnya gambar atau dokumen Word. Lanti bertanya dulu, lalu membuatkan item yang perlu Anda lengkapi.
+
 Setelah itu, kunci sitasi tidak berubah sendiri. Lanti menanyakan apakah Anda ingin memakai kunci yang baru.
 
 ## Makalah yang sudah Anda punya {#duplicates}

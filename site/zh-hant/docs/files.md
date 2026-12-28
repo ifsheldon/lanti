@@ -27,6 +27,7 @@ my-research/
 
 | 檔案 | 內容 | 可以自己改嗎？ |
 |---|---|---|
+| `lanti.toml` | 專案的名稱、引文樣式和其他設定 | 可以 |
 | `KEY.pdf` | 論文 | 最好不要，標注的位置會對不上 |
 | `ref.bib` | 一個 BibTeX 條目 | 可以 |
 | `metadata.toml` | 標籤和加入時間 | 可以 |
@@ -43,6 +44,28 @@ lanti lib check
 ```
 
 更改引用鍵要在 App 裡改，或者用 `lanti lib rename`，不要直接改資料夾的名稱，因為有好幾個檔案裡都寫著這個鍵。
+
+## 專案的設定 {#project}
+
+```toml
+name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]
+```
+
+這是 `lanti.toml`。每一行都可以不寫，空的檔案也行。
+
+- `name` 是專案在 App 裡的名稱，沒有寫就用資料夾的名稱。
+- `refs` 是放論文的資料夾。
+- `style` 是引文樣式。寫上以後，每個有這個專案的人排出來的引用都一樣。要用蘭亭沒有內建的樣式，把它的 `.csl` 檔案放在 `lanti.toml` 旁邊，這裡寫檔案名稱。
+- `locale` 是引用用的語言，樣式自己沒有規定時才會看它。
+- `related` 是[互相關聯的論文](/zh-hant/docs/library/#related)，一行一組。
+
+你寫在裡面的註解會保留。
 
 ## 書目資訊 {#bib}
 

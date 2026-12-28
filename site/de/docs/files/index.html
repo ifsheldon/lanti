@@ -132,6 +132,7 @@
 <div class="table"><table>
 <thead><tr><th>Datei</th><th>Was darin steht</th><th>Kann ich sie bearbeiten?</th></tr></thead>
 <tbody>
+<tr><td><code>lanti.toml</code></td><td>Name, Zitierstil und andere Einstellungen des Projekts</td><td>Ja</td></tr>
 <tr><td><code>KEY.pdf</code></td><td>Der Artikel</td><td>Besser nicht: Die Anmerkungen säßen nicht mehr an der richtigen Stelle</td></tr>
 <tr><td><code>ref.bib</code></td><td>Ein BibTeX-Eintrag</td><td>Ja</td></tr>
 <tr><td><code>metadata.toml</code></td><td>Schlagwörter und wann der Artikel hinzugefügt wurde</td><td>Ja</td></tr>
@@ -144,6 +145,23 @@
 <p>Prüfe nach dem Bearbeiten, ob sich noch alles lesen lässt:</p>
 <pre class="run"><code>lanti lib check</code></pre>
 <p>Ändere einen Zitierschlüssel in der App oder mit <code>lanti lib rename</code>, nicht durch Umbenennen des Ordners: Der Schlüssel steht in mehreren der Dateien.</p>
+<h2 id="project"><a href="#project">Die Einstellungen des Projekts</a></h2>
+<pre><code>name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]</code></pre>
+<p>Das ist <code>lanti.toml</code>. Jede Zeile ist optional, auch eine leere Datei genügt.</p>
+<ul>
+<li><code>name</code> ist der Name des Projekts in der App. Fehlt er, gilt der Name des Ordners.</li>
+<li><code>refs</code> sind die Ordner, in denen die Artikel liegen.</li>
+<li><code>style</code> ist der Zitierstil. So bekommen alle, die das Projekt haben, dieselben Zitationen. Für einen Stil, den Lanti nicht mitbringt, legst du seine <code>.csl</code>-Datei neben <code>lanti.toml</code> und schreibst hier ihren Namen hin.</li>
+<li><code>locale</code> ist die Sprache der Zitationen, falls der Stil keine eigene festlegt.</li>
+<li><code>related</code> enthält die <a href="/de/docs/library/#related">zugehörigen Artikel</a>, eine Gruppe pro Zeile.</li>
+</ul>
+<p>Kommentare, die du hineinschreibst, bleiben erhalten.</p>
 <h2 id="bib"><a href="#bib">Bibliografische Angaben</a></h2>
 <pre><code>@misc{vaswani2017attention,
   author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
@@ -193,6 +211,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><a href="#layout">So sieht er aus</a></li>
 <li><a href="#each">Die einzelnen Dateien</a></li>
+<li><a href="#project">Die Einstellungen des Projekts</a></li>
 <li><a href="#bib">Bibliografische Angaben</a></li>
 <li><a href="#metadata">Schlagwörter</a></li>
 <li><a href="#annotations">Anmerkungen</a></li>

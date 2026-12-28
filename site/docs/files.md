@@ -27,6 +27,7 @@ Your manuscript and code can be in the project folder too. Lanti only looks afte
 
 | File | What’s in it | Can I edit it? |
 |---|---|---|
+| `lanti.toml` | The project’s name, citation style and other settings | Yes |
 | `KEY.pdf` | The paper | Better not: annotations would no longer be in the right place |
 | `ref.bib` | One BibTeX entry | Yes |
 | `metadata.toml` | Tags and when it was added | Yes |
@@ -43,6 +44,28 @@ lanti lib check
 ```
 
 Change a citation key in the app or with `lanti lib rename`, not by renaming the folder: the key is written in several of the files.
+
+## The project’s settings {#project}
+
+```toml
+name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]
+```
+
+This is `lanti.toml`. Every line is optional, and an empty file will do.
+
+- `name` is what the app calls the project. Without it, that’s the folder’s name.
+- `refs` are the folders with the papers in them.
+- `style` is the citation style, so that everyone who has the project gets the same citations. For a style that doesn’t come with Lanti, put its `.csl` file beside `lanti.toml` and write the file’s name here.
+- `locale` is the language of citations, for styles that don’t set their own.
+- `related` has the [papers you’ve related](/docs/library/#related), a group to a line.
+
+Comments you write in it are kept.
 
 ## Details {#bib}
 

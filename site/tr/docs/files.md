@@ -27,6 +27,7 @@ Kendi metniniz ve kodunuz da proje klasöründe durabilir. Lanti yalnızca `refs
 
 | Dosya | İçinde ne var | Düzenleyebilir miyim? |
 |---|---|---|
+| `lanti.toml` | Projenin adı, atıf stili ve öbür ayarları | Evet |
 | `KEY.pdf` | Makale | Düzenlemeseniz iyi olur: ek açıklamaların yeri kayar |
 | `ref.bib` | Tek bir BibTeX kaydı | Evet |
 | `metadata.toml` | Etiketler ve eklenme zamanı | Evet |
@@ -43,6 +44,28 @@ lanti lib check
 ```
 
 Atıf anahtarını klasörün adını değiştirerek değil, uygulamada veya `lanti lib rename` ile değiştirin: anahtar birkaç dosyanın içinde de yazılıdır.
+
+## Projenin ayarları {#project}
+
+```toml
+name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]
+```
+
+Bu, `lanti.toml` dosyasıdır. Her satırı isteğe bağlıdır, boş bir dosya da yeter.
+
+- `name`, projenin uygulamadaki adıdır. Yoksa klasörün adı kullanılır.
+- `refs`, makalelerin bulunduğu klasörlerdir.
+- `style`, atıf stilidir; böylece projesi olan herkes aynı atıfları elde eder. Lanti ile gelmeyen bir stil için `.csl` dosyasını `lanti.toml` dosyasının yanına koyun ve buraya dosyanın adını yazın.
+- `locale`, kendi dilini belirlemeyen stillerde atıfların dilidir.
+- `related`, [ilişkilendirdiğiniz makaleleri](/tr/docs/library/#related) içerir, her satırda bir grup.
+
+İçine yazdığınız yorumlar korunur.
 
 ## Künye bilgileri {#bib}
 

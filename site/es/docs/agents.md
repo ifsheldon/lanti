@@ -28,6 +28,7 @@ Abre tu agente en la carpeta del proyecto y pídele las cosas con tus palabras:
 - «Lee @vaswani2017attention, resalta dónde habla del coste de entrenamiento y añade un comentario.»
 - «Revisa todas las citas de draft.tex. ¿De verdad dice eso el artículo?»
 - «Ordena en colecciones por tema los artículos que no he leído.»
+- «Haz una bibliografía en APA con los artículos citados en draft.md.»
 
 ## Resaltar una frase {#annotate}
 
@@ -55,6 +56,16 @@ Cada una tiene un ID en esa lista. Úsalo para cambiarla o eliminarla:
 lanti annotate edit @vaswani2017attention --id ID --text "apoya la sección 3"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+## Hacer una bibliografía {#cite}
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+El primer comando escribe la bibliografía de los artículos que indiques, o de todo el proyecto si no indicas ninguno. Sin `--style` usa el estilo del proyecto y, si no tiene, APA. El segundo busca un estilo por su nombre.
 
 ## Leer y escribir los archivos {#files}
 

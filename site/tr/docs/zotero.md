@@ -28,6 +28,7 @@ lanti lib import zotero
 | Atıf anahtarları | Zotero’daki veya Better BibTeX’teki anahtarlar mümkün olduğunca korunur. Diğerleri yeniden oluşturulur ve sonuçta listelenir |
 | Eklediğiniz etiketler | Etiketler |
 | Otomatik etiketler | BibTeX’teki `keywords` alanı |
+| İlişkili ögeler | [İlgili makaleler](/tr/docs/library/#related) |
 | Makalenin PDF’si | `KEY.pdf` |
 | Diğer PDF, EPUB ve belgeler | Öğenin ekleri |
 | Videolar, ses kayıtları, resimler, web sayfası görüntüleri | Öğenin `assets/` klasörü |
@@ -39,6 +40,7 @@ lanti lib import zotero
 ## Gelmeyenler {#left-out}
 
 - Zotero’nun çöp kutusundaki öğeler ve RSS akışları.
+- Zotero’ya kendi eklediğiniz atıf stilleri. Lanti 11.000’den fazla stille gelir. Başka birini eklemek için `.csl` dosyasını pencereye bırakın.
 - Bulunamayan dosyalar. Öğe yine gelir, eksik dosya sonuçta belirtilir. [Sonradan ekleyebilirsiniz](#again).
 - Kitaplığınızda zaten olan makaleler; bunlar DOI’ye veya arXiv kimliğine, kitaplar ISBN’ye göre saptanır. Komut satırında `--force` bunları da getirir.
 

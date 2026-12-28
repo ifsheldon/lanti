@@ -133,6 +133,7 @@ lanti lib import zotero</code></pre>
 <tr><td>인용 키</td><td>Zotero나 Better BibTeX의 키는 가능하면 그대로 둡니다. 나머지는 새로 만들고 결과에 표시합니다</td></tr>
 <tr><td>직접 추가한 태그</td><td>태그</td></tr>
 <tr><td>자동 태그</td><td>BibTeX의 <code>keywords</code> 필드</td></tr>
+<tr><td>관련 항목</td><td><a href="/ko/docs/library/#related">관련 논문</a></td></tr>
 <tr><td>논문 PDF</td><td><code>KEY.pdf</code></td></tr>
 <tr><td>다른 PDF, EPUB, 문서</td><td>항목의 첨부 파일</td></tr>
 <tr><td>동영상, 녹음, 이미지, 웹 스냅샷</td><td>항목의 <code>assets/</code> 폴더</td></tr>
@@ -144,6 +145,7 @@ lanti lib import zotero</code></pre>
 <h2 id="left-out"><a href="#left-out">가져오지 않는 것</a></h2>
 <ul>
 <li>Zotero 휴지통에 있는 항목과 피드.</li>
+<li>Zotero에 직접 추가한 인용 스타일. Lanti에는 11,000개가 넘는 스타일이 들어 있습니다. 다른 스타일을 추가하려면 그 <code>.csl</code> 파일을 창에 끌어다 놓으세요.</li>
 <li>찾을 수 없는 파일. 항목은 그대로 가져오고, 빠진 파일은 결과에 표시합니다. <a href="#again">나중에 추가</a>할 수 있습니다.</li>
 <li>라이브러리에 이미 있는 논문. DOI나 arXiv ID로, 책은 ISBN으로 판단합니다. 명령줄에서 <code>--force</code>를 쓰면 그래도 가져옵니다.</li>
 </ul>

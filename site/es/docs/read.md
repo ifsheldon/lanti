@@ -18,7 +18,7 @@ Selecciona un texto y haz clic en «Resaltar» en la barra de herramientas. O el
 - **En la página:** nota, dibujo, rectángulo, elipse, línea, flecha, cuadro de texto
 - **Medidas:** longitud, perímetro, área, recuento. Si la página está dibujada a escala, elige antes «Establecer escala…»
 
-Haz clic en una anotación para cambiar su color, escribir un comentario o eliminarla. Con «Otro color…» puedes crear el tuyo. ⌘Z (Ctrl+Z) deshace.
+Haz clic en una anotación para cambiar su color, escribir un comentario o eliminarla. Con «Otro color…» puedes crear el tuyo. Arrastra un extremo de un resaltado para abarcar más o menos texto, o la esquina de una forma para cambiar su tamaño. ⌘Z (Ctrl+Z) deshace.
 
 ![Un artículo abierto para leer, con algunos resaltados](/pics/en-read1-light.webp)
 
@@ -76,3 +76,4 @@ Lanti es también un editor de PDF completo: cambia texto y tablas, añade imág
 - **Otros PDF:** edítalos y guárdalos directamente.
 - **Una versión más reciente de un PDF:** «Edición › Reemplazar páginas…» pone sus páginas en lugar de las antiguas y conserva lo que anotaste en ellas.
 - **Comparar dos versiones:** «Visualización › Vista dividida › Superponer con…» pone una sobre otra. En rojo, lo que solo está en la antigua; en azul, lo que solo está en la nueva.
+- **Texto que no se ve:** «Herramientas › Mostrar texto oculto» enumera las palabras que están en el archivo pero no se ven en sus páginas.

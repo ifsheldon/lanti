@@ -133,6 +133,7 @@
 <div class="table"><table>
 <thead><tr><th>Файл</th><th>Что в нём</th><th>Можно ли править?</th></tr></thead>
 <tbody>
+<tr><td><code>lanti.toml</code></td><td>Название проекта, стиль цитирования и другие настройки</td><td>Да</td></tr>
 <tr><td><code>KEY.pdf</code></td><td>Статья</td><td>Лучше не надо: аннотации окажутся не на своих местах</td></tr>
 <tr><td><code>ref.bib</code></td><td>Одна запись BibTeX</td><td>Да</td></tr>
 <tr><td><code>metadata.toml</code></td><td>Метки и время добавления</td><td>Да</td></tr>
@@ -145,6 +146,23 @@
 <p>После правки проверьте, что всё по-прежнему читается:</p>
 <pre class="run"><code>lanti lib check</code></pre>
 <p>Меняйте ключ цитирования в приложении или командой <code>lanti lib rename</code>, а не переименованием папки: ключ записан сразу в нескольких файлах.</p>
+<h2 id="project"><a href="#project">Настройки проекта</a></h2>
+<pre><code>name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]</code></pre>
+<p>Это файл <code>lanti.toml</code>. Любую строку можно опустить, подойдёт и пустой файл.</p>
+<ul>
+<li><code>name</code> — название проекта в приложении. Если его нет, берётся имя папки.</li>
+<li><code>refs</code> — папки, в которых лежат статьи.</li>
+<li><code>style</code> — стиль цитирования: с ним ссылки одинаковы у всех, у кого есть проект. Если нужного стиля в Lanti нет, положите его файл <code>.csl</code> рядом с <code>lanti.toml</code> и укажите здесь имя файла.</li>
+<li><code>locale</code> — язык ссылок для стилей, в которых он не задан.</li>
+<li><code>related</code> — <a href="/ru/docs/library/#related">связанные статьи</a>, по группе в строке.</li>
+</ul>
+<p>Комментарии, которые вы в него пишете, сохраняются.</p>
 <h2 id="bib"><a href="#bib">Сведения</a></h2>
 <pre><code>@misc{vaswani2017attention,
   author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
@@ -194,6 +212,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><a href="#layout">Как она устроена</a></li>
 <li><a href="#each">Все файлы</a></li>
+<li><a href="#project">Настройки проекта</a></li>
 <li><a href="#bib">Сведения</a></li>
 <li><a href="#metadata">Метки</a></li>
 <li><a href="#annotations">Аннотации</a></li>

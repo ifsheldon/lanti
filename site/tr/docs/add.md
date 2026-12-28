@@ -70,6 +70,8 @@ Bir PDF tanınamazsa ya da eklediğiniz sırada çevrimdışıysanız PDF yine e
 
 DOI, arXiv kimliği ve ISBN için internet gerekir. Çevrimdışıysanız hiçbir şey eklenmez, daha sonra “Yeniden dene”yi tıklayabilirsiniz.
 
+Kaynak olmayan bir şeyi de, örneğin bir resmi veya Word belgesini, sürükleyebilir ya da yapıştırabilirsiniz. Lanti önce sorar, sonra onun için tamamlayacağınız bir öge oluşturur.
+
 Atıf anahtarı sonradan kendiliğinden değişmez. Lanti yenisini isteyip istemediğinizi sorar.
 
 ## Zaten sizde olan makaleler {#duplicates}

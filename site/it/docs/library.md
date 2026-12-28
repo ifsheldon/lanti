@@ -64,7 +64,7 @@ Fai clic su un’intestazione per ordinare, trascinala per spostare la colonna.
 
 Fai clic su un campo qualsiasi per modificarlo. Viene salvato appena hai finito. Fai clic destro sul nome di un campo per scegliere quali mostrare.
 
-Se selezioni più articoli (con Shift e clic, o ⌘/Ctrl e clic), puoi copiarne insieme il BibTeX o le chiavi di citazione, oppure segnarli come letti.
+Se selezioni più articoli (con Shift e clic, o ⌘/Ctrl e clic), puoi copiarne insieme il BibTeX, le chiavi di citazione o la bibliografia, esportarli, assegnare loro dei tag oppure segnarli come letti.
 
 ## Articoli correlati {#related}
 

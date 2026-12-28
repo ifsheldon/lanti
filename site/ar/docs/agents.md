@@ -28,6 +28,7 @@ lanti skill install
 - «اقرأ ‎@vaswani2017attention، وظلّل الموضع الذي يتحدث عن تكلفة التدريب وأضف تعليقًا.»
 - «تحقق من كل استشهاد في draft.tex. هل تقول الورقة ذلك فعلًا؟»
 - «وزّع الأوراق التي لم أقرأها على مجموعات حسب الموضوع.»
+- «أعدّ قائمة مراجع بنمط APA للأوراق المستشهد بها في draft.md.»
 
 ## تظليل جملة {#annotate}
 
@@ -55,6 +56,16 @@ lanti annotations @vaswani2017attention
 lanti annotate edit @vaswani2017attention --id ID --text "يدعم القسم 3"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+## إعداد قائمة مراجع {#cite}
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+يكتب الأمر الأول قائمة مراجع للأوراق التي تذكرها، أو للمشروع كله إن لم تذكر شيئًا. ومن دون `--style` يُستخدم نمط المشروع، فإن لم يكن له نمط فنمط APA. أما الأمر الثاني فيعثر على نمط باسمه.
 
 ## قراءة الملفات وكتابتها {#files}
 

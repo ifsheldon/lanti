@@ -64,7 +64,7 @@ Haz clic en un encabezado para ordenar, y arrástralo para mover la columna.
 
 Haz clic en cualquier campo para cambiarlo. Se guarda en cuanto terminas. Haz clic derecho en el nombre de un campo para elegir cuáles se muestran.
 
-Con varios artículos seleccionados (clic con Shift, o con ⌘/Ctrl), puedes copiar a la vez su BibTeX o sus claves de cita, o marcarlos como leídos.
+Con varios artículos seleccionados (clic con Shift, o con ⌘/Ctrl), puedes copiar a la vez su BibTeX, sus claves de cita o su bibliografía, exportarlos, etiquetarlos o marcarlos como leídos.
 
 ## Artículos relacionados {#related}
 

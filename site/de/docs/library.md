@@ -64,7 +64,7 @@ Ein Klick auf den Spaltenkopf sortiert, durch Ziehen verschiebst du die Spalte.
 
 Klicke auf ein Feld, um es zu ändern. Gespeichert wird, sobald du fertig bist. Klicke mit der rechten Maustaste auf einen Feldnamen, um zu wählen, welche Felder zu sehen sind.
 
-Sind mehrere Artikel ausgewählt (Klick mit gedrückter Umschalttaste oder mit ⌘/Ctrl), kannst du ihr BibTeX oder ihre Zitierschlüssel zusammen kopieren oder sie als gelesen markieren.
+Sind mehrere Artikel ausgewählt (Klick mit gedrückter Umschalttaste oder mit ⌘/Ctrl), kannst du ihr BibTeX, ihre Zitierschlüssel oder ihre Literaturangaben zusammen kopieren, sie exportieren, mit Schlagwörtern versehen oder als gelesen markieren.
 
 ## Zugehörige Artikel {#related}
 

@@ -93,7 +93,7 @@ Quando riapri l’articolo, ti ritrovi dove eri rimasto. Gli articoli che stai l
 
 ### Citare
 
-Torna nella libreria, seleziona l’articolo, fai clic su “Copia BibTeX” o “Copia chiave di citazione” nei dettagli a destra e incolla nel testo che stai scrivendo. Per avere tutto il progetto in una volta, scegli “File › Esporta BibTeX…”. Trovi altro in [Citare](https://lanti.reify.ing/it/docs/cite/).
+Torna nella libreria, seleziona l’articolo, fai clic su “Copia BibTeX” o “Copia chiave di citazione” nei dettagli a destra e incolla nel testo che stai scrivendo. Per Word, fai clic destro sull’articolo e scegli “Copia come › Bibliografia”: incolli un riferimento già formattato. Per avere tutto il progetto in una volta, scegli “File › Esporta BibTeX…”. Trovi altro in [Citare](https://lanti.reify.ing/it/docs/cite/).
 
 ### Come continuare
 
@@ -132,6 +132,7 @@ lanti lib import zotero
 | Chiavi di citazione | Quelle di Zotero o di Better BibTeX vengono mantenute quando è possibile. Le altre vengono create da capo, e il risultato le elenca |
 | Tag aggiunti da te | Tag |
 | Tag automatici | Il campo `keywords` nel BibTeX |
+| Elementi correlati | [Articoli correlati](https://lanti.reify.ing/it/docs/library/#related) |
 | Il PDF dell’articolo | `KEY.pdf` |
 | Altri PDF, EPUB, documenti | Gli allegati dell’elemento |
 | Video, registrazioni, immagini, istantanee web | La cartella `assets/` dell’elemento |
@@ -143,6 +144,7 @@ lanti lib import zotero
 ### Che cosa non viene importato
 
 - Gli elementi nel cestino di Zotero e i feed.
+- Gli stili di citazione che hai aggiunto tu a Zotero. Lanti ne comprende più di 11.000. Per aggiungerne un altro, trascina il suo file `.csl` sulla finestra.
 - I file che non si trovano. L’elemento viene importato lo stesso, e il risultato dice che cosa manca. Puoi [aggiungerli più tardi](#again).
 - Gli articoli che la tua libreria ha già, in base al DOI o all’ID arXiv, e per i libri all’ISBN. Dalla riga di comando, `--force` li importa comunque.
 
@@ -221,6 +223,8 @@ Se un PDF non viene riconosciuto, o se sei offline quando lo aggiungi, viene agg
 - compila tu i dati.
 
 Per un DOI, un ID arXiv o un ISBN serve la rete. Se sei offline non viene aggiunto nulla, e puoi fare clic su “Riprova” più tardi.
+
+Puoi anche trascinare o incollare qualcosa che non è un riferimento, come un’immagine o un documento Word. Lanti prima chiede, poi ne fa un elemento da completare.
 
 In seguito la chiave di citazione non cambia da sola: Lanti ti chiede se vuoi quella nuova.
 
@@ -354,7 +358,7 @@ Fai clic su un’intestazione per ordinare, trascinala per spostare la colonna.
 
 Fai clic su un campo qualsiasi per modificarlo. Viene salvato appena hai finito. Fai clic destro sul nome di un campo per scegliere quali mostrare.
 
-Se selezioni più articoli (con Shift e clic, o ⌘/Ctrl e clic), puoi copiarne insieme il BibTeX o le chiavi di citazione, oppure segnarli come letti.
+Se selezioni più articoli (con Shift e clic, o ⌘/Ctrl e clic), puoi copiarne insieme il BibTeX, le chiavi di citazione o la bibliografia, esportarli, assegnare loro dei tag oppure segnarli come letti.
 
 ### Articoli correlati
 
@@ -400,7 +404,7 @@ Seleziona del testo e fai clic su “Evidenzia” nella barra degli strumenti. O
 - **Sulla pagina:** nota, disegno, rettangolo, ellisse, linea, freccia, casella di testo
 - **Misure:** lunghezza, perimetro, area, conteggio. Se la pagina è disegnata in scala, scegli prima “Imposta scala…”
 
-Fai clic su un’annotazione per cambiarne il colore, scrivere un commento o eliminarla. Con “Altro colore…” ne componi uno tuo. ⌘Z (Ctrl+Z) annulla.
+Fai clic su un’annotazione per cambiarne il colore, scrivere un commento o eliminarla. Con “Altro colore…” ne componi uno tuo. Trascina un’estremità di un’evidenziazione per includere più o meno testo, o l’angolo di una forma per ridimensionarla. ⌘Z (Ctrl+Z) annulla.
 
 “Vista › Note” apre a destra un elenco di tutte le annotazioni, pagina per pagina, comprese quelle aggiunte dagli agenti. Se portano più di un nome, puoi mostrare solo quelle di uno.
 
@@ -456,6 +460,7 @@ Lanti è anche un editor PDF completo: puoi modificare testo e tabelle, aggiunge
 - **Altri PDF:** li modifichi e li salvi direttamente.
 - **Una versione più recente di un PDF:** “Modifica › Sostituisci pagine…” mette le sue pagine al posto delle vecchie e conserva ciò che vi avevi annotato.
 - **Confrontare due versioni:** “Vista › Split view › Sovrapponi con…” mette una sull’altra. In rosso ciò che è solo nella vecchia, in blu ciò che è solo nella nuova.
+- **Testo che non si vede:** “Strumenti › Mostra testo nascosto” elenca le parole che sono nel file ma non si vedono sulle sue pagine.
 
 ## Citare
 
@@ -562,6 +567,7 @@ Nella cartella del progetto possono stare anche il tuo manoscritto e il tuo codi
 
 | File | Che cosa contiene | Posso modificarlo? |
 |---|---|---|
+| `lanti.toml` | Il nome del progetto, lo stile di citazione e altre impostazioni | Sì |
 | `KEY.pdf` | L’articolo | Meglio di no: le annotazioni non sarebbero più al posto giusto |
 | `ref.bib` | Una voce BibTeX | Sì |
 | `metadata.toml` | I tag e la data di aggiunta | Sì |
@@ -578,6 +584,28 @@ lanti lib check
 ```
 
 Cambia una chiave di citazione dall’app o con `lanti lib rename`, non rinominando la cartella: la chiave è scritta in diversi file.
+
+### Le impostazioni del progetto
+
+```toml
+name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]
+```
+
+È il file `lanti.toml`. Ogni riga è facoltativa, e basta anche un file vuoto.
+
+- `name` è il nome del progetto nell’app. Se manca, vale quello della cartella.
+- `refs` sono le cartelle in cui si trovano gli articoli.
+- `style` è lo stile di citazione, così chiunque abbia il progetto ottiene le stesse citazioni. Per uno stile che Lanti non comprende, metti il suo file `.csl` accanto a `lanti.toml` e scrivi qui il nome del file.
+- `locale` è la lingua delle citazioni, per gli stili che non ne fissano una.
+- `related` contiene gli [articoli correlati](https://lanti.reify.ing/it/docs/library/#related), un gruppo per riga.
+
+I commenti che ci scrivi vengono conservati.
 
 ### Dati bibliografici
 
@@ -680,7 +708,7 @@ I PDF che hai trascinato tu non hanno un indirizzo, quindi mandali in un altro m
 
 ### Condividere con altri
 
-Condividi la cartella o il repository Git. Ogni annotazione dice chi l’ha aggiunta, con il nome indicato in “Impostazioni › Generali”. Lanti non ha altre funzioni per lavorare insieme.
+Condividi la cartella o il repository Git. Ogni annotazione dice chi l’ha aggiunta, con il nome indicato in “Impostazioni › Generali”. Se il progetto ha uno [stile di citazione](https://lanti.reify.ing/it/docs/files/#project), le citazioni sono uguali per tutti. Lanti non ha altre funzioni per lavorare insieme.
 
 ### Che cosa non si sposta
 
@@ -720,6 +748,7 @@ Apri il tuo agente nella cartella del progetto e chiedi con parole tue:
 - “Leggi @vaswani2017attention, evidenzia dove parla del costo dell’addestramento e aggiungi un commento.”
 - “Controlla tutte le citazioni in bozza.tex. L’articolo dice davvero così?”
 - “Dividi per argomento, in raccolte, gli articoli che non ho ancora letto.”
+- “Prepara una bibliografia in APA degli articoli citati in bozza.md.”
 
 ### Evidenziare una frase
 
@@ -747,6 +776,16 @@ Ognuna ha un ID in quell’elenco. Usalo per modificarla o eliminarla:
 lanti annotate edit @vaswani2017attention --id ID --text "sostiene la sezione 3"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+### Fare una bibliografia
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+Il primo comando scrive la bibliografia degli articoli che indichi, o di tutto il progetto se non ne indichi nessuno. Senza `--style` usa lo stile del progetto o, se non c’è, APA. Il secondo trova uno stile dal suo nome.
 
 ### Leggere e scrivere i file
 

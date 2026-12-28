@@ -131,6 +131,7 @@
 <li>“@vaswani2017attention makalesini oku, eğitim maliyetinden söz ettiği yeri vurgula ve bir yorum ekle.”</li>
 <li>“draft.tex içindeki her atfı denetle. Makale gerçekten bunu mu söylüyor?”</li>
 <li>“Okumadığım makaleleri konularına göre koleksiyonlara ayır.”</li>
+<li>“draft.md’de atıf yapılan makalelerin APA kaynakçasını hazırla.”</li>
 </ul>
 <h2 id="annotate"><a href="#annotate">Bir cümleyi vurgulama</a></h2>
 <pre class="run"><code>lanti annotate @vaswani2017attention --page 2 \
@@ -148,6 +149,11 @@
 <p>Bu listede her birinin bir kimliği vardır. Değiştirmek ya da silmek için onu kullanın:</p>
 <pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "3. bölümü destekliyor"
 lanti annotate delete @vaswani2017attention --id ID</code></pre>
+<h2 id="cite"><a href="#cite">Kaynakça hazırlama</a></h2>
+<pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature</code></pre>
+<p>İlk komut, belirttiğiniz makalelerin kaynakçasını yazar; hiçbirini belirtmezseniz projenin tamamınınkini yazar. <code>--style</code> verilmezse projenin stili, o da yoksa APA kullanılır. İkinci komut bir stili adıyla bulur.</p>
 <h2 id="files"><a href="#files">Dosyaları okuma ve yazma</a></h2>
 <p><code>lanti lib tag</code> makalelere etiket verir, etiketleri kaldırır ve yeniden adlandırır. Künye bilgilerini değiştirmek ya da not yazmak için ayrı komutlar yoktur. Aracılar <a href="/tr/docs/files/">proje klasöründeki</a> dosyaları doğrudan düzenler, sonra her şeyin yolunda olduğundan emin olmak için <code>lanti lib check</code> komutunu çalıştırır.</p>
 <h2 id="safety"><a href="#safety">Aracıların bozamayacağı şeyler</a></h2>
@@ -163,6 +169,7 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <li><a href="#setup">Kurulum</a></li>
 <li><a href="#try">Deneyin</a></li>
 <li><a href="#annotate">Bir cümleyi vurgulama</a></li>
+<li><a href="#cite">Kaynakça hazırlama</a></li>
 <li><a href="#files">Dosyaları okuma ve yazma</a></li>
 <li><a href="#safety">Aracıların bozamayacağı şeyler</a></li>
 </ul>

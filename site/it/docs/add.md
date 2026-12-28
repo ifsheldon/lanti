@@ -70,6 +70,8 @@ Se un PDF non viene riconosciuto, o se sei offline quando lo aggiungi, viene agg
 
 Per un DOI, un ID arXiv o un ISBN serve la rete. Se sei offline non viene aggiunto nulla, e puoi fare clic su “Riprova” più tardi.
 
+Puoi anche trascinare o incollare qualcosa che non è un riferimento, come un’immagine o un documento Word. Lanti prima chiede, poi ne fa un elemento da completare.
+
 In seguito la chiave di citazione non cambia da sola: Lanti ti chiede se vuoi quella nuova.
 
 ## Articoli che hai già {#duplicates}

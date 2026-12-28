@@ -132,6 +132,7 @@
 <div class="table"><table>
 <thead><tr><th>फ़ाइल</th><th>इसमें क्या है</th><th>क्या इसे बदल सकते हैं?</th></tr></thead>
 <tbody>
+<tr><td><code>lanti.toml</code></td><td>प्रोजेक्ट का नाम, उद्धरण शैली और दूसरी सेटिंग्स</td><td>हाँ</td></tr>
 <tr><td><code>KEY.pdf</code></td><td>पेपर</td><td>बेहतर है कि नहीं: एनोटेशन सही जगह पर नहीं रहेंगे</td></tr>
 <tr><td><code>ref.bib</code></td><td>एक BibTeX प्रविष्टि</td><td>हाँ</td></tr>
 <tr><td><code>metadata.toml</code></td><td>टैग और जोड़ने का समय</td><td>हाँ</td></tr>
@@ -144,6 +145,23 @@
 <p>बदलने के बाद जाँच लें कि सब कुछ अब भी ठीक से पढ़ा जाता है:</p>
 <pre class="run"><code>lanti lib check</code></pre>
 <p>उद्धरण कुंजी ऐप में या <code>lanti lib rename</code> से बदलें, फ़ोल्डर का नाम बदलकर नहीं: कुंजी कई फ़ाइलों में लिखी होती है।</p>
+<h2 id="project"><a href="#project">प्रोजेक्ट की सेटिंग्स</a></h2>
+<pre><code>name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]</code></pre>
+<p>यह <code>lanti.toml</code> है। इसकी कोई भी पंक्ति छोड़ी जा सकती है, और खाली फ़ाइल भी चलती है।</p>
+<ul>
+<li><code>name</code> ऐप में प्रोजेक्ट का नाम है। न हो, तो फ़ोल्डर का नाम इस्तेमाल होता है।</li>
+<li><code>refs</code> वे फ़ोल्डर हैं जिनमें पेपर रहते हैं।</li>
+<li><code>style</code> उद्धरण शैली है, ताकि जिनके पास यह प्रोजेक्ट हो उन सबको एक जैसे उद्धरण मिलें। जो शैली Lanti के साथ नहीं आती, उसकी <code>.csl</code> फ़ाइल <code>lanti.toml</code> के पास रखें और यहाँ फ़ाइल का नाम लिखें।</li>
+<li><code>locale</code> उद्धरणों की भाषा है, उन शैलियों के लिए जो अपनी भाषा तय नहीं करतीं।</li>
+<li><code>related</code> में <a href="/hi/docs/library/#related">संबंधित पेपर</a> होते हैं, हर पंक्ति में एक समूह।</li>
+</ul>
+<p>इसमें लिखी आपकी टिप्पणियाँ बनी रहती हैं।</p>
 <h2 id="bib"><a href="#bib">विवरण</a></h2>
 <pre><code>@misc{vaswani2017attention,
   author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
@@ -193,6 +211,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><a href="#layout">यह कैसा दिखता है</a></li>
 <li><a href="#each">हर फ़ाइल</a></li>
+<li><a href="#project">प्रोजेक्ट की सेटिंग्स</a></li>
 <li><a href="#bib">विवरण</a></li>
 <li><a href="#metadata">टैग</a></li>
 <li><a href="#annotations">एनोटेशन</a></li>

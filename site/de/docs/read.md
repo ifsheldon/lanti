@@ -18,7 +18,7 @@ Wähle Text aus und klicke in der Werkzeugleiste auf „Hervorheben“. Oder nim
 - **Auf der Seite:** Notiz, Zeichnung, Rechteck, Ellipse, Linie, Pfeil, Textfeld
 - **Messen:** Länge, Umfang, Fläche, Anzahl. Ist die Seite maßstäblich gezeichnet, wähle zuerst „Maßstab festlegen …“
 
-Klicke auf eine Anmerkung, um ihre Farbe zu ändern, einen Kommentar zu schreiben oder sie zu löschen. Mit „Andere Farbe …“ mischst du dir eine eigene. ⌘Z (Ctrl+Z) widerruft.
+Klicke auf eine Anmerkung, um ihre Farbe zu ändern, einen Kommentar zu schreiben oder sie zu löschen. Mit „Andere Farbe …“ mischst du dir eine eigene. Zieh an einem Ende einer Hervorhebung, um mehr oder weniger Text einzuschließen, oder an der Ecke einer Form, um ihre Größe zu ändern. ⌘Z (Ctrl+Z) widerruft.
 
 ![Ein zum Lesen geöffneter Artikel mit einigen Hervorhebungen](/pics/en-read1-light.webp)
 
@@ -76,3 +76,4 @@ Lanti ist auch ein vollwertiger PDF-Editor: Text und Tabellen ändern, Bilder hi
 - **Andere PDFs:** Bearbeite und speichere sie direkt.
 - **Eine neuere Fassung eines PDFs:** „Bearbeiten › Seiten ersetzen …“ setzt ihre Seiten an die Stelle der alten. Was du darauf angemerkt hast, bleibt erhalten.
 - **Zwei Fassungen vergleichen:** „Darstellung › Split View › Überlagern mit …“ legt sie übereinander. Rot ist, was nur in der alten steht, blau, was nur in der neuen steht.
+- **Text, den man nicht sieht:** „Werkzeuge › Ausgeblendeten Text anzeigen“ listet auf, was in der Datei steht, aber auf ihren Seiten nicht zu sehen ist.

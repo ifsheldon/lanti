@@ -93,7 +93,7 @@ Makaleyi yeniden açtığınızda kaldığınız yerden devam edersiniz. Okumakt
 
 ### Atıf yapın
 
-Kitaplığa dönüp makaleyi seçin, sağdaki ayrıntılarda “BibTeX’i kopyala”yı veya “Atıf anahtarını kopyala”yı tıklayın ve yazdığınız yere yapıştırın. Projenin tamamını bir kerede almak için “Dosya › BibTeX’i dışa aktar…” komutunu seçin. Daha fazlası [Atıf yapma](https://lanti.reify.ing/tr/docs/cite/) sayfasında.
+Kitaplığa dönüp makaleyi seçin, sağdaki ayrıntılarda “BibTeX’i kopyala”yı veya “Atıf anahtarını kopyala”yı tıklayın ve yazdığınız yere yapıştırın. Word’de yazıyorsanız makaleyi sağ tıklayıp “Şu biçimde kopyala › Kaynakça” komutunu seçin: yapıştırdığınız, biçimlendirilmiş hazır bir kaynak olur. Projenin tamamını bir kerede almak için “Dosya › BibTeX’i dışa aktar…” komutunu seçin. Daha fazlası [Atıf yapma](https://lanti.reify.ing/tr/docs/cite/) sayfasında.
 
 ### Sırada ne var?
 
@@ -132,6 +132,7 @@ lanti lib import zotero
 | Atıf anahtarları | Zotero’daki veya Better BibTeX’teki anahtarlar mümkün olduğunca korunur. Diğerleri yeniden oluşturulur ve sonuçta listelenir |
 | Eklediğiniz etiketler | Etiketler |
 | Otomatik etiketler | BibTeX’teki `keywords` alanı |
+| İlişkili ögeler | [İlgili makaleler](https://lanti.reify.ing/tr/docs/library/#related) |
 | Makalenin PDF’si | `KEY.pdf` |
 | Diğer PDF, EPUB ve belgeler | Öğenin ekleri |
 | Videolar, ses kayıtları, resimler, web sayfası görüntüleri | Öğenin `assets/` klasörü |
@@ -143,6 +144,7 @@ lanti lib import zotero
 ### Gelmeyenler
 
 - Zotero’nun çöp kutusundaki öğeler ve RSS akışları.
+- Zotero’ya kendi eklediğiniz atıf stilleri. Lanti 11.000’den fazla stille gelir. Başka birini eklemek için `.csl` dosyasını pencereye bırakın.
 - Bulunamayan dosyalar. Öğe yine gelir, eksik dosya sonuçta belirtilir. [Sonradan ekleyebilirsiniz](#again).
 - Kitaplığınızda zaten olan makaleler; bunlar DOI’ye veya arXiv kimliğine, kitaplar ISBN’ye göre saptanır. Komut satırında `--force` bunları da getirir.
 
@@ -221,6 +223,8 @@ Bir PDF tanınamazsa ya da eklediğiniz sırada çevrimdışıysanız PDF yine e
 - bilgileri kendiniz doldurun.
 
 DOI, arXiv kimliği ve ISBN için internet gerekir. Çevrimdışıysanız hiçbir şey eklenmez, daha sonra “Yeniden dene”yi tıklayabilirsiniz.
+
+Kaynak olmayan bir şeyi de, örneğin bir resmi veya Word belgesini, sürükleyebilir ya da yapıştırabilirsiniz. Lanti önce sorar, sonra onun için tamamlayacağınız bir öge oluşturur.
 
 Atıf anahtarı sonradan kendiliğinden değişmez. Lanti yenisini isteyip istemediğinizi sorar.
 
@@ -354,7 +358,7 @@ Sıralamak için başlığı tıklayın, sütunu taşımak için sürükleyin.
 
 Değiştirmek istediğiniz alanı tıklayın. İşiniz biter bitmez kaydedilir. Hangi alanların görüneceğini seçmek için bir alanın adına sağ tıklayın.
 
-Birkaç makale seçiliyken (Shift ile veya ⌘/Ctrl ile tıklayarak) BibTeX’lerini veya atıf anahtarlarını birlikte kopyalayabilir ya da makaleleri okundu olarak işaretleyebilirsiniz.
+Birkaç makale seçiliyken (Shift ile veya ⌘/Ctrl ile tıklayarak) BibTeX’lerini, atıf anahtarlarını veya kaynakçalarını birlikte kopyalayabilir, makaleleri dışa aktarabilir, etiketleyebilir ya da okundu olarak işaretleyebilirsiniz.
 
 ### İlgili makaleler
 
@@ -400,7 +404,7 @@ Metin seçip araç çubuğunda “Vurgula”yı tıklayın. Ya da önce aracı s
 - **Sayfa üzerinde:** not, çizim, dikdörtgen, elips, çizgi, ok, metin kutusu
 - **Ölçüm:** uzunluk, çevre, alan, adet. Sayfa ölçekli çizilmişse önce “Ölçeği ayarla…”yı seçin
 
-Rengini değiştirmek, yorum yazmak veya silmek için ek açıklamayı tıklayın. “Başka renk…” ile kendi renginizi oluşturabilirsiniz. ⌘Z (Ctrl+Z) geri alır.
+Rengini değiştirmek, yorum yazmak veya silmek için ek açıklamayı tıklayın. “Başka renk…” ile kendi renginizi oluşturabilirsiniz. Daha çok veya daha az metni kapsamak için vurgunun ucunu, boyutunu değiştirmek için bir şeklin köşesini sürükleyin. ⌘Z (Ctrl+Z) geri alır.
 
 “Görüntü › Notlar”, sağda bütün ek açıklamaları sayfa sırasıyla listeler; yapay zekâ aracılarının ekledikleri de buradadır. Birden çok kişinin adı varsa yalnızca birininkileri gösterebilirsiniz.
 
@@ -456,6 +460,7 @@ Lanti aynı zamanda eksiksiz bir PDF düzenleyicisidir: metni ve tabloları değ
 - **Diğer PDF’ler:** Doğrudan düzenleyip kaydedin.
 - **Bir PDF’nin yeni sürümü:** “Düzen › Sayfaları değiştir…”, yeni sürümün sayfalarını eskilerinin yerine koyar ve üzerlerindeki ek açıklamalarınızı korur.
 - **İki sürümü karşılaştırma:** “Görüntü › Bölünmüş Görünüm › Üst üste bindir…”, birini ötekinin üzerine koyar. Yalnızca eskide olanlar kırmızı, yalnızca yenide olanlar mavi görünür.
+- **Görünmeyen metin:** “Araçlar › Gizli metni göster”, dosyada olan ama sayfalarında görünmeyen sözcükleri listeler.
 
 ## Atıf yapma
 
@@ -562,6 +567,7 @@ Kendi metniniz ve kodunuz da proje klasöründe durabilir. Lanti yalnızca `refs
 
 | Dosya | İçinde ne var | Düzenleyebilir miyim? |
 |---|---|---|
+| `lanti.toml` | Projenin adı, atıf stili ve öbür ayarları | Evet |
 | `KEY.pdf` | Makale | Düzenlemeseniz iyi olur: ek açıklamaların yeri kayar |
 | `ref.bib` | Tek bir BibTeX kaydı | Evet |
 | `metadata.toml` | Etiketler ve eklenme zamanı | Evet |
@@ -578,6 +584,28 @@ lanti lib check
 ```
 
 Atıf anahtarını klasörün adını değiştirerek değil, uygulamada veya `lanti lib rename` ile değiştirin: anahtar birkaç dosyanın içinde de yazılıdır.
+
+### Projenin ayarları
+
+```toml
+name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]
+```
+
+Bu, `lanti.toml` dosyasıdır. Her satırı isteğe bağlıdır, boş bir dosya da yeter.
+
+- `name`, projenin uygulamadaki adıdır. Yoksa klasörün adı kullanılır.
+- `refs`, makalelerin bulunduğu klasörlerdir.
+- `style`, atıf stilidir; böylece projesi olan herkes aynı atıfları elde eder. Lanti ile gelmeyen bir stil için `.csl` dosyasını `lanti.toml` dosyasının yanına koyun ve buraya dosyanın adını yazın.
+- `locale`, kendi dilini belirlemeyen stillerde atıfların dilidir.
+- `related`, [ilişkilendirdiğiniz makaleleri](https://lanti.reify.ing/tr/docs/library/#related) içerir, her satırda bir grup.
+
+İçine yazdığınız yorumlar korunur.
 
 ### Künye bilgileri
 
@@ -680,7 +708,7 @@ Kendiniz sürüklediğiniz PDF’lerin adresi yoktur, onları başka bir yolla g
 
 ### Başkalarıyla paylaşma
 
-Klasörü veya Git deposunu paylaşın. Her ek açıklamada ekleyenin adı yazar; bu ad “Ayarlar › Genel” bölümündeki addır. Lanti’de birlikte çalışmaya yönelik başka bir özellik yoktur.
+Klasörü veya Git deposunu paylaşın. Her ek açıklamada ekleyenin adı yazar; bu ad “Ayarlar › Genel” bölümündeki addır. Projenin bir [atıf stili](https://lanti.reify.ing/tr/docs/files/#project) varsa herkesin atıfları aynı görünür. Lanti’de birlikte çalışmaya yönelik başka bir özellik yoktur.
 
 ### Taşınmayanlar
 
@@ -720,6 +748,7 @@ Yapay zekâ aracınızı proje klasöründe açın ve isteğinizi gündelik dill
 - “@vaswani2017attention makalesini oku, eğitim maliyetinden söz ettiği yeri vurgula ve bir yorum ekle.”
 - “draft.tex içindeki her atfı denetle. Makale gerçekten bunu mu söylüyor?”
 - “Okumadığım makaleleri konularına göre koleksiyonlara ayır.”
+- “draft.md’de atıf yapılan makalelerin APA kaynakçasını hazırla.”
 
 ### Bir cümleyi vurgulama
 
@@ -747,6 +776,16 @@ Bu listede her birinin bir kimliği vardır. Değiştirmek ya da silmek için on
 lanti annotate edit @vaswani2017attention --id ID --text "3. bölümü destekliyor"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+### Kaynakça hazırlama
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+İlk komut, belirttiğiniz makalelerin kaynakçasını yazar; hiçbirini belirtmezseniz projenin tamamınınkini yazar. `--style` verilmezse projenin stili, o da yoksa APA kullanılır. İkinci komut bir stili adıyla bulur.
 
 ### Dosyaları okuma ve yazma
 

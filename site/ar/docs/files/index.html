@@ -132,6 +132,7 @@
 <div class="table"><table>
 <thead><tr><th>الملف</th><th>ما فيه</th><th>هل يمكنني تحريره؟</th></tr></thead>
 <tbody>
+<tr><td><code>lanti.toml</code></td><td>اسم المشروع ونمط الاستشهاد وإعدادات أخرى</td><td>نعم</td></tr>
 <tr><td><code>KEY.pdf</code></td><td>الورقة</td><td>يُفضَّل ألا تفعل: لن تبقى التعليقات التوضيحية في مواضعها الصحيحة</td></tr>
 <tr><td><code>ref.bib</code></td><td>مدخل BibTeX واحد</td><td>نعم</td></tr>
 <tr><td><code>metadata.toml</code></td><td>الوسوم وتاريخ الإضافة</td><td>نعم</td></tr>
@@ -144,6 +145,23 @@
 <p>بعد التحرير، تأكد من أن كل شيء لا يزال قابلًا للقراءة:</p>
 <pre class="run"><code>lanti lib check</code></pre>
 <p>غيّر مفتاح الاستشهاد في التطبيق أو بالأمر <code>lanti lib rename</code>، لا بإعادة تسمية المجلد: فالمفتاح مكتوب في عدة ملفات.</p>
+<h2 id="project"><a href="#project">إعدادات المشروع</a></h2>
+<pre><code>name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]</code></pre>
+<p>هذا هو الملف <code>lanti.toml</code>. كل سطر فيه اختياري، ويكفي أن يكون الملف فارغًا.</p>
+<ul>
+<li>الحقل <code>name</code> هو اسم المشروع في التطبيق. وإن لم يُكتب، استُخدم اسم المجلد.</li>
+<li>الحقل <code>refs</code> هو المجلدات التي فيها الأوراق.</li>
+<li>الحقل <code>style</code> هو نمط الاستشهاد، ليحصل كل من لديه المشروع على الاستشهادات نفسها. وإن لم يكن النمط ضمن أنماط Lanti، فضع ملف <code>.csl</code> الخاص به بجانب <code>lanti.toml</code> واكتب اسم الملف هنا.</li>
+<li>الحقل <code>locale</code> هو لغة الاستشهادات، للأنماط التي لا تحدد لغة.</li>
+<li>الحقل <code>related</code> فيه <a href="/ar/docs/library/#related">الأوراق ذات الصلة</a>، في كل سطر مجموعة.</li>
+</ul>
+<p>ويُحتفظ بما تكتبه فيه من تعليقات.</p>
 <h2 id="bib"><a href="#bib">البيانات</a></h2>
 <pre><code>@misc{vaswani2017attention,
   author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
@@ -193,6 +211,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><a href="#layout">كيف يبدو</a></li>
 <li><a href="#each">كل ملف على حدة</a></li>
+<li><a href="#project">إعدادات المشروع</a></li>
 <li><a href="#bib">البيانات</a></li>
 <li><a href="#metadata">الوسوم</a></li>
 <li><a href="#annotations">التعليقات التوضيحية</a></li>

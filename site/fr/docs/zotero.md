@@ -28,6 +28,7 @@ lanti lib import zotero
 | Clés de citation | Les clés de Zotero ou de Better BibTeX sont gardées quand c’est possible. Les autres sont recréées, et le résultat en donne la liste |
 | Marqueurs que vous avez ajoutés | Étiquettes |
 | Marqueurs automatiques | Le champ `keywords` dans le BibTeX |
+| Éléments associés | [Articles associés](/fr/docs/library/#related) |
 | Le PDF de l’article | `KEY.pdf` |
 | Autres PDF, EPUB, documents | Les pièces jointes de l’élément |
 | Vidéos, enregistrements, images, captures de pages web | Le dossier `assets/` de l’élément |
@@ -39,6 +40,7 @@ lanti lib import zotero
 ## Ce qui n’est pas importé {#left-out}
 
 - Les éléments de la corbeille de Zotero, et les flux.
+- Les styles de citation que vous avez ajoutés vous-même à Zotero. Lanti en fournit plus de 11 000. Pour en ajouter un autre, déposez son fichier `.csl` sur la fenêtre.
 - Les fichiers introuvables. L’élément est tout de même importé, et le résultat indique ce qui manque. Vous pourrez [les ajouter plus tard](#again).
 - Les articles déjà dans votre bibliothèque, d’après leur DOI ou leur identifiant arXiv, et l’ISBN pour les livres. En ligne de commande, `--force` les importe quand même.
 

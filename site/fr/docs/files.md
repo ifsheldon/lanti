@@ -27,6 +27,7 @@ Votre manuscrit et votre code peuvent aussi être dans le dossier du projet. Lan
 
 | Fichier | Contenu | Puis-je le modifier ? |
 |---|---|---|
+| `lanti.toml` | Le nom du projet, son style de citation et d’autres réglages | Oui |
 | `KEY.pdf` | L’article | Mieux vaut éviter : les annotations ne seraient plus au bon endroit |
 | `ref.bib` | Une entrée BibTeX | Oui |
 | `metadata.toml` | Étiquettes et date d’ajout | Oui |
@@ -43,6 +44,28 @@ lanti lib check
 ```
 
 Changez une clé de citation dans l’app ou avec `lanti lib rename`, pas en renommant le dossier : la clé est écrite dans plusieurs des fichiers.
+
+## Les réglages du projet {#project}
+
+```toml
+name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]
+```
+
+C’est le fichier `lanti.toml`. Toutes ses lignes sont facultatives, et un fichier vide suffit.
+
+- `name` est le nom du projet dans l’app. Sans lui, c’est celui du dossier.
+- `refs` donne les dossiers où sont les articles.
+- `style` est le style de citation, pour que tous ceux qui ont le projet obtiennent les mêmes citations. Si Lanti ne fournit pas ce style, placez son fichier `.csl` à côté de `lanti.toml` et écrivez ici le nom du fichier.
+- `locale` est la langue des citations, pour les styles qui n’en fixent pas.
+- `related` contient les [articles associés](/fr/docs/library/#related), un groupe par ligne.
+
+Les commentaires que vous y écrivez sont conservés.
 
 ## Informations {#bib}
 

@@ -28,6 +28,7 @@ Unterstützt dein Agent keine Skills, lass ihn `lanti --help` ausführen.
 - „Lies @vaswani2017attention, heb die Stelle zu den Trainingskosten hervor und schreib einen Kommentar dazu.“
 - „Prüfe jedes Zitat in draft.tex. Steht das wirklich so im Artikel?“
 - „Sortiere die Artikel, die ich noch nicht gelesen habe, nach Themen in Sammlungen.“
+- „Erstelle ein Literaturverzeichnis in APA für die Artikel, die in draft.md zitiert werden.“
 
 ## Einen Satz hervorheben {#annotate}
 
@@ -55,6 +56,16 @@ Jede hat in dieser Liste eine ID. Damit änderst oder löschst du sie:
 lanti annotate edit @vaswani2017attention --id ID --text "stützt Abschnitt 3"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+## Ein Literaturverzeichnis erstellen {#cite}
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+Der erste Befehl schreibt ein Literaturverzeichnis der genannten Artikel oder, wenn du keine nennst, des ganzen Projekts. Ohne `--style` gilt der Stil des Projekts, sonst APA. Der zweite findet einen Stil anhand seines Namens.
 
 ## Dateien lesen und schreiben {#files}
 

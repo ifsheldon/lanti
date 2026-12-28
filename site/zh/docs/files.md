@@ -27,6 +27,7 @@ my-research/
 
 | 文件 | 内容 | 可以直接改吗 |
 |---|---|---|
+| `lanti.toml` | 项目的名字、引文样式和别的设置 | 可以 |
 | `引用键.pdf` | 论文 | 不要改，标注的位置会对不上 |
 | `ref.bib` | 一个 BibTeX 条目 | 可以 |
 | `metadata.toml` | 标签和加入时间 | 可以 |
@@ -43,6 +44,28 @@ lanti lib check
 ```
 
 给论文改名（引用键）要在应用里改，或者用 `lanti lib rename`，不要直接改文件夹的名字，因为有几个文件里都写着这个键。
+
+## 项目的设置 {#project}
+
+```toml
+name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]
+```
+
+这是 `lanti.toml`。每一行都可以不写，空文件也行。
+
+- `name` 是项目在应用里的名字，不写就用文件夹的名字。
+- `refs` 是放论文的文件夹。
+- `style` 是引文样式。写上以后，每个有这个项目的人排出来的引用都一样。要用兰亭没有自带的样式，把它的 `.csl` 文件放在 `lanti.toml` 旁边，这里写文件名。
+- `locale` 是引用用的语言，样式自己没有规定时才看它。
+- `related` 是[互相关联的论文](/zh/docs/library/#related)，一行一组。
+
+你写在里面的注释会保留。
 
 ## 书目信息 {#bib}
 

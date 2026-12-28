@@ -131,6 +131,7 @@
 <div class="table"><table>
 <thead><tr><th>文件</th><th>内容</th><th>可以直接改吗</th></tr></thead>
 <tbody>
+<tr><td><code>lanti.toml</code></td><td>项目的名字、引文样式和别的设置</td><td>可以</td></tr>
 <tr><td><code>引用键.pdf</code></td><td>论文</td><td>不要改，标注的位置会对不上</td></tr>
 <tr><td><code>ref.bib</code></td><td>一个 BibTeX 条目</td><td>可以</td></tr>
 <tr><td><code>metadata.toml</code></td><td>标签和加入时间</td><td>可以</td></tr>
@@ -143,6 +144,23 @@
 <p>改完以后可以检查一遍有没有写错：</p>
 <pre class="run"><code>lanti lib check</code></pre>
 <p>给论文改名（引用键）要在应用里改，或者用 <code>lanti lib rename</code>，不要直接改文件夹的名字，因为有几个文件里都写着这个键。</p>
+<h2 id="project"><a href="#project">项目的设置</a></h2>
+<pre><code>name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]</code></pre>
+<p>这是 <code>lanti.toml</code>。每一行都可以不写，空文件也行。</p>
+<ul>
+<li><code>name</code> 是项目在应用里的名字，不写就用文件夹的名字。</li>
+<li><code>refs</code> 是放论文的文件夹。</li>
+<li><code>style</code> 是引文样式。写上以后，每个有这个项目的人排出来的引用都一样。要用兰亭没有自带的样式，把它的 <code>.csl</code> 文件放在 <code>lanti.toml</code> 旁边，这里写文件名。</li>
+<li><code>locale</code> 是引用用的语言，样式自己没有规定时才看它。</li>
+<li><code>related</code> 是<a href="/zh/docs/library/#related">互相关联的论文</a>，一行一组。</li>
+</ul>
+<p>你写在里面的注释会保留。</p>
 <h2 id="bib"><a href="#bib">书目信息</a></h2>
 <pre><code>@misc{vaswani2017attention,
   author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
@@ -192,6 +210,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><a href="#layout">长什么样</a></li>
 <li><a href="#each">每个文件</a></li>
+<li><a href="#project">项目的设置</a></li>
 <li><a href="#bib">书目信息</a></li>
 <li><a href="#metadata">标签</a></li>
 <li><a href="#annotations">标注</a></li>

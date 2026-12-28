@@ -89,7 +89,7 @@ Doppelklicke auf einen Artikel, um ihn zu öffnen. Wähle einen Satz aus und kli
 
 ## Zitieren {#cite}
 
-Zurück in der Bibliothek wählst du den Artikel aus, klickst rechts in den Details auf „BibTeX kopieren“ oder „Zitierschlüssel kopieren“ und fügst das Kopierte in deinen Text ein. Das ganze Projekt auf einmal bekommst du mit „Datei › BibTeX exportieren …“. Mehr dazu steht unter [Zitieren](/de/docs/cite/).
+Zurück in der Bibliothek wählst du den Artikel aus, klickst rechts in den Details auf „BibTeX kopieren“ oder „Zitierschlüssel kopieren“ und fügst das Kopierte in deinen Text ein. Schreibst du in Word, wähle nach einem Rechtsklick auf den Artikel „Kopieren als › Literaturverzeichnis“: Eingefügt wird dann die fertige Literaturangabe. Das ganze Projekt auf einmal bekommst du mit „Datei › BibTeX exportieren …“. Mehr dazu steht unter [Zitieren](/de/docs/cite/).
 
 ## Wie es weitergeht {#next}
 

@@ -18,7 +18,7 @@ Sélectionnez du texte et cliquez sur « Surligner » dans la barre d’outils
 - **Sur la page :** note, dessin, rectangle, ellipse, ligne, flèche, zone de texte
 - **Mesures :** longueur, périmètre, aire, comptage. Si la page est dessinée à l’échelle, choisissez d’abord « Définir l’échelle… »
 
-Cliquez sur une annotation pour changer sa couleur, écrire un commentaire ou la supprimer. « Autre couleur… » vous permet de composer la vôtre. ⌘Z (Ctrl+Z) annule.
+Cliquez sur une annotation pour changer sa couleur, écrire un commentaire ou la supprimer. « Autre couleur… » vous permet de composer la vôtre. Faites glisser une extrémité d’un surlignage pour y inclure plus ou moins de texte, ou le coin d’une forme pour changer sa taille. ⌘Z (Ctrl+Z) annule.
 
 ![Un article ouvert, avec quelques surlignages](/pics/en-read1-light.webp)
 
@@ -76,3 +76,4 @@ Lanti est aussi un éditeur PDF complet : modifier du texte et des tableaux, aj
 - **Autres PDF :** modifiez-les et enregistrez-les directement.
 - **Une version plus récente d’un PDF :** « Édition › Remplacer des pages… » met ses pages à la place des anciennes et garde ce que vous y avez annoté.
 - **Comparer deux versions :** « Présentation › Vue partagée › Superposer avec… » les place l’une sur l’autre. En rouge, ce qui n’est que dans l’ancienne ; en bleu, ce qui n’est que dans la nouvelle.
+- **Le texte invisible :** « Outils › Afficher le texte masqué » liste les mots qui sont dans le fichier mais ne se voient pas sur ses pages.

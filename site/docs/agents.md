@@ -28,6 +28,7 @@ Open your agent in the project folder and ask in plain words:
 - “Read @vaswani2017attention, highlight where it talks about training cost and add a comment.”
 - “Check every citation in draft.tex. Does the paper really say that?”
 - “Sort the papers I haven’t read into collections by topic.”
+- “Make a bibliography in APA of the papers cited in draft.md.”
 
 ## Highlight a sentence {#annotate}
 
@@ -55,6 +56,16 @@ Each has an ID in that list. Use it to change one or delete it:
 lanti annotate edit @vaswani2017attention --id ID --text "supports section 3"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+## Make a bibliography {#cite}
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+The first command writes a bibliography of the papers you name, or of the whole project if you name none. Without `--style` it uses the project’s style, or else APA. The second finds a style by its name.
 
 ## Read and write the files {#files}
 

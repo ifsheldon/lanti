@@ -129,6 +129,7 @@
 <li>「讀 @vaswani2017attention，把談到訓練成本的地方標出來，並加上評論。」</li>
 <li>「檢查 draft.tex 裡的每一處引用，論文裡真的是這麼說的嗎？」</li>
 <li>「把我還沒讀的論文依主題分到集合裡。」</li>
+<li>「把 draft.md 裡引用的論文排成一份 APA 的參考文獻表。」</li>
 </ul>
 <h2 id="annotate"><a href="#annotate">標出一句話</a></h2>
 <pre class="run"><code>lanti annotate @vaswani2017attention --page 2 \
@@ -146,6 +147,11 @@
 <p>列表裡每一條都有一個 ID，用它來修改或刪除：</p>
 <pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "支持第 3 節"
 lanti annotate delete @vaswani2017attention --id ID</code></pre>
+<h2 id="cite"><a href="#cite">產生參考文獻表</a></h2>
+<pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature</code></pre>
+<p>第一行指令把列出的論文排成參考文獻表，一篇都不寫就是整個專案的。沒有寫 <code>--style</code> 時用專案指定的樣式，專案沒有指定就用 APA。第二行依名稱找樣式。</p>
 <h2 id="files"><a href="#files">直接讀寫檔案</a></h2>
 <p>加標籤、移除標籤、替標籤改名，用 <code>lanti lib tag</code>。修改書目資訊或寫筆記，沒有專用的指令。AI agent 會直接編輯<a href="/zh-hant/docs/files/">專案資料夾</a>裡的檔案，再執行 <code>lanti lib check</code>，確認一切正常。</p>
 <h2 id="safety"><a href="#safety">AI agent 弄不壞的</a></h2>
@@ -161,6 +167,7 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <li><a href="#setup">準備</a></li>
 <li><a href="#try">試試看</a></li>
 <li><a href="#annotate">標出一句話</a></li>
+<li><a href="#cite">產生參考文獻表</a></li>
 <li><a href="#files">直接讀寫檔案</a></li>
 <li><a href="#safety">AI agent 弄不壞的</a></li>
 </ul>

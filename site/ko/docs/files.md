@@ -27,6 +27,7 @@ my-research/
 
 | 파일 | 내용 | 편집해도 되나요? |
 |---|---|---|
+| `lanti.toml` | 프로젝트의 이름, 인용 스타일, 그 밖의 설정 | 예 |
 | `KEY.pdf` | 논문 | 하지 않는 편이 좋습니다. 주석의 위치가 어긋납니다 |
 | `ref.bib` | BibTeX 항목 하나 | 예 |
 | `metadata.toml` | 태그와 추가한 날짜 | 예 |
@@ -43,6 +44,28 @@ lanti lib check
 ```
 
 인용 키는 폴더 이름을 바꾸지 말고 앱이나 `lanti lib rename`으로 바꾸세요. 키가 여러 파일에 적혀 있기 때문입니다.
+
+## 프로젝트 설정 {#project}
+
+```toml
+name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]
+```
+
+`lanti.toml`의 내용입니다. 어느 줄이든 없어도 되고, 빈 파일이어도 됩니다.
+
+- `name`은 앱에 표시되는 프로젝트 이름입니다. 없으면 폴더 이름을 씁니다.
+- `refs`는 논문이 들어 있는 폴더입니다.
+- `style`은 인용 스타일입니다. 적어 두면 이 프로젝트를 쓰는 모두의 인용이 똑같아집니다. Lanti에 들어 있지 않은 스타일을 쓰려면 그 `.csl` 파일을 `lanti.toml` 옆에 두고 여기에 파일 이름을 적으세요.
+- `locale`은 인용에 쓰는 언어입니다. 스타일에 정해진 언어가 없을 때 쓰입니다.
+- `related`에는 [서로 관련된 논문](/ko/docs/library/#related)이 한 줄에 한 묶음씩 들어갑니다.
+
+직접 적어 넣은 설명은 그대로 남습니다.
 
 ## 세부 정보 {#bib}
 

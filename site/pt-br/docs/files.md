@@ -27,6 +27,7 @@ Seu manuscrito e seu código também podem ficar na pasta do projeto. O Lanti s�
 
 | Arquivo | O que contém | Posso editar? |
 |---|---|---|
+| `lanti.toml` | O nome do projeto, o estilo de citação e outros ajustes | Sim |
 | `KEY.pdf` | O artigo | Melhor não: as anotações sairiam do lugar |
 | `ref.bib` | Uma entrada BibTeX | Sim |
 | `metadata.toml` | Etiquetas e quando foi adicionado | Sim |
@@ -43,6 +44,28 @@ lanti lib check
 ```
 
 Mude uma chave de citação no app ou com `lanti lib rename`, não renomeando a pasta: a chave está escrita em vários dos arquivos.
+
+## Os ajustes do projeto {#project}
+
+```toml
+name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]
+```
+
+Este é o `lanti.toml`. Todas as linhas são opcionais, e um arquivo vazio basta.
+
+- `name` é o nome do projeto no app. Sem ele, vale o nome da pasta.
+- `refs` são as pastas onde ficam os artigos.
+- `style` é o estilo de citação, para que todos os que têm o projeto obtenham as mesmas citações. Para um estilo que não vem com o Lanti, coloque o arquivo `.csl` dele ao lado de `lanti.toml` e escreva aqui o nome do arquivo.
+- `locale` é o idioma das citações, para os estilos que não definem um.
+- `related` guarda os [artigos relacionados](/pt-br/docs/library/#related), um grupo por linha.
+
+Os comentários que você escrever nele são mantidos.
 
 ## Dados do artigo {#bib}
 

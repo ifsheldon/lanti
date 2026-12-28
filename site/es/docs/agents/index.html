@@ -130,6 +130,7 @@
 <li>«Lee @vaswani2017attention, resalta dónde habla del coste de entrenamiento y añade un comentario.»</li>
 <li>«Revisa todas las citas de draft.tex. ¿De verdad dice eso el artículo?»</li>
 <li>«Ordena en colecciones por tema los artículos que no he leído.»</li>
+<li>«Haz una bibliografía en APA con los artículos citados en draft.md.»</li>
 </ul>
 <h2 id="annotate"><a href="#annotate">Resaltar una frase</a></h2>
 <pre class="run"><code>lanti annotate @vaswani2017attention --page 2 \
@@ -147,6 +148,11 @@
 <p>Cada una tiene un ID en esa lista. Úsalo para cambiarla o eliminarla:</p>
 <pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "apoya la sección 3"
 lanti annotate delete @vaswani2017attention --id ID</code></pre>
+<h2 id="cite"><a href="#cite">Hacer una bibliografía</a></h2>
+<pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature</code></pre>
+<p>El primer comando escribe la bibliografía de los artículos que indiques, o de todo el proyecto si no indicas ninguno. Sin <code>--style</code> usa el estilo del proyecto y, si no tiene, APA. El segundo busca un estilo por su nombre.</p>
 <h2 id="files"><a href="#files">Leer y escribir los archivos</a></h2>
 <p><code>lanti lib tag</code> etiqueta artículos, les quita etiquetas y las renombra. No hay comandos para cambiar datos ni para escribir notas: los agentes editan directamente los archivos de la <a href="/es/docs/files/">carpeta del proyecto</a> y luego ejecutan <code>lanti lib check</code> para comprobar que todo está bien.</p>
 <h2 id="safety"><a href="#safety">Lo que un agente no puede estropear</a></h2>
@@ -162,6 +168,7 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <li><a href="#setup">Preparación</a></li>
 <li><a href="#try">Pruébalo</a></li>
 <li><a href="#annotate">Resaltar una frase</a></li>
+<li><a href="#cite">Hacer una bibliografía</a></li>
 <li><a href="#files">Leer y escribir los archivos</a></li>
 <li><a href="#safety">Lo que un agente no puede estropear</a></li>
 </ul>

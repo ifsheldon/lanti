@@ -131,6 +131,7 @@
 <div class="table"><table>
 <thead><tr><th>檔案</th><th>內容</th><th>可以自己改嗎？</th></tr></thead>
 <tbody>
+<tr><td><code>lanti.toml</code></td><td>專案的名稱、引文樣式和其他設定</td><td>可以</td></tr>
 <tr><td><code>KEY.pdf</code></td><td>論文</td><td>最好不要，標注的位置會對不上</td></tr>
 <tr><td><code>ref.bib</code></td><td>一個 BibTeX 條目</td><td>可以</td></tr>
 <tr><td><code>metadata.toml</code></td><td>標籤和加入時間</td><td>可以</td></tr>
@@ -143,6 +144,23 @@
 <p>改完以後，檢查一下是不是都還讀得到：</p>
 <pre class="run"><code>lanti lib check</code></pre>
 <p>更改引用鍵要在 App 裡改，或者用 <code>lanti lib rename</code>，不要直接改資料夾的名稱，因為有好幾個檔案裡都寫著這個鍵。</p>
+<h2 id="project"><a href="#project">專案的設定</a></h2>
+<pre><code>name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]</code></pre>
+<p>這是 <code>lanti.toml</code>。每一行都可以不寫，空的檔案也行。</p>
+<ul>
+<li><code>name</code> 是專案在 App 裡的名稱，沒有寫就用資料夾的名稱。</li>
+<li><code>refs</code> 是放論文的資料夾。</li>
+<li><code>style</code> 是引文樣式。寫上以後，每個有這個專案的人排出來的引用都一樣。要用蘭亭沒有內建的樣式，把它的 <code>.csl</code> 檔案放在 <code>lanti.toml</code> 旁邊，這裡寫檔案名稱。</li>
+<li><code>locale</code> 是引用用的語言，樣式自己沒有規定時才會看它。</li>
+<li><code>related</code> 是<a href="/zh-hant/docs/library/#related">互相關聯的論文</a>，一行一組。</li>
+</ul>
+<p>你寫在裡面的註解會保留。</p>
 <h2 id="bib"><a href="#bib">書目資訊</a></h2>
 <pre><code>@misc{vaswani2017attention,
   author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
@@ -192,6 +210,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><a href="#layout">長什麼樣子</a></li>
 <li><a href="#each">每個檔案</a></li>
+<li><a href="#project">專案的設定</a></li>
 <li><a href="#bib">書目資訊</a></li>
 <li><a href="#metadata">標籤</a></li>
 <li><a href="#annotations">標注</a></li>

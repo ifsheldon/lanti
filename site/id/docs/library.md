@@ -64,7 +64,7 @@ Klik judul kolom untuk mengurutkan, dan seret untuk memindahkan kolomnya.
 
 Klik bidang mana pun untuk mengubahnya. Perubahan tersimpan begitu Anda selesai. Klik kanan nama bidang untuk memilih mana yang ditampilkan.
 
-Jika beberapa makalah dipilih (Shift-klik, atau ⌘/Ctrl-klik), Anda dapat menyalin BibTeX atau kunci sitasinya sekaligus, atau menandai semuanya sudah dibaca.
+Jika beberapa makalah dipilih (Shift-klik, atau ⌘/Ctrl-klik), Anda dapat menyalin BibTeX, kunci sitasi, atau daftar pustakanya sekaligus, mengekspornya, memberinya tag, atau menandai semuanya sudah dibaca.
 
 ## Makalah terkait {#related}
 

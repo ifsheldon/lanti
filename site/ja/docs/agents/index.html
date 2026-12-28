@@ -129,6 +129,7 @@
 <li>「@vaswani2017attentionを読んで、学習コストについて書いてあるところをハイライトして、コメントも付けて」</li>
 <li>「draft.texの引用を全部確認して。論文に本当にそう書いてある？」</li>
 <li>「まだ読んでいない論文を、テーマごとにコレクションに分けて」</li>
+<li>「draft.mdで引用している論文の参考文献リストを、APAで作って」</li>
 </ul>
 <h2 id="annotate"><a href="#annotate">文をハイライトする</a></h2>
 <pre class="run"><code>lanti annotate @vaswani2017attention --page 2 \
@@ -146,6 +147,11 @@
 <p>この一覧では、注釈ごとにIDが付いています。変更や削除にはこのIDを使います。</p>
 <pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "第3節の根拠"
 lanti annotate delete @vaswani2017attention --id ID</code></pre>
+<h2 id="cite"><a href="#cite">参考文献リストを作る</a></h2>
+<pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature</code></pre>
+<p>1つ目のコマンドは、指定した論文の参考文献リストを書き出します。論文を指定しなければ、プロジェクト全体が対象です。<code>--style</code>を省略すると、プロジェクトで決めたスタイル、なければAPAになります。2つ目は、スタイルを名前で探します。</p>
 <h2 id="files"><a href="#files">ファイルを直接読み書きする</a></h2>
 <p>タグは<code>lanti lib tag</code>で付けたり、外したり、名前を変えたりできます。論文の情報を変更するコマンドや、メモを書くコマンドはありません。エージェントは<a href="/ja/docs/files/">プロジェクトフォルダ</a>のファイルを直接編集し、<code>lanti lib check</code>で問題がないかを確認します。</p>
 <h2 id="safety"><a href="#safety">エージェントに壊されないもの</a></h2>
@@ -161,6 +167,7 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <li><a href="#setup">準備する</a></li>
 <li><a href="#try">試してみる</a></li>
 <li><a href="#annotate">文をハイライトする</a></li>
+<li><a href="#cite">参考文献リストを作る</a></li>
 <li><a href="#files">ファイルを直接読み書きする</a></li>
 <li><a href="#safety">エージェントに壊されないもの</a></li>
 </ul>

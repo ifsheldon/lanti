@@ -129,6 +129,7 @@
 <li>“读一下 @vaswani2017attention，把讲训练成本的地方标出来，写上备注。”</li>
 <li>“检查 draft.tex 里引用的每一处，看看原文是不是真的这么说。”</li>
 <li>“把还没读的论文按主题分到集合里。”</li>
+<li>“给 draft.md 里引用的论文排一份 APA 的参考文献表。”</li>
 </ul>
 <h2 id="annotate"><a href="#annotate">标出一句话</a></h2>
 <pre class="run"><code>lanti annotate @vaswani2017attention --page 2 \
@@ -146,6 +147,11 @@
 <p>列表里每一条都有一个 ID，用它来修改或删除：</p>
 <pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "支持第 3 节"
 lanti annotate delete @vaswani2017attention --id ID</code></pre>
+<h2 id="cite"><a href="#cite">排一份参考文献表</a></h2>
+<pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature</code></pre>
+<p>第一条命令把列出的论文排成参考文献表，一篇都不写就是整个项目的。不写 <code>--style</code> 时用项目定的样式，项目没有定就用 APA。第二条按名字找样式。</p>
 <h2 id="files"><a href="#files">直接读写文件</a></h2>
 <p>加标签、去掉标签、给标签改名，用 <code>lanti lib tag</code>。改书目信息、写笔记，不需要专门的命令，智能体直接改<a href="/zh/docs/files/">项目文件夹</a>里的文件就行。改完用 <code>lanti lib check</code> 检查一遍。</p>
 <h2 id="safety"><a href="#safety">不会弄坏的</a></h2>
@@ -161,6 +167,7 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <li><a href="#setup">准备</a></li>
 <li><a href="#try">试一试</a></li>
 <li><a href="#annotate">标出一句话</a></li>
+<li><a href="#cite">排一份参考文献表</a></li>
 <li><a href="#files">直接读写文件</a></li>
 <li><a href="#safety">不会弄坏的</a></li>
 </ul>

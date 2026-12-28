@@ -89,7 +89,7 @@ Quand vous rouvrez l’article, vous le retrouvez là où vous l’aviez laissé
 
 ## Citer {#cite}
 
-De retour dans la bibliothèque, sélectionnez l’article et cliquez sur « Copier le BibTeX » ou « Copier la clé de citation » dans les détails à droite, puis collez là où vous écrivez. Pour obtenir tout le projet d’un coup, choisissez « Fichier › Exporter le BibTeX… ». La page [Citer](/fr/docs/cite/) en dit plus.
+De retour dans la bibliothèque, sélectionnez l’article et cliquez sur « Copier le BibTeX » ou « Copier la clé de citation » dans les détails à droite, puis collez là où vous écrivez. Pour Word, faites un clic droit sur l’article et choisissez « Copier comme › Bibliographie » : vous collez une référence déjà mise en forme. Pour obtenir tout le projet d’un coup, choisissez « Fichier › Exporter le BibTeX… ». La page [Citer](/fr/docs/cite/) en dit plus.
 
 ## Et ensuite {#next}
 

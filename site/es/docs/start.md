@@ -89,7 +89,7 @@ Cuando vuelvas a abrir el artículo, estarás donde lo dejaste. Los artículos q
 
 ## Citar {#cite}
 
-De vuelta en la biblioteca, selecciona el artículo, haz clic en «Copiar BibTeX» o en «Copiar clave de cita» en los detalles de la derecha y pégalo donde estés escribiendo. Para obtener todo el proyecto de una vez, elige «Archivo › Exportar BibTeX…». Hay más información en [Citar](/es/docs/cite/).
+De vuelta en la biblioteca, selecciona el artículo, haz clic en «Copiar BibTeX» o en «Copiar clave de cita» en los detalles de la derecha y pégalo donde estés escribiendo. Para Word, haz clic derecho en el artículo y elige «Copiar como › Bibliografía»: lo que pegas es una referencia ya con su formato. Para obtener todo el proyecto de una vez, elige «Archivo › Exportar BibTeX…». Hay más información en [Citar](/es/docs/cite/).
 
 ## Y ahora, qué {#next}
 

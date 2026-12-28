@@ -28,6 +28,7 @@ lanti skill install
 - “@vaswani2017attention을 읽고 학습 비용을 다루는 부분에 하이라이트하고 댓글을 달아 줘.”
 - “draft.tex에 있는 인용을 모두 확인해 줘. 논문에 정말 그런 내용이 있어?”
 - “아직 안 읽은 논문을 주제별 컬렉션으로 정리해 줘.”
+- “draft.md에서 인용한 논문으로 APA 참고문헌 목록을 만들어 줘.”
 
 ## 문장에 하이라이트 표시하기 {#annotate}
 
@@ -55,6 +56,16 @@ lanti annotations @vaswani2017attention
 lanti annotate edit @vaswani2017attention --id ID --text "3절을 뒷받침함"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+## 참고문헌 목록 만들기 {#cite}
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+첫 번째 명령은 지정한 논문의 참고문헌 목록을 만듭니다. 논문을 지정하지 않으면 프로젝트 전체가 대상입니다. `--style`을 쓰지 않으면 프로젝트에 정해 둔 스타일을 쓰고, 그것도 없으면 APA를 씁니다. 두 번째 명령은 스타일을 이름으로 찾습니다.
 
 ## 파일 읽고 쓰기 {#files}
 

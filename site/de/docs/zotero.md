@@ -28,6 +28,7 @@ lanti lib import zotero
 | Zitierschlüssel | Schlüssel aus Zotero oder Better BibTeX bleiben erhalten, wo es geht. Andere werden neu gebildet und im Ergebnis aufgeführt |
 | Schlagwörter, die du vergeben hast | Schlagwörter |
 | Automatische Schlagwörter | Das Feld `keywords` in BibTeX |
+| Zugehörige Einträge | [Zugehörige Artikel](/de/docs/library/#related) |
 | Das PDF des Artikels | `KEY.pdf` |
 | Weitere PDFs, EPUBs, Dokumente | Anhänge des Eintrags |
 | Videos, Aufnahmen, Bilder, Schnappschüsse von Webseiten | Der Ordner `assets/` des Eintrags |
@@ -39,6 +40,7 @@ lanti lib import zotero
 ## Was nicht mitkommt {#left-out}
 
 - Einträge im Papierkorb von Zotero und Feeds.
+- Zitierstile, die du selbst zu Zotero hinzugefügt hast. Lanti bringt mehr als 11.000 mit. Fehlt einer, zieh seine `.csl`-Datei auf das Fenster.
 - Dateien, die nicht zu finden sind. Der Eintrag wird trotzdem übernommen, und das Ergebnis sagt dir, was fehlt. Du kannst sie [später ergänzen](#again).
 - Artikel, die deine Bibliothek schon hat. Verglichen werden DOI und arXiv-ID, bei Büchern die ISBN. In der Befehlszeile holt `--force` sie trotzdem.
 

@@ -28,6 +28,7 @@ Yapay zekâ aracınızı proje klasöründe açın ve isteğinizi gündelik dill
 - “@vaswani2017attention makalesini oku, eğitim maliyetinden söz ettiği yeri vurgula ve bir yorum ekle.”
 - “draft.tex içindeki her atfı denetle. Makale gerçekten bunu mu söylüyor?”
 - “Okumadığım makaleleri konularına göre koleksiyonlara ayır.”
+- “draft.md’de atıf yapılan makalelerin APA kaynakçasını hazırla.”
 
 ## Bir cümleyi vurgulama {#annotate}
 
@@ -55,6 +56,16 @@ Bu listede her birinin bir kimliği vardır. Değiştirmek ya da silmek için on
 lanti annotate edit @vaswani2017attention --id ID --text "3. bölümü destekliyor"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+## Kaynakça hazırlama {#cite}
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+İlk komut, belirttiğiniz makalelerin kaynakçasını yazar; hiçbirini belirtmezseniz projenin tamamınınkini yazar. `--style` verilmezse projenin stili, o da yoksa APA kullanılır. İkinci komut bir stili adıyla bulur.
 
 ## Dosyaları okuma ve yazma {#files}
 

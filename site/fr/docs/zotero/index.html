@@ -132,6 +132,7 @@ lanti lib import zotero</code></pre>
 <tr><td>Clés de citation</td><td>Les clés de Zotero ou de Better BibTeX sont gardées quand c’est possible. Les autres sont recréées, et le résultat en donne la liste</td></tr>
 <tr><td>Marqueurs que vous avez ajoutés</td><td>Étiquettes</td></tr>
 <tr><td>Marqueurs automatiques</td><td>Le champ <code>keywords</code> dans le BibTeX</td></tr>
+<tr><td>Éléments associés</td><td><a href="/fr/docs/library/#related">Articles associés</a></td></tr>
 <tr><td>Le PDF de l’article</td><td><code>KEY.pdf</code></td></tr>
 <tr><td>Autres PDF, EPUB, documents</td><td>Les pièces jointes de l’élément</td></tr>
 <tr><td>Vidéos, enregistrements, images, captures de pages web</td><td>Le dossier <code>assets/</code> de l’élément</td></tr>
@@ -143,6 +144,7 @@ lanti lib import zotero</code></pre>
 <h2 id="left-out"><a href="#left-out">Ce qui n’est pas importé</a></h2>
 <ul>
 <li>Les éléments de la corbeille de Zotero, et les flux.</li>
+<li>Les styles de citation que vous avez ajoutés vous-même à Zotero. Lanti en fournit plus de 11 000. Pour en ajouter un autre, déposez son fichier <code>.csl</code> sur la fenêtre.</li>
 <li>Les fichiers introuvables. L’élément est tout de même importé, et le résultat indique ce qui manque. Vous pourrez <a href="#again">les ajouter plus tard</a>.</li>
 <li>Les articles déjà dans votre bibliothèque, d’après leur DOI ou leur identifiant arXiv, et l’ISBN pour les livres. En ligne de commande, <code>--force</code> les importe quand même.</li>
 </ul>

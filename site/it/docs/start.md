@@ -89,7 +89,7 @@ Quando riapri l’articolo, ti ritrovi dove eri rimasto. Gli articoli che stai l
 
 ## Citare {#cite}
 
-Torna nella libreria, seleziona l’articolo, fai clic su “Copia BibTeX” o “Copia chiave di citazione” nei dettagli a destra e incolla nel testo che stai scrivendo. Per avere tutto il progetto in una volta, scegli “File › Esporta BibTeX…”. Trovi altro in [Citare](/it/docs/cite/).
+Torna nella libreria, seleziona l’articolo, fai clic su “Copia BibTeX” o “Copia chiave di citazione” nei dettagli a destra e incolla nel testo che stai scrivendo. Per Word, fai clic destro sull’articolo e scegli “Copia come › Bibliografia”: incolli un riferimento già formattato. Per avere tutto il progetto in una volta, scegli “File › Esporta BibTeX…”. Trovi altro in [Citare](/it/docs/cite/).
 
 ## Come continuare {#next}
 

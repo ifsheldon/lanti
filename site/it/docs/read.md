@@ -18,7 +18,7 @@ Seleziona del testo e fai clic su “Evidenzia” nella barra degli strumenti. O
 - **Sulla pagina:** nota, disegno, rettangolo, ellisse, linea, freccia, casella di testo
 - **Misure:** lunghezza, perimetro, area, conteggio. Se la pagina è disegnata in scala, scegli prima “Imposta scala…”
 
-Fai clic su un’annotazione per cambiarne il colore, scrivere un commento o eliminarla. Con “Altro colore…” ne componi uno tuo. ⌘Z (Ctrl+Z) annulla.
+Fai clic su un’annotazione per cambiarne il colore, scrivere un commento o eliminarla. Con “Altro colore…” ne componi uno tuo. Trascina un’estremità di un’evidenziazione per includere più o meno testo, o l’angolo di una forma per ridimensionarla. ⌘Z (Ctrl+Z) annulla.
 
 ![Un articolo aperto per la lettura, con alcune evidenziazioni](/pics/en-read1-light.webp)
 
@@ -76,3 +76,4 @@ Lanti è anche un editor PDF completo: puoi modificare testo e tabelle, aggiunge
 - **Altri PDF:** li modifichi e li salvi direttamente.
 - **Una versione più recente di un PDF:** “Modifica › Sostituisci pagine…” mette le sue pagine al posto delle vecchie e conserva ciò che vi avevi annotato.
 - **Confrontare due versioni:** “Vista › Split view › Sovrapponi con…” mette una sull’altra. In rosso ciò che è solo nella vecchia, in blu ciò che è solo nella nuova.
+- **Testo che non si vede:** “Strumenti › Mostra testo nascosto” elenca le parole che sono nel file ma non si vedono sulle sue pagine.

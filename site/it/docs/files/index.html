@@ -132,6 +132,7 @@
 <div class="table"><table>
 <thead><tr><th>File</th><th>Che cosa contiene</th><th>Posso modificarlo?</th></tr></thead>
 <tbody>
+<tr><td><code>lanti.toml</code></td><td>Il nome del progetto, lo stile di citazione e altre impostazioni</td><td>Sì</td></tr>
 <tr><td><code>KEY.pdf</code></td><td>L’articolo</td><td>Meglio di no: le annotazioni non sarebbero più al posto giusto</td></tr>
 <tr><td><code>ref.bib</code></td><td>Una voce BibTeX</td><td>Sì</td></tr>
 <tr><td><code>metadata.toml</code></td><td>I tag e la data di aggiunta</td><td>Sì</td></tr>
@@ -144,6 +145,23 @@
 <p>Dopo le modifiche, controlla che tutto sia ancora leggibile:</p>
 <pre class="run"><code>lanti lib check</code></pre>
 <p>Cambia una chiave di citazione dall’app o con <code>lanti lib rename</code>, non rinominando la cartella: la chiave è scritta in diversi file.</p>
+<h2 id="project"><a href="#project">Le impostazioni del progetto</a></h2>
+<pre><code>name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]</code></pre>
+<p>È il file <code>lanti.toml</code>. Ogni riga è facoltativa, e basta anche un file vuoto.</p>
+<ul>
+<li><code>name</code> è il nome del progetto nell’app. Se manca, vale quello della cartella.</li>
+<li><code>refs</code> sono le cartelle in cui si trovano gli articoli.</li>
+<li><code>style</code> è lo stile di citazione, così chiunque abbia il progetto ottiene le stesse citazioni. Per uno stile che Lanti non comprende, metti il suo file <code>.csl</code> accanto a <code>lanti.toml</code> e scrivi qui il nome del file.</li>
+<li><code>locale</code> è la lingua delle citazioni, per gli stili che non ne fissano una.</li>
+<li><code>related</code> contiene gli <a href="/it/docs/library/#related">articoli correlati</a>, un gruppo per riga.</li>
+</ul>
+<p>I commenti che ci scrivi vengono conservati.</p>
 <h2 id="bib"><a href="#bib">Dati bibliografici</a></h2>
 <pre><code>@misc{vaswani2017attention,
   author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
@@ -193,6 +211,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><a href="#layout">Com’è fatta</a></li>
 <li><a href="#each">File per file</a></li>
+<li><a href="#project">Le impostazioni del progetto</a></li>
 <li><a href="#bib">Dati bibliografici</a></li>
 <li><a href="#metadata">Tag</a></li>
 <li><a href="#annotations">Annotazioni</a></li>

@@ -34,7 +34,7 @@ PDFs you dragged in yourself have no address, so send those another way.
 
 ## Share with others {#share}
 
-Share the folder or the Git repository. Every annotation says who added it, using the name in “Settings › General”. Lanti has no other features for working together.
+Share the folder or the Git repository. Every annotation says who added it, using the name in “Settings › General”. If the project has a [citation style](/docs/files/#project), everyone’s citations look the same. Lanti has no other features for working together.
 
 ## What doesn’t travel {#local}
 

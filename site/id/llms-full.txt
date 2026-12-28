@@ -93,7 +93,7 @@ Saat dibuka lagi, makalah itu kembali ke tempat terakhir Anda membaca. Makalah y
 
 ### Kutip
 
-Kembali ke pustaka, pilih makalahnya, klik “Salin BibTeX” atau “Salin kunci sitasi” di bagian detail di kanan, lalu tempelkan di tulisan Anda. Untuk mengambil seluruh proyek sekaligus, pilih “File › Ekspor BibTeX…”. Selengkapnya ada di [Mengutip](https://lanti.reify.ing/id/docs/cite/).
+Kembali ke pustaka, pilih makalahnya, klik “Salin BibTeX” atau “Salin kunci sitasi” di bagian detail di kanan, lalu tempelkan di tulisan Anda. Untuk Word, klik kanan makalahnya dan pilih “Salin sebagai › Daftar pustaka”: yang ditempelkan adalah rujukan yang sudah jadi. Untuk mengambil seluruh proyek sekaligus, pilih “File › Ekspor BibTeX…”. Selengkapnya ada di [Mengutip](https://lanti.reify.ing/id/docs/cite/).
 
 ### Langkah berikutnya
 
@@ -132,6 +132,7 @@ lanti lib import zotero
 | Kunci sitasi | Kunci dari Zotero atau Better BibTeX dipertahankan jika memungkinkan. Sisanya dibuat baru dan dicantumkan di hasil impor |
 | Tag yang Anda tambahkan | Tag |
 | Tag otomatis | Bidang `keywords` di BibTeX |
+| Item terkait | [Makalah terkait](https://lanti.reify.ing/id/docs/library/#related) |
 | PDF makalah | `KEY.pdf` |
 | PDF lain, EPUB, dokumen | Lampiran item |
 | Video, rekaman, gambar, tangkapan halaman web | Folder `assets/` milik item |
@@ -143,6 +144,7 @@ lanti lib import zotero
 ### Yang tidak ikut
 
 - Item di tempat sampah Zotero, dan feed.
+- Gaya sitasi yang Anda tambahkan sendiri ke Zotero. Lanti sudah membawa lebih dari 11.000. Untuk menambahkan yang lain, lepaskan file `.csl`-nya di jendela.
 - File yang tidak ditemukan. Itemnya tetap diimpor, dan hasil impor menyebutkan apa yang kurang. Anda dapat [menambahkannya nanti](#again).
 - Makalah yang sudah ada di pustaka Anda, berdasarkan DOI atau ID arXiv, dan untuk buku berdasarkan ISBN. Di baris perintah, `--force` tetap mengimpornya.
 
@@ -221,6 +223,8 @@ Jika PDF tidak dikenali, atau Anda sedang offline saat menambahkannya, PDF itu t
 - isi sendiri detailnya.
 
 DOI, ID arXiv, dan ISBN memerlukan jaringan. Jika Anda sedang offline, tidak ada yang ditambahkan, dan Anda dapat mengeklik “Coba lagi” nanti.
+
+Anda juga dapat menyeret atau menempelkan sesuatu yang bukan referensi, misalnya gambar atau dokumen Word. Lanti bertanya dulu, lalu membuatkan item yang perlu Anda lengkapi.
 
 Setelah itu, kunci sitasi tidak berubah sendiri. Lanti menanyakan apakah Anda ingin memakai kunci yang baru.
 
@@ -354,7 +358,7 @@ Klik judul kolom untuk mengurutkan, dan seret untuk memindahkan kolomnya.
 
 Klik bidang mana pun untuk mengubahnya. Perubahan tersimpan begitu Anda selesai. Klik kanan nama bidang untuk memilih mana yang ditampilkan.
 
-Jika beberapa makalah dipilih (Shift-klik, atau ⌘/Ctrl-klik), Anda dapat menyalin BibTeX atau kunci sitasinya sekaligus, atau menandai semuanya sudah dibaca.
+Jika beberapa makalah dipilih (Shift-klik, atau ⌘/Ctrl-klik), Anda dapat menyalin BibTeX, kunci sitasi, atau daftar pustakanya sekaligus, mengekspornya, memberinya tag, atau menandai semuanya sudah dibaca.
 
 ### Makalah terkait
 
@@ -400,7 +404,7 @@ Pilih teks, lalu klik “Sorot” di bilah alat. Atau pilih alatnya dulu, baru t
 - **Pada halaman:** catatan, gambar, persegi panjang, elips, garis, panah, kotak teks
 - **Pengukuran:** panjang, keliling, luas, jumlah. Jika halamannya digambar dengan skala, pilih dulu “Atur skala…”
 
-Klik sebuah anotasi untuk mengubah warnanya, menulis komentar, atau menghapusnya. Di “Warna lain…” Anda dapat meracik warna sendiri. Tekan ⌘Z (Ctrl+Z) untuk mengurungkan.
+Klik sebuah anotasi untuk mengubah warnanya, menulis komentar, atau menghapusnya. Di “Warna lain…” Anda dapat meracik warna sendiri. Seret salah satu ujung sorotan untuk mencakup lebih banyak atau lebih sedikit teks, atau sudut sebuah bentuk untuk mengubah ukurannya. Tekan ⌘Z (Ctrl+Z) untuk mengurungkan.
 
 “Tampilan › Catatan” membuka daftar semua anotasi per halaman di sebelah kanan, termasuk yang ditambahkan agen AI. Jika anotasinya berasal dari lebih dari satu nama, Anda dapat menampilkan satu nama saja.
 
@@ -456,6 +460,7 @@ Lanti juga merupakan editor PDF lengkap: ubah teks dan tabel, tambahkan gambar, 
 - **PDF lain:** edit dan simpan langsung.
 - **Versi PDF yang lebih baru:** “Edit › Ganti halaman…” menempatkan halamannya di posisi halaman lama dan mempertahankan anotasi Anda di sana.
 - **Membandingkan dua versi:** “Tampilan › Split view › Tumpang tindih dengan…” menumpuk keduanya. Yang hanya ada di versi lama berwarna merah, yang hanya ada di versi baru berwarna biru.
+- **Teks yang tidak terlihat:** “Alat › Tampilkan teks tersembunyi” mendaftar kata-kata yang ada di file tetapi tidak tampak di halamannya.
 
 ## Mengutip
 
@@ -562,6 +567,7 @@ Naskah dan kode Anda juga boleh disimpan di folder proyek. Lanti hanya mengurus 
 
 | File | Isinya | Boleh saya edit? |
 |---|---|---|
+| `lanti.toml` | Nama proyek, gaya sitasi, dan pengaturan lainnya | Ya |
 | `KEY.pdf` | Makalahnya | Sebaiknya jangan: letak anotasi jadi tidak tepat lagi |
 | `ref.bib` | Satu entri BibTeX | Ya |
 | `metadata.toml` | Tag dan waktu ditambahkan | Ya |
@@ -578,6 +584,28 @@ lanti lib check
 ```
 
 Ubah kunci sitasi di aplikasi atau dengan `lanti lib rename`, bukan dengan mengganti nama foldernya: kunci itu tertulis di beberapa file.
+
+### Pengaturan proyek
+
+```toml
+name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]
+```
+
+Ini file `lanti.toml`. Setiap barisnya opsional, dan file kosong pun cukup.
+
+- `name` adalah nama proyek di aplikasi. Jika tidak ada, yang dipakai adalah nama foldernya.
+- `refs` adalah folder-folder tempat makalah berada.
+- `style` adalah gaya sitasi, supaya semua orang yang punya proyek ini mendapat sitasi yang sama. Untuk gaya yang tidak dibawa Lanti, letakkan file `.csl`-nya di samping `lanti.toml` dan tulis nama filenya di sini.
+- `locale` adalah bahasa sitasi, untuk gaya yang tidak menentukan bahasanya sendiri.
+- `related` berisi [makalah yang saling terkait](https://lanti.reify.ing/id/docs/library/#related), satu kelompok per baris.
+
+Komentar yang Anda tulis di dalamnya dipertahankan.
 
 ### Detail
 
@@ -680,7 +708,7 @@ PDF yang Anda seret sendiri tidak punya alamat, jadi kirimkan dengan cara lain.
 
 ### Berbagi dengan orang lain
 
-Bagikan foldernya atau repositori Git-nya. Setiap anotasi mencantumkan siapa yang menambahkannya, dengan nama di “Pengaturan › Umum”. Lanti tidak punya fitur kerja sama lainnya.
+Bagikan foldernya atau repositori Git-nya. Setiap anotasi mencantumkan siapa yang menambahkannya, dengan nama di “Pengaturan › Umum”. Jika proyek punya [gaya sitasi](https://lanti.reify.ing/id/docs/files/#project), sitasi semua orang tampak sama. Lanti tidak punya fitur kerja sama lainnya.
 
 ### Yang tidak ikut
 
@@ -720,6 +748,7 @@ Buka agen AI Anda di folder proyek, lalu minta dengan kata-kata biasa:
 - “Baca @vaswani2017attention, sorot bagian yang membahas biaya pelatihan, dan tambahkan komentar.”
 - “Periksa setiap sitasi di draf.tex. Apakah makalahnya memang menyatakan itu?”
 - “Kelompokkan makalah yang belum saya baca ke dalam koleksi menurut topik.”
+- “Buatkan daftar pustaka APA untuk makalah yang disitasi di draf.md.”
 
 ### Menyorot kalimat
 
@@ -747,6 +776,16 @@ Setiap anotasi memiliki ID di daftar itu. Gunakan ID tersebut untuk mengubah ata
 lanti annotate edit @vaswani2017attention --id ID --text "mendukung bagian 3"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+### Membuat daftar pustaka
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+Perintah pertama menulis daftar pustaka dari makalah yang Anda sebutkan, atau dari seluruh proyek jika tidak ada yang disebutkan. Tanpa `--style`, yang dipakai adalah gaya proyek, atau APA jika proyek tidak menentukannya. Perintah kedua mencari gaya menurut namanya.
 
 ### Membaca dan menulis file
 

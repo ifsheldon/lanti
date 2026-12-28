@@ -132,6 +132,7 @@
 <div class="table"><table>
 <thead><tr><th>Arquivo</th><th>O que contém</th><th>Posso editar?</th></tr></thead>
 <tbody>
+<tr><td><code>lanti.toml</code></td><td>O nome do projeto, o estilo de citação e outros ajustes</td><td>Sim</td></tr>
 <tr><td><code>KEY.pdf</code></td><td>O artigo</td><td>Melhor não: as anotações sairiam do lugar</td></tr>
 <tr><td><code>ref.bib</code></td><td>Uma entrada BibTeX</td><td>Sim</td></tr>
 <tr><td><code>metadata.toml</code></td><td>Etiquetas e quando foi adicionado</td><td>Sim</td></tr>
@@ -144,6 +145,23 @@
 <p>Depois de editar, verifique se tudo continua legível:</p>
 <pre class="run"><code>lanti lib check</code></pre>
 <p>Mude uma chave de citação no app ou com <code>lanti lib rename</code>, não renomeando a pasta: a chave está escrita em vários dos arquivos.</p>
+<h2 id="project"><a href="#project">Os ajustes do projeto</a></h2>
+<pre><code>name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]</code></pre>
+<p>Este é o <code>lanti.toml</code>. Todas as linhas são opcionais, e um arquivo vazio basta.</p>
+<ul>
+<li><code>name</code> é o nome do projeto no app. Sem ele, vale o nome da pasta.</li>
+<li><code>refs</code> são as pastas onde ficam os artigos.</li>
+<li><code>style</code> é o estilo de citação, para que todos os que têm o projeto obtenham as mesmas citações. Para um estilo que não vem com o Lanti, coloque o arquivo <code>.csl</code> dele ao lado de <code>lanti.toml</code> e escreva aqui o nome do arquivo.</li>
+<li><code>locale</code> é o idioma das citações, para os estilos que não definem um.</li>
+<li><code>related</code> guarda os <a href="/pt-br/docs/library/#related">artigos relacionados</a>, um grupo por linha.</li>
+</ul>
+<p>Os comentários que você escrever nele são mantidos.</p>
 <h2 id="bib"><a href="#bib">Dados do artigo</a></h2>
 <pre><code>@misc{vaswani2017attention,
   author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
@@ -193,6 +211,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><a href="#layout">Como ela é</a></li>
 <li><a href="#each">Cada arquivo</a></li>
+<li><a href="#project">Os ajustes do projeto</a></li>
 <li><a href="#bib">Dados do artigo</a></li>
 <li><a href="#metadata">Etiquetas</a></li>
 <li><a href="#annotations">Anotações</a></li>

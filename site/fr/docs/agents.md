@@ -28,6 +28,7 @@ Ouvrez votre agent dans le dossier du projet et demandez avec vos propres mots 
 - « Lis @vaswani2017attention, surligne le passage sur le coût de l’entraînement et ajoute un commentaire. »
 - « Vérifie chaque citation de brouillon.tex. L’article dit-il vraiment cela ? »
 - « Classe par sujet, dans des collections, les articles que je n’ai pas lus. »
+- « Fais une bibliographie en APA des articles cités dans brouillon.md. »
 
 ## Surligner une phrase {#annotate}
 
@@ -55,6 +56,16 @@ Chacune a un identifiant dans cette liste. Il sert à la modifier ou à la suppr
 lanti annotate edit @vaswani2017attention --id ID --text "appuie la section 3"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+## Faire une bibliographie {#cite}
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+La première commande écrit la bibliographie des articles que vous indiquez, ou de tout le projet si vous n’en indiquez aucun. Sans `--style`, elle suit le style du projet ou, à défaut, APA. La seconde trouve un style par son nom.
 
 ## Lire et écrire les fichiers {#files}
 

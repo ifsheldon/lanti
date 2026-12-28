@@ -133,6 +133,7 @@
 <div class="table"><table>
 <thead><tr><th>Dosya</th><th>İçinde ne var</th><th>Düzenleyebilir miyim?</th></tr></thead>
 <tbody>
+<tr><td><code>lanti.toml</code></td><td>Projenin adı, atıf stili ve öbür ayarları</td><td>Evet</td></tr>
 <tr><td><code>KEY.pdf</code></td><td>Makale</td><td>Düzenlemeseniz iyi olur: ek açıklamaların yeri kayar</td></tr>
 <tr><td><code>ref.bib</code></td><td>Tek bir BibTeX kaydı</td><td>Evet</td></tr>
 <tr><td><code>metadata.toml</code></td><td>Etiketler ve eklenme zamanı</td><td>Evet</td></tr>
@@ -145,6 +146,23 @@
 <p>Düzenledikten sonra her şeyin hâlâ okunabildiğini denetleyin:</p>
 <pre class="run"><code>lanti lib check</code></pre>
 <p>Atıf anahtarını klasörün adını değiştirerek değil, uygulamada veya <code>lanti lib rename</code> ile değiştirin: anahtar birkaç dosyanın içinde de yazılıdır.</p>
+<h2 id="project"><a href="#project">Projenin ayarları</a></h2>
+<pre><code>name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]</code></pre>
+<p>Bu, <code>lanti.toml</code> dosyasıdır. Her satırı isteğe bağlıdır, boş bir dosya da yeter.</p>
+<ul>
+<li><code>name</code>, projenin uygulamadaki adıdır. Yoksa klasörün adı kullanılır.</li>
+<li><code>refs</code>, makalelerin bulunduğu klasörlerdir.</li>
+<li><code>style</code>, atıf stilidir; böylece projesi olan herkes aynı atıfları elde eder. Lanti ile gelmeyen bir stil için <code>.csl</code> dosyasını <code>lanti.toml</code> dosyasının yanına koyun ve buraya dosyanın adını yazın.</li>
+<li><code>locale</code>, kendi dilini belirlemeyen stillerde atıfların dilidir.</li>
+<li><code>related</code>, <a href="/tr/docs/library/#related">ilişkilendirdiğiniz makaleleri</a> içerir, her satırda bir grup.</li>
+</ul>
+<p>İçine yazdığınız yorumlar korunur.</p>
 <h2 id="bib"><a href="#bib">Künye bilgileri</a></h2>
 <pre><code>@misc{vaswani2017attention,
   author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
@@ -194,6 +212,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><a href="#layout">Nasıl görünür</a></li>
 <li><a href="#each">Dosyalar tek tek</a></li>
+<li><a href="#project">Projenin ayarları</a></li>
 <li><a href="#bib">Künye bilgileri</a></li>
 <li><a href="#metadata">Etiketler</a></li>
 <li><a href="#annotations">Ek açıklamalar</a></li>

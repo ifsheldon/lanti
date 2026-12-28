@@ -18,7 +18,7 @@ Metin seçip araç çubuğunda “Vurgula”yı tıklayın. Ya da önce aracı s
 - **Sayfa üzerinde:** not, çizim, dikdörtgen, elips, çizgi, ok, metin kutusu
 - **Ölçüm:** uzunluk, çevre, alan, adet. Sayfa ölçekli çizilmişse önce “Ölçeği ayarla…”yı seçin
 
-Rengini değiştirmek, yorum yazmak veya silmek için ek açıklamayı tıklayın. “Başka renk…” ile kendi renginizi oluşturabilirsiniz. ⌘Z (Ctrl+Z) geri alır.
+Rengini değiştirmek, yorum yazmak veya silmek için ek açıklamayı tıklayın. “Başka renk…” ile kendi renginizi oluşturabilirsiniz. Daha çok veya daha az metni kapsamak için vurgunun ucunu, boyutunu değiştirmek için bir şeklin köşesini sürükleyin. ⌘Z (Ctrl+Z) geri alır.
 
 ![Okumak için açılmış, birkaç vurgusu olan bir makale](/pics/en-read1-light.webp)
 
@@ -76,3 +76,4 @@ Lanti aynı zamanda eksiksiz bir PDF düzenleyicisidir: metni ve tabloları değ
 - **Diğer PDF’ler:** Doğrudan düzenleyip kaydedin.
 - **Bir PDF’nin yeni sürümü:** “Düzen › Sayfaları değiştir…”, yeni sürümün sayfalarını eskilerinin yerine koyar ve üzerlerindeki ek açıklamalarınızı korur.
 - **İki sürümü karşılaştırma:** “Görüntü › Bölünmüş Görünüm › Üst üste bindir…”, birini ötekinin üzerine koyar. Yalnızca eskide olanlar kırmızı, yalnızca yenide olanlar mavi görünür.
+- **Görünmeyen metin:** “Araçlar › Gizli metni göster”, dosyada olan ama sayfalarında görünmeyen sözcükleri listeler.

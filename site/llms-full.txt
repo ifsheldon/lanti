@@ -93,7 +93,7 @@ When you open the paper again, you’re back where you left off. The papers you�
 
 ### Cite
 
-Back in the library, select the paper and click “Copy BibTeX” or “Copy citation key” in the details on the right, then paste it where you’re writing. To get the whole project at once, choose “File › Export BibTeX…”. There’s more in [Citing](https://lanti.reify.ing/docs/cite/).
+Back in the library, select the paper and click “Copy BibTeX” or “Copy citation key” in the details on the right, then paste it where you’re writing. For Word, right-click the paper and choose “Copy as › Bibliography”: what you paste is a finished reference. To get the whole project at once, choose “File › Export BibTeX…”. There’s more in [Citing](https://lanti.reify.ing/docs/cite/).
 
 ### Where to go next
 
@@ -132,6 +132,7 @@ lanti lib import zotero
 | Citation keys | Keys from Zotero or Better BibTeX are kept where they can be. Others are made anew, and the result lists them |
 | Tags you added | Tags |
 | Automatic tags | The `keywords` field in BibTeX |
+| Related items | [Related papers](https://lanti.reify.ing/docs/library/#related) |
 | The paper’s PDF | `KEY.pdf` |
 | Other PDFs, EPUBs, documents | The item’s attachments |
 | Videos, recordings, pictures, web snapshots | The item’s `assets/` folder |
@@ -143,6 +144,7 @@ lanti lib import zotero
 ### What stays behind
 
 - Items in Zotero’s trash, and feeds.
+- Citation styles you added to Zotero yourself. More than 11,000 come with Lanti. To add another, drop its `.csl` file on the window.
 - Files that can’t be found. The item still comes over, and the result says what is missing. You can [add them later](#again).
 - Papers your library has already, by DOI or arXiv ID, and for books by ISBN. On the command line, `--force` brings them in anyway.
 
@@ -221,6 +223,8 @@ If a PDF isn’t recognised, or you’re offline when you add it, it’s added a
 - fill in the details yourself.
 
 A DOI, arXiv ID or ISBN needs the network. If you’re offline, nothing is added, and you can click “Try again” later.
+
+You can also drop or paste something that isn’t a reference, such as a picture or a Word document. Lanti asks first, then makes an item of it for you to complete.
 
 The citation key doesn’t change by itself afterwards. Lanti asks whether you want the new one.
 
@@ -354,7 +358,7 @@ Click a heading to sort, and drag it to move the column.
 
 Click any field to change it. It’s saved as soon as you’re done. Right-click a field’s name to choose which ones show.
 
-With several papers selected (Shift-click, or ⌘/Ctrl-click), you can copy their BibTeX or citation keys together, or mark them as read.
+With several papers selected (Shift-click, or ⌘/Ctrl-click), you can copy their BibTeX, citation keys or bibliography together, export or tag them, or mark them as read.
 
 ### Related papers
 
@@ -400,7 +404,7 @@ Select some text and click “Highlight” in the toolbar. Or pick the tool firs
 - **On the page:** note, drawing, rectangle, ellipse, line, arrow, text box
 - **Measuring:** length, perimeter, area, count. If the page is drawn to scale, choose “Set scale…” first
 
-Click an annotation to change its colour, write a comment or delete it. “Other colour…” lets you mix your own. ⌘Z (Ctrl+Z) undoes.
+Click an annotation to change its colour, write a comment or delete it. “Other colour…” lets you mix your own. Drag an end of a highlight to take in more text or less, or a corner of a shape to resize it. ⌘Z (Ctrl+Z) undoes.
 
 “View › Notes” opens a list on the right of every annotation by page, including those agents added. When more than one name is on them, you can show just one.
 
@@ -456,6 +460,7 @@ Lanti is a full PDF editor as well: change text and tables, add pictures, sign, 
 - **Other PDFs:** edit and save them directly.
 - **A newer version of a PDF:** “Edit › Replace pages…” puts its pages in place of the old ones and keeps what you marked on them.
 - **Two versions to compare:** “View › Split view › Overlay with…” lays one over the other. What only the old one has is red, and what only the new one has is blue.
+- **Text you can’t see:** “Tools › Show hidden text” lists words that are in the file but don’t show on its pages.
 
 ## Citing
 
@@ -562,6 +567,7 @@ Your manuscript and code can be in the project folder too. Lanti only looks afte
 
 | File | What’s in it | Can I edit it? |
 |---|---|---|
+| `lanti.toml` | The project’s name, citation style and other settings | Yes |
 | `KEY.pdf` | The paper | Better not: annotations would no longer be in the right place |
 | `ref.bib` | One BibTeX entry | Yes |
 | `metadata.toml` | Tags and when it was added | Yes |
@@ -578,6 +584,28 @@ lanti lib check
 ```
 
 Change a citation key in the app or with `lanti lib rename`, not by renaming the folder: the key is written in several of the files.
+
+### The project’s settings
+
+```toml
+name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]
+```
+
+This is `lanti.toml`. Every line is optional, and an empty file will do.
+
+- `name` is what the app calls the project. Without it, that’s the folder’s name.
+- `refs` are the folders with the papers in them.
+- `style` is the citation style, so that everyone who has the project gets the same citations. For a style that doesn’t come with Lanti, put its `.csl` file beside `lanti.toml` and write the file’s name here.
+- `locale` is the language of citations, for styles that don’t set their own.
+- `related` has the [papers you’ve related](https://lanti.reify.ing/docs/library/#related), a group to a line.
+
+Comments you write in it are kept.
 
 ### Details
 
@@ -680,7 +708,7 @@ PDFs you dragged in yourself have no address, so send those another way.
 
 ### Share with others
 
-Share the folder or the Git repository. Every annotation says who added it, using the name in “Settings › General”. Lanti has no other features for working together.
+Share the folder or the Git repository. Every annotation says who added it, using the name in “Settings › General”. If the project has a [citation style](https://lanti.reify.ing/docs/files/#project), everyone’s citations look the same. Lanti has no other features for working together.
 
 ### What doesn’t travel
 
@@ -720,6 +748,7 @@ Open your agent in the project folder and ask in plain words:
 - “Read @vaswani2017attention, highlight where it talks about training cost and add a comment.”
 - “Check every citation in draft.tex. Does the paper really say that?”
 - “Sort the papers I haven’t read into collections by topic.”
+- “Make a bibliography in APA of the papers cited in draft.md.”
 
 ### Highlight a sentence
 
@@ -747,6 +776,16 @@ Each has an ID in that list. Use it to change one or delete it:
 lanti annotate edit @vaswani2017attention --id ID --text "supports section 3"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+### Make a bibliography
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+The first command writes a bibliography of the papers you name, or of the whole project if you name none. Without `--style` it uses the project’s style, or else APA. The second finds a style by its name.
 
 ### Read and write the files
 

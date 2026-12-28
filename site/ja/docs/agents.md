@@ -28,6 +28,7 @@ lanti skill install
 - 「@vaswani2017attentionを読んで、学習コストについて書いてあるところをハイライトして、コメントも付けて」
 - 「draft.texの引用を全部確認して。論文に本当にそう書いてある？」
 - 「まだ読んでいない論文を、テーマごとにコレクションに分けて」
+- 「draft.mdで引用している論文の参考文献リストを、APAで作って」
 
 ## 文をハイライトする {#annotate}
 
@@ -55,6 +56,16 @@ lanti annotations @vaswani2017attention
 lanti annotate edit @vaswani2017attention --id ID --text "第3節の根拠"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+## 参考文献リストを作る {#cite}
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+1つ目のコマンドは、指定した論文の参考文献リストを書き出します。論文を指定しなければ、プロジェクト全体が対象です。`--style`を省略すると、プロジェクトで決めたスタイル、なければAPAになります。2つ目は、スタイルを名前で探します。
 
 ## ファイルを直接読み書きする {#files}
 

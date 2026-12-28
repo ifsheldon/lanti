@@ -28,6 +28,7 @@ Buka agen AI Anda di folder proyek, lalu minta dengan kata-kata biasa:
 - “Baca @vaswani2017attention, sorot bagian yang membahas biaya pelatihan, dan tambahkan komentar.”
 - “Periksa setiap sitasi di draf.tex. Apakah makalahnya memang menyatakan itu?”
 - “Kelompokkan makalah yang belum saya baca ke dalam koleksi menurut topik.”
+- “Buatkan daftar pustaka APA untuk makalah yang disitasi di draf.md.”
 
 ## Menyorot kalimat {#annotate}
 
@@ -55,6 +56,16 @@ Setiap anotasi memiliki ID di daftar itu. Gunakan ID tersebut untuk mengubah ata
 lanti annotate edit @vaswani2017attention --id ID --text "mendukung bagian 3"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+## Membuat daftar pustaka {#cite}
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+Perintah pertama menulis daftar pustaka dari makalah yang Anda sebutkan, atau dari seluruh proyek jika tidak ada yang disebutkan. Tanpa `--style`, yang dipakai adalah gaya proyek, atau APA jika proyek tidak menentukannya. Perintah kedua mencari gaya menurut namanya.
 
 ## Membaca dan menulis file {#files}
 

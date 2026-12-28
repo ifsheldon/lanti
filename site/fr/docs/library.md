@@ -64,7 +64,7 @@ Cliquez sur un en-tête pour trier, et glissez-le pour déplacer la colonne.
 
 Cliquez sur un champ pour le modifier. Il est enregistré dès que vous avez fini. Faites un clic droit sur le nom d’un champ pour choisir ceux qui s’affichent.
 
-Quand plusieurs articles sont sélectionnés (clic avec Shift, ou avec ⌘/Ctrl), vous pouvez copier d’un coup leur BibTeX ou leurs clés de citation, ou les marquer comme lus.
+Quand plusieurs articles sont sélectionnés (clic avec Shift, ou avec ⌘/Ctrl), vous pouvez copier d’un coup leur BibTeX, leurs clés de citation ou leur bibliographie, les exporter, les étiqueter ou les marquer comme lus.
 
 ## Articles associés {#related}
 

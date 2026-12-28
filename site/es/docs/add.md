@@ -70,6 +70,8 @@ Si un PDF no se reconoce, o no tienes conexión cuando lo añades, se añade igu
 
 Un DOI, un identificador de arXiv o un ISBN necesitan conexión. Si no la tienes, no se añade nada, y puedes hacer clic en «Volver a intentarlo» más tarde.
 
+También puedes soltar o pegar algo que no sea una referencia, como una imagen o un documento de Word. Lanti pregunta antes y luego crea con ello un elemento por completar.
+
 Después, la clave de cita no cambia sola. Lanti te pregunta si quieres la nueva.
 
 ## Artículos que ya tienes {#duplicates}

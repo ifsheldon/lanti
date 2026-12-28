@@ -130,6 +130,7 @@
 <li>«اقرأ ‎@vaswani2017attention، وظلّل الموضع الذي يتحدث عن تكلفة التدريب وأضف تعليقًا.»</li>
 <li>«تحقق من كل استشهاد في draft.tex. هل تقول الورقة ذلك فعلًا؟»</li>
 <li>«وزّع الأوراق التي لم أقرأها على مجموعات حسب الموضوع.»</li>
+<li>«أعدّ قائمة مراجع بنمط APA للأوراق المستشهد بها في draft.md.»</li>
 </ul>
 <h2 id="annotate"><a href="#annotate">تظليل جملة</a></h2>
 <pre class="run"><code>lanti annotate @vaswani2017attention --page 2 \
@@ -147,6 +148,11 @@
 <p>لكل منها معرّف في هذه القائمة، تستخدمه لتغييره أو حذفه:</p>
 <pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "يدعم القسم 3"
 lanti annotate delete @vaswani2017attention --id ID</code></pre>
+<h2 id="cite"><a href="#cite">إعداد قائمة مراجع</a></h2>
+<pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature</code></pre>
+<p>يكتب الأمر الأول قائمة مراجع للأوراق التي تذكرها، أو للمشروع كله إن لم تذكر شيئًا. ومن دون <code>--style</code> يُستخدم نمط المشروع، فإن لم يكن له نمط فنمط APA. أما الأمر الثاني فيعثر على نمط باسمه.</p>
 <h2 id="files"><a href="#files">قراءة الملفات وكتابتها</a></h2>
 <p>يضيف <code>lanti lib tag</code> الوسوم إلى الأوراق ويزيلها ويغيّر أسماءها. ولا توجد أوامر لتغيير البيانات ولا لكتابة الملاحظات، بل يحرّر الوكلاء الملفات في <a href="/ar/docs/files/">مجلد المشروع</a> مباشرة، ثم يشغّلون <code>lanti lib check</code> للتأكد من سلامة كل شيء.</p>
 <h2 id="safety"><a href="#safety">ما لا يستطيع الوكلاء إفساده</a></h2>
@@ -162,6 +168,7 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <li><a href="#setup">الإعداد</a></li>
 <li><a href="#try">جرّبه</a></li>
 <li><a href="#annotate">تظليل جملة</a></li>
+<li><a href="#cite">إعداد قائمة مراجع</a></li>
 <li><a href="#files">قراءة الملفات وكتابتها</a></li>
 <li><a href="#safety">ما لا يستطيع الوكلاء إفساده</a></li>
 </ul>

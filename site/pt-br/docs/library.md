@@ -64,7 +64,7 @@ Clique em um título para ordenar e arraste-o para mudar a coluna de lugar.
 
 Clique em qualquer campo para alterá-lo. A alteração é salva assim que você termina. Clique com o botão direito no nome de um campo para escolher quais aparecem.
 
-Com vários artigos selecionados (Shift e clique, ou ⌘/Ctrl e clique), você pode copiar o BibTeX ou as chaves de citação de todos juntos, ou marcá-los como lidos.
+Com vários artigos selecionados (Shift e clique, ou ⌘/Ctrl e clique), você pode copiar o BibTeX, as chaves de citação ou a bibliografia de todos juntos, exportá-los, etiquetá-los ou marcá-los como lidos.
 
 ## Artigos relacionados {#related}
 

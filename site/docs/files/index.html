@@ -132,6 +132,7 @@
 <div class="table"><table>
 <thead><tr><th>File</th><th>What’s in it</th><th>Can I edit it?</th></tr></thead>
 <tbody>
+<tr><td><code>lanti.toml</code></td><td>The project’s name, citation style and other settings</td><td>Yes</td></tr>
 <tr><td><code>KEY.pdf</code></td><td>The paper</td><td>Better not: annotations would no longer be in the right place</td></tr>
 <tr><td><code>ref.bib</code></td><td>One BibTeX entry</td><td>Yes</td></tr>
 <tr><td><code>metadata.toml</code></td><td>Tags and when it was added</td><td>Yes</td></tr>
@@ -144,6 +145,23 @@
 <p>After editing, check that everything still reads:</p>
 <pre class="run"><code>lanti lib check</code></pre>
 <p>Change a citation key in the app or with <code>lanti lib rename</code>, not by renaming the folder: the key is written in several of the files.</p>
+<h2 id="project"><a href="#project">The project’s settings</a></h2>
+<pre><code>name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]</code></pre>
+<p>This is <code>lanti.toml</code>. Every line is optional, and an empty file will do.</p>
+<ul>
+<li><code>name</code> is what the app calls the project. Without it, that’s the folder’s name.</li>
+<li><code>refs</code> are the folders with the papers in them.</li>
+<li><code>style</code> is the citation style, so that everyone who has the project gets the same citations. For a style that doesn’t come with Lanti, put its <code>.csl</code> file beside <code>lanti.toml</code> and write the file’s name here.</li>
+<li><code>locale</code> is the language of citations, for styles that don’t set their own.</li>
+<li><code>related</code> has the <a href="/docs/library/#related">papers you’ve related</a>, a group to a line.</li>
+</ul>
+<p>Comments you write in it are kept.</p>
 <h2 id="bib"><a href="#bib">Details</a></h2>
 <pre><code>@misc{vaswani2017attention,
   author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
@@ -193,6 +211,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><a href="#layout">What it looks like</a></li>
 <li><a href="#each">Each file</a></li>
+<li><a href="#project">The project’s settings</a></li>
 <li><a href="#bib">Details</a></li>
 <li><a href="#metadata">Tags</a></li>
 <li><a href="#annotations">Annotations</a></li>

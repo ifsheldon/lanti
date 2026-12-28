@@ -89,7 +89,7 @@ Makaleyi yeniden açtığınızda kaldığınız yerden devam edersiniz. Okumakt
 
 ## Atıf yapın {#cite}
 
-Kitaplığa dönüp makaleyi seçin, sağdaki ayrıntılarda “BibTeX’i kopyala”yı veya “Atıf anahtarını kopyala”yı tıklayın ve yazdığınız yere yapıştırın. Projenin tamamını bir kerede almak için “Dosya › BibTeX’i dışa aktar…” komutunu seçin. Daha fazlası [Atıf yapma](/tr/docs/cite/) sayfasında.
+Kitaplığa dönüp makaleyi seçin, sağdaki ayrıntılarda “BibTeX’i kopyala”yı veya “Atıf anahtarını kopyala”yı tıklayın ve yazdığınız yere yapıştırın. Word’de yazıyorsanız makaleyi sağ tıklayıp “Şu biçimde kopyala › Kaynakça” komutunu seçin: yapıştırdığınız, biçimlendirilmiş hazır bir kaynak olur. Projenin tamamını bir kerede almak için “Dosya › BibTeX’i dışa aktar…” komutunu seçin. Daha fazlası [Atıf yapma](/tr/docs/cite/) sayfasında.
 
 ## Sırada ne var? {#next}
 

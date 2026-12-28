@@ -28,6 +28,7 @@ lanti lib import zotero
 | Kunci sitasi | Kunci dari Zotero atau Better BibTeX dipertahankan jika memungkinkan. Sisanya dibuat baru dan dicantumkan di hasil impor |
 | Tag yang Anda tambahkan | Tag |
 | Tag otomatis | Bidang `keywords` di BibTeX |
+| Item terkait | [Makalah terkait](/id/docs/library/#related) |
 | PDF makalah | `KEY.pdf` |
 | PDF lain, EPUB, dokumen | Lampiran item |
 | Video, rekaman, gambar, tangkapan halaman web | Folder `assets/` milik item |
@@ -39,6 +40,7 @@ lanti lib import zotero
 ## Yang tidak ikut {#left-out}
 
 - Item di tempat sampah Zotero, dan feed.
+- Gaya sitasi yang Anda tambahkan sendiri ke Zotero. Lanti sudah membawa lebih dari 11.000. Untuk menambahkan yang lain, lepaskan file `.csl`-nya di jendela.
 - File yang tidak ditemukan. Itemnya tetap diimpor, dan hasil impor menyebutkan apa yang kurang. Anda dapat [menambahkannya nanti](#again).
 - Makalah yang sudah ada di pustaka Anda, berdasarkan DOI atau ID arXiv, dan untuk buku berdasarkan ISBN. Di baris perintah, `--force` tetap mengimpornya.
 

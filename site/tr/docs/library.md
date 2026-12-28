@@ -64,7 +64,7 @@ Sıralamak için başlığı tıklayın, sütunu taşımak için sürükleyin.
 
 Değiştirmek istediğiniz alanı tıklayın. İşiniz biter bitmez kaydedilir. Hangi alanların görüneceğini seçmek için bir alanın adına sağ tıklayın.
 
-Birkaç makale seçiliyken (Shift ile veya ⌘/Ctrl ile tıklayarak) BibTeX’lerini veya atıf anahtarlarını birlikte kopyalayabilir ya da makaleleri okundu olarak işaretleyebilirsiniz.
+Birkaç makale seçiliyken (Shift ile veya ⌘/Ctrl ile tıklayarak) BibTeX’lerini, atıf anahtarlarını veya kaynakçalarını birlikte kopyalayabilir, makaleleri dışa aktarabilir, etiketleyebilir ya da okundu olarak işaretleyebilirsiniz.
 
 ## İlgili makaleler {#related}
 

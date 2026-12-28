@@ -28,6 +28,7 @@ lanti skill install
 - «Прочитай @vaswani2017attention, выдели место, где говорится о стоимости обучения, и добавь комментарий».
 - «Проверь каждую ссылку в draft.tex. В статье действительно так написано?»
 - «Разложи непрочитанные статьи по коллекциям в зависимости от темы».
+- «Составь по APA список литературы из статей, которые цитируются в draft.md».
 
 ## Выделить предложение {#annotate}
 
@@ -55,6 +56,16 @@ lanti annotations @vaswani2017attention
 lanti annotate edit @vaswani2017attention --id ID --text "подтверждает раздел 3"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+## Составить список литературы {#cite}
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+Первая команда составляет список литературы из указанных статей, а если их не указать — из всего проекта. Без `--style` берётся стиль проекта, а если он не задан, то APA. Вторая находит стиль по названию.
 
 ## Чтение и запись файлов {#files}
 

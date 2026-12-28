@@ -27,6 +27,7 @@ Auch dein Manuskript und dein Code können im Projektordner liegen. Lanti kümme
 
 | Datei | Was darin steht | Kann ich sie bearbeiten? |
 |---|---|---|
+| `lanti.toml` | Name, Zitierstil und andere Einstellungen des Projekts | Ja |
 | `KEY.pdf` | Der Artikel | Besser nicht: Die Anmerkungen säßen nicht mehr an der richtigen Stelle |
 | `ref.bib` | Ein BibTeX-Eintrag | Ja |
 | `metadata.toml` | Schlagwörter und wann der Artikel hinzugefügt wurde | Ja |
@@ -43,6 +44,28 @@ lanti lib check
 ```
 
 Ändere einen Zitierschlüssel in der App oder mit `lanti lib rename`, nicht durch Umbenennen des Ordners: Der Schlüssel steht in mehreren der Dateien.
+
+## Die Einstellungen des Projekts {#project}
+
+```toml
+name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]
+```
+
+Das ist `lanti.toml`. Jede Zeile ist optional, auch eine leere Datei genügt.
+
+- `name` ist der Name des Projekts in der App. Fehlt er, gilt der Name des Ordners.
+- `refs` sind die Ordner, in denen die Artikel liegen.
+- `style` ist der Zitierstil. So bekommen alle, die das Projekt haben, dieselben Zitationen. Für einen Stil, den Lanti nicht mitbringt, legst du seine `.csl`-Datei neben `lanti.toml` und schreibst hier ihren Namen hin.
+- `locale` ist die Sprache der Zitationen, falls der Stil keine eigene festlegt.
+- `related` enthält die [zugehörigen Artikel](/de/docs/library/#related), eine Gruppe pro Zeile.
+
+Kommentare, die du hineinschreibst, bleiben erhalten.
 
 ## Bibliografische Angaben {#bib}
 

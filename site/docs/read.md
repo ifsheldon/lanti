@@ -18,7 +18,7 @@ Select some text and click “Highlight” in the toolbar. Or pick the tool firs
 - **On the page:** note, drawing, rectangle, ellipse, line, arrow, text box
 - **Measuring:** length, perimeter, area, count. If the page is drawn to scale, choose “Set scale…” first
 
-Click an annotation to change its colour, write a comment or delete it. “Other colour…” lets you mix your own. ⌘Z (Ctrl+Z) undoes.
+Click an annotation to change its colour, write a comment or delete it. “Other colour…” lets you mix your own. Drag an end of a highlight to take in more text or less, or a corner of a shape to resize it. ⌘Z (Ctrl+Z) undoes.
 
 ![A paper open for reading, with a few highlights](/pics/en-read1-light.webp)
 
@@ -76,3 +76,4 @@ Lanti is a full PDF editor as well: change text and tables, add pictures, sign, 
 - **Other PDFs:** edit and save them directly.
 - **A newer version of a PDF:** “Edit › Replace pages…” puts its pages in place of the old ones and keeps what you marked on them.
 - **Two versions to compare:** “View › Split view › Overlay with…” lays one over the other. What only the old one has is red, and what only the new one has is blue.
+- **Text you can’t see:** “Tools › Show hidden text” lists words that are in the file but don’t show on its pages.

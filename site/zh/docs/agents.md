@@ -28,6 +28,7 @@ lanti skill install
 - “读一下 @vaswani2017attention，把讲训练成本的地方标出来，写上备注。”
 - “检查 draft.tex 里引用的每一处，看看原文是不是真的这么说。”
 - “把还没读的论文按主题分到集合里。”
+- “给 draft.md 里引用的论文排一份 APA 的参考文献表。”
 
 ## 标出一句话 {#annotate}
 
@@ -55,6 +56,16 @@ lanti annotations @vaswani2017attention
 lanti annotate edit @vaswani2017attention --id ID --text "支持第 3 节"
 lanti annotate delete @vaswani2017attention --id ID
 ```
+
+## 排一份参考文献表 {#cite}
+
+```sh
+lanti lib cite --bibliography --style apa --format markdown \
+  vaswani2017attention he2016deep
+lanti lib style search nature
+```
+
+第一条命令把列出的论文排成参考文献表，一篇都不写就是整个项目的。不写 `--style` 时用项目定的样式，项目没有定就用 APA。第二条按名字找样式。
 
 ## 直接读写文件 {#files}
 

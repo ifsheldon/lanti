@@ -132,6 +132,7 @@
 <div class="table"><table>
 <thead><tr><th>File</th><th>Isinya</th><th>Boleh saya edit?</th></tr></thead>
 <tbody>
+<tr><td><code>lanti.toml</code></td><td>Nama proyek, gaya sitasi, dan pengaturan lainnya</td><td>Ya</td></tr>
 <tr><td><code>KEY.pdf</code></td><td>Makalahnya</td><td>Sebaiknya jangan: letak anotasi jadi tidak tepat lagi</td></tr>
 <tr><td><code>ref.bib</code></td><td>Satu entri BibTeX</td><td>Ya</td></tr>
 <tr><td><code>metadata.toml</code></td><td>Tag dan waktu ditambahkan</td><td>Ya</td></tr>
@@ -144,6 +145,23 @@
 <p>Setelah mengedit, periksa apakah semuanya masih dapat dibaca:</p>
 <pre class="run"><code>lanti lib check</code></pre>
 <p>Ubah kunci sitasi di aplikasi atau dengan <code>lanti lib rename</code>, bukan dengan mengganti nama foldernya: kunci itu tertulis di beberapa file.</p>
+<h2 id="project"><a href="#project">Pengaturan proyek</a></h2>
+<pre><code>name = "Thesis"
+refs = ["refs"]
+style = "apa"
+locale = "en-GB"
+related = [
+  ["he2016deep", "vaswani2017attention"],
+]</code></pre>
+<p>Ini file <code>lanti.toml</code>. Setiap barisnya opsional, dan file kosong pun cukup.</p>
+<ul>
+<li><code>name</code> adalah nama proyek di aplikasi. Jika tidak ada, yang dipakai adalah nama foldernya.</li>
+<li><code>refs</code> adalah folder-folder tempat makalah berada.</li>
+<li><code>style</code> adalah gaya sitasi, supaya semua orang yang punya proyek ini mendapat sitasi yang sama. Untuk gaya yang tidak dibawa Lanti, letakkan file <code>.csl</code>-nya di samping <code>lanti.toml</code> dan tulis nama filenya di sini.</li>
+<li><code>locale</code> adalah bahasa sitasi, untuk gaya yang tidak menentukan bahasanya sendiri.</li>
+<li><code>related</code> berisi <a href="/id/docs/library/#related">makalah yang saling terkait</a>, satu kelompok per baris.</li>
+</ul>
+<p>Komentar yang Anda tulis di dalamnya dipertahankan.</p>
 <h2 id="bib"><a href="#bib">Detail</a></h2>
 <pre><code>@misc{vaswani2017attention,
   author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
@@ -193,6 +211,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><a href="#layout">Susunannya</a></li>
 <li><a href="#each">Setiap file</a></li>
+<li><a href="#project">Pengaturan proyek</a></li>
 <li><a href="#bib">Detail</a></li>
 <li><a href="#metadata">Tag</a></li>
 <li><a href="#annotations">Anotasi</a></li>

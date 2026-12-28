@@ -28,6 +28,7 @@ lanti lib import zotero
 | 인용 키 | Zotero나 Better BibTeX의 키는 가능하면 그대로 둡니다. 나머지는 새로 만들고 결과에 표시합니다 |
 | 직접 추가한 태그 | 태그 |
 | 자동 태그 | BibTeX의 `keywords` 필드 |
+| 관련 항목 | [관련 논문](/ko/docs/library/#related) |
 | 논문 PDF | `KEY.pdf` |
 | 다른 PDF, EPUB, 문서 | 항목의 첨부 파일 |
 | 동영상, 녹음, 이미지, 웹 스냅샷 | 항목의 `assets/` 폴더 |
@@ -39,6 +40,7 @@ lanti lib import zotero
 ## 가져오지 않는 것 {#left-out}
 
 - Zotero 휴지통에 있는 항목과 피드.
+- Zotero에 직접 추가한 인용 스타일. Lanti에는 11,000개가 넘는 스타일이 들어 있습니다. 다른 스타일을 추가하려면 그 `.csl` 파일을 창에 끌어다 놓으세요.
 - 찾을 수 없는 파일. 항목은 그대로 가져오고, 빠진 파일은 결과에 표시합니다. [나중에 추가](#again)할 수 있습니다.
 - 라이브러리에 이미 있는 논문. DOI나 arXiv ID로, 책은 ISBN으로 판단합니다. 명령줄에서 `--force`를 쓰면 그래도 가져옵니다.
 
