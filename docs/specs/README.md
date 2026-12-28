@@ -11,7 +11,7 @@
 | 节 | 内容 | 文件 |
 |---|---|---|
 | 1、14、15 | 术语，不做的事，第一版的范围 | 这一份 |
-| 2、3、4 | 项目，集合和标签（3.1 链接），条目和它的文件 | [`project.md`](project.md) |
+| 2、3、4 | 项目，集合和标签（3.1 链接，3.3 关联，3.4 合并），条目和它的文件 | [`project.md`](project.md) |
 | 5 | 标注，标注文件，和别的 PDF 软件交换 | [`annotations.md`](annotations.md) |
 | 6 | 阅读和编辑 | [`reading.md`](reading.md) |
 | 7、7.1–7.4 | 入库的途径，查重，联网和更新，从 Zotero 导入 | [`ingest.md`](ingest.md) |

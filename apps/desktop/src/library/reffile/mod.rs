@@ -1,4 +1,4 @@
-//! Reference files opened as files (spec 10.2): a `.bib`, a `.ris` or any other format the library
+//! Reference files opened as files (spec 7.6): a `.bib`, a `.ris` or any other format the library
 //! reads, in a tab of its own after the library's and the shelf's. It shows what is in the file,
 //! writes it in another format, renames its citation keys, changes its entries, and adds them to
 //! the library only when asked.

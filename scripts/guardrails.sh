@@ -275,7 +275,7 @@ unlicensed=$(cargo tree -q -p "$LOWER-desktop" -p "$LOWER-cli" -p "$LOWER-safari
   awk -F '\t' 'NF && $2 == "" { sub(/ \(\*\)$/, "", $1); print $1 }' | sort -u)
 [ -z "$unlicensed" ] || fail "crates without a licence expression (THIRD-PARTY-NOTICES.txt needs one)" "$unlicensed"
 
-# 16. The library's lints are one list in thirteen places (docs/dev/rust.md): our crates' Cargo.toml and
+# 16. The library's lints are one list in fifteen places (docs/dev/rust.md): our crates' Cargo.toml and
 # the two apps' library modules. Not `[workspace.lints]`: Cargo then warns about every crate
 # without a `[lints]` of its own, upstream's nearly all: 29 warnings building the CLI.
 lints() { # <file>: the clippy lints it turns on

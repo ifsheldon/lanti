@@ -116,7 +116,7 @@
   let Some((w, to)) = was.next.try_remove(0) else { return Some(was) };
   ```
 
-  用在应用里排着队的保存和提问、拖动文件标签，和 CSL-JSON 回复的第一条。下标刚由 `position` 找到的，照旧用 `remove`。
+  用在应用里排着队的保存和提问、拖动文件标签，和找回没保存的文献文件。下标刚由 `position` 找到的，照旧用 `remove`。
 - **`slice::chunk_by`（1.77）。** 按相邻元素的关系分段。识别器把一行字在标点处切成词，原来每段攒一个 `Vec`。
 - **`retain`（`HashMap`、`String`）、`rotate_left`。** 代替“筛一遍收集成新的再赋回去”和“取出第一个再推到最后”。
 
@@ -161,7 +161,7 @@
 - **`fmt::NumBuffer`、整数的 `format_into`（1.98）**：不分配地把整数写成文本。标注文件里的数字读进来就按原文保存、原样写回（`Json::Num(String)`），热路径上没有成批格式化整数的地方。
 - **新的 `core::range::Range` 等（1.96，是 `Copy`）、`str::substr_range`（1.98）**：解析器里的位置是自己数的字节下标，存成 `(usize, usize)`，用的时候 `s.get(a..b)`。换成新类型不少写一个字，也不会少出错。
 - **`assert_matches!`（1.96）**：测试几乎全是跑一遍命令行再比较输出的 JSON 和文字，没有对着枚举做模式匹配的断言。
-- **`!` 类型和 `Infallible = !`（1.100）**：我们没有“不会失败的 `Result`”，也没有不返回的函数。
+- **`!` 类型和 `Infallible = !`（1.100）**：“不会失败的 `Result`”只有一处（`annotate.rs` 的 `modify`），没有不返回的函数。
 - **`Allocator` API、`conjure_zst`、C 可变参数、浮点的 `algebraic_*`（1.98 到 1.100）**：前三个要 `unsafe` 或者是 FFI，这几个 crate 禁了 `unsafe`。`algebraic_*` 允许编译器改变浮点运算的结果，而标注的坐标是要写进文件的，同样的输入必须写出同样的数。
 - **`String::into_chars`（1.101）**：拿走 `String` 的字符迭代器。我们的 `chars()` 都是在还活着的字符串上当场用完，没有要把迭代器带出函数的地方，换了也不少分配。
 - **`#[optimize(size)]`、`#[optimize(speed)]`（1.101）**：给单个函数定优化的方向，只是提示。应用和 CLI 本来就按速度优化，没有量出哪个函数需要它。
@@ -183,7 +183,7 @@
 - **Cargo 默认报没用到的依赖（1.100，`cargo::unused_dependencies`）。** 见“非默认 lint”。
 - **链接器的输出默认显示了（1.97，`linker_messages`）。** 有的链接器每次链接都会多一条 `linker stdout` 的警告。它不在 `warnings` 组里，`-D warnings` 不会因此失败。不要为了它去改上游的 `Cargo.toml`。
 - **符号名改用 v0 方案（1.97）。** 回溯和性能分析工具里的函数名写法变了，代码不依赖它。
-- **Cargo 抓 git 依赖默认用 `git` 命令（1.101）。** Rune 等 64 个包来自 git。没装 `git` 时 Cargo 退回内置的实现，给一条警告；以后的版本可能不再退回。`scripts/release-linux.sh` 里编静态 CLI 的 `debian:12` 容器没有装 `git`：在那里看到这条警告不用管，等 Cargo 真的去掉内置实现，要给它装上。
+- **Cargo 抓 git 依赖默认用 `git` 命令（1.101）。** Rune 等 65 个包来自 git。没装 `git` 时 Cargo 退回内置的实现，给一条警告；以后的版本可能不再退回。`scripts/release-linux.sh` 里编静态 CLI 的 `debian:12` 容器装了 `git`。
 - **表达式上的 `#[cfg]`，去掉它会使语法不成立的，现在在哪个平台上都报错（1.101）。** 原来条件成立的平台能编，别的平台才报错。我们的代码里没有这种写法。
 - **Nix 的包和 shell 用 nixpkgs 的 Rust**，比 `rust-version` 旧时 Cargo 会报错停下。升版本后要等 nixpkgs 也有了，再 `nix flake update`。2026-12-25 锁着的是 1.100.0，nixpkgs 还没有 1.101。
 - **`cargo run` 不再把 `OUT_DIR` 传给运行的程序（1.101）。** 只有各个 `build.rs` 读它，不受影响。

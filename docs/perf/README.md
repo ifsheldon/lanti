@@ -114,4 +114,10 @@ cd docs/perf
 
 ## 重新测过以后
 
-这些地方写着同样的数字，要一起改：官网中英文首页的图和文字、官网中英文文档的“性能测试”（`site/docs/speed.md`、`site/zh/docs/speed.md`，改完运行 `scripts/site-docs.py`）、`README.md`、`README.zh-CN.md`、`docs/specs/website.md`（13.3）。
+这些地方写着同样的数字，要一起改：
+
+- 官网首页的图（`scripts/site/home.html`）和每种语言的文字（`scripts/site/<语言>.json` 里的 `fast_line`、`memory_us`、`memory_them`）；
+- 每种语言的“性能测试”（`site/docs/speed.md`、`site/<语言>/docs/speed.md`）；
+- `README.md`、`README.zh-CN.md`、`docs/specs/website.md`（13.3）。
+
+官网的改完运行 `scripts/site-docs.py`。

@@ -75,7 +75,7 @@ git -C zotero-pins/zotero submodule update --init --depth 1 resource/schema/glob
 
 ## 数据来源里还没定的
 
-- **PDF 识别。** 网页已提供题录时，附上的 PDF 不再送去识别。直接导入没有题录的 PDF 仍按规格第 7 节处理，尊重识别 PDF 的开关和隐私提示。Zotero 团队曾[说明识别服务未公开](https://groups.google.com/g/zotero-dev/c/9AmwvQqBCBY/m/H57ukdE9AgAJ)，公开发布前仍要单独确认第三方使用条件。
+- **PDF 识别。** 网页已提供题录时，附上的 PDF 不再送去识别。直接导入没有题录的 PDF 仍按规格第 7 节处理，尊重识别 PDF 的开关和隐私提示。Zotero 团队曾[说明识别服务未公开](https://groups.google.com/g/zotero-dev/c/9AmwvQqBCBY/m/H57ukdE9AgAJ)，应用已经公开发布了，第三方能不能用还没有问（[发布计划](release.md)第 1 节）。
 - **脚本的更新。** 现在随扩展发布。以后可以由兰亭实现 `getTranslators` 和 `getTranslatorCode`：上游扩展本来就先问本机应用，脚本就能随兰亭更新。我们的扩展去掉了这条路，要做时得装回来。先看“发布给用户”里商店的规则许不许。
 
 ## 试过和没试过的
@@ -128,7 +128,7 @@ extension/build.sh
 
 ## Safari，随 macOS 应用发布
 
-扩展放在 macOS 应用里（规格 7.5），由 `bundle-macos.sh` 装进去：设好 `SAFARI_EXTENSION` 就带上，发布时一定带上。2026-12-23 在本机确认过，系统能登记这个外壳，所有者在 Safari 里存过一篇。应用因此大了 11 MB（没压缩）。Apple 的打包工具只提醒三项用不上：`management`、`open_in_tab`、`webRequestBlocking`。
+扩展放在 macOS 应用里（规格 7.5），由 `bundle-macos.sh` 装进去：设好 `SAFARI_EXTENSION` 就带上，发布时一定带上。2026-12-23 在本机确认过，系统能登记这个外壳，所有者在 Safari 里存过一篇。应用因此大了 11 MB（没压缩）。Apple 的打包工具只提醒有几项用不上，比如 `open_in_tab`、`webRequestBlocking`。
 
 [Apple 写明](https://developer.apple.com/documentation/safariservices/distributing-your-safari-web-extension)不上 Mac App Store 也能发布，用 Developer ID 签名并公证，没有人工审核。账号 2026-12-23 开了，签名见[怎么发布一版](../dev/release.md)第 4 节。没有正式签名的，用户每次打开 Safari 都要在设置的“开发者”里重新勾“允许未签名的扩展”。只想试扩展时不用外壳：Safari 可以[临时加载一个扩展文件夹](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension)，24 小时后或退出 Safari 时失效。
 
@@ -144,7 +144,7 @@ extension/build.sh
 
 ## 发布给用户
 
-各家的要求是 2026-12-22 从官方文档查的，动工前再核对一遍。
+各家的要求是 2026-12-22 从官方文档查的。
 
 | | 怎么装到用户那里 | 账号和费用 | 审核 |
 |---|---|---|---|
@@ -160,7 +160,7 @@ extension/build.sh
 - **隐私说明。** 读取用户打开的网页，在 Chrome 看来就是处理用户数据，只在本机处理也算：要有隐私政策，在界面里说清楚并让用户同意。Firefox 从 2025-11-03 起，新扩展必须在 manifest 里写 `data_collection_permissions`。Mozilla 的政策把交给浏览器以外的程序也算传输，没有给本机的程序开例外，所以照“传输”申报（规格 7.5）。
 - **能重现的构建。** 用了打包或压缩工具，就要把源码和构建步骤交给 Mozilla，他们构建出来的必须和提交的一模一样。
 
-三家商店都上架。所有者 2026-12-24 把三个开发者账号都注册好了，近期就提交；Safari 的随签名的应用。Chrome 审得最慢，材料齐了就先交它，Edge 用同一个包。
+三家商店都上架，2026-12-27 都送审了；Safari 的随签名的应用。
 
 提交之前（要填的内容在 [connector-stores.md](connector-stores.md)）：
 
