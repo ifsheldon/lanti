@@ -285,8 +285,20 @@ fn buttons(s: &App, at: Screen, k: &Kit) -> El {
         Screen::Zotero => t::library_import_zotero(),
         _ => t::welcome_continue(),
     };
-    let ghost = |words: &str, key: &str, f: fn(&mut App)| Button::new(words.to_string()).variant(ButtonVariant::Ghost).on_press(f).build(k).key(key.to_string());
-    let mut goes = Button::new(words).variant(ButtonVariant::Submit).shortcut("↩").on_press(on);
+    // A button clicked goes with its screen, and what it leaves the focus to isn't on the next one, where
+    // Return is for Continue.
+    let ghost = |words: &str, key: &str, f: fn(&mut App)| {
+        let press = move |s: &mut App, tx: &mut Tx| {
+            tx.blur();
+            f(s);
+        };
+        Button::new(words.to_string()).variant(ButtonVariant::Ghost).on_press(press).build(k).key(key.to_string())
+    };
+    let press = |s: &mut App, tx: &mut Tx| {
+        tx.blur();
+        on(s, tx);
+    };
+    let mut goes = Button::new(words).variant(ButtonVariant::Submit).shortcut("↩").on_press(press);
     if at == Screen::Folder && f.making.is_some() {
         goes = goes.leading(Spinner::new().size(12.0).color(k.c.submit_fg).build(k));
     }
