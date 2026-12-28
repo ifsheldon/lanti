@@ -644,6 +644,8 @@ my-journal.csl:7: there is no variable titel; is it title?
 
 Stiller, [Citation Style Language projesinin](https://citationstyles.org) ve Çince Zotero topluluğunun eseridir. Çok sayıda yazar bunları [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) lisansıyla paylaşır. Hepsine teşekkür ederiz.
 
+Dergi adlarının kısaltmaları, MEDLINE’ın dergi listesinden ve [ISSN Uluslararası Merkezi’nin](https://www.issn.org) güncel tuttuğu List of Title Word Abbreviations’tan gelir. Onlara da teşekkür ederiz.
+
 ## Proje klasörü
 
 Proje sıradan bir klasördür ve içindeki dosyalar kitaplığın ta kendisidir. Başka bir yerde saklı bir veri tabanı yoktur. Dosyaları bir düzenleyicide değiştirin, betiklerle işleyin veya bir yapay zekâ aracısına değiştirtin; Lanti sonucu hemen gösterir.

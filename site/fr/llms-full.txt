@@ -644,6 +644,8 @@ Quand tout est bon, ajoutez-le à Lanti, ou gardez-le dans le dossier du projet 
 
 Les styles sont l’œuvre [du projet Citation Style Language](https://citationstyles.org) et de la communauté chinoise de Zotero. Leurs nombreux auteurs les partagent sous la licence [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Merci à eux tous.
 
+Les abréviations des noms de revues viennent de la liste des revues de MEDLINE et de la List of Title Word Abbreviations, tenue à jour par [le Centre international de l’ISSN](https://www.issn.org). Merci à eux aussi.
+
 ## Le dossier du projet
 
 Un projet est un dossier ordinaire, et ses fichiers sont la bibliothèque elle-même. Il n’y a pas de base de données cachée ailleurs. Modifiez-les dans un éditeur, traitez-les avec des scripts ou laissez un agent les changer : Lanti affiche le résultat aussitôt.

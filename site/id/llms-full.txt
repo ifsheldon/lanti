@@ -644,6 +644,8 @@ Setelah benar, tambahkan ke Lanti, atau simpan di folder proyek dan tulis namany
 
 Gaya-gaya ini adalah karya [proyek Citation Style Language](https://citationstyles.org) dan komunitas Zotero berbahasa Tionghoa. Para penulisnya yang banyak itu membagikannya dengan lisensi [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Terima kasih kepada mereka semua.
 
+Singkatan nama jurnal berasal dari daftar jurnal MEDLINE dan dari List of Title Word Abbreviations yang dikelola [Pusat Internasional ISSN](https://www.issn.org). Terima kasih juga kepada mereka.
+
 ## Folder proyek
 
 Proyek adalah folder biasa, dan file di dalamnya adalah pustaka itu sendiri. Tidak ada basis data yang tersembunyi di tempat lain. Edit dengan editor, olah dengan skrip, atau biarkan agen AI mengubahnya, dan Lanti langsung menampilkan hasilnya.

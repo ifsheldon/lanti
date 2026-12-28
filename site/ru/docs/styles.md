@@ -93,3 +93,5 @@ my-journal.csl:7: there is no variable titel; is it title?
 ## Кто создаёт стили {#authors}
 
 Стили создают [проект Citation Style Language](https://citationstyles.org) и китайское сообщество Zotero. Их многочисленные авторы делятся ими по лицензии [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Спасибо им всем.
+
+Сокращения названий журналов взяты из списка журналов MEDLINE и из List of Title Word Abbreviations, который ведёт [Международный центр ISSN](https://www.issn.org). Спасибо и им.

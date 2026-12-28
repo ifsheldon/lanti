@@ -93,3 +93,5 @@ When it’s right, add it to Lanti, or keep it in the project folder and name it
 ## Who makes the styles {#authors}
 
 The styles are the work of [the Citation Style Language project](https://citationstyles.org) and the Chinese Zotero community. Their many authors share them under the [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) licence. Thank you to all of them.
+
+The short forms of journal names come from MEDLINE’s list of journals and from the List of Title Word Abbreviations, which [the ISSN International Centre](https://www.issn.org) maintains. Our thanks to both.

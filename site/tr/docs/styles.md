@@ -93,3 +93,5 @@ my-journal.csl:7: there is no variable titel; is it title?
 ## Stilleri kimler hazırlıyor {#authors}
 
 Stiller, [Citation Style Language projesinin](https://citationstyles.org) ve Çince Zotero topluluğunun eseridir. Çok sayıda yazar bunları [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) lisansıyla paylaşır. Hepsine teşekkür ederiz.
+
+Dergi adlarının kısaltmaları, MEDLINE’ın dergi listesinden ve [ISSN Uluslararası Merkezi’nin](https://www.issn.org) güncel tuttuğu List of Title Word Abbreviations’tan gelir. Onlara da teşekkür ederiz.

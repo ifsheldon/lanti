@@ -93,3 +93,5 @@ my-journal.csl:7: there is no variable titel; is it title?
 ## शैलियाँ कौन बनाता है {#authors}
 
 ये शैलियाँ [Citation Style Language प्रोजेक्ट](https://citationstyles.org) और चीनी Zotero समुदाय का काम हैं। इनके बहुत-से लेखक इन्हें [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) लाइसेंस के तहत साझा करते हैं। उन सबका धन्यवाद।
+
+पत्रिकाओं के नामों के संक्षिप्त रूप MEDLINE की पत्रिका सूची और List of Title Word Abbreviations से आते हैं, जिसे [ISSN अंतरराष्ट्रीय केंद्र](https://www.issn.org) सँभालता है। उनका भी धन्यवाद।

@@ -93,3 +93,5 @@ Wenn alles stimmt, füge den Stil zu Lanti hinzu, oder lass ihn im Projektordner
 ## Von wem die Stile sind {#authors}
 
 Die Stile stammen vom [Projekt Citation Style Language](https://citationstyles.org) und von der chinesischen Zotero-Community. Ihre vielen Autorinnen und Autoren geben sie unter der Lizenz [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) weiter. Danke an sie alle.
+
+Die Abkürzungen der Zeitschriftennamen stammen aus der Zeitschriftenliste von MEDLINE und aus der List of Title Word Abbreviations, die [das Internationale ISSN-Zentrum](https://www.issn.org) pflegt. Auch dafür vielen Dank.

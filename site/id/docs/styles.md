@@ -93,3 +93,5 @@ Setelah benar, tambahkan ke Lanti, atau simpan di folder proyek dan tulis namany
 ## Siapa yang membuat gaya-gaya ini {#authors}
 
 Gaya-gaya ini adalah karya [proyek Citation Style Language](https://citationstyles.org) dan komunitas Zotero berbahasa Tionghoa. Para penulisnya yang banyak itu membagikannya dengan lisensi [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Terima kasih kepada mereka semua.
+
+Singkatan nama jurnal berasal dari daftar jurnal MEDLINE dan dari List of Title Word Abbreviations yang dikelola [Pusat Internasional ISSN](https://www.issn.org). Terima kasih juga kepada mereka.

@@ -644,6 +644,8 @@ Quando va bene, aggiungilo a Lanti, oppure lascialo nella cartella del progetto 
 
 Gli stili sono opera del [progetto Citation Style Language](https://citationstyles.org) e della comunità cinese di Zotero. I loro molti autori li condividono con la licenza [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Grazie a tutti loro.
 
+Le abbreviazioni dei nomi delle riviste vengono dall’elenco delle riviste di MEDLINE e dalla List of Title Word Abbreviations, curata dal [Centro internazionale ISSN](https://www.issn.org). Grazie anche a loro.
+
 ## La cartella del progetto
 
 Un progetto è una cartella normale, e i suoi file sono la libreria stessa. Non c’è un database nascosto altrove. Modificali in un editor, elaborali con uno script o falli cambiare a un agente: Lanti mostra subito il risultato.

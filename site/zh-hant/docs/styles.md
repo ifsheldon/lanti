@@ -93,3 +93,5 @@ my-journal.csl:7: there is no variable titel; is it title?
 ## 樣式是誰做的 {#authors}
 
 這些樣式來自 [CSL 專案](https://citationstyles.org)和 Zotero 中文社群，由許多作者寫成，以 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 授權分享。感謝他們每一位。
+
+期刊名的縮寫來自 MEDLINE 的期刊表，以及 [ISSN 國際中心](https://www.issn.org)維護的刊名用詞縮寫表（LTWA）。同樣感謝他們。

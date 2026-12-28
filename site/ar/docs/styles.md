@@ -93,3 +93,5 @@ my-journal.csl:7: there is no variable titel; is it title?
 ## من يصنع الأنماط {#authors}
 
 هذه الأنماط من عمل [مشروع Citation Style Language](https://citationstyles.org) ومجتمع Zotero الصيني. ويشاركها مؤلفوها الكثيرون بموجب رخصة [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). شكرًا لهم جميعًا.
+
+أما اختصارات أسماء المجلات فمأخوذة من قائمة مجلات MEDLINE ومن List of Title Word Abbreviations التي يتولاها [المركز الدولي لـ ISSN](https://www.issn.org). شكرًا لهم أيضًا.

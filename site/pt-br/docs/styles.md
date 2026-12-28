@@ -93,3 +93,5 @@ Quando estiver certo, adicione-o ao Lanti, ou deixe-o na pasta do projeto e ponh
 ## Quem faz os estilos {#authors}
 
 Os estilos são obra do [projeto Citation Style Language](https://citationstyles.org) e da comunidade chinesa do Zotero. Seus muitos autores os compartilham sob a licença [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Obrigado a todos eles.
+
+As abreviações dos nomes de revistas vêm da lista de revistas do MEDLINE e da List of Title Word Abbreviations, mantida pelo [Centro Internacional do ISSN](https://www.issn.org). Obrigado também a eles.

@@ -93,3 +93,5 @@ my-journal.csl:7: there is no variable titel; is it title?
 ## 스타일을 만드는 사람들 {#authors}
 
 스타일은 [Citation Style Language 프로젝트](https://citationstyles.org)와 중국어권 Zotero 커뮤니티가 만들었습니다. 많은 저자가 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 라이선스로 공개하고 있습니다. 모든 분께 감사드립니다.
+
+학술지 이름의 약어는 MEDLINE의 학술지 목록과 [ISSN 국제 센터](https://www.issn.org)가 관리하는 List of Title Word Abbreviations(LTWA)에서 가져왔습니다. 두 곳에도 감사드립니다.
