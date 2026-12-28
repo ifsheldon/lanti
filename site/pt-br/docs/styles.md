@@ -35,14 +35,27 @@ O primeiro comando grava em um arquivo a bibliografia do projeto inteiro. O segu
 
 ## Um só estilo para o projeto {#project}
 
-Escreva o estilo no `lanti.toml`, na pasta do projeto, e todos que trabalham nele obtêm as mesmas citações:
+Escolha um estilo ao criar uma bibliografia e marque “Usar sempre neste projeto” abaixo da prévia. Assim, todos que trabalham no projeto obtêm as mesmas citações. Ao lado da caixa está a linha que vai para o `lanti.toml`, na pasta do projeto:
 
 ```toml
-style = "apa"
-locale = "pt-BR"
+style = "ieee"
 ```
 
-`locale` é o idioma, e você pode omiti-lo. `style` também pode ser um arquivo `.csl` da pasta do projeto, como `my-journal.csl`.
+Você pode desfazer, ou desmarcar a caixa depois.
+
+Um estilo adicionado por você também vai para o projeto, como arquivo, porque os outros não o têm. Para um estilo que vem com o Lanti, há uma segunda caixa, “Colocar também o arquivo do estilo no projeto”. Se você a marcar, o `lanti.toml` traz o nome do arquivo, como `ieee.csl`, e o estilo fica como está agora, mesmo que uma versão nova do Lanti traga um mais novo.
+
+A linha de comando também faz isso:
+
+```sh
+lanti lib style set ieee
+lanti lib style set apa --locale pt-BR
+lanti lib style unset
+```
+
+`--locale` é o idioma. `--copy` coloca também o arquivo do estilo no projeto, e `--dry-run` só mostra o que mudaria.
+
+Você também pode escrever direto no `lanti.toml`: `style` é o id de um estilo, ou um arquivo `.csl` da pasta do projeto, e `locale` é o idioma. O `lanti lib check` avisa quando o estilo do projeto não pode ser usado, ou quando só você o tem.
 
 ## GB/T 7714 em chinês e inglês {#gbt7714}
 
@@ -53,11 +66,7 @@ Busque `7714` e escolha um estilo com “双语” (bilíngue) no nome. Há a ed
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
 ```
 
-O Lanti reconhece o idioma pelo título, então não é preciso preencher nada. Para usar o estilo no projeto inteiro, coloque o id dele no `lanti.toml`:
-
-```toml
-style = "GB-T-7714—2025（顺序编码，双语）"
-```
+O Lanti reconhece o idioma pelo título.
 
 ## Adicionar seu próprio estilo {#own}
 

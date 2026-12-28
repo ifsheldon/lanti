@@ -35,14 +35,27 @@ lanti lib cite vaswani2017attention --style apa --locator "p. 5"
 
 ## 整个项目用同一种样式 {#project}
 
-在项目文件夹的 `lanti.toml` 里写上样式，一起写文章的人排出来就都一样：
+创建参考文献表、选样式的时候，勾上预览下面的“这个项目都用它”，一起写文章的人排出来就都一样。框的右边是会写进 `lanti.toml` 的那一行，这个文件就在项目文件夹里：
 
 ```toml
-style = "apa"
-locale = "zh-CN"
+style = "ieee"
 ```
 
-`locale` 是语言，可以不写。`style` 也可以是项目文件夹里的一个 `.csl` 文件，比如 `my-journal.csl`。
+勾错了可以撤销，以后也可以取消勾选。
+
+自己加的样式，文件会一起放进项目，因为别人没有它。兰亭自带的样式多一个框，“把样式文件也放进项目”：勾上以后，`lanti.toml` 里写的是文件名，比如 `ieee.csl`，以后兰亭带来新版本，它也不变。
+
+命令行也可以：
+
+```sh
+lanti lib style set ieee
+lanti lib style set apa --locale zh-CN
+lanti lib style unset
+```
+
+`--locale` 是语言，`--copy` 把样式文件也放进项目，`--dry-run` 只说会改什么，不真的改。
+
+也可以自己打开 `lanti.toml` 来写：`style` 是样式的 id，或者项目文件夹里的一个 `.csl` 文件，`locale` 是语言。项目的样式用不了，或者只有你自己有，`lanti lib check` 会说出来。
 
 ## 中英文双语的 GB/T 7714 {#gbt7714}
 
@@ -53,11 +66,7 @@ locale = "zh-CN"
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
 ```
 
-兰亭看标题就知道是中文还是英文，不用逐条去填。要让整个项目都用它，把它的 id 写进 `lanti.toml`：
-
-```toml
-style = "GB-T-7714—2025（顺序编码，双语）"
-```
+兰亭看标题判断是中文还是英文。
 
 ## 添加自己的样式 {#own}
 

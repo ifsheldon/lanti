@@ -585,14 +585,27 @@ lanti lib cite vaswani2017attention --style apa --locator "p. 5"
 
 ### プロジェクトで1つのスタイルを使う
 
-プロジェクトフォルダの`lanti.toml`にスタイルを書いておくと、一緒に作業する全員が同じ形の引用を得られます：
+参考文献リストを作るときにスタイルを選び、プレビューの下の「このプロジェクトではいつもこれを使う」にチェックを入れます。すると、一緒に作業する全員が同じ形の引用を得られます。チェックボックスの横にあるのが、プロジェクトフォルダの`lanti.toml`に書かれる行です：
 
 ```toml
-style = "apa"
-locale = "ja-JP"
+style = "ieee"
 ```
 
-`locale`は言語で、省略できます。`style`には、`my-journal.csl`のように、プロジェクトフォルダにある`.csl`ファイルも指定できます。
+取り消すことも、あとでチェックを外すこともできます。
+
+自分で追加したスタイルは、ほかの人が持っていないので、ファイルとしてプロジェクトにも入ります。Lantiに付属するスタイルには、もう1つ「スタイルのファイルもプロジェクトに入れる」というチェックボックスがあります。チェックを入れると、`lanti.toml`には`ieee.csl`のようなファイル名が書かれ、Lantiに新しい版が入っても、スタイルは今のまま変わりません。
+
+コマンドラインでもできます：
+
+```sh
+lanti lib style set ieee
+lanti lib style set apa --locale ja-JP
+lanti lib style unset
+```
+
+`--locale`は言語です。`--copy`はスタイルのファイルもプロジェクトに入れ、`--dry-run`は何が変わるかを示すだけです。
+
+`lanti.toml`に自分で書いてもかまいません。`style`にはスタイルのidか、プロジェクトフォルダにある`.csl`ファイル、`locale`には言語を書きます。プロジェクトのスタイルが使えないとき、または自分しか持っていないときは、`lanti lib check`が知らせます。
 
 ### 中国語と英語のGB/T 7714
 
@@ -603,11 +616,7 @@ locale = "ja-JP"
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
 ```
 
-Lantiはタイトルから言語を判断するので、何も入力する必要はありません。プロジェクト全体で使うには、スタイルのidを`lanti.toml`に書きます：
-
-```toml
-style = "GB-T-7714—2025（顺序编码，双语）"
-```
+Lantiはタイトルから言語を判断します。
 
 ### 自分のスタイルを追加する
 
@@ -985,6 +994,8 @@ lanti lib bib -o references.bib
 | `lanti lib cite KEY… --bibliography` | 指定した論文の参考文献リスト。キーがなければプロジェクト全体 |
 | `lanti lib cite --collection PATH` | コレクションの参考文献リスト |
 | `lanti lib style search WORDS…` | 名前でスタイルを探す。`--kind numeric`や`--field biology`で絞り込める |
+| `lanti lib style set STYLE` | プロジェクトのスタイルにする。`--locale`で言語を指定し、`--copy`でスタイルのファイルもプロジェクトに入れる |
+| `lanti lib style unset` | プロジェクトのスタイルの指定をやめる |
 | `lanti lib style list` | 自分で追加したスタイル |
 | `lanti lib style add FILE` | `.csl`ファイルかWebアドレスからスタイルを追加する |
 | `lanti lib style remove ID` | 自分で追加したスタイルをゴミ箱に入れる |

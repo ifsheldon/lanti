@@ -585,14 +585,27 @@ La première commande écrit la bibliographie de tout le projet dans un fichier.
 
 ### Un seul style pour un projet
 
-Indiquez le style dans `lanti.toml`, dans le dossier du projet, et tous ceux qui y travaillent obtiennent les mêmes citations :
+Choisissez un style pendant que vous créez une bibliographie, et cochez « Toujours l’utiliser pour ce projet » sous l’aperçu. Tous ceux qui travaillent sur le projet obtiennent alors les mêmes citations. À côté de la case figure la ligne qui sera écrite dans `lanti.toml`, dans le dossier du projet :
 
 ```toml
-style = "apa"
-locale = "fr-FR"
+style = "ieee"
 ```
 
-`locale` est la langue, et vous pouvez l’omettre. `style` peut aussi être un fichier `.csl` du dossier du projet, comme `my-journal.csl`.
+Vous pouvez annuler, ou décocher la case plus tard.
+
+Un style que vous avez ajouté vous-même va aussi dans le projet, sous forme de fichier, car les autres ne l’ont pas. Pour un style fourni avec Lanti, il y a une deuxième case, « Mettre aussi le fichier du style dans le projet ». Cochez-la, et `lanti.toml` indique le nom du fichier, comme `ieee.csl` : le style reste alors tel quel, même si une nouvelle version de Lanti en apporte un plus récent.
+
+La ligne de commande le fait aussi :
+
+```sh
+lanti lib style set ieee
+lanti lib style set apa --locale fr-FR
+lanti lib style unset
+```
+
+`--locale` est la langue. `--copy` met aussi le fichier du style dans le projet, et `--dry-run` montre seulement ce qui changerait.
+
+Vous pouvez aussi l’écrire vous-même dans `lanti.toml` : `style` est l’identifiant d’un style, ou un fichier `.csl` du dossier du projet, et `locale` est la langue. `lanti lib check` vous prévient quand le style du projet ne peut pas être utilisé, ou quand personne d’autre ne l’a.
 
 ### GB/T 7714 en chinois et en anglais
 
@@ -603,11 +616,7 @@ Cherchez `7714` et choisissez un style dont le nom contient « 双语 » (biling
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
 ```
 
-Lanti reconnaît la langue d’après le titre : il n’y a rien à remplir. Pour utiliser ce style dans tout un projet, mettez son identifiant dans `lanti.toml` :
-
-```toml
-style = "GB-T-7714—2025（顺序编码，双语）"
-```
+Lanti reconnaît la langue d’après le titre.
 
 ### Ajouter votre propre style
 
@@ -985,6 +994,8 @@ Des articles de votre bibliothèque, écrits dans un [style de citation](https:/
 | `lanti lib cite KEY… --bibliography` | La bibliographie de ces articles ; sans clé, celle de tout le projet |
 | `lanti lib cite --collection CHEMIN` | La bibliographie d’une collection |
 | `lanti lib style search MOTS…` | Trouver un style par son nom ; `--kind numeric` et `--field biology` limitent la recherche |
+| `lanti lib style set STYLE` | Choisir le style du projet ; `--locale` en donne la langue, `--copy` met aussi son fichier dans le projet |
+| `lanti lib style unset` | Retirer le style du projet |
 | `lanti lib style list` | Les styles que vous avez ajoutés |
 | `lanti lib style add FICHIER` | Ajouter un style depuis un fichier `.csl` ou une adresse web |
 | `lanti lib style remove ID` | Placer dans la corbeille un style que vous avez ajouté |

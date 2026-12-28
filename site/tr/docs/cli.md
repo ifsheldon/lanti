@@ -78,6 +78,8 @@ Kitaplığınızdaki makaleleri bir [atıf stiliyle](/tr/docs/styles/) yazan kom
 | `lanti lib cite KEY… --bibliography` | Bu makalelerin kaynakçasını yazar; anahtar verilmezse projenin tamamınınkini |
 | `lanti lib cite --collection YOL` | Bir koleksiyonun kaynakçasını yazar |
 | `lanti lib style search SÖZCÜKLER…` | Adıyla stil arar; `--kind numeric` ve `--field biology` aramayı daraltır |
+| `lanti lib style set STİL` | Projenin stilini belirler; `--locale` dili seçer, `--copy` stilin dosyasını da projeye koyar |
+| `lanti lib style unset` | Projenin stilini kaldırır |
 | `lanti lib style list` | Eklediğiniz stilleri gösterir |
 | `lanti lib style add DOSYA` | Bir `.csl` dosyasından veya web adresinden stil ekler |
 | `lanti lib style remove ID` | Eklediğiniz bir stili çöp sepetine taşır |

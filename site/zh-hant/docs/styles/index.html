@@ -127,16 +127,21 @@
 lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <p>第一條把整個專案的參考文獻表寫進檔案，第二條輸出 <code>(Vaswani et al., 2017, p. 5)</code>。其他用法見<a href="/zh-hant/docs/cli/#cite">命令列</a>。</p>
 <h2 id="project"><a href="#project">整個專案用同一種樣式</a></h2>
-<p>在專案資料夾的 <code>lanti.toml</code> 裡寫上樣式，一起寫文章的人得到的引用就都一樣：</p>
-<pre><code>style = "apa"
-locale = "zh-TW"</code></pre>
-<p><code>locale</code> 是語言，可以不寫。<code>style</code> 也可以是專案資料夾裡的一個 <code>.csl</code> 檔案，例如 <code>my-journal.csl</code>。</p>
+<p>建立參考文獻表、選樣式的時候，勾選預覽下面的「這個專案都用它」，一起寫文章的人得到的引用就都一樣。方框右邊是會寫進 <code>lanti.toml</code> 的那一行，這個檔案就在專案資料夾裡：</p>
+<pre><code>style = "ieee"</code></pre>
+<p>勾錯了可以還原，之後也可以取消勾選。</p>
+<p>自己加入的樣式，檔案會一起放進專案，因為別人沒有它。蘭亭內建的樣式多一個方框，「把樣式檔案也放進專案」：勾選以後，<code>lanti.toml</code> 裡寫的是檔名，例如 <code>ieee.csl</code>，之後蘭亭帶來新版本，它也不變。</p>
+<p>命令列也可以：</p>
+<pre class="run"><code>lanti lib style set ieee
+lanti lib style set apa --locale zh-TW
+lanti lib style unset</code></pre>
+<p><code>--locale</code> 是語言，<code>--copy</code> 把樣式檔案也放進專案，<code>--dry-run</code> 只說會改什麼，不會真的改。</p>
+<p>也可以自己開啟 <code>lanti.toml</code> 來寫：<code>style</code> 是樣式的 id，或專案資料夾裡的一個 <code>.csl</code> 檔案，<code>locale</code> 是語言。專案的樣式無法使用，或只有你自己有，<code>lanti lib check</code> 會說出來。</p>
 <h2 id="gbt7714"><a href="#gbt7714">中英文雙語的 GB/T 7714</a></h2>
 <p>搜尋 <code>7714</code>，選名稱裡有「双语」（雙語）的。有 2025 年版和 2015 年版，各有編號、作者和年份、註釋三種。中文文獻會寫「等」，英文文獻會寫「et al.」：</p>
 <pre><code>[1] Vaswani A，Shazeer N，Parmar N，et al. Attention Is All You Need[J]. Advances in Neural Information Processing Systems，2017，30：5998-6008.
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.</code></pre>
-<p>蘭亭看標題就知道是中文還是英文，不必逐條填寫。要讓整個專案都用它，把它的 id 寫進 <code>lanti.toml</code>：</p>
-<pre><code>style = "GB-T-7714—2025（顺序编码，双语）"</code></pre>
+<p>蘭亭看標題判斷是中文還是英文。</p>
 <h2 id="own"><a href="#own">加入自己的樣式</a></h2>
 <p>如果期刊或學校給了你一個 <code>.csl</code> 檔案，把它拖到選擇樣式的視窗上，或在列表底部加入。檔案裡有寫錯的地方，蘭亭會告訴你錯在哪裡、在第幾行。</p>
 <p>用命令列加入，可以給檔案，也可以給網址：</p>

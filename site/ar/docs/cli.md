@@ -78,6 +78,8 @@ lanti lib bib -o references.bib
 | `lanti lib cite KEY… --bibliography` | قائمة مراجع هذه الأوراق، أو المشروع كله إذا لم تكتب مفاتيح |
 | `lanti lib cite --collection PATH` | قائمة مراجع مجموعة |
 | `lanti lib style search WORDS…` | البحث عن نمط باسمه؛ ويضيّق `--kind numeric` و`--field biology` البحث |
+| `lanti lib style set STYLE` | تعيين نمط للمشروع؛ ويحدد `--locale` لغته، ويضع `--copy` ملفه في المشروع أيضًا |
+| `lanti lib style unset` | إزالة نمط المشروع |
 | `lanti lib style list` | الأنماط التي أضفتها |
 | `lanti lib style add FILE` | إضافة نمط من ملف `.csl` أو من عنوان ويب |
 | `lanti lib style remove ID` | نقل نمط أضفته إلى سلة المهملات |

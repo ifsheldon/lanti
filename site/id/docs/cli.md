@@ -78,6 +78,8 @@ Makalah di pustaka Anda, ditulis dalam sebuah [gaya sitasi](/id/docs/styles/).
 | `lanti lib cite KEY… --bibliography` | Menampilkan daftar pustaka makalah-makalah ini; tanpa kunci, seluruh proyek |
 | `lanti lib cite --collection KOLEKSI` | Menampilkan daftar pustaka sebuah koleksi |
 | `lanti lib style search KATA…` | Mencari gaya menurut nama; `--kind numeric` dan `--field biology` mempersempitnya |
+| `lanti lib style set GAYA` | Menetapkan gaya proyek; `--locale` menentukan bahasanya, `--copy` menaruh juga filenya di proyek |
+| `lanti lib style unset` | Mencabut gaya proyek |
 | `lanti lib style list` | Menampilkan gaya yang Anda tambahkan |
 | `lanti lib style add FILE` | Menambahkan gaya dari file `.csl` atau alamat web |
 | `lanti lib style remove ID` | Memindahkan gaya yang Anda tambahkan ke tempat sampah |

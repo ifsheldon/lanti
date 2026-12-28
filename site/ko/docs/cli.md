@@ -78,6 +78,8 @@ lanti lib bib -o references.bib
 | `lanti lib cite KEY… --bibliography` | 이 논문들의 참고문헌 목록. 키가 없으면 프로젝트 전체 |
 | `lanti lib cite --collection 경로` | 컬렉션의 참고문헌 목록 |
 | `lanti lib style search 단어…` | 이름으로 스타일 찾기. `--kind numeric`, `--field biology`로 범위를 좁힐 수 있음 |
+| `lanti lib style set 스타일` | 프로젝트의 스타일로 정하기. `--locale`로 언어를 정하고, `--copy`로 스타일 파일도 프로젝트에 넣음 |
+| `lanti lib style unset` | 프로젝트에 정해 둔 스타일 없애기 |
 | `lanti lib style list` | 직접 추가한 스타일 |
 | `lanti lib style add 파일` | `.csl` 파일이나 웹 주소에서 스타일 추가 |
 | `lanti lib style remove ID` | 직접 추가한 스타일을 휴지통으로 이동 |

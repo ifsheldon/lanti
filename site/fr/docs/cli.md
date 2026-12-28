@@ -78,6 +78,8 @@ Des articles de votre bibliothèque, écrits dans un [style de citation](/fr/doc
 | `lanti lib cite KEY… --bibliography` | La bibliographie de ces articles ; sans clé, celle de tout le projet |
 | `lanti lib cite --collection CHEMIN` | La bibliographie d’une collection |
 | `lanti lib style search MOTS…` | Trouver un style par son nom ; `--kind numeric` et `--field biology` limitent la recherche |
+| `lanti lib style set STYLE` | Choisir le style du projet ; `--locale` en donne la langue, `--copy` met aussi son fichier dans le projet |
+| `lanti lib style unset` | Retirer le style du projet |
 | `lanti lib style list` | Les styles que vous avez ajoutés |
 | `lanti lib style add FICHIER` | Ajouter un style depuis un fichier `.csl` ou une adresse web |
 | `lanti lib style remove ID` | Placer dans la corbeille un style que vous avez ajouté |

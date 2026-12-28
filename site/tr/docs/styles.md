@@ -35,14 +35,27 @@ lanti lib cite vaswani2017attention --style apa --locator "p. 5"
 
 ## Projede tek stil {#project}
 
-Stili proje klasöründeki `lanti.toml` dosyasına yazın; projede çalışan herkes aynı atıfları elde eder:
+Kaynakça oluştururken bir stil seçin ve önizlemenin altındaki “Bu projede hep bunu kullan” kutusunu işaretleyin. Böylece projede çalışan herkes aynı atıfları elde eder. Kutunun yanında, proje klasöründeki `lanti.toml` dosyasına yazılacak satır durur:
 
 ```toml
-style = "apa"
-locale = "tr-TR"
+style = "ieee"
 ```
 
-`locale` dildir, yazmayabilirsiniz. `style`, proje klasöründeki bir `.csl` dosyası da olabilir, örneğin `my-journal.csl`.
+Bunu geri alabilir veya işareti sonradan kaldırabilirsiniz.
+
+Kendi eklediğiniz stil, başkalarında olmadığı için dosya olarak projeye de konur. Lanti ile gelen stillerde ikinci bir kutu vardır: “Stilin dosyasını da projeye koy”. Bunu işaretlerseniz `lanti.toml` dosyasına `ieee.csl` gibi bir dosya adı yazılır ve yeni bir Lanti sürümü daha yenisini getirse bile stil şimdiki gibi kalır.
+
+Komut satırı da aynısını yapar:
+
+```sh
+lanti lib style set ieee
+lanti lib style set apa --locale tr-TR
+lanti lib style unset
+```
+
+`--locale` dildir. `--copy` stilin dosyasını da projeye koyar, `--dry-run` ise yalnızca neyin değişeceğini gösterir.
+
+`lanti.toml` dosyasına kendiniz de yazabilirsiniz: `style` bir stilin kimliği veya proje klasöründeki bir `.csl` dosyası, `locale` ise dildir. Projenin stili kullanılamıyorsa veya yalnızca sizde varsa `lanti lib check` bunu söyler.
 
 ## Çince ve İngilizce GB/T 7714 {#gbt7714}
 
@@ -53,11 +66,7 @@ locale = "tr-TR"
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
 ```
 
-Lanti dili başlıktan anlar, doldurmanız gereken bir şey yoktur. Stili projenin tamamında kullanmak için kimliğini `lanti.toml` dosyasına yazın:
-
-```toml
-style = "GB-T-7714—2025（顺序编码，双语）"
-```
+Lanti dili başlıktan anlar.
 
 ## Kendi stilinizi ekleme {#own}
 

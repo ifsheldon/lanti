@@ -585,14 +585,27 @@ lanti lib cite vaswani2017attention --style apa --locator "p. 5"
 
 ### 프로젝트에 한 가지 스타일 쓰기
 
-프로젝트 폴더의 `lanti.toml`에 스타일을 적어 두면 함께 작업하는 사람 모두가 같은 모양의 인용을 얻습니다.
+참고문헌 목록을 만들 때 스타일을 고르고 미리보기 아래의 “이 프로젝트에서 항상 사용”에 체크하세요. 그러면 함께 작업하는 사람 모두가 같은 모양의 인용을 얻습니다. 체크 상자 옆에 보이는 것이 프로젝트 폴더의 `lanti.toml`에 들어갈 줄입니다.
 
 ```toml
-style = "apa"
-locale = "ko-KR"
+style = "ieee"
 ```
 
-`locale`은 언어이며 생략할 수 있습니다. `style`에는 `my-journal.csl`처럼 프로젝트 폴더에 있는 `.csl` 파일을 적어도 됩니다.
+실행을 취소할 수도 있고, 나중에 체크를 해제할 수도 있습니다.
+
+직접 추가한 스타일은 다른 사람에게 없으므로 파일도 프로젝트에 함께 들어갑니다. Lanti에 들어 있는 스타일에는 “스타일 파일도 프로젝트에 넣기”라는 상자가 하나 더 있습니다. 여기에 체크하면 `lanti.toml`에 `ieee.csl` 같은 파일 이름이 적히고, Lanti에 새 버전이 들어와도 스타일은 지금 그대로 유지됩니다.
+
+명령줄에서도 할 수 있습니다.
+
+```sh
+lanti lib style set ieee
+lanti lib style set apa --locale ko-KR
+lanti lib style unset
+```
+
+`--locale`은 언어입니다. `--copy`는 스타일 파일도 프로젝트에 넣고, `--dry-run`은 무엇이 바뀔지 보여 주기만 합니다.
+
+`lanti.toml`에 직접 적어도 됩니다. `style`에는 스타일의 ID나 프로젝트 폴더에 있는 `.csl` 파일을, `locale`에는 언어를 적습니다. 프로젝트의 스타일을 쓸 수 없거나 나에게만 있으면 `lanti lib check`가 알려 줍니다.
 
 ### 중국어와 영어로 된 GB/T 7714
 
@@ -603,11 +616,7 @@ locale = "ko-KR"
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
 ```
 
-Lanti가 제목을 보고 언어를 알아내므로 따로 채울 것이 없습니다. 프로젝트 전체에 쓰려면 스타일의 ID를 `lanti.toml`에 적으세요.
-
-```toml
-style = "GB-T-7714—2025（顺序编码，双语）"
-```
+Lanti는 제목을 보고 언어를 알아냅니다.
 
 ### 내 스타일 추가하기
 
@@ -985,6 +994,8 @@ lanti lib bib -o references.bib
 | `lanti lib cite KEY… --bibliography` | 이 논문들의 참고문헌 목록. 키가 없으면 프로젝트 전체 |
 | `lanti lib cite --collection 경로` | 컬렉션의 참고문헌 목록 |
 | `lanti lib style search 단어…` | 이름으로 스타일 찾기. `--kind numeric`, `--field biology`로 범위를 좁힐 수 있음 |
+| `lanti lib style set 스타일` | 프로젝트의 스타일로 정하기. `--locale`로 언어를 정하고, `--copy`로 스타일 파일도 프로젝트에 넣음 |
+| `lanti lib style unset` | 프로젝트에 정해 둔 스타일 없애기 |
 | `lanti lib style list` | 직접 추가한 스타일 |
 | `lanti lib style add 파일` | `.csl` 파일이나 웹 주소에서 스타일 추가 |
 | `lanti lib style remove ID` | 직접 추가한 스타일을 휴지통으로 이동 |

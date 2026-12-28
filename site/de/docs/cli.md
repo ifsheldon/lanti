@@ -78,6 +78,8 @@ Artikel aus deiner Bibliothek, ausgegeben in einem [Zitierstil](/de/docs/styles/
 | `lanti lib cite KEY… --bibliography` | Das Literaturverzeichnis dieser Artikel; ohne Schlüssel das des ganzen Projekts |
 | `lanti lib cite --collection PFAD` | Das Literaturverzeichnis einer Sammlung |
 | `lanti lib style search WÖRTER…` | Einen Stil nach Namen suchen; `--kind numeric` und `--field biology` grenzen die Suche ein |
+| `lanti lib style set STIL` | Einen Stil für das ganze Projekt festlegen; `--locale` bestimmt die Sprache, `--copy` legt auch seine Datei ins Projekt |
+| `lanti lib style unset` | Den Stil des Projekts wieder entfernen |
 | `lanti lib style list` | Die Stile, die du hinzugefügt hast |
 | `lanti lib style add DATEI` | Einen Stil aus einer `.csl`-Datei oder von einer Webadresse hinzufügen |
 | `lanti lib style remove ID` | Einen selbst hinzugefügten Stil in den Papierkorb legen |

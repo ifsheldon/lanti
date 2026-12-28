@@ -35,14 +35,27 @@ lanti lib cite vaswani2017attention --style apa --locator "p. 5"
 
 ## 整個專案用同一種樣式 {#project}
 
-在專案資料夾的 `lanti.toml` 裡寫上樣式，一起寫文章的人得到的引用就都一樣：
+建立參考文獻表、選樣式的時候，勾選預覽下面的「這個專案都用它」，一起寫文章的人得到的引用就都一樣。方框右邊是會寫進 `lanti.toml` 的那一行，這個檔案就在專案資料夾裡：
 
 ```toml
-style = "apa"
-locale = "zh-TW"
+style = "ieee"
 ```
 
-`locale` 是語言，可以不寫。`style` 也可以是專案資料夾裡的一個 `.csl` 檔案，例如 `my-journal.csl`。
+勾錯了可以還原，之後也可以取消勾選。
+
+自己加入的樣式，檔案會一起放進專案，因為別人沒有它。蘭亭內建的樣式多一個方框，「把樣式檔案也放進專案」：勾選以後，`lanti.toml` 裡寫的是檔名，例如 `ieee.csl`，之後蘭亭帶來新版本，它也不變。
+
+命令列也可以：
+
+```sh
+lanti lib style set ieee
+lanti lib style set apa --locale zh-TW
+lanti lib style unset
+```
+
+`--locale` 是語言，`--copy` 把樣式檔案也放進專案，`--dry-run` 只說會改什麼，不會真的改。
+
+也可以自己開啟 `lanti.toml` 來寫：`style` 是樣式的 id，或專案資料夾裡的一個 `.csl` 檔案，`locale` 是語言。專案的樣式無法使用，或只有你自己有，`lanti lib check` 會說出來。
 
 ## 中英文雙語的 GB/T 7714 {#gbt7714}
 
@@ -53,11 +66,7 @@ locale = "zh-TW"
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
 ```
 
-蘭亭看標題就知道是中文還是英文，不必逐條填寫。要讓整個專案都用它，把它的 id 寫進 `lanti.toml`：
-
-```toml
-style = "GB-T-7714—2025（顺序编码，双语）"
-```
+蘭亭看標題判斷是中文還是英文。
 
 ## 加入自己的樣式 {#own}
 

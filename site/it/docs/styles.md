@@ -35,14 +35,27 @@ Il primo comando scrive in un file la bibliografia di tutto il progetto. Il seco
 
 ## Un solo stile per il progetto {#project}
 
-Scrivi lo stile in `lanti.toml`, nella cartella del progetto, e tutti quelli che ci lavorano ottengono le stesse citazioni:
+Scegli uno stile mentre crei una bibliografia e spunta “Usalo sempre per questo progetto” sotto l’anteprima. Così tutti quelli che lavorano al progetto ottengono le stesse citazioni. Accanto alla casella c’è la riga che viene scritta in `lanti.toml`, nella cartella del progetto:
 
 ```toml
-style = "apa"
-locale = "it-IT"
+style = "ieee"
 ```
 
-`locale` è la lingua, e puoi ometterla. `style` può essere anche un file `.csl` nella cartella del progetto, come `my-journal.csl`.
+Puoi annullare, o togliere la spunta più avanti.
+
+Uno stile che hai aggiunto tu va anche nel progetto, come file, perché gli altri non ce l’hanno. Per uno stile incluso in Lanti c’è una seconda casella, “Metti nel progetto anche il file dello stile”. Se la spunti, `lanti.toml` riporta il nome del file, come `ieee.csl`, e lo stile resta com’è ora, anche se una nuova versione di Lanti ne porta uno più recente.
+
+Si può fare anche dalla riga di comando:
+
+```sh
+lanti lib style set ieee
+lanti lib style set apa --locale it-IT
+lanti lib style unset
+```
+
+`--locale` è la lingua. `--copy` mette nel progetto anche il file dello stile, e `--dry-run` mostra soltanto che cosa cambierebbe.
+
+Puoi anche scriverlo tu in `lanti.toml`: `style` è l’id di uno stile, o un file `.csl` nella cartella del progetto, e `locale` è la lingua. `lanti lib check` ti avvisa se lo stile del progetto non si può usare o se ce l’hai solo tu.
 
 ## GB/T 7714 in cinese e in inglese {#gbt7714}
 
@@ -53,11 +66,7 @@ Cerca `7714` e scegli uno stile che abbia “双语” (bilingue) nel nome. Ci s
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
 ```
 
-Lanti riconosce la lingua dal titolo, quindi non devi compilare nulla. Per usare lo stile in tutto il progetto, scrivi il suo id in `lanti.toml`:
-
-```toml
-style = "GB-T-7714—2025（顺序编码，双语）"
-```
+Lanti riconosce la lingua dal titolo.
 
 ## Aggiungere un tuo stile {#own}
 

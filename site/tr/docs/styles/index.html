@@ -129,16 +129,21 @@
 lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <p>İlk komut, projenin tamamının kaynakçasını bir dosyaya yazar. İkincisi <code>(Vaswani et al., 2017, p. 5)</code> çıktısını verir. Gerisi <a href="/tr/docs/cli/#cite">Komut satırı</a> sayfasında.</p>
 <h2 id="project"><a href="#project">Projede tek stil</a></h2>
-<p>Stili proje klasöründeki <code>lanti.toml</code> dosyasına yazın; projede çalışan herkes aynı atıfları elde eder:</p>
-<pre><code>style = "apa"
-locale = "tr-TR"</code></pre>
-<p><code>locale</code> dildir, yazmayabilirsiniz. <code>style</code>, proje klasöründeki bir <code>.csl</code> dosyası da olabilir, örneğin <code>my-journal.csl</code>.</p>
+<p>Kaynakça oluştururken bir stil seçin ve önizlemenin altındaki “Bu projede hep bunu kullan” kutusunu işaretleyin. Böylece projede çalışan herkes aynı atıfları elde eder. Kutunun yanında, proje klasöründeki <code>lanti.toml</code> dosyasına yazılacak satır durur:</p>
+<pre><code>style = "ieee"</code></pre>
+<p>Bunu geri alabilir veya işareti sonradan kaldırabilirsiniz.</p>
+<p>Kendi eklediğiniz stil, başkalarında olmadığı için dosya olarak projeye de konur. Lanti ile gelen stillerde ikinci bir kutu vardır: “Stilin dosyasını da projeye koy”. Bunu işaretlerseniz <code>lanti.toml</code> dosyasına <code>ieee.csl</code> gibi bir dosya adı yazılır ve yeni bir Lanti sürümü daha yenisini getirse bile stil şimdiki gibi kalır.</p>
+<p>Komut satırı da aynısını yapar:</p>
+<pre class="run"><code>lanti lib style set ieee
+lanti lib style set apa --locale tr-TR
+lanti lib style unset</code></pre>
+<p><code>--locale</code> dildir. <code>--copy</code> stilin dosyasını da projeye koyar, <code>--dry-run</code> ise yalnızca neyin değişeceğini gösterir.</p>
+<p><code>lanti.toml</code> dosyasına kendiniz de yazabilirsiniz: <code>style</code> bir stilin kimliği veya proje klasöründeki bir <code>.csl</code> dosyası, <code>locale</code> ise dildir. Projenin stili kullanılamıyorsa veya yalnızca sizde varsa <code>lanti lib check</code> bunu söyler.</p>
 <h2 id="gbt7714"><a href="#gbt7714">Çince ve İngilizce GB/T 7714</a></h2>
 <p><code>7714</code> diye arayın ve adında “双语” (iki dilli) geçen bir stil seçin. 2025 ve 2015 sürümleri vardır; her birinin numaralı, yazar ve yıllı ve notlu biçimleri bulunur. Çince eserlerde “等”, İngilizce eserlerde “et al.” yazılır:</p>
 <pre><code>[1] Vaswani A，Shazeer N，Parmar N，et al. Attention Is All You Need[J]. Advances in Neural Information Processing Systems，2017，30：5998-6008.
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.</code></pre>
-<p>Lanti dili başlıktan anlar, doldurmanız gereken bir şey yoktur. Stili projenin tamamında kullanmak için kimliğini <code>lanti.toml</code> dosyasına yazın:</p>
-<pre><code>style = "GB-T-7714—2025（顺序编码，双语）"</code></pre>
+<p>Lanti dili başlıktan anlar.</p>
 <h2 id="own"><a href="#own">Kendi stilinizi ekleme</a></h2>
 <p>Derginiz veya üniversiteniz size bir <code>.csl</code> dosyası verdiyse dosyayı stil seçtiğiniz pencereye sürükleyin veya listenin en altından ekleyin. Dosyada bir yanlışlık varsa Lanti bunun ne olduğunu ve hangi satırda bulunduğunu söyler.</p>
 <p>Komut satırında bir dosya veya web adresi verebilirsiniz:</p>

@@ -127,16 +127,21 @@
 lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <p>1つ目はプロジェクト全体の参考文献リストをファイルに書き出し、2つ目は<code>(Vaswani et al., 2017, p. 5)</code>と出力します。ほかの使い方は<a href="/ja/docs/cli/#cite">コマンドライン</a>をご覧ください。</p>
 <h2 id="project"><a href="#project">プロジェクトで1つのスタイルを使う</a></h2>
-<p>プロジェクトフォルダの<code>lanti.toml</code>にスタイルを書いておくと、一緒に作業する全員が同じ形の引用を得られます：</p>
-<pre><code>style = "apa"
-locale = "ja-JP"</code></pre>
-<p><code>locale</code>は言語で、省略できます。<code>style</code>には、<code>my-journal.csl</code>のように、プロジェクトフォルダにある<code>.csl</code>ファイルも指定できます。</p>
+<p>参考文献リストを作るときにスタイルを選び、プレビューの下の「このプロジェクトではいつもこれを使う」にチェックを入れます。すると、一緒に作業する全員が同じ形の引用を得られます。チェックボックスの横にあるのが、プロジェクトフォルダの<code>lanti.toml</code>に書かれる行です：</p>
+<pre><code>style = "ieee"</code></pre>
+<p>取り消すことも、あとでチェックを外すこともできます。</p>
+<p>自分で追加したスタイルは、ほかの人が持っていないので、ファイルとしてプロジェクトにも入ります。Lantiに付属するスタイルには、もう1つ「スタイルのファイルもプロジェクトに入れる」というチェックボックスがあります。チェックを入れると、<code>lanti.toml</code>には<code>ieee.csl</code>のようなファイル名が書かれ、Lantiに新しい版が入っても、スタイルは今のまま変わりません。</p>
+<p>コマンドラインでもできます：</p>
+<pre class="run"><code>lanti lib style set ieee
+lanti lib style set apa --locale ja-JP
+lanti lib style unset</code></pre>
+<p><code>--locale</code>は言語です。<code>--copy</code>はスタイルのファイルもプロジェクトに入れ、<code>--dry-run</code>は何が変わるかを示すだけです。</p>
+<p><code>lanti.toml</code>に自分で書いてもかまいません。<code>style</code>にはスタイルのidか、プロジェクトフォルダにある<code>.csl</code>ファイル、<code>locale</code>には言語を書きます。プロジェクトのスタイルが使えないとき、または自分しか持っていないときは、<code>lanti lib check</code>が知らせます。</p>
 <h2 id="gbt7714"><a href="#gbt7714">中国語と英語のGB/T 7714</a></h2>
 <p><code>7714</code>で検索し、名前に「双语」（2言語）とあるスタイルを選びます。2025年版と2015年版があり、それぞれに番号、著者と年、注の3種類があります。中国語の文献には「等」、英語の文献には「et al.」が付きます：</p>
 <pre><code>[1] Vaswani A，Shazeer N，Parmar N，et al. Attention Is All You Need[J]. Advances in Neural Information Processing Systems，2017，30：5998-6008.
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.</code></pre>
-<p>Lantiはタイトルから言語を判断するので、何も入力する必要はありません。プロジェクト全体で使うには、スタイルのidを<code>lanti.toml</code>に書きます：</p>
-<pre><code>style = "GB-T-7714—2025（顺序编码，双语）"</code></pre>
+<p>Lantiはタイトルから言語を判断します。</p>
 <h2 id="own"><a href="#own">自分のスタイルを追加する</a></h2>
 <p>雑誌や大学から<code>.csl</code>ファイルを受け取ったら、スタイルを選ぶウインドウにドロップするか、一覧のいちばん下から追加します。ファイルに間違いがあれば、何が何行目で間違っているかをLantiが示します。</p>
 <p>コマンドラインでは、ファイルかWebアドレスを指定します：</p>

@@ -78,6 +78,8 @@ lanti lib bib -o references.bib
 | `lanti lib cite KEY… --bibliography` | 指定した論文の参考文献リスト。キーがなければプロジェクト全体 |
 | `lanti lib cite --collection PATH` | コレクションの参考文献リスト |
 | `lanti lib style search WORDS…` | 名前でスタイルを探す。`--kind numeric`や`--field biology`で絞り込める |
+| `lanti lib style set STYLE` | プロジェクトのスタイルにする。`--locale`で言語を指定し、`--copy`でスタイルのファイルもプロジェクトに入れる |
+| `lanti lib style unset` | プロジェクトのスタイルの指定をやめる |
 | `lanti lib style list` | 自分で追加したスタイル |
 | `lanti lib style add FILE` | `.csl`ファイルかWebアドレスからスタイルを追加する |
 | `lanti lib style remove ID` | 自分で追加したスタイルをゴミ箱に入れる |

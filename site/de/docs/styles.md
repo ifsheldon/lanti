@@ -35,14 +35,27 @@ Der erste Befehl schreibt das Literaturverzeichnis des ganzen Projekts in eine D
 
 ## Ein Stil für das ganze Projekt {#project}
 
-Trage den Stil in `lanti.toml` im Projektordner ein, und alle, die am Projekt arbeiten, bekommen dieselben Zitationen:
+Wähle einen Stil, während du ein Literaturverzeichnis erstellst, und setze unter der Vorschau das Häkchen bei „Immer für dieses Projekt verwenden“. Dann bekommen alle, die am Projekt arbeiten, dieselben Zitationen. Neben dem Kästchen steht die Zeile, die in `lanti.toml` im Projektordner kommt:
 
 ```toml
-style = "apa"
-locale = "de-DE"
+style = "ieee"
 ```
 
-`locale` ist die Sprache und kann wegbleiben. `style` kann auch eine `.csl`-Datei im Projektordner sein, zum Beispiel `my-journal.csl`.
+Du kannst das widerrufen oder das Häkchen später wieder entfernen.
+
+Ein Stil, den du selbst hinzugefügt hast, kommt als Datei mit ins Projekt, denn die anderen haben ihn nicht. Bei einem Stil, den Lanti mitbringt, gibt es ein zweites Kästchen: „Auch die Datei des Stils ins Projekt legen“. Mit diesem Häkchen steht in `lanti.toml` der Name der Datei, zum Beispiel `ieee.csl`, und der Stil bleibt, wie er jetzt ist, auch wenn ein neueres Lanti einen neueren mitbringt.
+
+Die Befehlszeile kann das auch:
+
+```sh
+lanti lib style set ieee
+lanti lib style set apa --locale de-DE
+lanti lib style unset
+```
+
+`--locale` ist die Sprache. `--copy` legt auch die Datei des Stils ins Projekt, und `--dry-run` zeigt nur, was sich ändern würde.
+
+Du kannst den Stil auch selbst in `lanti.toml` eintragen: `style` ist die ID eines Stils oder eine `.csl`-Datei im Projektordner, `locale` die Sprache. `lanti lib check` sagt dir, wenn sich der Stil des Projekts nicht verwenden lässt oder wenn nur du ihn hast.
 
 ## GB/T 7714 auf Chinesisch und Englisch {#gbt7714}
 
@@ -53,11 +66,7 @@ Suche nach `7714` und wähle einen Stil mit „双语“ (zweisprachig) im Namen
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
 ```
 
-Lanti erkennt die Sprache am Titel, du musst also nichts eintragen. Soll das ganze Projekt den Stil verwenden, schreibe seine ID in `lanti.toml`:
-
-```toml
-style = "GB-T-7714—2025（顺序编码，双语）"
-```
+Lanti erkennt die Sprache am Titel.
 
 ## Einen eigenen Stil hinzufügen {#own}
 

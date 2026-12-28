@@ -78,6 +78,8 @@ lanti lib bib -o references.bib
 | `lanti lib cite KEY… --bibliography` | इन पेपरों की संदर्भ सूची दिखाता है; कुंजी न दें तो पूरे प्रोजेक्ट की |
 | `lanti lib cite --collection PATH` | एक संग्रह की संदर्भ सूची दिखाता है |
 | `lanti lib style search WORDS…` | नाम से शैली खोजता है; `--kind numeric` और `--field biology` से खोज छोटी होती है |
+| `lanti lib style set STYLE` | प्रोजेक्ट की शैली तय करता है; `--locale` से भाषा चुनी जाती है, `--copy` से शैली की फ़ाइल भी प्रोजेक्ट में रखी जाती है |
+| `lanti lib style unset` | प्रोजेक्ट की शैली हटाता है |
 | `lanti lib style list` | आपकी जोड़ी हुई शैलियाँ दिखाता है |
 | `lanti lib style add FILE` | `.csl` फ़ाइल या वेब पते से शैली जोड़ता है |
 | `lanti lib style remove ID` | आपकी जोड़ी हुई शैली को ट्रैश में डालता है |

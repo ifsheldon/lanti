@@ -78,6 +78,8 @@ lanti lib bib -o references.bib
 | `lanti lib cite KEY… --bibliography` | 這幾篇的參考文獻表；不寫引用鍵就是整個專案的 |
 | `lanti lib cite --collection 路徑` | 一個集合的參考文獻表 |
 | `lanti lib style search 詞…` | 依名稱尋找樣式；用 `--kind numeric`、`--field biology` 縮小範圍 |
+| `lanti lib style set 樣式` | 設為專案的樣式；`--locale` 指定語言，`--copy` 把樣式檔案也放進專案 |
+| `lanti lib style unset` | 專案不再指定樣式 |
 | `lanti lib style list` | 你自己加入的樣式 |
 | `lanti lib style add 檔案` | 加入一個 `.csl` 檔案，也可以給網址 |
 | `lanti lib style remove ID` | 把自己加入的樣式移到垃圾桶 |

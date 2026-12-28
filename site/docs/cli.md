@@ -78,6 +78,8 @@ Papers in your library, written out in a [citation style](/docs/styles/).
 | `lanti lib cite KEY… --bibliography` | The bibliography of these papers; without keys, of the whole project |
 | `lanti lib cite --collection PATH` | The bibliography of a collection |
 | `lanti lib style search WORDS…` | Find a style by name; `--kind numeric` and `--field biology` narrow it down |
+| `lanti lib style set STYLE` | Make a style the project’s; `--locale` sets its language, `--copy` puts its file in the project too |
+| `lanti lib style unset` | Take the project’s style away again |
 | `lanti lib style list` | The styles you added |
 | `lanti lib style add FILE` | Add a style from a `.csl` file or a web address |
 | `lanti lib style remove ID` | Move a style you added to the trash |

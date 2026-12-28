@@ -127,16 +127,21 @@
 lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <p>Perintah pertama menulis daftar pustaka seluruh proyek ke sebuah file. Perintah kedua menampilkan <code>(Vaswani et al., 2017, p. 5)</code>. Selebihnya ada di <a href="/id/docs/cli/#cite">Baris perintah</a>.</p>
 <h2 id="project"><a href="#project">Satu gaya untuk satu proyek</a></h2>
-<p>Tulis gayanya di <code>lanti.toml</code>, di folder proyek, dan semua orang yang mengerjakan proyek itu mendapat sitasi yang sama:</p>
-<pre><code>style = "apa"
-locale = "id-ID"</code></pre>
-<p><code>locale</code> adalah bahasanya, dan boleh tidak ditulis. <code>style</code> juga bisa berupa file <code>.csl</code> di folder proyek, misalnya <code>my-journal.csl</code>.</p>
+<p>Pilih gaya saat membuat daftar pustaka, lalu centang “Selalu pakai untuk proyek ini” di bawah pratinjau. Semua orang yang mengerjakan proyek itu akan mendapat sitasi yang sama. Di samping kotaknya ada baris yang ditulis ke <code>lanti.toml</code>, di folder proyek:</p>
+<pre><code>style = "ieee"</code></pre>
+<p>Anda dapat mengurungkannya, atau menghapus centangnya nanti.</p>
+<p>Gaya yang Anda tambahkan sendiri ikut ditaruh di proyek sebagai file, karena orang lain tidak memilikinya. Untuk gaya bawaan Lanti ada kotak kedua, “Taruh juga file gayanya di proyek”. Jika dicentang, <code>lanti.toml</code> memuat nama filenya, misalnya <code>ieee.csl</code>, dan gayanya tetap seperti sekarang, meski versi baru Lanti membawa yang lebih baru.</p>
+<p>Baris perintah juga bisa melakukannya:</p>
+<pre class="run"><code>lanti lib style set ieee
+lanti lib style set apa --locale id-ID
+lanti lib style unset</code></pre>
+<p><code>--locale</code> adalah bahasanya. <code>--copy</code> menaruh juga file gayanya di proyek, dan <code>--dry-run</code> hanya menunjukkan apa yang akan berubah.</p>
+<p>Anda juga dapat menulisnya sendiri di <code>lanti.toml</code>: <code>style</code> adalah ID gaya, atau file <code>.csl</code> di folder proyek, dan <code>locale</code> adalah bahasanya. <code>lanti lib check</code> memberi tahu jika gaya proyek tidak dapat dipakai, atau jika hanya Anda yang memilikinya.</p>
 <h2 id="gbt7714"><a href="#gbt7714">GB/T 7714 dalam bahasa Tionghoa dan Inggris</a></h2>
 <p>Cari <code>7714</code> dan pilih gaya yang namanya memuat “双语” (dua bahasa). Ada edisi 2025 dan 2015, masing-masing dengan nomor, penulis dan tahun, atau catatan. Karya berbahasa Tionghoa memakai “等”, dan yang berbahasa Inggris “et al.”:</p>
 <pre><code>[1] Vaswani A，Shazeer N，Parmar N，et al. Attention Is All You Need[J]. Advances in Neural Information Processing Systems，2017，30：5998-6008.
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.</code></pre>
-<p>Lanti mengenali bahasanya dari judul, jadi tidak ada yang perlu diisi. Untuk memakai gaya ini di seluruh proyek, tulis ID-nya di <code>lanti.toml</code>:</p>
-<pre><code>style = "GB-T-7714—2025（顺序编码，双语）"</code></pre>
+<p>Lanti mengenali bahasanya dari judul.</p>
 <h2 id="own"><a href="#own">Menambahkan gaya sendiri</a></h2>
 <p>Jika jurnal atau universitas memberi Anda file <code>.csl</code>, seret file itu ke jendela tempat memilih gaya, atau tambahkan di bagian bawah daftar. Jika ada yang salah di dalamnya, Lanti memberi tahu apa yang salah dan di baris mana.</p>
 <p>Baris perintah menerima file atau alamat web:</p>

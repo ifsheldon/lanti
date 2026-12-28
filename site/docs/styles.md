@@ -35,14 +35,27 @@ The first command writes the whole project’s bibliography to a file. The secon
 
 ## One style for a project {#project}
 
-Put the style in `lanti.toml`, in the project folder, and everyone who works on the project gets the same citations:
+Choose a style while you make a bibliography, and tick “Always use it for this project” below the preview. Everyone who works on the project then gets the same citations. Beside the box is the line that goes into `lanti.toml`, in the project folder:
 
 ```toml
-style = "apa"
-locale = "en-GB"
+style = "ieee"
 ```
 
-`locale` is the language, and you can leave it out. `style` can also be a `.csl` file in the project folder, such as `my-journal.csl`.
+You can undo it, or untick the box later.
+
+A style you added yourself goes into the project too, as a file, because the others don’t have it. For a style that comes with Lanti there’s a second box, “Put the style’s file in the project too”. Tick it, and `lanti.toml` names the file, such as `ieee.csl`. The style then stays as it is now, even when a newer Lanti brings a newer one.
+
+On the command line:
+
+```sh
+lanti lib style set ieee
+lanti lib style set apa --locale en-GB
+lanti lib style unset
+```
+
+`--locale` is the language. `--copy` puts the style’s file in the project too, and `--dry-run` only shows what would change.
+
+You can also write it into `lanti.toml` yourself: `style` is a style’s id, or a `.csl` file in the project folder, and `locale` is the language. `lanti lib check` tells you when the project’s style can’t be used, or when only you have it.
 
 ## GB/T 7714 in Chinese and English {#gbt7714}
 
@@ -53,11 +66,7 @@ Search for `7714` and choose a style marked “双语” (bilingual). There’s 
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
 ```
 
-Lanti tells the language from the title, so there’s nothing to fill in. To use the style for a whole project, put its id in `lanti.toml`:
-
-```toml
-style = "GB-T-7714—2025（顺序编码，双语）"
-```
+Lanti tells the language from the title.
 
 ## Add your own style {#own}
 

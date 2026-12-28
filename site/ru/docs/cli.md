@@ -78,6 +78,8 @@ lanti lib bib -o references.bib
 | `lanti lib cite KEY… --bibliography` | Выводит список литературы из этих статей, а без ключей — из всего проекта |
 | `lanti lib cite --collection ПУТЬ` | Выводит список литературы для коллекции |
 | `lanti lib style search СЛОВА…` | Ищет стиль по названию; `--kind numeric` и `--field biology` сужают поиск |
+| `lanti lib style set СТИЛЬ` | Назначает стиль проекта; `--locale` задаёт язык, `--copy` кладёт в проект и файл стиля |
+| `lanti lib style unset` | Убирает стиль проекта |
 | `lanti lib style list` | Показывает стили, которые вы добавили |
 | `lanti lib style add ФАЙЛ` | Добавляет стиль из файла `.csl` или с веб-адреса |
 | `lanti lib style remove ID` | Перемещает добавленный вами стиль в корзину |

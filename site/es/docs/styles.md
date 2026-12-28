@@ -35,14 +35,27 @@ El primer comando escribe en un archivo la bibliografía de todo el proyecto. El
 
 ## Un solo estilo para el proyecto {#project}
 
-Escribe el estilo en `lanti.toml`, en la carpeta del proyecto, y todos los que trabajen en él obtendrán las mismas citas:
+Elige un estilo mientras creas una bibliografía y marca «Usarlo siempre en este proyecto» debajo de la vista previa. Así, todos los que trabajen en el proyecto obtendrán las mismas citas. Junto a la casilla está la línea que se escribe en `lanti.toml`, en la carpeta del proyecto:
 
 ```toml
-style = "apa"
-locale = "es-ES"
+style = "ieee"
 ```
 
-`locale` es el idioma, y puedes omitirlo. `style` también puede ser un archivo `.csl` de la carpeta del proyecto, como `my-journal.csl`.
+Puedes deshacerlo, o desmarcar la casilla más adelante.
+
+Un estilo que has añadido tú también va al proyecto, como archivo, porque los demás no lo tienen. Con un estilo que viene con Lanti hay una segunda casilla, «Poner también el archivo del estilo en el proyecto». Si la marcas, `lanti.toml` lleva el nombre del archivo, como `ieee.csl`, y el estilo se queda como está ahora, aunque una versión nueva de Lanti traiga uno más nuevo.
+
+También se puede hacer desde la línea de comandos:
+
+```sh
+lanti lib style set ieee
+lanti lib style set apa --locale es-ES
+lanti lib style unset
+```
+
+`--locale` es el idioma. `--copy` pone también el archivo del estilo en el proyecto, y `--dry-run` solo muestra lo que cambiaría.
+
+También puedes escribirlo tú en `lanti.toml`: `style` es el id de un estilo, o un archivo `.csl` de la carpeta del proyecto, y `locale` es el idioma. `lanti lib check` te avisa si el estilo del proyecto no se puede usar o si solo lo tienes tú.
 
 ## GB/T 7714 en chino y en inglés {#gbt7714}
 
@@ -53,11 +66,7 @@ Busca `7714` y elige un estilo que lleve «双语» (bilingüe) en el nombre. Ha
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
 ```
 
-Lanti reconoce el idioma por el título, así que no hay que rellenar nada. Para usar el estilo en todo el proyecto, escribe su id en `lanti.toml`:
-
-```toml
-style = "GB-T-7714—2025（顺序编码，双语）"
-```
+Lanti reconoce el idioma por el título.
 
 ## Añadir tu propio estilo {#own}
 

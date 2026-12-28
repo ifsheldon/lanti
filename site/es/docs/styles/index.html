@@ -127,16 +127,21 @@
 lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <p>El primer comando escribe en un archivo la bibliografía de todo el proyecto. El segundo muestra <code>(Vaswani et al., 2017, p. 5)</code>. El resto está en <a href="/es/docs/cli/#cite">Línea de comandos</a>.</p>
 <h2 id="project"><a href="#project">Un solo estilo para el proyecto</a></h2>
-<p>Escribe el estilo en <code>lanti.toml</code>, en la carpeta del proyecto, y todos los que trabajen en él obtendrán las mismas citas:</p>
-<pre><code>style = "apa"
-locale = "es-ES"</code></pre>
-<p><code>locale</code> es el idioma, y puedes omitirlo. <code>style</code> también puede ser un archivo <code>.csl</code> de la carpeta del proyecto, como <code>my-journal.csl</code>.</p>
+<p>Elige un estilo mientras creas una bibliografía y marca «Usarlo siempre en este proyecto» debajo de la vista previa. Así, todos los que trabajen en el proyecto obtendrán las mismas citas. Junto a la casilla está la línea que se escribe en <code>lanti.toml</code>, en la carpeta del proyecto:</p>
+<pre><code>style = "ieee"</code></pre>
+<p>Puedes deshacerlo, o desmarcar la casilla más adelante.</p>
+<p>Un estilo que has añadido tú también va al proyecto, como archivo, porque los demás no lo tienen. Con un estilo que viene con Lanti hay una segunda casilla, «Poner también el archivo del estilo en el proyecto». Si la marcas, <code>lanti.toml</code> lleva el nombre del archivo, como <code>ieee.csl</code>, y el estilo se queda como está ahora, aunque una versión nueva de Lanti traiga uno más nuevo.</p>
+<p>También se puede hacer desde la línea de comandos:</p>
+<pre class="run"><code>lanti lib style set ieee
+lanti lib style set apa --locale es-ES
+lanti lib style unset</code></pre>
+<p><code>--locale</code> es el idioma. <code>--copy</code> pone también el archivo del estilo en el proyecto, y <code>--dry-run</code> solo muestra lo que cambiaría.</p>
+<p>También puedes escribirlo tú en <code>lanti.toml</code>: <code>style</code> es el id de un estilo, o un archivo <code>.csl</code> de la carpeta del proyecto, y <code>locale</code> es el idioma. <code>lanti lib check</code> te avisa si el estilo del proyecto no se puede usar o si solo lo tienes tú.</p>
 <h2 id="gbt7714"><a href="#gbt7714">GB/T 7714 en chino y en inglés</a></h2>
 <p>Busca <code>7714</code> y elige un estilo que lleve «双语» (bilingüe) en el nombre. Hay una edición de 2025 y otra de 2015, cada una con números, con autor y año o con notas. Las obras en chino llevan entonces «等», y las obras en inglés, «et al.»:</p>
 <pre><code>[1] Vaswani A，Shazeer N，Parmar N，et al. Attention Is All You Need[J]. Advances in Neural Information Processing Systems，2017，30：5998-6008.
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.</code></pre>
-<p>Lanti reconoce el idioma por el título, así que no hay que rellenar nada. Para usar el estilo en todo el proyecto, escribe su id en <code>lanti.toml</code>:</p>
-<pre><code>style = "GB-T-7714—2025（顺序编码，双语）"</code></pre>
+<p>Lanti reconoce el idioma por el título.</p>
 <h2 id="own"><a href="#own">Añadir tu propio estilo</a></h2>
 <p>Si la revista o la universidad te da un archivo <code>.csl</code>, arrástralo a la ventana donde se elige el estilo o añádelo al final de la lista. Si hay algún error en el archivo, Lanti te dice cuál es y en qué línea está.</p>
 <p>La línea de comandos acepta un archivo o una dirección web:</p>

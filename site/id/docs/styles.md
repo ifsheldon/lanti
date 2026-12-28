@@ -35,14 +35,27 @@ Perintah pertama menulis daftar pustaka seluruh proyek ke sebuah file. Perintah 
 
 ## Satu gaya untuk satu proyek {#project}
 
-Tulis gayanya di `lanti.toml`, di folder proyek, dan semua orang yang mengerjakan proyek itu mendapat sitasi yang sama:
+Pilih gaya saat membuat daftar pustaka, lalu centang “Selalu pakai untuk proyek ini” di bawah pratinjau. Semua orang yang mengerjakan proyek itu akan mendapat sitasi yang sama. Di samping kotaknya ada baris yang ditulis ke `lanti.toml`, di folder proyek:
 
 ```toml
-style = "apa"
-locale = "id-ID"
+style = "ieee"
 ```
 
-`locale` adalah bahasanya, dan boleh tidak ditulis. `style` juga bisa berupa file `.csl` di folder proyek, misalnya `my-journal.csl`.
+Anda dapat mengurungkannya, atau menghapus centangnya nanti.
+
+Gaya yang Anda tambahkan sendiri ikut ditaruh di proyek sebagai file, karena orang lain tidak memilikinya. Untuk gaya bawaan Lanti ada kotak kedua, “Taruh juga file gayanya di proyek”. Jika dicentang, `lanti.toml` memuat nama filenya, misalnya `ieee.csl`, dan gayanya tetap seperti sekarang, meski versi baru Lanti membawa yang lebih baru.
+
+Baris perintah juga bisa melakukannya:
+
+```sh
+lanti lib style set ieee
+lanti lib style set apa --locale id-ID
+lanti lib style unset
+```
+
+`--locale` adalah bahasanya. `--copy` menaruh juga file gayanya di proyek, dan `--dry-run` hanya menunjukkan apa yang akan berubah.
+
+Anda juga dapat menulisnya sendiri di `lanti.toml`: `style` adalah ID gaya, atau file `.csl` di folder proyek, dan `locale` adalah bahasanya. `lanti lib check` memberi tahu jika gaya proyek tidak dapat dipakai, atau jika hanya Anda yang memilikinya.
 
 ## GB/T 7714 dalam bahasa Tionghoa dan Inggris {#gbt7714}
 
@@ -53,11 +66,7 @@ Cari `7714` dan pilih gaya yang namanya memuat “双语” (dua bahasa). Ada ed
 [2] 张三，李四，王五，等. 深度学习综述[J]. 计算机学报，2020，43（1）：1-20.
 ```
 
-Lanti mengenali bahasanya dari judul, jadi tidak ada yang perlu diisi. Untuk memakai gaya ini di seluruh proyek, tulis ID-nya di `lanti.toml`:
-
-```toml
-style = "GB-T-7714—2025（顺序编码，双语）"
-```
+Lanti mengenali bahasanya dari judul.
 
 ## Menambahkan gaya sendiri {#own}
 
