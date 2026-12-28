@@ -517,6 +517,10 @@ fn run(s: &mut App, ev: &KeyEvent, tx: &mut Tx, phase: Phase) -> bool {
             return true;
         }
     }
+    // A focused field keeps its arrows: the page never hears one it let go.
+    if phase == Phase::After && tx.text_focused() && matches!(ev.key, Key::Left | Key::Right | Key::Up | Key::Down) {
+        return false;
+    }
     let stack = stack(s, tx);
     if phase == Phase::First && stack.first() == Some(&Layer::Recording) {
         return crate::settings::record(s, ev, tx);

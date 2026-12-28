@@ -4,13 +4,16 @@
 //! Light paper (snow, sepia) is the finished page moved from white and black to the two colours
 //! ([`PageTheme::finish`]): white in a figure turns to paper with the rest, and every blend in
 //! the page is done as it was written. On dark paper each paint is mapped as it is drawn
-//! (`hayro/render/night.rs`): photographs keep their colours, and a chart its hues.
+//! (`hayro/render/night.rs`): photographs keep their colours unless they are to be inverted with
+//! the page, and a chart its hues.
 
-/// The paper and the ink, sRGB. Two themes of the same colours are the same theme.
+/// The paper and the ink, sRGB, and on dark paper whether photographs are inverted too. Two
+/// themes of the same colours are the same theme.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PageTheme {
     paper: [u8; 3],
     ink: [u8; 3],
+    invert_images: bool,
 }
 
 impl Default for PageTheme {
@@ -22,21 +25,79 @@ impl Default for PageTheme {
 #[allow(non_upper_case_globals, reason = "they were an enum's, and read as one where they are used")]
 impl PageTheme {
     pub const Original: Self = Self::new([255; 3], [0; 3]);
-    pub const Night: Self = Self::new([24, 24, 26], [216, 216, 218]);
+    pub const Night: Self = Self::new(Self::DARK_PAPER, Self::DARK_INK);
+    /// Dark pages with their photographs inverted too.
+    pub const NightInverted: Self = Self { invert_images: true, ..Self::Night };
     pub const Black: Self = Self::new([0; 3], [228; 3]);
     pub const Snow: Self = Self::new([0xe6, 0xeb, 0xf4], [0x2a, 0x31, 0x40]);
     /// Reading mode's sepia.
-    pub const Sepia: Self = Self::new([0xf6, 0xee, 0xdb], [0x3c, 0x2f, 0x1d]);
+    pub const Sepia: Self = Self::new(Self::SEPIA_PAPER, Self::SEPIA_INK);
+
+    // The touch view's (`reader-mobile-view`), whose choices are upstream's.
+    pub const SEPIA_PAPER: [u8; 3] = [0xf6, 0xee, 0xdb];
+    pub const SEPIA_INK: [u8; 3] = [0x3c, 0x2f, 0x1d];
+    pub const SAGE_PAPER: [u8; 3] = [0xe3, 0xec, 0xe3];
+    pub const SAGE_INK: [u8; 3] = [0x1f, 0x2e, 0x24];
+    pub const Sage: Self = Self::new(Self::SAGE_PAPER, Self::SAGE_INK);
+    pub const DARK_PAPER: [u8; 3] = [24, 24, 26];
+    pub const DARK_INK: [u8; 3] = [216, 216, 218];
+    pub const DEFAULT_CUSTOM_PAPER: [u8; 3] = [0xfa, 0xf4, 0xe8];
+    pub const DEFAULT_CUSTOM_INK: [u8; 3] = [0x3b, 0x30, 0x26];
+    /// The paper and ink pairs its colour editor offers: cream, soft green, pale blue, warm dark,
+    /// dark slate, black.
+    pub const CUSTOM_SWATCHES: [([u8; 3], [u8; 3]); 6] = [
+        (Self::DEFAULT_CUSTOM_PAPER, Self::DEFAULT_CUSTOM_INK),
+        ([0xcf, 0xe6, 0xd2], [0x1c, 0x2b, 0x20]),
+        ([0xe8, 0xee, 0xf4], [0x1f, 0x29, 0x33]),
+        ([0x1f, 0x1c, 0x18], [0xe6, 0xdf, 0xd3]),
+        ([0x1e, 0x22, 0x2a], [0xdc, 0xe2, 0xec]),
+        ([0, 0, 0], [0xd0, 0xd0, 0xd2]),
+    ];
+    /// Below this the type is hard to read on the paper (WCAG's for body text).
+    pub const MIN_CONTRAST: f32 = 4.5;
 
     /// The themes with a name, as settings and the command line spell it.
     pub const NAMED: [(&str, Self); 5] = [("original", Self::Original), ("dark", Self::Night), ("black", Self::Black), ("snow", Self::Snow), ("sepia", Self::Sepia)];
 
     pub const fn new(paper: [u8; 3], ink: [u8; 3]) -> Self {
-        Self { paper, ink }
+        Self { paper, ink, invert_images: false }
     }
 
     pub const fn from_dark(dark: bool) -> Self {
         if dark { Self::Night } else { Self::Original }
+    }
+
+    /// Dark pages, their photographs as they are or inverted too.
+    pub fn dark(keep_images: bool) -> Self {
+        Self::Night.with_keep_images(keep_images)
+    }
+
+    pub fn custom(paper: [u8; 3], ink: [u8; 3], keep_images: bool) -> Self {
+        Self::new(paper, ink).with_keep_images(keep_images)
+    }
+
+    /// The same, its photographs kept as they are or inverted: on light paper always kept.
+    #[must_use]
+    pub fn with_keep_images(self, keep: bool) -> Self {
+        Self { invert_images: !keep && self.is_dark(), ..self }
+    }
+
+    pub const fn keep_images(self) -> bool {
+        !self.invert_images
+    }
+
+    pub fn is_original(self) -> bool {
+        self == Self::Original
+    }
+
+    /// Two colours of one's own, none of [`Self::NAMED`].
+    pub fn is_custom(self) -> bool {
+        Self::NAMED.iter().all(|(_, named)| *named != self.with_keep_images(true))
+    }
+
+    /// Dark pages' own two colours, whatever becomes of the photographs.
+    pub(crate) fn is_night(self) -> bool {
+        self.with_keep_images(true) == Self::Night
     }
 
     /// A name of [`Self::NAMED`], or two colours of one's own, the paper's and the ink's:
@@ -55,17 +116,21 @@ impl PageTheme {
 
     /// The two colours as [`Self::parse`] reads them, never a name.
     pub fn custom_code(self) -> String {
-        let [paper, ink] = self.packed();
+        let [paper, ink] = [self.paper, self.ink].map(pack);
         format!("#{paper:06x}/#{ink:06x}")
     }
 
-    /// The two colours, `0xrrggbb` each: whole numbers an `f32` holds.
-    pub fn packed(self) -> [u32; 2] {
-        [self.paper, self.ink].map(|[r, g, b]| u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b))
+    /// The theme in two whole numbers an `f32` holds: the colours, `0xrrggbb` each, the ink's
+    /// below zero (and one less, for black) when photographs are inverted.
+    pub fn packed(self) -> [i32; 2] {
+        let [paper, ink] = [self.paper, self.ink].map(|c| pack(c) as i32);
+        [paper, if self.invert_images { -ink - 1 } else { ink }]
     }
 
-    pub fn from_packed([paper, ink]: [u32; 2]) -> Self {
-        Self::new(unpack(paper), unpack(ink))
+    pub fn from_packed([paper, ink]: [i32; 2]) -> Self {
+        let invert_images = ink < 0;
+        let ink = if invert_images { -(ink + 1) } else { ink };
+        Self { paper: unpack(paper as u32), ink: unpack(ink as u32), invert_images }
     }
 
     /// Opaque sRGB, also used behind tiles while a page is loading.
@@ -75,7 +140,7 @@ impl PageTheme {
     }
 
     /// The colour black type has on the paper.
-    pub const fn type_color(self) -> [u8; 4] {
+    pub const fn ink_color(self) -> [u8; 4] {
         let [r, g, b] = self.ink;
         [r, g, b, 255]
     }
@@ -126,6 +191,10 @@ impl PageTheme {
             }
         }
     }
+}
+
+fn pack([r, g, b]: [u8; 3]) -> u32 {
+    u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b)
 }
 
 fn unpack(c: u32) -> [u8; 3] {

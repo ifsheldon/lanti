@@ -449,6 +449,7 @@ pub fn agents_prefs() -> [bool; 2] {
 }
 
 pub const SMOOTH_SCROLL: &str = "smooth-scroll";
+pub const ARROW_KEY_NAVIGATION: &str = "arrow-key-navigation";
 
 /// Closing the last tab never quits: the library is still there, and so may other windows be. The
 /// reader's switch for it isn't offered; what asks about it stays as it is there.
@@ -460,6 +461,18 @@ pub fn close_app_on_last_tab() -> bool {
 /// Reduce Motion also lands them at once).
 pub fn smooth_scroll() -> bool {
     crate::config::switch(SMOOTH_SCROLL).unwrap_or(true)
+}
+
+/// Whether Up and Down glide and Left and Right go to the previous or next page, rather than
+/// each arrow scrolling a line at once (off by default). The glide is the wheel's (`App::notch`),
+/// so Reduce Motion or `smooth-scroll = false` still lands it at once.
+pub fn arrow_key_navigation() -> bool {
+    crate::config::switch(ARROW_KEY_NAVIGATION).unwrap_or(false)
+}
+
+/// Turn arrow key navigation on or off (only `true` is written; the default is off).
+pub fn set_arrow_key_navigation(on: bool) {
+    crate::config::set(ARROW_KEY_NAVIGATION, on.then_some(true));
 }
 
 /// Turn smooth scrolling on or off (only `false` is written; the default is on), stopping any
@@ -1299,7 +1312,7 @@ impl App {
     pub fn set_dark_pages(&mut self, tab_index: usize, dark: bool) {
         let Some(tab) = self.tabs.get_mut(tab_index) else { return };
         let default = crate::tab::default_page_theme();
-        let theme = if default.is_dark() == dark { default } else { PageTheme::from_dark(dark) };
+        let theme = if default.is_dark() == dark { default } else { PageTheme::from_dark(dark).with_keep_images(crate::page_color::keep_images()) };
         tab.page_theme_override = (theme != default).then_some(theme);
         if tab.apply_page_theme(default) {
             crate::link_preview::dismiss(self);
@@ -1307,11 +1320,18 @@ impl App {
         }
     }
 
+    pub fn page_theme(&self) -> PageTheme {
+        self.tab().map_or_else(crate::tab::default_page_theme, |tab| tab.view.page_theme)
+    }
+
     pub fn apply_page_theme_default(&mut self) {
         let default = crate::tab::default_page_theme();
+        let keep_images = crate::page_color::keep_images();
+        crate::page_color::caught_up(self);
         let presenting = crate::present::tab_id(self);
         let mut changed = false;
         for tab in &mut self.tabs {
+            tab.page_theme_override = tab.page_theme_override.map(|own| own.with_keep_images(keep_images));
             // A presentation keeps its original frames. Pick up a new default on exit.
             if Some(tab.id) != presenting || tab.page_theme_override.is_some() {
                 changed |= tab.apply_page_theme(default);

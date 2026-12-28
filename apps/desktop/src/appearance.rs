@@ -8,7 +8,7 @@ use crate::app::App;
 use reader_i18n::t;
 use rune::{ColorScheme, El, Tx};
 use rune_kit::{Kit, SegmentedControl};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// The setting's key in settings.toml.
 const KEY: &str = "theme";
@@ -35,10 +35,19 @@ fn read() -> usize {
     n
 }
 
+/// The system's setting as a window last saw it (`dark`), for what isn't drawn in one: a page's
+/// colour that goes with the app (`page_color`).
+static SYSTEM_DARK: AtomicBool = AtomicBool::new(false);
+
 /// Whether the window draws dark, when the system's setting is `system_dark`.
 pub fn dark(system_dark: bool) -> bool {
+    SYSTEM_DARK.store(system_dark, Ordering::Relaxed);
+    is_dark()
+}
+
+pub fn is_dark() -> bool {
     match ALL[chosen()].0 {
-        ColorScheme::System => system_dark,
+        ColorScheme::System => SYSTEM_DARK.load(Ordering::Relaxed),
         ColorScheme::Light => false,
         ColorScheme::Dark => true,
     }
@@ -59,6 +68,16 @@ fn tell() {
     if let Some(h) = crate::windows::any_handle() {
         h.set_color_scheme(ALL[chosen()].0);
     }
+    // The browser has no window to tell: the page around the canvas follows (assets/web/appearance.js).
+    #[cfg(target_arch = "wasm32")]
+    page_appearance(ALL[chosen()].1.unwrap_or(""));
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen(inline_js = "export function pageAppearance(value) { globalThis.__webAppearance?.(value); }")]
+extern "C" {
+    #[wasm_bindgen::prelude::wasm_bindgen(js_name = pageAppearance)]
+    fn page_appearance(value: &str);
 }
 
 pub fn set(n: usize, tx: &mut Tx) {
@@ -66,6 +85,11 @@ pub fn set(n: usize, tx: &mut Tx) {
     crate::config::set(KEY, ALL[n].1);
     tell();
     tx.instant();
+}
+
+/// Choice `n`'s word in the ids of its commands.
+pub fn id(n: usize) -> &'static str {
+    ALL[n].1.unwrap_or("system")
 }
 
 /// The choices' names, in `ALL`'s order.

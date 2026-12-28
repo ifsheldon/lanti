@@ -243,8 +243,10 @@ pub fn enter(s: &mut App, tx: &mut Tx) {
     );
     let (send, rx) = channel();
     let layer_generation = doc.layer_generation();
+    // Freeze the full resolved theme (one of one's own, inverted photographs) for the show.
+    let theme = s.page_theme();
     s.present.active = Some(Session {
-        theme: s.tab().map(|t| t.view.page_theme).unwrap_or_default(),
+        theme,
         tab_id,
         doc_id: doc.id(),
         doc,
@@ -308,8 +310,12 @@ pub fn exit(s: &mut App, tx: &mut Tx) {
         // The library, or a reference file of its, may have come up under it.
         crate::library::hooks::tab_switched(s);
         s.active = i;
-        s.tabs[i].apply_page_theme(crate::tab::default_page_theme());
+        let changed = s.tabs[i].apply_page_theme(crate::tab::default_page_theme());
         s.go_to_page(page, None);
+        if changed {
+            crate::tiles::jumped(s);
+            crate::menu::sync(s);
+        }
         if let Some(t) = s.tabs.get_mut(i) {
             t.reading.resume = resume_reading;
         }
