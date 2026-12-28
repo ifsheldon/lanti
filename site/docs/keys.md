@@ -29,6 +29,8 @@ Press ⇧⌘P (Ctrl+Shift+P) for “All commands” and type a name to find anyt
 | Reading mode | ⌥⌘R | Ctrl+H | Ctrl+H |
 | Show or hide the sidebar | ⌥⌘1 | F4 | F9 |
 
+To turn pages with ← and →, turn on “Arrow key navigation” under “Settings › General”. ↑ and ↓ then scroll smoothly.
+
 ## Annotating {#annotate}
 
 | | macOS | Windows | Linux |

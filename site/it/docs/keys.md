@@ -29,6 +29,8 @@ Per trovare qualsiasi cosa, premi ⇧⌘P (Ctrl+Shift+P) per aprire “Tutti i c
 | Modalità lettura | ⌥⌘R | Ctrl+H | Ctrl+H |
 | Mostra o nascondi la barra laterale | ⌥⌘1 | F4 | F9 |
 
+Per girare pagina con ← e →, attiva “Navigazione con i tasti freccia” in “Impostazioni › Generali”. Così anche ↑ e ↓ scorrono in modo fluido.
+
 ## Annotazioni {#annotate}
 
 | | macOS | Windows | Linux |

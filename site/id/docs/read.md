@@ -56,9 +56,11 @@ Ini berfungsi di PDF yang memiliki tautan semacam itu. Jika makalahnya tidak pun
 
 ## Warna halaman {#colours}
 
-“Tampilan” di bilah alat mengubah warna kertas dan teks: asli, gelap, hitam, salju, sepia, atau warna Anda sendiri. Ini hanya untuk membaca. Filenya tetap seperti semula, dan pencetakan serta ekspor memakai warna asli.
+“Tampilan” di bilah alat mengubah warna kertas dan teks: asli, gelap, hitam, salju, sepia, atau warna Anda sendiri. Dengan “Ikuti aplikasi”, halaman ikut gelap selama aplikasinya gelap. Ini hanya untuk membaca. Filenya tetap seperti semula, dan pencetakan serta ekspor memakai warna asli.
 
 “Tampilan › Mode baca” menyusun ulang teks dalam satu kolom, cocok untuk jendela yang sempit.
+
+Foto tetap berwarna asli di halaman gelap. Agar foto ikut gelap, matikan “Pertahankan warna gambar di halaman gelap” di “Pengaturan › Pembaca”.
 
 ## Makalah hasil pindaian {#ocr}
 

@@ -441,9 +441,11 @@ Funciona en los PDF que tienen esos enlaces. Si un artículo no los tiene, no ap
 
 ### Colores de página
 
-«Visualización», en la barra de herramientas, cambia los colores del papel y del texto: original, oscuro, negro, nieve, sepia o los tuyos. Es solo para leer. El archivo se queda como está, y al imprimir y exportar se usan los colores originales.
+«Visualización», en la barra de herramientas, cambia los colores del papel y del texto: original, oscuro, negro, nieve, sepia o los tuyos. Con «Seguir la app», las páginas son oscuras mientras lo sea la app. Es solo para leer. El archivo se queda como está, y al imprimir y exportar se usan los colores originales.
 
 «Visualización › Modo lectura» recompone el texto en una sola columna, algo muy cómodo en ventanas estrechas.
+
+Las fotos conservan sus colores en las páginas oscuras. Para oscurecerlas también, desactiva «Conservar los colores de las imágenes en páginas oscuras» en «Ajustes › Lector».
 
 ### Artículos escaneados
 
@@ -1105,6 +1107,8 @@ Pulsa ⇧⌘P (Ctrl+Shift+P) para abrir «Todos los comandos» y escribe un nomb
 | Ajustar al ancho | ⌘0 | Ctrl+2 | Ctrl+0 |
 | Modo lectura | ⌥⌘R | Ctrl+H | Ctrl+H |
 | Mostrar u ocultar la barra lateral | ⌥⌘1 | F4 | F9 |
+
+Para pasar de página con ← y →, activa «Navegación con las teclas de flecha» en «Ajustes › General». Entonces ↑ y ↓ se desplazan con suavidad.
 
 ### Anotaciones
 

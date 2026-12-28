@@ -29,6 +29,8 @@ Appuyez sur ⇧⌘P (Ctrl+Shift+P) pour ouvrir « Toutes les commandes » et t
 | Mode lecture | ⌥⌘R | Ctrl+H | Ctrl+H |
 | Afficher ou masquer la barre latérale | ⌥⌘1 | F4 | F9 |
 
+Pour tourner les pages avec ← et →, activez « Navigation avec les touches fléchées » dans « Réglages › Général ». ↑ et ↓ font alors défiler en douceur.
+
 ## Annotation {#annotate}
 
 | | macOS | Windows | Linux |

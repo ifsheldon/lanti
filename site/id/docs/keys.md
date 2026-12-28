@@ -29,6 +29,8 @@ Tekan ⇧⌘P (Ctrl+Shift+P) untuk membuka “Semua perintah”, lalu ketik nama
 | Mode baca | ⌥⌘R | Ctrl+H | Ctrl+H |
 | Tampilkan atau sembunyikan bilah samping | ⌥⌘1 | F4 | F9 |
 
+Untuk membalik halaman dengan ← dan →, nyalakan “Navigasi tombol panah” di “Pengaturan › Umum”. Setelah itu ↑ dan ↓ menggulir dengan halus.
+
 ## Memberi anotasi {#annotate}
 
 | | macOS | Windows | Linux |

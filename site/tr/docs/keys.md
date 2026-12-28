@@ -29,6 +29,8 @@ Aradığınız her şeyi bulmak için ⇧⌘P (Ctrl+Shift+P) ile “Tüm Komutla
 | Okuma modu | ⌥⌘R | Ctrl+H | Ctrl+H |
 | Kenar çubuğunu göster veya gizle | ⌥⌘1 | F4 | F9 |
 
+Sayfaları ← ve → ile çevirmek için “Ayarlar › Genel” bölümünde “Ok tuşlarıyla gezinme” seçeneğini açın. O zaman ↑ ve ↓ da yumuşak kaydırır.
+
 ## Ek açıklama yapma {#annotate}
 
 | | macOS | Windows | Linux |

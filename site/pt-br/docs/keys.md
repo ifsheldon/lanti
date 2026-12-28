@@ -29,6 +29,8 @@ Aperte ⇧⌘P (Ctrl+Shift+P) para abrir “Todos os comandos” e digite um nom
 | Modo de leitura | ⌥⌘R | Ctrl+H | Ctrl+H |
 | Mostrar ou ocultar a barra lateral | ⌥⌘1 | F4 | F9 |
 
+Para virar as páginas com ← e →, ative “Navegação com as teclas de seta” em “Ajustes › Geral”. Com isso, ↑ e ↓ rolam suavemente.
+
 ## Anotações {#annotate}
 
 | | macOS | Windows | Linux |

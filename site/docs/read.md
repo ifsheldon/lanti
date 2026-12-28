@@ -56,9 +56,11 @@ This works in PDFs that have such links. If a paper has none, nothing shows.
 
 ## Page colours {#colours}
 
-“View” in the toolbar changes the colours of paper and text: original, dark, black, snow, sepia, or your own. It’s only for reading. The file stays as it is, and printing and exporting use the original colours.
+“View” in the toolbar changes the colours of paper and text: original, dark, black, snow, sepia, or your own. With “Follow app”, pages are dark while the app is. It’s only for reading. The file stays as it is, and printing and exporting use the original colours.
 
 “View › Reading mode” sets the text again in one column, which is good for narrow windows.
+
+Photos keep their colours on dark pages. To make them dark too, turn off “Keep image colours on dark pages” under “Settings › Reader”.
 
 ## Scanned papers {#ocr}
 

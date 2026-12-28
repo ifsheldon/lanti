@@ -29,6 +29,8 @@ Pulsa ⇧⌘P (Ctrl+Shift+P) para abrir «Todos los comandos» y escribe un nomb
 | Modo lectura | ⌥⌘R | Ctrl+H | Ctrl+H |
 | Mostrar u ocultar la barra lateral | ⌥⌘1 | F4 | F9 |
 
+Para pasar de página con ← y →, activa «Navegación con las teclas de flecha» en «Ajustes › General». Entonces ↑ y ↓ se desplazan con suavidad.
+
 ## Anotaciones {#annotate}
 
 | | macOS | Windows | Linux |

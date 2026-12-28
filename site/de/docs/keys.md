@@ -29,6 +29,8 @@ Drücke ⇧⌘P (Ctrl+Shift+P) für „Alle Befehle“ und tippe einen Namen, um
 | Lesemodus | ⌥⌘R | Ctrl+H | Ctrl+H |
 | Seitenleiste ein- oder ausblenden | ⌥⌘1 | F4 | F9 |
 
+Um mit ← und → zu blättern, schalte unter „Einstellungen › Allgemein“ die Option „Navigation mit Pfeiltasten“ ein. ↑ und ↓ scrollen dann sanft.
+
 ## Anmerken {#annotate}
 
 | | macOS | Windows | Linux |

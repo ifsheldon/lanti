@@ -56,9 +56,11 @@ Das klappt in PDFs, die solche Links haben. Hat ein Artikel keine, erscheint nic
 
 ## Seitenfarben {#colours}
 
-Unter „Darstellung“ in der Werkzeugleiste änderst du die Farben von Papier und Text: Original, Dunkel, Schwarz, Schnee, Sepia oder deine eigenen. Das gilt nur fürs Lesen. Die Datei bleibt, wie sie ist, und beim Drucken und Exportieren gelten die Originalfarben.
+Unter „Darstellung“ in der Werkzeugleiste änderst du die Farben von Papier und Text: Original, Dunkel, Schwarz, Schnee, Sepia oder deine eigenen. Mit „App folgen“ sind die Seiten dunkel, solange die App es ist. Das gilt nur fürs Lesen. Die Datei bleibt, wie sie ist, und beim Drucken und Exportieren gelten die Originalfarben.
 
 „Darstellung › Lesemodus“ setzt den Text neu, in einer einzigen Spalte. Das ist gut für schmale Fenster.
+
+Fotos behalten auf dunklen Seiten ihre Farben. Sollen auch sie dunkel werden, schalte unter „Einstellungen › Reader“ die Option „Bildfarben auf dunklen Seiten behalten“ aus.
 
 ## Gescannte Artikel {#ocr}
 
