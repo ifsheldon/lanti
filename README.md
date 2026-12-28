@@ -18,7 +18,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
   <img alt="The library: collections and tags on the left, the papers in a table, and the selected paper's details on the right" src="docs/images/library-light.webp">
 </picture>
 
-> **Status:** 0.1.1, an early version. Published versions are on the [releases page](https://github.com/ifsheldon/lanti/releases); you can also [build it from source](#build). The Windows build isn't signed yet, so Windows shows a warning when you install it.
+> **Status:** 0.1.2, an early version. Published versions are on the [releases page](https://github.com/ifsheldon/lanti/releases); you can also [try it in your browser](https://lanti.reify.ing/try/) or [build it from source](#build). The Windows build isn't signed yet, so Windows shows a warning when you install it.
 
 ## What it does
 
@@ -28,6 +28,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 - Import reference files: BibTeX, RIS, EndNote, CSL JSON, MARC and the other formats Zotero reads.
 - Save a paper from its page in Safari, Chrome or Firefox, after you confirm where it goes. Safari's extension comes with the macOS app. The other two aren't in the browsers' stores yet; [build them yourself](site/docs/browser.md#install) until then.
 - Sort papers into collections, which are ordinary subfolders, and tag them. A paper can be in several collections and is still one paper. Search by title, author, venue or tag; Chinese also matches by pinyin.
+- Cite in any of 11,000 styles, or your journal's own: copy a citation or a bibliography into Word, print it, or save it as RTF, HTML or Markdown. A project can name its style, so that your co-authors get the same.
 - Copy a paper's citation key or BibTeX, or write the whole project's `.bib`.
 - Open a `.bib` or RIS file by itself, without adding it to the library: change entries and citation keys, find duplicates, or convert between BibTeX, RIS, CSL JSON and EndNote XML. It says what a conversion would lose.
 
@@ -105,6 +106,8 @@ lanti search @vaswani2017attention "scaled dot-product attention"
 lanti annotate @vaswani2017attention --page 2 --quote "the Transformer, a model architecture" --by reviewer
 lanti lib check                                         # report anything wrong in the project
 lanti lib bib -o references.bib
+lanti lib style set ieee                                # cite this project in IEEE's style, for all who have it
+lanti lib cite --bibliography -o references.html
 ```
 
 `@key` names a paper wherever a command takes a PDF. Add `--json` for output to parse, and see `lanti --help` for every command, including those for PDFs outside a library.

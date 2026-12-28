@@ -18,7 +18,7 @@
   <img alt="文献库：左边是集合和标签，中间是论文列表，右边是选中论文的详细信息" src="docs/images/library-zh-light.webp">
 </picture>
 
-> **现状：** 0.1.1，早期版本。发布的版本都在[发布页](https://github.com/ifsheldon/lanti/releases)，也可以[自己编译](#编译)。Windows 版还没有签名，安装时系统会弹出警告。
+> **现状：** 0.1.2，早期版本。发布的版本都在[发布页](https://github.com/ifsheldon/lanti/releases)，也可以[在浏览器里试用](https://lanti.reify.ing/try/?lang=zh-Hans)，或者[自己编译](#编译)。Windows 版还没有签名，安装时系统会弹出警告。
 
 ## 能做什么
 
@@ -28,6 +28,7 @@
 - 导入文献文件：BibTeX、RIS、EndNote、CSL JSON、MARC，以及 Zotero 能读的其他格式。
 - 在 Safari、Chrome 或 Firefox 里打开论文页面，点一下扩展，确认存到哪里，就能存进来。Safari 的扩展随 macOS 应用安装；另外两个还没有上架，现在要[自己构建](site/zh/docs/browser.md#install)。
 - 用集合整理论文，集合就是普通的子文件夹；也可以加标签。同一篇论文可以放进几个集合，改一处，处处都变。可以按标题、作者、刊物、标签搜索，中文还能用拼音搜。
+- 从 11,000 多种引文样式里挑一种，或者加上期刊自己的：引文和参考文献可以拷贝到 Word，可以打印，也可以存成 RTF、HTML 或 Markdown。给项目定好样式，合作者排出来的就和你一样。
 - 拷贝一篇论文的引用键或 BibTeX，或者导出整个项目的 `.bib`。
 - 单独打开一个 `.bib` 或 RIS 文件，不必加进文献库：改条目和引用键，找重复的，或者在 BibTeX、RIS、CSL JSON、EndNote XML 之间转换。转换会丢什么，事先说明。
 
@@ -105,6 +106,8 @@ lanti search @vaswani2017attention "scaled dot-product attention"
 lanti annotate @vaswani2017attention --page 2 --quote "the Transformer, a model architecture" --by reviewer
 lanti lib check                                         # 检查项目有没有问题
 lanti lib bib -o references.bib
+lanti lib style set ieee                                # 这个项目用 IEEE 的样式，合作者也一样
+lanti lib cite --bibliography -o references.html
 ```
 
 凡是需要 PDF 的命令，都可以用 `@引用键` 指一篇论文。加上 `--json` 输出便于程序读取的结果。全部命令见 `lanti --help`，包括处理文献库以外的 PDF 的命令。
