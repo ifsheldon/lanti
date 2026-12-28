@@ -206,6 +206,7 @@ pub fn take(s: &mut App, moved: &Moved) {
     }
     st.tree.follow(|path| moved.path(path));
     st.contents.follow(|path| moved.path(path));
+    st.part.follow(moved);
     for (root, folded) in &mut st.folded {
         *folded = std::mem::take(folded).into_iter().map(|mut f| (moved.follow_name(root, &mut f), f).1).collect();
     }

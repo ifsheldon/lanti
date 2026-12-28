@@ -3353,6 +3353,7 @@ library-abstract = सार
 library-reference = संदर्भ
 library-files = फ़ाइलें
 library-no-files = कोई फ़ाइल नहीं
+library-page-count = पृष्ठ
 library-not-on-disk = डिस्क पर नहीं
 library-annotations = { $count ->
     [one] { $count } एनोटेशन
@@ -3812,6 +3813,7 @@ library-subject-theology = धर्मशास्त्र
 library-subject-zoology = प्राणी विज्ञान
 library-subject-general = सामान्य
 library-selected-count = { $count } आइटम चुने गए
+library-parts-selected = { $count } चुने गए
 library-export-bib = BibTeX निर्यात करें…
 library-export-as = { $format } के रूप में निर्यात करें
 library-export-without = चुने गए फ़ील्ड फ़ाइल में नहीं लिखे जाते।

@@ -18,7 +18,7 @@ use std::path::PathBuf;
 
 /// A scan is under way (for `--settle`, which waits for the table to fill).
 pub fn loading(s: &App) -> bool {
-    s.library.current.as_ref().is_some_and(|root| s.library.backend.scanning(root)) || s.library.contents.busy() || s.library.backend.moves.borrow().busy() || reffile::loading(s) || citing::loading(s)
+    s.library.current.as_ref().is_some_and(|root| s.library.backend.scanning(root)) || s.library.contents.busy() || details::child::busy(s) || s.library.backend.moves.borrow().busy() || reffile::loading(s) || citing::loading(s)
 }
 
 /// Once a frame: what the back end finished, taken in and said here, and Undo's time.
@@ -62,7 +62,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed |= merging::poll(s, tx);
     changed |= citing::poll(s, tx);
     undo::poll(s, tx);
-    details::poll(s);
+    changed |= details::child::poll(s);
     related::poll(s);
     #[cfg(not(target_arch = "wasm32"))]
     {

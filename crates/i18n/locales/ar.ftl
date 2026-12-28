@@ -3710,6 +3710,7 @@ library-abstract = الملخص
 library-reference = المرجع
 library-files = الملفات
 library-no-files = لا توجد ملفات
+library-page-count = عدد الصفحات
 library-not-on-disk = غير موجود على القرص
 library-annotations = { $count ->
     [one] تعليق توضيحي واحد
@@ -4273,6 +4274,7 @@ library-selected-count = { $count ->
     [many] حُدّد { $count } عنصرًا
    *[other] حُدّد { $count } عنصر
 }
+library-parts-selected = المحدد: { $count }
 library-export-bib = تصدير BibTeX…
 library-export-as = التصدير بصيغة { $format }
 library-export-without = لا تُكتب الحقول المحددة في الملف.

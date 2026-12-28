@@ -3386,6 +3386,7 @@ library-abstract = Resumen
 library-reference = Referencia
 library-files = Archivos
 library-no-files = Sin archivos
+library-page-count = Páginas
 library-not-on-disk = No está en el disco
 library-annotations = { $count ->
     [one] { $count } anotación
@@ -3864,6 +3865,7 @@ library-selected-count = { $count ->
     [one] { $count } elemento seleccionado
    *[other] { $count } elementos seleccionados
 }
+library-parts-selected = { $count } seleccionados
 library-export-bib = Exportar BibTeX…
 library-export-as = Exportar como { $format }
 library-export-without = Los campos marcados no se escriben en el archivo.

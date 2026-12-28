@@ -5268,6 +5268,8 @@ library-reference = Reference
 library-files = Files
 # Library view: in that section when there are none.
 library-no-files = No files
+# Library view: in the details of a PDF: the label of how many pages it has.
+library-page-count = Pages
 # Library view: beside an attachment the item lists whose file isn't on this computer.
 library-not-on-disk = Not on disk
 # Library view: in the details pane: how many annotations the item's PDFs have.
@@ -6074,6 +6076,8 @@ library-selected-count = { $count ->
     [one] { $count } item selected
    *[other] { $count } items selected
 }
+# Library view: heading of the details pane while several rows below items are selected: files, notes and annotations together, so no noun.
+library-parts-selected = { $count } selected
 # Library view: command and project menu item: writes the whole project's .bib to a file chosen in a save dialog.
 library-export-bib = Export BibTeX…
 # Library view: title of the save dialog when some items, or a collection, are exported; { $format } is the format's name, such as BibTeX or RIS.

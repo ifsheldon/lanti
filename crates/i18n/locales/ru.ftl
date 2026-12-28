@@ -3557,6 +3557,7 @@ library-abstract = Реферат
 library-reference = Библиографическое описание
 library-files = Файлы
 library-no-files = Нет файлов
+library-page-count = Страницы
 library-not-on-disk = Нет на диске
 library-annotations = { $count ->
     [one] { $count } аннотация
@@ -4068,6 +4069,7 @@ library-selected-count = { $count ->
     [few] Выбрано { $count } записи
    *[other] Выбрано { $count } записей
 }
+library-parts-selected = Выбрано: { $count }
 library-export-bib = Экспортировать BibTeX…
 library-export-as = Экспорт в { $format }
 library-export-without = Отмеченные поля не попадут в файл.

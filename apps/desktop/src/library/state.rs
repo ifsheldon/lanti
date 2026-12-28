@@ -184,8 +184,8 @@ pub struct State {
     pub(super) data_rev: u64,
     /// `Backend::drawn` as last drawn.
     pub(super) drawn: u64,
-    /// The selected item's assets, as the details pane lists them.
-    pub(super) assets: details::Assets,
+    /// What the details pane shows of a file, a note or an annotation.
+    pub(super) part: details::child::State,
 }
 
 /// How long the project shown before stays in view while the next one is read.
@@ -266,7 +266,7 @@ impl State {
             asked: None,
             data_rev: 0,
             drawn: 0,
-            assets: details::Assets::default(),
+            part: details::child::State::default(),
         };
         #[cfg(target_arch = "wasm32")]
         s.show_sample();

@@ -111,6 +111,11 @@ impl Under {
         })
     }
 
+    /// All that the item holds.
+    pub fn contents(&self) -> &Rc<Contents> {
+        &self.contents
+    }
+
     /// The same, for later.
     pub fn part(&self, n: usize) -> Option<Part> {
         Some(Part::new(&self.dir, self.what(n)?))

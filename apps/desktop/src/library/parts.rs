@@ -49,6 +49,10 @@ impl Part {
         Part { dir: dir.to_path_buf(), name: name.clone(), mark }
     }
 
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
     fn path(&self) -> PathBuf {
         self.dir.join(&self.name)
     }
@@ -200,6 +204,11 @@ pub fn open(s: &mut App, part: &Part, tx: &mut Tx) {
     }
 }
 
+/// A file or a note where it is, in the system's file manager.
+pub fn reveal(s: &mut App, part: &Part, tx: &mut Tx) {
+    actions::reveal_path(s, &part.path(), tx);
+}
+
 /// A file of the item in `dir`: a PDF in a tab, anything else shown where it is. Never opened with
 /// what the system would: a project can be someone else's, and carry a program.
 fn open_file(s: &mut App, dir: &Path, f: &File, tx: &mut Tx) {
@@ -284,9 +293,10 @@ fn copied(s: &mut App, words: String, paths: bool, tx: &mut Tx) {
     }
 }
 
-/// The menu of one, or of several together.
-pub fn menu(s: &mut App, parts: Vec<Part>, at: At) {
-    let copy_as = |id: &str, words: &'static str| MenuItem::new(id, words).icon(&ic::COPY).shortcut_of("library-copy");
+/// The menu of one, or of several together. `keys`: they are what is selected, so ⌘C takes them too.
+pub fn menu(s: &mut App, parts: Vec<Part>, at: At, keys: bool) {
+    let plain = |id: &str, words: &'static str| MenuItem::new(id, words).icon(&ic::COPY);
+    let copy_as = |id: &str, words: &'static str| if keys { plain(id, words).shortcut_of("library-copy") } else { plain(id, words) };
     let [part] = &parts[..] else {
         let rows = Rows::new().item(copy_as("copy", t::copy()));
         return crate::own_menu::open(s, t::library_tab(), rows.done(), at, move |s, _, tx| copy(s, &parts, tx));
@@ -294,17 +304,17 @@ pub fn menu(s: &mut App, parts: Vec<Part>, at: At) {
     let Some(held) = held(s, &part.dir) else { return };
     let Some(what) = part.of(&held) else { return };
     let open_it = MenuItem::new("open", t::library_open()).icon(&ic::FILE_DOCUMENT);
-    let reveal = MenuItem::new("reveal", details::reveal_words()).icon(&ic::FOLDER);
+    let show = MenuItem::new("reveal", details::reveal_words()).icon(&ic::FOLDER);
     let (name, rows) = match what {
         What::File(f) => {
-            let rows = Rows::new().item_if(f.on_disk && is_pdf(&f.name), open_it).item_if(f.on_disk && ON_DISK, reveal);
+            let rows = Rows::new().item_if(f.on_disk && is_pdf(&f.name), open_it).item_if(f.on_disk && ON_DISK, show);
             (last_part(&f.name), rows.group().item_if(ON_DISK, copy_as("copy", t::library_copy_path())))
         }
-        What::Note(note) => (note.title.as_str(), Rows::new().item(open_it).item(reveal).group().item(copy_as("copy", t::library_copy_text()))),
+        What::Note(note) => (note.title.as_str(), Rows::new().item(open_it).item(show).group().item(copy_as("copy", t::library_copy_text()))),
         What::Mark(f, a) => {
             let (quote, comment) = (quote(a).is_some(), comment(a).is_some());
             // The shortcut takes both: it stands where that is the one there is.
-            let one = |id: &str, words: &'static str| if quote && comment { MenuItem::new(id, words).icon(&ic::COPY) } else { copy_as(id, words) };
+            let one = |id: &str, words: &'static str| if quote && comment { plain(id, words) } else { copy_as(id, words) };
             let rows = Rows::new().item_if(f.on_disk, open_it).group();
             (list::word(a), rows.item_if(quote, one("quote", t::library_copy_text())).item_if(comment, one("comment", t::library_copy_comment())))
         }
@@ -313,7 +323,7 @@ pub fn menu(s: &mut App, parts: Vec<Part>, at: At) {
     crate::own_menu::open(s, name, rows.done(), at, move |s, picked, tx| {
         match picked {
             "open" => open(s, &part, tx),
-            "reveal" => actions::reveal_path(s, &part.path(), tx),
+            "reveal" => reveal(s, &part, tx),
             "copy" => copy(s, std::slice::from_ref(&part), tx),
             "quote" => copy_of_mark(s, &part, quote, tx),
             "comment" => copy_of_mark(s, &part, comment, tx),

@@ -16,6 +16,7 @@ use lanti_library::contents::last_part;
 use reader_i18n::t;
 use rune::{Color, El, Icon, Tx, el, icon, row, text};
 use rune_kit::{Cell, Kit, TableRowNesting};
+use std::path::Path;
 
 /// How far in each level is: its icons are below the words of the row it is under.
 pub const INDENT: f32 = item_type::MARK + 8.0;
@@ -145,6 +146,21 @@ pub fn at_cursor(s: &App) -> Option<(&Under, usize)> {
     Some((under, n))
 }
 
+/// The file or note `name` of the item in `dir` selected, the item open for it, so that the details
+/// are its own.
+pub fn go_to(s: &mut App, dir: &Path, name: &str, tx: &mut Tx) {
+    let st = &mut s.library;
+    let Some(d) = &st.data else { return };
+    let Some(ix) = d.at(dir) else { return };
+    let (root, id) = (d.lib.project.root.clone(), tree::below(&d.ids[ix], name));
+    st.tree.set(&root, dir, None, true);
+    st.lay_below();
+    if s.library.tree.find(&id).is_some() {
+        table::go_to(&mut s.library.table, id, tx);
+        rows::selected(s);
+    }
+}
+
 /// Return, or a double click, on the row `id`.
 pub fn open(s: &mut App, id: &str, tx: &mut Tx) {
     if let Some(part) = s.library.tree.find(id).and_then(|(under, n, _)| under.part(n)) {
@@ -181,9 +197,10 @@ fn open_menu(s: &mut App, id: &str, at: At) {
         rows::selected(s);
     }
     let all: Vec<Part> = selected(s).into_iter().filter_map(|(under, n)| under.part(n)).collect();
-    // Selected with items: the menu is of this one alone.
-    let parts = if all.is_empty() { s.library.tree.find(id).and_then(|(under, n, _)| under.part(n)).into_iter().collect() } else { all };
+    // Selected with items, which ⌘C is about: the menu is of this one alone.
+    let keys = !all.is_empty();
+    let parts = if keys { all } else { s.library.tree.find(id).and_then(|(under, n, _)| under.part(n)).into_iter().collect() };
     if !parts.is_empty() {
-        parts::menu(s, parts, at);
+        parts::menu(s, parts, at, keys);
     }
 }

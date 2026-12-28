@@ -3,6 +3,7 @@
 //! entry's fields edit in place: a click puts the field's text in an editor, Return or leaving it
 //! writes `ref.bib` at once (no Save), Esc puts it back. Tags are added and taken off here too.
 
+pub mod child;
 pub mod editing;
 pub mod shown_fields;
 
@@ -20,44 +21,11 @@ use lanti_library::{ErrorKind, Item, bibtex_text};
 use rune::{El, ScrollSpec, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
-use std::borrow::Cow;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The citation key's editor.
 pub const KEY_FIELD: &str = "library-key-field";
 pub const TAG_FIELD: &str = "library-tag-field";
-/// The selected item's files under `assets/`, listed once per selection and per change to the
-/// items (the watcher's re-read of its folder bumps the revision), not on every build of the
-/// pane: listing the folder was 78 µs a build for one file, on every keystroke in a field here.
-#[derive(Default)]
-pub struct Assets {
-    /// The item's folder and the items' revision the list was read at.
-    at: Option<(PathBuf, u64)>,
-    names: Vec<String>,
-}
-
-/// Once a frame: the selected item's assets listed again when the selection or the items
-/// changed since they were.
-pub(super) fn poll(s: &mut App) {
-    let st = &mut s.library;
-    let rev = st.data_rev;
-    let Some(item) = st.selected_item() else { return };
-    if st.assets.at.as_ref().is_some_and(|(dir, at)| *at == rev && *dir == item.dir) {
-        return;
-    }
-    let (dir, names) = (item.dir.clone(), item.assets());
-    st.assets = Assets { at: Some((dir, rev)), names };
-}
-
-/// `item`'s assets: as listed at the last poll when that was for it and the items as they are,
-/// else read now (a frame built before the poll caught up).
-fn assets<'a>(s: &'a App, item: &Item) -> Cow<'a, [String]> {
-    let a = &s.library.assets;
-    match &a.at {
-        Some((dir, rev)) if *rev == s.library.data_rev && *dir == item.dir => Cow::Borrowed(&a.names),
-        _ => Cow::Owned(item.assets()),
-    }
-}
 
 pub fn panel(s: &App, k: &Kit, dark: bool) -> El {
     let tk = tokens::tokens(dark);
@@ -68,12 +36,16 @@ pub fn panel(s: &App, k: &Kit, dark: bool) -> El {
     if many.len() > 1 {
         return pane.child(several(s, &many, k));
     }
+    // What fills the pane, which starts at its top for each file, note and annotation.
+    let scrolled = |key: String, body: El| col().key(key).w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(body).scroll_bar(k);
+    if let Some((of, body)) = child::body(s, k, dark) {
+        return pane.child(scrolled(format!("library-detail-scroll-{of}"), body));
+    }
     let Some(item) = s.library.selected_item() else {
         let c = &k.c;
         return pane.child(col().w_full().grow(1.0).center().px(24.0).child(text(t::library_select_item().to_string()).font(k.ty.ui).color(c.text_faint).wrap().align(rune::Align::Center)));
     };
-    let body = content(s, item, k, dark);
-    pane.child(col().key("library-detail-scroll").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(body).scroll_bar(k))
+    pane.child(scrolled("library-detail-scroll".to_string(), content(s, item, k, dark)))
 }
 
 fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
@@ -184,10 +156,10 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         out = out.child(section(shown_fields::TAGS, tags(s, item, k, dark), k));
     }
     if f.shows(shown_fields::FILES, true) {
-        out = out.child(section(shown_fields::FILES, files(s, item, k, dark), k));
+        out = out.child(section(shown_fields::FILES, child::files(s, item, k, dark), k));
     }
     if item.annotation_count > 0 && f.shows(shown_fields::ANNOTATIONS, true) {
-        out = out.child(text(t::library_annotations(item.annotation_count as u64)).font(k.ty.ui).color(c.text_muted));
+        out = out.child(child::annotations(s, item, k));
     }
     if related::has(s, item) && f.shows(shown_fields::RELATED, true) {
         out = out.child(section(shown_fields::RELATED, related::section(s, item, k), k));
@@ -486,27 +458,4 @@ fn tags(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
             wrap.child(add)
         }
     }
-}
-
-/// The attachments (on disk or not) and the tracked assets.
-fn files(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
-    let tk = tokens::tokens(dark);
-    let mut list = col().key("library-files").w_full().gap(2.0);
-    let attachments = item.attachments();
-    let assets = assets(s, item);
-    if attachments.is_empty() && assets.is_empty() {
-        return text(t::library_no_files().to_string()).font(k.ty.ui).color(tk.text_faint);
-    }
-    for a in attachments {
-        let ink = if a.on_disk { tk.text } else { tk.text_faint };
-        let mut r = row().w_full().h(24.0).gap(8.0).center_y().child(icon(&ic::FILE_DOCUMENT, 14.0).color(if a.on_disk { tk.text_muted } else { tk.text_faint })).child(text(a.name.clone()).font(k.ty.ui).color(ink).truncate().help_when_truncated(a.name.clone()).shrink().min_w(0.0).grow(1.0));
-        if !a.on_disk {
-            r = r.child(text(t::library_not_on_disk().to_string()).font(k.ty.small).color(tk.text_faint));
-        }
-        list = list.child(r);
-    }
-    for name in assets.iter() {
-        list = list.child(row().w_full().h(24.0).gap(8.0).center_y().child(icon(&ic::FOLDER, 14.0).color(tk.text_muted)).child(text(name.clone()).font(k.ty.ui).color(tk.text).truncate().help_when_truncated(name.clone()).shrink().min_w(0.0)));
-    }
-    list
 }

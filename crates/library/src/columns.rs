@@ -225,7 +225,7 @@ impl Column {
             Column::Date => published(item.bib.as_ref()?),
             Column::Accessed => Date::parse(&item.bib.as_ref()?.clean("urldate")?),
             // A date alone, written by hand, is that day everywhere.
-            Column::Added => item.added.as_deref().and_then(|a| time::parse_utc(a).map_or_else(|| Date::parse(a), Date::local)),
+            Column::Added => item.added.as_deref().and_then(Date::of_time),
             Column::Modified => Date::local(item.modified?),
             Column::LastRead => Date::local(last_read?),
             _ => None,
@@ -282,6 +282,12 @@ impl Date {
     pub fn local(secs: i64) -> Option<Date> {
         let (year, month, day) = time::local_day(secs)?;
         Date::new(year, Some(month), Some(day))
+    }
+
+    /// The day it was on this computer at a time as the library's files have it
+    /// (`2026-12-20T10:00:00Z`); of one that isn't one instant, the date as written.
+    pub fn of_time(s: &str) -> Option<Date> {
+        time::parse_utc(s).map_or_else(|| Date::parse(s), Date::local)
     }
 
     /// `2026`, `2026-12` or `2026-12-21` (or with `/` or `.`), a time after it dropped.
