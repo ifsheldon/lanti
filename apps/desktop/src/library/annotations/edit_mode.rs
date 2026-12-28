@@ -190,6 +190,13 @@ fn fit(s: &App, k: &Kit, tools: &[&'static Command]) -> (bool, bool) {
     (labels, used(labels) + note <= room)
 }
 
+/// The width the row's tools have while it's customised: what its note leaves them. A drag that took
+/// more would push the note to a line of its own, and the grid under the pointer down with it.
+pub fn customizing_room(s: &App, k: &Kit) -> f32 {
+    // The row's padding, the gap before the note and the note's own padding (`chrome::mode_row`).
+    s.canvas[0] - 12.0 - 8.0 - 12.0 - rune::text::measure(t::tools_edit_row_note(), &[], k.ty.small, None).0.ceil()
+}
+
 pub fn row_el(s: &App, k: &Kit) -> Option<El> {
     if !shown(s) {
         return None;
