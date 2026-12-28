@@ -78,7 +78,7 @@ Bu, `lanti.toml` dosyasıdır. Her satırı isteğe bağlıdır, boş bir dosya 
 }
 ```
 
-Her dosyada tek bir kayıt vardır ve anahtarı klasörün adıdır. Türkçe karakterleri, aksanlı harfleri ve Çince karakterleri olduğu gibi yazın.
+Her dosyada tek bir kayıt vardır ve anahtarı klasörün adıdır. Türkçe karakterleri, aksanlı harfleri ve Çince karakterleri olduğu gibi yazın. Film ya da konuşma gibi BibTeX’te türü olmayan şeyler `@misc` olarak yazılır; ne oldukları `entrysubtype` alanında durur.
 
 ## Etiketler {#metadata}
 

@@ -758,7 +758,7 @@ I commenti che ci scrivi vengono conservati.
 }
 ```
 
-Ogni file contiene una sola voce, e la sua chiave è il nome della cartella. Lettere accentate e caratteri cinesi si scrivono così come sono.
+Ogni file contiene una sola voce, e la sua chiave è il nome della cartella. Lettere accentate e caratteri cinesi si scrivono così come sono. Quando BibTeX non ha un tipo adatto, per esempio per un film o una conferenza, la voce è un `@misc`, ed `entrysubtype` dice che cos’è.
 
 ### Tag
 

@@ -78,7 +78,7 @@ Los comentarios que escribas en él se conservan.
 }
 ```
 
-Hay una sola entrada por archivo, y su clave es el nombre de la carpeta. Escribe tal cual las letras con tilde y los caracteres chinos.
+Hay una sola entrada por archivo, y su clave es el nombre de la carpeta. Escribe tal cual las letras con tilde y los caracteres chinos. Lo que no tiene un tipo en BibTeX, como una película o una charla, es un `@misc`, y `entrysubtype` dice qué es.
 
 ## Etiquetas {#metadata}
 

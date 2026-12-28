@@ -758,7 +758,7 @@ Os comentários que você escrever nele são mantidos.
 }
 ```
 
-Há uma entrada por arquivo, e a chave dela é o nome da pasta. Escreva letras acentuadas e caracteres chineses normalmente.
+Há uma entrada por arquivo, e a chave dela é o nome da pasta. Escreva letras acentuadas e caracteres chineses normalmente. O que não tem um tipo no BibTeX, como um filme ou uma palestra, é um `@misc`, e `entrysubtype` diz o que é.
 
 ### Etiquetas
 

@@ -78,7 +78,7 @@ Kommentare, die du hineinschreibst, bleiben erhalten.
 }
 ```
 
-Jede Datei enthält einen Eintrag, und sein Schlüssel ist der Name des Ordners. Umlaute, Buchstaben mit Akzent und chinesische Zeichen schreibst du so, wie sie sind.
+Jede Datei enthält einen Eintrag, und sein Schlüssel ist der Name des Ordners. Umlaute, Buchstaben mit Akzent und chinesische Zeichen schreibst du so, wie sie sind. Hat BibTeX für etwas keinen Typ, zum Beispiel für einen Film oder einen Vortrag, ist der Eintrag ein `@misc`, und in `entrysubtype` steht, was es ist.
 
 ## Schlagwörter {#metadata}
 

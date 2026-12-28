@@ -758,7 +758,7 @@ Les commentaires que vous y écrivez sont conservés.
 }
 ```
 
-Il y a une entrée par fichier, et sa clé est le nom du dossier. Écrivez les lettres accentuées et les caractères chinois tels quels.
+Il y a une entrée par fichier, et sa clé est le nom du dossier. Écrivez les lettres accentuées et les caractères chinois tels quels. Quand BibTeX n’a pas de type qui convient, par exemple pour un film ou un exposé, l’entrée est un `@misc`, et `entrysubtype` dit ce que c’est.
 
 ### Étiquettes
 

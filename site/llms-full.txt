@@ -758,7 +758,7 @@ Comments you write in it are kept.
 }
 ```
 
-There’s one entry to a file, and its key is the folder’s name. Write accented and Chinese characters as they are.
+There’s one entry to a file, and its key is the folder’s name. Write accented and Chinese characters as they are. When BibTeX has no type for something, such as a film or a talk, its entry is a `@misc`, and `entrysubtype` says what it is.
 
 ### Tags
 

@@ -78,7 +78,7 @@ Komentar yang Anda tulis di dalamnya dipertahankan.
 }
 ```
 
-Satu file berisi satu entri, dan kuncinya sama dengan nama foldernya. Tulis huruf beraksen dan aksara Tionghoa apa adanya.
+Satu file berisi satu entri, dan kuncinya sama dengan nama foldernya. Tulis huruf beraksen dan aksara Tionghoa apa adanya. Yang tidak punya jenis di BibTeX, seperti film atau ceramah, ditulis sebagai `@misc`, dan `entrysubtype` menyebutkan jenisnya.
 
 ## Tag {#metadata}
 
