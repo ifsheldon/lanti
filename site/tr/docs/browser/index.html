@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tarayıcıdan kaydetme · Lanti</title>
-<meta name="description" content="Baktığınız makaleyi kitaplığınıza ekleyen Safari, Chrome ve Firefox uzantısı">
+<meta name="description" content="Baktığınız makaleyi kitaplığınıza ekleyen Chrome, Edge, Safari ve Firefox uzantısı">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/browser/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/browser/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/browser/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="tr_TR">
 <meta property="og:title" content="Tarayıcıdan kaydetme">
-<meta property="og:description" content="Baktığınız makaleyi kitaplığınıza ekleyen Safari, Chrome ve Firefox uzantısı">
+<meta property="og:description" content="Baktığınız makaleyi kitaplığınıza ekleyen Chrome, Edge, Safari ve Firefox uzantısı">
 <meta property="og:url" content="https://lanti.reify.ing/tr/docs/browser/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -107,20 +107,21 @@
 </nav></div>
 <article>
 <h1>Tarayıcıdan kaydetme</h1>
-<p class="line">Safari, Chrome veya Firefox’ta bir makalenin sayfasını açın, uzantıyı tıklayın ve nereye kaydedileceğini onaylayın. Makale kitaplığınıza girer, PDF’si de arkasından gelir.</p>
+<p class="line">Chrome, Edge, Safari veya Firefox’ta bir makalenin sayfasını açın, uzantıyı tıklayın ve nereye kaydedileceğini onaylayın. Makale kitaplığınıza girer, PDF’si de arkasından gelir.</p>
 <h2 id="install"><a href="#install">Uzantıyı yükleme</a></h2>
-<p><b>Safari:</b> Uzantı, macOS için Lanti’yle birlikte gelir. Lanti’yi bir kez açın, sonra Safari’nin ayarlarında, Genişletmeler bölümünde uzantıyı işaretleyin. Safari 18.4 veya sonrası gerekir.</p>
-<p><b>Chrome ve Firefox:</b> Uzantı henüz mağazalarda yok. Şimdilik <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">kaynak kodundan</a> kendiniz derleyin. Node.js, <code>jq</code>, <code>rsync</code> ve <code>rsvg-convert</code> gerekir:</p>
+<ul>
+<li><b>Chrome:</b> Uzantıyı <a href="https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip">Chrome Web Mağazası’ndan</a> yükleyin.</li>
+<li><b>Edge:</b> Uzantıyı <a href="https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok">Microsoft Edge Eklentileri</a> sitesinden yükleyin.</li>
+<li><b>Safari:</b> Uzantı, macOS için Lanti’yle birlikte gelir. Lanti’yi bir kez açın, sonra Safari’nin ayarlarında, Genişletmeler bölümünde uzantıyı işaretleyin. Safari 18.4 veya sonrası gerekir.</li>
+</ul>
+<p>Chrome ve Edge yeni uzantıları araç çubuğundaki yapboz parçasının arkasında tutar. Düğmesi hep görünsün diye uzantıyı oradan sabitleyin.</p>
+<p><b>Firefox:</b> Uzantı henüz mağazada yok. Şimdilik <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">kaynak kodundan</a> kendiniz derleyin. Node.js, <code>jq</code>, <code>rsync</code> ve <code>rsvg-convert</code> gerekir:</p>
 <pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git
 cd lanti
 git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
 git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
 extension/build.sh</code></pre>
-<p>Sonuç, <code>target/extension/chrome</code> ve <code>target/extension/firefox</code> klasörlerindedir.</p>
-<ul>
-<li><b>Chrome:</b> <code>chrome://extensions</code> adresini açın, Geliştirici modunu etkinleştirin, “Paketlenmemiş öğe yükle”yi tıklayıp <code>chrome</code> klasörünü seçin.</li>
-<li><b>Firefox:</b> <code>about:debugging</code> adresini açın, “Bu Firefox”u seçin, “Geçici eklenti yükle”yi tıklayıp <code>firefox</code> klasöründeki <code>manifest.json</code> dosyasını seçin. Firefox’u yeniden başlattığınızda uzantıyı yeniden yüklemeniz gerekir.</li>
-</ul>
+<p>Sonuç, <code>target/extension/firefox</code> klasöründedir. <code>about:debugging</code> adresini açın, “Bu Firefox”u seçin, “Geçici eklenti yükle”yi tıklayıp bu klasördeki <code>manifest.json</code> dosyasını seçin. Firefox’u yeniden başlattığınızda uzantıyı yeniden yüklemeniz gerekir.</p>
 <h2 id="save"><a href="#save">Makale kaydetme</a></h2>
 <ol>
 <li>Makalenin sayfasında uzantının düğmesini tıklayın.</li>

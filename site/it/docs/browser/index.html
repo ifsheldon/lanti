@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Salvare dal browser · Lanti</title>
-<meta name="description" content="L’estensione per Safari, Chrome e Firefox che mette nella libreria l’articolo che stai guardando">
+<meta name="description" content="L’estensione per Chrome, Edge, Safari e Firefox che mette nella libreria l’articolo che stai guardando">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/browser/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/browser/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/browser/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="it_IT">
 <meta property="og:title" content="Salvare dal browser">
-<meta property="og:description" content="L’estensione per Safari, Chrome e Firefox che mette nella libreria l’articolo che stai guardando">
+<meta property="og:description" content="L’estensione per Chrome, Edge, Safari e Firefox che mette nella libreria l’articolo che stai guardando">
 <meta property="og:url" content="https://lanti.reify.ing/it/docs/browser/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -107,20 +107,21 @@
 </nav></div>
 <article>
 <h1>Salvare dal browser</h1>
-<p class="line">Apri la pagina di un articolo in Safari, Chrome o Firefox, fai clic sull’estensione e conferma dove salvarlo. L’articolo finisce nella libreria, e il PDF lo segue.</p>
+<p class="line">Apri la pagina di un articolo in Chrome, Edge, Safari o Firefox, fai clic sull’estensione e conferma dove salvarlo. L’articolo finisce nella libreria, e il PDF lo segue.</p>
 <h2 id="install"><a href="#install">Installare l’estensione</a></h2>
-<p><b>Safari:</b> è inclusa in Lanti per macOS. Apri Lanti una volta, poi attivala nelle impostazioni di Safari, in Estensioni. Serve Safari 18.4 o successivo.</p>
-<p><b>Chrome e Firefox:</b> l’estensione non è ancora negli store. Per ora va compilata dal <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">codice sorgente</a>. Servono Node.js, <code>jq</code>, <code>rsync</code> e <code>rsvg-convert</code>:</p>
+<ul>
+<li><b>Chrome:</b> installala dal <a href="https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip">Chrome Web Store</a>.</li>
+<li><b>Edge:</b> installala dai <a href="https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok">Componenti aggiuntivi di Microsoft Edge</a>.</li>
+<li><b>Safari:</b> è inclusa in Lanti per macOS. Apri Lanti una volta, poi attivala nelle impostazioni di Safari, in Estensioni. Serve Safari 18.4 o successivo.</li>
+</ul>
+<p>Chrome ed Edge mettono le nuove estensioni dietro l’icona del puzzle, nella barra degli strumenti. Fissala da lì per averne il pulsante sempre in vista.</p>
+<p><b>Firefox:</b> l’estensione non è ancora nello store. Per ora va compilata dal <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">codice sorgente</a>. Servono Node.js, <code>jq</code>, <code>rsync</code> e <code>rsvg-convert</code>:</p>
 <pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git
 cd lanti
 git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
 git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
 extension/build.sh</code></pre>
-<p>Il risultato si trova in <code>target/extension/chrome</code> e <code>target/extension/firefox</code>.</p>
-<ul>
-<li><b>Chrome:</b> apri <code>chrome://extensions</code>, attiva la modalità sviluppatore, fai clic su “Carica estensione non pacchettizzata” e scegli la cartella <code>chrome</code>.</li>
-<li><b>Firefox:</b> apri <code>about:debugging</code>, scegli “Questo Firefox”, fai clic su “Carica componente aggiuntivo temporaneo” e scegli <code>manifest.json</code> nella cartella <code>firefox</code>. Dopo aver riavviato Firefox dovrai caricarla di nuovo.</li>
-</ul>
+<p>Il risultato si trova in <code>target/extension/firefox</code>. Apri <code>about:debugging</code>, scegli “Questo Firefox”, fai clic su “Carica componente aggiuntivo temporaneo” e scegli <code>manifest.json</code> in quella cartella. Dopo aver riavviato Firefox dovrai caricarla di nuovo.</p>
 <h2 id="save"><a href="#save">Salvare un articolo</a></h2>
 <ol>
 <li>Nella pagina dell’articolo, fai clic sul pulsante dell’estensione.</li>

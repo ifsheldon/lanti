@@ -1,12 +1,16 @@
 # 从浏览器保存
 
-在 Safari、Chrome 或 Firefox 里打开一篇论文的页面，点一下扩展，确认存到哪里，论文就进了文献库，PDF 也会一起下载。
+在 Chrome、Edge、Safari 或 Firefox 里打开一篇论文的页面，点一下扩展，确认存到哪里，论文就进了文献库，PDF 也会一起下载。
 
 ## 安装扩展 {#install}
 
-**Safari：** macOS 版的兰亭里带着扩展。先打开一次兰亭，再到 Safari 设置的“扩展”里勾上它。需要 Safari 18.4 或更新。
+- **Chrome：** 从 [Chrome 应用商店](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip)安装。
+- **Edge：** 从 [Microsoft Edge 加载项](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok)安装。
+- **Safari：** macOS 版的兰亭里带着扩展。先打开一次兰亭，再到 Safari 设置的“扩展”里勾上它。需要 Safari 18.4 或更新。
 
-**Chrome 和 Firefox：** 扩展还没有上架，现在要从[源代码](https://github.com/ifsheldon/lanti/tree/lanti/extension)构建，需要 Node.js、`jq`、`rsync` 和 `rsvg-convert`：
+Chrome 和 Edge 把新装的扩展收在工具栏的拼图图标里。在那里把它固定住，按钮就一直看得见。
+
+**Firefox：** 扩展还没有上架，现在要从[源代码](https://github.com/ifsheldon/lanti/tree/lanti/extension)构建，需要 Node.js、`jq`、`rsync` 和 `rsvg-convert`：
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -16,10 +20,7 @@ git -C zotero-pins/zotero-connectors submodule update --init src/translate src/u
 extension/build.sh
 ```
 
-构建好的扩展在 `target/extension/chrome` 和 `target/extension/firefox` 里。
-
-- **Chrome：** 打开 `chrome://extensions`，打开“开发者模式”，点“加载已解压的扩展程序”，选 `chrome` 文件夹。
-- **Firefox：** 打开 `about:debugging`，在“此 Firefox”里点“临时载入附加组件”，选 `firefox` 文件夹里的 `manifest.json`。Firefox 重新启动后要再载入一次。
+构建好的扩展在 `target/extension/firefox` 里。打开 `about:debugging`，在“此 Firefox”里点“临时载入附加组件”，选这个文件夹里的 `manifest.json`。Firefox 重新启动后要再载入一次。
 
 ## 保存一篇论文 {#save}
 

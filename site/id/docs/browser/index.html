@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Menyimpan dari browser · Lanti</title>
-<meta name="description" content="Ekstensi Safari, Chrome, dan Firefox yang memasukkan makalah yang sedang Anda lihat ke pustaka">
+<meta name="description" content="Ekstensi Chrome, Edge, Safari, dan Firefox yang memasukkan makalah yang sedang Anda lihat ke pustaka">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/browser/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/browser/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/browser/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="id_ID">
 <meta property="og:title" content="Menyimpan dari browser">
-<meta property="og:description" content="Ekstensi Safari, Chrome, dan Firefox yang memasukkan makalah yang sedang Anda lihat ke pustaka">
+<meta property="og:description" content="Ekstensi Chrome, Edge, Safari, dan Firefox yang memasukkan makalah yang sedang Anda lihat ke pustaka">
 <meta property="og:url" content="https://lanti.reify.ing/id/docs/browser/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -107,20 +107,21 @@
 </nav></div>
 <article>
 <h1>Menyimpan dari browser</h1>
-<p class="line">Buka halaman makalah di Safari, Chrome, atau Firefox, klik ekstensinya, lalu pastikan tempat menyimpannya. Makalah langsung masuk ke pustaka, dan PDF-nya menyusul.</p>
+<p class="line">Buka halaman makalah di Chrome, Edge, Safari, atau Firefox, klik ekstensinya, lalu pastikan tempat menyimpannya. Makalah langsung masuk ke pustaka, dan PDF-nya menyusul.</p>
 <h2 id="install"><a href="#install">Instal ekstensi</a></h2>
-<p><b>Safari:</b> ekstensinya sudah termasuk dalam Lanti untuk macOS. Buka Lanti sekali, lalu centang ekstensinya di pengaturan Safari, di bagian Ekstensi. Anda memerlukan Safari 18.4 atau yang lebih baru.</p>
-<p><b>Chrome dan Firefox:</b> ekstensinya belum tersedia di toko ekstensi. Untuk sementara, bangun dari <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">kode sumbernya</a>. Anda memerlukan Node.js, <code>jq</code>, <code>rsync</code>, dan <code>rsvg-convert</code>:</p>
+<ul>
+<li><b>Chrome:</b> instal dari <a href="https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip">Chrome Web Store</a>.</li>
+<li><b>Edge:</b> instal dari <a href="https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok">Add-on Microsoft Edge</a>.</li>
+<li><b>Safari:</b> ekstensinya sudah termasuk dalam Lanti untuk macOS. Buka Lanti sekali, lalu centang ekstensinya di pengaturan Safari, di bagian Ekstensi. Anda memerlukan Safari 18.4 atau yang lebih baru.</li>
+</ul>
+<p>Chrome dan Edge menaruh ekstensi baru di balik ikon potongan puzzle di bilah alat. Sematkan dari sana supaya tombolnya selalu terlihat.</p>
+<p><b>Firefox:</b> ekstensinya belum tersedia di tokonya. Untuk sementara, bangun dari <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">kode sumbernya</a>. Anda memerlukan Node.js, <code>jq</code>, <code>rsync</code>, dan <code>rsvg-convert</code>:</p>
 <pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git
 cd lanti
 git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
 git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
 extension/build.sh</code></pre>
-<p>Hasilnya ada di <code>target/extension/chrome</code> dan <code>target/extension/firefox</code>.</p>
-<ul>
-<li><b>Chrome:</b> buka <code>chrome://extensions</code>, aktifkan Mode developer, klik “Load unpacked”, lalu pilih folder <code>chrome</code>.</li>
-<li><b>Firefox:</b> buka <code>about:debugging</code>, pilih “Firefox ini”, klik “Muat Pengaya Sementara…”, lalu pilih <code>manifest.json</code> di folder <code>firefox</code>. Setiap kali Firefox dimulai ulang, ekstensi ini perlu dimuat lagi.</li>
-</ul>
+<p>Hasilnya ada di <code>target/extension/firefox</code>. Buka <code>about:debugging</code>, pilih “Firefox ini”, klik “Muat Pengaya Sementara…”, lalu pilih <code>manifest.json</code> di folder itu. Setiap kali Firefox dimulai ulang, ekstensi ini perlu dimuat lagi.</p>
 <h2 id="save"><a href="#save">Simpan makalah</a></h2>
 <ol>
 <li>Di halaman makalah, klik tombol ekstensi.</li>

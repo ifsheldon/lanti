@@ -14,7 +14,7 @@
 ## 日常使用
 
 - [加入論文](https://lanti.reify.ing/zh-hant/docs/add.md): 用 PDF、DOI、arXiv 編號、ISBN 或文獻檔案加入論文，以及認不出來、重複時怎麼辦
-- [從瀏覽器儲存](https://lanti.reify.ing/zh-hant/docs/browser.md): 用 Safari、Chrome 或 Firefox 的擴充功能，把正在看的論文存進文獻庫
+- [從瀏覽器儲存](https://lanti.reify.ing/zh-hant/docs/browser.md): 用 Chrome、Edge、Safari 或 Firefox 的擴充功能，把正在看的論文存進文獻庫
 - [整理文獻庫](https://lanti.reify.ing/zh-hant/docs/library.md): 集合、標籤、搜尋、列表的欄位、多個專案，以及連結和拷貝的差別
 - [閱讀和標注](https://lanti.reify.ing/zh-hant/docs/read.md): 閱讀架、螢光標示和註記、分割顯示和多視窗、頁面顏色、和其他 PDF 軟體交換標注
 - [引用](https://lanti.reify.ing/zh-hant/docs/cite.md): 引用鍵、BibTeX，以及在 LaTeX、Typst 和 Markdown 裡引用

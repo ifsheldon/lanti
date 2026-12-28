@@ -6,7 +6,7 @@
 - [`specs/`](specs/README.md) 记已经决定的细节，按功能模块分成几份文件。
 - [`visual.md`](design/visual.md) 是视觉规范：颜色、字、间距、布局。
 - [`interaction.md`](design/interaction.md) 是交互规则：动效、文案、错误怎么呈现、控件的行为。英文，来自上游。
-- [`connector.md`](plans/connector.md) 从浏览器一键入库：剩下的验证和上架。[`connector-stores.md`](plans/connector-stores.md) 是扩展上架要填的内容。
+- [`connector.md`](plans/connector.md) 从浏览器一键入库：剩下的验证，和 Firefox 的上架。[`connector-stores.md`](plans/connector-stores.md) 是扩展上架要填的内容。
 - [`ref-files.md`](plans/ref-files.md) 单独的文献文件（`.bib`、RIS 等）做完之后，还没试过和没定的事。
 - [`windows.md`](plans/windows.md) 多窗口做完之后，还没试过和没定的事。
 - [`release.md`](plans/release.md) 发布上还没做、还没试过的。怎么发布一版在 [`dev/release.md`](dev/release.md)。
@@ -158,7 +158,7 @@
 - 在整个项目里搜全文（比如 `grep 词 @`），和全文搜索一起做。
 - 命令行给条目加测量、设图纸比例、改主题和审阅状态。应用里都能做，写进标注文件；命令行的 `measure`、`scale set` 和 `annotate` 的 `--subject` 对附件只能用 `-o` 写到另一份 PDF，`scale show`、`measure status` 也看不到标注文件里的。
 - 给附件换一个处理过的版本：解密、压缩或修复之后替换原来的，更新锁文件，标注重新定位。
-- [浏览器采集](plans/connector.md)。Chrome、Firefox 和 Safari 的扩展做完了（规格 7.5）。Safari 的随 macOS 应用发布；Chrome、Edge 和 Firefox 的已经交给商店，在等审核。剩下的是在 Windows 上试，在 macOS 的 Firefox 和 Safari 上多试几样。扩展和兰亭之间的配对、机构代理的规则给命令行用，是更靠后的事。
+- [浏览器采集](plans/connector.md)。Chrome、Edge、Firefox 和 Safari 的扩展做完了（规格 7.5）。Safari 的随 macOS 应用发布，Chrome 和 Edge 的已经上架，Firefox 的在等审核。剩下的是在 Windows 上试，在 macOS 的 Firefox 和 Safari 上多试几样。扩展和兰亭之间的配对、机构代理的规则给命令行用，是更靠后的事。
   - Safari 有时会在打开着的网页里把扩展的脚本放进去两遍，控制台里有报错；这时按保存按钮可能没有反应，重新载入网页就好（2026-12-25 在 macOS 27.3 上看到报错，没有重现按钮失灵）。Zotero 的扩展也有这个问题，它只在刚授权以后自动重新载入。可以在按钮失灵时说一句“请重新载入网页”。
   - Firefox 的隐私窗口和容器标签页里，抓取脚本自己发的请求（引文导出、详情页）带的还是平常的 cookie，只有取 PDF 用的是那个标签页的。Zotero 的扩展也是这样。
 - [单独的文献文件](plans/ref-files.md)。做完了，等所有者试过再收尾。推后的：

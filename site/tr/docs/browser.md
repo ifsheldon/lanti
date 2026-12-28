@@ -1,12 +1,16 @@
 # Tarayıcıdan kaydetme
 
-Safari, Chrome veya Firefox’ta bir makalenin sayfasını açın, uzantıyı tıklayın ve nereye kaydedileceğini onaylayın. Makale kitaplığınıza girer, PDF’si de arkasından gelir.
+Chrome, Edge, Safari veya Firefox’ta bir makalenin sayfasını açın, uzantıyı tıklayın ve nereye kaydedileceğini onaylayın. Makale kitaplığınıza girer, PDF’si de arkasından gelir.
 
 ## Uzantıyı yükleme {#install}
 
-**Safari:** Uzantı, macOS için Lanti’yle birlikte gelir. Lanti’yi bir kez açın, sonra Safari’nin ayarlarında, Genişletmeler bölümünde uzantıyı işaretleyin. Safari 18.4 veya sonrası gerekir.
+- **Chrome:** Uzantıyı [Chrome Web Mağazası’ndan](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip) yükleyin.
+- **Edge:** Uzantıyı [Microsoft Edge Eklentileri](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok) sitesinden yükleyin.
+- **Safari:** Uzantı, macOS için Lanti’yle birlikte gelir. Lanti’yi bir kez açın, sonra Safari’nin ayarlarında, Genişletmeler bölümünde uzantıyı işaretleyin. Safari 18.4 veya sonrası gerekir.
 
-**Chrome ve Firefox:** Uzantı henüz mağazalarda yok. Şimdilik [kaynak kodundan](https://github.com/ifsheldon/lanti/tree/lanti/extension) kendiniz derleyin. Node.js, `jq`, `rsync` ve `rsvg-convert` gerekir:
+Chrome ve Edge yeni uzantıları araç çubuğundaki yapboz parçasının arkasında tutar. Düğmesi hep görünsün diye uzantıyı oradan sabitleyin.
+
+**Firefox:** Uzantı henüz mağazada yok. Şimdilik [kaynak kodundan](https://github.com/ifsheldon/lanti/tree/lanti/extension) kendiniz derleyin. Node.js, `jq`, `rsync` ve `rsvg-convert` gerekir:
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -16,10 +20,7 @@ git -C zotero-pins/zotero-connectors submodule update --init src/translate src/u
 extension/build.sh
 ```
 
-Sonuç, `target/extension/chrome` ve `target/extension/firefox` klasörlerindedir.
-
-- **Chrome:** `chrome://extensions` adresini açın, Geliştirici modunu etkinleştirin, “Paketlenmemiş öğe yükle”yi tıklayıp `chrome` klasörünü seçin.
-- **Firefox:** `about:debugging` adresini açın, “Bu Firefox”u seçin, “Geçici eklenti yükle”yi tıklayıp `firefox` klasöründeki `manifest.json` dosyasını seçin. Firefox’u yeniden başlattığınızda uzantıyı yeniden yüklemeniz gerekir.
+Sonuç, `target/extension/firefox` klasöründedir. `about:debugging` adresini açın, “Bu Firefox”u seçin, “Geçici eklenti yükle”yi tıklayıp bu klasördeki `manifest.json` dosyasını seçin. Firefox’u yeniden başlattığınızda uzantıyı yeniden yüklemeniz gerekir.
 
 ## Makale kaydetme {#save}
 

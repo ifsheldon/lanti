@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>从浏览器保存 · 兰亭</title>
-<meta name="description" content="用 Safari、Chrome 或 Firefox 的扩展，把正在看的论文存进文献库">
+<meta name="description" content="用 Chrome、Edge、Safari 或 Firefox 的扩展，把正在看的论文存进文献库">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/browser/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/browser/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/browser/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="兰亭">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:title" content="从浏览器保存">
-<meta property="og:description" content="用 Safari、Chrome 或 Firefox 的扩展，把正在看的论文存进文献库">
+<meta property="og:description" content="用 Chrome、Edge、Safari 或 Firefox 的扩展，把正在看的论文存进文献库">
 <meta property="og:url" content="https://lanti.reify.ing/zh/docs/browser/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-zh.png">
 <meta property="og:image:width" content="1200">
@@ -107,20 +107,21 @@
 </nav></div>
 <article>
 <h1>从浏览器保存</h1>
-<p class="line">在 Safari、Chrome 或 Firefox 里打开一篇论文的页面，点一下扩展，确认存到哪里，论文就进了文献库，PDF 也会一起下载。</p>
+<p class="line">在 Chrome、Edge、Safari 或 Firefox 里打开一篇论文的页面，点一下扩展，确认存到哪里，论文就进了文献库，PDF 也会一起下载。</p>
 <h2 id="install"><a href="#install">安装扩展</a></h2>
-<p><b>Safari：</b>macOS 版的兰亭里带着扩展。先打开一次兰亭，再到 Safari 设置的“扩展”里勾上它。需要 Safari 18.4 或更新。</p>
-<p><b>Chrome 和 Firefox：</b>扩展还没有上架，现在要从<a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">源代码</a>构建，需要 Node.js、<code>jq</code>、<code>rsync</code> 和 <code>rsvg-convert</code>：</p>
+<ul>
+<li><b>Chrome：</b>从 <a href="https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip">Chrome 应用商店</a>安装。</li>
+<li><b>Edge：</b>从 <a href="https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok">Microsoft Edge 加载项</a>安装。</li>
+<li><b>Safari：</b>macOS 版的兰亭里带着扩展。先打开一次兰亭，再到 Safari 设置的“扩展”里勾上它。需要 Safari 18.4 或更新。</li>
+</ul>
+<p>Chrome 和 Edge 把新装的扩展收在工具栏的拼图图标里。在那里把它固定住，按钮就一直看得见。</p>
+<p><b>Firefox：</b>扩展还没有上架，现在要从<a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">源代码</a>构建，需要 Node.js、<code>jq</code>、<code>rsync</code> 和 <code>rsvg-convert</code>：</p>
 <pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git
 cd lanti
 git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
 git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
 extension/build.sh</code></pre>
-<p>构建好的扩展在 <code>target/extension/chrome</code> 和 <code>target/extension/firefox</code> 里。</p>
-<ul>
-<li><b>Chrome：</b>打开 <code>chrome://extensions</code>，打开“开发者模式”，点“加载已解压的扩展程序”，选 <code>chrome</code> 文件夹。</li>
-<li><b>Firefox：</b>打开 <code>about:debugging</code>，在“此 Firefox”里点“临时载入附加组件”，选 <code>firefox</code> 文件夹里的 <code>manifest.json</code>。Firefox 重新启动后要再载入一次。</li>
-</ul>
+<p>构建好的扩展在 <code>target/extension/firefox</code> 里。打开 <code>about:debugging</code>，在“此 Firefox”里点“临时载入附加组件”，选这个文件夹里的 <code>manifest.json</code>。Firefox 重新启动后要再载入一次。</p>
 <h2 id="save"><a href="#save">保存一篇论文</a></h2>
 <ol>
 <li>在论文的页面上点扩展的按钮。</li>

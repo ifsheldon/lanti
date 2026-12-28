@@ -14,7 +14,7 @@ Toute la documentation en un seul fichier : [llms-full.txt](https://lanti.reify
 ## Utiliser Lanti
 
 - [Ajouter des articles](https://lanti.reify.ing/fr/docs/add.md): à partir de PDF, de DOI, d’identifiants arXiv, d’ISBN et de fichiers de références, et ce qui se passe pour les articles non reconnus et les doublons
-- [Enregistrer depuis le navigateur](https://lanti.reify.ing/fr/docs/browser.md): l’extension pour Safari, Chrome et Firefox qui met dans votre bibliothèque l’article que vous consultez
+- [Enregistrer depuis le navigateur](https://lanti.reify.ing/fr/docs/browser.md): l’extension pour Chrome, Edge, Safari et Firefox qui met dans votre bibliothèque l’article que vous consultez
 - [Organiser votre bibliothèque](https://lanti.reify.ing/fr/docs/library.md): collections, étiquettes, recherche, colonnes, plusieurs projets, et la différence entre un lien et une copie
 - [Lire et annoter](https://lanti.reify.ing/fr/docs/read.md): l’étagère de lecture, les surlignages et les notes, la vue partagée et les fenêtres, la couleur des pages, l’échange d’annotations avec d’autres logiciels PDF
 - [Citer](https://lanti.reify.ing/fr/docs/cite.md): les clés de citation, BibTeX, et comment citer dans LaTeX, Typst et Markdown

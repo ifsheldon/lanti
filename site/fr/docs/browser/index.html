@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Enregistrer depuis le navigateur · Lanti</title>
-<meta name="description" content="L’extension pour Safari, Chrome et Firefox qui met dans votre bibliothèque l’article que vous consultez">
+<meta name="description" content="L’extension pour Chrome, Edge, Safari et Firefox qui met dans votre bibliothèque l’article que vous consultez">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/browser/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/browser/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/browser/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="Enregistrer depuis le navigateur">
-<meta property="og:description" content="L’extension pour Safari, Chrome et Firefox qui met dans votre bibliothèque l’article que vous consultez">
+<meta property="og:description" content="L’extension pour Chrome, Edge, Safari et Firefox qui met dans votre bibliothèque l’article que vous consultez">
 <meta property="og:url" content="https://lanti.reify.ing/fr/docs/browser/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -107,20 +107,21 @@
 </nav></div>
 <article>
 <h1>Enregistrer depuis le navigateur</h1>
-<p class="line">Ouvrez la page d’un article dans Safari, Chrome ou Firefox, cliquez sur l’extension et confirmez où il doit aller. L’article est dans votre bibliothèque, et son PDF suit.</p>
+<p class="line">Ouvrez la page d’un article dans Chrome, Edge, Safari ou Firefox, cliquez sur l’extension et confirmez où il doit aller. L’article est dans votre bibliothèque, et son PDF suit.</p>
 <h2 id="install"><a href="#install">Installer l’extension</a></h2>
-<p><b>Safari :</b> elle est fournie avec Lanti pour macOS. Ouvrez Lanti une fois, puis cochez-la dans les réglages de Safari, sous Extensions. Il faut Safari 18.4 ou version ultérieure.</p>
-<p><b>Chrome et Firefox :</b> l’extension n’est pas encore dans leurs boutiques. Pour l’instant, compilez-la à partir du <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">code source</a>. Il vous faut Node.js, <code>jq</code>, <code>rsync</code> et <code>rsvg-convert</code> :</p>
+<ul>
+<li><b>Chrome :</b> installez-la depuis le <a href="https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip">Chrome Web Store</a>.</li>
+<li><b>Edge :</b> installez-la depuis les <a href="https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok">Modules complémentaires Microsoft Edge</a>.</li>
+<li><b>Safari :</b> elle est fournie avec Lanti pour macOS. Ouvrez Lanti une fois, puis cochez-la dans les réglages de Safari, sous Extensions. Il faut Safari 18.4 ou version ultérieure.</li>
+</ul>
+<p>Chrome et Edge rangent les nouvelles extensions derrière la pièce de puzzle de la barre d’outils. Épinglez-la depuis cet endroit pour garder son bouton sous les yeux.</p>
+<p><b>Firefox :</b> l’extension n’est pas encore dans la boutique. Pour l’instant, compilez-la à partir du <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">code source</a>. Il vous faut Node.js, <code>jq</code>, <code>rsync</code> et <code>rsvg-convert</code> :</p>
 <pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git
 cd lanti
 git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
 git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
 extension/build.sh</code></pre>
-<p>Le résultat se trouve dans <code>target/extension/chrome</code> et <code>target/extension/firefox</code>.</p>
-<ul>
-<li><b>Chrome :</b> ouvrez <code>chrome://extensions</code>, activez le mode développeur, cliquez sur « Charger l’extension non empaquetée » et choisissez le dossier <code>chrome</code>.</li>
-<li><b>Firefox :</b> ouvrez <code>about:debugging</code>, choisissez « Ce Firefox », cliquez sur « Charger un module complémentaire temporaire » et choisissez <code>manifest.json</code> dans le dossier <code>firefox</code>. Il faudra la charger à nouveau après chaque redémarrage de Firefox.</li>
-</ul>
+<p>Le résultat se trouve dans <code>target/extension/firefox</code>. Ouvrez <code>about:debugging</code>, choisissez « Ce Firefox », cliquez sur « Charger un module complémentaire temporaire » et choisissez <code>manifest.json</code> dans ce dossier. Il faudra la charger à nouveau après chaque redémarrage de Firefox.</p>
 <h2 id="save"><a href="#save">Enregistrer un article</a></h2>
 <ol>
 <li>Sur la page de l’article, cliquez sur le bouton de l’extension.</li>

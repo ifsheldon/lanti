@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ブラウザから保存する · Lanti</title>
-<meta name="description" content="見ている論文をライブラリに入れる、Safari、Chrome、Firefox用の拡張機能">
+<meta name="description" content="見ている論文をライブラリに入れる、Chrome、Edge、Safari、Firefox用の拡張機能">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/browser/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/browser/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/browser/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="ja_JP">
 <meta property="og:title" content="ブラウザから保存する">
-<meta property="og:description" content="見ている論文をライブラリに入れる、Safari、Chrome、Firefox用の拡張機能">
+<meta property="og:description" content="見ている論文をライブラリに入れる、Chrome、Edge、Safari、Firefox用の拡張機能">
 <meta property="og:url" content="https://lanti.reify.ing/ja/docs/browser/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -107,20 +107,21 @@
 </nav></div>
 <article>
 <h1>ブラウザから保存する</h1>
-<p class="line">Safari、Chrome、Firefoxで論文のページを開き、拡張機能のボタンをクリックして保存先を確認します。これで論文がライブラリに入り、続けてPDFも保存されます。</p>
+<p class="line">Chrome、Edge、Safari、Firefoxで論文のページを開き、拡張機能のボタンをクリックして保存先を確認します。これで論文がライブラリに入り、続けてPDFも保存されます。</p>
 <h2 id="install"><a href="#install">拡張機能をインストールする</a></h2>
-<p><b>Safari：</b>macOS版のLantiに付属しています。Lantiを一度開いてから、Safariの設定の「機能拡張」でチェックを付けてください。Safari 18.4以降が必要です。</p>
-<p><b>ChromeとFirefox：</b>まだストアでは公開していません。今のところは、<a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">ソースコード</a>からビルドしてください。Node.js、<code>jq</code>、<code>rsync</code>、<code>rsvg-convert</code>が必要です：</p>
+<ul>
+<li><b>Chrome：</b><a href="https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip">Chrome ウェブストア</a>からインストールします。</li>
+<li><b>Edge：</b><a href="https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok">Microsoft Edge アドオン</a>からインストールします。</li>
+<li><b>Safari：</b>macOS版のLantiに付属しています。Lantiを一度開いてから、Safariの設定の「機能拡張」でチェックを付けてください。Safari 18.4以降が必要です。</li>
+</ul>
+<p>ChromeとEdgeでは、新しい拡張機能はツールバーのパズルのアイコンの中に入ります。そこで固定しておくと、ボタンがいつも見えるようになります。</p>
+<p><b>Firefox：</b>まだストアでは公開していません。今のところは、<a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">ソースコード</a>からビルドしてください。Node.js、<code>jq</code>、<code>rsync</code>、<code>rsvg-convert</code>が必要です：</p>
 <pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git
 cd lanti
 git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
 git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
 extension/build.sh</code></pre>
-<p>できあがったものは<code>target/extension/chrome</code>と<code>target/extension/firefox</code>に入ります。</p>
-<ul>
-<li><b>Chrome：</b><code>chrome://extensions</code>を開き、「デベロッパー モード」をオンにします。「パッケージ化されていない拡張機能を読み込む」をクリックし、<code>chrome</code>フォルダを選択します。</li>
-<li><b>Firefox：</b><code>about:debugging</code>を開き、「この Firefox」を選びます。「一時的なアドオンを読み込む」をクリックし、<code>firefox</code>フォルダの<code>manifest.json</code>を選択します。Firefoxを再起動したら、もう一度読み込む必要があります。</li>
-</ul>
+<p>できあがったものは<code>target/extension/firefox</code>に入ります。<code>about:debugging</code>を開き、「この Firefox」を選びます。「一時的なアドオンを読み込む」をクリックし、そのフォルダの<code>manifest.json</code>を選択します。Firefoxを再起動したら、もう一度読み込む必要があります。</p>
 <h2 id="save"><a href="#save">論文を保存する</a></h2>
 <ol>
 <li>論文のページで、拡張機能のボタンをクリックします。</li>

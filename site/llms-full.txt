@@ -232,13 +232,17 @@ The citation key doesn’t change by itself afterwards. Lanti asks whether you w
 
 ## Saving from the browser
 
-Open a paper’s page in Safari, Chrome or Firefox, click the extension and confirm where it goes. The paper is in your library, and its PDF follows.
+Open a paper’s page in Chrome, Edge, Safari or Firefox, click the extension and confirm where it goes. The paper is in your library, and its PDF follows.
 
 ### Install the extension
 
-**Safari:** it comes with Lanti for macOS. Open Lanti once, then tick it in Safari’s settings, under Extensions. You need Safari 18.4 or later.
+- **Chrome:** install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip).
+- **Edge:** install it from [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok).
+- **Safari:** it comes with Lanti for macOS. Open Lanti once, then tick it in Safari’s settings, under Extensions. You need Safari 18.4 or later.
 
-**Chrome and Firefox:** the extension isn’t in the stores yet. For now, build it from the [source](https://github.com/ifsheldon/lanti/tree/lanti/extension). You need Node.js, `jq`, `rsync` and `rsvg-convert`:
+Chrome and Edge keep new extensions behind the puzzle piece in the toolbar. Pin this one there to keep its button in sight.
+
+**Firefox:** the extension isn’t in the store yet. For now, build it from the [source](https://github.com/ifsheldon/lanti/tree/lanti/extension). You need Node.js, `jq`, `rsync` and `rsvg-convert`:
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -248,10 +252,7 @@ git -C zotero-pins/zotero-connectors submodule update --init src/translate src/u
 extension/build.sh
 ```
 
-The result is in `target/extension/chrome` and `target/extension/firefox`.
-
-- **Chrome:** open `chrome://extensions`, turn on Developer mode, click “Load unpacked” and choose the `chrome` folder.
-- **Firefox:** open `about:debugging`, choose “This Firefox”, click “Load Temporary Add-on” and choose `manifest.json` in the `firefox` folder. You’ll need to load it again after restarting Firefox.
+The result is in `target/extension/firefox`. Open `about:debugging`, choose “This Firefox”, click “Load Temporary Add-on” and choose `manifest.json` in that folder. You’ll need to load it again after restarting Firefox.
 
 ### Save a paper
 

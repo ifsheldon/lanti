@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Сохранение из браузера · Lanti</title>
-<meta name="description" content="Расширение для Safari, Chrome и Firefox, которое добавляет в библиотеку статью с открытой страницы">
+<meta name="description" content="Расширение для Chrome, Edge, Safari и Firefox, которое добавляет в библиотеку статью с открытой страницы">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/browser/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/browser/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/browser/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="ru_RU">
 <meta property="og:title" content="Сохранение из браузера">
-<meta property="og:description" content="Расширение для Safari, Chrome и Firefox, которое добавляет в библиотеку статью с открытой страницы">
+<meta property="og:description" content="Расширение для Chrome, Edge, Safari и Firefox, которое добавляет в библиотеку статью с открытой страницы">
 <meta property="og:url" content="https://lanti.reify.ing/ru/docs/browser/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -107,20 +107,21 @@
 </nav></div>
 <article>
 <h1>Сохранение из браузера</h1>
-<p class="line">Откройте страницу статьи в Safari, Chrome или Firefox, нажмите кнопку расширения и подтвердите, куда её сохранить. Статья сразу попадёт в библиотеку, а следом загрузится и PDF.</p>
+<p class="line">Откройте страницу статьи в Chrome, Edge, Safari или Firefox, нажмите кнопку расширения и подтвердите, куда её сохранить. Статья сразу попадёт в библиотеку, а следом загрузится и PDF.</p>
 <h2 id="install"><a href="#install">Установить расширение</a></h2>
-<p><b>Safari:</b> расширение входит в Lanti для macOS. Один раз откройте Lanti, а затем отметьте расширение в настройках Safari, в разделе «Расширения». Нужен Safari 18.4 или новее.</p>
-<p><b>Chrome и Firefox:</b> в магазинах расширения пока нет. Сейчас его можно собрать из <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">исходного кода</a>. Понадобятся Node.js, <code>jq</code>, <code>rsync</code> и <code>rsvg-convert</code>:</p>
+<ul>
+<li><b>Chrome:</b> установите его из <a href="https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip">Интернет-магазина Chrome</a>.</li>
+<li><b>Edge:</b> установите его с сайта <a href="https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok">надстроек Microsoft Edge</a>.</li>
+<li><b>Safari:</b> расширение входит в Lanti для macOS. Один раз откройте Lanti, а затем отметьте расширение в настройках Safari, в разделе «Расширения». Нужен Safari 18.4 или новее.</li>
+</ul>
+<p>Chrome и Edge убирают новые расширения под значок пазла на панели инструментов. Закрепите его там, чтобы кнопка всегда была на виду.</p>
+<p><b>Firefox:</b> в магазине расширения пока нет. Сейчас его можно собрать из <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">исходного кода</a>. Понадобятся Node.js, <code>jq</code>, <code>rsync</code> и <code>rsvg-convert</code>:</p>
 <pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git
 cd lanti
 git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
 git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
 extension/build.sh</code></pre>
-<p>Готовое расширение появится в <code>target/extension/chrome</code> и <code>target/extension/firefox</code>.</p>
-<ul>
-<li><b>Chrome:</b> откройте <code>chrome://extensions</code>, включите режим разработчика, нажмите «Загрузить распакованное расширение» и выберите папку <code>chrome</code>.</li>
-<li><b>Firefox:</b> откройте <code>about:debugging</code>, выберите «Этот Firefox», нажмите «Загрузить временное дополнение» и выберите <code>manifest.json</code> в папке <code>firefox</code>. После перезапуска Firefox расширение нужно загрузить снова.</li>
-</ul>
+<p>Готовое расширение появится в <code>target/extension/firefox</code>. Откройте <code>about:debugging</code>, выберите «Этот Firefox», нажмите «Загрузить временное дополнение» и выберите <code>manifest.json</code> в этой папке. После перезапуска Firefox расширение нужно загрузить снова.</p>
 <h2 id="save"><a href="#save">Сохранить статью</a></h2>
 <ol>
 <li>На странице статьи нажмите кнопку расширения.</li>

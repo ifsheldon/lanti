@@ -1,12 +1,16 @@
 # ब्राउज़र से सहेजना
 
-Safari, Chrome या Firefox में पेपर का पेज खोलें, एक्सटेंशन पर क्लिक करें और पक्का करें कि पेपर कहाँ जाएगा। पेपर आपकी लाइब्रेरी में आ जाता है, और उसके पीछे-पीछे उसकी PDF भी।
+Chrome, Edge, Safari या Firefox में पेपर का पेज खोलें, एक्सटेंशन पर क्लिक करें और पक्का करें कि पेपर कहाँ जाएगा। पेपर आपकी लाइब्रेरी में आ जाता है, और उसके पीछे-पीछे उसकी PDF भी।
 
 ## एक्सटेंशन इंस्टॉल करें {#install}
 
-**Safari:** यह macOS वाले Lanti के साथ ही आता है। Lanti को एक बार खोलें, फिर Safari की सेटिंग में “एक्सटेंशन” के अंदर इस पर निशान लगाएँ। Safari 18.4 या उसके बाद का संस्करण चाहिए।
+- **Chrome:** इसे [Chrome वेब स्टोर](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip) से इंस्टॉल करें।
+- **Edge:** इसे [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok) से इंस्टॉल करें।
+- **Safari:** यह macOS वाले Lanti के साथ ही आता है। Lanti को एक बार खोलें, फिर Safari की सेटिंग में “एक्सटेंशन” के अंदर इस पर निशान लगाएँ। Safari 18.4 या उसके बाद का संस्करण चाहिए।
 
-**Chrome और Firefox:** एक्सटेंशन अभी इनके स्टोर में नहीं है। फ़िलहाल इसे [सोर्स कोड](https://github.com/ifsheldon/lanti/tree/lanti/extension) से बिल्ड करें। इसके लिए Node.js, `jq`, `rsync` और `rsvg-convert` चाहिए:
+Chrome और Edge नए एक्सटेंशन को टूलबार में पज़ल के आइकॉन के पीछे रखते हैं। इसे वहीं से पिन कर दें, ताकि इसका बटन सामने रहे।
+
+**Firefox:** एक्सटेंशन अभी इसके स्टोर में नहीं है। फ़िलहाल इसे [सोर्स कोड](https://github.com/ifsheldon/lanti/tree/lanti/extension) से बिल्ड करें। इसके लिए Node.js, `jq`, `rsync` और `rsvg-convert` चाहिए:
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -16,10 +20,7 @@ git -C zotero-pins/zotero-connectors submodule update --init src/translate src/u
 extension/build.sh
 ```
 
-तैयार एक्सटेंशन `target/extension/chrome` और `target/extension/firefox` में मिलता है।
-
-- **Chrome:** `chrome://extensions` खोलें, डेवलपर मोड चालू करें, “Load unpacked” पर क्लिक करें और `chrome` फ़ोल्डर चुनें।
-- **Firefox:** `about:debugging` खोलें, “This Firefox” चुनें, “Load Temporary Add-on” पर क्लिक करें और `firefox` फ़ोल्डर में `manifest.json` चुनें। Firefox दोबारा शुरू करने के बाद इसे फिर से लोड करना होगा।
+तैयार एक्सटेंशन `target/extension/firefox` में मिलता है। `about:debugging` खोलें, “This Firefox” चुनें, “Load Temporary Add-on” पर क्लिक करें और इसी फ़ोल्डर में `manifest.json` चुनें। Firefox दोबारा शुरू करने के बाद इसे फिर से लोड करना होगा।
 
 ## पेपर सहेजें {#save}
 

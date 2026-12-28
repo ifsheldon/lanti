@@ -107,6 +107,7 @@
 - Chrome 和 Edge 里，第一次点按钮时先开一个小窗口，说明读什么、交给谁、Cookie 怎么用，附上隐私政策。点了“同意”才继续；同意之前不检查网页，也不读任何内容，包括响应头（认机构代理、认网页和框架里的 PDF 都用它）。选“以后再说”，下次点按钮再问。
   - 同意之后先检查已经打开的网页，再接着存，所以第一次存的也是论文，不是一条网页记录。从右键菜单开始的也一样。
   - 理由：Chrome 应用商店要求在界面里说清楚并征得同意，只写在隐私政策里不算。
+- Chrome 和 Edge 的从 [Chrome 应用商店](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip)和 [Microsoft Edge 加载项](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok)装，Safari 的随 macOS 应用装，Firefox 的上架以前要自己构建。怎么装写在官网的“从浏览器保存”。
 - 扩展的版本号写在 `extension/version.txt`，和应用的分开。每次向商店提交前加一。
   - 理由：商店不收版本号没变的包，而只改扩展时应用的版本不变。
 - `extension/build.sh pack` 打出交给商店的包，和 Mozilla 要的源码包；从源码包构建，结果和交上去的一样。

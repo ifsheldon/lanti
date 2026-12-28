@@ -1,12 +1,16 @@
 # الحفظ من المتصفح
 
-افتح صفحة ورقة بحثية في Safari أو Chrome أو Firefox، وانقر زر الإضافة، وأكّد مكان الحفظ. تصبح الورقة في مكتبتك، ويلحق بها ملف PDF.
+افتح صفحة ورقة بحثية في Chrome أو Edge أو Safari أو Firefox، وانقر زر الإضافة، وأكّد مكان الحفظ. تصبح الورقة في مكتبتك، ويلحق بها ملف PDF.
 
 ## تثبيت الإضافة {#install}
 
-**متصفح Safari:** تأتي الإضافة مع Lanti لنظام macOS. افتح Lanti مرة واحدة، ثم حدّدها في إعدادات Safari، ضمن «الملحقات». يلزمك Safari 18.4 أو أحدث.
+- **متصفح Chrome:** ثبّتها من [سوق Chrome الإلكتروني](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip).
+- **متصفح Edge:** ثبّتها من [الوظائف الإضافية من Microsoft Edge](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok).
+- **متصفح Safari:** تأتي الإضافة مع Lanti لنظام macOS. افتح Lanti مرة واحدة، ثم حدّدها في إعدادات Safari، ضمن «الملحقات». يلزمك Safari 18.4 أو أحدث.
 
-**متصفحا Chrome وFirefox:** ليست الإضافة في المتاجر بعد. في الوقت الحالي، ابنِها من [الشيفرة المصدرية](https://github.com/ifsheldon/lanti/tree/lanti/extension). يلزمك Node.js و`jq` و`rsync` و`rsvg-convert`:
+يضع Chrome وEdge الإضافات الجديدة خلف أيقونة قطعة الأحجية في شريط الأدوات. ثبّتها في الشريط من هناك ليبقى زرها ظاهرًا.
+
+**متصفح Firefox:** ليست الإضافة في المتجر بعد. في الوقت الحالي، ابنِها من [الشيفرة المصدرية](https://github.com/ifsheldon/lanti/tree/lanti/extension). يلزمك Node.js و`jq` و`rsync` و`rsvg-convert`:
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -16,10 +20,7 @@ git -C zotero-pins/zotero-connectors submodule update --init src/translate src/u
 extension/build.sh
 ```
 
-تجد الناتج في `target/extension/chrome` و`target/extension/firefox`.
-
-- **في Chrome:** افتح `chrome://extensions`، وفعّل «وضع مطوّر البرامج»، ثم انقر «تحميل إضافة تم فك حزمتها» واختر المجلد `chrome`.
-- **في Firefox:** افتح `about:debugging`، واختر «Firefox هذا»، ثم انقر «حمّل إضافة مؤقتا…» واختر `manifest.json` في المجلد `firefox`. وعليك تحميلها من جديد كلما أعدت تشغيل Firefox.
+تجد الناتج في `target/extension/firefox`. افتح `about:debugging`، واختر «Firefox هذا»، ثم انقر «حمّل إضافة مؤقتا…» واختر `manifest.json` في هذا المجلد. وعليك تحميلها من جديد كلما أعدت تشغيل Firefox.
 
 ## حفظ ورقة {#save}
 

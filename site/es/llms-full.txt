@@ -232,13 +232,17 @@ Después, la clave de cita no cambia sola. Lanti te pregunta si quieres la nueva
 
 ## Guardar desde el navegador
 
-Abre la página de un artículo en Safari, Chrome o Firefox, haz clic en la extensión y confirma dónde va. El artículo ya está en tu biblioteca, y su PDF llega enseguida.
+Abre la página de un artículo en Chrome, Edge, Safari o Firefox, haz clic en la extensión y confirma dónde va. El artículo ya está en tu biblioteca, y su PDF llega enseguida.
 
 ### Instalar la extensión
 
-**Safari:** viene con Lanti para macOS. Abre Lanti una vez y luego márcala en los ajustes de Safari, en Extensiones. Necesitas Safari 18.4 o posterior.
+- **Chrome:** instálala desde [Chrome Web Store](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip).
+- **Edge:** instálala desde [Complementos de Microsoft Edge](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok).
+- **Safari:** viene con Lanti para macOS. Abre Lanti una vez y luego márcala en los ajustes de Safari, en Extensiones. Necesitas Safari 18.4 o posterior.
 
-**Chrome y Firefox:** la extensión aún no está en las tiendas. De momento, compílala a partir del [código fuente](https://github.com/ifsheldon/lanti/tree/lanti/extension). Necesitas Node.js, `jq`, `rsync` y `rsvg-convert`:
+Chrome y Edge guardan las extensiones nuevas tras el icono del puzle, en la barra de herramientas. Fíjala desde ahí para tener su botón a la vista.
+
+**Firefox:** la extensión aún no está en la tienda. De momento, compílala a partir del [código fuente](https://github.com/ifsheldon/lanti/tree/lanti/extension). Necesitas Node.js, `jq`, `rsync` y `rsvg-convert`:
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -248,10 +252,7 @@ git -C zotero-pins/zotero-connectors submodule update --init src/translate src/u
 extension/build.sh
 ```
 
-El resultado queda en `target/extension/chrome` y `target/extension/firefox`.
-
-- **Chrome:** abre `chrome://extensions`, activa el modo de desarrollador, haz clic en «Cargar descomprimida» y elige la carpeta `chrome`.
-- **Firefox:** abre `about:debugging`, elige «Este Firefox», haz clic en «Cargar complemento temporal» y elige `manifest.json` en la carpeta `firefox`. Tendrás que volver a cargarla cada vez que reinicies Firefox.
+El resultado queda en `target/extension/firefox`. Abre `about:debugging`, elige «Este Firefox», haz clic en «Cargar complemento temporal» y elige `manifest.json` en esa carpeta. Tendrás que volver a cargarla cada vez que reinicies Firefox.
 
 ### Guardar un artículo
 

@@ -9,7 +9,6 @@
 
 ## 2. 还没做的
 
-- [ ] 扩展在 Chrome、Edge 和 Firefox 上架后，README、官网的“从浏览器保存”和 `llms.txt` 换成商店的链接。
 - [ ] 在自己的 Linux 机器上编译 Windows 版和试用版的脚本（`scripts/build-on-this-linux.sh`）合进来。它写好了，在 Spark 的本地分支上；工作流和 Mac 的脚本已经会用它给出的标签。先要所有者同意给那台机器注册一次性的 runner。
 
 ## 3. 还没试过的

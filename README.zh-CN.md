@@ -26,7 +26,7 @@
 
 - 把 PDF 拖进窗口，或者粘贴 DOI、arXiv 号、ISBN、网址，就能添加一篇论文。书目信息自动查好，arXiv 的论文连 PDF 一起下载。
 - 导入文献文件：BibTeX、RIS、EndNote、CSL JSON、MARC，以及 Zotero 能读的其他格式。
-- 在 Safari、Chrome 或 Firefox 里打开论文页面，点一下扩展，确认存到哪里，就能存进来。Safari 的扩展随 macOS 应用安装；另外两个还没有上架，现在要[自己构建](site/zh/docs/browser.md#install)。
+- 在 Chrome、Edge、Safari 或 Firefox 里打开论文页面，点一下扩展，确认存到哪里，就能存进来。扩展从 [Chrome 应用商店](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip)或 [Microsoft Edge 加载项](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok)安装；Safari 的随 macOS 应用安装。Firefox 的还没有上架，现在要[自己构建](site/zh/docs/browser.md#install)。
 - 用集合整理论文，集合就是普通的子文件夹；也可以加标签。同一篇论文可以放进几个集合，改一处，处处都变。可以按标题、作者、刊物、标签搜索，中文还能用拼音搜。
 - 同一篇论文存了两份，可以并排对照着合并，各自的 PDF、笔记和标注都留着。有关系的论文可以互相关联，比如预印本和正式发表的版本。
 - 从 11,000 多种引文样式里挑一种，或者加上期刊自己的：引文和参考文献可以拷贝到 Word，可以打印，也可以存成 RTF、HTML 或 Markdown。给项目定好样式，合作者排出来的就和你一样。

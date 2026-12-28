@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>브라우저에서 저장하기 · Lanti</title>
-<meta name="description" content="보고 있는 논문을 라이브러리에 넣어 주는 Safari, Chrome, Firefox 확장 프로그램">
+<meta name="description" content="보고 있는 논문을 라이브러리에 넣어 주는 Chrome, Edge, Safari, Firefox 확장 프로그램">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/browser/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/browser/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/browser/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="브라우저에서 저장하기">
-<meta property="og:description" content="보고 있는 논문을 라이브러리에 넣어 주는 Safari, Chrome, Firefox 확장 프로그램">
+<meta property="og:description" content="보고 있는 논문을 라이브러리에 넣어 주는 Chrome, Edge, Safari, Firefox 확장 프로그램">
 <meta property="og:url" content="https://lanti.reify.ing/ko/docs/browser/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -107,20 +107,21 @@
 </nav></div>
 <article>
 <h1>브라우저에서 저장하기</h1>
-<p class="line">Safari, Chrome, Firefox에서 논문 페이지를 열고 확장 프로그램을 클릭한 다음 저장할 곳을 확인하세요. 논문이 라이브러리에 들어가고 PDF도 뒤따라 저장됩니다.</p>
+<p class="line">Chrome, Edge, Safari, Firefox에서 논문 페이지를 열고 확장 프로그램을 클릭한 다음 저장할 곳을 확인하세요. 논문이 라이브러리에 들어가고 PDF도 뒤따라 저장됩니다.</p>
 <h2 id="install"><a href="#install">확장 프로그램 설치하기</a></h2>
-<p><b>Safari:</b> macOS용 Lanti에 들어 있습니다. Lanti를 한 번 연 다음 Safari 설정의 “확장 프로그램”에서 선택하세요. Safari 18.4 이상이 필요합니다.</p>
-<p><b>Chrome과 Firefox:</b> 아직 스토어에 올라와 있지 않습니다. 지금은 <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">소스 코드</a>로 직접 빌드해야 합니다. Node.js, <code>jq</code>, <code>rsync</code>, <code>rsvg-convert</code>가 필요합니다.</p>
+<ul>
+<li><b>Chrome:</b> <a href="https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip">Chrome 웹 스토어</a>에서 설치하세요.</li>
+<li><b>Edge:</b> <a href="https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok">Microsoft Edge 추가 기능</a>에서 설치하세요.</li>
+<li><b>Safari:</b> macOS용 Lanti에 들어 있습니다. Lanti를 한 번 연 다음 Safari 설정의 “확장 프로그램”에서 선택하세요. Safari 18.4 이상이 필요합니다.</li>
+</ul>
+<p>Chrome과 Edge는 새 확장 프로그램을 도구 모음의 퍼즐 조각 아이콘 안에 넣어 둡니다. 거기에서 고정해 두면 버튼이 늘 보입니다.</p>
+<p><b>Firefox:</b> 아직 스토어에 올라와 있지 않습니다. 지금은 <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">소스 코드</a>로 직접 빌드해야 합니다. Node.js, <code>jq</code>, <code>rsync</code>, <code>rsvg-convert</code>가 필요합니다.</p>
 <pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git
 cd lanti
 git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
 git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
 extension/build.sh</code></pre>
-<p>결과물은 <code>target/extension/chrome</code>과 <code>target/extension/firefox</code>에 있습니다.</p>
-<ul>
-<li><b>Chrome:</b> <code>chrome://extensions</code>를 열고 개발자 모드를 켠 다음 “압축해제된 확장 프로그램을 로드합니다”를 클릭하고 <code>chrome</code> 폴더를 선택하세요.</li>
-<li><b>Firefox:</b> <code>about:debugging</code>을 열고 “이 Firefox”를 선택한 다음 “임시 부가 기능 로드”를 클릭하고 <code>firefox</code> 폴더의 <code>manifest.json</code>을 선택하세요. Firefox를 다시 시작하면 다시 로드해야 합니다.</li>
-</ul>
+<p>결과물은 <code>target/extension/firefox</code>에 있습니다. <code>about:debugging</code>을 열고 “이 Firefox”를 선택한 다음 “임시 부가 기능 로드”를 클릭하고 그 폴더의 <code>manifest.json</code>을 선택하세요. Firefox를 다시 시작하면 다시 로드해야 합니다.</p>
 <h2 id="save"><a href="#save">논문 저장하기</a></h2>
 <ol>
 <li>논문 페이지에서 확장 프로그램 버튼을 클릭하세요.</li>

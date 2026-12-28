@@ -232,13 +232,17 @@ Setelah itu, kunci sitasi tidak berubah sendiri. Lanti menanyakan apakah Anda in
 
 ## Menyimpan dari browser
 
-Buka halaman makalah di Safari, Chrome, atau Firefox, klik ekstensinya, lalu pastikan tempat menyimpannya. Makalah langsung masuk ke pustaka, dan PDF-nya menyusul.
+Buka halaman makalah di Chrome, Edge, Safari, atau Firefox, klik ekstensinya, lalu pastikan tempat menyimpannya. Makalah langsung masuk ke pustaka, dan PDF-nya menyusul.
 
 ### Instal ekstensi
 
-**Safari:** ekstensinya sudah termasuk dalam Lanti untuk macOS. Buka Lanti sekali, lalu centang ekstensinya di pengaturan Safari, di bagian Ekstensi. Anda memerlukan Safari 18.4 atau yang lebih baru.
+- **Chrome:** instal dari [Chrome Web Store](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip).
+- **Edge:** instal dari [Add-on Microsoft Edge](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok).
+- **Safari:** ekstensinya sudah termasuk dalam Lanti untuk macOS. Buka Lanti sekali, lalu centang ekstensinya di pengaturan Safari, di bagian Ekstensi. Anda memerlukan Safari 18.4 atau yang lebih baru.
 
-**Chrome dan Firefox:** ekstensinya belum tersedia di toko ekstensi. Untuk sementara, bangun dari [kode sumbernya](https://github.com/ifsheldon/lanti/tree/lanti/extension). Anda memerlukan Node.js, `jq`, `rsync`, dan `rsvg-convert`:
+Chrome dan Edge menaruh ekstensi baru di balik ikon potongan puzzle di bilah alat. Sematkan dari sana supaya tombolnya selalu terlihat.
+
+**Firefox:** ekstensinya belum tersedia di tokonya. Untuk sementara, bangun dari [kode sumbernya](https://github.com/ifsheldon/lanti/tree/lanti/extension). Anda memerlukan Node.js, `jq`, `rsync`, dan `rsvg-convert`:
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -248,10 +252,7 @@ git -C zotero-pins/zotero-connectors submodule update --init src/translate src/u
 extension/build.sh
 ```
 
-Hasilnya ada di `target/extension/chrome` dan `target/extension/firefox`.
-
-- **Chrome:** buka `chrome://extensions`, aktifkan Mode developer, klik “Load unpacked”, lalu pilih folder `chrome`.
-- **Firefox:** buka `about:debugging`, pilih “Firefox ini”, klik “Muat Pengaya Sementara…”, lalu pilih `manifest.json` di folder `firefox`. Setiap kali Firefox dimulai ulang, ekstensi ini perlu dimuat lagi.
+Hasilnya ada di `target/extension/firefox`. Buka `about:debugging`, pilih “Firefox ini”, klik “Muat Pengaya Sementara…”, lalu pilih `manifest.json` di folder itu. Setiap kali Firefox dimulai ulang, ekstensi ini perlu dimuat lagi.
 
 ### Simpan makalah
 

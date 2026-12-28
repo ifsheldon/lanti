@@ -1,12 +1,16 @@
 # Сохранение из браузера
 
-Откройте страницу статьи в Safari, Chrome или Firefox, нажмите кнопку расширения и подтвердите, куда её сохранить. Статья сразу попадёт в библиотеку, а следом загрузится и PDF.
+Откройте страницу статьи в Chrome, Edge, Safari или Firefox, нажмите кнопку расширения и подтвердите, куда её сохранить. Статья сразу попадёт в библиотеку, а следом загрузится и PDF.
 
 ## Установить расширение {#install}
 
-**Safari:** расширение входит в Lanti для macOS. Один раз откройте Lanti, а затем отметьте расширение в настройках Safari, в разделе «Расширения». Нужен Safari 18.4 или новее.
+- **Chrome:** установите его из [Интернет-магазина Chrome](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip).
+- **Edge:** установите его с сайта [надстроек Microsoft Edge](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok).
+- **Safari:** расширение входит в Lanti для macOS. Один раз откройте Lanti, а затем отметьте расширение в настройках Safari, в разделе «Расширения». Нужен Safari 18.4 или новее.
 
-**Chrome и Firefox:** в магазинах расширения пока нет. Сейчас его можно собрать из [исходного кода](https://github.com/ifsheldon/lanti/tree/lanti/extension). Понадобятся Node.js, `jq`, `rsync` и `rsvg-convert`:
+Chrome и Edge убирают новые расширения под значок пазла на панели инструментов. Закрепите его там, чтобы кнопка всегда была на виду.
+
+**Firefox:** в магазине расширения пока нет. Сейчас его можно собрать из [исходного кода](https://github.com/ifsheldon/lanti/tree/lanti/extension). Понадобятся Node.js, `jq`, `rsync` и `rsvg-convert`:
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -16,10 +20,7 @@ git -C zotero-pins/zotero-connectors submodule update --init src/translate src/u
 extension/build.sh
 ```
 
-Готовое расширение появится в `target/extension/chrome` и `target/extension/firefox`.
-
-- **Chrome:** откройте `chrome://extensions`, включите режим разработчика, нажмите «Загрузить распакованное расширение» и выберите папку `chrome`.
-- **Firefox:** откройте `about:debugging`, выберите «Этот Firefox», нажмите «Загрузить временное дополнение» и выберите `manifest.json` в папке `firefox`. После перезапуска Firefox расширение нужно загрузить снова.
+Готовое расширение появится в `target/extension/firefox`. Откройте `about:debugging`, выберите «Этот Firefox», нажмите «Загрузить временное дополнение» и выберите `manifest.json` в этой папке. После перезапуска Firefox расширение нужно загрузить снова.
 
 ## Сохранить статью {#save}
 

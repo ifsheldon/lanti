@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>الحفظ من المتصفح · Lanti</title>
-<meta name="description" content="إضافة لمتصفحات Safari وChrome وFirefox تضع الورقة التي تتصفحها في مكتبتك">
+<meta name="description" content="إضافة لمتصفحات Chrome وEdge وSafari وFirefox تضع الورقة التي تتصفحها في مكتبتك">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/browser/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/browser/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/browser/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="ar_AR">
 <meta property="og:title" content="الحفظ من المتصفح">
-<meta property="og:description" content="إضافة لمتصفحات Safari وChrome وFirefox تضع الورقة التي تتصفحها في مكتبتك">
+<meta property="og:description" content="إضافة لمتصفحات Chrome وEdge وSafari وFirefox تضع الورقة التي تتصفحها في مكتبتك">
 <meta property="og:url" content="https://lanti.reify.ing/ar/docs/browser/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -107,20 +107,21 @@
 </nav></div>
 <article>
 <h1>الحفظ من المتصفح</h1>
-<p class="line">افتح صفحة ورقة بحثية في Safari أو Chrome أو Firefox، وانقر زر الإضافة، وأكّد مكان الحفظ. تصبح الورقة في مكتبتك، ويلحق بها ملف PDF.</p>
+<p class="line">افتح صفحة ورقة بحثية في Chrome أو Edge أو Safari أو Firefox، وانقر زر الإضافة، وأكّد مكان الحفظ. تصبح الورقة في مكتبتك، ويلحق بها ملف PDF.</p>
 <h2 id="install"><a href="#install">تثبيت الإضافة</a></h2>
-<p><b>متصفح Safari:</b> تأتي الإضافة مع Lanti لنظام macOS. افتح Lanti مرة واحدة، ثم حدّدها في إعدادات Safari، ضمن «الملحقات». يلزمك Safari 18.4 أو أحدث.</p>
-<p><b>متصفحا Chrome وFirefox:</b> ليست الإضافة في المتاجر بعد. في الوقت الحالي، ابنِها من <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">الشيفرة المصدرية</a>. يلزمك Node.js و<code>jq</code> و<code>rsync</code> و<code>rsvg-convert</code>:</p>
+<ul>
+<li><b>متصفح Chrome:</b> ثبّتها من <a href="https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip">سوق Chrome الإلكتروني</a>.</li>
+<li><b>متصفح Edge:</b> ثبّتها من <a href="https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok">الوظائف الإضافية من Microsoft Edge</a>.</li>
+<li><b>متصفح Safari:</b> تأتي الإضافة مع Lanti لنظام macOS. افتح Lanti مرة واحدة، ثم حدّدها في إعدادات Safari، ضمن «الملحقات». يلزمك Safari 18.4 أو أحدث.</li>
+</ul>
+<p>يضع Chrome وEdge الإضافات الجديدة خلف أيقونة قطعة الأحجية في شريط الأدوات. ثبّتها في الشريط من هناك ليبقى زرها ظاهرًا.</p>
+<p><b>متصفح Firefox:</b> ليست الإضافة في المتجر بعد. في الوقت الحالي، ابنِها من <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">الشيفرة المصدرية</a>. يلزمك Node.js و<code>jq</code> و<code>rsync</code> و<code>rsvg-convert</code>:</p>
 <pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git
 cd lanti
 git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
 git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
 extension/build.sh</code></pre>
-<p>تجد الناتج في <code>target/extension/chrome</code> و<code>target/extension/firefox</code>.</p>
-<ul>
-<li><b>في Chrome:</b> افتح <code>chrome://extensions</code>، وفعّل «وضع مطوّر البرامج»، ثم انقر «تحميل إضافة تم فك حزمتها» واختر المجلد <code>chrome</code>.</li>
-<li><b>في Firefox:</b> افتح <code>about:debugging</code>، واختر «Firefox هذا»، ثم انقر «حمّل إضافة مؤقتا…» واختر <code>manifest.json</code> في المجلد <code>firefox</code>. وعليك تحميلها من جديد كلما أعدت تشغيل Firefox.</li>
-</ul>
+<p>تجد الناتج في <code>target/extension/firefox</code>. افتح <code>about:debugging</code>، واختر «Firefox هذا»، ثم انقر «حمّل إضافة مؤقتا…» واختر <code>manifest.json</code> في هذا المجلد. وعليك تحميلها من جديد كلما أعدت تشغيل Firefox.</p>
 <h2 id="save"><a href="#save">حفظ ورقة</a></h2>
 <ol>
 <li>في صفحة الورقة، انقر زر الإضافة.</li>

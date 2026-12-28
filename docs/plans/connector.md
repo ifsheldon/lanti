@@ -160,7 +160,7 @@ extension/build.sh
 - **隐私说明。** 读取用户打开的网页，在 Chrome 看来就是处理用户数据，只在本机处理也算：要有隐私政策，在界面里说清楚并让用户同意。Firefox 从 2025-11-03 起，新扩展必须在 manifest 里写 `data_collection_permissions`。Mozilla 的政策把交给浏览器以外的程序也算传输，没有给本机的程序开例外，所以照“传输”申报（规格 7.5）。
 - **能重现的构建。** 用了打包或压缩工具，就要把源码和构建步骤交给 Mozilla，他们构建出来的必须和提交的一模一样。
 
-三家商店都上架，2026-12-27 都送审了；Safari 的随签名的应用。
+三家商店都上架，2026-12-27 都送审了。Chrome 和 Edge 的已经公开，Firefox 的还在等审核。Safari 的随签名的应用。
 
 提交之前（要填的内容在 [connector-stores.md](connector-stores.md)）：
 
@@ -169,14 +169,14 @@ extension/build.sh
 
 提交：
 
-- [x] Chrome，0.1.0，2026-12-27 送审，通过后自动公开。商店给的 ID 是 `pkdhcijnhhodenmgnanemjpajgjnceip`，网址是 `https://chromewebstore.google.com/detail/<ID>`。因为要访问所有网站，商店说会做更深入的审核。
-- [x] Firefox，0.1.0，2026-12-27 送审，只有桌面版，通过后自动公开。网址是 `https://addons.mozilla.org/firefox/addon/lanti-connector/`。自动检查 0 个错误、36 个警告，都是已知的：`unsafe-eval`、`innerHTML`，和安卓上没有的接口。送审前改了网站脚本的打包写法（`extension/prepare.mjs`），改完在 Chromium 里存过几篇，没有再在 Firefox 里跑。Chrome 送审的是改之前的包，行为一样，不用重交。
-- [x] Edge，0.1.0，2026-12-27 送审，通过后自动公开，说是 7 个工作日内回复。Store ID 是 `0RDCKDHFR54D`，扩展的 ID 是 `hnekpjkakbhkcjnhmjhgbgokmoeednok`，上架后才给网址。它不收清单里写着、包里却没有的文件，所以从清单里去掉了上游的一个测试页，Chrome 和 Firefox 送审的包里还有那一行，不影响使用。
+- [x] Chrome，0.1.0，2026-12-27 送审，2026-12-28 公开：`https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip`。
+- [ ] Firefox，0.1.0，2026-12-27 送审，只有桌面版，还在等审核，通过后自动公开。网址会是 `https://addons.mozilla.org/firefox/addon/lanti-connector/`。自动检查 0 个错误、36 个警告，都是已知的：`unsafe-eval`、`innerHTML`，和安卓上没有的接口。送审前改了网站脚本的打包写法（`extension/prepare.mjs`），改完在 Chromium 里存过几篇，没有再在 Firefox 里跑。Chrome 送审的是改之前的包，行为一样，不用重交。
+- [x] Edge，0.1.0，2026-12-27 送审，2026-12-29 之前公开：`https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok`，Store ID 是 `0RDCKDHFR54D`。它不收清单里写着、包里却没有的文件，所以从清单里去掉了上游的一个测试页，Chrome 和 Firefox 送审的包里还有那一行，不影响使用。
 
 上架之后：
 
 - [ ] Windows 和 Linux 的引导里也问“常驻后台”（现在只有 macOS 问，规格 10.1）：改 `welcome.rs` 的 `ASKS_TO_STAY`。
-- [ ] README、官网的“从浏览器保存”和 `llms.txt` 换成商店的链接。
+- [ ] Firefox 的公开以后，README 和官网的“从浏览器保存”（15 种语言）换成商店的链接，去掉自己构建的步骤。Chrome 和 Edge 的换好了。
 
 **验收。** 在一台没有开发环境的电脑上，按官网的说明装好扩展，存进一篇文献，再收到一次更新。
 

@@ -14,7 +14,7 @@ Tüm belgeler tek dosyada: [llms-full.txt](https://lanti.reify.ing/tr/llms-full.
 ## Lanti’yi kullanma
 
 - [Makale ekleme](https://lanti.reify.ing/tr/docs/add.md): PDF, DOI, arXiv kimliği, ISBN ve kaynakça dosyalarından ekleme; tanınmayan ve yinelenen makalelerde ne olduğu
-- [Tarayıcıdan kaydetme](https://lanti.reify.ing/tr/docs/browser.md): baktığınız makaleyi kitaplığınıza ekleyen Safari, Chrome ve Firefox uzantısı
+- [Tarayıcıdan kaydetme](https://lanti.reify.ing/tr/docs/browser.md): baktığınız makaleyi kitaplığınıza ekleyen Chrome, Edge, Safari ve Firefox uzantısı
 - [Kitaplığı düzenleme](https://lanti.reify.ing/tr/docs/library.md): koleksiyonlar, etiketler, arama, sütunlar, birden çok proje ve bağlantı ile kopyanın farkı
 - [Okuma ve ek açıklamalar](https://lanti.reify.ing/tr/docs/read.md): okuma rafı, vurgular ve notlar, bölünmüş görünüm ve pencereler, sayfa renkleri, diğer PDF yazılımlarıyla ek açıklama alışverişi
 - [Atıf yapma](https://lanti.reify.ing/tr/docs/cite.md): atıf anahtarları, BibTeX ve LaTeX, Typst ile Markdown’da atıf

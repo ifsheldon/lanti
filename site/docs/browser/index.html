@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Saving from the browser · Lanti</title>
-<meta name="description" content="The Safari, Chrome and Firefox extension that puts the paper you are looking at in your library">
+<meta name="description" content="The Chrome, Edge, Safari and Firefox extension that puts the paper you are looking at in your library">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/browser/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/browser/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/browser/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="Saving from the browser">
-<meta property="og:description" content="The Safari, Chrome and Firefox extension that puts the paper you are looking at in your library">
+<meta property="og:description" content="The Chrome, Edge, Safari and Firefox extension that puts the paper you are looking at in your library">
 <meta property="og:url" content="https://lanti.reify.ing/docs/browser/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -107,20 +107,21 @@
 </nav></div>
 <article>
 <h1>Saving from the browser</h1>
-<p class="line">Open a paper’s page in Safari, Chrome or Firefox, click the extension and confirm where it goes. The paper is in your library, and its PDF follows.</p>
+<p class="line">Open a paper’s page in Chrome, Edge, Safari or Firefox, click the extension and confirm where it goes. The paper is in your library, and its PDF follows.</p>
 <h2 id="install"><a href="#install">Install the extension</a></h2>
-<p><b>Safari:</b> it comes with Lanti for macOS. Open Lanti once, then tick it in Safari’s settings, under Extensions. You need Safari 18.4 or later.</p>
-<p><b>Chrome and Firefox:</b> the extension isn’t in the stores yet. For now, build it from the <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">source</a>. You need Node.js, <code>jq</code>, <code>rsync</code> and <code>rsvg-convert</code>:</p>
+<ul>
+<li><b>Chrome:</b> install it from the <a href="https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip">Chrome Web Store</a>.</li>
+<li><b>Edge:</b> install it from <a href="https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok">Microsoft Edge Add-ons</a>.</li>
+<li><b>Safari:</b> it comes with Lanti for macOS. Open Lanti once, then tick it in Safari’s settings, under Extensions. You need Safari 18.4 or later.</li>
+</ul>
+<p>Chrome and Edge keep new extensions behind the puzzle piece in the toolbar. Pin this one there to keep its button in sight.</p>
+<p><b>Firefox:</b> the extension isn’t in the store yet. For now, build it from the <a href="https://github.com/ifsheldon/lanti/tree/lanti/extension">source</a>. You need Node.js, <code>jq</code>, <code>rsync</code> and <code>rsvg-convert</code>:</p>
 <pre class="run"><code>git clone https://github.com/ifsheldon/lanti.git
 cd lanti
 git submodule update --init --checkout zotero-pins/zotero-connectors zotero-pins/zotero zotero-pins/translators
 git -C zotero-pins/zotero-connectors submodule update --init src/translate src/utilities src/zotero-schema
 extension/build.sh</code></pre>
-<p>The result is in <code>target/extension/chrome</code> and <code>target/extension/firefox</code>.</p>
-<ul>
-<li><b>Chrome:</b> open <code>chrome://extensions</code>, turn on Developer mode, click “Load unpacked” and choose the <code>chrome</code> folder.</li>
-<li><b>Firefox:</b> open <code>about:debugging</code>, choose “This Firefox”, click “Load Temporary Add-on” and choose <code>manifest.json</code> in the <code>firefox</code> folder. You’ll need to load it again after restarting Firefox.</li>
-</ul>
+<p>The result is in <code>target/extension/firefox</code>. Open <code>about:debugging</code>, choose “This Firefox”, click “Load Temporary Add-on” and choose <code>manifest.json</code> in that folder. You’ll need to load it again after restarting Firefox.</p>
 <h2 id="save"><a href="#save">Save a paper</a></h2>
 <ol>
 <li>On the paper’s page, click the extension’s button.</li>

@@ -232,13 +232,17 @@ Ensuite, la clé de citation ne change pas toute seule. Lanti vous demande si vo
 
 ## Enregistrer depuis le navigateur
 
-Ouvrez la page d’un article dans Safari, Chrome ou Firefox, cliquez sur l’extension et confirmez où il doit aller. L’article est dans votre bibliothèque, et son PDF suit.
+Ouvrez la page d’un article dans Chrome, Edge, Safari ou Firefox, cliquez sur l’extension et confirmez où il doit aller. L’article est dans votre bibliothèque, et son PDF suit.
 
 ### Installer l’extension
 
-**Safari :** elle est fournie avec Lanti pour macOS. Ouvrez Lanti une fois, puis cochez-la dans les réglages de Safari, sous Extensions. Il faut Safari 18.4 ou version ultérieure.
+- **Chrome :** installez-la depuis le [Chrome Web Store](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip).
+- **Edge :** installez-la depuis les [Modules complémentaires Microsoft Edge](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok).
+- **Safari :** elle est fournie avec Lanti pour macOS. Ouvrez Lanti une fois, puis cochez-la dans les réglages de Safari, sous Extensions. Il faut Safari 18.4 ou version ultérieure.
 
-**Chrome et Firefox :** l’extension n’est pas encore dans leurs boutiques. Pour l’instant, compilez-la à partir du [code source](https://github.com/ifsheldon/lanti/tree/lanti/extension). Il vous faut Node.js, `jq`, `rsync` et `rsvg-convert` :
+Chrome et Edge rangent les nouvelles extensions derrière la pièce de puzzle de la barre d’outils. Épinglez-la depuis cet endroit pour garder son bouton sous les yeux.
+
+**Firefox :** l’extension n’est pas encore dans la boutique. Pour l’instant, compilez-la à partir du [code source](https://github.com/ifsheldon/lanti/tree/lanti/extension). Il vous faut Node.js, `jq`, `rsync` et `rsvg-convert` :
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -248,10 +252,7 @@ git -C zotero-pins/zotero-connectors submodule update --init src/translate src/u
 extension/build.sh
 ```
 
-Le résultat se trouve dans `target/extension/chrome` et `target/extension/firefox`.
-
-- **Chrome :** ouvrez `chrome://extensions`, activez le mode développeur, cliquez sur « Charger l’extension non empaquetée » et choisissez le dossier `chrome`.
-- **Firefox :** ouvrez `about:debugging`, choisissez « Ce Firefox », cliquez sur « Charger un module complémentaire temporaire » et choisissez `manifest.json` dans le dossier `firefox`. Il faudra la charger à nouveau après chaque redémarrage de Firefox.
+Le résultat se trouve dans `target/extension/firefox`. Ouvrez `about:debugging`, choisissez « Ce Firefox », cliquez sur « Charger un module complémentaire temporaire » et choisissez `manifest.json` dans ce dossier. Il faudra la charger à nouveau après chaque redémarrage de Firefox.
 
 ### Enregistrer un article
 

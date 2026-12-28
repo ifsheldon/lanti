@@ -14,7 +14,7 @@
 ## استخدام Lanti
 
 - [إضافة الأوراق](https://lanti.reify.ing/ar/docs/add.md): من ملفات PDF ومعرّفات DOI وarXiv وأرقام ISBN وملفات المراجع، وما يحدث للأوراق المكررة والتي لم يُتعرّف عليها
-- [الحفظ من المتصفح](https://lanti.reify.ing/ar/docs/browser.md): إضافة لمتصفحات Safari وChrome وFirefox تضع الورقة التي تتصفحها في مكتبتك
+- [الحفظ من المتصفح](https://lanti.reify.ing/ar/docs/browser.md): إضافة لمتصفحات Chrome وEdge وSafari وFirefox تضع الورقة التي تتصفحها في مكتبتك
 - [تنظيم المكتبة](https://lanti.reify.ing/ar/docs/library.md): المجموعات والوسوم والبحث والأعمدة وتعدد المشاريع، والفرق بين الرابط والنسخة
 - [القراءة والتعليق](https://lanti.reify.ing/ar/docs/read.md): رف القراءة، والتظليل والملاحظات، والعرض المقسَّم والنوافذ، وألوان الصفحات، وتبادل التعليقات التوضيحية مع برامج PDF الأخرى
 - [الاستشهاد](https://lanti.reify.ing/ar/docs/cite.md): مفاتيح الاستشهاد وBibTeX، والاستشهاد في LaTeX وTypst وMarkdown

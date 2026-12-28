@@ -1,12 +1,16 @@
 # Aus dem Browser speichern
 
-Öffne die Seite eines Artikels in Safari, Chrome oder Firefox, klicke auf die Erweiterung und bestätige, wohin er soll. Schon ist der Artikel in deiner Bibliothek, und sein PDF folgt.
+Öffne die Seite eines Artikels in Chrome, Edge, Safari oder Firefox, klicke auf die Erweiterung und bestätige, wohin er soll. Schon ist der Artikel in deiner Bibliothek, und sein PDF folgt.
 
 ## Die Erweiterung installieren {#install}
 
-**Safari:** Sie ist in Lanti für macOS enthalten. Öffne Lanti einmal und kreuze sie dann in den Einstellungen von Safari unter „Erweiterungen“ an. Du brauchst mindestens Safari 18.4.
+- **Chrome:** Installiere sie aus dem [Chrome Web Store](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip).
+- **Edge:** Installiere sie aus den [Microsoft Edge-Add-Ons](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok).
+- **Safari:** Sie ist in Lanti für macOS enthalten. Öffne Lanti einmal und kreuze sie dann in den Einstellungen von Safari unter „Erweiterungen“ an. Du brauchst mindestens Safari 18.4.
 
-**Chrome und Firefox:** In den Stores gibt es die Erweiterung noch nicht. Bis dahin baust du sie aus dem [Quellcode](https://github.com/ifsheldon/lanti/tree/lanti/extension). Du brauchst Node.js, `jq`, `rsync` und `rsvg-convert`:
+Chrome und Edge legen neue Erweiterungen hinter das Puzzleteil in der Symbolleiste. Pinne sie dort an, dann bleibt ihr Symbol sichtbar.
+
+**Firefox:** Im Store gibt es die Erweiterung noch nicht. Bis dahin baust du sie aus dem [Quellcode](https://github.com/ifsheldon/lanti/tree/lanti/extension). Du brauchst Node.js, `jq`, `rsync` und `rsvg-convert`:
 
 ```sh
 git clone https://github.com/ifsheldon/lanti.git
@@ -16,10 +20,7 @@ git -C zotero-pins/zotero-connectors submodule update --init src/translate src/u
 extension/build.sh
 ```
 
-Das Ergebnis liegt in `target/extension/chrome` und `target/extension/firefox`.
-
-- **Chrome:** Öffne `chrome://extensions`, schalte den Entwicklermodus ein, klicke auf „Entpackte Erweiterung laden“ und wähle den Ordner `chrome`.
-- **Firefox:** Öffne `about:debugging`, wähle „Dieser Firefox“, klicke auf „Temporäres Add-on laden“ und wähle `manifest.json` im Ordner `firefox`. Nach einem Neustart von Firefox musst du sie wieder laden.
+Das Ergebnis liegt in `target/extension/firefox`. Öffne `about:debugging`, wähle „Dieser Firefox“, klicke auf „Temporäres Add-on laden“ und wähle `manifest.json` in diesem Ordner. Nach einem Neustart von Firefox musst du sie wieder laden.
 
 ## Einen Artikel speichern {#save}
 
