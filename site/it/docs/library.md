@@ -70,6 +70,8 @@ Fai clic su un’intestazione per ordinare, trascinala per spostare la colonna.
 
 Fai clic su un campo qualsiasi per modificarlo, anche sull’abstract. Scrivi testo normale: al BibTeX pensa Lanti. Viene salvato appena hai finito. Fai clic destro sul nome di un campo per scegliere quali mostrare. Anche il riferimento in alto si può nascondere.
 
+Sotto i campi ci sono i file, le note e le annotazioni. Fai clic su un’annotazione per andare alla sua pagina.
+
 Se selezioni più articoli (con Shift e clic, o ⌘/Ctrl e clic), puoi copiarne insieme il BibTeX, le chiavi di citazione o la bibliografia, esportarli, assegnare loro dei tag oppure segnarli come letti.
 
 ## Articoli correlati {#related}

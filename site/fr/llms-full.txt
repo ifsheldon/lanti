@@ -365,6 +365,8 @@ Cliquez sur un en-tête pour trier, et glissez-le pour déplacer la colonne.
 
 Cliquez sur un champ pour le modifier, y compris sur le résumé. Vous écrivez du texte ordinaire, et Lanti se charge du BibTeX. Le champ est enregistré dès que vous avez fini. Faites un clic droit sur le nom d’un champ pour choisir ceux qui s’affichent. La référence, tout en haut, peut aussi être masquée.
 
+Sous les champs se trouvent ses fichiers, ses notes et ses annotations. Cliquez sur une annotation pour aller à sa page.
+
 Quand plusieurs articles sont sélectionnés (clic avec Shift, ou avec ⌘/Ctrl), vous pouvez copier d’un coup leur BibTeX, leurs clés de citation ou leur bibliographie, les exporter, les étiqueter ou les marquer comme lus.
 
 ### Articles associés

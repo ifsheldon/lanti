@@ -70,6 +70,8 @@ Klik judul kolom untuk mengurutkan, dan seret untuk memindahkan kolomnya.
 
 Klik bidang mana pun untuk mengubahnya, termasuk abstrak. Anda mengetik teks biasa, dan Lanti yang menuliskan BibTeX-nya. Perubahan tersimpan begitu Anda selesai. Klik kanan nama bidang untuk memilih mana yang ditampilkan. Referensi di bagian atas juga bisa disembunyikan.
 
+Di bawah bidang-bidang itu ada file, catatan, dan anotasinya. Klik sebuah anotasi untuk membuka halamannya.
+
 Jika beberapa makalah dipilih (Shift-klik, atau ⌘/Ctrl-klik), Anda dapat menyalin BibTeX, kunci sitasi, atau daftar pustakanya sekaligus, mengekspornya, memberinya tag, atau menandai semuanya sudah dibaca.
 
 ## Makalah terkait {#related}

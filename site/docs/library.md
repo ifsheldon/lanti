@@ -70,6 +70,8 @@ Click a heading to sort, and drag it to move the column.
 
 Click any field to change it, the abstract too. You type plain text, and Lanti writes the BibTeX. It’s saved as soon as you’re done. Right-click a field’s name to choose which ones show. The reference at the top can be hidden too.
 
+Its files, notes and annotations are listed below the fields. Click an annotation to go to its page.
+
 With several papers selected (Shift-click, or ⌘/Ctrl-click), you can copy their BibTeX, citation keys or bibliography together, export or tag them, or mark them as read.
 
 ## Related papers {#related}

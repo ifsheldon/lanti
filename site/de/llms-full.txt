@@ -365,6 +365,8 @@ Ein Klick auf den Spaltenkopf sortiert, durch Ziehen verschiebst du die Spalte.
 
 Klicke auf ein Feld, um es zu ändern, auch auf die Zusammenfassung. Du schreibst ganz normalen Text, und Lanti macht BibTeX daraus. Gespeichert wird, sobald du fertig bist. Klicke mit der rechten Maustaste auf einen Feldnamen, um zu wählen, welche Felder zu sehen sind. Auch die Literaturangabe ganz oben lässt sich ausblenden.
 
+Unter den Feldern stehen die Dateien, Notizen und Anmerkungen. Klicke auf eine Anmerkung, um auf ihre Seite zu kommen.
+
 Sind mehrere Artikel ausgewählt (Klick mit gedrückter Umschalttaste oder mit ⌘/Ctrl), kannst du ihr BibTeX, ihre Zitierschlüssel oder ihre Literaturangaben zusammen kopieren, sie exportieren, mit Schlagwörtern versehen oder als gelesen markieren.
 
 ### Zugehörige Artikel
