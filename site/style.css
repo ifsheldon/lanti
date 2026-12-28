@@ -220,9 +220,9 @@ section.part { padding: 140px 0; }
 /* 4. */
 .collect-head { display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: baseline; margin-bottom: 56px; }
 .drop { position: relative; }
-.drop .file { position: absolute; left: 47%; top: 60%; width: 132px; margin: 0; opacity: 0; pointer-events: none; font-size: 14px; text-align: center; color: var(--strong); }
+.drop .file { position: absolute; left: 47%; top: 60%; display: grid; justify-items: center; width: 132px; margin: 0; opacity: 0; pointer-events: none; font-size: 14px; text-align: center; color: var(--strong); }
 .drop .file img { border-radius: 4px; box-shadow: var(--shadow); }
-.drop .file figcaption { margin-top: 8px; padding: 1px 8px; border-radius: 6px; background: var(--raised); box-shadow: 0 0 0 1px var(--line); white-space: nowrap; }
+.drop .file figcaption { direction: ltr; margin-top: 8px; padding: 1px 8px; border-radius: 6px; background: var(--raised); box-shadow: 0 0 0 1px var(--line); white-space: nowrap; }
 .drop.wait .over img, .drop.wait .after img { opacity: 0; }
 .drop.play .over img { animation: over 2.6s ease-out both; }
 .drop.play .after img { animation: after 2.6s ease-out both; }
@@ -240,8 +240,8 @@ section.part { padding: 140px 0; }
 .reading { background: var(--surface); }
 .reading .head { text-align: center; margin-bottom: 48px; }
 .reading .line { margin-top: 16px; }
-.shelf { position: relative; overflow: hidden; aspect-ratio: 1088 / 468; }
-.shelf img { position: absolute; max-width: none; width: calc(1280 / 1088 * 100%); left: calc(-96 / 1088 * 100%); top: calc(-116 / 468 * 100%); }
+.shelf { position: relative; overflow: hidden; aspect-ratio: 1088 / 286; }
+.shelf img { position: absolute; max-width: none; width: calc(1280 / 1088 * 100%); left: calc(-96 / 1088 * 100%); top: calc(-116 / 286 * 100%); }
 
 /* 5. */
 .own { display: grid; grid-template-columns: 7fr 5fr; gap: 72px; align-items: center; }
@@ -395,8 +395,8 @@ section.part { padding: 140px 0; }
   .col b { font-size: 18px; }
   .chart dt { font-size: 17px; margin-top: 10px; }
   .chart dt small { display: block; margin: 0; font-size: 13px; }
-  .shelf { aspect-ratio: 464 / 530; }
-  .shelf img { width: calc(520 / 464 * 100%); left: calc(-28 / 464 * 100%); top: calc(-112 / 530 * 100%); }
+  .shelf { aspect-ratio: 464 / 282; }
+  .shelf img { width: calc(520 / 464 * 100%); left: calc(-28 / 464 * 100%); top: calc(-112 / 282 * 100%); }
   .computer { width: 92%; }
   .computer header { padding: 9px 14px; font-size: 13px; }
   .computer ul { padding: 16px 6px 14px; font-size: 12px; }
