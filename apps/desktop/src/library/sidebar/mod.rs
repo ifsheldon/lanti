@@ -38,6 +38,9 @@ pub(super) fn row_key(path: &str) -> String {
 pub fn sidebar(s: &App, k: &Kit) -> El {
     let st = &s.library;
     let side = col().key(KEY).role("navigation").label(t::library_tab()).w(st.panes.side).h_full().min_h(0.0);
+    // On the site's trial, clear of the card that lies over this corner.
+    #[cfg(target_arch = "wasm32")]
+    let side = side.pb(super::first_run::sample::card());
     let side = side.child(col().key("library-side-head").w_full().padding(INSET).child(switcher(st, k)));
     let Some(d) = &st.data else { return side };
     let files = drop_layer::drag(s).is_some();

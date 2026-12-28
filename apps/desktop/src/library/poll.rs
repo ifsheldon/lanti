@@ -70,6 +70,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     #[cfg(target_arch = "wasm32")]
     {
         changed |= super::first_run::sample::follow(s);
+        changed |= super::first_run::sample::follow_card();
     }
     changed
 }

@@ -103,6 +103,12 @@
       wanted = null;
       say();
     },
+    /** How much of the window's foot the card takes: the library's sidebar ends above it. So it does from
+     *  the first frame, before the card shows. */
+    cardHeight() {
+      const card = document.getElementById("try");
+      return card && !touch ? Math.ceil(innerHeight - card.getBoundingClientRect().top) + 8 : 0;
+    },
     /** The app's language, as it starts and when another is chosen in its settings: the page's too, and
      *  the one it has when it's loaded again. */
     language(tag) {
@@ -208,7 +214,10 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     dress();
-    document.querySelector("#try button").addEventListener("click", () => document.getElementById("try").remove());
+    document.querySelector("#try button").addEventListener("click", () => {
+      document.getElementById("try").remove();
+      wake?.();
+    });
     drawing.then((yes) => {
       if (yes) document.head.append(document.getElementById("app-start").content.cloneNode(true));
       else unsupported();

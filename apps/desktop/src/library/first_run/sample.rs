@@ -38,6 +38,8 @@ thread_local! {
     static HERE: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
     /// The language the library's story was last chosen by.
     static SHOWN: Cell<Option<Language>> = const { Cell::new(None) };
+    /// `card`.
+    static CARD: Cell<f32> = const { Cell::new(0.0) };
 }
 
 const PDF: &str = "Attention Is All You Need.pdf";
@@ -97,6 +99,19 @@ pub fn came(s: &mut App, path: PathBuf) -> bool {
     HERE.with_borrow_mut(|h| h.push(path));
     s.library.show_sample();
     open.is_some_and(|v| v.is_truthy())
+}
+
+/// Points of the window's foot, at the sidebar's end, that the page's card takes: 0 without one, or
+/// once it's closed.
+pub(in crate::library) fn card() -> f32 {
+    CARD.get()
+}
+
+/// The page is asked again: true when the card takes more or less than it did.
+#[expect(clippy::cast_possible_truncation, reason = "a height on the screen")]
+pub(in crate::library) fn follow_card() -> bool {
+    let now = crate::pwa::call("cardHeight", &[]).and_then(|h| h.as_f64()).unwrap_or_default() as f32;
+    CARD.replace(now) != now
 }
 
 /// The app speaks another language: the story is that one's. True when it was changed.
