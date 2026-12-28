@@ -34,7 +34,8 @@ pub fn retyped(was: &str, now: &str) -> String {
         return String::new();
     }
     let left: Vec<Option<&str>> = names.iter().map(|n| old.iter().position(|(_, shown)| shown == n).map(|i| old.remove(i).0)).collect();
-    let mut out: Vec<String> = names.iter().zip(left).map(|(n, left)| left.map_or_else(|| name(n, &old), str::to_string)).collect();
+    let gone: Vec<Gone> = old.iter().map(|(n, _)| Gone::read(n)).collect();
+    let mut out: Vec<String> = names.iter().zip(left).map(|(n, left)| left.map_or_else(|| name(n, &gone), str::to_string)).collect();
     if others {
         out.push("others".to_string());
     }
@@ -112,9 +113,22 @@ fn is_organisation(name: &str) -> bool {
     name.split([' ', ',']).any(|w| matches!(w, "of" | "for" | "the" | "The" | "and" | "&") || ORGANISATIONS.contains(&w.to_lowercase().as_str()))
 }
 
-/// One name typed, as BibTeX has it. `old`: the names that were there and aren't any more, one of
-/// which this may be, corrected.
-fn name(typed: &str, old: &[(&str, String)]) -> String {
+/// A name that was there and isn't any more.
+struct Gone {
+    /// With its `von`.
+    family: String,
+    given: String,
+}
+
+impl Gone {
+    fn read(latex_text: &str) -> Self {
+        let p = person(latex_text);
+        Gone { family: if p.von.is_empty() { p.family } else { format!("{} {}", p.von, p.family) }, given: p.given }
+    }
+}
+
+/// One name typed, as BibTeX has it: perhaps one of those `gone`, corrected.
+fn name(typed: &str, gone: &[Gone]) -> String {
     // A comma in front of all of it says nothing.
     let typed = typed.trim_start_matches(|c: char| c.is_whitespace() || c == ',').split_whitespace().collect::<Vec<_>>().join(" ");
     // LaTeX typed on purpose: `{World Health Organization}`.
@@ -126,21 +140,18 @@ fn name(typed: &str, old: &[(&str, String)]) -> String {
         // Longer than any person's.
         return if typed.chars().count() > 4 { one(&typed) } else { latex::escape(&typed) };
     }
-    let old: Vec<_> = old.iter().map(|(n, _)| person(n)).collect();
-    let was_one = old.iter().any(|p| p.given.is_empty() && p.family.split(' ').filter(|w| typed.split(' ').any(|t| t == *w)).count() > 1);
+    let was_one = gone.iter().any(|g| g.given.is_empty() && g.family.split(' ').filter(|w| typed.split(' ').any(|t| t == *w)).count() > 1);
     // A comma after all of it: that is the whole family name.
     if let Some(name) = typed.strip_suffix(',').or_else(|| (was_one || is_organisation(&typed)).then_some(typed.as_str())) {
         return one(name);
     }
     let mut p = person(&latex::escape(&typed));
     if !typed.contains(',') {
-        let family = |p: &super::Person| if p.von.is_empty() { p.family.clone() } else { format!("{} {}", p.von, p.family) };
-        let kept = old.iter().find_map(|o| {
-            let (family, given) = (family(o), &o.given);
+        let kept = gone.iter().filter(|g| g.family.contains(' ')).find_map(|Gone { family, given }| {
             // `Gabriel García Márquez`: the end of it that was the family name, or all after the
             // given name that is still there.
-            let rest = typed.strip_suffix(&family).and_then(|given| given.strip_suffix(' ')).filter(|_| family.contains(' ')).map(|given| (given.to_string(), family.clone()));
-            rest.or_else(|| typed.strip_prefix(given.as_str()).and_then(|f| f.strip_prefix(' ')).filter(|_| !given.is_empty() && family.contains(' ')).map(|family| (given.clone(), family.to_string())))
+            let rest = typed.strip_suffix(family.as_str()).and_then(|given| given.strip_suffix(' ')).map(|given| (given.to_string(), family.clone()));
+            rest.or_else(|| typed.strip_prefix(given.as_str()).and_then(|f| f.strip_prefix(' ')).filter(|_| !given.is_empty()).map(|family| (given.clone(), family.to_string())))
         });
         if let Some((given, family)) = kept {
             p = super::Person { given, family, ..Default::default() };
