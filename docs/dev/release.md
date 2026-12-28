@@ -11,7 +11,7 @@
 5. **演练更新**（第 3 节）。上一版的应用和单独装的命令行，都用草稿更新一次。
 6. **公开。** 勾“Set as the latest release”，不勾“Set as a pre-release”。标签在公开时由 GitHub 建。公开以后，让上一版的应用和单独装的命令行各从 GitHub 更新一次，再看一眼发布页的图和下载链接。
 7. **官网和 README 跟上。** 把桌面应用 `Cargo.toml` 里的 `published` 改成新版本，运行 `scripts/site-docs.py`，改 README 两种语言的“现状”一行，推送以后手动运行 Site。试用版也要更新的话，运行 Trial。`scripts/deploy-site.sh --check-pages` 向 GitHub 问一遍页面上的每个下载链接。
-8. **升到下一版的版本号。** 要改的文件照上一次的提交（“Version 0.1.2”）。
+8. **升到下一版的版本号。** 要改的文件照上一次的提交（“Version 0.1.3”），`ref-formats` 和 `ref-styles` 的版本是它们自己的，不跟着升。
 
 要知道的几件事：
 
