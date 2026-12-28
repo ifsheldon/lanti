@@ -5,7 +5,7 @@ use super::{ProjectArgs, schema};
 use crate::Global;
 use crate::out::{Fail, line, print_json};
 use clap::Args;
-use lanti_library::{Entry, Person, bibtex_item};
+use lanti_library::{Entry, Person, bibtex_item, contents};
 use lanti_library::item::{ANNOTATION_FILE, ASSETS_DIR, BIB_FILE, LOCK_FILE, METADATA_FILE};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -37,6 +37,9 @@ pub struct AttachmentDoc {
 pub struct AssetDoc {
     /// Inside assets/, `/`-separated.
     name: String,
+    /// A Markdown note's: its first line with words.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
     /// metadata.toml's `track` matches it.
     tracked: bool,
     /// Listed in lock.toml.
@@ -148,7 +151,16 @@ pub(super) fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
         added: i.added.clone(),
         incomplete: i.incomplete,
         attachments: i.attachments().into_iter().map(|a| AttachmentDoc { path: path_str(&i.dir.join(&a.name)), name: a.name, primary: a.primary, on_disk: a.on_disk, locked: a.locked, hash: a.hash, url: a.url }).collect(),
-        assets: i.assets().into_iter().map(|n| AssetDoc { tracked: tracks(&n), locked: locked.contains(&format!("{ASSETS_DIR}/{n}").as_str()), name: n }).collect(),
+        assets: i
+            .assets()
+            .into_iter()
+            .map(|n| AssetDoc {
+                title: contents::is_note(&n).then(|| contents::title(&i.dir.join(ASSETS_DIR).join(&n))).flatten(),
+                tracked: tracks(&n),
+                locked: locked.contains(&format!("{ASSETS_DIR}/{n}").as_str()),
+                name: n,
+            })
+            .collect(),
         annotations: AnnotationCount { count: i.annotation_count, unlocated: i.unlocated_count },
         files: FilesDoc { dir: path_str(&i.dir), bib: path_str(&i.dir.join(BIB_FILE)), metadata: exists(METADATA_FILE), lock: exists(LOCK_FILE), annotations: exists(ANNOTATION_FILE), assets: exists(ASSETS_DIR) },
         unreadable: i.errors.iter().map(|e| FileErrorDoc { file: e.file.clone(), message: e.message.clone() }).collect(),
@@ -183,7 +195,7 @@ pub(super) fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
         field("attachment", Some(format!("{}{}{}", a.name, if a.on_disk { "" } else { " (not on disk)" }, if a.locked { "" } else { " (not in lock.toml)" })));
     }
     for s in &doc.assets {
-        field("asset", Some(format!("{}{}", s.name, if s.tracked { " (tracked)" } else { "" })));
+        field("asset", Some(format!("{}{}{}", s.name, s.title.as_ref().map_or_default(|t| format!(": {t}")), if s.tracked { " (tracked)" } else { "" })));
     }
     field("annotations", Some(format!("{}{}", doc.annotations.count, if doc.annotations.unlocated > 0 { format!(" ({} unlocated)", doc.annotations.unlocated) } else { String::new() })));
     for u in &doc.unreadable {

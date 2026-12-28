@@ -264,7 +264,7 @@ fn show_reports_one_item() {
         ("smith2020deep.pdf", "hello"),
         ("lock.toml", &format!("[[file]]\nname = \"smith2020deep.pdf\"\nhash = \"{HELLO_HASH}\"\nurl = \"https://example.org/a.pdf\"\n\n[[file]]\nname = \"supplement.pdf\"\nhash = \"{HELLO_HASH}\"\n")),
         ("annotation.jsonc", "{\n  \"version\": 1,\n  \"annotations\": [\n    {\"id\": \"a\", \"file\": \"smith2020deep.pdf\", \"page\": 1},\n    {\"id\": \"b\", \"file\": \"smith2020deep.pdf\", \"page\": 2, \"unlocated\": true}\n  ]\n}\n"),
-        ("assets/notes.md", "n"),
+        ("assets/notes.md", "---\ntags: rl\n---\n\n# Reading *notes*\n\nWhy?\n"),
         ("assets/talk.mp4", "v"),
     ]);
     let s = json_in(&p, &root, &["show", "smith2020deep"]);
@@ -279,7 +279,7 @@ fn show_reports_one_item() {
     assert_eq!((att[0]["name"].as_str(), att[0]["on_disk"].as_bool(), att[0]["primary"].as_bool()), (Some("smith2020deep.pdf"), Some(true), Some(true)));
     assert_eq!(att[0]["url"], "https://example.org/a.pdf");
     assert_eq!((att[1]["name"].as_str(), att[1]["on_disk"].as_bool()), (Some("supplement.pdf"), Some(false)));
-    assert_eq!(s["assets"], serde_json::json!([{"name": "notes.md", "tracked": true, "locked": false}, {"name": "talk.mp4", "tracked": false, "locked": false}]));
+    assert_eq!(s["assets"], serde_json::json!([{"name": "notes.md", "title": "Reading notes", "tracked": true, "locked": false}, {"name": "talk.mp4", "tracked": false, "locked": false}]));
     assert_eq!(s["files"]["bib"], d.join("ref.bib").to_str().unwrap());
     assert_eq!(s["files"]["annotations"], d.join("annotation.jsonc").to_str().unwrap());
     assert_eq!(s["files"]["lock"], d.join("lock.toml").to_str().unwrap());
