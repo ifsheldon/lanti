@@ -1,5 +1,6 @@
-//! The icons of what a library holds: an item's type ([`super::item_type::icon`]). Drawn here, as
-//! the theme's are (16 units, lines one wide on the half unit, so that they are sharp at 1x), in one
+//! The icons of what a library holds: an item's type ([`super::item_type::icon`]), its files and
+//! notes, and the annotations the toolbar has no icon of ([`super::parts`]). Drawn here, as the
+//! theme's are (16 units, lines one wide on the half unit, so that they are sharp at 1x), in one
 //! colour: a list of them is read by its shapes.
 
 use rune::Icon;
@@ -37,5 +38,16 @@ icons! {
     SOUND = "item-sound" r#"<path d="M2.5 6.5V9.5M5.5 3.5V12.5M8.5 5.5V10.5M11.5 2.5V13.5M14.5 6.5V9.5"/>"#;
     SCALES = "item-law" r#"<path d="M8 1.5V13.5M4.5 13.5H11.5M2.5 4.5C5 4.5 6 3.5 8 3.5S11 4.5 13.5 4.5M3.5 4.5L1.5 9.5H5.5L3.5 4.5ZM12.5 4.5L10.5 9.5H14.5L12.5 4.5Z"/>"#;
     PICTURE = "item-artwork" r#"<path d="M1.5 2.5H14.5V13.5H1.5V2.5ZM1.5 11.5L5.5 7.5L8.5 10.5L10.5 8.5L14.5 12.5"/><circle cx="10.5" cy="5.5" r="1"/>"#;
+    PDF = "file-pdf" r#"<path d="M3.5 6.5V1.5H9.5L12.5 4.5V6.5M9.5 1.5V4.5H12.5M1.5 14.5V9.5H3A1.4 1.4 0 0 1 3 12.4H1.5M6.5 9.5V14.5H7.2A2 2 0 0 0 9.2 12.5V11.5A2 2 0 0 0 7.2 9.5H6.5ZM11.5 14.5V9.5H14.25M11.5 12H13.75"/>"#;
+    // A sheet with its corner turned up: a note file, and a note on a page.
+    NOTE = "file-note" r#"<path d="M2.5 2.5H13.5V9.5L9.5 13.5H2.5V2.5ZM9.5 13.5V9.5H13.5M5 5.5H11M5 8H8"/>"#;
+    AREA = "mark-area" r#"<path d="M2.5 3.5H13.5V12.5H2.5V3.5Z"/>"#;
+    OVAL = "mark-oval" r#"<ellipse cx="8" cy="8" rx="6" ry="4.5"/>"#;
+    LINE = "mark-line" r#"<path d="M3 13L13 3" stroke-linecap="round"/>"#;
+    ARROW = "mark-arrow" r#"<path d="M3 13L12.5 3.5M7.5 3.5H12.5V8.5" stroke-linecap="round"/>"#;
+    POLYGON = "mark-polygon" r#"<path d="M8 2.5L13.5 6.5L11.5 13.5H4.5L2.5 6.5L8 2.5Z"/>"#;
+    POLYLINE = "mark-polyline" r#"<path d="M2.5 12.5L6 5.5L10 10.5L13.5 3.5" stroke-linecap="round"/>"#;
+    CARET = "mark-caret" r#"<path d="M3.5 12.5C6 12 7.5 9 8 4.5C8.5 9 10 12 12.5 12.5" stroke-linecap="round"/>"#;
+    TEXT_BOX = "mark-text" r#"<path d="M1.5 2.5H14.5V13.5H1.5V2.5ZM5 5.5H11M8 5.5V11"/>"#;
     MAP = "item-map" r#"<path d="M1.5 3.5L6 1.5L10 3.5L14.5 1.5V12.5L10 14.5L6 12.5L1.5 14.5V3.5ZM6 1.5V12.5M10 3.5V14.5"/>"#;
 }

@@ -5238,6 +5238,18 @@ library-citation-key = Citation key
 library-copy-key = Copy citation key
 # Library view: button in the details pane, and command: copies the item's BibTeX entry.
 library-copy-bibtex = Copy BibTeX
+# Library view: in the row of an annotation below its PDF, the words it is on ($text), in this language's quotation marks.
+library-quoted = “{ $text }”
+# Library view: menu item of an annotation or a note below an item: puts the words the annotation is on, or the note's, on the clipboard.
+library-copy-text = Copy text
+# Library view: menu item of an annotation: puts what was written about it on the clipboard.
+library-copy-comment = Copy comment
+# Library view: menu item of a file below an item: puts where the file is (its path) on the clipboard.
+library-copy-path = Copy path
+# Library view: confirmation pill after copying the words of an annotation or a note.
+library-copied-text = Copied the text.
+# Library view: confirmation pill after copying a file's path.
+library-copied-path = Copied the path.
 # Library view: error when the item's BibTeX file can't be read to copy.
 library-couldnt-copy-bibtex = Couldn’t copy the BibTeX
 # Library view: button in the details pane: opens the item's PDF in a tab.

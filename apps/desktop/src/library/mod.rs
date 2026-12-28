@@ -77,6 +77,7 @@ mod backend;
 #[cfg_attr(target_arch = "wasm32", path = "../off/library_citing.rs")]
 mod citing;
 mod clip;
+mod contents;
 mod details;
 mod drop_layer;
 mod errors;
@@ -91,6 +92,7 @@ mod kit;
 mod links;
 mod merging;
 mod notice;
+mod parts;
 mod poll;
 mod prefs;
 mod project_file;

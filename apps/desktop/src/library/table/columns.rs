@@ -136,6 +136,11 @@ pub fn tags_width(table: &TableState, table_w: f32) -> f32 {
     (table_w - others).clamp(TAGS_MIN, TAGS_W)
 }
 
+/// Whether the title comes before every other column shown.
+pub fn title_leads(table: &TableState) -> bool {
+    table.column_order().iter().find(|c| !table.is_column_hidden(c)).is_none_or(|c| c == Column::Title.id())
+}
+
 /// Show `shown` (the title always) and hide the rest.
 pub fn show_only(table: &mut TableState, shown: &[Column]) {
     for c in Column::ALL {

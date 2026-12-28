@@ -7,8 +7,8 @@ use super::details::{self, editing, shown_fields};
 use super::first_run::{self, tour};
 use super::ingest::{self, by_hand, folder};
 use super::sidebar::{collections, tags};
-use super::table::{column_drag, columns, filters, relating, row_drag, tagging};
-use super::{Data, TABLE, citing, drop_layer, export, links, merging, notice, prefs, reffile, related, shelf, tabs, trace, without};
+use super::table::{column_drag, columns, filters, relating, row_drag, tagging, tree};
+use super::{Data, TABLE, citing, contents, drop_layer, export, links, merging, notice, parts, prefs, reffile, related, shelf, tabs, trace, without};
 use crate::windows;
 use lanti_library::{Collection, Item};
 use lanti_library::columns::Column;
@@ -94,6 +94,11 @@ pub struct State {
     /// Each row's place in `visible` (`u32::MAX`: not shown), by index into `data.rows`: what's
     /// selected and shown found without a pass over every shown row ([`targets`]).
     pub(super) shown_at: Vec<u32>,
+    /// The rows open and what is below them (`tree`); what those items hold, and the one in the
+    /// details pane; an annotation picked there, to go to once its PDF shows.
+    pub(super) tree: tree::Tree,
+    pub(super) contents: contents::Cache,
+    pub(super) going: Option<parts::Going>,
     pub(super) sort: Sort,
     /// The reading shelf, the tab beside this one.
     pub(super) shelf: shelf::State,
@@ -215,6 +220,9 @@ impl State {
             table,
             visible: Vec::new(),
             shown_at: Vec::new(),
+            tree: tree::Tree::default(),
+            contents: contents::Cache::default(),
+            going: None,
             column_drag: None,
             sort,
             fields: p.fields,
@@ -315,17 +323,34 @@ impl State {
         self.reveal_after = None;
     }
 
-    /// The folder of the item the table's cursor is on, where that is now.
+    /// The folder of the item the table's cursor is on, or below, where that is now.
     pub(super) fn cursor_at(&self) -> Option<PathBuf> {
-        Some(self.edits.now(&self.data.as_ref()?.lib.project.root.join(self.table.cursor()?)))
+        Some(self.edits.now(&self.data.as_ref()?.lib.project.root.join(tree::item_of(self.table.cursor()?))))
     }
 
     /// The row selected, when it is read where its item is now: that one is.
     pub(super) fn follow_row(&mut self) {
+        let Some(cursor) = self.table.cursor().filter(|_| self.table.selected_len() < 2) else { return };
+        let was = tree::item_of(cursor);
         let new = self.cursor_at().and_then(|dir| self.row_at(&dir));
-        if let Some(new) = new.filter(|id| self.table.selected_len() < 2 && self.table.cursor() != Some(id) && self.data.as_ref().is_some_and(|d| d.by_id.contains_key(id))) {
+        if let Some(new) = new.filter(|id| id != was && self.data.as_ref().is_some_and(|d| d.by_id.contains_key(id))) {
+            let new = cursor.replacen(was, &new, 1);
             self.table.reset_selection();
             self.table.select(new);
+        }
+    }
+
+    /// The rows below the items that are open, after the list or what those hold changed. The one
+    /// selected among them may be gone: what it was below is then.
+    pub(super) fn lay_below(&mut self) {
+        if let Some(d) = &self.data {
+            self.tree.lay(d, &self.shown_at, &self.contents);
+        }
+        if self.table.selected_len() < 2
+            && let Some(row) = self.table.cursor().and_then(|id| self.tree.instead(id))
+        {
+            self.table.reset_selection();
+            self.table.select(row);
         }
     }
 
@@ -383,6 +408,7 @@ impl State {
         let Some(d) = self.data.clone() else {
             self.visible.clear();
             self.shown_at.clear();
+            self.tree.clear();
             return;
         };
         let t0 = rune::time::now();
@@ -422,6 +448,8 @@ impl State {
             self.shown_at[i] = u32::try_from(at).unwrap_or(u32::MAX);
         }
         trash::recount(&trash, &mut self.out, &d, self.data_rev);
+        drop((r, trash));
+        self.lay_below();
         if self.backend.trace {
             trace(format_args!("library filtered {} of {} in {:.2} ms", self.visible.len(), d.rows.len(), t0.elapsed().as_secs_f64() * 1000.0));
         }

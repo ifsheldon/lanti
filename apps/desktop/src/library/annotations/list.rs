@@ -92,15 +92,18 @@ fn dot(a: &Annotation, k: &Kit) -> Option<El> {
 }
 
 /// A line with an arrow's head is an arrow.
-fn word(a: &Annotation) -> &'static str {
+pub(in crate::library) fn is_arrow(a: &Annotation) -> bool {
     let head = |v: &Json| v.as_str().is_some_and(|e| e.ends_with("arrow"));
-    let arrow = a.kind() == Some(MarkKind::Line) && a.get("ends").and_then(Json::as_array).is_some_and(|e| e.iter().any(head));
+    a.kind() == Some(MarkKind::Line) && a.get("ends").and_then(Json::as_array).is_some_and(|e| e.iter().any(head))
+}
+
+pub(in crate::library) fn word(a: &Annotation) -> &'static str {
     match a.get("measure").and_then(|m| m.get("kind")).and_then(Json::as_str) {
         Some("length") => t::measure_length(),
         Some("perimeter") => t::measure_perimeter(),
         Some("area") => t::measure_area(),
         Some("count") => t::measure_count(),
-        _ if arrow => t::markup_arrow(),
+        _ if is_arrow(a) => t::markup_arrow(),
         _ => kind(a.kind()),
     }
 }
@@ -182,7 +185,7 @@ fn tab_mode(s: &mut App) -> Option<&mut annotations::Mode> {
 
 /// Go to a row's annotation: a drawn one picked, as a click on it would; one not drawn
 /// (unlocated) or the PDF's own shown at its page without being picked.
-fn go(s: &mut App, id: Option<String>, page: usize, top: Option<f32>) {
+pub(in crate::library) fn go(s: &mut App, id: Option<String>, page: usize, top: Option<f32>) {
     let i = s.active;
     commit(s, i);
     if let Some((page, r)) = id.as_deref().and_then(|id| annotations::drawn_as(s, i, id))

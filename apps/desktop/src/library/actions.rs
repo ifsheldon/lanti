@@ -6,6 +6,7 @@ use super::details::editing;
 use super::first_run::sample;
 use super::*;
 use super::ingest::{folder, zotero};
+use super::table::{below, tree};
 use crate::app::App;
 use lanti_library::Item;
 use rune::Tx;
@@ -52,10 +53,14 @@ pub fn open_item(s: &mut App, index: usize, tx: &mut Tx) {
     }
 }
 
-/// Open the selected item's attachment (the table's Return, the details pane's button).
+/// Open the selected item's attachment, or what the row selected below one shows (Return in the
+/// search field, as in the table; the details pane's button).
 pub fn open_selected(s: &mut App, tx: &mut Tx) {
     if let Some(i) = s.library.selected() {
         open_item(s, i, tx);
+    } else if let Some((under, n)) = below::at_cursor(s) {
+        let id = under.id(n).to_string();
+        below::open(s, &id, tx);
     }
 }
 
@@ -76,10 +81,12 @@ pub fn has_selection(s: &App) -> bool {
     usable(s) && s.library.selected().is_some()
 }
 
-/// Move to Trash can run: rows are selected, or the keyboard is on a sidebar collection.
+/// Move to Trash can run: items are selected, or the keyboard is on a sidebar collection. A row below
+/// an item is no item: Delete there would be the item's.
 pub fn can_delete(s: &App) -> bool {
     let st = &s.library;
-    ON_DISK && usable(s) && !typing(s) && (st.table.selected_len() > 0 || st.selected().is_some() || st.collections.focused.is_some())
+    let items = || st.table.selected().any(|id| !tree::is_below(id)) || st.selected().is_some();
+    ON_DISK && usable(s) && !typing(s) && (st.collections.focused.is_some() || items())
 }
 
 /// The project that shows can be added to.

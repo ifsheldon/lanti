@@ -1,6 +1,7 @@
 //! What the library's table and a reference file's have in common: how they look, and the search
 //! field over each, whose arrows move through its rows.
 
+pub mod below;
 pub mod column_drag;
 pub mod columns;
 pub mod filters;
@@ -11,6 +12,7 @@ pub mod row_drag;
 pub mod row_menu;
 pub mod rows;
 pub mod tagging;
+pub mod tree;
 pub mod unreadable;
 
 use super::reffile;

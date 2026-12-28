@@ -204,6 +204,8 @@ pub fn take(s: &mut App, moved: &Moved) {
     if let Some(m) = &mut st.merging {
         m.follow(moved);
     }
+    st.tree.follow(|path| moved.path(path));
+    st.contents.follow(|path| moved.path(path));
     for (root, folded) in &mut st.folded {
         *folded = std::mem::take(folded).into_iter().map(|mut f| (moved.follow_name(root, &mut f), f).1).collect();
     }

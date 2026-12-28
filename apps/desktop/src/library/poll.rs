@@ -18,7 +18,7 @@ use std::path::PathBuf;
 
 /// A scan is under way (for `--settle`, which waits for the table to fill).
 pub fn loading(s: &App) -> bool {
-    s.library.current.as_ref().is_some_and(|root| s.library.backend.scanning(root)) || s.library.backend.moves.borrow().busy() || reffile::loading(s) || citing::loading(s)
+    s.library.current.as_ref().is_some_and(|root| s.library.backend.scanning(root)) || s.library.contents.busy() || s.library.backend.moves.borrow().busy() || reffile::loading(s) || citing::loading(s)
 }
 
 /// Once a frame: what the back end finished, taken in and said here, and Undo's time.
@@ -41,6 +41,8 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     editing::settle_edits(s);
     changed |= ingest::leave(s, tx);
     changed |= stale(s, tx);
+    changed |= contents::poll(s);
+    changed |= parts::poll(s, tx);
     changed |= remember::poll(s, tx);
     changed |= shelf::poll(s, tx);
     changed |= clip::poll(s, tx);
@@ -129,6 +131,7 @@ fn stale(s: &mut App, tx: &mut Tx) -> bool {
     st.data_rev = 0;
     st.visible.clear();
     st.shown_at.clear();
+    st.tree.clear();
     true
 }
 
@@ -157,6 +160,7 @@ fn take_in(s: &mut App) -> bool {
         // A folder that moved shows only once all of the project is read again.
         if !st.current.as_ref().is_some_and(|root| st.backend.scanning(root)) {
             st.edits.caught_up();
+            st.tree.prune(&d.lib.project.root, |dir| d.at(dir).is_some());
             // One that is gone, from outside or in another window: up to what it was in, as a
             // Delete here goes.
             while let Some(c) = st.pick.collection().filter(|c| !d.tree.iter().any(|n| n.path == *c)) {

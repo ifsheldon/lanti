@@ -31,6 +31,7 @@ use super::backend::moved::Moved;
 use super::backend::moves::{self, Carry, Todo};
 use super::first_run::tour;
 use super::sidebar::collections;
+use super::table::below;
 use super::{Failed, actions, errors, notice, without};
 use crate::app::App;
 use crate::windows::Id;
@@ -164,6 +165,10 @@ fn take(s: &mut App, tx: &mut Tx, mode: Mode, coll: Option<String>) {
         None => {
             let items = super::targets(s);
             if items.is_empty() {
+                // Rows below an item: their words, which nothing takes away.
+                if mode == Mode::Copy {
+                    below::copy(s, tx);
+                }
                 return;
             }
             let n = items.len() as u64;
