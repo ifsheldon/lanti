@@ -208,6 +208,15 @@ fn a_project_is_given_its_style() {
     set(&["unset"]);
     assert!(now() == written && p.join("ieee.csl").is_file(), "{}", now());
 
+    // On Windows an editor, or Git, may have ended its lines another way: they stay so.
+    let windows = |text: &str| format!("\u{feff}{}", text.replace('\n', "\r\n"));
+    std::fs::write(&file, windows(written)).unwrap();
+    set(&["set", "ieee", "--locale", "de-DE"]);
+    assert_eq!(now(), windows(&with("style = \"ieee\"\nlocale = \"de-DE\"\n")));
+    set(&["unset"]);
+    assert_eq!(now(), windows(written));
+    std::fs::write(&file, written).unwrap();
+
     // One's own, which nobody else has.
     let mine = "<style xmlns=\"http://purl.org/net/xbiblio/csl\" version=\"1.0\" class=\"in-text\">\n<info><id>http://example.org/mine</id><title>Mine</title></info>\n<citation><layout prefix=\"mine: \"><text variable=\"title\"/></layout></citation>\n</style>\n";
     std::fs::write(root.join("mine.csl"), mine).unwrap();

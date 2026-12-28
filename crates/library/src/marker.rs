@@ -114,6 +114,16 @@ impl Marker {
         self.text.parse().map_err(|e: toml_edit::TomlError| first(e.message().to_string()))
     }
 
+    /// `doc` as text, its lines ended as the file's are: `toml_edit` ends them all with `\n`, and to Git
+    /// a file whose line ends changed is another one from top to bottom.
+    pub(crate) fn text_of(&self, doc: &DocumentMut) -> String {
+        let text = doc.to_string();
+        let of_windows = self.text.split_once('\n').is_some_and(|(first, _)| first.ends_with('\r'));
+        let text = if of_windows { text.replace("\r\n", "\n").replace('\n', "\r\n") } else { text };
+        // Notepad's mark, which goes the same way.
+        if self.text.starts_with('\u{feff}') { format!("\u{feff}{}", text.trim_start_matches('\u{feff}')) } else { text }
+    }
+
     pub(crate) fn save(&self, text: &str) -> Result<()> {
         if self.run.is_real() { fsio::write_atomic(&self.path, text.as_bytes()) } else { Ok(()) }
     }

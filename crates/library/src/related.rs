@@ -268,7 +268,7 @@ fn change(project: &Project, run: Run, f: impl FnOnce(&mut Pairs)) -> Result<Cha
     }
     let mut doc = marker.edit(|w| *w == Wrong::Related, "relate them")?;
     write(&mut doc, &after.groups());
-    marker.save(&doc.to_string())?;
+    marker.save(&marker.text_of(&doc))?;
     Ok(now.to(&after))
 }
 

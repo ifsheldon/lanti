@@ -64,7 +64,7 @@ pub fn set(project: &Project, mut to: Cited, text: Option<&str>, run: Run) -> Re
     }
     let mut doc = edit(&marker)?;
     write(&mut doc, &to);
-    let left = doc.to_string();
+    let left = marker.text_of(&doc);
     // The file first, for the marker names none that isn't there; and gone again when that isn't written.
     let made = file.as_ref().filter(|_| run.is_real());
     if let Some(f) = made {
@@ -88,7 +88,7 @@ pub fn undo(project: &Project, done: &Change) -> Result<Cited> {
     } else {
         let mut doc = edit(&marker)?;
         write(&mut doc, &done.before);
-        marker.save(&doc.to_string())?;
+        marker.save(&marker.text_of(&doc))?;
     }
     done.file.iter().for_each(take_away);
     Ok(done.before.clone())
