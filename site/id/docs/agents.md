@@ -65,7 +65,7 @@ lanti lib cite --bibliography --style apa --format markdown \
 lanti lib style search nature
 ```
 
-Perintah pertama menulis daftar pustaka dari makalah yang Anda sebutkan, atau dari seluruh proyek jika tidak ada yang disebutkan. Tanpa `--style`, yang dipakai adalah gaya proyek, atau APA jika proyek tidak menentukannya. Perintah kedua mencari gaya menurut namanya.
+Perintah pertama menulis daftar pustaka dari makalah yang Anda sebutkan, atau dari seluruh proyek jika tidak ada yang disebutkan. Tanpa `--style`, yang dipakai adalah gaya proyek, atau APA jika proyek tidak menentukannya. Perintah kedua mencari [gaya](/id/docs/styles/) menurut namanya.
 
 ## Membaca dan menulis file {#files}
 

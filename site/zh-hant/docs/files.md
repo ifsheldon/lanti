@@ -61,7 +61,7 @@ related = [
 
 - `name` 是專案在 App 裡的名稱，沒有寫就用資料夾的名稱。
 - `refs` 是放論文的資料夾。
-- `style` 是引文樣式。寫上以後，每個有這個專案的人排出來的引用都一樣。要用蘭亭沒有內建的樣式，把它的 `.csl` 檔案放在 `lanti.toml` 旁邊，這裡寫檔案名稱。
+- `style` 是[引文樣式](/zh-hant/docs/styles/#project)。寫上以後，每個有這個專案的人排出來的引用都一樣。要用蘭亭沒有內建的樣式，把它的 `.csl` 檔案放在 `lanti.toml` 旁邊，這裡寫檔案名稱。
 - `locale` 是引用用的語言，樣式自己沒有規定時才會看它。
 - `related` 是[互相關聯的論文](/zh-hant/docs/library/#related)，一行一組。
 

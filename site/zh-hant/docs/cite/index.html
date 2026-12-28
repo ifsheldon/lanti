@@ -89,7 +89,7 @@
 <li><a href="/zh-hant/docs/library/">整理文獻庫</a></li>
 <li><a href="/zh-hant/docs/read/">閱讀和標注</a></li>
 <li><a href="/zh-hant/docs/cite/" aria-current="page">引用</a></li>
-<li><a href="/zh-hant/docs/styles/">引用樣式</a></li>
+<li><a href="/zh-hant/docs/styles/">引文樣式</a></li>
 </ul>
 <p>檔案和同步</p>
 <ul>
@@ -134,7 +134,7 @@
 <p><b>Markdown（Pandoc、Quarto）</b></p>
 <pre><code>Transformer 只使用注意力機制 [@vaswani2017attention]。</code></pre>
 <p>引用的樣式由這些工具決定。</p>
-<h2 id="styles"><a href="#styles">參考文獻表和引用樣式</a></h2>
+<h2 id="styles"><a href="#styles">參考文獻表和引文樣式</a></h2>
 <p>蘭亭也能直接寫出引用和參考文獻表，有<a href="/zh-hant/docs/styles/">一萬一千多種樣式</a>。拷貝以後貼到 Word、LibreOffice、Google 文件或電子郵件裡就行。</p>
 <p>蘭亭沒有這些軟體的外掛，所以貼上以後不會自動更新。如果你用 Markdown 寫作，Pandoc 可以直接產生 Word 檔案，用的也是 <code>.csl</code> 樣式：</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
@@ -153,7 +153,7 @@
 <h2 id="edit"><a href="#edit">修改書目資訊</a></h2>
 <p>直接在詳細資訊裡修改，或者用任何編輯器打開條目資料夾裡的 <code>ref.bib</code>。蘭亭不會用網路上查到的資訊覆蓋你的修改。</p>
 <p>標題裡必須保持大寫的詞，用大括號括起來，例如 <code>{BERT}</code>。這是 BibTeX 的寫法。</p>
-<div class="steps"><a class="previous" href="/zh-hant/docs/read/"><small>上一頁</small>閱讀和標注</a><a class="next" href="/zh-hant/docs/styles/"><small>下一頁</small>引用樣式</a></div>
+<div class="steps"><a class="previous" href="/zh-hant/docs/read/"><small>上一頁</small>閱讀和標注</a><a class="next" href="/zh-hant/docs/styles/"><small>下一頁</small>引文樣式</a></div>
 </article>
 <aside><nav aria-label="本頁內容"><p>本頁內容</p>
 <ul>
@@ -161,7 +161,7 @@
 <li><a href="#export">匯出整個專案</a></li>
 <li><a href="#export-some">匯出一部分</a></li>
 <li><a href="#write">在文章裡使用</a></li>
-<li><a href="#styles">參考文獻表和引用樣式</a></li>
+<li><a href="#styles">參考文獻表和引文樣式</a></li>
 <li><a href="#synctex">在 TeX 和 PDF 之間跳轉</a></li>
 <li><a href="#keys">引用鍵</a></li>
 <li><a href="#edit">修改書目資訊</a></li>

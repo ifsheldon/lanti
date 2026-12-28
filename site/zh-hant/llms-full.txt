@@ -93,7 +93,7 @@ target/release/lanti-desktop
 
 ### 引用
 
-回到文獻庫，選取論文，在右邊的詳細資訊裡按「拷貝 BibTeX」或「拷貝引用鍵」，再貼到你的文章裡。如果用 Word 寫，在論文上按右鍵，選「拷貝為 › 參考文獻表」，貼上的就是排好的參考文獻。要一次匯出整個專案，選「檔案 › 匯出 BibTeX…」。更多說明見[引用](https://lanti.reify.ing/zh-hant/docs/cite/)。
+回到文獻庫，選取論文，在右邊的詳細資訊裡按「拷貝 BibTeX」或「拷貝引用鍵」，再貼到你的文章裡。如果用 Word 寫，在論文上按右鍵，選「拷貝為 › 參考文獻表」，貼上的就是排好的參考文獻。要一次匯出整個專案，選「檔案 › 匯出 BibTeX…」。更多說明見[引用](https://lanti.reify.ing/zh-hant/docs/cite/)和[引文樣式](https://lanti.reify.ing/zh-hant/docs/styles/)。
 
 ### 接下來
 
@@ -144,7 +144,7 @@ lanti lib import zotero
 ### 不會匯入的內容
 
 - Zotero 垃圾桶裡的條目，以及訂閱來源（feed）。
-- 你自己加進 Zotero 的引文樣式。蘭亭內建超過 11,000 種，還缺哪一種，把它的 `.csl` 檔案拖到視窗上就好。
+- 你自己加進 Zotero 的引文樣式。蘭亭內建[超過 11,000 種](https://lanti.reify.ing/zh-hant/docs/styles/)，還缺哪一種，把它的 `.csl` 檔案拖到視窗上就好。
 - 找不到的檔案。條目還是會匯入，結果裡會寫明缺少哪些，[之後可以補上](#again)。
 - 文獻庫裡已經有的論文，以 DOI 或 arXiv 編號判斷，書則看 ISBN。在命令列加上 `--force`，還是可以匯入。
 
@@ -511,7 +511,7 @@ Transformer 只使用注意力機制 [@vaswani2017attention]。
 
 引用的樣式由這些工具決定。
 
-### 參考文獻表和引用樣式
+### 參考文獻表和引文樣式
 
 蘭亭也能直接寫出引用和參考文獻表，有[一萬一千多種樣式](https://lanti.reify.ing/zh-hant/docs/styles/)。拷貝以後貼到 Word、LibreOffice、Google 文件或電子郵件裡就行。
 
@@ -548,9 +548,9 @@ lanti synctex forward --open --source main.tex --line 42 main.pdf
 
 標題裡必須保持大寫的詞，用大括號括起來，例如 `{BERT}`。這是 BibTeX 的寫法。
 
-## 引用樣式
+## 引文樣式
 
-引用樣式決定引用和參考文獻表的樣子：APA、IEEE、Nature、GB/T 7714，或是期刊指定的那一種。蘭亭內建一萬一千多種，不必安裝，沒有網路也能用。
+引文樣式決定引用和參考文獻表的樣子：APA、IEEE、Nature、GB/T 7714，或是期刊指定的那一種。蘭亭內建一萬一千多種，不必安裝，沒有網路也能用。
 
 ### 尋找樣式
 
@@ -718,7 +718,7 @@ related = [
 
 - `name` 是專案在 App 裡的名稱，沒有寫就用資料夾的名稱。
 - `refs` 是放論文的資料夾。
-- `style` 是引文樣式。寫上以後，每個有這個專案的人排出來的引用都一樣。要用蘭亭沒有內建的樣式，把它的 `.csl` 檔案放在 `lanti.toml` 旁邊，這裡寫檔案名稱。
+- `style` 是[引文樣式](https://lanti.reify.ing/zh-hant/docs/styles/#project)。寫上以後，每個有這個專案的人排出來的引用都一樣。要用蘭亭沒有內建的樣式，把它的 `.csl` 檔案放在 `lanti.toml` 旁邊，這裡寫檔案名稱。
 - `locale` 是引用用的語言，樣式自己沒有規定時才會看它。
 - `related` 是[互相關聯的論文](https://lanti.reify.ing/zh-hant/docs/library/#related)，一行一組。
 
@@ -825,7 +825,7 @@ lanti lib fetch
 
 ### 和別人分享
 
-分享資料夾或 Git 儲存庫就好。每則標注都寫著是誰加的，用的是「設定 › 一般」裡的名字。專案指定了[引文樣式](https://lanti.reify.ing/zh-hant/docs/files/#project)，大家排出來的引用就都一樣。除此之外，蘭亭沒有其他協作功能。
+分享資料夾或 Git 儲存庫就好。每則標注都寫著是誰加的，用的是「設定 › 一般」裡的名字。專案指定了[引文樣式](https://lanti.reify.ing/zh-hant/docs/styles/#project)，大家排出來的引用就都一樣。除此之外，蘭亭沒有其他協作功能。
 
 ### 不會跟著同步的
 
@@ -902,7 +902,7 @@ lanti lib cite --bibliography --style apa --format markdown \
 lanti lib style search nature
 ```
 
-第一行指令把列出的論文排成參考文獻表，一篇都不寫就是整個專案的。沒有寫 `--style` 時用專案指定的樣式，專案沒有指定就用 APA。第二行依名稱找樣式。
+第一行指令把列出的論文排成參考文獻表，一篇都不寫就是整個專案的。沒有寫 `--style` 時用專案指定的樣式，專案沒有指定就用 APA。第二行依名稱找[樣式](https://lanti.reify.ing/zh-hant/docs/styles/)。
 
 ### 直接讀寫檔案
 
@@ -986,7 +986,7 @@ lanti lib bib -o references.bib
 
 ### 引用和參考文獻表
 
-把文獻庫裡的論文以某種[引用樣式](https://lanti.reify.ing/zh-hant/docs/styles/)寫出來。
+把文獻庫裡的論文以某種[引文樣式](https://lanti.reify.ing/zh-hant/docs/styles/)寫出來。
 
 | 指令 | 做什麼 |
 |---|---|
@@ -1246,7 +1246,7 @@ PDF 換過以後，蘭亭會重新尋找標出的原文。如果原文不見了�
 
 ### 可以在 Word 裡引用嗎？
 
-可以，貼上就行：選取論文，以你要的樣式拷貝引用或參考文獻表，再貼到 Word 裡。沒有 Word、LibreOffice 或 Google 文件的外掛，所以貼上以後不會自動更新。做法見[引用樣式](https://lanti.reify.ing/zh-hant/docs/styles/#bibliography)。在 LaTeX、Typst 和 Markdown 裡的用法見[引用](https://lanti.reify.ing/zh-hant/docs/cite/#write)。
+可以，貼上就行：選取論文，以你要的樣式拷貝引用或參考文獻表，再貼到 Word 裡。沒有 Word、LibreOffice 或 Google 文件的外掛，所以貼上以後不會自動更新。做法見[引文樣式](https://lanti.reify.ing/zh-hant/docs/styles/#bibliography)。在 LaTeX、Typst 和 Markdown 裡的用法見[引用](https://lanti.reify.ing/zh-hant/docs/cite/#write)。
 
 ### 有手機版嗎？
 

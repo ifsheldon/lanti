@@ -93,7 +93,7 @@ Saat dibuka lagi, makalah itu kembali ke tempat terakhir Anda membaca. Makalah y
 
 ### Kutip
 
-Kembali ke pustaka, pilih makalahnya, klik “Salin BibTeX” atau “Salin kunci sitasi” di bagian detail di kanan, lalu tempelkan di tulisan Anda. Untuk Word, klik kanan makalahnya dan pilih “Salin sebagai › Daftar pustaka”: yang ditempelkan adalah rujukan yang sudah jadi. Untuk mengambil seluruh proyek sekaligus, pilih “File › Ekspor BibTeX…”. Selengkapnya ada di [Mengutip](https://lanti.reify.ing/id/docs/cite/).
+Kembali ke pustaka, pilih makalahnya, klik “Salin BibTeX” atau “Salin kunci sitasi” di bagian detail di kanan, lalu tempelkan di tulisan Anda. Untuk Word, klik kanan makalahnya dan pilih “Salin sebagai › Daftar pustaka”: yang ditempelkan adalah rujukan yang sudah jadi. Untuk mengambil seluruh proyek sekaligus, pilih “File › Ekspor BibTeX…”. Selengkapnya ada di [Mengutip](https://lanti.reify.ing/id/docs/cite/) dan [Gaya sitasi](https://lanti.reify.ing/id/docs/styles/).
 
 ### Langkah berikutnya
 
@@ -144,7 +144,7 @@ lanti lib import zotero
 ### Yang tidak ikut
 
 - Item di tempat sampah Zotero, dan feed.
-- Gaya sitasi yang Anda tambahkan sendiri ke Zotero. Lanti sudah membawa lebih dari 11.000. Untuk menambahkan yang lain, lepaskan file `.csl`-nya di jendela.
+- Gaya sitasi yang Anda tambahkan sendiri ke Zotero. Lanti sudah membawa [lebih dari 11.000](https://lanti.reify.ing/id/docs/styles/). Untuk menambahkan yang lain, lepaskan file `.csl`-nya di jendela.
 - File yang tidak ditemukan. Itemnya tetap diimpor, dan hasil impor menyebutkan apa yang kurang. Anda dapat [menambahkannya nanti](#again).
 - Makalah yang sudah ada di pustaka Anda, berdasarkan DOI atau ID arXiv, dan untuk buku berdasarkan ISBN. Di baris perintah, `--force` tetap mengimpornya.
 
@@ -718,7 +718,7 @@ Ini file `lanti.toml`. Setiap barisnya opsional, dan file kosong pun cukup.
 
 - `name` adalah nama proyek di aplikasi. Jika tidak ada, yang dipakai adalah nama foldernya.
 - `refs` adalah folder-folder tempat makalah berada.
-- `style` adalah gaya sitasi, supaya semua orang yang punya proyek ini mendapat sitasi yang sama. Untuk gaya yang tidak dibawa Lanti, letakkan file `.csl`-nya di samping `lanti.toml` dan tulis nama filenya di sini.
+- `style` adalah [gaya sitasi](https://lanti.reify.ing/id/docs/styles/#project), supaya semua orang yang punya proyek ini mendapat sitasi yang sama. Untuk gaya yang tidak dibawa Lanti, letakkan file `.csl`-nya di samping `lanti.toml` dan tulis nama filenya di sini.
 - `locale` adalah bahasa sitasi, untuk gaya yang tidak menentukan bahasanya sendiri.
 - `related` berisi [makalah yang saling terkait](https://lanti.reify.ing/id/docs/library/#related), satu kelompok per baris.
 
@@ -825,7 +825,7 @@ PDF yang Anda seret sendiri tidak punya alamat, jadi kirimkan dengan cara lain.
 
 ### Berbagi dengan orang lain
 
-Bagikan foldernya atau repositori Git-nya. Setiap anotasi mencantumkan siapa yang menambahkannya, dengan nama di “Pengaturan › Umum”. Jika proyek punya [gaya sitasi](https://lanti.reify.ing/id/docs/files/#project), sitasi semua orang tampak sama. Lanti tidak punya fitur kerja sama lainnya.
+Bagikan foldernya atau repositori Git-nya. Setiap anotasi mencantumkan siapa yang menambahkannya, dengan nama di “Pengaturan › Umum”. Jika proyek punya [gaya sitasi](https://lanti.reify.ing/id/docs/styles/#project), sitasi semua orang tampak sama. Lanti tidak punya fitur kerja sama lainnya.
 
 ### Yang tidak ikut
 
@@ -902,7 +902,7 @@ lanti lib cite --bibliography --style apa --format markdown \
 lanti lib style search nature
 ```
 
-Perintah pertama menulis daftar pustaka dari makalah yang Anda sebutkan, atau dari seluruh proyek jika tidak ada yang disebutkan. Tanpa `--style`, yang dipakai adalah gaya proyek, atau APA jika proyek tidak menentukannya. Perintah kedua mencari gaya menurut namanya.
+Perintah pertama menulis daftar pustaka dari makalah yang Anda sebutkan, atau dari seluruh proyek jika tidak ada yang disebutkan. Tanpa `--style`, yang dipakai adalah gaya proyek, atau APA jika proyek tidak menentukannya. Perintah kedua mencari [gaya](https://lanti.reify.ing/id/docs/styles/) menurut namanya.
 
 ### Membaca dan menulis file
 

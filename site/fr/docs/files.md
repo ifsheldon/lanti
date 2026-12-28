@@ -61,7 +61,7 @@ C’est le fichier `lanti.toml`. Toutes ses lignes sont facultatives, et un fich
 
 - `name` est le nom du projet dans l’app. Sans lui, c’est celui du dossier.
 - `refs` donne les dossiers où sont les articles.
-- `style` est le style de citation, pour que tous ceux qui ont le projet obtiennent les mêmes citations. Si Lanti ne fournit pas ce style, placez son fichier `.csl` à côté de `lanti.toml` et écrivez ici le nom du fichier.
+- `style` est le [style de citation](/fr/docs/styles/#project), pour que tous ceux qui ont le projet obtiennent les mêmes citations. Si Lanti ne fournit pas ce style, placez son fichier `.csl` à côté de `lanti.toml` et écrivez ici le nom du fichier.
 - `locale` est la langue des citations, pour les styles qui n’en fixent pas.
 - `related` contient les [articles associés](/fr/docs/library/#related), un groupe par ligne.
 

@@ -70,7 +70,7 @@ lanti lib bib -o references.bib
 
 ## 引用和參考文獻表 {#cite}
 
-把文獻庫裡的論文以某種[引用樣式](/zh-hant/docs/styles/)寫出來。
+把文獻庫裡的論文以某種[引文樣式](/zh-hant/docs/styles/)寫出來。
 
 | 指令 | 做什麼 |
 |---|---|

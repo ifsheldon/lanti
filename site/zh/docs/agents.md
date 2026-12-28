@@ -65,7 +65,7 @@ lanti lib cite --bibliography --style apa --format markdown \
 lanti lib style search nature
 ```
 
-第一条命令把列出的论文排成参考文献表，一篇都不写就是整个项目的。不写 `--style` 时用项目定的样式，项目没有定就用 APA。第二条按名字找样式。
+第一条命令把列出的论文排成参考文献表，一篇都不写就是整个项目的。不写 `--style` 时用项目定的样式，项目没有定就用 APA。第二条按名字找[样式](/zh/docs/styles/)。
 
 ## 直接读写文件 {#files}
 

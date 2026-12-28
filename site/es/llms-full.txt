@@ -93,7 +93,7 @@ Cuando vuelvas a abrir el artículo, estarás donde lo dejaste. Los artículos q
 
 ### Citar
 
-De vuelta en la biblioteca, selecciona el artículo, haz clic en «Copiar BibTeX» o en «Copiar clave de cita» en los detalles de la derecha y pégalo donde estés escribiendo. Para Word, haz clic derecho en el artículo y elige «Copiar como › Bibliografía»: lo que pegas es una referencia ya con su formato. Para obtener todo el proyecto de una vez, elige «Archivo › Exportar BibTeX…». Hay más información en [Citar](https://lanti.reify.ing/es/docs/cite/).
+De vuelta en la biblioteca, selecciona el artículo, haz clic en «Copiar BibTeX» o en «Copiar clave de cita» en los detalles de la derecha y pégalo donde estés escribiendo. Para Word, haz clic derecho en el artículo y elige «Copiar como › Bibliografía»: lo que pegas es una referencia ya con su formato. Para obtener todo el proyecto de una vez, elige «Archivo › Exportar BibTeX…». Hay más información en [Citar](https://lanti.reify.ing/es/docs/cite/) y en [Estilos de cita](https://lanti.reify.ing/es/docs/styles/).
 
 ### Y ahora, qué
 
@@ -144,7 +144,7 @@ lanti lib import zotero
 ### Lo que no se importa
 
 - Los elementos de la papelera de Zotero y los canales RSS.
-- Los estilos de cita que añadiste tú a Zotero. Lanti incluye más de 11 000. Para añadir otro, suelta su archivo `.csl` sobre la ventana.
+- Los estilos de cita que añadiste tú a Zotero. Lanti incluye [más de 11 000](https://lanti.reify.ing/es/docs/styles/). Para añadir otro, suelta su archivo `.csl` sobre la ventana.
 - Los archivos que no se encuentran. El elemento se importa igualmente y el resultado indica qué falta. Puedes [añadirlos más tarde](#again).
 - Los artículos que ya están en tu biblioteca, según su DOI o identificador de arXiv y, en el caso de los libros, su ISBN. En la línea de comandos, `--force` los importa de todos modos.
 
@@ -718,7 +718,7 @@ Es el archivo `lanti.toml`. Todas sus líneas son opcionales, y basta con un arc
 
 - `name` es el nombre del proyecto en la app. Si falta, se usa el de la carpeta.
 - `refs` son las carpetas donde están los artículos.
-- `style` es el estilo de cita, para que todos los que tienen el proyecto obtengan las mismas citas. Si Lanti no incluye ese estilo, pon su archivo `.csl` junto a `lanti.toml` y escribe aquí el nombre del archivo.
+- `style` es el [estilo de cita](https://lanti.reify.ing/es/docs/styles/#project), para que todos los que tienen el proyecto obtengan las mismas citas. Si Lanti no incluye ese estilo, pon su archivo `.csl` junto a `lanti.toml` y escribe aquí el nombre del archivo.
 - `locale` es el idioma de las citas, para los estilos que no fijan uno.
 - `related` contiene los [artículos relacionados](https://lanti.reify.ing/es/docs/library/#related), un grupo por línea.
 
@@ -825,7 +825,7 @@ Los PDF que arrastraste tú no tienen dirección, así que envíalos por otro me
 
 ### Compartir con otras personas
 
-Comparte la carpeta o el repositorio de Git. Cada anotación dice quién la añadió, con el nombre que figura en «Ajustes › General». Si el proyecto tiene un [estilo de cita](https://lanti.reify.ing/es/docs/files/#project), las citas salen iguales para todos. Lanti no tiene más funciones para trabajar en equipo.
+Comparte la carpeta o el repositorio de Git. Cada anotación dice quién la añadió, con el nombre que figura en «Ajustes › General». Si el proyecto tiene un [estilo de cita](https://lanti.reify.ing/es/docs/styles/#project), las citas salen iguales para todos. Lanti no tiene más funciones para trabajar en equipo.
 
 ### Lo que no se sincroniza
 
@@ -902,7 +902,7 @@ lanti lib cite --bibliography --style apa --format markdown \
 lanti lib style search nature
 ```
 
-El primer comando escribe la bibliografía de los artículos que indiques, o de todo el proyecto si no indicas ninguno. Sin `--style` usa el estilo del proyecto y, si no tiene, APA. El segundo busca un estilo por su nombre.
+El primer comando escribe la bibliografía de los artículos que indiques, o de todo el proyecto si no indicas ninguno. Sin `--style` usa el estilo del proyecto y, si no tiene, APA. El segundo busca un [estilo](https://lanti.reify.ing/es/docs/styles/) por su nombre.
 
 ### Leer y escribir los archivos
 

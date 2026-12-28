@@ -47,7 +47,7 @@ Transformer 只使用注意力機制 [@vaswani2017attention]。
 
 引用的樣式由這些工具決定。
 
-## 參考文獻表和引用樣式 {#styles}
+## 參考文獻表和引文樣式 {#styles}
 
 蘭亭也能直接寫出引用和參考文獻表，有[一萬一千多種樣式](/zh-hant/docs/styles/)。拷貝以後貼到 Word、LibreOffice、Google 文件或電子郵件裡就行。
 

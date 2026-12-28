@@ -40,7 +40,7 @@ lanti lib import zotero
 ## Yang tidak ikut {#left-out}
 
 - Item di tempat sampah Zotero, dan feed.
-- Gaya sitasi yang Anda tambahkan sendiri ke Zotero. Lanti sudah membawa lebih dari 11.000. Untuk menambahkan yang lain, lepaskan file `.csl`-nya di jendela.
+- Gaya sitasi yang Anda tambahkan sendiri ke Zotero. Lanti sudah membawa [lebih dari 11.000](/id/docs/styles/). Untuk menambahkan yang lain, lepaskan file `.csl`-nya di jendela.
 - File yang tidak ditemukan. Itemnya tetap diimpor, dan hasil impor menyebutkan apa yang kurang. Anda dapat [menambahkannya nanti](#again).
 - Makalah yang sudah ada di pustaka Anda, berdasarkan DOI atau ID arXiv, dan untuk buku berdasarkan ISBN. Di baris perintah, `--force` tetap mengimpornya.
 

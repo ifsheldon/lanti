@@ -65,7 +65,7 @@ lanti lib cite --bibliography --style apa --format markdown \
 lanti lib style search nature
 ```
 
-La première commande écrit la bibliographie des articles que vous indiquez, ou de tout le projet si vous n’en indiquez aucun. Sans `--style`, elle suit le style du projet ou, à défaut, APA. La seconde trouve un style par son nom.
+La première commande écrit la bibliographie des articles que vous indiquez, ou de tout le projet si vous n’en indiquez aucun. Sans `--style`, elle suit le style du projet ou, à défaut, APA. La seconde trouve un [style](/fr/docs/styles/) par son nom.
 
 ## Lire et écrire les fichiers {#files}
 

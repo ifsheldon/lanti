@@ -61,7 +61,7 @@ Es el archivo `lanti.toml`. Todas sus líneas son opcionales, y basta con un arc
 
 - `name` es el nombre del proyecto en la app. Si falta, se usa el de la carpeta.
 - `refs` son las carpetas donde están los artículos.
-- `style` es el estilo de cita, para que todos los que tienen el proyecto obtengan las mismas citas. Si Lanti no incluye ese estilo, pon su archivo `.csl` junto a `lanti.toml` y escribe aquí el nombre del archivo.
+- `style` es el [estilo de cita](/es/docs/styles/#project), para que todos los que tienen el proyecto obtengan las mismas citas. Si Lanti no incluye ese estilo, pon su archivo `.csl` junto a `lanti.toml` y escribe aquí el nombre del archivo.
 - `locale` es el idioma de las citas, para los estilos que no fijan uno.
 - `related` contiene los [artículos relacionados](/es/docs/library/#related), un grupo por línea.
 

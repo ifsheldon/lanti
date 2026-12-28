@@ -93,7 +93,7 @@ target/release/lanti-desktop
 
 ### 引用
 
-回到文献库，选中论文，在右边的详细信息里点“拷贝 BibTeX”或“拷贝引用键”，贴进你的文章。用 Word 写的话，在论文上点右键，选“拷贝为 › 参考文献表”，贴出来就是排好的参考文献。要一次导出整个项目，用“文件 › 导出 BibTeX…”。更多办法见[引用](https://lanti.reify.ing/zh/docs/cite/)。
+回到文献库，选中论文，在右边的详细信息里点“拷贝 BibTeX”或“拷贝引用键”，贴进你的文章。用 Word 写的话，在论文上点右键，选“拷贝为 › 参考文献表”，贴出来就是排好的参考文献。要一次导出整个项目，用“文件 › 导出 BibTeX…”。更多办法见[引用](https://lanti.reify.ing/zh/docs/cite/)和[引文样式](https://lanti.reify.ing/zh/docs/styles/)。
 
 ### 接下来
 
@@ -144,7 +144,7 @@ lanti lib import zotero
 ### 不会导入的
 
 - Zotero 回收站里的条目和订阅源。
-- 你自己装进 Zotero 的引文样式。兰亭自带 11,000 多种，还缺哪一种，把它的 `.csl` 文件拖到窗口上就行。
+- 你自己装进 Zotero 的引文样式。兰亭自带 [11,000 多种](https://lanti.reify.ing/zh/docs/styles/)，还缺哪一种，把它的 `.csl` 文件拖到窗口上就行。
 - 找不到的文件。条目照样导入，结果里会列出缺了哪些，[以后可以补](#again)。
 - 文献库里已经有的论文，按 DOI、arXiv 号认，书再看 ISBN。命令行上加 `--force` 可以照样导入。
 
@@ -718,7 +718,7 @@ related = [
 
 - `name` 是项目在应用里的名字，不写就用文件夹的名字。
 - `refs` 是放论文的文件夹。
-- `style` 是引文样式。写上以后，每个有这个项目的人排出来的引用都一样。要用兰亭没有自带的样式，把它的 `.csl` 文件放在 `lanti.toml` 旁边，这里写文件名。
+- `style` 是[引文样式](https://lanti.reify.ing/zh/docs/styles/#project)。写上以后，每个有这个项目的人排出来的引用都一样。要用兰亭没有自带的样式，把它的 `.csl` 文件放在 `lanti.toml` 旁边，这里写文件名。
 - `locale` 是引用用的语言，样式自己没有规定时才看它。
 - `related` 是[互相关联的论文](https://lanti.reify.ing/zh/docs/library/#related)，一行一组。
 
@@ -825,7 +825,7 @@ lanti lib fetch
 
 ### 和别人共享
 
-共享文件夹或者 Git 仓库就行。每条标注记着是谁加的，名字在“设置 › 通用”里填。项目定了[引文样式](https://lanti.reify.ing/zh/docs/files/#project)，大家排出来的引用就都一样。兰亭没有专门的多人协作功能。
+共享文件夹或者 Git 仓库就行。每条标注记着是谁加的，名字在“设置 › 通用”里填。项目定了[引文样式](https://lanti.reify.ing/zh/docs/styles/#project)，大家排出来的引用就都一样。兰亭没有专门的多人协作功能。
 
 ### 不会跟着走的
 
@@ -902,7 +902,7 @@ lanti lib cite --bibliography --style apa --format markdown \
 lanti lib style search nature
 ```
 
-第一条命令把列出的论文排成参考文献表，一篇都不写就是整个项目的。不写 `--style` 时用项目定的样式，项目没有定就用 APA。第二条按名字找样式。
+第一条命令把列出的论文排成参考文献表，一篇都不写就是整个项目的。不写 `--style` 时用项目定的样式，项目没有定就用 APA。第二条按名字找[样式](https://lanti.reify.ing/zh/docs/styles/)。
 
 ### 直接读写文件
 

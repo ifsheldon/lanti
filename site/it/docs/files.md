@@ -61,7 +61,7 @@ related = [
 
 - `name` è il nome del progetto nell’app. Se manca, vale quello della cartella.
 - `refs` sono le cartelle in cui si trovano gli articoli.
-- `style` è lo stile di citazione, così chiunque abbia il progetto ottiene le stesse citazioni. Per uno stile che Lanti non comprende, metti il suo file `.csl` accanto a `lanti.toml` e scrivi qui il nome del file.
+- `style` è lo [stile di citazione](/it/docs/styles/#project), così chiunque abbia il progetto ottiene le stesse citazioni. Per uno stile che Lanti non comprende, metti il suo file `.csl` accanto a `lanti.toml` e scrivi qui il nome del file.
 - `locale` è la lingua delle citazioni, per gli stili che non ne fissano una.
 - `related` contiene gli [articoli correlati](/it/docs/library/#related), un gruppo per riga.
 

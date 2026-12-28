@@ -89,7 +89,7 @@ When you open the paper again, you’re back where you left off. The papers you�
 
 ## Cite {#cite}
 
-Back in the library, select the paper and click “Copy BibTeX” or “Copy citation key” in the details on the right, then paste it where you’re writing. For Word, right-click the paper and choose “Copy as › Bibliography”: what you paste is a finished reference. To get the whole project at once, choose “File › Export BibTeX…”. There’s more in [Citing](/docs/cite/).
+Back in the library, select the paper and click “Copy BibTeX” or “Copy citation key” in the details on the right, then paste it where you’re writing. For Word, right-click the paper and choose “Copy as › Bibliography”: what you paste is a finished reference. To get the whole project at once, choose “File › Export BibTeX…”. There’s more in [Citing](/docs/cite/) and [Citation styles](/docs/styles/).
 
 ## Where to go next {#next}
 

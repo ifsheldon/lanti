@@ -61,7 +61,7 @@ Bu, `lanti.toml` dosyasıdır. Her satırı isteğe bağlıdır, boş bir dosya 
 
 - `name`, projenin uygulamadaki adıdır. Yoksa klasörün adı kullanılır.
 - `refs`, makalelerin bulunduğu klasörlerdir.
-- `style`, atıf stilidir; böylece projesi olan herkes aynı atıfları elde eder. Lanti ile gelmeyen bir stil için `.csl` dosyasını `lanti.toml` dosyasının yanına koyun ve buraya dosyanın adını yazın.
+- `style`, [atıf stilidir](/tr/docs/styles/#project); böylece projesi olan herkes aynı atıfları elde eder. Lanti ile gelmeyen bir stil için `.csl` dosyasını `lanti.toml` dosyasının yanına koyun ve buraya dosyanın adını yazın.
 - `locale`, kendi dilini belirlemeyen stillerde atıfların dilidir.
 - `related`, [ilişkilendirdiğiniz makaleleri](/tr/docs/library/#related) içerir, her satırda bir grup.
 

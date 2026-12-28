@@ -93,7 +93,7 @@ Quando riapri l’articolo, ti ritrovi dove eri rimasto. Gli articoli che stai l
 
 ### Citare
 
-Torna nella libreria, seleziona l’articolo, fai clic su “Copia BibTeX” o “Copia chiave di citazione” nei dettagli a destra e incolla nel testo che stai scrivendo. Per Word, fai clic destro sull’articolo e scegli “Copia come › Bibliografia”: incolli un riferimento già formattato. Per avere tutto il progetto in una volta, scegli “File › Esporta BibTeX…”. Trovi altro in [Citare](https://lanti.reify.ing/it/docs/cite/).
+Torna nella libreria, seleziona l’articolo, fai clic su “Copia BibTeX” o “Copia chiave di citazione” nei dettagli a destra e incolla nel testo che stai scrivendo. Per Word, fai clic destro sull’articolo e scegli “Copia come › Bibliografia”: incolli un riferimento già formattato. Per avere tutto il progetto in una volta, scegli “File › Esporta BibTeX…”. Trovi altro in [Citare](https://lanti.reify.ing/it/docs/cite/) e in [Stili di citazione](https://lanti.reify.ing/it/docs/styles/).
 
 ### Come continuare
 
@@ -144,7 +144,7 @@ lanti lib import zotero
 ### Che cosa non viene importato
 
 - Gli elementi nel cestino di Zotero e i feed.
-- Gli stili di citazione che hai aggiunto tu a Zotero. Lanti ne comprende più di 11.000. Per aggiungerne un altro, trascina il suo file `.csl` sulla finestra.
+- Gli stili di citazione che hai aggiunto tu a Zotero. Lanti ne comprende [più di 11.000](https://lanti.reify.ing/it/docs/styles/). Per aggiungerne un altro, trascina il suo file `.csl` sulla finestra.
 - I file che non si trovano. L’elemento viene importato lo stesso, e il risultato dice che cosa manca. Puoi [aggiungerli più tardi](#again).
 - Gli articoli che la tua libreria ha già, in base al DOI o all’ID arXiv, e per i libri all’ISBN. Dalla riga di comando, `--force` li importa comunque.
 
@@ -718,7 +718,7 @@ related = [
 
 - `name` è il nome del progetto nell’app. Se manca, vale quello della cartella.
 - `refs` sono le cartelle in cui si trovano gli articoli.
-- `style` è lo stile di citazione, così chiunque abbia il progetto ottiene le stesse citazioni. Per uno stile che Lanti non comprende, metti il suo file `.csl` accanto a `lanti.toml` e scrivi qui il nome del file.
+- `style` è lo [stile di citazione](https://lanti.reify.ing/it/docs/styles/#project), così chiunque abbia il progetto ottiene le stesse citazioni. Per uno stile che Lanti non comprende, metti il suo file `.csl` accanto a `lanti.toml` e scrivi qui il nome del file.
 - `locale` è la lingua delle citazioni, per gli stili che non ne fissano una.
 - `related` contiene gli [articoli correlati](https://lanti.reify.ing/it/docs/library/#related), un gruppo per riga.
 
@@ -825,7 +825,7 @@ I PDF che hai trascinato tu non hanno un indirizzo, quindi mandali in un altro m
 
 ### Condividere con altri
 
-Condividi la cartella o il repository Git. Ogni annotazione dice chi l’ha aggiunta, con il nome indicato in “Impostazioni › Generali”. Se il progetto ha uno [stile di citazione](https://lanti.reify.ing/it/docs/files/#project), le citazioni sono uguali per tutti. Lanti non ha altre funzioni per lavorare insieme.
+Condividi la cartella o il repository Git. Ogni annotazione dice chi l’ha aggiunta, con il nome indicato in “Impostazioni › Generali”. Se il progetto ha uno [stile di citazione](https://lanti.reify.ing/it/docs/styles/#project), le citazioni sono uguali per tutti. Lanti non ha altre funzioni per lavorare insieme.
 
 ### Che cosa non si sposta
 
@@ -902,7 +902,7 @@ lanti lib cite --bibliography --style apa --format markdown \
 lanti lib style search nature
 ```
 
-Il primo comando scrive la bibliografia degli articoli che indichi, o di tutto il progetto se non ne indichi nessuno. Senza `--style` usa lo stile del progetto o, se non c’è, APA. Il secondo trova uno stile dal suo nome.
+Il primo comando scrive la bibliografia degli articoli che indichi, o di tutto il progetto se non ne indichi nessuno. Senza `--style` usa lo stile del progetto o, se non c’è, APA. Il secondo trova uno [stile](https://lanti.reify.ing/it/docs/styles/) dal suo nome.
 
 ### Leggere e scrivere i file
 

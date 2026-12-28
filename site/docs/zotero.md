@@ -40,7 +40,7 @@ lanti lib import zotero
 ## What stays behind {#left-out}
 
 - Items in Zotero’s trash, and feeds.
-- Citation styles you added to Zotero yourself. More than 11,000 come with Lanti. To add another, drop its `.csl` file on the window.
+- Citation styles you added to Zotero yourself. [More than 11,000](/docs/styles/) come with Lanti. To add another, drop its `.csl` file on the window.
 - Files that can’t be found. The item still comes over, and the result says what is missing. You can [add them later](#again).
 - Papers your library has already, by DOI or arXiv ID, and for books by ISBN. On the command line, `--force` brings them in anyway.
 

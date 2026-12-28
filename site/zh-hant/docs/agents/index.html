@@ -88,7 +88,7 @@
 <li><a href="/zh-hant/docs/library/">整理文獻庫</a></li>
 <li><a href="/zh-hant/docs/read/">閱讀和標注</a></li>
 <li><a href="/zh-hant/docs/cite/">引用</a></li>
-<li><a href="/zh-hant/docs/styles/">引用樣式</a></li>
+<li><a href="/zh-hant/docs/styles/">引文樣式</a></li>
 </ul>
 <p>檔案和同步</p>
 <ul>
@@ -152,7 +152,7 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
   vaswani2017attention he2016deep
 lanti lib style search nature</code></pre>
-<p>第一行指令把列出的論文排成參考文獻表，一篇都不寫就是整個專案的。沒有寫 <code>--style</code> 時用專案指定的樣式，專案沒有指定就用 APA。第二行依名稱找樣式。</p>
+<p>第一行指令把列出的論文排成參考文獻表，一篇都不寫就是整個專案的。沒有寫 <code>--style</code> 時用專案指定的樣式，專案沒有指定就用 APA。第二行依名稱找<a href="/zh-hant/docs/styles/">樣式</a>。</p>
 <h2 id="files"><a href="#files">直接讀寫檔案</a></h2>
 <p>加標籤、移除標籤、替標籤改名，用 <code>lanti lib tag</code>。修改書目資訊或寫筆記，沒有專用的指令。AI agent 會直接編輯<a href="/zh-hant/docs/files/">專案資料夾</a>裡的檔案，再執行 <code>lanti lib check</code>，確認一切正常。</p>
 <h2 id="safety"><a href="#safety">AI agent 弄不壞的</a></h2>

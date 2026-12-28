@@ -89,7 +89,7 @@ Quando abrir o artigo de novo, você volta ao ponto em que parou. Os artigos que
 
 ## Cite {#cite}
 
-De volta à biblioteca, selecione o artigo, clique em “Copiar BibTeX” ou “Copiar chave de citação” nos detalhes, à direita, e cole no seu texto. Para o Word, clique com o botão direito no artigo e escolha “Copiar como › Bibliografia”: o que você cola é uma referência já formatada. Para obter o projeto inteiro de uma vez, escolha “Arquivo › Exportar BibTeX…”. Saiba mais em [Citar](/pt-br/docs/cite/).
+De volta à biblioteca, selecione o artigo, clique em “Copiar BibTeX” ou “Copiar chave de citação” nos detalhes, à direita, e cole no seu texto. Para o Word, clique com o botão direito no artigo e escolha “Copiar como › Bibliografia”: o que você cola é uma referência já formatada. Para obter o projeto inteiro de uma vez, escolha “Arquivo › Exportar BibTeX…”. Saiba mais em [Citar](/pt-br/docs/cite/) e em [Estilos de citação](/pt-br/docs/styles/).
 
 ## O que ver depois {#next}
 

@@ -93,7 +93,7 @@ Quand vous rouvrez l’article, vous le retrouvez là où vous l’aviez laissé
 
 ### Citer
 
-De retour dans la bibliothèque, sélectionnez l’article et cliquez sur « Copier le BibTeX » ou « Copier la clé de citation » dans les détails à droite, puis collez là où vous écrivez. Pour Word, faites un clic droit sur l’article et choisissez « Copier comme › Bibliographie » : vous collez une référence déjà mise en forme. Pour obtenir tout le projet d’un coup, choisissez « Fichier › Exporter le BibTeX… ». La page [Citer](https://lanti.reify.ing/fr/docs/cite/) en dit plus.
+De retour dans la bibliothèque, sélectionnez l’article et cliquez sur « Copier le BibTeX » ou « Copier la clé de citation » dans les détails à droite, puis collez là où vous écrivez. Pour Word, faites un clic droit sur l’article et choisissez « Copier comme › Bibliographie » : vous collez une référence déjà mise en forme. Pour obtenir tout le projet d’un coup, choisissez « Fichier › Exporter le BibTeX… ». Les pages [Citer](https://lanti.reify.ing/fr/docs/cite/) et [Styles de citation](https://lanti.reify.ing/fr/docs/styles/) en disent plus.
 
 ### Et ensuite
 
@@ -144,7 +144,7 @@ lanti lib import zotero
 ### Ce qui n’est pas importé
 
 - Les éléments de la corbeille de Zotero, et les flux.
-- Les styles de citation que vous avez ajoutés vous-même à Zotero. Lanti en fournit plus de 11 000. Pour en ajouter un autre, déposez son fichier `.csl` sur la fenêtre.
+- Les styles de citation que vous avez ajoutés vous-même à Zotero. Lanti en fournit [plus de 11 000](https://lanti.reify.ing/fr/docs/styles/). Pour en ajouter un autre, déposez son fichier `.csl` sur la fenêtre.
 - Les fichiers introuvables. L’élément est tout de même importé, et le résultat indique ce qui manque. Vous pourrez [les ajouter plus tard](#again).
 - Les articles déjà dans votre bibliothèque, d’après leur DOI ou leur identifiant arXiv, et l’ISBN pour les livres. En ligne de commande, `--force` les importe quand même.
 
@@ -718,7 +718,7 @@ C’est le fichier `lanti.toml`. Toutes ses lignes sont facultatives, et un fich
 
 - `name` est le nom du projet dans l’app. Sans lui, c’est celui du dossier.
 - `refs` donne les dossiers où sont les articles.
-- `style` est le style de citation, pour que tous ceux qui ont le projet obtiennent les mêmes citations. Si Lanti ne fournit pas ce style, placez son fichier `.csl` à côté de `lanti.toml` et écrivez ici le nom du fichier.
+- `style` est le [style de citation](https://lanti.reify.ing/fr/docs/styles/#project), pour que tous ceux qui ont le projet obtiennent les mêmes citations. Si Lanti ne fournit pas ce style, placez son fichier `.csl` à côté de `lanti.toml` et écrivez ici le nom du fichier.
 - `locale` est la langue des citations, pour les styles qui n’en fixent pas.
 - `related` contient les [articles associés](https://lanti.reify.ing/fr/docs/library/#related), un groupe par ligne.
 
@@ -825,7 +825,7 @@ Les PDF que vous avez glissés vous-même n’ont pas d’adresse : transmettez
 
 ### Partager avec d’autres
 
-Partagez le dossier ou le dépôt Git. Chaque annotation indique qui l’a ajoutée, avec le nom inscrit dans « Réglages › Général ». Si le projet a un [style de citation](https://lanti.reify.ing/fr/docs/files/#project), les citations sont les mêmes pour tous. Lanti n’a pas d’autre fonction pour travailler à plusieurs.
+Partagez le dossier ou le dépôt Git. Chaque annotation indique qui l’a ajoutée, avec le nom inscrit dans « Réglages › Général ». Si le projet a un [style de citation](https://lanti.reify.ing/fr/docs/styles/#project), les citations sont les mêmes pour tous. Lanti n’a pas d’autre fonction pour travailler à plusieurs.
 
 ### Ce qui ne suit pas
 
@@ -902,7 +902,7 @@ lanti lib cite --bibliography --style apa --format markdown \
 lanti lib style search nature
 ```
 
-La première commande écrit la bibliographie des articles que vous indiquez, ou de tout le projet si vous n’en indiquez aucun. Sans `--style`, elle suit le style du projet ou, à défaut, APA. La seconde trouve un style par son nom.
+La première commande écrit la bibliographie des articles que vous indiquez, ou de tout le projet si vous n’en indiquez aucun. Sans `--style`, elle suit le style du projet ou, à défaut, APA. La seconde trouve un [style](https://lanti.reify.ing/fr/docs/styles/) par son nom.
 
 ### Lire et écrire les fichiers
 

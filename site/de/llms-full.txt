@@ -93,7 +93,7 @@ Doppelklicke auf einen Artikel, um ihn zu öffnen. Wähle einen Satz aus und kli
 
 ### Zitieren
 
-Zurück in der Bibliothek wählst du den Artikel aus, klickst rechts in den Details auf „BibTeX kopieren“ oder „Zitierschlüssel kopieren“ und fügst das Kopierte in deinen Text ein. Schreibst du in Word, wähle nach einem Rechtsklick auf den Artikel „Kopieren als › Literaturverzeichnis“: Eingefügt wird dann die fertige Literaturangabe. Das ganze Projekt auf einmal bekommst du mit „Datei › BibTeX exportieren …“. Mehr dazu steht unter [Zitieren](https://lanti.reify.ing/de/docs/cite/).
+Zurück in der Bibliothek wählst du den Artikel aus, klickst rechts in den Details auf „BibTeX kopieren“ oder „Zitierschlüssel kopieren“ und fügst das Kopierte in deinen Text ein. Schreibst du in Word, wähle nach einem Rechtsklick auf den Artikel „Kopieren als › Literaturverzeichnis“: Eingefügt wird dann die fertige Literaturangabe. Das ganze Projekt auf einmal bekommst du mit „Datei › BibTeX exportieren …“. Mehr dazu steht unter [Zitieren](https://lanti.reify.ing/de/docs/cite/) und [Zitierstile](https://lanti.reify.ing/de/docs/styles/).
 
 ### Wie es weitergeht
 
@@ -144,7 +144,7 @@ lanti lib import zotero
 ### Was nicht mitkommt
 
 - Einträge im Papierkorb von Zotero und Feeds.
-- Zitierstile, die du selbst zu Zotero hinzugefügt hast. Lanti bringt mehr als 11.000 mit. Fehlt einer, zieh seine `.csl`-Datei auf das Fenster.
+- Zitierstile, die du selbst zu Zotero hinzugefügt hast. Lanti bringt [mehr als 11.000](https://lanti.reify.ing/de/docs/styles/) mit. Fehlt einer, zieh seine `.csl`-Datei auf das Fenster.
 - Dateien, die nicht zu finden sind. Der Eintrag wird trotzdem übernommen, und das Ergebnis sagt dir, was fehlt. Du kannst sie [später ergänzen](#again).
 - Artikel, die deine Bibliothek schon hat. Verglichen werden DOI und arXiv-ID, bei Büchern die ISBN. In der Befehlszeile holt `--force` sie trotzdem.
 
@@ -718,7 +718,7 @@ Das ist `lanti.toml`. Jede Zeile ist optional, auch eine leere Datei genügt.
 
 - `name` ist der Name des Projekts in der App. Fehlt er, gilt der Name des Ordners.
 - `refs` sind die Ordner, in denen die Artikel liegen.
-- `style` ist der Zitierstil. So bekommen alle, die das Projekt haben, dieselben Zitationen. Für einen Stil, den Lanti nicht mitbringt, legst du seine `.csl`-Datei neben `lanti.toml` und schreibst hier ihren Namen hin.
+- `style` ist der [Zitierstil](https://lanti.reify.ing/de/docs/styles/#project). So bekommen alle, die das Projekt haben, dieselben Zitationen. Für einen Stil, den Lanti nicht mitbringt, legst du seine `.csl`-Datei neben `lanti.toml` und schreibst hier ihren Namen hin.
 - `locale` ist die Sprache der Zitationen, falls der Stil keine eigene festlegt.
 - `related` enthält die [zugehörigen Artikel](https://lanti.reify.ing/de/docs/library/#related), eine Gruppe pro Zeile.
 
@@ -825,7 +825,7 @@ PDFs, die du selbst hineingezogen hast, haben keine Adresse; die gibst du auf an
 
 ### Mit anderen teilen
 
-Teile den Ordner oder das Git-Repository. An jeder Anmerkung steht, wer sie hinzugefügt hat, mit dem Namen aus „Einstellungen › Allgemein“. Hat das Projekt einen [Zitierstil](https://lanti.reify.ing/de/docs/files/#project), sehen die Zitationen bei allen gleich aus. Weitere Funktionen für die Zusammenarbeit hat Lanti nicht.
+Teile den Ordner oder das Git-Repository. An jeder Anmerkung steht, wer sie hinzugefügt hat, mit dem Namen aus „Einstellungen › Allgemein“. Hat das Projekt einen [Zitierstil](https://lanti.reify.ing/de/docs/styles/#project), sehen die Zitationen bei allen gleich aus. Weitere Funktionen für die Zusammenarbeit hat Lanti nicht.
 
 ### Was nicht mitwandert
 
@@ -902,7 +902,7 @@ lanti lib cite --bibliography --style apa --format markdown \
 lanti lib style search nature
 ```
 
-Der erste Befehl schreibt ein Literaturverzeichnis der genannten Artikel oder, wenn du keine nennst, des ganzen Projekts. Ohne `--style` gilt der Stil des Projekts, sonst APA. Der zweite findet einen Stil anhand seines Namens.
+Der erste Befehl schreibt ein Literaturverzeichnis der genannten Artikel oder, wenn du keine nennst, des ganzen Projekts. Ohne `--style` gilt der Stil des Projekts, sonst APA. Der zweite findet einen [Stil](https://lanti.reify.ing/de/docs/styles/) anhand seines Namens.
 
 ### Dateien lesen und schreiben
 

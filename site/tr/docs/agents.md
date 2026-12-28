@@ -65,7 +65,7 @@ lanti lib cite --bibliography --style apa --format markdown \
 lanti lib style search nature
 ```
 
-İlk komut, belirttiğiniz makalelerin kaynakçasını yazar; hiçbirini belirtmezseniz projenin tamamınınkini yazar. `--style` verilmezse projenin stili, o da yoksa APA kullanılır. İkinci komut bir stili adıyla bulur.
+İlk komut, belirttiğiniz makalelerin kaynakçasını yazar; hiçbirini belirtmezseniz projenin tamamınınkini yazar. `--style` verilmezse projenin stili, o da yoksa APA kullanılır. İkinci komut bir [stili](/tr/docs/styles/) adıyla bulur.
 
 ## Dosyaları okuma ve yazma {#files}
 

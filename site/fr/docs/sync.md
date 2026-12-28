@@ -34,7 +34,7 @@ Les PDF que vous avez glissés vous-même n’ont pas d’adresse : transmettez
 
 ## Partager avec d’autres {#share}
 
-Partagez le dossier ou le dépôt Git. Chaque annotation indique qui l’a ajoutée, avec le nom inscrit dans « Réglages › Général ». Si le projet a un [style de citation](/fr/docs/files/#project), les citations sont les mêmes pour tous. Lanti n’a pas d’autre fonction pour travailler à plusieurs.
+Partagez le dossier ou le dépôt Git. Chaque annotation indique qui l’a ajoutée, avec le nom inscrit dans « Réglages › Général ». Si le projet a un [style de citation](/fr/docs/styles/#project), les citations sont les mêmes pour tous. Lanti n’a pas d’autre fonction pour travailler à plusieurs.
 
 ## Ce qui ne suit pas {#local}
 

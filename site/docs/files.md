@@ -61,7 +61,7 @@ This is `lanti.toml`. Every line is optional, and an empty file will do.
 
 - `name` is what the app calls the project. Without it, that’s the folder’s name.
 - `refs` are the folders with the papers in them.
-- `style` is the citation style, so that everyone who has the project gets the same citations. For a style that doesn’t come with Lanti, put its `.csl` file beside `lanti.toml` and write the file’s name here.
+- `style` is the [citation style](/docs/styles/#project), so that everyone who has the project gets the same citations. For a style that doesn’t come with Lanti, put its `.csl` file beside `lanti.toml` and write the file’s name here.
 - `locale` is the language of citations, for styles that don’t set their own.
 - `related` has the [papers you’ve related](/docs/library/#related), a group to a line.
 

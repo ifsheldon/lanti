@@ -30,7 +30,7 @@ PDF 換過以後，蘭亭會重新尋找標出的原文。如果原文不見了�
 
 ## 可以在 Word 裡引用嗎？ {#word}
 
-可以，貼上就行：選取論文，以你要的樣式拷貝引用或參考文獻表，再貼到 Word 裡。沒有 Word、LibreOffice 或 Google 文件的外掛，所以貼上以後不會自動更新。做法見[引用樣式](/zh-hant/docs/styles/#bibliography)。在 LaTeX、Typst 和 Markdown 裡的用法見[引用](/zh-hant/docs/cite/#write)。
+可以，貼上就行：選取論文，以你要的樣式拷貝引用或參考文獻表，再貼到 Word 裡。沒有 Word、LibreOffice 或 Google 文件的外掛，所以貼上以後不會自動更新。做法見[引文樣式](/zh-hant/docs/styles/#bibliography)。在 LaTeX、Typst 和 Markdown 裡的用法見[引用](/zh-hant/docs/cite/#write)。
 
 ## 有手機版嗎？ {#mobile}
 

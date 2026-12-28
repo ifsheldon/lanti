@@ -93,7 +93,7 @@ When you open the paper again, you’re back where you left off. The papers you�
 
 ### Cite
 
-Back in the library, select the paper and click “Copy BibTeX” or “Copy citation key” in the details on the right, then paste it where you’re writing. For Word, right-click the paper and choose “Copy as › Bibliography”: what you paste is a finished reference. To get the whole project at once, choose “File › Export BibTeX…”. There’s more in [Citing](https://lanti.reify.ing/docs/cite/).
+Back in the library, select the paper and click “Copy BibTeX” or “Copy citation key” in the details on the right, then paste it where you’re writing. For Word, right-click the paper and choose “Copy as › Bibliography”: what you paste is a finished reference. To get the whole project at once, choose “File › Export BibTeX…”. There’s more in [Citing](https://lanti.reify.ing/docs/cite/) and [Citation styles](https://lanti.reify.ing/docs/styles/).
 
 ### Where to go next
 
@@ -144,7 +144,7 @@ lanti lib import zotero
 ### What stays behind
 
 - Items in Zotero’s trash, and feeds.
-- Citation styles you added to Zotero yourself. More than 11,000 come with Lanti. To add another, drop its `.csl` file on the window.
+- Citation styles you added to Zotero yourself. [More than 11,000](https://lanti.reify.ing/docs/styles/) come with Lanti. To add another, drop its `.csl` file on the window.
 - Files that can’t be found. The item still comes over, and the result says what is missing. You can [add them later](#again).
 - Papers your library has already, by DOI or arXiv ID, and for books by ISBN. On the command line, `--force` brings them in anyway.
 
@@ -718,7 +718,7 @@ This is `lanti.toml`. Every line is optional, and an empty file will do.
 
 - `name` is what the app calls the project. Without it, that’s the folder’s name.
 - `refs` are the folders with the papers in them.
-- `style` is the citation style, so that everyone who has the project gets the same citations. For a style that doesn’t come with Lanti, put its `.csl` file beside `lanti.toml` and write the file’s name here.
+- `style` is the [citation style](https://lanti.reify.ing/docs/styles/#project), so that everyone who has the project gets the same citations. For a style that doesn’t come with Lanti, put its `.csl` file beside `lanti.toml` and write the file’s name here.
 - `locale` is the language of citations, for styles that don’t set their own.
 - `related` has the [papers you’ve related](https://lanti.reify.ing/docs/library/#related), a group to a line.
 
@@ -825,7 +825,7 @@ PDFs you dragged in yourself have no address, so send those another way.
 
 ### Share with others
 
-Share the folder or the Git repository. Every annotation says who added it, using the name in “Settings › General”. If the project has a [citation style](https://lanti.reify.ing/docs/files/#project), everyone’s citations look the same. Lanti has no other features for working together.
+Share the folder or the Git repository. Every annotation says who added it, using the name in “Settings › General”. If the project has a [citation style](https://lanti.reify.ing/docs/styles/#project), everyone’s citations look the same. Lanti has no other features for working together.
 
 ### What doesn’t travel
 
@@ -902,7 +902,7 @@ lanti lib cite --bibliography --style apa --format markdown \
 lanti lib style search nature
 ```
 
-The first command writes a bibliography of the papers you name, or of the whole project if you name none. Without `--style` it uses the project’s style, or else APA. The second finds a style by its name.
+The first command writes a bibliography of the papers you name, or of the whole project if you name none. Without `--style` it uses the project’s style, or else APA. The second finds a [style](https://lanti.reify.ing/docs/styles/) by its name.
 
 ### Read and write the files
 

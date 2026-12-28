@@ -65,7 +65,7 @@ lanti lib cite --bibliography --style apa --format markdown \
 lanti lib style search nature
 ```
 
-Der erste Befehl schreibt ein Literaturverzeichnis der genannten Artikel oder, wenn du keine nennst, des ganzen Projekts. Ohne `--style` gilt der Stil des Projekts, sonst APA. Der zweite findet einen Stil anhand seines Namens.
+Der erste Befehl schreibt ein Literaturverzeichnis der genannten Artikel oder, wenn du keine nennst, des ganzen Projekts. Ohne `--style` gilt der Stil des Projekts, sonst APA. Der zweite findet einen [Stil](/de/docs/styles/) anhand seines Namens.
 
 ## Dateien lesen und schreiben {#files}
 

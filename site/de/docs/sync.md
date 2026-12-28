@@ -34,7 +34,7 @@ PDFs, die du selbst hineingezogen hast, haben keine Adresse; die gibst du auf an
 
 ## Mit anderen teilen {#share}
 
-Teile den Ordner oder das Git-Repository. An jeder Anmerkung steht, wer sie hinzugefügt hat, mit dem Namen aus „Einstellungen › Allgemein“. Hat das Projekt einen [Zitierstil](/de/docs/files/#project), sehen die Zitationen bei allen gleich aus. Weitere Funktionen für die Zusammenarbeit hat Lanti nicht.
+Teile den Ordner oder das Git-Repository. An jeder Anmerkung steht, wer sie hinzugefügt hat, mit dem Namen aus „Einstellungen › Allgemein“. Hat das Projekt einen [Zitierstil](/de/docs/styles/#project), sehen die Zitationen bei allen gleich aus. Weitere Funktionen für die Zusammenarbeit hat Lanti nicht.
 
 ## Was nicht mitwandert {#local}
 

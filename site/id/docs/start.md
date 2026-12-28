@@ -89,7 +89,7 @@ Saat dibuka lagi, makalah itu kembali ke tempat terakhir Anda membaca. Makalah y
 
 ## Kutip {#cite}
 
-Kembali ke pustaka, pilih makalahnya, klik “Salin BibTeX” atau “Salin kunci sitasi” di bagian detail di kanan, lalu tempelkan di tulisan Anda. Untuk Word, klik kanan makalahnya dan pilih “Salin sebagai › Daftar pustaka”: yang ditempelkan adalah rujukan yang sudah jadi. Untuk mengambil seluruh proyek sekaligus, pilih “File › Ekspor BibTeX…”. Selengkapnya ada di [Mengutip](/id/docs/cite/).
+Kembali ke pustaka, pilih makalahnya, klik “Salin BibTeX” atau “Salin kunci sitasi” di bagian detail di kanan, lalu tempelkan di tulisan Anda. Untuk Word, klik kanan makalahnya dan pilih “Salin sebagai › Daftar pustaka”: yang ditempelkan adalah rujukan yang sudah jadi. Untuk mengambil seluruh proyek sekaligus, pilih “File › Ekspor BibTeX…”. Selengkapnya ada di [Mengutip](/id/docs/cite/) dan [Gaya sitasi](/id/docs/styles/).
 
 ## Langkah berikutnya {#next}
 

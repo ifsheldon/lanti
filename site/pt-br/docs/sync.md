@@ -34,7 +34,7 @@ Os PDFs que você mesmo arrastou não têm endereço, então envie esses de outr
 
 ## Compartilhe com outras pessoas {#share}
 
-Compartilhe a pasta ou o repositório Git. Cada anotação diz quem a adicionou, com o nome que está em “Ajustes › Geral”. Se o projeto tiver um [estilo de citação](/pt-br/docs/files/#project), as citações saem iguais para todos. O Lanti não tem outros recursos de colaboração.
+Compartilhe a pasta ou o repositório Git. Cada anotação diz quem a adicionou, com o nome que está em “Ajustes › Geral”. Se o projeto tiver um [estilo de citação](/pt-br/docs/styles/#project), as citações saem iguais para todos. O Lanti não tem outros recursos de colaboração.
 
 ## O que não vai junto {#local}
 

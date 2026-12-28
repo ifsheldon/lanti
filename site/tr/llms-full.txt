@@ -93,7 +93,7 @@ Makaleyi yeniden açtığınızda kaldığınız yerden devam edersiniz. Okumakt
 
 ### Atıf yapın
 
-Kitaplığa dönüp makaleyi seçin, sağdaki ayrıntılarda “BibTeX’i kopyala”yı veya “Atıf anahtarını kopyala”yı tıklayın ve yazdığınız yere yapıştırın. Word’de yazıyorsanız makaleyi sağ tıklayıp “Şu biçimde kopyala › Kaynakça” komutunu seçin: yapıştırdığınız, biçimlendirilmiş hazır bir kaynak olur. Projenin tamamını bir kerede almak için “Dosya › BibTeX’i dışa aktar…” komutunu seçin. Daha fazlası [Atıf yapma](https://lanti.reify.ing/tr/docs/cite/) sayfasında.
+Kitaplığa dönüp makaleyi seçin, sağdaki ayrıntılarda “BibTeX’i kopyala”yı veya “Atıf anahtarını kopyala”yı tıklayın ve yazdığınız yere yapıştırın. Word’de yazıyorsanız makaleyi sağ tıklayıp “Şu biçimde kopyala › Kaynakça” komutunu seçin: yapıştırdığınız, biçimlendirilmiş hazır bir kaynak olur. Projenin tamamını bir kerede almak için “Dosya › BibTeX’i dışa aktar…” komutunu seçin. Daha fazlası [Atıf yapma](https://lanti.reify.ing/tr/docs/cite/) ve [Atıf stilleri](https://lanti.reify.ing/tr/docs/styles/) sayfalarında.
 
 ### Sırada ne var?
 
@@ -144,7 +144,7 @@ lanti lib import zotero
 ### Gelmeyenler
 
 - Zotero’nun çöp kutusundaki öğeler ve RSS akışları.
-- Zotero’ya kendi eklediğiniz atıf stilleri. Lanti 11.000’den fazla stille gelir. Başka birini eklemek için `.csl` dosyasını pencereye bırakın.
+- Zotero’ya kendi eklediğiniz atıf stilleri. Lanti [11.000’den fazla stille](https://lanti.reify.ing/tr/docs/styles/) gelir. Başka birini eklemek için `.csl` dosyasını pencereye bırakın.
 - Bulunamayan dosyalar. Öğe yine gelir, eksik dosya sonuçta belirtilir. [Sonradan ekleyebilirsiniz](#again).
 - Kitaplığınızda zaten olan makaleler; bunlar DOI’ye veya arXiv kimliğine, kitaplar ISBN’ye göre saptanır. Komut satırında `--force` bunları da getirir.
 
@@ -718,7 +718,7 @@ Bu, `lanti.toml` dosyasıdır. Her satırı isteğe bağlıdır, boş bir dosya 
 
 - `name`, projenin uygulamadaki adıdır. Yoksa klasörün adı kullanılır.
 - `refs`, makalelerin bulunduğu klasörlerdir.
-- `style`, atıf stilidir; böylece projesi olan herkes aynı atıfları elde eder. Lanti ile gelmeyen bir stil için `.csl` dosyasını `lanti.toml` dosyasının yanına koyun ve buraya dosyanın adını yazın.
+- `style`, [atıf stilidir](https://lanti.reify.ing/tr/docs/styles/#project); böylece projesi olan herkes aynı atıfları elde eder. Lanti ile gelmeyen bir stil için `.csl` dosyasını `lanti.toml` dosyasının yanına koyun ve buraya dosyanın adını yazın.
 - `locale`, kendi dilini belirlemeyen stillerde atıfların dilidir.
 - `related`, [ilişkilendirdiğiniz makaleleri](https://lanti.reify.ing/tr/docs/library/#related) içerir, her satırda bir grup.
 
@@ -825,7 +825,7 @@ Kendiniz sürüklediğiniz PDF’lerin adresi yoktur, onları başka bir yolla g
 
 ### Başkalarıyla paylaşma
 
-Klasörü veya Git deposunu paylaşın. Her ek açıklamada ekleyenin adı yazar; bu ad “Ayarlar › Genel” bölümündeki addır. Projenin bir [atıf stili](https://lanti.reify.ing/tr/docs/files/#project) varsa herkesin atıfları aynı görünür. Lanti’de birlikte çalışmaya yönelik başka bir özellik yoktur.
+Klasörü veya Git deposunu paylaşın. Her ek açıklamada ekleyenin adı yazar; bu ad “Ayarlar › Genel” bölümündeki addır. Projenin bir [atıf stili](https://lanti.reify.ing/tr/docs/styles/#project) varsa herkesin atıfları aynı görünür. Lanti’de birlikte çalışmaya yönelik başka bir özellik yoktur.
 
 ### Taşınmayanlar
 
@@ -902,7 +902,7 @@ lanti lib cite --bibliography --style apa --format markdown \
 lanti lib style search nature
 ```
 
-İlk komut, belirttiğiniz makalelerin kaynakçasını yazar; hiçbirini belirtmezseniz projenin tamamınınkini yazar. `--style` verilmezse projenin stili, o da yoksa APA kullanılır. İkinci komut bir stili adıyla bulur.
+İlk komut, belirttiğiniz makalelerin kaynakçasını yazar; hiçbirini belirtmezseniz projenin tamamınınkini yazar. `--style` verilmezse projenin stili, o da yoksa APA kullanılır. İkinci komut bir [stili](https://lanti.reify.ing/tr/docs/styles/) adıyla bulur.
 
 ### Dosyaları okuma ve yazma
 

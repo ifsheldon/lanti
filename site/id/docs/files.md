@@ -61,7 +61,7 @@ Ini file `lanti.toml`. Setiap barisnya opsional, dan file kosong pun cukup.
 
 - `name` adalah nama proyek di aplikasi. Jika tidak ada, yang dipakai adalah nama foldernya.
 - `refs` adalah folder-folder tempat makalah berada.
-- `style` adalah gaya sitasi, supaya semua orang yang punya proyek ini mendapat sitasi yang sama. Untuk gaya yang tidak dibawa Lanti, letakkan file `.csl`-nya di samping `lanti.toml` dan tulis nama filenya di sini.
+- `style` adalah [gaya sitasi](/id/docs/styles/#project), supaya semua orang yang punya proyek ini mendapat sitasi yang sama. Untuk gaya yang tidak dibawa Lanti, letakkan file `.csl`-nya di samping `lanti.toml` dan tulis nama filenya di sini.
 - `locale` adalah bahasa sitasi, untuk gaya yang tidak menentukan bahasanya sendiri.
 - `related` berisi [makalah yang saling terkait](/id/docs/library/#related), satu kelompok per baris.
 

@@ -34,7 +34,7 @@ PDF yang Anda seret sendiri tidak punya alamat, jadi kirimkan dengan cara lain.
 
 ## Berbagi dengan orang lain {#share}
 
-Bagikan foldernya atau repositori Git-nya. Setiap anotasi mencantumkan siapa yang menambahkannya, dengan nama di “Pengaturan › Umum”. Jika proyek punya [gaya sitasi](/id/docs/files/#project), sitasi semua orang tampak sama. Lanti tidak punya fitur kerja sama lainnya.
+Bagikan foldernya atau repositori Git-nya. Setiap anotasi mencantumkan siapa yang menambahkannya, dengan nama di “Pengaturan › Umum”. Jika proyek punya [gaya sitasi](/id/docs/styles/#project), sitasi semua orang tampak sama. Lanti tidak punya fitur kerja sama lainnya.
 
 ## Yang tidak ikut {#local}
 

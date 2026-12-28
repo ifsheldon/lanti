@@ -61,7 +61,7 @@ Das ist `lanti.toml`. Jede Zeile ist optional, auch eine leere Datei genügt.
 
 - `name` ist der Name des Projekts in der App. Fehlt er, gilt der Name des Ordners.
 - `refs` sind die Ordner, in denen die Artikel liegen.
-- `style` ist der Zitierstil. So bekommen alle, die das Projekt haben, dieselben Zitationen. Für einen Stil, den Lanti nicht mitbringt, legst du seine `.csl`-Datei neben `lanti.toml` und schreibst hier ihren Namen hin.
+- `style` ist der [Zitierstil](/de/docs/styles/#project). So bekommen alle, die das Projekt haben, dieselben Zitationen. Für einen Stil, den Lanti nicht mitbringt, legst du seine `.csl`-Datei neben `lanti.toml` und schreibst hier ihren Namen hin.
 - `locale` ist die Sprache der Zitationen, falls der Stil keine eigene festlegt.
 - `related` enthält die [zugehörigen Artikel](/de/docs/library/#related), eine Gruppe pro Zeile.
 

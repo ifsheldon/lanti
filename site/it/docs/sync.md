@@ -34,7 +34,7 @@ I PDF che hai trascinato tu non hanno un indirizzo, quindi mandali in un altro m
 
 ## Condividere con altri {#share}
 
-Condividi la cartella o il repository Git. Ogni annotazione dice chi l’ha aggiunta, con il nome indicato in “Impostazioni › Generali”. Se il progetto ha uno [stile di citazione](/it/docs/files/#project), le citazioni sono uguali per tutti. Lanti non ha altre funzioni per lavorare insieme.
+Condividi la cartella o il repository Git. Ogni annotazione dice chi l’ha aggiunta, con il nome indicato in “Impostazioni › Generali”. Se il progetto ha uno [stile di citazione](/it/docs/styles/#project), le citazioni sono uguali per tutti. Lanti non ha altre funzioni per lavorare insieme.
 
 ## Che cosa non si sposta {#local}
 
