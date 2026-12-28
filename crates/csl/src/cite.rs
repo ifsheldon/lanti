@@ -490,11 +490,27 @@ impl Engine {
         c
     }
 
+    /// `2020a, 2020b`, whichever was cited first: cites next to each other that only the letter tells apart,
+    /// and that the style's own order leaves as they were. One with words of its own around it stays too.
+    fn letters_in_order(&self, mut list: Vec<(Keys, Cite)>) -> Vec<Cite> {
+        let of = |c: &Cite| self.registry.entries.get(c.item).and_then(|e| Some(((e.group, &e.config.names, &e.config.givens), e.config.year_suffix?)));
+        let alike = |a: &(Keys, Cite), b: &(Keys, Cite)| of(&a.1).zip(of(&b.1)).is_some_and(|(a, b)| a.0 == b.0) && self.compare(&a.0, &b.0, |_| false).is_eq();
+        for run in list.chunk_by_mut(alike) {
+            let letter = |c: &Cite| of(c).map(|(_, letter)| letter);
+            // A letter there twice is from two series: `Smith, Jones & Brown 1986a`, `Smith, Jones, Brown, et al. 1986a`.
+            let twice = |i: usize, c: &Cite| run.iter().take(i).any(|(_, b)| b.item != c.item && letter(b) == letter(c));
+            if run.iter().enumerate().all(|(i, (_, c))| c.prefix.is_empty() && c.suffix.is_empty() && !twice(i, c)) {
+                run.sort_by_key(|(_, c)| letter(c));
+            }
+        }
+        list.into_iter().map(|(_, c)| c).collect()
+    }
+
     /// Puts a citation's cites in the order the style wants.
     fn sorted(&mut self, cites: Vec<Cite>, group: bool) -> Vec<Cite> {
         let style = Rc::clone(&self.style);
         if cites.len() < 2 || style.citation.sort.is_empty() {
-            return cites;
+            return self.letters_in_order(cites.into_iter().map(|c| (Keys::default(), c)).collect());
         }
         let mut down: Vec<bool> = style.citation.sort.iter().map(|k| k.descending).collect();
         let mut list: Vec<(Keys, Cite)> = cites.into_iter().map(|c| (self.sort_keys(c.item, Area::CitationSort), c)).collect();
@@ -523,7 +539,13 @@ impl Engine {
             }
         }
         list.sort_by(|a, b| self.compare(&a.0, &b.0, |i| down.get(i).copied().unwrap_or(false)));
-        list.into_iter().map(|(_, c)| c).collect()
+        if group {
+            // The place it was given among the others isn't the style's word.
+            for (keys, _) in &mut list {
+                keys.remove(0);
+            }
+        }
+        self.letters_in_order(list)
     }
 
     /// One citation by itself, its cites' positions as they are given (`makeCitationCluster`). Zotero writes
