@@ -105,6 +105,10 @@ def inline(text):
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
     # Markdown wants the space there; after a Chinese full stop or colon it would be a gap.
     text = re.sub(r"([。：]</b>) ", r"\1", text)
+    # Spaces no line may end at: inside French quotation marks and before the marks French sets one
+    # before, before the "…" of a German menu item, before a dash.
+    text = re.sub("(?<=«) | (?=[»:…—])", "\u00a0", text)
+    text = re.sub(" (?=[;?!])", "\u202f", text)
     # A link's text can hold code, so what was kept can be inside what was kept.
     while "\0" in text:
         text = re.sub(r"\0(\d+)\0", lambda m: kept[int(m[1])], text)
