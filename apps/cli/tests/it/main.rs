@@ -40,5 +40,6 @@ mod state;
 mod signatures;
 mod synctex;
 mod takeoff;
+mod test_dirs;
 mod text_edit;
 mod update;

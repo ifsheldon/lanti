@@ -144,6 +144,9 @@ pub mod mark_color;
 pub mod page_color;
 pub mod tab;
 pub mod task;
+#[cfg(test)]
+#[path = "../../cli/tests/it/test_dirs.rs"]
+mod test_dirs;
 pub mod theme_color;
 pub mod tiles;
 pub mod together;
