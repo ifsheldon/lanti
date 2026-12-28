@@ -235,10 +235,9 @@ fn entries(s: &App, d: &Doc, k: &Kit, dark: bool, table_w: f32) -> El {
     table::laid(tb, s, k)
 }
 
-/// How wide column `c` is with every entry the file `id` lists shown whole: scrolled out of view
-/// or not.
-pub fn widest(s: &App, id: u64, c: Column, k: &Kit) -> f32 {
-    let Some((d, held)) = s.library.files.open.iter().find(|d| d.id == id).and_then(|d| Some((d, d.content.as_ref()?))) else { return 0.0 };
+/// How wide each entry the file `id` lists is in column `c`, scrolled out of view or not.
+pub fn widths(s: &App, id: u64, c: Column, k: &Kit) -> Vec<f32> {
+    let Some((d, held)) = s.library.files.open.iter().find(|d| d.id == id).and_then(|d| Some((d, d.content.as_ref()?))) else { return Vec::new() };
     let look = table::style(k);
     let mark = if d.here.is_empty() { 0.0 } else { MARK + MARK_GAP };
     let width = |at: usize| {
@@ -249,7 +248,7 @@ pub fn widest(s: &App, id: u64, c: Column, k: &Kit) -> f32 {
             c => columns::measure(&columns::said(r, item, c, None), look.font),
         }
     };
-    d.visible.iter().map(|&at| width(at)).fold(0.0, f32::max)
+    d.visible.iter().map(|&at| width(at)).collect()
 }
 
 /// What a right-click on an entry offers, for all those selected.

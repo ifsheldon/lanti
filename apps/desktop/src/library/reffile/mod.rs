@@ -27,7 +27,7 @@ pub use doc::Doc;
 pub use entries::*;
 pub use save::*;
 pub use tabs::*;
-pub use view::{body, offers, save_columns, usual_columns, widest};
+pub use view::{body, offers, save_columns, usual_columns, widths};
 
 use super::backend::moved;
 use super::backend::watched_files::WatchedFiles;

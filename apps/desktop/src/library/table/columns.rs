@@ -167,21 +167,33 @@ pub fn said<'a>(r: &'a Listing, item: &'a Item, c: Column, read: Option<i64>) ->
 
 // ---- Fitting ----
 
-/// Make each of `columns` as wide as its widest row in the whole list, scrolled out of view or
-/// not, and its header. Rune's own fit measures only the rows on screen in a list this long.
+/// The width that shows nine in ten of `widths` whole: of a hundred, the tenth widest. As wide as
+/// the widest, one title that runs on for two lines would push every other column out of view. A
+/// row with nothing in the column (0) isn't counted: tags that few items have still show.
+fn usual_width(mut widths: Vec<f32>) -> f32 {
+    widths.retain(|w| *w > 0.0);
+    match widths.len().div_ceil(10) {
+        0 => 0.0,
+        nth => *widths.select_nth_unstable_by(nth - 1, |a, b| b.total_cmp(a)).1,
+    }
+}
+
+/// Make each of `columns` as wide as nine in ten of its rows need ([`usual_width`]) in the whole
+/// list, scrolled out of view or not, and its header. Rune's own fit measures only the rows on
+/// screen in a list this long.
 fn fit(s: &mut App, whose: Whose, columns: &[Column]) {
     let t0 = rune::time::now();
     let k = crate::chrome::kit(false);
     let widths: Vec<(Column, f32)> = columns
         .iter()
         .map(|&c| {
-            let widest = match whose {
-                Whose::Library => items::widest(&s.library, c, k),
-                Whose::File(id) => reffile::widest(s, id, c, k),
-            };
+            let usual = usual_width(match whose {
+                Whose::Library => items::widths(&s.library, c, k),
+                Whose::File(id) => reffile::widths(s, id, c, k),
+            });
             // The header with room for its sort arrow, so sorting by it later doesn't cut it.
             let header = measure(name(c), k.ty.small_medium) + 16.0;
-            (c, (widest.max(header) + 2.0 * CELL_PAD).ceil())
+            (c, (usual.max(header) + 2.0 * CELL_PAD).ceil())
         })
         .collect();
     if s.library.backend.trace {

@@ -145,9 +145,9 @@ pub fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
     table::laid(tb, s, k)
 }
 
-/// How wide column `c` is with every item it lists shown whole: scrolled out of view or not.
-pub fn widest(st: &State, c: Column, k: &Kit) -> f32 {
-    let Some(d) = &st.data else { return 0.0 };
+/// How wide each item listed is in column `c`, scrolled out of view or not.
+pub fn widths(st: &State, c: Column, k: &Kit) -> Vec<f32> {
+    let Some(d) = &st.data else { return Vec::new() };
     let font = if c == Column::Title { table::title_font(k) } else { table::style(k).font };
     let width = |ix: usize| match c {
         Column::Title => UNREAD_MARK_W + if links::where_it_is(st, &d.lib.items[ix]).is_some() { links::MARK_W } else { 0.0 } + columns::measure(&d.rows[ix].title, font) + if d.rows[ix].incomplete { 20.0 } else { 0.0 },
@@ -155,7 +155,7 @@ pub fn widest(st: &State, c: Column, k: &Kit) -> f32 {
         Column::Attachment => 14.0,
         c => columns::measure(&columns::cell_text(st, d, ix, c), font),
     };
-    st.visible.iter().map(|&ix| width(ix)).fold(0.0, f32::max)
+    st.visible.iter().map(|&ix| width(ix)).collect()
 }
 
 fn chip_text_width(t: &str) -> f32 {
