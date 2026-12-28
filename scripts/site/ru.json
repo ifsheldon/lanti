@@ -60,7 +60,6 @@
   "foot": "<span class=\"p\">©2026 Reifying.</span> <span class=\"p\">Открытый исходный код под лицензией <a href=\"https://github.com/ifsheldon/lanti/blob/lanti/LICENSE\">AGPL-3.0</a>.</span> <span class=\"p\">Программа просмотра основана на <a href=\"https://anoma.ly/darkline/\">Darkline</a>.</span>",
   "download_title": "Скачать Lanti",
   "download_about": "Скачать Lanti для macOS, Windows и Linux",
-  "download_line": "Версия {version}. Это ранняя версия, поэтому храните резервную копию библиотеки.",
   "download_ask": "Попросите своего ИИ-агента установить Lanti:",
   "mac_line": "Для Mac с чипом Apple и macOS 13 или новее. В комплекте есть расширение для Safari: один раз откройте Lanti, а затем включите расширение в настройках Safari.",
   "mac_get": "Скачать для macOS",

@@ -60,7 +60,6 @@
   "foot": "<span class=\"p\">©2026 Reifying.</span> <span class=\"p\">Bersumber terbuka dengan lisensi <a href=\"https://github.com/ifsheldon/lanti/blob/lanti/LICENSE\">AGPL-3.0</a>.</span> <span class=\"p\">Pembaca PDF berbasis <a href=\"https://anoma.ly/darkline/\">Darkline</a>.</span>",
   "download_title": "Unduh Lanti",
   "download_about": "Unduh Lanti untuk macOS, Windows, dan Linux",
-  "download_line": "Versi {version}. Ini masih versi awal, jadi simpan cadangan pustaka Anda.",
   "download_ask": "Minta agen AI Anda menginstal Lanti:",
   "mac_line": "Untuk Mac dengan Apple silicon, macOS 13 atau yang lebih baru. Ekstensi Safari sudah termasuk: buka Lanti sekali, lalu aktifkan ekstensinya di pengaturan Safari.",
   "mac_get": "Unduh untuk macOS",

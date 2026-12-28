@@ -60,7 +60,6 @@
   "foot": "<span class=\"p\">©2026 Reifying，</span><span class=\"p\">以 <a href=\"https://github.com/ifsheldon/lanti/blob/lanti/LICENSE\">AGPL-3.0</a> 授權開源。</span><span class=\"p\">閱讀器以 <a href=\"https://anoma.ly/darkline/\">Darkline</a> 為基礎。</span>",
   "download_title": "下載蘭亭",
   "download_about": "下載蘭亭：macOS、Windows 和 Linux",
-  "download_line": "版本 {version}。這是早期版本，請為文獻庫留一份備份。",
   "download_ask": "請你的 AI agent 來裝：",
   "mac_line": "需要 Apple 晶片的 Mac，macOS 13 或以上版本。App 裡附有 Safari 延伸功能：先打開一次蘭亭，再到 Safari 的設定裡啟用。",
   "mac_get": "下載 macOS 版",

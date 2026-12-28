@@ -60,7 +60,6 @@
   "foot": "<span class=\"p\">©2026 Reifying.</span> <span class=\"p\"><a href=\"https://github.com/ifsheldon/lanti/blob/lanti/LICENSE\">AGPL-3.0</a> lisanslı açık kaynak yazılım.</span> <span class=\"p\">PDF okuyucusu <a href=\"https://anoma.ly/darkline/\">Darkline</a> tabanlıdır.</span>",
   "download_title": "Lanti’yi indirin",
   "download_about": "Lanti’yi macOS, Windows ve Linux için indirin",
-  "download_line": "Sürüm {version}. Bu erken bir sürüm; kitaplığınızın bir kopyasını saklayın.",
   "download_ask": "Lanti’yi yapay zekâ aracınıza yükletin:",
   "mac_line": "Apple Silicon yongalı ve macOS 13 veya sonrasını kullanan Mac’ler için. Safari uzantısı da içindedir: Lanti’yi bir kez açın, sonra uzantıyı Safari’nin ayarlarından etkinleştirin.",
   "mac_get": "macOS için indir",

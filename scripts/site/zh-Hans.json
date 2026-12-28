@@ -60,7 +60,6 @@
   "foot": "<span class=\"p\">©2026 Reifying，</span><span class=\"p\">以 <a href=\"https://github.com/ifsheldon/lanti/blob/lanti/LICENSE\">AGPL-3.0</a> 许可开源。</span><span class=\"p\">阅读器基于 <a href=\"https://anoma.ly/darkline/\">Darkline</a>。</span>",
   "download_title": "下载兰亭",
   "download_about": "下载兰亭：macOS、Windows 和 Linux",
-  "download_line": "版本 {version}。这是早期版本，请给文献库留一份备份。",
   "download_ask": "让你的智能体来装：",
   "mac_line": "需要 Apple 芯片的 Mac，macOS 13 或更新。应用里带着 Safari 扩展，打开一次兰亭，再到 Safari 的设置里勾上。",
   "mac_get": "下载 macOS 版",

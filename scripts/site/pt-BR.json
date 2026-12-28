@@ -60,7 +60,6 @@
   "foot": "<span class=\"p\">©2026 Reifying.</span> <span class=\"p\">Código aberto sob a licença <a href=\"https://github.com/ifsheldon/lanti/blob/lanti/LICENSE\">AGPL-3.0</a>.</span> <span class=\"p\">Leitor baseado no <a href=\"https://anoma.ly/darkline/\">Darkline</a>.</span>",
   "download_title": "Baixar o Lanti",
   "download_about": "Baixe o Lanti para macOS, Windows e Linux",
-  "download_line": "Versão {version}. O Lanti ainda está no começo, então guarde uma cópia da sua biblioteca.",
   "download_ask": "Peça ao seu agente de IA para instalar o Lanti:",
   "mac_line": "Para Macs com Apple Silicon e macOS 13 ou posterior. Vem com uma extensão para o Safari: abra o Lanti uma vez e depois ative-a nos ajustes do Safari.",
   "mac_get": "Baixar para macOS",

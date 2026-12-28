@@ -60,7 +60,6 @@
   "foot": "<span class=\"p\">©2026 Reifying.</span> <span class=\"p\"><a href=\"https://github.com/ifsheldon/lanti/blob/lanti/LICENSE\">AGPL-3.0</a> 라이선스의 오픈 소스입니다.</span> <span class=\"p\">리더는 <a href=\"https://anoma.ly/darkline/\">Darkline</a>을 바탕으로 만들었습니다.</span>",
   "download_title": "Lanti 다운로드",
   "download_about": "macOS, Windows, Linux용 Lanti 다운로드",
-  "download_line": "버전 {version}. 아직 초기 버전이니 라이브러리를 따로 백업해 두세요.",
   "download_ask": "에이전트에게 설치를 맡기려면 이렇게 말하세요.",
   "mac_line": "Apple Silicon이 탑재된 Mac과 macOS 13 이상이 필요합니다. Safari 확장 프로그램이 함께 들어 있습니다. Lanti를 한 번 연 다음 Safari 설정에서 켜세요.",
   "mac_get": "macOS용 다운로드",

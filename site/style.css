@@ -265,7 +265,6 @@ section.part { padding: 140px 0; }
 .page { max-width: 720px; padding: 72px 0 140px; }
 .page h1, .docs h1 { font-size: clamp(36px, 5vw, 56px); margin-bottom: 24px; }
 .page p + p { margin-top: 14px; }
-.page .line + p { margin-top: 32px; }
 .page > * + p, .page > * + pre { margin-top: 16px; }
 .page .button { margin: 6px 0 0; margin-inline-end: 20px; }
 .page .other { display: inline-block; margin-top: 12px; white-space: nowrap; }

@@ -60,7 +60,6 @@
   "foot": "<span class=\"p\">‎©2026 Reifying‏.</span> <span class=\"p\">مفتوح المصدر بموجب رخصة <a href=\"https://github.com/ifsheldon/lanti/blob/lanti/LICENSE\">AGPL-3.0</a>.</span> <span class=\"p\">القارئ مبني على <a href=\"https://anoma.ly/darkline/\">Darkline</a>.</span>",
   "download_title": "تنزيل Lanti",
   "download_about": "تنزيل Lanti لأنظمة macOS وWindows وLinux",
-  "download_line": "الإصدار {version}. هذا إصدار مبكر، فاحتفظ بنسخة من مكتبتك.",
   "download_ask": "اطلب من وكيلك أن يثبّت Lanti:",
   "mac_line": "لأجهزة Mac المزوّدة بمعالج Apple، بنظام macOS 13 أو أحدث. يأتي معه ملحق لمتصفح Safari: افتح Lanti مرة واحدة، ثم فعّل الملحق في إعدادات Safari.",
   "mac_get": "تنزيل لنظام macOS",

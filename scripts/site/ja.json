@@ -60,7 +60,6 @@
   "foot": "<span class=\"p\">©2026 Reifying.</span> <span class=\"p\"><a href=\"https://github.com/ifsheldon/lanti/blob/lanti/LICENSE\">AGPL-3.0</a>のオープンソースソフトウェアです。</span><span class=\"p\">リーダーは<a href=\"https://anoma.ly/darkline/\">Darkline</a>をもとにしています。</span>",
   "download_title": "Lantiをダウンロード",
   "download_about": "macOS、Windows、Linux版のLantiをダウンロード",
-  "download_line": "バージョン{version}。まだ初期のバージョンなので、ライブラリのバックアップを取っておいてください。",
   "download_ask": "AIエージェントに頼んでインストールするには：",
   "mac_line": "Appleシリコン搭載のMac、macOS 13以降に対応しています。Safari用の拡張機能も付属します。Lantiを一度開いてから、Safariの設定でオンにしてください。",
   "mac_get": "macOS版をダウンロード",
