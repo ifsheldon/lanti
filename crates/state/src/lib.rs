@@ -24,7 +24,7 @@ use engine::{Db, Val};
 use lanti_files::dirs::app_state_dir;
 use lanti_library::combine::MainPdf;
 use lanti_library::kept::{Kept, Of};
-use lanti_library::reading::{RECENT_SEARCHES, read_elsewhere, reading_status};
+use lanti_library::reading::{RECENT_SEARCHES, StatusChange, read_elsewhere, reading_status};
 use lanti_library::time::now;
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -315,19 +315,26 @@ impl Store {
         Ok(())
     }
 
-    /// The PDFs `of` are one work's now, whose own is `to`: that has been read as far as any of them was. What `to`'s was, when that
-    /// changed it, for [`Store::set_status`] to take it back.
-    pub fn read_as_far(&self, project: &Path, of: &[MainPdf], to: &str) -> Result<Option<ReadingStatus>> {
+    /// The PDFs `of` are one work's now, whose own is `to`: that has been read as far as any of them
+    /// was. [`Store::read_as_before`] takes it back.
+    pub fn read_as_far(&self, project: &Path, of: &[MainPdf], to: &str) -> Result<StatusChange> {
         self.db.tx(|_| {
             let seen = self.seen_at(project)?.unwrap_or(i64::MAX);
             let status = |hash: &str, added| Ok(reading_status(self.attachment(hash)?.map(|a| a.status), added, seen));
             let was = status(to, of.iter().find(|p| p.hash == to).and_then(|p| p.added))?;
-            let furthest = of.iter().map(|p| status(&p.hash, p.added)).collect::<Result<Vec<_>>>()?.into_iter().max().unwrap_or(was);
+            let now = of.iter().map(|p| status(&p.hash, p.added)).collect::<Result<Vec<_>>>()?.into_iter().max().unwrap_or(was);
             // Written even when it is the same by the rule for one never opened: that goes by when
             // the item came in, which may be another day now.
-            self.set_status(to, furthest)?;
-            Ok((furthest != was).then_some(was))
+            self.set_status(to, now)?;
+            Ok(StatusChange { was, now })
         })
+    }
+
+    /// The PDF `hash`, which [`Store::read_as_far`] did that to, is no longer of several works: its
+    /// status is what it was, unless something has said another since.
+    pub fn read_as_before(&self, hash: &str, change: StatusChange) -> Result<()> {
+        self.db.exec("UPDATE attachment SET status = ?2 WHERE hash = ?1 AND status = ?3", vec![hash.into(), change.was.as_str().into(), change.now.as_str().into()])?;
+        Ok(())
     }
 
     /// Record that the attachment was opened now: it moves to the front of the recent ones.

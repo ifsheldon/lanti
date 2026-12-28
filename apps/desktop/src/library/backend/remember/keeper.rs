@@ -38,6 +38,13 @@ impl Keeper {
         }
     }
 
+    /// The status the store has of the attachment `now`, to the question `asked`.
+    fn status(&self, asked: u64, now: Option<lanti_state::AttachmentState>) {
+        if let Some((hash, kept)) = now.map(row) {
+            self.reply(Reply::Status { asked, hash, kept });
+        }
+    }
+
     fn renew(&mut self, moved: &Path) {
         tracing::warn!("the app's state store was damaged: moved aside to {}, starting a new one", moved.display());
         self.renewed = true;
@@ -113,6 +120,17 @@ pub(super) fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>
                     pages.iter().filter_map(|r| s.attachment(&r.hash).transpose()).collect::<lanti_state::Result<Vec<_>>>()
                 });
                 kept.map(|all| k.reply(Reply::ReadTo(all.into_iter().map(row).collect())))
+            }
+            Cmd::ReadAsFar { asked, root, of, to, stored } => {
+                let done = k.with("how far a merged item was read", |s| Ok((s.read_as_far(&root, &of, &to)?, s.attachment(&to)?)));
+                done.map(|(change, now)| {
+                    stored.set(change).unwrap_or_default();
+                    k.status(asked, now);
+                })
+            }
+            Cmd::ReadAsBefore { asked, to, stored } => {
+                let now = stored.get().and_then(|c| k.with("how far an item was read before a merge", |s| s.read_as_before(&to, *c).and_then(|()| s.attachment(&to))));
+                now.map(|now| k.status(asked, now))
             }
             Cmd::Search(p, q) => k.with("a search", |s| s.record_search(&p, &q)),
             Cmd::Searches(p) => k.with("the recent searches", |s| s.recent_searches(&p)).map(|list| k.reply(Reply::Searches(p, list))),

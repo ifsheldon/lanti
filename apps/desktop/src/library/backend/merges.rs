@@ -33,8 +33,8 @@ pub struct One {
     /// The originals' PDFs, and the hash of the one's: how far they were read.
     read: Vec<MainPdf>,
     pdf: Option<String>,
-    /// What the reading status of its PDF was, when that is another now.
-    status: Option<(String, remember::Status)>,
+    /// How far its PDF is said to have been read since.
+    as_far: Option<remember::AsFar>,
 }
 
 /// One whose originals are on their way to the trash.
@@ -52,7 +52,7 @@ impl Merge {
         let project = Project::open(&self.root, crate::brand::PROJECT_FILE)?;
         let plan = combine::plan(&project, &self.sources, &self.choice)?;
         let merged = plan.apply()?;
-        Ok(Box::new(One { merged, read: plan.read, pdf: plan.pdf, status: None }))
+        Ok(Box::new(One { merged, read: plan.read, pdf: plan.pdf, as_far: None }))
     }
 }
 
@@ -87,7 +87,7 @@ impl Backend {
             let moved = Moved { folders: one.merged.moved(), names: one.merged.keys().map(|k| Move { from: name(k), to: name(&one.merged.key) }).collect(), ..Moved::default() };
             self.unlinked(to, &one.merged.unlinked);
             if let Some(pdf) = one.pdf.take() {
-                one.status = remember::read_as_far(self, root, &one.read, &pdf).map(|was| (pdf, was));
+                one.as_far = Some(remember::read_as_far(self, root, std::mem::take(&mut one.read), pdf));
             }
             let (words, dirs) = (one.words(), one.dirs());
             // Before what moved is told: what could be undone before stays about the originals.
@@ -117,8 +117,8 @@ impl Backend {
     fn apart(&self, one: &One) {
         let (m, root) = (&one.merged, one.merged.root());
         self.own(one.dirs());
-        if let Some((pdf, was)) = &one.status {
-            remember::put_status(self, pdf, *was);
+        if let Some(done) = &one.as_far {
+            remember::read_as_before(self, done);
         }
         let name = |key: &str| (root.to_path_buf(), What::Item(key.to_string()));
         let names = if m.keys().any(|k| k == m.key) { Vec::new() } else { vec![Move { from: name(&m.key), to: name(m.base()) }] };

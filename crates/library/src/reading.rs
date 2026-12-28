@@ -34,6 +34,14 @@ impl ReadingStatus {
     }
 }
 
+/// A paper's status before something that may have made it another, and after: for that to be taken
+/// back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StatusChange {
+    pub was: ReadingStatus,
+    pub now: ReadingStatus,
+}
+
 /// How many recent searches are kept for a project.
 pub const RECENT_SEARCHES: usize = 20;
 

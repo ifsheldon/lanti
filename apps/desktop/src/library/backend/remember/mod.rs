@@ -41,11 +41,13 @@ use super::{Backend, News, moved};
 use crate::app::App;
 use crate::tab::Fit;
 use lanti_library::combine::MainPdf;
+use lanti_library::reading::StatusChange;
 use lanti_library::{kept, reading};
 use rune::Tx;
 use rune::time::Instant;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::Duration;
 
@@ -70,6 +72,12 @@ enum Cmd {
     Status(String, Status),
     Opened(String),
     Keep(Vec<kept::Kept>),
+    /// The PDFs `of`, of the project at `root`, are one work's now, whose own is `to`
+    /// (`Store::read_as_far`). What that did goes into `stored`.
+    ReadAsFar { asked: u64, root: PathBuf, of: Vec<MainPdf>, to: String, stored: Stored },
+    /// What went into `stored` is taken back (`Store::read_as_before`). Sent after the other, so
+    /// that is done by then.
+    ReadAsBefore { asked: u64, to: String, stored: Stored },
     /// Attachments of a project's items, as last read in Zotero.
     #[cfg(not(target_arch = "wasm32"))]
     ReadTo(PathBuf, Vec<lanti_library_zotero::ReadAt>),
@@ -88,6 +96,8 @@ enum Reply {
     Opened(Vec<(String, Kept)>),
     /// What the store has of those of [`Cmd::ReadTo`] now.
     ReadTo(Vec<(String, Kept)>),
+    /// What it has of the one it was asked about, by [`Cmd::ReadAsFar`] or [`Cmd::ReadAsBefore`].
+    Status { asked: u64, hash: String, kept: Kept },
     /// The store can't be had: the log says why.
     Unavailable,
     /// It was damaged: a new one is in its place.
@@ -96,6 +106,9 @@ enum Reply {
     FirstSeen(PathBuf, i64),
     Hashed(PathBuf, Option<String>),
 }
+
+/// What the store made of a status, once its thread has got to it.
+type Stored = Arc<OnceLock<StatusChange>>;
 
 /// Why there is no store.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -118,6 +131,10 @@ pub struct Remember {
     /// The store was damaged and a new one made, not said yet.
     renewed: bool,
     kept: HashMap<String, Kept>,
+    /// The attachments whose status the store was asked for, each with the number of the last time;
+    /// not those that have got another here since.
+    asked_status: HashMap<String, u64>,
+    questions: u64,
     searches: HashMap<PathBuf, Vec<String>>,
     asked: HashSet<PathBuf>,
     /// When the store first saw each project (Unix seconds), by root, once it has said.
@@ -156,6 +173,22 @@ impl Remember {
         if let Some(tx) = &self.tx {
             tx.send(c).unwrap_or_default();
         }
+    }
+
+    /// The status of the attachment `hash` is `st`, here and in the store.
+    fn set_status(&mut self, hash: &str, st: Status) {
+        self.kept.entry(hash.to_string()).or_default().status = st;
+        self.asked_status.remove(hash);
+        self.rev += 1;
+        self.send(Cmd::Status(hash.to_string(), st));
+    }
+
+    /// The number of a question to the store about the status of `hash`: only the answer to the last
+    /// one counts.
+    fn ask_status(&mut self, hash: &str) -> u64 {
+        self.questions += 1;
+        self.asked_status.insert(hash.to_string(), self.questions);
+        self.questions
     }
 
     /// The reading status of the attachment with this hash, its item in the project at `root`
@@ -289,7 +322,7 @@ impl Remember {
         // An unread one becomes reading. One that was there before the project was first seen
         // stays read, written as such: the row `Opened` makes would otherwise say unread.
         if first || fresh == Some(Status::Read) {
-            self.send(Cmd::Status(hash.to_string(), k.status));
+            self.set_status(hash, k.status);
         }
         self.rev += 1;
         k
@@ -357,6 +390,12 @@ impl Backend {
                     // One known here is as the UI left it, perhaps since that was sent.
                     for (h, k) in kept {
                         r.kept.entry(h).and_modify(|ui| ui.place = ui.place.or(k.place)).or_insert(k);
+                    }
+                }
+                Reply::Status { asked, hash, kept } => {
+                    if r.asked_status.get(&hash) == Some(&asked) {
+                        r.asked_status.remove(&hash);
+                        r.kept.entry(hash).and_modify(|ui| ui.status = kept.status).or_insert(kept);
                     }
                 }
                 Reply::FirstSeen(root, t) => {
@@ -429,28 +468,53 @@ pub fn set_status(s: &mut App, hash: &str, st: Status) {
 }
 
 pub fn put_status(b: &Backend, hash: &str, st: Status) {
-    {
-        let mut r = b.remember.borrow_mut();
-        r.kept.entry(hash.to_string()).or_default().status = st;
-        r.rev += 1;
-        r.send(Cmd::Status(hash.to_string(), st));
-    }
+    b.remember.borrow_mut().set_status(hash, st);
     b.redraw();
 }
 
-/// The PDFs `of`, of the project at `root`, are one work's now, whose own is `to`: that has been read as far as any of them was. What `to`'s
-/// status was, when that changed it. (`Store::read_as_far`, for a copy the UI reads too.)
-pub fn read_as_far(b: &Backend, root: &Path, of: &[MainPdf], to: &str) -> Option<Status> {
-    let (was, furthest) = {
-        let r = b.remember.borrow();
-        let status = |hash: &str, added| r.status_since(root, hash, added);
-        let was = status(to, of.iter().find(|p| p.hash == to).and_then(|p| p.added))?;
-        (was, of.iter().filter_map(|p| status(&p.hash, p.added)).max().unwrap_or(was))
-    };
-    // Even when it is the same by the rule for one never opened: that goes by when the item came
-    // in, which may be another day now.
-    put_status(b, to, furthest);
-    (furthest != was).then_some(was)
+/// How far the PDF of a merge's one has been read, to be taken back with the merge.
+#[derive(Clone)]
+pub struct AsFar {
+    pdf: String,
+    /// What the copy here made of it; none when that knew nothing.
+    here: Option<StatusChange>,
+    stored: Stored,
+}
+
+/// The PDFs `of`, of the project at `root`, are one work's now, whose own is `to`: that has been read
+/// as far as any of them was. That is the store's to say (`Store::read_as_far`), for a command may
+/// have written there what the copy here doesn't know of. Until its answer is in, and where there is
+/// no store, what the copy makes of it shows.
+pub fn read_as_far(b: &Backend, root: &Path, of: Vec<MainPdf>, to: String) -> AsFar {
+    let mut r = b.remember.borrow_mut();
+    let status = |p: &MainPdf| r.status_since(root, &p.hash, p.added);
+    let was = of.iter().find(|p| p.hash == to).and_then(status);
+    let here = was.map(|was| StatusChange { was, now: of.iter().filter_map(status).max().unwrap_or(was) });
+    if let Some(c) = here {
+        r.kept.entry(to.clone()).or_default().status = c.now;
+        r.rev += 1;
+    }
+    let done = AsFar { pdf: to.clone(), here, stored: Stored::default() };
+    let asked = r.ask_status(&to);
+    r.send(Cmd::ReadAsFar { asked, root: root.to_path_buf(), of, to, stored: Arc::clone(&done.stored) });
+    drop(r);
+    b.redraw();
+    done
+}
+
+/// That is taken back, unless the PDF has got another status since.
+pub fn read_as_before(b: &Backend, done: &AsFar) {
+    let mut r = b.remember.borrow_mut();
+    if let Some(c) = done.stored.get().or(done.here.as_ref())
+        && let Some(k) = r.kept.get_mut(&done.pdf).filter(|k| k.status == c.now)
+    {
+        k.status = c.was;
+        r.rev += 1;
+    }
+    let asked = r.ask_status(&done.pdf);
+    r.send(Cmd::ReadAsBefore { asked, to: done.pdf.clone(), stored: Arc::clone(&done.stored) });
+    drop(r);
+    b.redraw();
 }
 
 /// What an operation on a project's items makes of what is kept of them.
