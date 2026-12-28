@@ -28,6 +28,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 - Import reference files: BibTeX, RIS, EndNote, CSL JSON, MARC and the other formats Zotero reads.
 - Save a paper from its page in Chrome, Edge, Safari or Firefox, after you confirm where it goes. Get the extension from the [Chrome Web Store](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip) or [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok); Safari's comes with the macOS app. Firefox's isn't in the store yet; [build it yourself](site/docs/browser.md#install) until then.
 - Sort papers into collections, which are ordinary subfolders, and tag them. A paper can be in several collections and is still one paper. Search by title, author, venue or tag; Chinese also matches by pinyin.
+- Open a paper right in the list to see its PDFs, its notes and what you highlighted, and double-click a highlight to go to its page.
 - Merge copies of the same paper, shown side by side; the PDFs, notes and marks of each are kept. Relate papers that belong together, such as a preprint and its journal version.
 - Cite in any of 11,000 styles, or your journal's own: copy a citation or a bibliography into Word, print it, or save it as RTF, HTML or Markdown. A project can name its style, so that your co-authors get the same.
 - Copy a paper's citation key or BibTeX, or write the whole project's `.bib`.
