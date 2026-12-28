@@ -6,8 +6,10 @@ use reader_i18n::t;
 use rune::{El, IntoPressHandler, row};
 use rune_kit::{Button, ButtonVariant, Dialog, Kit};
 
-pub(super) fn dialog(key: &'static str, title: impl Into<String>, close: fn(&mut App)) -> Dialog {
-    Dialog::new(key, title).close_button(false).width(480.0).fit().open(true).on_close(close)
+/// The question `title`, and `about` it in a sentence or two. Either can have a name in it that is one
+/// long word.
+pub(super) fn dialog(key: &'static str, title: impl Into<String>, about: Option<String>, close: fn(&mut App), k: &Kit) -> Dialog {
+    crate::chrome::dialog(key, title, about, k).width(480.0).fit().open(true).on_close(close)
 }
 
 /// The row of buttons at its foot.

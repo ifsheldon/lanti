@@ -251,8 +251,7 @@ pub(super) fn explain(s: &App, k: &Kit, layer: &mut Vec<El>) -> bool {
         .child(el().grow(1.0))
         .child(ask::cancel("library-explain-cancel", |s| answer(s, false), k))
         .child(ask::submit("library-explain-go", go, |s: &mut App| answer(s, true), k));
-    ask::dialog("library-explain", title, |s| answer(s, false))
-        .description(about)
+    ask::dialog("library-explain", title, Some(about.into()), |s| answer(s, false), k)
         .child(col().w_full().children(outside.map(|o| col().w_full().px(16.0).child(o))).child(buttons))
         .build(k, layer);
     true

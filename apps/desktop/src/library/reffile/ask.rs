@@ -236,7 +236,7 @@ pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) -> bool {
 }
 
 fn dialog(key: &'static str, title: String, about: String, width: f32, body: El, k: &Kit, layer: &mut Vec<El>) {
-    ask::dialog(key, title, close).description(about).width(width).child(body).build(k, layer);
+    ask::dialog(key, title, Some(about), close, k).width(width).child(body).build(k, layer);
 }
 
 fn cancel(k: &Kit) -> El {

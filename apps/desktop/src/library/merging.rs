@@ -364,7 +364,7 @@ pub fn dialog(s: &App, k: &Kit, layer: &mut Vec<El>, window_w: f32) -> bool {
         if m.since.elapsed() >= SLOW {
             let spinner = Spinner::new().size(14.0).color(crate::chrome::progress(k, k.c.icon_muted)).build(k);
             let body = row().role("status").label(t::library_merge_reading()).w_full().px(16.0).gap(8.0).center_y().child(spinner).child(text(t::library_merge_reading()).font(k.ty.ui).color(k.c.text_muted));
-            ask::dialog("library-merge", title, close).child(body).child(ask::buttons().child(el().grow(1.0)).child(cancel())).build(k, layer);
+            ask::dialog("library-merge", title, None, close, k).child(body).child(ask::buttons().child(el().grow(1.0)).child(cancel())).build(k, layer);
         }
         return true;
     };

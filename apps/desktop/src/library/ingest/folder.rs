@@ -127,7 +127,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
 /// The dialog: what the import would do, or why there is none.
 pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let Some(i) = s.library.folder.as_ref().filter(|_| !reffile::shown(s)) else { return };
-    let dialog = || ask::dialog("library-folder", t::library_folder_title(name_of(&i.dir)), close);
+    let dialog = |about| ask::dialog("library-folder", t::library_folder_title(name_of(&i.dir)), about, close, k);
     let foot = || ask::buttons().child(el().grow(1.0));
     let cancel = || ask::cancel("library-folder-cancel", close, k);
     match &i.view {
@@ -136,14 +136,14 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
         View::Looking { .. } => {
             let words = text(t::library_folder_looking()).font(k.ty.ui).color(k.c.text_muted).wrap().shrink();
             let looking = row().role("status").w_full().px(16.0).gap(8.0).center_y().child(Spinner::new().size(14.0).color(chrome::progress(k, k.c.icon_muted)).build(k)).child(words);
-            dialog().child(looking).child(foot().child(cancel())).build(k, layer);
+            dialog(None).child(looking).child(foot().child(cancel())).build(k, layer);
         }
         View::Not { words, project: true } => {
             let open = ask::submit("library-folder-open", t::library_folder_open_project(), open_project, k);
-            dialog().description(words.clone()).child(foot().child(cancel()).child(open)).build(k, layer);
+            dialog(Some(words.clone())).child(foot().child(cancel()).child(open)).build(k, layer);
         }
         View::Not { words, project: false } => {
-            dialog().description(words.clone()).child(foot().child(ask::submit("library-folder-done", t::done(), close, k))).build(k, layer);
+            dialog(Some(words.clone())).child(foot().child(ask::submit("library-folder-done", t::done(), close, k))).build(k, layer);
         }
         View::Found(f) => {
             let n = f.count();
@@ -160,7 +160,7 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             let unread = names(f.unread.iter().filter_map(|e| e.path.as_deref()).map(name_of).collect()).map(t::library_folder_unread);
             let rows = col().w_full().px(16.0).gap(6.0).children(left_out.into_iter().chain(unread).map(|w| text(w).font(k.ty.ui).color(k.c.text_base).wrap().w_full()));
             let go = (n > 0).then(|| ask::submit("library-folder-go", t::library_zotero_go(), go, k));
-            dialog().description(notice::sentences(&lines)).child(rows).child(foot().child(cancel()).children(go)).build(k, layer);
+            dialog(Some(notice::sentences(&lines))).child(rows).child(foot().child(cancel()).children(go)).build(k, layer);
         }
     }
 }

@@ -353,8 +353,7 @@ pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
             .child(el().grow(1.0))
             .child(ask::cancel("library-marked-cancel", close, k))
             .child(ask::submit("library-marked-save", t::export_button(), save_marked, k));
-        ask::dialog("library-marked", t::library_export_marked_long(), close)
-            .description(t::library_export_marked_about())
+        ask::dialog("library-marked", t::library_export_marked_long(), Some(t::library_export_marked_about().into()), close, k)
             .child(col().w_full().child(col().w_full().px(16.0).gap(4.0).child(embed_box.build(k).key("library-marked-embed")).child(about)).child(buttons))
             .build(k, layer);
     } else if let Some((_, from, count)) = s.library.exchange.differ.front() {
@@ -368,8 +367,7 @@ pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
             .child(el().grow(1.0))
             .child(Button::new(t::library_take_exported()).variant(ButtonVariant::Neutral).on_press(|s: &mut App| differ_answer(s, Some(Source::Embedded))).build(k).key("library-differ-exported"))
             .child(ask::submit("library-differ-pages", t::library_take_pages(), |s: &mut App| differ_answer(s, Some(Source::Pages)), k));
-        ask::dialog("library-differ", t::library_annotations_differ(), |s| differ_answer(s, None))
-            .description(t::library_annotations_differ_about(*count as u64))
+        ask::dialog("library-differ", t::library_annotations_differ(), Some(t::library_annotations_differ_about(*count as u64)), |s| differ_answer(s, None), k)
             .child(col().w_full().children(of).child(buttons))
             .build(k, layer);
     }

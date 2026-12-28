@@ -85,10 +85,8 @@ pub fn questions(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .child(el().grow(1.0))
         .child(Button::new(t::library_keep_both()).variant(ButtonVariant::Neutral).on_press(|s: &mut App, _: &mut Tx| ingest::answer(s, Some(NewVersion::Attach))).build(k).key("library-version-attach"))
         .child(ask::submit("library-version-replace", t::library_replace_pdf(), |s: &mut App| ingest::answer(s, Some(NewVersion::Replace)), k));
-    ask::dialog("library-version", t::library_other_version_title(&q.key), |s| ingest::answer(s, None))
-        .description(t::library_other_version_about(u64::from(q.have), u64::from(q.new)))
-        .child(buttons)
-        .build(k, layer);
+    let about = t::library_other_version_about(u64::from(q.have), u64::from(q.new));
+    ask::dialog("library-version", t::library_other_version_title(&q.key), Some(about), |s| ingest::answer(s, None), k).child(buttons).build(k, layer);
 }
 
 /// Whether to add what nothing recognised (spec 11.2): what it is and why it wasn't, what adding
@@ -115,8 +113,7 @@ fn unsure(u: &Unsure, k: &Kit, layer: &mut Vec<El>) {
         .child(el().grow(1.0))
         .child(ask::cancel("library-unsure-cancel", |s| ingest::answer_unsure(s, false), k))
         .child(ask::submit("library-unsure-add", t::library_add_anyway(), |s: &mut App| ingest::answer_unsure(s, true), k));
-    ask::dialog("library-unsure", t::library_unsure_title(), |s| ingest::answer_unsure(s, false))
-        .description(why)
+    ask::dialog("library-unsure", t::library_unsure_title(), Some(why), |s| ingest::answer_unsure(s, false), k)
         .child(col().w_full().children(what).child(text(adds).font(k.ty.ui).color(c.text_muted).wrap().w_full().px(16.0).pt(8.0)).child(buttons))
         .build(k, layer);
 }
@@ -132,7 +129,7 @@ pub fn quitting(s: &App, k: &Kit, layer: &mut Vec<El>) {
         0 => (t::library_quit_changing_title().to_string(), t::library_quit_changing_about(app)),
         n => (t::library_quit_adding_title(n as u64), t::library_quit_adding_about(app)),
     };
-    ask::dialog("library-quit", title, ingest::stay).description(about).child(buttons).build(k, layer);
+    ask::dialog("library-quit", title, Some(about), ingest::stay, k).child(buttons).build(k, layer);
 }
 
 #[cfg(test)]

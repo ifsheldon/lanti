@@ -469,7 +469,7 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let b = s.library.backend.import.borrow();
     let Some(i) = b.as_ref().filter(|i| i.window == s.id) else { return };
     let slow = i.looking.as_ref().is_some_and(|l| l.slow);
-    let dialog = |title: &str| ask::dialog("library-zotero", title, close);
+    let dialog = |title: &str, about| ask::dialog("library-zotero", title, about, close, k);
     let body = || col().key("library-zotero-body").w_full().px(16.0).gap(12.0).shrink().min_h(0.0);
     let cancel = || ask::cancel("library-zotero-cancel", close, k);
     let foot = || ask::buttons().flex_wrap().justify_end();
@@ -479,16 +479,15 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
         View::Asked if !slow => {}
         View::Asked => {
             let looking = row().role("status").gap(8.0).center_y().child(Spinner::new().size(14.0).color(chrome::progress(k, k.c.icon_muted)).build(k)).child(text(t::library_zotero_looking()).font(k.ty.ui).color(k.c.text_muted).wrap().shrink());
-            dialog(t::library_zotero_title()).child(body().child(looking)).child(foot().child(cancel())).build(k, layer);
+            dialog(t::library_zotero_title(), None).child(body().child(looking)).child(foot().child(cancel())).build(k, layer);
         }
         View::Nothing { why, again: at } => {
             let (label, variant) = if at.is_some() { (t::library_zotero_other_folder(), ButtonVariant::Neutral) } else { (t::library_zotero_folder(), ButtonVariant::Submit) };
             let other = folder(label, variant).build(k).key("library-zotero-folder");
             let retry = at.as_ref().map(|_| Button::new(t::library_try_again()).variant(ButtonVariant::Submit).on_press(again).build(k).key("library-zotero-again"));
-            let d = dialog(t::library_zotero_title());
             let d = match why {
-                Some(e) => d.child(body().child(chrome::inline_error("library-zotero-error", e.clone(), k).w_full())),
-                None => d.description(t::library_zotero_none()),
+                Some(e) => dialog(t::library_zotero_title(), None).child(body().child(chrome::inline_error("library-zotero-error", e.clone(), k).w_full())),
+                None => dialog(t::library_zotero_title(), Some(t::library_zotero_none().into())),
             };
             d.child(foot().child(cancel()).child(other).children(retry)).build(k, layer);
         }
@@ -497,8 +496,7 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             let place = row().w_full().gap(8.0).center_y().child(icon(&ic::FOLDER, 16.0).color(k.c.icon_muted)).child(text(shown_path(&f.data.at.data)).font(k.ty.ui).color(k.c.text_base).truncate_middle().grow(1.0).shrink().min_w(0.0)).child(change);
             let places = text(t::library_zotero_places()).font(k.ty.small).color(k.c.text_muted).wrap().w_full();
             let buttons = foot().child(cancel()).child(ask::submit("library-zotero-go", t::library_zotero_go(), go, k));
-            dialog(t::library_zotero_title())
-                .description(goes_into(s, &i.root))
+            dialog(t::library_zotero_title(), Some(goes_into(s, &i.root)))
                 .child(body().child(place).child(libraries(f, k)).child(places).children(f.error.clone().map(|e| chrome::inline_error("library-zotero-error", e, k).w_full())))
                 .child(buttons)
                 .build(k, layer);
@@ -513,7 +511,7 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             let bar = Progress::new(Some(part)).value_text(far).height(4.0).color(k.c.bg_accent).track_color(k.c.text_strong.alpha(0.08)).build(k).label(t::library_zotero_importing());
             let stop = chrome::busy_button(t::library_zotero_stop(), stopping, ButtonVariant::Neutral, k).on_press(stop).build(k).key("library-zotero-stop");
             // It stays until it's over: Stop is what ends it.
-            dialog(t::library_zotero_title()).close_disabled(true).description(goes_into(s, &i.root)).child(body().child(head).child(bar)).child(foot().child(stop)).build(k, layer);
+            dialog(t::library_zotero_title(), Some(goes_into(s, &i.root))).close_disabled(true).child(body().child(head).child(bar)).child(foot().child(stop)).build(k, layer);
         }
         View::Done(d) => {
             // Beside a line with a mark, those without start where its words do.
@@ -522,7 +520,7 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             let ok = ask::submit("library-zotero-done", t::done(), close, k);
             let rows = (!d.rows.is_empty()).then(|| list(d.rows.len(), k));
             // Rows come only with a line that counts them.
-            let mut done = dialog(&d.title);
+            let mut done = dialog(&d.title, None);
             if let Some(l) = lines {
                 done = done.child(body().child(l).children(rows));
             }
