@@ -110,6 +110,11 @@ fn start_new(s: &mut App, tx: &mut Tx, parent: String) {
     begin(s, tx, parent, Vec::new());
 }
 
+/// The button by the Collections heading: a new one at the top level.
+pub fn new_at_top(s: &mut App, tx: &mut Tx) {
+    start_new(s, tx, String::new());
+}
+
 /// A new collection at the top level, with `link` in it by links once it is made.
 pub(in crate::library) fn start_new_with(s: &mut App, tx: &mut Tx, link: Vec<What>) {
     begin(s, tx, String::new(), link);
@@ -123,6 +128,10 @@ fn begin(s: &mut App, tx: &mut Tx, parent: String, link: Vec<What>) {
     st.panes.side_open = true;
     // Its parent unfolds, so the field shows where the collection will be.
     st.unfold(Some(&parent));
+    // At the top level it is the first row: in view by itself, it would be under the heading.
+    if parent.is_empty() {
+        tx.scroll_to_y(super::PLACES, 0.0);
+    }
     st.collections.naming = Some(Naming { parent, old: None, link, typed: Typed::default() });
     tx.focus_when_shown(FIELD, false);
 }
@@ -259,7 +268,7 @@ pub fn top_menu(s: &mut App, at: At) {
     }
     let rows = Rows::new().item(MenuItem::new("new", t::library_new_collection()).icon(&ic::FOLDER)).item_if(clip::can_paste(s), MenuItem::new("paste", t::paste())).item_if(clip::can_paste_link_in(s, false), MenuItem::new("paste-link", t::library_paste_link())).group().item(citing::scope_row()).item(export::menu()).done();
     crate::own_menu::open(s, t::library_collections(), rows, at, move |s, picked, tx| match picked {
-        "new" => start_new(s, tx, String::new()),
+        "new" => new_at_top(s, tx),
         "paste" => {
             crate::library::pick(s, Pick::All, tx);
             tx.request_paste();

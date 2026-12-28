@@ -24,7 +24,8 @@ pub struct Prefs {
 }
 
 /// The sidebar and the details pane: their widths within visual.md 7's ranges, and whether each
-/// shows (both can be put away).
+/// shows (both can be put away). `tags`: the most the tags at the sidebar's foot take of its
+/// height, and `tags_open` whether they are unfolded.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Panes {
@@ -32,22 +33,28 @@ pub struct Panes {
     pub detail: f32,
     pub side_open: bool,
     pub detail_open: bool,
+    pub tags: f32,
+    pub tags_open: bool,
 }
 
 /// visual.md 7: the sidebar 240 (200–320), the details pane 320 (280–420).
 pub const SIDE: (f32, f32, f32) = (240.0, 200.0, 320.0);
 pub const DETAIL: (f32, f32, f32) = (320.0, 280.0, 420.0);
+/// The tags: their heading and seven rows and a half, the half one saying that there are more; at
+/// least the heading and two.
+pub const TAGS: (f32, f32) = (242.0, 88.0);
 
 impl Default for Panes {
     fn default() -> Panes {
-        Panes { side: SIDE.0, detail: DETAIL.0, side_open: true, detail_open: true }
+        Panes { side: SIDE.0, detail: DETAIL.0, side_open: true, detail_open: true, tags: TAGS.0, tags_open: true }
     }
 }
 
 impl Panes {
     fn clamped(self) -> Panes {
         let fit = |w: f32, (d, lo, hi): (f32, f32, f32)| if w.is_finite() { w.clamp(lo, hi) } else { d };
-        Panes { side: fit(self.side, SIDE), detail: fit(self.detail, DETAIL), ..self }
+        let tags = if self.tags.is_finite() { self.tags.max(TAGS.1) } else { TAGS.0 };
+        Panes { side: fit(self.side, SIDE), detail: fit(self.detail, DETAIL), tags, ..self }
     }
 }
 

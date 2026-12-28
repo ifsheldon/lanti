@@ -127,15 +127,14 @@ fn dragged(s: &mut App, id: &str, d: &Drag, tx: &mut Tx) {
         tx.instant();
     }
     tx.drag_repeat_after(TICK);
-    // The kit's own keys inside ours.
-    let list = format!("{}/sidebar/sidebar-scroll", sidebar::KEY);
-    tx.read_layout(list.clone(), |s: &mut App, rect, tx| {
+    let list = sidebar::PLACES;
+    tx.read_layout(list, |s: &mut App, rect, tx| {
         if let Some(held) = &mut s.library.row_drag {
             held.list = rect;
         }
         tx.live_only();
     });
-    tx.read_scroll_offset(list.clone(), move |s: &mut App, pos, tx| {
+    tx.read_scroll_offset(list, move |s: &mut App, pos, tx| {
         tx.live_only();
         let (Some(pos), Some([left, top, w, h])) = (pos, s.library.row_drag.as_ref().and_then(|d| d.list)) else { return };
         if x < left || x > left + w {
