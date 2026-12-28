@@ -177,9 +177,6 @@ pub(super) fn counted(kinds: &[(String, usize)]) -> Vec<String> {
 
 /// How many names a line of words has before "and n more".
 const NAMED: usize = 3;
-/// How many characters of a title, when it has more than a few over.
-const LONG: usize = 60;
-const OVER: usize = 10;
 
 /// `names`, the first few of them and how many more.
 pub(super) fn some_of(names: &[String]) -> String {
@@ -187,7 +184,11 @@ pub(super) fn some_of(names: &[String]) -> String {
 }
 
 /// The same for papers' titles: commas are in many, and some fill a line by themselves.
+#[cfg_attr(target_arch = "wasm32", expect(dead_code, reason = "nothing is cited in the browser"))]
 pub(super) fn some_titles(titles: &[String]) -> String {
+    /// How many characters of a title, when it has more than a few over.
+    const LONG: usize = 60;
+    const OVER: usize = 10;
     let short: Vec<String> = titles.iter().map(|t| if t.chars().count() > LONG + OVER { format!("{}…", t.chars().take(LONG).collect::<String>().trim_end()) } else { t.clone() }).collect();
     some_by(&short, "; ")
 }
