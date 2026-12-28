@@ -171,7 +171,7 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
             } else if at != TYPE && f.shows(at, false) {
                 let value = column.text(item, remember::store(s).last_read(item));
                 // Inset as an editable value is, border and all (`editable`), so its first line meets the label's.
-                let value = text(value).font(k.ty.ui.features(crate::chrome::TNUM)).color(tk.text).wrap_anywhere().w_full().selectable(true);
+                let value = text(value).font(k.ty.ui.features(crate::chrome::TNUM)).color(tk.text).wrap_anywhere().w_full().selectable(true).selection_color(k.selection());
                 grid = grid.child(pair(at, &shown_fields::name(at), col().w_full().min_h(28.0).py(4.0).child(value), k));
             }
         }
@@ -179,7 +179,7 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         if f.shows(ABSTRACT, true)
             && let Some(a) = e.clean(ABSTRACT).filter(|a| !a.trim().is_empty())
         {
-            out = out.child(section(ABSTRACT, text(a).font(k.ty.ui).color(tk.text_muted).wrap_anywhere().w_full().selectable(true), k));
+            out = out.child(section(ABSTRACT, text(a).font(k.ty.ui).color(tk.text_muted).wrap_anywhere().w_full().selectable(true).selection_color(k.selection()), k));
         }
     }
     let f = &s.library.fields;
@@ -375,7 +375,7 @@ fn editable(s: &App, item: &Item, field: &str, label: &str, shown: String, font:
     // Between words where there are any; a DOI, a URL or one endless word has none.
     let value = code(field, text(shown.clone()).font(font).color(ink).wrap_anywhere());
     if !super::ON_DISK {
-        return row().w_full().min_h(28.0).py(4.0).items_start().child(value.grow(1.0).shrink().min_w(0.0).selectable(true));
+        return row().w_full().min_h(28.0).py(4.0).items_start().child(value.grow(1.0).shrink().min_w(0.0).selectable(true).selection_color(k.selection()));
     }
     let (dir, name) = (item.dir.clone(), field.to_string());
     value_cell(format!("library-v-{field}"), label, shown, value, font, k).on_press(move |s: &mut App, tx: &mut Tx| start_edit(s, &dir, &name, tx))

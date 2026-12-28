@@ -1122,7 +1122,7 @@ fn prompt(s: &App, tab: &crate::tab::Tab, p: &Pending, k: &Kit, layer: &mut Vec<
     if let Some(subtitle) = subtitle {
         d = d.child(text(subtitle).font(k.ty.small_medium).color(k.c.text_muted).wrap_anywhere().w_full().px(16.0).key("script-subtitle"));
     }
-    d = d.child(text(truncate(&message, MAX_WORDS)).font(k.ty.ui).color(k.c.text_base).wrap_anywhere().selectable(true).w_full().px(16.0).pb(8.0).key("script-message"));
+    d = d.child(text(truncate(&message, MAX_WORDS)).font(k.ty.ui).color(k.c.text_base).wrap_anywhere().selectable(true).selection_color(k.selection()).w_full().px(16.0).pb(8.0).key("script-message"));
     if let Some(field) = field {
         d = d.child(row().w_full().px(16.0).pb(4.0).child(field.grow(1.0)));
         if matches!(&p.prompt, HostPrompt::Response { password: true, .. }) {
@@ -1202,9 +1202,9 @@ fn confirm(a: &Ask, k: &Kit, layer: &mut Vec<El>) {
             .min_h(0.0)
             .max_h(360.0)
             .scroll(rune::ScrollSpec { stick_bottom: false })
-            .child(text(body).font(k.ty.ui).color(k.c.text_base).wrap_anywhere().selectable(true).w_full().key("script-link-about"));
+            .child(text(body).font(k.ty.ui).color(k.c.text_base).wrap_anywhere().selectable(true).selection_color(k.selection()).w_full().key("script-link-about"));
         if let Some(warning) = warning {
-            words = words.child(text(truncate(&warning, MAX_WORDS)).font(k.ty.ui).color(k.c.danger.fg).wrap_anywhere().selectable(true).w_full().pt(8.0).key("script-link-leak-warning"));
+            words = words.child(text(truncate(&warning, MAX_WORDS)).font(k.ty.ui).color(k.c.danger.fg).wrap_anywhere().selectable(true).selection_color(k.selection()).w_full().pt(8.0).key("script-link-leak-warning"));
         }
         d = d.child(words.scroll_bar(k));
     }
@@ -1240,7 +1240,7 @@ fn submit_confirm(p: &PreparedSubmit, k: &Kit, layer: &mut Vec<El>) {
         .min_h(0.0)
         .max_h(120.0)
         .scroll(rune::ScrollSpec { stick_bottom: false })
-        .child(text(t::submit_about(&p.display_url)).font(k.ty.ui).color(k.c.text_base).wrap_anywhere().selectable(true).w_full().key("submit-about"));
+        .child(text(t::submit_about(&p.display_url)).font(k.ty.ui).color(k.c.text_base).wrap_anywhere().selectable(true).selection_color(k.selection()).w_full().key("submit-about"));
     d = d.child(address.scroll_bar(k));
     if p.whole_document {
         d = d.child(text(t::submit_whole_heading()).font(k.ty.small_medium).color(k.c.text_muted).w_full().px(16.0).pt(4.0).key("submit-whole-heading"));
@@ -1252,7 +1252,7 @@ fn submit_confirm(p: &PreparedSubmit, k: &Kit, layer: &mut Vec<El>) {
         } else {
             let mut list = col().key("submit-fields").w_full().px(16.0).pb(8.0).shrink().min_h(0.0).max_h(240.0).scroll(rune::ScrollSpec { stick_bottom: false });
             for (i, (name, value)) in p.fields.iter().enumerate() {
-                list = list.child(text(format!("{name}: {value}")).font(k.ty.ui).color(k.c.text_base).wrap_anywhere().selectable(true).w_full().py(2.0).key(format!("submit-field-{i}")));
+                list = list.child(text(format!("{name}: {value}")).font(k.ty.ui).color(k.c.text_base).wrap_anywhere().selectable(true).selection_color(k.selection()).w_full().py(2.0).key(format!("submit-field-{i}")));
             }
             d = d.child(list.scroll_bar(k));
         }

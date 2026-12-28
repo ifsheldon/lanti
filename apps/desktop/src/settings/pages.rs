@@ -259,7 +259,7 @@ fn settings_file(s: &App, k: &Kit) -> El {
         // on one line cut in the middle (DESIGN.md): wrapped, it broke mid-name over two or three
         // lines. Copying and its tooltip keep it whole.
         let path = shown(&p);
-        about = about.child(text(path.clone()).font(k.ty.small).color(k.c.text_muted).truncate_middle().help(path).selectable(true).selection_copy_html(|_| None).w_full().dir(rune::Direction::Ltr));
+        about = about.child(text(path.clone()).font(k.ty.small).color(k.c.text_muted).truncate_middle().help(path).selectable(true).selection_color(k.selection()).selection_copy_html(|_| None).w_full().dir(rune::Direction::Ltr));
     }
     let storage_note = crate::store::unavailable().then(|| t::settings_storage_unavailable_about().to_string());
     for p in storage_note.into_iter().chain(s.settings.file_note.iter().cloned()).chain(crate::config::problems()).chain(crate::keymap::problems()) {
@@ -315,7 +315,7 @@ fn troubleshooting(_: &App, k: &Kit) -> El {
         .key("show-logs");
     let where_ = file.map_or_else(|| t::log_not_written().to_string(), shown);
     // Show in folder once there's a file to show (DESIGN.md: no greyed-out buttons).
-    let log = super::setting_with(k, "logs", t::log_file(), Some(text(where_).font(k.ty.small).color(k.c.text_muted).wrap_anywhere().selectable(true).w_full()), file.is_some().then_some(show));
+    let log = super::setting_with(k, "logs", t::log_file(), Some(text(where_).font(k.ty.small).color(k.c.text_muted).wrap_anywhere().selectable(true).selection_color(k.selection()).w_full()), file.is_some().then_some(show));
     let mut rows = vec![setting(k, "debug-logs", t::debug_logs(), Some(t::debug_logs_about()), Some(switch))];
     // The browser has no log file: its log is the console (logs.rs).
     if cfg!(feature = "fs") {

@@ -80,7 +80,7 @@ pub(super) fn collections(s: &App, item: &Item, k: &Kit) -> El {
             .on_press(move |s: &mut App, tx: &mut Tx| show_in(s, &to, tx));
         out = out.child(k.interactive(name).key(format!("library-in-{path}")));
     }
-    let outside = item.outside.then(|| text(t::library_link_outside(item.dir.display().to_string())).font(k.ty.small).color(k.c.text_muted).wrap_anywhere().w_full().py(4.0).selectable(true));
+    let outside = item.outside.then(|| text(t::library_link_outside(item.dir.display().to_string())).font(k.ty.small).color(k.c.text_muted).wrap_anywhere().w_full().py(4.0).selectable(true).selection_color(k.selection()));
     out.children(outside)
 }
 

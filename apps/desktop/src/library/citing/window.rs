@@ -287,7 +287,7 @@ fn line_of(s: &App, n: usize, numbers: f32, k: &Kit) -> Option<El> {
         let indent = if line.number.is_some() { numbers + 8.0 } else { 0.0 };
         row().pt(4.0).pl(indent).gap(6.0).center_y().child(icon(&ic::WARNING, 14.0).color(tk.warning)).child(text(t::library_cite_no_year().to_owned()).font(small).color(tk.warning)).child(add)
     });
-    Some(col().w_full().pb(8.0).child(line.el(numbers, laid.hanging, entry_font(), tk.text_strong)).children(missing))
+    Some(col().w_full().pb(8.0).child(line.el(numbers, laid.hanging, entry_font(), tk.text_strong, k)).children(missing))
 }
 
 fn body(w: &Window, side: f32, k: &Kit) -> El {

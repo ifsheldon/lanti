@@ -262,7 +262,7 @@ fn status_words(value: &str, k: &Kit) -> (&'static str, Color) {
 }
 
 fn fact(k: &Kit, label: &'static str, words: impl Into<String>, ink: Color) -> El {
-    let value = text(words.into()).font(k.ty.ui_medium).color(ink).dir(rune::Direction::Auto).w_full().wrap_anywhere().selectable(true);
+    let value = text(words.into()).font(k.ty.ui_medium).color(ink).dir(rune::Direction::Auto).w_full().wrap_anywhere().selectable(true).selection_color(k.selection());
     labelled(k, label, value)
 }
 
@@ -299,7 +299,7 @@ fn hexadecimal(st: &State, k: &Kit, label: &'static str, value: &str, key: &'sta
         .min_w(0.0)
         .grow(1.0)
         .wrap_anywhere()
-        .selectable(true);
+        .selectable(true).selection_color(k.selection());
     labelled(k, label, row().w_full().gap(4.0).child(code).child(copy))
 }
 
@@ -435,7 +435,7 @@ fn details(st: &State, report: &SignatureReport, k: &Kit) -> El {
             .dir(rune::Direction::Ltr)
             .w_full()
             .wrap_anywhere()
-            .selectable(true);
+            .selectable(true).selection_color(k.selection());
         body = body.child(labelled(k, t::sig_panel_bytes(), value));
     }
     if let Some(permission) = report.doc_mdp {
@@ -540,7 +540,7 @@ fn certificate(st: &State, v: &Verification, k: &Kit) -> El {
     );
     if !v.chain.is_empty() {
         let items =
-            v.chain.iter().map(|name| text(clean(name)).font(k.ty.small).color(c.text_base).wrap_anywhere().w_full().selectable(true));
+            v.chain.iter().map(|name| text(clean(name)).font(k.ty.small).color(c.text_base).wrap_anywhere().w_full().selectable(true).selection_color(k.selection()));
         body = body
             .child(divider(k))
             .child(col().w_full().gap(6.0).child(text(t::signature_embedded()).font(k.ty.ui_medium).color(c.text_strong)).children(items));

@@ -114,7 +114,7 @@ pub fn view(s: &App, item: &Item, k: &Kit, dark: bool) -> Option<El> {
         Some(Err(_)) => super::now(s).style,
         None => String::new(),
     };
-    let line = |one: &One, ink| one.line.as_ref().map(|l| l.el(super::rich::numbers(std::slice::from_ref(l), font), one.hanging, font, ink));
+    let line = |one: &One, ink| one.line.as_ref().map(|l| l.el(super::rich::numbers(std::slice::from_ref(l), font), one.hanging, font, ink, k));
     let instead = |words: String| text(words).font(k.ty.ui).color(tk.text_muted).wrap().w_full();
     let words = match (now, last) {
         (Some(Ok(one)), _) => line(one, tk.text_strong).unwrap_or_else(|| instead(sheet::skipped(&[bib.title().unwrap_or_else(|| item.key.clone())]))),

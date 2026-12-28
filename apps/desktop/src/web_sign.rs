@@ -779,7 +779,7 @@ fn details(form: &Form, k: &Kit, layer: &mut Vec<El>) -> El {
                 .dir(rune::Direction::Ltr)
                 .wrap_anywhere()
                 .w_full()
-                .selectable(true),
+                .selectable(true).selection_color(k.selection()),
         ),
     );
     if form.can_certify {

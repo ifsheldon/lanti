@@ -266,7 +266,7 @@ pub fn settings(k: &Kit) -> El {
             Command::Missing | Command::Absent => small(t::library_tools_command_about(shown_dir()), k.c.text_muted),
         });
         if let Command::NotOnPath { line, .. } = &c {
-            about = about.child(text(line.clone()).font(k.ty.mono).color(k.c.text_base).wrap_anywhere().w_full().selectable(true).dir(rune::Direction::Ltr));
+            about = about.child(text(line.clone()).font(k.ty.mono).color(k.c.text_base).wrap_anywhere().w_full().selectable(true).selection_color(k.selection()).dir(rune::Direction::Ltr));
             let line = line.clone();
             let copy = Button::new(t::library_tools_copy_line()).variant(ButtonVariant::Neutral).control_size(ControlSize::Regular).on_press(move |_: &mut App, tx: &mut Tx| tx.copy(line.clone()));
             buttons = buttons.child(copy.build(k).key("tools-copy-line"));

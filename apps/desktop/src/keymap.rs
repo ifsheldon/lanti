@@ -541,6 +541,10 @@ fn run(s: &mut App, ev: &KeyEvent, tx: &mut Tx, phase: Phase) -> bool {
     if tx.text_focused() && edits_text(ev) {
         return false;
     }
+    // Words selected in a panel are what Copy copies, not what the view's own would.
+    if ev.edit_command() == Some('c') && tx.text_selection().is_some() {
+        return false;
+    }
     let bare = plain(ev) && !matches!(ev.key, Key::Function(_));
     // Under a layer that blocks, only what works everywhere.
     let reach = stack.iter().position(|l| l.blocks()).map_or(stack.len(), |i| i + 1);

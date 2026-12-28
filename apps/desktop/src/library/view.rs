@@ -283,7 +283,7 @@ fn failed(path: &std::path::Path, why: &str, settings: bool, k: &Kit) -> El {
         .child(text(t::library_couldnt_open_project().to_string()).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(c.text_strong).wrap().align(Align::Center).max_w(kit::PARAGRAPH_W))
         .child(text(why.to_string()).font(k.ty.ui).color(c.text_muted).wrap().align(Align::Center).max_w(kit::PARAGRAPH_W))
         // The path, unless the error already says it.
-        .children((!why.contains(&*path.to_string_lossy())).then(|| text(path.display().to_string()).font(k.ty.mono).color(c.text_muted).wrap_anywhere().align(Align::Center).max_w(kit::PARAGRAPH_W).selectable(true)))
+        .children((!why.contains(&*path.to_string_lossy())).then(|| text(path.display().to_string()).font(k.ty.mono).color(c.text_muted).wrap_anywhere().align(Align::Center).max_w(kit::PARAGRAPH_W).selectable(true).selection_color(k.selection())))
         .child(row().gap(8.0).mt(8.0).child(choose).children(settings.then(|| crate::privacy::button(crate::privacy::Pane::Files, "library-system-settings", k))).child(first_run::retry(k)))
 }
 

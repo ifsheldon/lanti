@@ -366,7 +366,7 @@ pub fn card(a: &Adding, k: &Kit) -> Option<El> {
         .shrink()
         .min_w(0.0)
         .child(text(title).font(k.ty.ui_medium).color(ink).wrap_anywhere())
-        .children(about.map(|a| text(a).font(small).color(tk.text).wrap_anywhere().selectable(true)))
+        .children(about.map(|a| text(a).font(small).color(tk.text).wrap_anywhere().selectable(true).selection_color(k.selection())))
         .children(asks.then(|| {
             let small = |b: Button| b.control_size(ControlSize::Small);
             row()

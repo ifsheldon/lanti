@@ -288,7 +288,7 @@ pub fn missing(path: &Path, k: &Kit, dark: bool) -> El {
         .px(24.0)
         .child(text(t::library_not_found().to_string()).font(rune::TextStyle::new(20.0, 600.0).lh(28.0)).color(tk.text_strong).wrap().align(Align::Center).max_w(W))
         .child(text(t::library_not_found_about().to_string()).font(k.ty.ui).color(tk.text_muted).wrap().align(Align::Center).max_w(W))
-        .child(text(path.display().to_string()).font(k.ty.mono).color(tk.text_muted).wrap_anywhere().align(Align::Center).max_w(W).selectable(true))
+        .child(text(path.display().to_string()).font(k.ty.mono).color(tk.text_muted).wrap_anywhere().align(Align::Center).max_w(W).selectable(true).selection_color(k.selection()))
         .child(row().gap(8.0).mt(8.0).child(other).child(retry(k)))
 }
 

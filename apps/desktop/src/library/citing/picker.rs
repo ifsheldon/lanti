@@ -588,7 +588,7 @@ fn preview(p: &Picker, k: &Kit) -> El {
     let numbers = rich::numbers(&laid.lines, font);
     let body = body.child(heading(t::library_style_in_text(), tk)).child(laid.sentence.el(font, tk.text_strong).wrap_anywhere().w_full().mt(8.0));
     let body = body.children(laid.note.as_ref().map(|n| n.el(TextStyle::new(12.0, 400.0).lh(16.0), tk.text_muted).wrap_anywhere().w_full().mt(8.0)));
-    body.child(heading(t::library_bib_list(), tk).mt(20.0)).child(col().w_full().gap(8.0).mt(8.0).children(laid.lines.iter().map(|l| l.el(numbers, laid.hanging, font, tk.text_strong))))
+    body.child(heading(t::library_bib_list(), tk).mt(20.0)).child(col().w_full().gap(8.0).mt(8.0).children(laid.lines.iter().map(|l| l.el(numbers, laid.hanging, font, tk.text_strong, k))))
 }
 
 /// The language: to choose, or why there is nothing to.

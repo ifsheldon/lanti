@@ -2,6 +2,7 @@
 //! raised numbers, and an entry's number in a column of its own.
 
 use rune::{Align, Color, Direction, El, Span, SpanStyle, TextStyle, col, row, text};
+use rune_kit::Kit;
 
 /// A piece's look, beside the text's own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -268,12 +269,12 @@ impl Line {
 
     /// The entry over as many lines as it takes: beside its number, in a column `numbers` wide, or its
     /// later lines set in.
-    pub fn el(&self, numbers: f32, hanging: bool, font: TextStyle, ink: Color) -> El {
-        let words = self.words.el(font, ink).wrap_anywhere().selectable(true).shrink().min_w(0.0).grow(1.0);
+    pub fn el(&self, numbers: f32, hanging: bool, font: TextStyle, ink: Color, k: &Kit) -> El {
+        let words = self.words.el(font, ink).wrap_anywhere().selectable(true).selection_color(k.selection()).shrink().min_w(0.0).grow(1.0);
         let words = if hanging { words.hanging_indent(font.size * 2.0) } else { words };
         match &self.number {
             None => words.w_full(),
-            Some(n) => row().w_full().gap(8.0).items_start().dir(direction(&self.words.text)).child(col().w(numbers).items_end().child(n.el(font, ink).nowrap().selectable(true))).child(words),
+            Some(n) => row().w_full().gap(8.0).items_start().dir(direction(&self.words.text)).child(col().w(numbers).items_end().child(n.el(font, ink).nowrap().selectable(true).selection_color(k.selection()))).child(words),
         }
     }
 }

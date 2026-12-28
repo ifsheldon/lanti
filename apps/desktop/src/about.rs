@@ -239,7 +239,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
 /// build knows them): selectable, for whoever would rather copy a part.
 fn version(k: &Kit) -> El {
     let lines = [t::about_version(VERSION), reader_log::COMMIT.to_string(), reader_log::COMMIT_DATE.to_string()];
-    let line = |l: String| text(l).font(k.ty.mono).color(k.c.text_faint).selectable(true);
+    let line = |l: String| text(l).font(k.ty.mono).color(k.c.text_faint).selectable(true).selection_color(k.selection());
     col().key("version").items_center().gap(2.0).children(lines.into_iter().filter(|l| !l.is_empty()).map(line))
 }
 
@@ -379,7 +379,7 @@ fn credits(k: &Kit) -> El {
             .self_start()
             .ml(-4.0)
         }))
-        .child(col().w_full().grow(1.0).min_h(0.0).radius(8.0).fill(c.layer_02).padding(12.0).scroll(ScrollSpec::default()).child(text(list.clone()).font(TextStyle { size: 11.0, ..k.ty.mono }.lh(16.0)).color(c.text_muted).selectable(true).wrap().w_full()).scroll_bar(k))
+        .child(col().w_full().grow(1.0).min_h(0.0).radius(8.0).fill(c.layer_02).padding(12.0).scroll(ScrollSpec::default()).child(text(list.clone()).font(TextStyle { size: 11.0, ..k.ty.mono }.lh(16.0)).color(c.text_muted).selectable(true).selection_color(k.selection()).wrap().w_full()).scroll_bar(k))
 }
 
 /// The card, over the window's other layers.

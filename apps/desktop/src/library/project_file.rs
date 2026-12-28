@@ -38,7 +38,7 @@ pub fn strip(s: &App, k: &Kit) -> Option<El> {
     let words = col()
         .gap(2.0)
         .child(text(t::library_project_file_wrong(faults.len() as u64, &project.marker)).font(k.ty.small_medium).color(c.text_base).wrap_anywhere())
-        .children(faults.iter().take(SAID).map(|f| line(says(f)).selectable(true)));
+        .children(faults.iter().take(SAID).map(|f| line(says(f)).selectable(true).selection_color(k.selection())));
     let show = Button::new(details::reveal_words())
         .variant(ButtonVariant::Neutral)
         .on_press(|s: &mut App, tx: &mut Tx| {

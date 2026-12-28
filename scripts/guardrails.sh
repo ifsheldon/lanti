@@ -292,6 +292,11 @@ uneven=$(for f in crates/{lookup,files,library-pdf,library-zotero,ref-formats,st
 done)
 [ -z "$uneven" ] || fail "the library's lints differ (docs/dev/rust.md: change all fifteen)" "$uneven"
 
+# 18. Text that can be selected says in which colour: Rune's own is a white wash, which nobody sees on
+# a light page.
+unseen=$(git ls-files 'apps/desktop/src/*.rs' | tr '\n' '\0' | xargs -0 grep -nF '.selectable(true)' | grep -vF '.selection_color(' || true)
+[ -z "$unseen" ] || fail "selectable text whose selection can't be seen in the light theme (add .selection_color(k.selection()))" "$unseen"
+
 # 17. Only a warning: what we leave out of upstream's tree (scripts/left-out.txt) and a merge brought
 # back, and upstream's release notes, which the app would show as its own: any version past ours.
 back=$(grep -vE '^(#|$)' scripts/left-out.txt | tr '\n' '\0' | xargs -0 git ls-files --)
