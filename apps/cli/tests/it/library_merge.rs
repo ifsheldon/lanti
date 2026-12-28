@@ -55,7 +55,7 @@ fn read(p: impl AsRef<Path>) -> String {
 fn two_items_become_one_and_two_again() {
     let (dir, root) = project("merge");
     put(&dir, "refs/nlp/pre2018", &[
-        ("ref.bib", "@misc{pre2018,\n  author = {Devlin, Jacob},\n  title = {{BERT}},\n  year = {2018},\n  eprint = {1810.04805},\n  archiveprefix = {arXiv},\n  howpublished = {arXiv},\n  abstract = {Long.},\n  note = {Mine},\n}\n"),
+        ("ref.bib", "@misc{pre2018,\n  author = {Devlin, Jacob},\n  title = {{BERT}},\n  year = {2018},\n  eprint = {1810.04805},\n  archiveprefix = {arXiv},\n  howpublished = {arXiv},\n  entrysubtype = {preprint},\n  abstract = {Long.},\n  note = {Mine},\n}\n"),
         ("metadata.toml", "tags = [\"nlp\"]\ntrack = [\"talk.mp4\"]\nadded = 2024-01-02T10:00:00Z\nzotero = \"zotero://select/library/items/AAAA\"\nzotero-left = { SUPP = \"assets/later.zip\" }\n"),
         ("lock.toml", &lock(&[("pre2018.pdf", "same"), ("extra.pdf", "only there")])),
         ("annotation.jsonc", &marks("pre2018.pdf", &[("aaaa", "under it", "both"), ("bbbb", "under it", "other words")])),
@@ -96,10 +96,12 @@ fn two_items_become_one_and_two_again() {
     let rows = combine::rows(&sources);
     let how = |w: &str| rows.iter().find(|r| r.what == What::Field(w.into())).unwrap().how;
     assert_eq!((how("title"), how("year"), how("doi")), (How::Same, How::Differ, How::Lacking));
-    // The published one, with what only the preprint says of the work and not of where it came out.
+    // The published one, with what only the preprint says of the work and not of where it came out,
+    // nor of what it is.
     let mut choice = combine::suggest(&sources);
     assert_eq!((choice.base, choice.key, choice.pdf), (1, 1, Some(1)));
     assert_eq!((choice.shown("eprint"), choice.shown("note"), choice.shown("howpublished")), ("1810.04805".into(), "Mine".into(), String::new()));
+    assert_eq!(choice.shown("entrysubtype"), "");
     choice.key = 0;
 
     let merged = combine::plan(&p, &sources, &choice).unwrap().apply().unwrap();

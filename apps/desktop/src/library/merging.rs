@@ -14,12 +14,11 @@ use super::backend::moved::Moved;
 use super::backend::moves::{self, Todo};
 use super::details::{editing, shown_fields};
 use super::field_editor::code;
-use super::ingest::{self, by_hand};
-use super::{Failed, ask, errors, targets};
+use super::{Failed, ask, errors, ingest, item_type, targets};
 use crate::app::App;
 use crate::tokens;
 use lanti_library::combine::{self, Choice, How, MOST, Row, Source, Unsound, What};
-use lanti_library::{Error, ErrorKind, Item, Project};
+use lanti_library::{Error, ErrorKind, Item, ItemType, Project};
 use reader_i18n::t;
 use rune::time::Instant;
 use rune::{El, TextEdit, TextStyle, Tx, col, el, icon, row, text, text_input};
@@ -164,8 +163,8 @@ impl Table {
         if self.choice.pdf != first.pdf {
             now.choice.pdf = self.choice.pdf.filter(|i| now.value(&What::Pdf, *i).is_some()).or(new.pdf);
         }
-        if self.choice.kind != first.kind {
-            now.choice.kind.clone_from(&self.choice.kind);
+        if self.choice.item_type() != first.item_type() {
+            now.choice.set_type(&self.choice.work());
         }
         for (name, edit) in &self.typed {
             let was = &edit.text;
@@ -189,6 +188,10 @@ impl Table {
         self.rows.iter().find(|r| r.what == *what)?.values.get(at)?.as_deref()
     }
 
+    fn type_of(&self, at: usize) -> Option<ItemType> {
+        self.sources.get(at).map(|s| ItemType::of(&s.entry))
+    }
+
     fn text(&self, name: &str) -> &str {
         self.typed.iter().find(|(n, _)| n == name).map_or("", |(_, e)| e.text.as_str())
     }
@@ -200,12 +203,12 @@ impl Table {
         }
     }
 
-    /// The value of the item at `at` is the one taken.
-    fn on(&self, r: &Row, at: usize) -> bool {
+    /// The value of the item at `at` is the one taken; `ty` is what the one is by now.
+    fn on(&self, r: &Row, at: usize, ty: ItemType) -> bool {
         let value = r.values.get(at).and_then(Option::as_deref);
         match &r.what {
             What::Key => self.choice.key == at,
-            What::Kind => value == Some(self.choice.kind.as_str()),
+            What::Kind => self.type_of(at) == Some(ty),
             What::Pdf => self.choice.pdf == Some(at),
             What::Field(name) => value.unwrap_or_default().trim() == self.text(name).trim(),
         }
@@ -216,7 +219,15 @@ impl Table {
         let value = self.value(what, at).map(str::to_string);
         match what {
             What::Key => self.choice.key = at,
-            What::Kind => self.choice.kind = value.unwrap_or_default(),
+            What::Kind => {
+                let Some(s) = self.sources.get(at) else { return };
+                let ty = ItemType::of(&s.entry);
+                self.choice.set_type(&s.entry);
+                // A thesis's degree can be in its `type`.
+                if ty.zotero() == ItemType::Thesis.id() && self.chosen().item_type() != ty {
+                    self.take(&What::Field("type".to_string()), at);
+                }
+            }
             What::Pdf if value.is_some() => self.choice.pdf = Some(at),
             What::Pdf => {}
             What::Field(name) => {
@@ -440,14 +451,16 @@ fn list(tb: &Table, column: f32, width: f32, k: &Kit) -> El {
         .children(heads)
         .child(result(row().h(24.0).center_y().child(text(t::library_merge_result()).font(k.ty.small_medium).color(c.text_strong).role("heading")), ground));
 
+    // By what is typed too: a thesis's degree, an archive.
+    let ty = tb.chosen().item_type();
     let one = |r: &Row| {
         let differ = r.how == How::Differ;
         // Those that differ stand out: they are what there is to decide.
         let (ink, fill) = if differ { (c.text_strong, c.surface_raised_hover) } else { (c.text_muted, ground) };
         let words = text(label(&r.what)).font(if differ { k.ty.small_medium.lh(16.0) } else { small(k) }).color(ink).wrap_anywhere();
-        let cells = (0..tb.sources.len()).map(|i| cell(tb, r, i, k).w(column).my(half));
+        let cells = (0..tb.sources.len()).map(|i| cell(tb, r, i, ty, k).w(column).my(half));
         let line = line().fill(fill).key(row_key(&r.what)).role("group").label(label(&r.what));
-        line.child(name(col().px(4.0).py(half + 4.0).child(words), fill)).children(cells).child(result(col().py(half).child(outcome(tb, r, k)), fill))
+        line.child(name(col().px(4.0).py(half + 4.0).child(words), fill)).children(cells).child(result(col().py(half).child(outcome(tb, r, ty, k)), fill))
     };
     let (same, differ): (Vec<&Row>, Vec<&Row>) = tb.rows.iter().partition(|r| r.how == How::Same);
     let mut rows: Vec<El> = differ.into_iter().map(one).collect();
@@ -492,12 +505,15 @@ fn list(tb: &Table, column: f32, width: f32, k: &Kit) -> El {
 }
 
 /// What one item says, to be taken with a press.
-fn cell(tb: &Table, r: &Row, at: usize, k: &Kit) -> El {
+fn cell(tb: &Table, r: &Row, at: usize, ty: ItemType, k: &Kit) -> El {
     let c = &k.c;
-    let value = r.values.get(at).cloned().flatten();
+    let value = match r.what {
+        What::Kind => tb.type_of(at).map(|ty| item_type::name(ty).to_string()),
+        _ => r.values.get(at).cloned().flatten(),
+    };
     // Where they are the same there is nothing to have chosen, nor where there is nothing.
-    let on = r.how != How::Same && value.is_some() && tb.on(r, at);
-    let spoken = value.as_deref().map_or_else(|| t::library_field_empty().to_string(), |v| shown(&r.what, v));
+    let on = r.how != How::Same && value.is_some() && tb.on(r, at, ty);
+    let spoken = value.clone().unwrap_or_else(|| t::library_field_empty().to_string());
     let ink = if r.how == How::Same { c.text_muted } else { c.text_base };
     let words = match &value {
         Some(v) => value_text(&r.what, v, k).color(ink).max_lines(6),
@@ -548,11 +564,6 @@ fn row_key(what: &What) -> String {
     format!("library-merge-row-{}", id(what))
 }
 
-/// A value as a person reads it.
-fn shown(what: &What, value: &str) -> String {
-    if *what == What::Kind { by_hand::name(value).into_owned() } else { value.to_string() }
-}
-
 fn value_text(what: &What, value: &str, k: &Kit) -> El {
     let font = if *what == What::Key { k.ty.mono.lh(16.0) } else { small(k) };
     let field = match what {
@@ -560,11 +571,11 @@ fn value_text(what: &What, value: &str, k: &Kit) -> El {
         What::Kind => "",
         What::Field(name) => name,
     };
-    code(field, text(shown(what, value)).font(font).wrap_anywhere())
+    code(field, text(value.to_string()).font(font).wrap_anywhere())
 }
 
 /// What the one is to have: a field to type in, or what was taken where typing makes no sense.
-fn outcome(tb: &Table, r: &Row, k: &Kit) -> El {
+fn outcome(tb: &Table, r: &Row, ty: ItemType, k: &Kit) -> El {
     let c = &k.c;
     let fixed = |value: Option<&str>, about: Option<&str>| {
         let words = value.map(|v| value_text(&r.what, v, k).color(c.text_strong));
@@ -574,7 +585,7 @@ fn outcome(tb: &Table, r: &Row, k: &Kit) -> El {
     let differ = r.how == How::Differ;
     let name = match &r.what {
         What::Key => return fixed(tb.value(&What::Key, tb.choice.key), Some(t::library_merge_other_keys())),
-        What::Kind => return fixed(Some(&tb.choice.kind), None),
+        What::Kind => return fixed(Some(item_type::name(ty)), None),
         What::Pdf => return fixed(tb.choice.pdf.and_then(|i| tb.value(&What::Pdf, i)), differ.then(t::library_merge_other_pdfs)),
         What::Field(name) => name,
     };

@@ -19,7 +19,7 @@ use crate::item::Item;
 use crate::project::Project;
 use crate::scan::Places;
 use crate::tree::stamps;
-use crate::{Collection, Error, ErrorKind, Result, bibtex_text, delete, edit, key};
+use crate::{Collection, Error, ErrorKind, ItemType, Result, bibtex_text, delete, edit, item_type, key};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -151,6 +151,31 @@ impl Choice {
         self.set(name, theirs.cloned().or_else(|| bibtex_text::value(name, self.field(name), text)));
     }
 
+    /// Its type and its fields as an entry, sound or not.
+    pub fn work(&self) -> Entry {
+        let mut e = Entry::new(&self.kind, "");
+        for (name, value) in &self.fields {
+            e.put(name, value.clone());
+        }
+        e
+    }
+
+    /// What kind of work it is.
+    pub fn item_type(&self) -> ItemType {
+        ItemType::of(&self.work())
+    }
+
+    /// Make it the kind of work `e` is: its entry type, with the subtype where that says it.
+    pub fn set_type(&mut self, e: &Entry) {
+        if item_type::subtype_says(&self.work()) {
+            self.set(SUBTYPE, None);
+        }
+        self.kind.clone_from(&e.kind);
+        if item_type::subtype_says(e) {
+            self.set(SUBTYPE, e.get(SUBTYPE).cloned());
+        }
+    }
+
     /// The first field whose text an entry can't have.
     pub fn unsound(&self) -> Option<Unsound<'_>> {
         self.fields.iter().find_map(|(field, v)| Some(Unsound { field, why: edit::checked_field(field, &v.latex()).err()? }))
@@ -196,6 +221,8 @@ impl Choice {
 
 /// The field for an entry's other keys: this program's own business here.
 const IDS: &str = "ids";
+/// The field that says what kind of work it is where the entry type leaves it open.
+const SUBTYPE: &str = "entrysubtype";
 
 /// Whether a PDF is more than an address: its bytes are there, or are known.
 fn is_known(item: &Item, name: &str) -> bool {
@@ -214,7 +241,7 @@ fn pdf_of(sources: &[Source], at: usize) -> Option<&str> {
 /// What says where and when a work came out. It is one thing: another's page numbers beside this
 /// one's journal would be wrong, not more complete.
 const PUBLISHED: &[&str] = &[
-    "journal", "booktitle", "booksubtitle", "maintitle", "eventtitle", "eventdate", "volume", "number", "issue", "pages", "pagetotal", "eid", "articleno", "numpages", "series", "publisher", "address", "organization", "institution", "school", "edition", "chapter", "date", "year", "month", "day", "issn", "isbn", "doi", "editor", "howpublished", "type", "pubstate", "version", "crossref", "xref",
+    "journal", "booktitle", "booksubtitle", "maintitle", "eventtitle", "eventdate", "volume", "number", "issue", "pages", "pagetotal", "eid", "articleno", "numpages", "series", "publisher", "address", "organization", "institution", "school", "edition", "chapter", "date", "year", "month", "day", "issn", "isbn", "doi", "editor", "howpublished", "type", SUBTYPE, "pubstate", "version", "crossref", "xref",
 ];
 /// The same of its address in a preprint archive.
 const ARCHIVED: &[&str] = &["eprint", "archiveprefix", "primaryclass", "eprinttype", "eprintclass"];
@@ -313,18 +340,23 @@ pub fn rows(sources: &[Source]) -> Vec<Row> {
     let as_is = |_: usize, v: &str| v.to_string();
     let mut out = vec![
         row(What::Key, sources.iter().map(|s| Some(s.key().to_string())).collect(), &as_is),
-        row(What::Kind, sources.iter().map(|s| Some(s.entry.kind.clone())).collect(), &as_is),
+        // As finely as the list tells them apart: a preprint and a web page can both be `misc`.
+        row(What::Kind, sources.iter().map(|s| Some(s.entry.kind.clone())).collect(), &|i, v| sources.get(i).map_or(v, |s| ItemType::of(&s.entry).id()).to_string()),
     ];
     let pdfs: Vec<Option<String>> = (0..sources.len()).map(|i| pdf_of(sources, i).map(str::to_string)).collect();
     if pdfs.iter().any(Option::is_some) {
         // By what is in it where that is known: two items' PDFs are called differently.
         out.push(row(What::Pdf, pdfs, &|i, v| sources.get(i).and_then(|s| s.item.main_hash()).unwrap_or(v).to_string()));
     }
-    // Every field with its first value, for the order.
+    // Every field with its first value, for the order. A subtype that says the kind of work goes
+    // with that.
     let mut all = Entry::new("misc", "");
-    for f in sources.iter().flat_map(|s| &s.entry.fields).filter(|f| f.name != IDS) {
-        if all.get(&f.name).is_none() {
-            all.fields.push(f.clone());
+    for s in sources {
+        let said = item_type::subtype_says(&s.entry);
+        for f in s.entry.fields.iter().filter(|f| f.name != IDS && !(said && f.name == SUBTYPE)) {
+            if all.get(&f.name).is_none() {
+                all.fields.push(f.clone());
+            }
         }
     }
     all.sort_fields();

@@ -9,10 +9,9 @@ use crate::library::details::{self, editing};
 use crate::library::{ingest, item_type, kit};
 use crate::app::App;
 use crate::own_menu::At;
-use lanti_library::{Entry, Item, ItemType, bibtex_item};
+use lanti_library::{Item, ItemType};
 use reader_i18n::t;
 use rune::{Icon, Tx};
-use std::borrow::Cow;
 use std::path::PathBuf;
 
 /// The toolbar button, which its menu opens under.
@@ -47,13 +46,6 @@ impl ByHand {
 /// Whether `item` was made by hand and is still being filled in.
 pub fn unfinished(s: &App, item: &Item) -> bool {
     s.library.by_hand.made.contains(&item.dir)
-}
-
-/// What a BibTeX entry type is called where that is all there is to go by; its own name for one
-/// that is neither BibTeX's nor BibLaTeX's.
-pub fn name(kind: &str) -> Cow<'_, str> {
-    let known = kind == "misc" || bibtex_item::zotero_type(kind).is_some();
-    Cow::Borrowed(if known { item_type::name(ItemType::of(&Entry::new(kind, ""))) } else { kind })
 }
 
 /// The toolbar button's menu.
