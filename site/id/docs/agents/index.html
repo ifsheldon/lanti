@@ -39,7 +39,7 @@
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -122,7 +122,7 @@
 </ul>
 <p>Lanti juga menanyakan keduanya saat pertama kali dibuka. Untuk menginstal skill dari baris perintah:</p>
 <pre class="run"><code>lanti skill install</code></pre>
-<p>Jika agen AI Anda tidak mendukung skill, minta agen itu menjalankan <code>lanti --help</code>.</p>
+<p>Jika agen AI Anda tidak mendukung skill, minta agen itu menjalankan <code>lanti <span>--help</span></code>.</p>
 <h2 id="try"><a href="#try">Coba</a></h2>
 <p>Buka agen AI Anda di folder proyek, lalu minta dengan kata-kata biasa:</p>
 <ul>
@@ -139,10 +139,10 @@
   --comment "gagasan utama" --by Claude</code></pre>
 <ul>
 <li>Setelah <code>@</code> tulis kunci sitasinya.</li>
-<li><code>--quote</code> adalah teks dari makalah. Lanti mencari letaknya. Jika teks itu tidak ada, atau muncul lebih dari sekali, Anda mendapat pesan kesalahan dan tidak ada yang ditulis.</li>
-<li><code>--page</code> boleh tidak diisi. Tanpa itu, seluruh makalah dicari.</li>
-<li><code>--by</code> adalah nama agen AI, supaya Anda dapat membedakan anotasinya dari anotasi Anda.</li>
-<li><code>--kind</code> juga dapat diisi <code>underline</code>, <code>squiggly</code>, <code>strikeout</code>, atau <code>note</code> (yang memerlukan <code>--comment</code>), dan <code>--color</code> mengubah warnanya.</li>
+<li><code><span>--quote</span></code> adalah teks dari makalah. Lanti mencari letaknya. Jika teks itu tidak ada, atau muncul lebih dari sekali, Anda mendapat pesan kesalahan dan tidak ada yang ditulis.</li>
+<li><code><span>--page</span></code> boleh tidak diisi. Tanpa itu, seluruh makalah dicari.</li>
+<li><code><span>--by</span></code> adalah nama agen AI, supaya Anda dapat membedakan anotasinya dari anotasi Anda.</li>
+<li><code><span>--kind</span></code> juga dapat diisi <code>underline</code>, <code>squiggly</code>, <code>strikeout</code>, atau <code>note</code> (yang memerlukan <code><span>--comment</span></code>), dan <code><span>--color</span></code> mengubah warnanya.</li>
 </ul>
 <p>Menampilkan semua anotasi di sebuah makalah:</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
@@ -153,13 +153,13 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
   vaswani2017attention he2016deep
 lanti lib style search nature</code></pre>
-<p>Perintah pertama menulis daftar pustaka dari makalah yang Anda sebutkan, atau dari seluruh proyek jika tidak ada yang disebutkan. Tanpa <code>--style</code>, yang dipakai adalah gaya proyek, atau APA jika proyek tidak menentukannya. Perintah kedua mencari <a href="/id/docs/styles/">gaya</a> menurut namanya.</p>
+<p>Perintah pertama menulis daftar pustaka dari makalah yang Anda sebutkan, atau dari seluruh proyek jika tidak ada yang disebutkan. Tanpa <code><span>--style</span></code>, yang dipakai adalah gaya proyek, atau APA jika proyek tidak menentukannya. Perintah kedua mencari <a href="/id/docs/styles/">gaya</a> menurut namanya.</p>
 <h2 id="files"><a href="#files">Membaca dan menulis file</a></h2>
 <p><code>lanti lib tag</code> memberi tag pada makalah, melepasnya, dan mengganti namanya. Tidak ada perintah untuk mengubah detail atau menulis catatan. Agen AI langsung mengedit file di <a href="/id/docs/files/">folder proyek</a>, lalu menjalankan <code>lanti lib check</code> untuk memastikan semuanya beres.</p>
 <h2 id="safety"><a href="#safety">Yang tidak dapat dirusak agen AI</a></h2>
 <ul>
 <li>Perintah <code>lanti</code> tidak pernah mengubah PDF makalah. Hasil edit masuk ke salinan, dan keluaran perintah tidak dapat menggantikan file yang disimpan Lanti bersama makalah.</li>
-<li>Perintah yang mengubah pustaka menerima <code>--dry-run</code>, yang hanya memberi tahu apa yang akan terjadi.</li>
+<li>Perintah yang mengubah pustaka menerima <code><span>--dry-run</span></code>, yang hanya memberi tahu apa yang akan terjadi.</li>
 <li>Jika proyeknya ada di Git, Anda dapat melihat semua yang diubah agen AI, dan mengembalikannya.</li>
 </ul>
 <div class="steps"><a class="previous" href="/id/docs/sync/"><small>Sebelumnya</small>Sinkronisasi dan cadangan</a><a class="next" href="/id/docs/cli/"><small>Berikutnya</small>Baris perintah</a></div>

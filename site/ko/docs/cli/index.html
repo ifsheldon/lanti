@@ -39,7 +39,7 @@
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/NotoSansSC-ellipsis.woff2?v=22889039" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -113,11 +113,11 @@
 <article>
 <h1>명령줄</h1>
 <p class="line">앱이 라이브러리로 하는 일은 거의 모두 창을 열지 않고 <code>lanti</code> 명령으로 할 수 있습니다. 설치 방법은 <a href="/ko/docs/agents/#setup">에이전트와 함께 쓰기</a>에, 앱 없이 명령만 설치하는 방법은 <a href="/ko/docs/#cli-only">시작하기</a>에 있습니다.</p>
-<p><code>lanti lib add --help</code>처럼 모든 명령에 도움말이 있습니다. <code>lanti --help</code>는 전체 명령을 나열합니다.</p>
+<p><code>lanti lib add <span>--help</span></code>처럼 모든 명령에 도움말이 있습니다. <code>lanti <span>--help</span></code>는 전체 명령을 나열합니다.</p>
 <h2 id="init"><a href="#init">프로젝트 만들기</a></h2>
 <pre class="run"><code>cd my-research
 lanti lib init --gitignore</code></pre>
-<p>이제 이 폴더나 그 아래 어디에서든 실행한 명령은 이 프로젝트를 사용합니다. Git과 비슷합니다. 다른 곳에서는 <code>--project 폴더</code>로 지정하세요. <code>--global</code>은 기본 라이브러리를 뜻합니다.</p>
+<p>이제 이 폴더나 그 아래 어디에서든 실행한 명령은 이 프로젝트를 사용합니다. Git과 비슷합니다. 다른 곳에서는 <code><span>--project</span> 폴더</code>로 지정하세요. <code><span>--global</span></code>은 기본 라이브러리를 뜻합니다.</p>
 <h2 id="library"><a href="#library">라이브러리</a></h2>
 <div class="table"><table>
 <thead><tr><th>명령</th><th>하는 일</th></tr></thead>
@@ -127,21 +127,21 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search 단어…</code></td><td>제목, 저자, 연도, 게재지, 태그, 인용 키에서 검색</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>논문 한 편의 모든 정보</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>읽기 책장: 읽고 있는 논문과 새 논문</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>프로젝트 전체 또는 지정한 논문의 BibTeX. 다른 형식은 <code>--to ris</code>, <code>csl-json</code>, <code>endnote-xml</code></td></tr>
+<tr><td><code>lanti lib bib</code></td><td>프로젝트 전체 또는 지정한 논문의 BibTeX. 다른 형식은 <code><span>--to</span> ris</code>, <code>csl-json</code>, <code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>이 컴퓨터에 없는 PDF를 다운로드하고 확인</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>보완이 필요한 항목을 다시 조회</td></tr>
 <tr><td><code>lanti lib rename 이전키 새키</code></td><td>인용 키 변경</td></tr>
-<tr><td><code>lanti lib move KEY… --collection 경로</code></td><td>다른 컬렉션이나 프로젝트로 이동</td></tr>
-<tr><td><code>lanti lib copy KEY… --collection 경로</code></td><td>별개의 사본 만들기</td></tr>
-<tr><td><code>lanti lib link KEY… --collection 경로</code></td><td>다른 컬렉션에 링크 추가</td></tr>
-<tr><td><code>lanti lib unlink KEY… --collection 경로</code></td><td>삭제하지 않고 컬렉션에서 빼기</td></tr>
+<tr><td><code>lanti lib move KEY… <span>--collection</span> 경로</code></td><td>다른 컬렉션이나 프로젝트로 이동</td></tr>
+<tr><td><code>lanti lib copy KEY… <span>--collection</span> 경로</code></td><td>별개의 사본 만들기</td></tr>
+<tr><td><code>lanti lib link KEY… <span>--collection</span> 경로</code></td><td>다른 컬렉션에 링크 추가</td></tr>
+<tr><td><code>lanti lib unlink KEY… <span>--collection</span> 경로</code></td><td>삭제하지 않고 컬렉션에서 빼기</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>논문이나 컬렉션을 휴지통으로 이동</td></tr>
 <tr><td><code>lanti lib tag add TAG KEY…</code></td><td>여러 논문에 태그 붙이기. <code>tag rename</code>과 <code>tag remove</code>로 태그 변경</td></tr>
 <tr><td><code>lanti lib relate KEY KEY…</code></td><td>논문을 서로 관련 항목으로 지정. <code>unrelate</code>로 해제</td></tr>
 <tr><td><code>lanti lib merge KEY KEY…</code></td><td>같은 논문의 중복 항목 병합</td></tr>
 <tr><td><code>lanti lib collection rename 경로 이름</code></td><td>컬렉션 이름 변경. 그 안을 가리키는 링크도 함께 바뀜</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>PDF가 바뀐 뒤 주석의 위치 다시 찾기</td></tr>
-<tr><td><code>lanti lib export KEY --pdf -o 파일</code></td><td>주석이 포함된 PDF 내보내기</td></tr>
+<tr><td><code>lanti lib export KEY <span>--pdf</span> <span>-o</span> 파일</code></td><td>주석이 포함된 PDF 내보내기</td></tr>
 <tr><td><code>lanti lib import zotero</code></td><td>Zotero에서 가져오기</td></tr>
 <tr><td><code>lanti lib import folder 폴더</code></td><td>폴더의 모든 PDF를 복사해 넣기. 안의 폴더는 컬렉션이 됨</td></tr>
 <tr><td><code>lanti lib connector</code></td><td>앱 없이 브라우저 확장 프로그램에서 논문 받기</td></tr>
@@ -160,11 +160,11 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>명령</th><th>하는 일</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib file show 파일</code></td><td>파일에 들어 있는 내용</td></tr>
-<tr><td><code>lanti lib file convert 파일 -o 결과.ris</code></td><td>BibTeX, RIS, CSL JSON, EndNote XML로 변환하고 빠지는 정보를 알려 줌</td></tr>
-<tr><td><code>lanti lib file rekey 파일.bib</code></td><td>항목에 Lanti 방식의 인용 키 붙이기. <code>--dry-run</code>을 쓰면 나열만 함</td></tr>
-<tr><td><code>lanti lib file edit 파일.bib KEY --set year=2017</code></td><td>필드 하나만 바꾸고 파일의 나머지는 그대로 두기</td></tr>
+<tr><td><code>lanti lib file convert 파일 <span>-o</span> 결과.ris</code></td><td>BibTeX, RIS, CSL JSON, EndNote XML로 변환하고 빠지는 정보를 알려 줌</td></tr>
+<tr><td><code>lanti lib file rekey 파일.bib</code></td><td>항목에 Lanti 방식의 인용 키 붙이기. <code><span>--dry-run</span></code>을 쓰면 나열만 함</td></tr>
+<tr><td><code>lanti lib file edit 파일.bib KEY <span>--set</span> year=2017</code></td><td>필드 하나만 바꾸고 파일의 나머지는 그대로 두기</td></tr>
 <tr><td><code>lanti lib file duplicates 파일</code></td><td>두 번 이상 들어 있는 논문</td></tr>
-<tr><td><code>lanti default-app</code></td><td>PDF와 참고문헌 파일을 여는 앱. <code>--set bib,ris</code>를 쓰면 Lanti로 지정</td></tr>
+<tr><td><code>lanti default-app</code></td><td>PDF와 참고문헌 파일을 여는 앱. <code><span>--set</span> bib,ris</code>를 쓰면 Lanti로 지정</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">인용과 참고문헌 목록</a></h2>
 <p>라이브러리의 논문을 <a href="/ko/docs/styles/">인용 스타일</a>에 맞춰 출력하는 명령입니다.</p>
@@ -172,50 +172,50 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>명령</th><th>하는 일</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib cite KEY…</code></td><td><code>(Vaswani et al., 2017)</code> 같은 본문 인용</td></tr>
-<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>이 논문들의 참고문헌 목록. 키가 없으면 프로젝트 전체</td></tr>
-<tr><td><code>lanti lib cite --collection 경로</code></td><td>컬렉션의 참고문헌 목록</td></tr>
-<tr><td><code>lanti lib style search 단어…</code></td><td>이름으로 스타일 찾기. <code>--kind numeric</code>, <code>--field biology</code>로 범위를 좁힐 수 있음</td></tr>
-<tr><td><code>lanti lib style set 스타일</code></td><td>프로젝트의 스타일로 정하기. <code>--locale</code>로 언어를 정하고, <code>--copy</code>로 스타일 파일도 프로젝트에 넣음</td></tr>
+<tr><td><code>lanti lib cite KEY… <span>--bibliography</span></code></td><td>이 논문들의 참고문헌 목록. 키가 없으면 프로젝트 전체</td></tr>
+<tr><td><code>lanti lib cite <span>--collection</span> 경로</code></td><td>컬렉션의 참고문헌 목록</td></tr>
+<tr><td><code>lanti lib style search 단어…</code></td><td>이름으로 스타일 찾기. <code><span>--kind</span> numeric</code>, <code><span>--field</span> biology</code>로 범위를 좁힐 수 있음</td></tr>
+<tr><td><code>lanti lib style set 스타일</code></td><td>프로젝트의 스타일로 정하기. <code><span>--locale</span></code>로 언어를 정하고, <code><span>--copy</span></code>로 스타일 파일도 프로젝트에 넣음</td></tr>
 <tr><td><code>lanti lib style unset</code></td><td>프로젝트에 정해 둔 스타일 없애기</td></tr>
 <tr><td><code>lanti lib style list</code></td><td>직접 추가한 스타일</td></tr>
 <tr><td><code>lanti lib style add 파일</code></td><td><code>.csl</code> 파일이나 웹 주소에서 스타일 추가</td></tr>
 <tr><td><code>lanti lib style remove ID</code></td><td>직접 추가한 스타일을 휴지통으로 이동</td></tr>
 <tr><td><code>lanti lib style check 파일</code></td><td><code>.csl</code> 파일에서 잘못된 곳과 줄 번호 알려 주기</td></tr>
 </tbody></table></div>
-<p><code>--style</code>이 없으면 프로젝트의 스타일을, 그것도 없으면 APA를 씁니다. 언어는 <code>--locale ko-KR</code>처럼 정합니다.</p>
-<p>논문이 한 편일 때는 <code>--locator "p. 5"</code>로 인용한 곳을 밝히고, <code>--prefix</code>와 <code>--suffix</code>로 앞뒤에 말을 붙이고, <code>--suppress-author</code>로 저자를 뺄 수 있습니다.</p>
-<p><code>-o</code>는 파일로 저장합니다. <code>.rtf</code>, <code>.html</code>, <code>.md</code>, <code>.txt</code>를 쓸 수 있습니다. 파일로 저장하지 않을 때는 <code>--format</code>으로 형식을 고릅니다. 쪽 번호가 있는 논문에는 웹 주소가 붙지 않으며, 붙이려면 <code>--urls</code>를 더하세요.</p>
+<p><code><span>--style</span></code>이 없으면 프로젝트의 스타일을, 그것도 없으면 APA를 씁니다. 언어는 <code><span>--locale</span> ko-KR</code>처럼 정합니다.</p>
+<p>논문이 한 편일 때는 <code><span>--locator</span> "p. 5"</code>로 인용한 곳을 밝히고, <code><span>--prefix</span></code>와 <code><span>--suffix</span></code>로 앞뒤에 말을 붙이고, <code><span>--suppress-author</span></code>로 저자를 뺄 수 있습니다.</p>
+<p><code><span>-o</span></code>는 파일로 저장합니다. <code>.rtf</code>, <code>.html</code>, <code>.md</code>, <code>.txt</code>를 쓸 수 있습니다. 파일로 저장하지 않을 때는 <code><span>--format</span></code>으로 형식을 고릅니다. 쪽 번호가 있는 논문에는 웹 주소가 붙지 않으며, 붙이려면 <code><span>--urls</span></code>를 더하세요.</p>
 <h2 id="pdf"><a href="#pdf">논문 안에서</a></h2>
 <p>PDF를 받는 명령이라면 어디서나 <code>@KEY</code>로 라이브러리의 논문을 가리킬 수 있습니다. 파일 경로도 됩니다.</p>
 <div class="table"><table>
 <thead><tr><th>명령</th><th>하는 일</th></tr></thead>
 <tbody>
-<tr><td><code>lanti text @KEY --pages 3-5</code></td><td>텍스트 추출</td></tr>
+<tr><td><code>lanti text @KEY <span>--pages</span> 3-5</code></td><td>텍스트 추출</td></tr>
 <tr><td><code>lanti search @KEY "단어"</code></td><td>논문 한 편에서 검색</td></tr>
 <tr><td><code>lanti grep "단어" "refs/**/*.pdf"</code></td><td>여러 PDF의 본문에서 검색</td></tr>
 <tr><td><code>lanti outline @KEY</code></td><td>목차</td></tr>
-<tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>페이지를 이미지로 변환</td></tr>
-<tr><td><code>lanti annotate @KEY --quote "텍스트"</code></td><td><a href="/ko/docs/agents/#annotate">문장에 하이라이트 표시</a></td></tr>
+<tr><td><code>lanti render @KEY <span>--pages</span> 1 <span>-o</span> page.png</code></td><td>페이지를 이미지로 변환</td></tr>
+<tr><td><code>lanti annotate @KEY <span>--quote</span> "텍스트"</code></td><td><a href="/ko/docs/agents/#annotate">문장에 하이라이트 표시</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>주석 나열</td></tr>
-<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>주석의 댓글 바꾸기. <code>--color</code>로 색도 바꿀 수 있음</td></tr>
-<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>주석 삭제</td></tr>
-<tr><td><code>lanti annotate export @KEY -o 파일.xfdf</code></td><td>주석 내보내기</td></tr>
-<tr><td><code>lanti annotate import 파일 --to @KEY</code></td><td>주석 가져오기</td></tr>
-<tr><td><code>lanti takeoff @KEY --csv 파일.csv</code></td><td>측정 결과를 표로 저장</td></tr>
+<tr><td><code>lanti annotate edit @KEY <span>--id</span> ID <span>--text</span> "…"</code></td><td>주석의 댓글 바꾸기. <code><span>--color</span></code>로 색도 바꿀 수 있음</td></tr>
+<tr><td><code>lanti annotate delete @KEY <span>--id</span> ID</code></td><td>주석 삭제</td></tr>
+<tr><td><code>lanti annotate export @KEY <span>-o</span> 파일.xfdf</code></td><td>주석 내보내기</td></tr>
+<tr><td><code>lanti annotate import 파일 <span>--to</span> @KEY</code></td><td>주석 가져오기</td></tr>
+<tr><td><code>lanti takeoff @KEY <span>--csv</span> 파일.csv</code></td><td>측정 결과를 표로 저장</td></tr>
 <tr><td><code>lanti ocr @KEY</code></td><td>스캔한 문서의 텍스트 인식. Linux에서는 먼저 앱에서 스캔한 문서를 한 번 열어 모델을 다운로드해야 함. Windows에서는 그렇게 하면 더 정확해짐</td></tr>
 </tbody></table></div>
-<p>이 밖에도 PDF 전반을 다루는 명령이 수십 가지 더 있습니다. 병합, 분할, 회전, 압축, 암호화, 서명, 양식 작성, 두 버전 비교 등입니다. <code>lanti --help</code>를 보세요. 이 명령들은 라이브러리의 PDF를 절대 바꾸지 않고, Lanti가 함께 보관하는 파일도 덮어쓰지 않습니다. 다른 파일로 저장하려면 <code>-o</code>를 쓰세요.</p>
+<p>이 밖에도 PDF 전반을 다루는 명령이 수십 가지 더 있습니다. 병합, 분할, 회전, 압축, 암호화, 서명, 양식 작성, 두 버전 비교 등입니다. <code>lanti <span>--help</span></code>를 보세요. 이 명령들은 라이브러리의 PDF를 절대 바꾸지 않고, Lanti가 함께 보관하는 파일도 덮어쓰지 않습니다. 다른 파일로 저장하려면 <code><span>-o</span></code>를 쓰세요.</p>
 <h2 id="paths"><a href="#paths">설정과 로그</a></h2>
 <p><code>lanti paths</code>는 설정 파일, 로그, 프로젝트 목록이 어디에 있는지, 현재 폴더가 어느 프로젝트에 속하는지 출력합니다. 스크립트에서 쓸 때는 이름을 붙이면 경로 하나만 출력합니다.</p>
 <pre class="run"><code>cat "$(lanti paths settings)"
 tail "$(lanti paths app-log)"</code></pre>
 <h2 id="update"><a href="#update">업데이트</a></h2>
-<p>앱에 들어 있는 명령은 앱과 함께 업데이트됩니다. 명령만 따로 설치했다면 <code>lanti update</code>로 최신 버전으로 바꿀 수 있고, <code>lanti update --check</code>는 새 버전이 있는지만 알려 줍니다.</p>
+<p>앱에 들어 있는 명령은 앱과 함께 업데이트됩니다. 명령만 따로 설치했다면 <code>lanti update</code>로 최신 버전으로 바꿀 수 있고, <code>lanti update <span>--check</span></code>는 새 버전이 있는지만 알려 줍니다.</p>
 <h2 id="scripts"><a href="#scripts">스크립트에서 쓰기</a></h2>
 <ul>
-<li><code>--json</code>을 쓰면 JSON으로 출력합니다. 잘못된 옵션을 비롯한 오류도 표준 오류에 JSON으로 나오며, 코드와 함께 힌트가 들어 있을 때가 많습니다.</li>
-<li>라이브러리를 바꾸는 명령에는 <code>--dry-run</code>을 쓸 수 있습니다. 무엇이 일어날지 알려 주기만 하고 아무것도 바꾸지 않습니다.</li>
-<li><code>lanti schema lib-list</code>는 <code>lanti lib list</code>의 출력 형식을 설명하며, 다른 명령도 마찬가지입니다. <code>lanti commands --json</code>은 모든 명령과 옵션, 모든 오류 코드를 나열합니다.</li>
+<li><code><span>--json</span></code>을 쓰면 JSON으로 출력합니다. 잘못된 옵션을 비롯한 오류도 표준 오류에 JSON으로 나오며, 코드와 함께 힌트가 들어 있을 때가 많습니다.</li>
+<li>라이브러리를 바꾸는 명령에는 <code><span>--dry-run</span></code>을 쓸 수 있습니다. 무엇이 일어날지 알려 주기만 하고 아무것도 바꾸지 않습니다.</li>
+<li><code>lanti schema lib-list</code>는 <code>lanti lib list</code>의 출력 형식을 설명하며, 다른 명령도 마찬가지입니다. <code>lanti commands <span>--json</span></code>은 모든 명령과 옵션, 모든 오류 코드를 나열합니다.</li>
 <li><code>lanti batch</code>는 표준 입력에서 여러 작업을 읽어 동시에 실행합니다.</li>
 <li>명령이 도중에 멈춰 질문하는 일은 없습니다.</li>
 </ul>
@@ -223,7 +223,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>종료 코드</th><th>의미</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>성공</td></tr>
-<tr><td>1</td><td>실행은 했지만 결과가 “아니요”: 논문이 이미 있거나 식별할 수 없음, <code>grep</code>이 아무것도 찾지 못함, <code>lib check</code>나 <code>lib style check</code>에서 오류를 찾음, <code>--strict</code>로 변환하면 정보가 빠짐, 또는 이름 변경이나 이동, 삭제는 끝났지만 그 항목을 가리키는 링크를 바로잡지 못함</td></tr>
+<tr><td>1</td><td>실행은 했지만 결과가 “아니요”: 논문이 이미 있거나 식별할 수 없음, <code>grep</code>이 아무것도 찾지 못함, <code>lib check</code>나 <code>lib style check</code>에서 오류를 찾음, <code><span>--strict</span></code>로 변환하면 정보가 빠짐, 또는 이름 변경이나 이동, 삭제는 끝났지만 그 항목을 가리키는 링크를 바로잡지 못함</td></tr>
 <tr><td>2</td><td>잘못된 옵션이거나, 그런 프로젝트, 항목, 컬렉션이 없음</td></tr>
 <tr><td>3</td><td>파일을 읽거나 쓸 수 없거나, 다른 프로그램이 프로젝트를 계속 바꾸고 있음</td></tr>
 <tr><td>4</td><td>파일이 손상되었거나 내용을 해석할 수 없음</td></tr>

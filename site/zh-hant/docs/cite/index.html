@@ -39,7 +39,7 @@
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/NotoSansSC-ellipsis.woff2?v=22889039" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -139,7 +139,7 @@
 <p>蘭亭沒有這些軟體的外掛，所以貼上以後不會自動更新。如果你用 Markdown 寫作，Pandoc 可以直接產生 Word 檔案，用的也是 <code>.csl</code> 樣式：</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">在 TeX 和 PDF 之間跳轉</a></h2>
-<p>如果你用 LaTeX 寫作，可以用蘭亭看正在寫的文章，並和編輯器互相對應。編譯時要加上 <code>-synctex=1</code>，用 <code>latexmk -synctex=1</code> 也可以。</p>
+<p>如果你用 LaTeX 寫作，可以用蘭亭看正在寫的文章，並和編輯器互相對應。編譯時要加上 <code><span>-synctex=1</span></code>，用 <code>latexmk <span>-synctex=1</span></code> 也可以。</p>
 <ul>
 <li><b>從 PDF 到原始碼：</b>按住 ⇧⌘（Ctrl+Shift）再按一下，或者按右鍵選「跳轉到 TeX 原始碼」。要先在「設定 › 閱讀器」裡選好編輯器：VS Code、Cursor、Zed、Sublime Text、Emacs、VimTeX 或其他程式。</li>
 <li><b>從原始碼到 PDF：</b>讓編輯器執行這行指令，檔案和行號換成編輯器自己的寫法：</li>

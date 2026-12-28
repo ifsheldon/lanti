@@ -99,7 +99,9 @@ def inline(text):
         kept.append(s)
         return f"\0{len(kept) - 1}\0"
 
-    text = re.sub(r"`([^`]+)`", lambda m: keep(f"<code>{html.escape(m[1], False)}</code>"), text)
+    # An option stays in one piece (`span`): a line may end after either of the hyphens in `--style`.
+    options = lambda code: re.sub(r"(?<!\S)-\S+", r"<span>\g<0></span>", html.escape(code, False))
+    text = re.sub(r"`([^`]+)`", lambda m: keep(f"<code>{options(m[1])}</code>"), text)
     text = html.escape(text, False)
     text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", lambda m: f'<a href="{m[2]}">{m[1]}</a>', text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)

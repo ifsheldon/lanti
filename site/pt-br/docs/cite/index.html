@@ -39,7 +39,7 @@
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -139,7 +139,7 @@
 <p>Não há plugins para esses programas, então o que você colou não muda sozinho. Se você escreve em Markdown, o Pandoc pode gerar o arquivo do Word com os mesmos estilos <code>.csl</code>:</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">Alternar entre o TeX e o PDF</a></h2>
-<p>Se você escreve em LaTeX, o Lanti pode mostrar o artigo em que você está trabalhando e acompanhar o seu editor. Compile com <code>-synctex=1</code>; <code>latexmk -synctex=1</code> também funciona.</p>
+<p>Se você escreve em LaTeX, o Lanti pode mostrar o artigo em que você está trabalhando e acompanhar o seu editor. Compile com <code><span>-synctex=1</span></code>; <code>latexmk <span>-synctex=1</span></code> também funciona.</p>
 <ul>
 <li><b>Do PDF para o código-fonte:</b> segure ⇧⌘ (Ctrl+Shift) e clique, ou clique com o botão direito e escolha “Ir para o código-fonte TeX”. Antes, escolha seu editor em “Ajustes › Leitor”: VS Code, Cursor, Zed, Sublime Text, Emacs, VimTeX ou outro programa.</li>
 <li><b>Do código-fonte para o PDF:</b> configure o editor para executar este comando, com as variáveis dele no lugar do arquivo e da linha:</li>

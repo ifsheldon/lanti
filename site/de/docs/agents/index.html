@@ -39,7 +39,7 @@
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -122,7 +122,7 @@
 </ul>
 <p>Lanti fragt auch beim ersten Öffnen danach. So installierst du den Skill über die Befehlszeile:</p>
 <pre class="run"><code>lanti skill install</code></pre>
-<p>Unterstützt dein Agent keine Skills, lass ihn <code>lanti --help</code> ausführen.</p>
+<p>Unterstützt dein Agent keine Skills, lass ihn <code>lanti <span>--help</span></code> ausführen.</p>
 <h2 id="try"><a href="#try">Ausprobieren</a></h2>
 <p>Öffne deinen Agenten im Projektordner und sag ihm in normalen Worten, was du möchtest:</p>
 <ul>
@@ -139,10 +139,10 @@
   --comment "Kernaussage" --by Claude</code></pre>
 <ul>
 <li>Nach <code>@</code> kommt der Zitierschlüssel.</li>
-<li><code>--quote</code> ist Text aus dem Artikel. Lanti findet selbst, wo er steht. Kommt er nicht oder mehr als einmal vor, gibt es eine Fehlermeldung, und nichts wird geschrieben.</li>
-<li><code>--page</code> ist optional. Ohne diese Angabe wird der ganze Artikel durchsucht.</li>
-<li><code>--by</code> ist der Name des Agenten, damit du seine Anmerkungen von deinen unterscheiden kannst.</li>
-<li><code>--kind</code> kann auch <code>underline</code>, <code>squiggly</code>, <code>strikeout</code> oder <code>note</code> sein (<code>note</code> braucht <code>--comment</code>), und <code>--color</code> ändert die Farbe.</li>
+<li><code><span>--quote</span></code> ist Text aus dem Artikel. Lanti findet selbst, wo er steht. Kommt er nicht oder mehr als einmal vor, gibt es eine Fehlermeldung, und nichts wird geschrieben.</li>
+<li><code><span>--page</span></code> ist optional. Ohne diese Angabe wird der ganze Artikel durchsucht.</li>
+<li><code><span>--by</span></code> ist der Name des Agenten, damit du seine Anmerkungen von deinen unterscheiden kannst.</li>
+<li><code><span>--kind</span></code> kann auch <code>underline</code>, <code>squiggly</code>, <code>strikeout</code> oder <code>note</code> sein (<code>note</code> braucht <code><span>--comment</span></code>), und <code><span>--color</span></code> ändert die Farbe.</li>
 </ul>
 <p>So listest du alle Anmerkungen zu einem Artikel auf:</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
@@ -153,13 +153,13 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
   vaswani2017attention he2016deep
 lanti lib style search nature</code></pre>
-<p>Der erste Befehl schreibt ein Literaturverzeichnis der genannten Artikel oder, wenn du keine nennst, des ganzen Projekts. Ohne <code>--style</code> gilt der Stil des Projekts, sonst APA. Der zweite findet einen <a href="/de/docs/styles/">Stil</a> anhand seines Namens.</p>
+<p>Der erste Befehl schreibt ein Literaturverzeichnis der genannten Artikel oder, wenn du keine nennst, des ganzen Projekts. Ohne <code><span>--style</span></code> gilt der Stil des Projekts, sonst APA. Der zweite findet einen <a href="/de/docs/styles/">Stil</a> anhand seines Namens.</p>
 <h2 id="files"><a href="#files">Dateien lesen und schreiben</a></h2>
 <p><code>lanti lib tag</code> vergibt Schlagwörter, entfernt sie und benennt sie um. Um Angaben zu ändern oder Notizen zu schreiben, gibt es keine Befehle: Agenten bearbeiten die Dateien im <a href="/de/docs/files/">Projektordner</a> direkt und führen dann <code>lanti lib check</code> aus, um sicherzugehen, dass alles stimmt.</p>
 <h2 id="safety"><a href="#safety">Was Agenten nicht kaputt machen können</a></h2>
 <ul>
 <li><code>lanti</code>-Befehle ändern nie das PDF eines Artikels. Änderungen kommen in eine Kopie, und eine Ausgabe kann die Dateien nicht ersetzen, die Lanti zu einem Artikel ablegt.</li>
-<li>Befehle, die deine Bibliothek ändern, kennen <code>--dry-run</code>: Damit sagen sie nur, was geschehen würde.</li>
+<li>Befehle, die deine Bibliothek ändern, kennen <code><span>--dry-run</span></code>: Damit sagen sie nur, was geschehen würde.</li>
 <li>Liegt das Projekt in Git, siehst du alles, was ein Agent geändert hat, und kannst es zurücknehmen.</li>
 </ul>
 <div class="steps"><a class="previous" href="/de/docs/sync/"><small>Zurück</small>Synchronisieren und sichern</a><a class="next" href="/de/docs/cli/"><small>Weiter</small>Befehlszeile</a></div>

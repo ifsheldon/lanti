@@ -40,7 +40,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-SemiBold.woff2?v=1d63c68b" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -140,7 +140,7 @@
 <p>Плагинов для этих программ нет, поэтому вставленный текст сам не меняется. Если вы пишете в Markdown, Pandoc может создать файл Word с теми же стилями <code>.csl</code>:</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">Переход между TeX и PDF</a></h2>
-<p>Если вы пишете в LaTeX, Lanti может показывать вашу статью и держать её вровень с редактором. Соберите её с параметром <code>-synctex=1</code>; <code>latexmk -synctex=1</code> тоже подойдёт.</p>
+<p>Если вы пишете в LaTeX, Lanti может показывать вашу статью и держать её вровень с редактором. Соберите её с параметром <code><span>-synctex=1</span></code>; <code>latexmk <span>-synctex=1</span></code> тоже подойдёт.</p>
 <ul>
 <li><b>Из PDF в исходник:</b> щёлкните, удерживая ⇧⌘ (Ctrl+Shift), или щёлкните правой кнопкой и выберите «Перейти к исходнику TeX». Сначала укажите свой редактор в разделе «Настройки › Просмотр»: VS Code, Cursor, Zed, Sublime Text, Emacs, VimTeX или другую программу.</li>
 <li><b>Из исходника в PDF:</b> настройте редактор так, чтобы он выполнял эту команду, подставляя свои обозначения файла и строки:</li>

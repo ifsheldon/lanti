@@ -40,7 +40,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-SemiBold.woff2?v=1d63c68b" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -114,11 +114,11 @@
 <article>
 <h1>Komut satırı</h1>
 <p class="line">Uygulamanın kitaplığınızla yaptığı hemen her şeyi <code>lanti</code> komutu pencere açmadan yapabilir. Yüklemek için <a href="/tr/docs/agents/#setup">Yapay zekâ aracılarıyla çalışma</a> sayfasına, komutu uygulama olmadan yüklemek için <a href="/tr/docs/#cli-only">Başlarken</a> sayfasına bakın.</p>
-<p>Her komut kendini açıklar, örneğin <code>lanti lib add --help</code>. <code>lanti --help</code> hepsini listeler.</p>
+<p>Her komut kendini açıklar, örneğin <code>lanti lib add <span>--help</span></code>. <code>lanti <span>--help</span></code> hepsini listeler.</p>
 <h2 id="init"><a href="#init">Proje oluşturma</a></h2>
 <pre class="run"><code>cd my-research
 lanti lib init --gitignore</code></pre>
-<p>Artık bu klasörde veya altındaki herhangi bir yerde çalıştırdığınız komutlar, Git’teki gibi, bu projeyi kullanır. Başka bir yerdeyken projeyi <code>--project KLASÖR</code> ile belirtin. <code>--global</code> ana kitaplığınız demektir.</p>
+<p>Artık bu klasörde veya altındaki herhangi bir yerde çalıştırdığınız komutlar, Git’teki gibi, bu projeyi kullanır. Başka bir yerdeyken projeyi <code><span>--project</span> KLASÖR</code> ile belirtin. <code><span>--global</span></code> ana kitaplığınız demektir.</p>
 <h2 id="library"><a href="#library">Kitaplığınız</a></h2>
 <div class="table"><table>
 <thead><tr><th>Komut</th><th>Ne yapar</th></tr></thead>
@@ -128,21 +128,21 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search SÖZCÜKLER…</code></td><td>Başlıklarda, yazarlarda, yıllarda, yayın yerlerinde, etiketlerde ve atıf anahtarlarında arar</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Bir makaleyle ilgili her şeyi gösterir</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>Okuma rafı: okuduklarınız ve yeniler</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>Projenin tamamının ya da yalnızca adı verilen makalelerin BibTeX’i; başka biçim için <code>--to ris</code>, <code>csl-json</code> veya <code>endnote-xml</code></td></tr>
+<tr><td><code>lanti lib bib</code></td><td>Projenin tamamının ya da yalnızca adı verilen makalelerin BibTeX’i; başka biçim için <code><span>--to</span> ris</code>, <code>csl-json</code> veya <code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>Bu bilgisayarda olmayan PDF’leri indirir ve denetler</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>Tamamlanacak bir öğenin bilgilerini yeniden arar</td></tr>
 <tr><td><code>lanti lib rename ESKİ YENİ</code></td><td>Atıf anahtarını değiştirir</td></tr>
-<tr><td><code>lanti lib move KEY… --collection YOL</code></td><td>Başka bir koleksiyona veya projeye taşır</td></tr>
-<tr><td><code>lanti lib copy KEY… --collection YOL</code></td><td>Ayrı bir kopya oluşturur</td></tr>
-<tr><td><code>lanti lib link KEY… --collection YOL</code></td><td>Başka bir koleksiyona bağlantı ekler</td></tr>
-<tr><td><code>lanti lib unlink KEY… --collection YOL</code></td><td>Silmeden koleksiyondan çıkarır</td></tr>
+<tr><td><code>lanti lib move KEY… <span>--collection</span> YOL</code></td><td>Başka bir koleksiyona veya projeye taşır</td></tr>
+<tr><td><code>lanti lib copy KEY… <span>--collection</span> YOL</code></td><td>Ayrı bir kopya oluşturur</td></tr>
+<tr><td><code>lanti lib link KEY… <span>--collection</span> YOL</code></td><td>Başka bir koleksiyona bağlantı ekler</td></tr>
+<tr><td><code>lanti lib unlink KEY… <span>--collection</span> YOL</code></td><td>Silmeden koleksiyondan çıkarır</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>Makaleleri veya koleksiyonları çöp sepetine taşır</td></tr>
 <tr><td><code>lanti lib tag add TAG KEY…</code></td><td>Birkaç makaleye etiket verir; <code>tag rename</code> ve <code>tag remove</code> bir etiketi değiştirir</td></tr>
 <tr><td><code>lanti lib relate KEY KEY…</code></td><td>Makaleleri birbiriyle ilişkilendirir; <code>unrelate</code> bunu geri alır</td></tr>
 <tr><td><code>lanti lib merge KEY KEY…</code></td><td>Aynı makalenin kopyalarını birleştirir</td></tr>
 <tr><td><code>lanti lib collection rename YOL AD</code></td><td>Koleksiyonu yeniden adlandırır; içindekilere giden bağlantılar da güncellenir</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>PDF değiştikten sonra ek açıklamaların yerini yeniden bulur</td></tr>
-<tr><td><code>lanti lib export KEY --pdf -o DOSYA</code></td><td>PDF’yi ek açıklamalarıyla dışa aktarır</td></tr>
+<tr><td><code>lanti lib export KEY <span>--pdf</span> <span>-o</span> DOSYA</code></td><td>PDF’yi ek açıklamalarıyla dışa aktarır</td></tr>
 <tr><td><code>lanti lib import zotero</code></td><td>Zotero’dan içe aktarır</td></tr>
 <tr><td><code>lanti lib import folder KLASÖR</code></td><td>Bir klasördeki bütün PDF’leri kopyalar, alt klasörlerini koleksiyon yapar</td></tr>
 <tr><td><code>lanti lib connector</code></td><td>Tarayıcı uzantısından gelen makaleleri uygulama olmadan alır</td></tr>
@@ -161,11 +161,11 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>Komut</th><th>Ne yapar</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib file show DOSYA</code></td><td>İçinde ne olduğunu gösterir</td></tr>
-<tr><td><code>lanti lib file convert DOSYA -o ÇIKTI.ris</code></td><td>BibTeX, RIS, CSL JSON veya EndNote XML olarak yazar ve nelerin kaybolduğunu söyler</td></tr>
-<tr><td><code>lanti lib file rekey DOSYA.bib</code></td><td>Kayıtlara Lanti’ninkiler gibi atıf anahtarları verir; <code>--dry-run</code> yalnızca listeler</td></tr>
-<tr><td><code>lanti lib file edit DOSYA.bib KEY --set year=2017</code></td><td>Bir alanı değiştirir, dosyada başka hiçbir şeye dokunmaz</td></tr>
+<tr><td><code>lanti lib file convert DOSYA <span>-o</span> ÇIKTI.ris</code></td><td>BibTeX, RIS, CSL JSON veya EndNote XML olarak yazar ve nelerin kaybolduğunu söyler</td></tr>
+<tr><td><code>lanti lib file rekey DOSYA.bib</code></td><td>Kayıtlara Lanti’ninkiler gibi atıf anahtarları verir; <code><span>--dry-run</span></code> yalnızca listeler</td></tr>
+<tr><td><code>lanti lib file edit DOSYA.bib KEY <span>--set</span> year=2017</code></td><td>Bir alanı değiştirir, dosyada başka hiçbir şeye dokunmaz</td></tr>
 <tr><td><code>lanti lib file duplicates DOSYA</code></td><td>Dosyada birden çok kez bulunan makaleler</td></tr>
-<tr><td><code>lanti default-app</code></td><td>PDF ve kaynakça dosyalarını hangi uygulamanın açtığı; <code>--set bib,ris</code> Lanti’yi seçer</td></tr>
+<tr><td><code>lanti default-app</code></td><td>PDF ve kaynakça dosyalarını hangi uygulamanın açtığı; <code><span>--set</span> bib,ris</code> Lanti’yi seçer</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">Atıflar ve kaynakçalar</a></h2>
 <p>Kitaplığınızdaki makaleleri bir <a href="/tr/docs/styles/">atıf stiliyle</a> yazan komutlar.</p>
@@ -173,50 +173,50 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>Komut</th><th>Ne yapar</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib cite KEY…</code></td><td>Atıfı yazar, örneğin <code>(Vaswani et al., 2017)</code></td></tr>
-<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>Bu makalelerin kaynakçasını yazar; anahtar verilmezse projenin tamamınınkini</td></tr>
-<tr><td><code>lanti lib cite --collection YOL</code></td><td>Bir koleksiyonun kaynakçasını yazar</td></tr>
-<tr><td><code>lanti lib style search SÖZCÜKLER…</code></td><td>Adıyla stil arar; <code>--kind numeric</code> ve <code>--field biology</code> aramayı daraltır</td></tr>
-<tr><td><code>lanti lib style set STİL</code></td><td>Projenin stilini belirler; <code>--locale</code> dili seçer, <code>--copy</code> stilin dosyasını da projeye koyar</td></tr>
+<tr><td><code>lanti lib cite KEY… <span>--bibliography</span></code></td><td>Bu makalelerin kaynakçasını yazar; anahtar verilmezse projenin tamamınınkini</td></tr>
+<tr><td><code>lanti lib cite <span>--collection</span> YOL</code></td><td>Bir koleksiyonun kaynakçasını yazar</td></tr>
+<tr><td><code>lanti lib style search SÖZCÜKLER…</code></td><td>Adıyla stil arar; <code><span>--kind</span> numeric</code> ve <code><span>--field</span> biology</code> aramayı daraltır</td></tr>
+<tr><td><code>lanti lib style set STİL</code></td><td>Projenin stilini belirler; <code><span>--locale</span></code> dili seçer, <code><span>--copy</span></code> stilin dosyasını da projeye koyar</td></tr>
 <tr><td><code>lanti lib style unset</code></td><td>Projenin stilini kaldırır</td></tr>
 <tr><td><code>lanti lib style list</code></td><td>Eklediğiniz stilleri gösterir</td></tr>
 <tr><td><code>lanti lib style add DOSYA</code></td><td>Bir <code>.csl</code> dosyasından veya web adresinden stil ekler</td></tr>
 <tr><td><code>lanti lib style remove ID</code></td><td>Eklediğiniz bir stili çöp sepetine taşır</td></tr>
 <tr><td><code>lanti lib style check DOSYA</code></td><td>Bir <code>.csl</code> dosyasında neyin, hangi satırda yanlış olduğunu söyler</td></tr>
 </tbody></table></div>
-<p><code>--style</code> yoksa projenin stili, o da yoksa APA kullanılır. Dili <code>--locale tr-TR</code> belirler.</p>
-<p>Tek bir makale için <code>--locator "p. 5"</code> yeri belirtir, <code>--prefix</code> ve <code>--suffix</code> öncesine ve sonrasına sözcük ekler, <code>--suppress-author</code> yazarları çıkarır.</p>
-<p><code>-o</code> bir dosyaya yazar: <code>.rtf</code>, <code>.html</code>, <code>.md</code> veya <code>.txt</code>. Dosya yoksa biçimi <code>--format</code> ile seçin. Sayfa numarası olan makalelere web adresi yazılmaz; yazılması için <code>--urls</code> ekleyin.</p>
+<p><code><span>--style</span></code> yoksa projenin stili, o da yoksa APA kullanılır. Dili <code><span>--locale</span> tr-TR</code> belirler.</p>
+<p>Tek bir makale için <code><span>--locator</span> "p. 5"</code> yeri belirtir, <code><span>--prefix</span></code> ve <code><span>--suffix</span></code> öncesine ve sonrasına sözcük ekler, <code><span>--suppress-author</span></code> yazarları çıkarır.</p>
+<p><code><span>-o</span></code> bir dosyaya yazar: <code>.rtf</code>, <code>.html</code>, <code>.md</code> veya <code>.txt</code>. Dosya yoksa biçimi <code><span>--format</span></code> ile seçin. Sayfa numarası olan makalelere web adresi yazılmaz; yazılması için <code><span>--urls</span></code> ekleyin.</p>
 <h2 id="pdf"><a href="#pdf">Bir makalenin içinde</a></h2>
 <p>PDF isteyen her komutta <code>@KEY</code>, kitaplığınızdaki bir makaleyi gösterir. Dosya yolu da yazabilirsiniz.</p>
 <div class="table"><table>
 <thead><tr><th>Komut</th><th>Ne yapar</th></tr></thead>
 <tbody>
-<tr><td><code>lanti text @KEY --pages 3-5</code></td><td>Metni alır</td></tr>
+<tr><td><code>lanti text @KEY <span>--pages</span> 3-5</code></td><td>Metni alır</td></tr>
 <tr><td><code>lanti search @KEY "sözcükler"</code></td><td>Tek bir makalede arar</td></tr>
 <tr><td><code>lanti grep "sözcükler" "refs/**/*.pdf"</code></td><td>Çok sayıda PDF’nin metninde arar</td></tr>
 <tr><td><code>lanti outline @KEY</code></td><td>İçindekiler</td></tr>
-<tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>Bir sayfayı resme dönüştürür</td></tr>
-<tr><td><code>lanti annotate @KEY --quote "metin"</code></td><td><a href="/tr/docs/agents/#annotate">Bir cümleyi vurgular</a></td></tr>
+<tr><td><code>lanti render @KEY <span>--pages</span> 1 <span>-o</span> page.png</code></td><td>Bir sayfayı resme dönüştürür</td></tr>
+<tr><td><code>lanti annotate @KEY <span>--quote</span> "metin"</code></td><td><a href="/tr/docs/agents/#annotate">Bir cümleyi vurgular</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>Ek açıklamaları listeler</td></tr>
-<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>Bir ek açıklamanın yorumunu, <code>--color</code> ile de rengini değiştirir</td></tr>
-<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>Bir ek açıklamayı siler</td></tr>
-<tr><td><code>lanti annotate export @KEY -o DOSYA.xfdf</code></td><td>Ek açıklamaları dışa aktarır</td></tr>
-<tr><td><code>lanti annotate import DOSYA --to @KEY</code></td><td>Ek açıklamaları içe aktarır</td></tr>
-<tr><td><code>lanti takeoff @KEY --csv DOSYA.csv</code></td><td>Ölçümleri tablo olarak yazar</td></tr>
+<tr><td><code>lanti annotate edit @KEY <span>--id</span> ID <span>--text</span> "…"</code></td><td>Bir ek açıklamanın yorumunu, <code><span>--color</span></code> ile de rengini değiştirir</td></tr>
+<tr><td><code>lanti annotate delete @KEY <span>--id</span> ID</code></td><td>Bir ek açıklamayı siler</td></tr>
+<tr><td><code>lanti annotate export @KEY <span>-o</span> DOSYA.xfdf</code></td><td>Ek açıklamaları dışa aktarır</td></tr>
+<tr><td><code>lanti annotate import DOSYA <span>--to</span> @KEY</code></td><td>Ek açıklamaları içe aktarır</td></tr>
+<tr><td><code>lanti takeoff @KEY <span>--csv</span> DOSYA.csv</code></td><td>Ölçümleri tablo olarak yazar</td></tr>
 <tr><td><code>lanti ocr @KEY</code></td><td>Taranmış belgedeki metni tanır. Linux’ta modellerin inmesi için önce uygulamada bir kez taranmış belge açın. Windows’ta bunu yapmak sonucu daha doğru kılar</td></tr>
 </tbody></table></div>
-<p>Genel olarak PDF’ler için onlarca komut daha vardır: birleştirme, bölme, döndürme, sıkıştırma, şifreleme, imzalama, form doldurma, iki sürümü karşılaştırma ve benzerleri. <code>lanti --help</code> çıktısına bakın. Bu komutlar kitaplığınızdaki bir PDF’yi hiçbir zaman değiştirmez, Lanti’nin onunla birlikte tuttuğu dosyaların üzerine de yazmaz: başka bir dosyaya yazmak için <code>-o</code> kullanın.</p>
+<p>Genel olarak PDF’ler için onlarca komut daha vardır: birleştirme, bölme, döndürme, sıkıştırma, şifreleme, imzalama, form doldurma, iki sürümü karşılaştırma ve benzerleri. <code>lanti <span>--help</span></code> çıktısına bakın. Bu komutlar kitaplığınızdaki bir PDF’yi hiçbir zaman değiştirmez, Lanti’nin onunla birlikte tuttuğu dosyaların üzerine de yazmaz: başka bir dosyaya yazmak için <code><span>-o</span></code> kullanın.</p>
 <h2 id="paths"><a href="#paths">Ayarlar ve günlükler</a></h2>
 <p><code>lanti paths</code>; ayar dosyasının, günlüklerin ve proje listenizin nerede olduğunu ve geçerli klasörün hangi projede bulunduğunu yazar. Bir betikte kullanmak üzere tek bir yol yazdırmak için adını ekleyin:</p>
 <pre class="run"><code>cat "$(lanti paths settings)"
 tail "$(lanti paths app-log)"</code></pre>
 <h2 id="update"><a href="#update">Güncelleme</a></h2>
-<p>Uygulamayla gelen komut, uygulamayla birlikte güncellenir. Komutu tek başına yüklediyseniz <code>lanti update</code> onu en yeni sürümle değiştirir, <code>lanti update --check</code> ise yalnızca yeni sürüm olup olmadığını söyler.</p>
+<p>Uygulamayla gelen komut, uygulamayla birlikte güncellenir. Komutu tek başına yüklediyseniz <code>lanti update</code> onu en yeni sürümle değiştirir, <code>lanti update <span>--check</span></code> ise yalnızca yeni sürüm olup olmadığını söyler.</p>
 <h2 id="scripts"><a href="#scripts">Betiklerde</a></h2>
 <ul>
-<li><code>--json</code> çıktıyı JSON olarak verir. Bu durumda yanlış seçenekler dahil bütün hatalar da standart hata akışına, bir kod ve çoğu zaman bir ipucuyla JSON olarak yazılır.</li>
-<li>Kitaplığınızı değiştiren komutlar <code>--dry-run</code> seçeneğini kabul eder; ne olacağını söyler, hiçbir şeyi değiştirmez.</li>
-<li><code>lanti schema lib-list</code>, <code>lanti lib list</code> çıktısını açıklar, diğerleri için de aynı yol izlenir; <code>lanti commands --json</code> bütün komutları, seçenekleri ve hata kodlarını listeler.</li>
+<li><code><span>--json</span></code> çıktıyı JSON olarak verir. Bu durumda yanlış seçenekler dahil bütün hatalar da standart hata akışına, bir kod ve çoğu zaman bir ipucuyla JSON olarak yazılır.</li>
+<li>Kitaplığınızı değiştiren komutlar <code><span>--dry-run</span></code> seçeneğini kabul eder; ne olacağını söyler, hiçbir şeyi değiştirmez.</li>
+<li><code>lanti schema lib-list</code>, <code>lanti lib list</code> çıktısını açıklar, diğerleri için de aynı yol izlenir; <code>lanti commands <span>--json</span></code> bütün komutları, seçenekleri ve hata kodlarını listeler.</li>
 <li><code>lanti batch</code> standart girdiden çok sayıda görev okur ve bunları aynı anda çalıştırır.</li>
 <li>Komutlar hiçbir zaman durup soru sormaz.</li>
 </ul>
@@ -224,7 +224,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Çıkış kodu</th><th>Anlamı</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Başarılı</td></tr>
-<tr><td>1</td><td>Çalıştı ama yanıt olumsuz: makale zaten var veya tanınamadı, <code>grep</code> hiçbir şey bulamadı, <code>lib check</code> veya <code>lib style check</code> hata buldu, <code>--strict</code> ile yapılan dönüştürmede bilgi kaybolacaktı ya da yeniden adlandırma, taşıma veya silme yapıldı ama ona giden bir bağlantı düzeltilemedi</td></tr>
+<tr><td>1</td><td>Çalıştı ama yanıt olumsuz: makale zaten var veya tanınamadı, <code>grep</code> hiçbir şey bulamadı, <code>lib check</code> veya <code>lib style check</code> hata buldu, <code><span>--strict</span></code> ile yapılan dönüştürmede bilgi kaybolacaktı ya da yeniden adlandırma, taşıma veya silme yapıldı ama ona giden bir bağlantı düzeltilemedi</td></tr>
 <tr><td>2</td><td>Yanlış seçenekler ya da böyle bir proje, öğe veya koleksiyon yok</td></tr>
 <tr><td>3</td><td>Bir dosya okunamadı veya yazılamadı ya da başka bir program projeyi sürekli değiştirdi</td></tr>
 <tr><td>4</td><td>Bir dosya bozuk veya anlamsız</td></tr>

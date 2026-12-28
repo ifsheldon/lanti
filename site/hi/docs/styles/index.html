@@ -38,7 +38,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -117,7 +117,7 @@
 <p>सूची को उद्धरण के तरीके (लेखक और वर्ष, संख्या, फ़ुटनोट) और विषय के हिसाब से भी छोटा कर सकते हैं। कई जर्नल किसी दूसरे जर्नल वाली शैली ही इस्तेमाल करते हैं, और सूची में लिखा होता है कि किसकी। भाषा सबसे नीचे चुनें; जिस शैली की अपनी भाषा तय है, उसमें यह नहीं बदलती।</p>
 <p>कमांड लाइन पर:</p>
 <pre class="run"><code>lanti lib style search jama</code></pre>
-<p>हर पंक्ति की शुरुआत में शैली की ID होती है। <code>--style</code> के साथ यही लिखें।</p>
+<p>हर पंक्ति की शुरुआत में शैली की ID होती है। <code><span>--style</span></code> के साथ यही लिखें।</p>
 <h2 id="bibliography"><a href="#bibliography">संदर्भ सूची बनाएँ</a></h2>
 <p>चुने हुए पेपरों या किसी संग्रह पर राइट-क्लिक करके संदर्भ सूची बनाएँ। पूरे प्रोजेक्ट की सूची भी बन सकती है। कॉपी करने, प्रिंट करने या RTF, HTML या Markdown में सहेजने से पहले आप पूरी सूची देख लेते हैं। RTF फ़ाइल Word और LibreOffice में खुलती है। जिस पेपर में वर्ष नहीं है, उस पर निशान लगा होता है, और क्लिक करके आप उसे भर सकते हैं।</p>
 <p>जल्दी कॉपी करना हो, तो पेपर चुनें, संदर्भ सूची के लिए ⇧⌘C (Ctrl+Shift+C) या उद्धरण के लिए ⌥⌘C (Alt+Shift+C) दबाएँ, और जहाँ लिख रहे हैं वहाँ पेस्ट करें। तिरछे अक्षर वैसे ही रहते हैं। जो शैली आप आम तौर पर इस्तेमाल करते हैं, उसे सेटिंग्स में चुनें।</p>
@@ -135,7 +135,7 @@ lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <pre class="run"><code>lanti lib style set ieee
 lanti lib style set apa --locale hi-IN
 lanti lib style unset</code></pre>
-<p><code>--locale</code> भाषा है। <code>--copy</code> शैली की फ़ाइल भी प्रोजेक्ट में रखता है, और <code>--dry-run</code> सिर्फ़ दिखाता है कि क्या बदलेगा।</p>
+<p><code><span>--locale</span></code> भाषा है। <code><span>--copy</span></code> शैली की फ़ाइल भी प्रोजेक्ट में रखता है, और <code><span>--dry-run</span></code> सिर्फ़ दिखाता है कि क्या बदलेगा।</p>
 <p>आप इसे <code>lanti.toml</code> में खुद भी लिख सकते हैं: <code>style</code> किसी शैली की ID है या प्रोजेक्ट फ़ोल्डर की कोई <code>.csl</code> फ़ाइल, और <code>locale</code> भाषा है। अगर प्रोजेक्ट की शैली इस्तेमाल नहीं हो सकती या सिर्फ़ आपके पास है, तो <code>lanti lib check</code> बता देता है।</p>
 <h2 id="gbt7714"><a href="#gbt7714">चीनी और अंग्रेज़ी में GB/T 7714</a></h2>
 <p><code>7714</code> खोजें और वह शैली चुनें जिसके नाम में “双语” (द्विभाषी) हो। 2025 और 2015 के संस्करण हैं, और दोनों में संख्या, लेखक और वर्ष, या टिप्पणी वाले रूप मिलते हैं। तब चीनी रचनाओं में “等” लगता है और अंग्रेज़ी रचनाओं में “et al.”:</p>

@@ -38,7 +38,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -112,11 +112,11 @@
 <article>
 <h1>سطر الأوامر</h1>
 <p class="line">يكاد الأمر <code>lanti</code> يستطيع كل ما يفعله التطبيق بمكتبتك، دون فتح نافذة. لتثبيته انظر <a href="/ar/docs/agents/#setup">العمل مع الوكلاء</a>، أو انظر <a href="/ar/docs/#cli-only">البدء مع Lanti</a> لتثبيت الأمر دون التطبيق.</p>
-<p>كل أمر يشرح نفسه، مثل <code>lanti lib add --help</code>. ويعرض <code>lanti --help</code> الأوامر كلها.</p>
+<p>كل أمر يشرح نفسه، مثل <code>lanti lib add <span>--help</span></code>. ويعرض <code>lanti <span>--help</span></code> الأوامر كلها.</p>
 <h2 id="init"><a href="#init">إنشاء مشروع</a></h2>
 <pre class="run"><code>cd my-research
 lanti lib init --gitignore</code></pre>
-<p>بعد ذلك تستخدم الأوامر التي تشغّلها في هذا المجلد، أو في أي مجلد تحته، هذا المشروع، كما في Git تقريبًا. ومن مكان آخر، حدّده بالخيار <code>--project FOLDER</code>. أما <code>--global</code> فيعني مكتبتك الرئيسية.</p>
+<p>بعد ذلك تستخدم الأوامر التي تشغّلها في هذا المجلد، أو في أي مجلد تحته، هذا المشروع، كما في Git تقريبًا. ومن مكان آخر، حدّده بالخيار <code><span>--project</span> FOLDER</code>. أما <code><span>--global</span></code> فيعني مكتبتك الرئيسية.</p>
 <h2 id="library"><a href="#library">مكتبتك</a></h2>
 <div class="table"><table>
 <thead><tr><th>الأمر</th><th>ما يفعله</th></tr></thead>
@@ -126,21 +126,21 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search WORDS…</code></td><td>البحث في العناوين والمؤلفين والسنوات وأماكن النشر والوسوم ومفاتيح الاستشهاد</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>كل شيء عن ورقة واحدة</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>رف القراءة: ما تقرؤه وما هو جديد</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>‏BibTeX للمشروع كله، أو للأوراق المذكورة فقط؛ ولصيغة أخرى استخدم <code>--to ris</code> أو <code>csl-json</code> أو <code>endnote-xml</code></td></tr>
+<tr><td><code>lanti lib bib</code></td><td>‏BibTeX للمشروع كله، أو للأوراق المذكورة فقط؛ ولصيغة أخرى استخدم <code><span>--to</span> ris</code> أو <code>csl-json</code> أو <code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>تنزيل ملفات PDF غير الموجودة على هذا الكمبيوتر والتحقق منها</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>البحث مرة أخرى عن عنصر بحاجة إلى إكمال</td></tr>
 <tr><td><code>lanti lib rename OLD NEW</code></td><td>تغيير مفتاح استشهاد</td></tr>
-<tr><td><code>lanti lib move KEY… --collection PATH</code></td><td>النقل إلى مجموعة أخرى أو مشروع آخر</td></tr>
-<tr><td><code>lanti lib copy KEY… --collection PATH</code></td><td>إنشاء نسخة مستقلة</td></tr>
-<tr><td><code>lanti lib link KEY… --collection PATH</code></td><td>إضافة رابط في مجموعة أخرى</td></tr>
-<tr><td><code>lanti lib unlink KEY… --collection PATH</code></td><td>الإخراج من مجموعة دون حذف</td></tr>
+<tr><td><code>lanti lib move KEY… <span>--collection</span> PATH</code></td><td>النقل إلى مجموعة أخرى أو مشروع آخر</td></tr>
+<tr><td><code>lanti lib copy KEY… <span>--collection</span> PATH</code></td><td>إنشاء نسخة مستقلة</td></tr>
+<tr><td><code>lanti lib link KEY… <span>--collection</span> PATH</code></td><td>إضافة رابط في مجموعة أخرى</td></tr>
+<tr><td><code>lanti lib unlink KEY… <span>--collection</span> PATH</code></td><td>الإخراج من مجموعة دون حذف</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>نقل أوراق أو مجموعات إلى سلة المهملات</td></tr>
 <tr><td><code>lanti lib tag add TAG KEY…</code></td><td>إضافة وسم إلى عدة أوراق؛ و<code>tag rename</code> و<code>tag remove</code> لتغيير وسم</td></tr>
 <tr><td><code>lanti lib relate KEY KEY…</code></td><td>إنشاء صلة بين أوراق؛ و<code>unrelate</code> لإزالتها</td></tr>
 <tr><td><code>lanti lib merge KEY KEY…</code></td><td>دمج نسخ الورقة الواحدة</td></tr>
 <tr><td><code>lanti lib collection rename PATH NAME</code></td><td>إعادة تسمية مجموعة، وتتبعها الروابط المؤدية إليها</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>العثور من جديد على مواضع التعليقات التوضيحية بعد تغيّر ملف PDF</td></tr>
-<tr><td><code>lanti lib export KEY --pdf -o FILE</code></td><td>تصدير ملف PDF مع تعليقاته التوضيحية</td></tr>
+<tr><td><code>lanti lib export KEY <span>--pdf</span> <span>-o</span> FILE</code></td><td>تصدير ملف PDF مع تعليقاته التوضيحية</td></tr>
 <tr><td><code>lanti lib import zotero</code></td><td>الاستيراد من Zotero</td></tr>
 <tr><td><code>lanti lib import folder DIR</code></td><td>نسخ كل ملفات PDF الموجودة في مجلد، وتصبح مجلداته مجموعات</td></tr>
 <tr><td><code>lanti lib connector</code></td><td>استقبال الأوراق من إضافة المتصفح دون التطبيق</td></tr>
@@ -159,11 +159,11 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>الأمر</th><th>ما يفعله</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib file show FILE</code></td><td>عرض ما فيه</td></tr>
-<tr><td><code>lanti lib file convert FILE -o OUT.ris</code></td><td>كتابته بصيغة BibTeX أو RIS أو CSL JSON أو EndNote XML، مع ذكر ما يضيع</td></tr>
-<tr><td><code>lanti lib file rekey FILE.bib</code></td><td>إعطاء مدخلاته مفاتيح استشهاد على طريقة Lanti؛ والخيار <code>--dry-run</code> يعرضها فقط</td></tr>
-<tr><td><code>lanti lib file edit FILE.bib KEY --set year=2017</code></td><td>تغيير حقل واحد، ولا شيء غيره في الملف</td></tr>
+<tr><td><code>lanti lib file convert FILE <span>-o</span> OUT.ris</code></td><td>كتابته بصيغة BibTeX أو RIS أو CSL JSON أو EndNote XML، مع ذكر ما يضيع</td></tr>
+<tr><td><code>lanti lib file rekey FILE.bib</code></td><td>إعطاء مدخلاته مفاتيح استشهاد على طريقة Lanti؛ والخيار <code><span>--dry-run</span></code> يعرضها فقط</td></tr>
+<tr><td><code>lanti lib file edit FILE.bib KEY <span>--set</span> year=2017</code></td><td>تغيير حقل واحد، ولا شيء غيره في الملف</td></tr>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>الأوراق التي ترد فيه أكثر من مرة</td></tr>
-<tr><td><code>lanti default-app</code></td><td>التطبيق الذي يفتح ملفات PDF وملفات المراجع؛ والخيار <code>--set bib,ris</code> يجعله Lanti</td></tr>
+<tr><td><code>lanti default-app</code></td><td>التطبيق الذي يفتح ملفات PDF وملفات المراجع؛ والخيار <code><span>--set</span> bib,ris</code> يجعله Lanti</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">الاستشهادات وقوائم المراجع</a></h2>
 <p>أوراق من مكتبتك، مكتوبة بأحد <a href="/ar/docs/styles/">أنماط الاستشهاد</a>.</p>
@@ -171,50 +171,50 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>الأمر</th><th>ما يفعله</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib cite KEY…</code></td><td>الاستشهاد، مثل <code>(Vaswani et al., 2017)</code></td></tr>
-<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>قائمة مراجع هذه الأوراق، أو المشروع كله إذا لم تكتب مفاتيح</td></tr>
-<tr><td><code>lanti lib cite --collection PATH</code></td><td>قائمة مراجع مجموعة</td></tr>
-<tr><td><code>lanti lib style search WORDS…</code></td><td>البحث عن نمط باسمه؛ ويضيّق <code>--kind numeric</code> و<code>--field biology</code> البحث</td></tr>
-<tr><td><code>lanti lib style set STYLE</code></td><td>تعيين نمط للمشروع؛ ويحدد <code>--locale</code> لغته، ويضع <code>--copy</code> ملفه في المشروع أيضًا</td></tr>
+<tr><td><code>lanti lib cite KEY… <span>--bibliography</span></code></td><td>قائمة مراجع هذه الأوراق، أو المشروع كله إذا لم تكتب مفاتيح</td></tr>
+<tr><td><code>lanti lib cite <span>--collection</span> PATH</code></td><td>قائمة مراجع مجموعة</td></tr>
+<tr><td><code>lanti lib style search WORDS…</code></td><td>البحث عن نمط باسمه؛ ويضيّق <code><span>--kind</span> numeric</code> و<code><span>--field</span> biology</code> البحث</td></tr>
+<tr><td><code>lanti lib style set STYLE</code></td><td>تعيين نمط للمشروع؛ ويحدد <code><span>--locale</span></code> لغته، ويضع <code><span>--copy</span></code> ملفه في المشروع أيضًا</td></tr>
 <tr><td><code>lanti lib style unset</code></td><td>إزالة نمط المشروع</td></tr>
 <tr><td><code>lanti lib style list</code></td><td>الأنماط التي أضفتها</td></tr>
 <tr><td><code>lanti lib style add FILE</code></td><td>إضافة نمط من ملف <code>.csl</code> أو من عنوان ويب</td></tr>
 <tr><td><code>lanti lib style remove ID</code></td><td>نقل نمط أضفته إلى سلة المهملات</td></tr>
 <tr><td><code>lanti lib style check FILE</code></td><td>بيان الأخطاء في ملف <code>.csl</code> وفي أي سطر هي</td></tr>
 </tbody></table></div>
-<p>دون <code>--style</code> يُستخدم نمط المشروع، وإن لم يوجد فنمط APA. ويحدد <code>--locale ar</code> اللغة.</p>
-<p>لورقة واحدة، يذكر <code>--locator "p. 5"</code> الموضع، ويضيف <code>--prefix</code> و<code>--suffix</code> كلمات قبل الاستشهاد وبعده، ويحذف <code>--suppress-author</code> أسماء المؤلفين.</p>
-<p>يكتب <code>-o</code> ملفًا: <code>.rtf</code> أو <code>.html</code> أو <code>.md</code> أو <code>.txt</code>. ودون ملف، اختر الصيغة باستخدام <code>--format</code>. ولا يُكتب عنوان ويب للمقالات التي لها أرقام صفحات، إلا إذا أضفت <code>--urls</code>.</p>
+<p>دون <code><span>--style</span></code> يُستخدم نمط المشروع، وإن لم يوجد فنمط APA. ويحدد <code><span>--locale</span> ar</code> اللغة.</p>
+<p>لورقة واحدة، يذكر <code><span>--locator</span> "p. 5"</code> الموضع، ويضيف <code><span>--prefix</span></code> و<code><span>--suffix</span></code> كلمات قبل الاستشهاد وبعده، ويحذف <code><span>--suppress-author</span></code> أسماء المؤلفين.</p>
+<p>يكتب <code><span>-o</span></code> ملفًا: <code>.rtf</code> أو <code>.html</code> أو <code>.md</code> أو <code>.txt</code>. ودون ملف، اختر الصيغة باستخدام <code><span>--format</span></code>. ولا يُكتب عنوان ويب للمقالات التي لها أرقام صفحات، إلا إذا أضفت <code><span>--urls</span></code>.</p>
 <h2 id="pdf"><a href="#pdf">داخل الورقة</a></h2>
 <p>حيثما يقبل أمر ملف PDF، يدل <code>@KEY</code> على ورقة في مكتبتك. ويصلح مسار الملف أيضًا.</p>
 <div class="table"><table>
 <thead><tr><th>الأمر</th><th>ما يفعله</th></tr></thead>
 <tbody>
-<tr><td><code>lanti text @KEY --pages 3-5</code></td><td>استخراج النص</td></tr>
+<tr><td><code>lanti text @KEY <span>--pages</span> 3-5</code></td><td>استخراج النص</td></tr>
 <tr><td><code>lanti search @KEY "words"</code></td><td>البحث في ورقة واحدة</td></tr>
 <tr><td><code>lanti grep "words" "refs/**/*.pdf"</code></td><td>البحث في نصوص ملفات PDF كثيرة</td></tr>
 <tr><td><code>lanti outline @KEY</code></td><td>جدول المحتويات</td></tr>
-<tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>تحويل صفحة إلى صورة</td></tr>
-<tr><td><code>lanti annotate @KEY --quote "text"</code></td><td><a href="/ar/docs/agents/#annotate">تظليل جملة</a></td></tr>
+<tr><td><code>lanti render @KEY <span>--pages</span> 1 <span>-o</span> page.png</code></td><td>تحويل صفحة إلى صورة</td></tr>
+<tr><td><code>lanti annotate @KEY <span>--quote</span> "text"</code></td><td><a href="/ar/docs/agents/#annotate">تظليل جملة</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>عرض التعليقات التوضيحية</td></tr>
-<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>تغيير نص تعليق توضيحي، أو لونه باستخدام <code>--color</code></td></tr>
-<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>حذف تعليق توضيحي</td></tr>
-<tr><td><code>lanti annotate export @KEY -o FILE.xfdf</code></td><td>تصدير التعليقات التوضيحية</td></tr>
-<tr><td><code>lanti annotate import FILE --to @KEY</code></td><td>استيراد التعليقات التوضيحية</td></tr>
-<tr><td><code>lanti takeoff @KEY --csv FILE.csv</code></td><td>كتابة القياسات في جدول</td></tr>
+<tr><td><code>lanti annotate edit @KEY <span>--id</span> ID <span>--text</span> "…"</code></td><td>تغيير نص تعليق توضيحي، أو لونه باستخدام <code><span>--color</span></code></td></tr>
+<tr><td><code>lanti annotate delete @KEY <span>--id</span> ID</code></td><td>حذف تعليق توضيحي</td></tr>
+<tr><td><code>lanti annotate export @KEY <span>-o</span> FILE.xfdf</code></td><td>تصدير التعليقات التوضيحية</td></tr>
+<tr><td><code>lanti annotate import FILE <span>--to</span> @KEY</code></td><td>استيراد التعليقات التوضيحية</td></tr>
+<tr><td><code>lanti takeoff @KEY <span>--csv</span> FILE.csv</code></td><td>كتابة القياسات في جدول</td></tr>
 <tr><td><code>lanti ocr @KEY</code></td><td>التعرّف على النص في ورقة ممسوحة ضوئيًا. على Linux، افتح أولًا ورقة ممسوحة ضوئيًا في التطبيق مرة واحدة، لتنزيل النماذج. وعلى Windows يجعل ذلك التعرّف أدق</td></tr>
 </tbody></table></div>
-<p>وهناك عشرات الأوامر الأخرى لملفات PDF عمومًا: الدمج، والتقسيم، والتدوير، والضغط، والتشفير، والتوقيع، وملء النماذج، ومقارنة إصدارين، وغير ذلك. انظر <code>lanti --help</code>. وهي لا تغيّر أبدًا ملف PDF في مكتبتك، ولا تكتب فوق الملفات التي يحفظها Lanti معه: استخدم <code>-o</code> للكتابة في ملف آخر.</p>
+<p>وهناك عشرات الأوامر الأخرى لملفات PDF عمومًا: الدمج، والتقسيم، والتدوير، والضغط، والتشفير، والتوقيع، وملء النماذج، ومقارنة إصدارين، وغير ذلك. انظر <code>lanti <span>--help</span></code>. وهي لا تغيّر أبدًا ملف PDF في مكتبتك، ولا تكتب فوق الملفات التي يحفظها Lanti معه: استخدم <code><span>-o</span></code> للكتابة في ملف آخر.</p>
 <h2 id="paths"><a href="#paths">الإعدادات والسجلات</a></h2>
 <p>يعرض <code>lanti paths</code> أماكن ملف الإعدادات والسجلات وقائمة مشاريعك، والمشروع الذي يقع فيه المجلد الحالي. أضف اسمًا لعرض مسار واحد، لاستخدامه في برنامج نصي:</p>
 <pre class="run"><code>cat "$(lanti paths settings)"
 tail "$(lanti paths app-log)"</code></pre>
 <h2 id="update"><a href="#update">التحديث</a></h2>
-<p>الأمر الذي جاء مع التطبيق يُحدَّث معه. وإذا ثبّتّ الأمر وحده، فإن <code>lanti update</code> يستبدله بأحدث إصدار، أما <code>lanti update --check</code> فيخبرك فقط هل يوجد إصدار جديد.</p>
+<p>الأمر الذي جاء مع التطبيق يُحدَّث معه. وإذا ثبّتّ الأمر وحده، فإن <code>lanti update</code> يستبدله بأحدث إصدار، أما <code>lanti update <span>--check</span></code> فيخبرك فقط هل يوجد إصدار جديد.</p>
 <h2 id="scripts"><a href="#scripts">في البرامج النصية</a></h2>
 <ul>
-<li>يعطيك <code>--json</code> الناتج بصيغة JSON. وعندها تأتي الأخطاء، ومنها الخيارات الخاطئة، بصيغة JSON على مخرج الخطأ القياسي، مع رمز للخطأ وتلميح في كثير من الأحيان.</li>
-<li>تقبل الأوامر التي تغيّر مكتبتك الخيار <code>--dry-run</code>، فيذكر ما سيحدث ولا يغيّر شيئًا.</li>
-<li>يصف <code>lanti schema lib-list</code> ناتج <code>lanti lib list</code>، وهكذا في بقية الأوامر، ويعرض <code>lanti commands --json</code> كل أمر وكل خيار وكل رمز خطأ.</li>
+<li>يعطيك <code><span>--json</span></code> الناتج بصيغة JSON. وعندها تأتي الأخطاء، ومنها الخيارات الخاطئة، بصيغة JSON على مخرج الخطأ القياسي، مع رمز للخطأ وتلميح في كثير من الأحيان.</li>
+<li>تقبل الأوامر التي تغيّر مكتبتك الخيار <code><span>--dry-run</span></code>، فيذكر ما سيحدث ولا يغيّر شيئًا.</li>
+<li>يصف <code>lanti schema lib-list</code> ناتج <code>lanti lib list</code>، وهكذا في بقية الأوامر، ويعرض <code>lanti commands <span>--json</span></code> كل أمر وكل خيار وكل رمز خطأ.</li>
 <li>يقرأ <code>lanti batch</code> مهام كثيرة من المدخل القياسي وينفّذها في الوقت نفسه.</li>
 <li>لا تتوقف الأوامر أبدًا لطرح سؤال.</li>
 </ul>
@@ -222,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>رمز الخروج</th><th>المعنى</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>نجح الأمر</td></tr>
-<tr><td>1</td><td>نُفّذ الأمر، والجواب «لا»: الورقة موجودة بالفعل أو يتعذّر التعرّف عليها، أو لم يعثر <code>grep</code> على شيء، أو وجد <code>lib check</code> أو <code>lib style check</code> أخطاء، أو كان التحويل مع <code>--strict</code> سيُضيع بيانات، أو تمت إعادة تسمية أو نقل أو حذف وتعذّر تصحيح رابط يؤدي إليه</td></tr>
+<tr><td>1</td><td>نُفّذ الأمر، والجواب «لا»: الورقة موجودة بالفعل أو يتعذّر التعرّف عليها، أو لم يعثر <code>grep</code> على شيء، أو وجد <code>lib check</code> أو <code>lib style check</code> أخطاء، أو كان التحويل مع <code><span>--strict</span></code> سيُضيع بيانات، أو تمت إعادة تسمية أو نقل أو حذف وتعذّر تصحيح رابط يؤدي إليه</td></tr>
 <tr><td>2</td><td>خيارات خاطئة، أو لا يوجد مشروع أو عنصر أو مجموعة بهذا الاسم</td></tr>
 <tr><td>3</td><td>تعذّرت قراءة ملف أو كتابته، أو ظل برنامج آخر يغيّر المشروع</td></tr>
 <tr><td>4</td><td>ملف تالف أو غير مفهوم</td></tr>

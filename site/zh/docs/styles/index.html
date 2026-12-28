@@ -38,7 +38,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -117,7 +117,7 @@
 <p>也可以按引用的格式（作者和年份、编号、脚注）和学科来筛选。很多期刊用的是同一种样式，列表里会写明和哪一种一样。语言在最下面选；有些样式自己规定了语言，就不能另选。</p>
 <p>用命令行找：</p>
 <pre class="run"><code>lanti lib style search jama</code></pre>
-<p>每行开头是样式的 id，<code>--style</code> 后面写的就是它。</p>
+<p>每行开头是样式的 id，<code><span>--style</span></code> 后面写的就是它。</p>
 <h2 id="bibliography"><a href="#bibliography">创建参考文献表</a></h2>
 <p>选中几篇论文，或者选一个集合，点右键创建参考文献表，整个项目也可以。先看到完整的结果，再拷贝、打印，或者存成 RTF、HTML、Markdown。RTF 可以用 Word 和 LibreOffice 打开。没有年份的论文会标出来，点一下就能补上。</p>
 <p>只想快点拷贝，就选中论文，按 ⇧⌘C（Ctrl+Shift+C）拷贝参考文献表，按 ⌥⌘C（Alt+Shift+C）拷贝引用，再贴进你的文章，斜体等格式都在。常用的样式在设置里选。</p>
@@ -135,7 +135,7 @@ lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <pre class="run"><code>lanti lib style set ieee
 lanti lib style set apa --locale zh-CN
 lanti lib style unset</code></pre>
-<p><code>--locale</code> 是语言，<code>--copy</code> 把样式文件也放进项目，<code>--dry-run</code> 只说会改什么，不真的改。</p>
+<p><code><span>--locale</span></code> 是语言，<code><span>--copy</span></code> 把样式文件也放进项目，<code><span>--dry-run</span></code> 只说会改什么，不真的改。</p>
 <p>也可以自己打开 <code>lanti.toml</code> 来写：<code>style</code> 是样式的 id，或者项目文件夹里的一个 <code>.csl</code> 文件，<code>locale</code> 是语言。项目的样式用不了，或者只有你自己有，<code>lanti lib check</code> 会说出来。</p>
 <h2 id="gbt7714"><a href="#gbt7714">中英文双语的 GB/T 7714</a></h2>
 <p>搜索 <code>7714</code>，选名字里有“双语”的。有 2025 年版和 2015 年版，各有顺序编码、著者-出版年和注释三种。中文文献写“等”，英文文献写“et al.”：</p>

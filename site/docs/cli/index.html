@@ -38,7 +38,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -112,11 +112,11 @@
 <article>
 <h1>Command line</h1>
 <p class="line">Nearly everything the app does with your library, the <code>lanti</code> command can do without opening a window. To install it, see <a href="/docs/agents/#setup">Working with agents</a>, or <a href="/docs/#cli-only">Get started</a> for the command without the app.</p>
-<p>Every command explains itself, as in <code>lanti lib add --help</code>. <code>lanti --help</code> lists them all.</p>
+<p>Every command explains itself, as in <code>lanti lib add <span>--help</span></code>. <code>lanti <span>--help</span></code> lists them all.</p>
 <h2 id="init"><a href="#init">Make a project</a></h2>
 <pre class="run"><code>cd my-research
 lanti lib init --gitignore</code></pre>
-<p>Commands you run in this folder, or anywhere below it, now use this project, much as with Git. From elsewhere, name it with <code>--project FOLDER</code>. <code>--global</code> means your main library.</p>
+<p>Commands you run in this folder, or anywhere below it, now use this project, much as with Git. From elsewhere, name it with <code><span>--project</span> FOLDER</code>. <code><span>--global</span></code> means your main library.</p>
 <h2 id="library"><a href="#library">Your library</a></h2>
 <div class="table"><table>
 <thead><tr><th>Command</th><th>What it does</th></tr></thead>
@@ -126,21 +126,21 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search WORDS…</code></td><td>Search titles, authors, years, venues, tags and citation keys</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Everything about one paper</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>The reading shelf: what you’re reading and what’s new</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>The BibTeX of the whole project, or of the papers named; for another format, <code>--to ris</code>, <code>csl-json</code> or <code>endnote-xml</code></td></tr>
+<tr><td><code>lanti lib bib</code></td><td>The BibTeX of the whole project, or of the papers named; for another format, <code><span>--to</span> ris</code>, <code>csl-json</code> or <code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>Download PDFs that aren’t on this computer, and check them</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>Look up an item to be completed once more</td></tr>
 <tr><td><code>lanti lib rename OLD NEW</code></td><td>Change a citation key</td></tr>
-<tr><td><code>lanti lib move KEY… --collection PATH</code></td><td>Move to another collection or project</td></tr>
-<tr><td><code>lanti lib copy KEY… --collection PATH</code></td><td>Make a separate copy</td></tr>
-<tr><td><code>lanti lib link KEY… --collection PATH</code></td><td>Add a link in another collection</td></tr>
-<tr><td><code>lanti lib unlink KEY… --collection PATH</code></td><td>Take out of a collection without deleting</td></tr>
+<tr><td><code>lanti lib move KEY… <span>--collection</span> PATH</code></td><td>Move to another collection or project</td></tr>
+<tr><td><code>lanti lib copy KEY… <span>--collection</span> PATH</code></td><td>Make a separate copy</td></tr>
+<tr><td><code>lanti lib link KEY… <span>--collection</span> PATH</code></td><td>Add a link in another collection</td></tr>
+<tr><td><code>lanti lib unlink KEY… <span>--collection</span> PATH</code></td><td>Take out of a collection without deleting</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>Move papers or collections to the trash</td></tr>
 <tr><td><code>lanti lib tag add TAG KEY…</code></td><td>Tag several papers; <code>tag rename</code> and <code>tag remove</code> change a tag</td></tr>
 <tr><td><code>lanti lib relate KEY KEY…</code></td><td>Relate papers to each other; <code>unrelate</code> takes it back</td></tr>
 <tr><td><code>lanti lib merge KEY KEY…</code></td><td>Merge copies of one paper</td></tr>
 <tr><td><code>lanti lib collection rename PATH NAME</code></td><td>Rename a collection; links into it follow</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>Find annotations again after the PDF changed</td></tr>
-<tr><td><code>lanti lib export KEY --pdf -o FILE</code></td><td>Export the PDF with its annotations</td></tr>
+<tr><td><code>lanti lib export KEY <span>--pdf</span> <span>-o</span> FILE</code></td><td>Export the PDF with its annotations</td></tr>
 <tr><td><code>lanti lib import zotero</code></td><td>Import from Zotero</td></tr>
 <tr><td><code>lanti lib import folder DIR</code></td><td>Copy in every PDF of a folder, its folders as collections</td></tr>
 <tr><td><code>lanti lib connector</code></td><td>Receive papers from the browser extension without the app</td></tr>
@@ -159,11 +159,11 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>Command</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib file show FILE</code></td><td>What is in it</td></tr>
-<tr><td><code>lanti lib file convert FILE -o OUT.ris</code></td><td>Write it as BibTeX, RIS, CSL JSON or EndNote XML, and say what is lost</td></tr>
-<tr><td><code>lanti lib file rekey FILE.bib</code></td><td>Give its entries citation keys like Lanti’s; <code>--dry-run</code> only lists them</td></tr>
-<tr><td><code>lanti lib file edit FILE.bib KEY --set year=2017</code></td><td>Change a field, and nothing else in the file</td></tr>
+<tr><td><code>lanti lib file convert FILE <span>-o</span> OUT.ris</code></td><td>Write it as BibTeX, RIS, CSL JSON or EndNote XML, and say what is lost</td></tr>
+<tr><td><code>lanti lib file rekey FILE.bib</code></td><td>Give its entries citation keys like Lanti’s; <code><span>--dry-run</span></code> only lists them</td></tr>
+<tr><td><code>lanti lib file edit FILE.bib KEY <span>--set</span> year=2017</code></td><td>Change a field, and nothing else in the file</td></tr>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>Papers that are in it more than once</td></tr>
-<tr><td><code>lanti default-app</code></td><td>Which app opens PDF and reference files; <code>--set bib,ris</code> makes it Lanti</td></tr>
+<tr><td><code>lanti default-app</code></td><td>Which app opens PDF and reference files; <code><span>--set</span> bib,ris</code> makes it Lanti</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">Citations and bibliographies</a></h2>
 <p>Papers in your library, written out in a <a href="/docs/styles/">citation style</a>.</p>
@@ -171,50 +171,50 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>Command</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib cite KEY…</code></td><td>The citation, such as <code>(Vaswani et al., 2017)</code></td></tr>
-<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>The bibliography of these papers; without keys, of the whole project</td></tr>
-<tr><td><code>lanti lib cite --collection PATH</code></td><td>The bibliography of a collection</td></tr>
-<tr><td><code>lanti lib style search WORDS…</code></td><td>Find a style by name; <code>--kind numeric</code> and <code>--field biology</code> narrow it down</td></tr>
-<tr><td><code>lanti lib style set STYLE</code></td><td>Make a style the project’s; <code>--locale</code> sets its language, <code>--copy</code> puts its file in the project too</td></tr>
+<tr><td><code>lanti lib cite KEY… <span>--bibliography</span></code></td><td>The bibliography of these papers; without keys, of the whole project</td></tr>
+<tr><td><code>lanti lib cite <span>--collection</span> PATH</code></td><td>The bibliography of a collection</td></tr>
+<tr><td><code>lanti lib style search WORDS…</code></td><td>Find a style by name; <code><span>--kind</span> numeric</code> and <code><span>--field</span> biology</code> narrow it down</td></tr>
+<tr><td><code>lanti lib style set STYLE</code></td><td>Make a style the project’s; <code><span>--locale</span></code> sets its language, <code><span>--copy</span></code> puts its file in the project too</td></tr>
 <tr><td><code>lanti lib style unset</code></td><td>Take the project’s style away again</td></tr>
 <tr><td><code>lanti lib style list</code></td><td>The styles you added</td></tr>
 <tr><td><code>lanti lib style add FILE</code></td><td>Add a style from a <code>.csl</code> file or a web address</td></tr>
 <tr><td><code>lanti lib style remove ID</code></td><td>Move a style you added to the trash</td></tr>
 <tr><td><code>lanti lib style check FILE</code></td><td>Say what is wrong in a <code>.csl</code> file, and on which line</td></tr>
 </tbody></table></div>
-<p>Without <code>--style</code> you get the project’s style, or else APA. <code>--locale en-GB</code> sets the language.</p>
-<p>For a single paper, <code>--locator "p. 5"</code> gives the place, <code>--prefix</code> and <code>--suffix</code> add words before and after, and <code>--suppress-author</code> leaves the authors out.</p>
-<p><code>-o</code> writes a file: <code>.rtf</code>, <code>.html</code>, <code>.md</code> or <code>.txt</code>. Without a file, choose with <code>--format</code>. Articles with page numbers get no web address unless you add <code>--urls</code>.</p>
+<p>Without <code><span>--style</span></code> you get the project’s style, or else APA. <code><span>--locale</span> en-GB</code> sets the language.</p>
+<p>For a single paper, <code><span>--locator</span> "p. 5"</code> gives the place, <code><span>--prefix</span></code> and <code><span>--suffix</span></code> add words before and after, and <code><span>--suppress-author</span></code> leaves the authors out.</p>
+<p><code><span>-o</span></code> writes a file: <code>.rtf</code>, <code>.html</code>, <code>.md</code> or <code>.txt</code>. Without a file, choose with <code><span>--format</span></code>. Articles with page numbers get no web address unless you add <code><span>--urls</span></code>.</p>
 <h2 id="pdf"><a href="#pdf">Inside a paper</a></h2>
 <p>Wherever a command takes a PDF, <code>@KEY</code> means a paper in your library. A file’s path works too.</p>
 <div class="table"><table>
 <thead><tr><th>Command</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><code>lanti text @KEY --pages 3-5</code></td><td>Get the text</td></tr>
+<tr><td><code>lanti text @KEY <span>--pages</span> 3-5</code></td><td>Get the text</td></tr>
 <tr><td><code>lanti search @KEY "words"</code></td><td>Search in one paper</td></tr>
 <tr><td><code>lanti grep "words" "refs/**/*.pdf"</code></td><td>Search the text of many PDFs</td></tr>
 <tr><td><code>lanti outline @KEY</code></td><td>The table of contents</td></tr>
-<tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>Turn a page into a picture</td></tr>
-<tr><td><code>lanti annotate @KEY --quote "text"</code></td><td><a href="/docs/agents/#annotate">Highlight a sentence</a></td></tr>
+<tr><td><code>lanti render @KEY <span>--pages</span> 1 <span>-o</span> page.png</code></td><td>Turn a page into a picture</td></tr>
+<tr><td><code>lanti annotate @KEY <span>--quote</span> "text"</code></td><td><a href="/docs/agents/#annotate">Highlight a sentence</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>List annotations</td></tr>
-<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>Change an annotation’s comment, or its colour with <code>--color</code></td></tr>
-<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>Delete an annotation</td></tr>
-<tr><td><code>lanti annotate export @KEY -o FILE.xfdf</code></td><td>Export annotations</td></tr>
-<tr><td><code>lanti annotate import FILE --to @KEY</code></td><td>Import annotations</td></tr>
-<tr><td><code>lanti takeoff @KEY --csv FILE.csv</code></td><td>Write the measurements as a table</td></tr>
+<tr><td><code>lanti annotate edit @KEY <span>--id</span> ID <span>--text</span> "…"</code></td><td>Change an annotation’s comment, or its colour with <code><span>--color</span></code></td></tr>
+<tr><td><code>lanti annotate delete @KEY <span>--id</span> ID</code></td><td>Delete an annotation</td></tr>
+<tr><td><code>lanti annotate export @KEY <span>-o</span> FILE.xfdf</code></td><td>Export annotations</td></tr>
+<tr><td><code>lanti annotate import FILE <span>--to</span> @KEY</code></td><td>Import annotations</td></tr>
+<tr><td><code>lanti takeoff @KEY <span>--csv</span> FILE.csv</code></td><td>Write the measurements as a table</td></tr>
 <tr><td><code>lanti ocr @KEY</code></td><td>Recognise the text in a scan. On Linux, open a scan in the app once first, to download the models. On Windows that makes it more accurate</td></tr>
 </tbody></table></div>
-<p>There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See <code>lanti --help</code>. They never change a PDF in your library, nor write over the files Lanti keeps with it: use <code>-o</code> to write another file.</p>
+<p>There are dozens more for PDFs in general: merge, split, rotate, compress, encrypt, sign, fill in forms, compare two versions and so on. See <code>lanti <span>--help</span></code>. They never change a PDF in your library, nor write over the files Lanti keeps with it: use <code><span>-o</span></code> to write another file.</p>
 <h2 id="paths"><a href="#paths">Settings and logs</a></h2>
 <p><code>lanti paths</code> prints where the settings file, the logs and the list of your projects are, and which project the current folder is in. Add a name to print one path, for a script:</p>
 <pre class="run"><code>cat "$(lanti paths settings)"
 tail "$(lanti paths app-log)"</code></pre>
 <h2 id="update"><a href="#update">Update</a></h2>
-<p>The command that came with the app is updated with the app. If you installed the command alone, <code>lanti update</code> replaces it with the newest release, and <code>lanti update --check</code> only tells you whether there is one.</p>
+<p>The command that came with the app is updated with the app. If you installed the command alone, <code>lanti update</code> replaces it with the newest release, and <code>lanti update <span>--check</span></code> only tells you whether there is one.</p>
 <h2 id="scripts"><a href="#scripts">In scripts</a></h2>
 <ul>
-<li><code>--json</code> gives you JSON. Errors, wrong options included, then come as JSON on standard error, with a code and often a hint.</li>
-<li>Commands that change your library take <code>--dry-run</code>, which says what would happen and changes nothing.</li>
-<li><code>lanti schema lib-list</code> describes the output of <code>lanti lib list</code>, and so on for the others, and <code>lanti commands --json</code> lists every command and option, and every error code.</li>
+<li><code><span>--json</span></code> gives you JSON. Errors, wrong options included, then come as JSON on standard error, with a code and often a hint.</li>
+<li>Commands that change your library take <code><span>--dry-run</span></code>, which says what would happen and changes nothing.</li>
+<li><code>lanti schema lib-list</code> describes the output of <code>lanti lib list</code>, and so on for the others, and <code>lanti commands <span>--json</span></code> lists every command and option, and every error code.</li>
 <li><code>lanti batch</code> reads many tasks from standard input and runs them at the same time.</li>
 <li>Commands never stop to ask a question.</li>
 </ul>
@@ -222,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Exit code</th><th>Meaning</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>It worked</td></tr>
-<tr><td>1</td><td>It ran, and the answer is no: the paper is there already or can’t be identified, <code>grep</code> found nothing, <code>lib check</code> or <code>lib style check</code> found errors, a conversion with <code>--strict</code> would lose details, or a rename, move or delete is done but a link to it couldn’t be put right</td></tr>
+<tr><td>1</td><td>It ran, and the answer is no: the paper is there already or can’t be identified, <code>grep</code> found nothing, <code>lib check</code> or <code>lib style check</code> found errors, a conversion with <code><span>--strict</span></code> would lose details, or a rename, move or delete is done but a link to it couldn’t be put right</td></tr>
 <tr><td>2</td><td>Wrong options, or no such project, item or collection</td></tr>
 <tr><td>3</td><td>A file couldn’t be read or written, or another program kept changing the project</td></tr>
 <tr><td>4</td><td>A file is damaged or makes no sense</td></tr>

@@ -38,7 +38,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -121,7 +121,7 @@
 </ul>
 <p>Lanti를 처음 열 때도 설치할지 묻습니다. 명령줄에서 스킬을 설치하려면 실행하세요.</p>
 <pre class="run"><code>lanti skill install</code></pre>
-<p>스킬을 지원하지 않는 에이전트라면 <code>lanti --help</code>를 실행하게 하세요.</p>
+<p>스킬을 지원하지 않는 에이전트라면 <code>lanti <span>--help</span></code>를 실행하게 하세요.</p>
 <h2 id="try"><a href="#try">써 보기</a></h2>
 <p>프로젝트 폴더에서 에이전트를 열고 평소 말하듯이 부탁하세요.</p>
 <ul>
@@ -138,10 +138,10 @@
   --comment "핵심 주장" --by Claude</code></pre>
 <ul>
 <li><code>@</code> 뒤에는 인용 키를 씁니다.</li>
-<li><code>--quote</code>는 논문에 있는 텍스트입니다. 위치는 Lanti가 찾습니다. 텍스트가 없거나 두 군데 이상 있으면 오류가 나고 아무것도 쓰지 않습니다.</li>
-<li><code>--page</code>는 없어도 됩니다. 없으면 논문 전체에서 찾습니다.</li>
-<li><code>--by</code>는 에이전트의 이름입니다. 에이전트가 단 주석과 직접 단 주석을 구별할 수 있습니다.</li>
-<li><code>--kind</code>에는 <code>underline</code>, <code>squiggly</code>, <code>strikeout</code>, <code>note</code>(<code>--comment</code> 필요)도 쓸 수 있고, <code>--color</code>로 색상을 바꿉니다.</li>
+<li><code><span>--quote</span></code>는 논문에 있는 텍스트입니다. 위치는 Lanti가 찾습니다. 텍스트가 없거나 두 군데 이상 있으면 오류가 나고 아무것도 쓰지 않습니다.</li>
+<li><code><span>--page</span></code>는 없어도 됩니다. 없으면 논문 전체에서 찾습니다.</li>
+<li><code><span>--by</span></code>는 에이전트의 이름입니다. 에이전트가 단 주석과 직접 단 주석을 구별할 수 있습니다.</li>
+<li><code><span>--kind</span></code>에는 <code>underline</code>, <code>squiggly</code>, <code>strikeout</code>, <code>note</code>(<code><span>--comment</span></code> 필요)도 쓸 수 있고, <code><span>--color</span></code>로 색상을 바꿉니다.</li>
 </ul>
 <p>논문에 있는 주석을 모두 나열하려면 실행하세요.</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
@@ -152,13 +152,13 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
   vaswani2017attention he2016deep
 lanti lib style search nature</code></pre>
-<p>첫 번째 명령은 지정한 논문의 참고문헌 목록을 만듭니다. 논문을 지정하지 않으면 프로젝트 전체가 대상입니다. <code>--style</code>을 쓰지 않으면 프로젝트에 정해 둔 스타일을 쓰고, 그것도 없으면 APA를 씁니다. 두 번째 명령은 <a href="/ko/docs/styles/">스타일</a>을 이름으로 찾습니다.</p>
+<p>첫 번째 명령은 지정한 논문의 참고문헌 목록을 만듭니다. 논문을 지정하지 않으면 프로젝트 전체가 대상입니다. <code><span>--style</span></code>을 쓰지 않으면 프로젝트에 정해 둔 스타일을 쓰고, 그것도 없으면 APA를 씁니다. 두 번째 명령은 <a href="/ko/docs/styles/">스타일</a>을 이름으로 찾습니다.</p>
 <h2 id="files"><a href="#files">파일 읽고 쓰기</a></h2>
 <p>태그는 <code>lanti lib tag</code>로 붙이거나 떼고, 이름도 바꿀 수 있습니다. 세부 정보를 바꾸거나 메모를 쓰는 명령은 없습니다. 에이전트가 <a href="/ko/docs/files/">프로젝트 폴더</a>의 파일을 직접 편집한 다음 <code>lanti lib check</code>를 실행해 문제가 없는지 확인합니다.</p>
 <h2 id="safety"><a href="#safety">에이전트가 망가뜨릴 수 없는 것</a></h2>
 <ul>
 <li><code>lanti</code> 명령은 논문의 PDF를 절대 바꾸지 않습니다. 편집한 내용은 사본에 저장되고, 출력 파일로 Lanti가 논문과 함께 보관하는 파일을 덮어쓸 수도 없습니다.</li>
-<li>라이브러리를 바꾸는 명령에는 <code>--dry-run</code>을 쓸 수 있습니다. 무엇이 일어날지만 알려 줍니다.</li>
+<li>라이브러리를 바꾸는 명령에는 <code><span>--dry-run</span></code>을 쓸 수 있습니다. 무엇이 일어날지만 알려 줍니다.</li>
 <li>프로젝트를 Git에 두면 에이전트가 바꾼 내용을 모두 확인하고 되돌릴 수 있습니다.</li>
 </ul>
 <div class="steps"><a class="previous" href="/ko/docs/sync/"><small>이전</small>동기화와 백업</a><a class="next" href="/ko/docs/cli/"><small>다음</small>명령줄</a></div>

@@ -322,7 +322,11 @@ section.part { padding: 140px 0; }
 .docs article li + li { margin-top: 8px; }
 .docs article li::marker { color: var(--muted); }
 .docs article b { color: var(--strong); font-weight: 600; }
-:is(.docs, .page) code { font: .88em/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+/* No hyphen that isn't in the command: German sets them, and `style search` read `style se-arch` on a phone. */
+:is(.docs, .page) code { font: .88em/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; hyphens: none; }
+:is(.docs, .page) :not(pre) > code span { white-space: nowrap; }
+/* The first of two columns has room for its longest word; with more columns a phone has none to give. */
+.docs td:first-child:nth-last-child(2) code { overflow-wrap: break-word; }
 :is(.docs, .page) :not(pre) > code { padding: .12em .36em; border-radius: 5px; background: light-dark(rgb(33 28 23 / .06), rgb(235 231 224 / .09)); color: var(--strong); }
 :is(.docs, .page) pre { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; overflow-x: auto; color: var(--strong); }
 .copy { position: relative; }

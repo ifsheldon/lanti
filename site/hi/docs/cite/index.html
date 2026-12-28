@@ -39,7 +39,7 @@
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -139,7 +139,7 @@
 <p>इन प्रोग्रामों के लिए कोई प्लगइन नहीं है, इसलिए पेस्ट किया हुआ हिस्सा अपने-आप नहीं बदलता। अगर आप Markdown में लिखते हैं, तो Pandoc उन्हीं <code>.csl</code> शैलियों से Word फ़ाइल बना सकता है:</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">TeX और PDF के बीच आना-जाना</a></h2>
-<p>अगर आप LaTeX में लिखते हैं, तो Lanti आपका लिखा जा रहा लेख दिखा सकता है और उसे आपके एडिटर के साथ-साथ रख सकता है। लेख को <code>-synctex=1</code> के साथ बिल्ड करें; <code>latexmk -synctex=1</code> भी चलता है।</p>
+<p>अगर आप LaTeX में लिखते हैं, तो Lanti आपका लिखा जा रहा लेख दिखा सकता है और उसे आपके एडिटर के साथ-साथ रख सकता है। लेख को <code><span>-synctex=1</span></code> के साथ बिल्ड करें; <code>latexmk <span>-synctex=1</span></code> भी चलता है।</p>
 <ul>
 <li><b>PDF से सोर्स पर:</b> ⇧⌘ (Ctrl+Shift) दबाकर क्लिक करें, या राइट-क्लिक करके “TeX स्रोत पर जाएँ” चुनें। पहले “सेटिंग्स › रीडर” में अपना एडिटर चुनें: VS Code, Cursor, Zed, Sublime Text, Emacs, VimTeX या कोई और प्रोग्राम।</li>
 <li><b>सोर्स से PDF पर:</b> अपने एडिटर से यह कमांड चलवाएँ, जिसमें फ़ाइल और पंक्ति की जगह एडिटर के अपने वेरिएबल हों:</li>

@@ -39,7 +39,7 @@
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -118,7 +118,7 @@
 <p>Vous pouvez aussi filtrer la liste selon la façon de citer (auteur et année, numéros, notes de bas de page) et selon la discipline. Beaucoup de revues utilisent le même style qu’une autre, et la liste dit laquelle. La langue se choisit en bas, sauf si le style a la sienne.</p>
 <p>En ligne de commande :</p>
 <pre class="run"><code>lanti lib style search jama</code></pre>
-<p>Chaque ligne commence par l’identifiant du style. C’est lui que vous donnez à <code>--style</code>.</p>
+<p>Chaque ligne commence par l’identifiant du style. C’est lui que vous donnez à <code><span>--style</span></code>.</p>
 <h2 id="bibliography"><a href="#bibliography">Créer une bibliographie</a></h2>
 <p>Faites un clic droit sur les articles sélectionnés, ou sur une collection, et créez une bibliographie. C’est possible aussi pour tout le projet. Vous la voyez en entier avant de la copier, de l’imprimer ou de l’enregistrer en RTF, HTML ou Markdown. Word et LibreOffice ouvrent le RTF. Un article sans année est signalé, et un clic permet de l’ajouter.</p>
 <p>Pour copier rapidement, sélectionnez les articles et appuyez sur ⇧⌘C (Ctrl+Shift+C) pour la bibliographie ou sur ⌥⌘C (Alt+Shift+C) pour la citation, puis collez là où vous écrivez. L’italique est conservé. Le style que vous utilisez d’habitude se choisit dans les réglages.</p>
@@ -136,7 +136,7 @@ lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <pre class="run"><code>lanti lib style set ieee
 lanti lib style set apa --locale fr-FR
 lanti lib style unset</code></pre>
-<p><code>--locale</code> est la langue. <code>--copy</code> met aussi le fichier du style dans le projet, et <code>--dry-run</code> montre seulement ce qui changerait.</p>
+<p><code><span>--locale</span></code> est la langue. <code><span>--copy</span></code> met aussi le fichier du style dans le projet, et <code><span>--dry-run</span></code> montre seulement ce qui changerait.</p>
 <p>Vous pouvez aussi l’écrire vous-même dans <code>lanti.toml</code> : <code>style</code> est l’identifiant d’un style, ou un fichier <code>.csl</code> du dossier du projet, et <code>locale</code> est la langue. <code>lanti lib check</code> vous prévient quand le style du projet ne peut pas être utilisé, ou quand personne d’autre ne l’a.</p>
 <h2 id="gbt7714"><a href="#gbt7714">GB/T 7714 en chinois et en anglais</a></h2>
 <p>Cherchez <code>7714</code> et choisissez un style dont le nom contient « 双语 » (bilingue). Il y a l’édition de 2025 et celle de 2015, chacune avec des numéros, l’auteur et l’année, ou des notes. Les ouvrages chinois reçoivent alors « 等 », et les anglais « et al. » :</p>

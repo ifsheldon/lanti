@@ -39,7 +39,7 @@
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -122,7 +122,7 @@
 </ul>
 <p>O Lanti também pergunta sobre isso na primeira vez que você o abre. Para instalar a skill pela linha de comando:</p>
 <pre class="run"><code>lanti skill install</code></pre>
-<p>Se o seu agente não aceita skills, peça a ele que execute <code>lanti --help</code>.</p>
+<p>Se o seu agente não aceita skills, peça a ele que execute <code>lanti <span>--help</span></code>.</p>
 <h2 id="try"><a href="#try">Experimente</a></h2>
 <p>Abra seu agente na pasta do projeto e peça com suas próprias palavras:</p>
 <ul>
@@ -139,10 +139,10 @@
   --comment "ideia central" --by Claude</code></pre>
 <ul>
 <li>Depois de <code>@</code> vem a chave de citação.</li>
-<li><code>--quote</code> é um trecho do artigo. O Lanti encontra onde ele está. Se não estiver lá, ou aparecer mais de uma vez, você recebe um erro e nada é gravado.</li>
-<li><code>--page</code> é opcional. Sem ele, a busca é feita no artigo inteiro.</li>
-<li><code>--by</code> é o nome do agente, para que você possa distinguir as anotações dele das suas.</li>
-<li><code>--kind</code> também pode ser <code>underline</code>, <code>squiggly</code>, <code>strikeout</code> ou <code>note</code> (que exige <code>--comment</code>), e <code>--color</code> muda a cor.</li>
+<li><code><span>--quote</span></code> é um trecho do artigo. O Lanti encontra onde ele está. Se não estiver lá, ou aparecer mais de uma vez, você recebe um erro e nada é gravado.</li>
+<li><code><span>--page</span></code> é opcional. Sem ele, a busca é feita no artigo inteiro.</li>
+<li><code><span>--by</span></code> é o nome do agente, para que você possa distinguir as anotações dele das suas.</li>
+<li><code><span>--kind</span></code> também pode ser <code>underline</code>, <code>squiggly</code>, <code>strikeout</code> ou <code>note</code> (que exige <code><span>--comment</span></code>), e <code><span>--color</span></code> muda a cor.</li>
 </ul>
 <p>Liste todas as anotações de um artigo:</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
@@ -153,13 +153,13 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
   vaswani2017attention he2016deep
 lanti lib style search nature</code></pre>
-<p>O primeiro comando escreve a bibliografia dos artigos indicados, ou do projeto inteiro se você não indicar nenhum. Sem <code>--style</code>, ele usa o estilo do projeto ou, se não houver, APA. O segundo encontra um <a href="/pt-br/docs/styles/">estilo</a> pelo nome.</p>
+<p>O primeiro comando escreve a bibliografia dos artigos indicados, ou do projeto inteiro se você não indicar nenhum. Sem <code><span>--style</span></code>, ele usa o estilo do projeto ou, se não houver, APA. O segundo encontra um <a href="/pt-br/docs/styles/">estilo</a> pelo nome.</p>
 <h2 id="files"><a href="#files">Ler e gravar os arquivos</a></h2>
 <p><code>lanti lib tag</code> etiqueta artigos, tira etiquetas e as renomeia. Não há comandos para mudar dados nem para escrever notas: os agentes editam diretamente os arquivos da <a href="/pt-br/docs/files/">pasta do projeto</a> e depois executam <code>lanti lib check</code> para conferir se está tudo certo.</p>
 <h2 id="safety"><a href="#safety">O que os agentes não conseguem estragar</a></h2>
 <ul>
 <li>Os comandos <code>lanti</code> nunca alteram o PDF de um artigo. As edições vão para uma cópia, e um arquivo de saída não pode substituir os arquivos que o Lanti guarda com um artigo.</li>
-<li>Os comandos que alteram a biblioteca aceitam <code>--dry-run</code>, que só diz o que aconteceria.</li>
+<li>Os comandos que alteram a biblioteca aceitam <code><span>--dry-run</span></code>, que só diz o que aconteceria.</li>
 <li>Com o projeto no Git, você vê tudo o que um agente mudou e pode voltar atrás.</li>
 </ul>
 <div class="steps"><a class="previous" href="/pt-br/docs/sync/"><small>Anterior</small>Sincronização e backup</a><a class="next" href="/pt-br/docs/cli/"><small>Próxima</small>Linha de comando</a></div>

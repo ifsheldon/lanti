@@ -38,7 +38,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -112,11 +112,11 @@
 <article>
 <h1>कमांड लाइन</h1>
 <p class="line">ऐप आपकी लाइब्रेरी के साथ जो कुछ करता है, उसमें से लगभग सब <code>lanti</code> कमांड बिना कोई विंडो खोले कर सकता है। इसे इंस्टॉल करने के लिए <a href="/hi/docs/agents/#setup">एजेंट के साथ काम करना</a> देखें, या ऐप के बिना सिर्फ़ कमांड के लिए <a href="/hi/docs/#cli-only">शुरू करें</a>।</p>
-<p>हर कमांड अपने बारे में खुद बताता है, जैसे <code>lanti lib add --help</code>। <code>lanti --help</code> सबकी सूची दिखाता है।</p>
+<p>हर कमांड अपने बारे में खुद बताता है, जैसे <code>lanti lib add <span>--help</span></code>। <code>lanti <span>--help</span></code> सबकी सूची दिखाता है।</p>
 <h2 id="init"><a href="#init">प्रोजेक्ट बनाएँ</a></h2>
 <pre class="run"><code>cd my-research
 lanti lib init --gitignore</code></pre>
-<p>अब इस फ़ोल्डर में, या इसके अंदर कहीं भी चलाए गए कमांड इसी प्रोजेक्ट पर काम करते हैं, काफ़ी कुछ Git की तरह। कहीं और से चलाएँ, तो <code>--project FOLDER</code> से प्रोजेक्ट बताएँ। <code>--global</code> का मतलब है आपकी मुख्य लाइब्रेरी।</p>
+<p>अब इस फ़ोल्डर में, या इसके अंदर कहीं भी चलाए गए कमांड इसी प्रोजेक्ट पर काम करते हैं, काफ़ी कुछ Git की तरह। कहीं और से चलाएँ, तो <code><span>--project</span> FOLDER</code> से प्रोजेक्ट बताएँ। <code><span>--global</span></code> का मतलब है आपकी मुख्य लाइब्रेरी।</p>
 <h2 id="library"><a href="#library">आपकी लाइब्रेरी</a></h2>
 <div class="table"><table>
 <thead><tr><th>कमांड</th><th>क्या करता है</th></tr></thead>
@@ -126,21 +126,21 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search WORDS…</code></td><td>शीर्षक, लेखक, वर्ष, प्रकाशन, टैग और उद्धरण कुंजियों में खोजता है</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>एक पेपर के बारे में सब कुछ</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>पठन शेल्फ़: आप क्या पढ़ रहे हैं और नया क्या है</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>पूरे प्रोजेक्ट का या सिर्फ़ बताए गए पेपरों का BibTeX; दूसरे फ़ॉर्मैट के लिए <code>--to ris</code>, <code>csl-json</code> या <code>endnote-xml</code></td></tr>
+<tr><td><code>lanti lib bib</code></td><td>पूरे प्रोजेक्ट का या सिर्फ़ बताए गए पेपरों का BibTeX; दूसरे फ़ॉर्मैट के लिए <code><span>--to</span> ris</code>, <code>csl-json</code> या <code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>जो PDF इस कंप्यूटर पर नहीं हैं उन्हें डाउनलोड करता है और जाँचता है</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>जिस आइटम को पूरा करना बाकी है, उसे एक बार फिर खोजता है</td></tr>
 <tr><td><code>lanti lib rename OLD NEW</code></td><td>उद्धरण कुंजी बदलता है</td></tr>
-<tr><td><code>lanti lib move KEY… --collection PATH</code></td><td>दूसरे संग्रह या प्रोजेक्ट में ले जाता है</td></tr>
-<tr><td><code>lanti lib copy KEY… --collection PATH</code></td><td>एक अलग कॉपी बनाता है</td></tr>
-<tr><td><code>lanti lib link KEY… --collection PATH</code></td><td>दूसरे संग्रह में लिंक जोड़ता है</td></tr>
-<tr><td><code>lanti lib unlink KEY… --collection PATH</code></td><td>मिटाए बिना संग्रह से हटाता है</td></tr>
+<tr><td><code>lanti lib move KEY… <span>--collection</span> PATH</code></td><td>दूसरे संग्रह या प्रोजेक्ट में ले जाता है</td></tr>
+<tr><td><code>lanti lib copy KEY… <span>--collection</span> PATH</code></td><td>एक अलग कॉपी बनाता है</td></tr>
+<tr><td><code>lanti lib link KEY… <span>--collection</span> PATH</code></td><td>दूसरे संग्रह में लिंक जोड़ता है</td></tr>
+<tr><td><code>lanti lib unlink KEY… <span>--collection</span> PATH</code></td><td>मिटाए बिना संग्रह से हटाता है</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>पेपर या संग्रह ट्रैश में डालता है</td></tr>
 <tr><td><code>lanti lib tag add TAG KEY…</code></td><td>कई पेपरों पर टैग लगाता है; <code>tag rename</code> और <code>tag remove</code> टैग बदलते हैं</td></tr>
 <tr><td><code>lanti lib relate KEY KEY…</code></td><td>पेपरों को आपस में संबंधित करता है; <code>unrelate</code> इसे हटाता है</td></tr>
 <tr><td><code>lanti lib merge KEY KEY…</code></td><td>एक ही पेपर की प्रतियाँ मर्ज करता है</td></tr>
 <tr><td><code>lanti lib collection rename PATH NAME</code></td><td>संग्रह का नाम बदलता है; उसके अंदर जाने वाले लिंक भी साथ बदलते हैं</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>PDF बदलने के बाद एनोटेशन की जगह फिर से ढूंढता है</td></tr>
-<tr><td><code>lanti lib export KEY --pdf -o FILE</code></td><td>एनोटेशन के साथ PDF निर्यात करता है</td></tr>
+<tr><td><code>lanti lib export KEY <span>--pdf</span> <span>-o</span> FILE</code></td><td>एनोटेशन के साथ PDF निर्यात करता है</td></tr>
 <tr><td><code>lanti lib import zotero</code></td><td>Zotero से आयात करता है</td></tr>
 <tr><td><code>lanti lib import folder DIR</code></td><td>फ़ोल्डर की हर PDF कॉपी करता है, अंदर के फ़ोल्डर संग्रह बनते हैं</td></tr>
 <tr><td><code>lanti lib connector</code></td><td>ऐप के बिना ब्राउज़र एक्सटेंशन से पेपर लेता है</td></tr>
@@ -159,11 +159,11 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>कमांड</th><th>क्या करता है</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib file show FILE</code></td><td>दिखाता है कि उसमें क्या है</td></tr>
-<tr><td><code>lanti lib file convert FILE -o OUT.ris</code></td><td>उसे BibTeX, RIS, CSL JSON या EndNote XML के रूप में लिखता है, और बताता है कि क्या छूट गया</td></tr>
-<tr><td><code>lanti lib file rekey FILE.bib</code></td><td>उसकी प्रविष्टियों को Lanti जैसी उद्धरण कुंजियाँ देता है; <code>--dry-run</code> सिर्फ़ सूची दिखाता है</td></tr>
-<tr><td><code>lanti lib file edit FILE.bib KEY --set year=2017</code></td><td>एक फ़ील्ड बदलता है, फ़ाइल में और कुछ नहीं</td></tr>
+<tr><td><code>lanti lib file convert FILE <span>-o</span> OUT.ris</code></td><td>उसे BibTeX, RIS, CSL JSON या EndNote XML के रूप में लिखता है, और बताता है कि क्या छूट गया</td></tr>
+<tr><td><code>lanti lib file rekey FILE.bib</code></td><td>उसकी प्रविष्टियों को Lanti जैसी उद्धरण कुंजियाँ देता है; <code><span>--dry-run</span></code> सिर्फ़ सूची दिखाता है</td></tr>
+<tr><td><code>lanti lib file edit FILE.bib KEY <span>--set</span> year=2017</code></td><td>एक फ़ील्ड बदलता है, फ़ाइल में और कुछ नहीं</td></tr>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>वे पेपर जो उसमें एक से ज़्यादा बार हैं</td></tr>
-<tr><td><code>lanti default-app</code></td><td>PDF और संदर्भ फ़ाइलें किस ऐप में खुलती हैं; <code>--set bib,ris</code> से Lanti में खुलने लगती हैं</td></tr>
+<tr><td><code>lanti default-app</code></td><td>PDF और संदर्भ फ़ाइलें किस ऐप में खुलती हैं; <code><span>--set</span> bib,ris</code> से Lanti में खुलने लगती हैं</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">उद्धरण और संदर्भ सूचियाँ</a></h2>
 <p>आपकी लाइब्रेरी के पेपर, किसी <a href="/hi/docs/styles/">उद्धरण शैली</a> में लिखे हुए।</p>
@@ -171,50 +171,50 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>कमांड</th><th>क्या करता है</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib cite KEY…</code></td><td>उद्धरण दिखाता है, जैसे <code>(Vaswani et al., 2017)</code></td></tr>
-<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>इन पेपरों की संदर्भ सूची दिखाता है; कुंजी न दें तो पूरे प्रोजेक्ट की</td></tr>
-<tr><td><code>lanti lib cite --collection PATH</code></td><td>एक संग्रह की संदर्भ सूची दिखाता है</td></tr>
-<tr><td><code>lanti lib style search WORDS…</code></td><td>नाम से शैली खोजता है; <code>--kind numeric</code> और <code>--field biology</code> से खोज छोटी होती है</td></tr>
-<tr><td><code>lanti lib style set STYLE</code></td><td>प्रोजेक्ट की शैली तय करता है; <code>--locale</code> से भाषा चुनी जाती है, <code>--copy</code> से शैली की फ़ाइल भी प्रोजेक्ट में रखी जाती है</td></tr>
+<tr><td><code>lanti lib cite KEY… <span>--bibliography</span></code></td><td>इन पेपरों की संदर्भ सूची दिखाता है; कुंजी न दें तो पूरे प्रोजेक्ट की</td></tr>
+<tr><td><code>lanti lib cite <span>--collection</span> PATH</code></td><td>एक संग्रह की संदर्भ सूची दिखाता है</td></tr>
+<tr><td><code>lanti lib style search WORDS…</code></td><td>नाम से शैली खोजता है; <code><span>--kind</span> numeric</code> और <code><span>--field</span> biology</code> से खोज छोटी होती है</td></tr>
+<tr><td><code>lanti lib style set STYLE</code></td><td>प्रोजेक्ट की शैली तय करता है; <code><span>--locale</span></code> से भाषा चुनी जाती है, <code><span>--copy</span></code> से शैली की फ़ाइल भी प्रोजेक्ट में रखी जाती है</td></tr>
 <tr><td><code>lanti lib style unset</code></td><td>प्रोजेक्ट की शैली हटाता है</td></tr>
 <tr><td><code>lanti lib style list</code></td><td>आपकी जोड़ी हुई शैलियाँ दिखाता है</td></tr>
 <tr><td><code>lanti lib style add FILE</code></td><td><code>.csl</code> फ़ाइल या वेब पते से शैली जोड़ता है</td></tr>
 <tr><td><code>lanti lib style remove ID</code></td><td>आपकी जोड़ी हुई शैली को ट्रैश में डालता है</td></tr>
 <tr><td><code>lanti lib style check FILE</code></td><td>बताता है कि <code>.csl</code> फ़ाइल में क्या गलत है और किस पंक्ति में</td></tr>
 </tbody></table></div>
-<p><code>--style</code> न दें तो प्रोजेक्ट की शैली ली जाती है, और वह भी न हो तो APA। भाषा <code>--locale hi-IN</code> से तय होती है।</p>
-<p>एक ही पेपर हो, तो <code>--locator "p. 5"</code> जगह बताता है, <code>--prefix</code> और <code>--suffix</code> आगे और पीछे शब्द जोड़ते हैं, और <code>--suppress-author</code> लेखकों के नाम छोड़ देता है।</p>
-<p><code>-o</code> फ़ाइल में लिखता है: <code>.rtf</code>, <code>.html</code>, <code>.md</code> या <code>.txt</code>। फ़ाइल न हो, तो फ़ॉर्मैट <code>--format</code> से चुनें। जिन लेखों में पेज संख्या होती है, उनमें वेब पता नहीं दिया जाता; चाहिए तो <code>--urls</code> जोड़ें।</p>
+<p><code><span>--style</span></code> न दें तो प्रोजेक्ट की शैली ली जाती है, और वह भी न हो तो APA। भाषा <code><span>--locale</span> hi-IN</code> से तय होती है।</p>
+<p>एक ही पेपर हो, तो <code><span>--locator</span> "p. 5"</code> जगह बताता है, <code><span>--prefix</span></code> और <code><span>--suffix</span></code> आगे और पीछे शब्द जोड़ते हैं, और <code><span>--suppress-author</span></code> लेखकों के नाम छोड़ देता है।</p>
+<p><code><span>-o</span></code> फ़ाइल में लिखता है: <code>.rtf</code>, <code>.html</code>, <code>.md</code> या <code>.txt</code>। फ़ाइल न हो, तो फ़ॉर्मैट <code><span>--format</span></code> से चुनें। जिन लेखों में पेज संख्या होती है, उनमें वेब पता नहीं दिया जाता; चाहिए तो <code><span>--urls</span></code> जोड़ें।</p>
 <h2 id="pdf"><a href="#pdf">पेपर के अंदर</a></h2>
 <p>जहाँ भी कमांड PDF माँगता है, वहाँ <code>@KEY</code> का मतलब आपकी लाइब्रेरी का पेपर है। फ़ाइल का पाथ भी चलता है।</p>
 <div class="table"><table>
 <thead><tr><th>कमांड</th><th>क्या करता है</th></tr></thead>
 <tbody>
-<tr><td><code>lanti text @KEY --pages 3-5</code></td><td>टेक्स्ट निकालता है</td></tr>
+<tr><td><code>lanti text @KEY <span>--pages</span> 3-5</code></td><td>टेक्स्ट निकालता है</td></tr>
 <tr><td><code>lanti search @KEY "words"</code></td><td>एक पेपर में खोजता है</td></tr>
 <tr><td><code>lanti grep "words" "refs/**/*.pdf"</code></td><td>कई PDF के टेक्स्ट में खोजता है</td></tr>
 <tr><td><code>lanti outline @KEY</code></td><td>विषय-सूची</td></tr>
-<tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>पेज को चित्र में बदलता है</td></tr>
-<tr><td><code>lanti annotate @KEY --quote "text"</code></td><td><a href="/hi/docs/agents/#annotate">एक वाक्य हाइलाइट करता है</a></td></tr>
+<tr><td><code>lanti render @KEY <span>--pages</span> 1 <span>-o</span> page.png</code></td><td>पेज को चित्र में बदलता है</td></tr>
+<tr><td><code>lanti annotate @KEY <span>--quote</span> "text"</code></td><td><a href="/hi/docs/agents/#annotate">एक वाक्य हाइलाइट करता है</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>एनोटेशन की सूची</td></tr>
-<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>एनोटेशन की टिप्पणी बदलता है, या <code>--color</code> से उसका रंग</td></tr>
-<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>एनोटेशन हटाता है</td></tr>
-<tr><td><code>lanti annotate export @KEY -o FILE.xfdf</code></td><td>एनोटेशन निर्यात करता है</td></tr>
-<tr><td><code>lanti annotate import FILE --to @KEY</code></td><td>एनोटेशन आयात करता है</td></tr>
-<tr><td><code>lanti takeoff @KEY --csv FILE.csv</code></td><td>मापों को तालिका में लिखता है</td></tr>
+<tr><td><code>lanti annotate edit @KEY <span>--id</span> ID <span>--text</span> "…"</code></td><td>एनोटेशन की टिप्पणी बदलता है, या <code><span>--color</span></code> से उसका रंग</td></tr>
+<tr><td><code>lanti annotate delete @KEY <span>--id</span> ID</code></td><td>एनोटेशन हटाता है</td></tr>
+<tr><td><code>lanti annotate export @KEY <span>-o</span> FILE.xfdf</code></td><td>एनोटेशन निर्यात करता है</td></tr>
+<tr><td><code>lanti annotate import FILE <span>--to</span> @KEY</code></td><td>एनोटेशन आयात करता है</td></tr>
+<tr><td><code>lanti takeoff @KEY <span>--csv</span> FILE.csv</code></td><td>मापों को तालिका में लिखता है</td></tr>
 <tr><td><code>lanti ocr @KEY</code></td><td>स्कैन का टेक्स्ट पहचानता है। Linux पर पहले एक बार ऐप में कोई स्कैन खोलें, ताकि मॉडल डाउनलोड हो जाएँ। Windows पर ऐसा करने से पहचान ज़्यादा सटीक होती है</td></tr>
 </tbody></table></div>
-<p>आम PDF के लिए दर्जनों कमांड और हैं: जोड़ना, बाँटना, घुमाना, आकार घटाना, एन्क्रिप्ट करना, हस्ताक्षर करना, फ़ॉर्म भरना, दो संस्करणों की तुलना करना वगैरह। <code>lanti --help</code> देखें। ये आपकी लाइब्रेरी की PDF कभी नहीं बदलते, और न उन फ़ाइलों पर लिखते हैं जो Lanti उसके साथ रखता है: दूसरी फ़ाइल में लिखने के लिए <code>-o</code> इस्तेमाल करें।</p>
+<p>आम PDF के लिए दर्जनों कमांड और हैं: जोड़ना, बाँटना, घुमाना, आकार घटाना, एन्क्रिप्ट करना, हस्ताक्षर करना, फ़ॉर्म भरना, दो संस्करणों की तुलना करना वगैरह। <code>lanti <span>--help</span></code> देखें। ये आपकी लाइब्रेरी की PDF कभी नहीं बदलते, और न उन फ़ाइलों पर लिखते हैं जो Lanti उसके साथ रखता है: दूसरी फ़ाइल में लिखने के लिए <code><span>-o</span></code> इस्तेमाल करें।</p>
 <h2 id="paths"><a href="#paths">सेटिंग्स और लॉग</a></h2>
 <p><code>lanti paths</code> बताता है कि सेटिंग्स फ़ाइल, लॉग और आपके प्रोजेक्टों की सूची कहाँ है, और मौजूदा फ़ोल्डर किस प्रोजेक्ट में है। स्क्रिप्ट के लिए सिर्फ़ एक पाथ चाहिए, तो उसका नाम साथ लिखें:</p>
 <pre class="run"><code>cat "$(lanti paths settings)"
 tail "$(lanti paths app-log)"</code></pre>
 <h2 id="update"><a href="#update">अपडेट</a></h2>
-<p>जो कमांड ऐप के साथ आया है, वह ऐप के साथ अपडेट होता है। अगर आपने सिर्फ़ कमांड इंस्टॉल किया है, तो <code>lanti update</code> उसकी जगह सबसे नया संस्करण रखता है, और <code>lanti update --check</code> सिर्फ़ बताता है कि नया संस्करण है या नहीं।</p>
+<p>जो कमांड ऐप के साथ आया है, वह ऐप के साथ अपडेट होता है। अगर आपने सिर्फ़ कमांड इंस्टॉल किया है, तो <code>lanti update</code> उसकी जगह सबसे नया संस्करण रखता है, और <code>lanti update <span>--check</span></code> सिर्फ़ बताता है कि नया संस्करण है या नहीं।</p>
 <h2 id="scripts"><a href="#scripts">स्क्रिप्ट में</a></h2>
 <ul>
-<li><code>--json</code> से JSON मिलता है। तब त्रुटियाँ, गलत विकल्पों वाली भी, स्टैंडर्ड एरर पर JSON में आती हैं, एक कोड और अक्सर एक सुझाव के साथ।</li>
-<li>लाइब्रेरी बदलने वाले कमांड <code>--dry-run</code> लेते हैं, जो बताता है कि क्या होगा और कुछ नहीं बदलता।</li>
-<li><code>lanti schema lib-list</code> बताता है कि <code>lanti lib list</code> का आउटपुट कैसा होता है, और बाकी के लिए भी इसी तरह। <code>lanti commands --json</code> हर कमांड, हर विकल्प और हर त्रुटि कोड की सूची देता है।</li>
+<li><code><span>--json</span></code> से JSON मिलता है। तब त्रुटियाँ, गलत विकल्पों वाली भी, स्टैंडर्ड एरर पर JSON में आती हैं, एक कोड और अक्सर एक सुझाव के साथ।</li>
+<li>लाइब्रेरी बदलने वाले कमांड <code><span>--dry-run</span></code> लेते हैं, जो बताता है कि क्या होगा और कुछ नहीं बदलता।</li>
+<li><code>lanti schema lib-list</code> बताता है कि <code>lanti lib list</code> का आउटपुट कैसा होता है, और बाकी के लिए भी इसी तरह। <code>lanti commands <span>--json</span></code> हर कमांड, हर विकल्प और हर त्रुटि कोड की सूची देता है।</li>
 <li><code>lanti batch</code> स्टैंडर्ड इनपुट से कई काम पढ़ता है और उन्हें एक साथ चलाता है।</li>
 <li>कमांड कभी सवाल पूछने के लिए नहीं रुकते।</li>
 </ul>
@@ -222,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>एग्ज़िट कोड</th><th>मतलब</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>काम हो गया</td></tr>
-<tr><td>1</td><td>कमांड चला, पर जवाब “नहीं” है: पेपर पहले से मौजूद है या पहचाना नहीं जा सका, <code>grep</code> को कुछ नहीं मिला, <code>lib check</code> या <code>lib style check</code> को गड़बड़ियाँ मिलीं, <code>--strict</code> के साथ फ़ॉर्मैट बदलने पर कुछ जानकारी छूट जाती, या नाम बदलना, ले जाना या मिटाना हो गया पर उसका कोई लिंक ठीक नहीं किया जा सका</td></tr>
+<tr><td>1</td><td>कमांड चला, पर जवाब “नहीं” है: पेपर पहले से मौजूद है या पहचाना नहीं जा सका, <code>grep</code> को कुछ नहीं मिला, <code>lib check</code> या <code>lib style check</code> को गड़बड़ियाँ मिलीं, <code><span>--strict</span></code> के साथ फ़ॉर्मैट बदलने पर कुछ जानकारी छूट जाती, या नाम बदलना, ले जाना या मिटाना हो गया पर उसका कोई लिंक ठीक नहीं किया जा सका</td></tr>
 <tr><td>2</td><td>गलत विकल्प, या ऐसा कोई प्रोजेक्ट, आइटम या संग्रह नहीं है</td></tr>
 <tr><td>3</td><td>कोई फ़ाइल पढ़ी या लिखी नहीं जा सकी, या कोई दूसरा प्रोग्राम प्रोजेक्ट को लगातार बदल रहा था</td></tr>
 <tr><td>4</td><td>कोई फ़ाइल खराब है या उसका कोई मतलब नहीं निकलता</td></tr>

@@ -38,7 +38,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -112,11 +112,11 @@
 <article>
 <h1>Riga di comando</h1>
 <p class="line">Quasi tutto ciò che l’app fa con la tua libreria, il comando <code>lanti</code> può farlo senza aprire una finestra. Per installarlo, vedi <a href="/it/docs/agents/#setup">Lavorare con gli agenti IA</a>, oppure <a href="/it/docs/#cli-only">Primi passi</a> se vuoi il comando senza l’app.</p>
-<p>Ogni comando si spiega da sé, per esempio con <code>lanti lib add --help</code>. <code>lanti --help</code> li elenca tutti.</p>
+<p>Ogni comando si spiega da sé, per esempio con <code>lanti lib add <span>--help</span></code>. <code>lanti <span>--help</span></code> li elenca tutti.</p>
 <h2 id="init"><a href="#init">Creare un progetto</a></h2>
 <pre class="run"><code>cd my-research
 lanti lib init --gitignore</code></pre>
-<p>Da qui in poi i comandi che esegui in questa cartella, o in una qualsiasi al suo interno, usano questo progetto, un po’ come con Git. Da un’altra posizione, indicalo con <code>--project CARTELLA</code>. <code>--global</code> indica la tua libreria principale.</p>
+<p>Da qui in poi i comandi che esegui in questa cartella, o in una qualsiasi al suo interno, usano questo progetto, un po’ come con Git. Da un’altra posizione, indicalo con <code><span>--project</span> CARTELLA</code>. <code><span>--global</span></code> indica la tua libreria principale.</p>
 <h2 id="library"><a href="#library">La tua libreria</a></h2>
 <div class="table"><table>
 <thead><tr><th>Comando</th><th>Che cosa fa</th></tr></thead>
@@ -126,21 +126,21 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search PAROLE…</code></td><td>Cerca in titoli, autori, anni, riviste e convegni, tag e chiavi di citazione</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Tutto su un articolo</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>Lo scaffale di lettura: che cosa stai leggendo e che cosa c’è di nuovo</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>Il BibTeX di tutto il progetto, o dei soli articoli indicati; per un altro formato, <code>--to ris</code>, <code>csl-json</code> o <code>endnote-xml</code></td></tr>
+<tr><td><code>lanti lib bib</code></td><td>Il BibTeX di tutto il progetto, o dei soli articoli indicati; per un altro formato, <code><span>--to</span> ris</code>, <code>csl-json</code> o <code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>Scarica i PDF che non sono su questo computer e li controlla</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>Cerca di nuovo i dati di un elemento da completare</td></tr>
 <tr><td><code>lanti lib rename VECCHIA NUOVA</code></td><td>Cambia una chiave di citazione</td></tr>
-<tr><td><code>lanti lib move KEY… --collection PERCORSO</code></td><td>Sposta in un’altra raccolta o in un altro progetto</td></tr>
-<tr><td><code>lanti lib copy KEY… --collection PERCORSO</code></td><td>Crea una copia separata</td></tr>
-<tr><td><code>lanti lib link KEY… --collection PERCORSO</code></td><td>Aggiunge un collegamento in un’altra raccolta</td></tr>
-<tr><td><code>lanti lib unlink KEY… --collection PERCORSO</code></td><td>Toglie da una raccolta senza eliminare</td></tr>
+<tr><td><code>lanti lib move KEY… <span>--collection</span> PERCORSO</code></td><td>Sposta in un’altra raccolta o in un altro progetto</td></tr>
+<tr><td><code>lanti lib copy KEY… <span>--collection</span> PERCORSO</code></td><td>Crea una copia separata</td></tr>
+<tr><td><code>lanti lib link KEY… <span>--collection</span> PERCORSO</code></td><td>Aggiunge un collegamento in un’altra raccolta</td></tr>
+<tr><td><code>lanti lib unlink KEY… <span>--collection</span> PERCORSO</code></td><td>Toglie da una raccolta senza eliminare</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>Sposta articoli o raccolte nel cestino</td></tr>
 <tr><td><code>lanti lib tag add TAG KEY…</code></td><td>Dà un tag a più articoli; <code>tag rename</code> e <code>tag remove</code> modificano un tag</td></tr>
 <tr><td><code>lanti lib relate KEY KEY…</code></td><td>Mette in relazione degli articoli; <code>unrelate</code> annulla</td></tr>
 <tr><td><code>lanti lib merge KEY KEY…</code></td><td>Unisce le copie di uno stesso articolo</td></tr>
 <tr><td><code>lanti lib collection rename PERCORSO NOME</code></td><td>Rinomina una raccolta; i collegamenti al suo contenuto si aggiornano</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>Ritrova la posizione delle annotazioni dopo che il PDF è cambiato</td></tr>
-<tr><td><code>lanti lib export KEY --pdf -o FILE</code></td><td>Esporta il PDF con le sue annotazioni</td></tr>
+<tr><td><code>lanti lib export KEY <span>--pdf</span> <span>-o</span> FILE</code></td><td>Esporta il PDF con le sue annotazioni</td></tr>
 <tr><td><code>lanti lib import zotero</code></td><td>Importa da Zotero</td></tr>
 <tr><td><code>lanti lib import folder CARTELLA</code></td><td>Copia tutti i PDF di una cartella; le sue cartelle diventano raccolte</td></tr>
 <tr><td><code>lanti lib connector</code></td><td>Riceve articoli dall’estensione del browser senza l’app</td></tr>
@@ -159,11 +159,11 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>Comando</th><th>Che cosa fa</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib file show FILE</code></td><td>Mostra che cosa contiene</td></tr>
-<tr><td><code>lanti lib file convert FILE -o OUT.ris</code></td><td>Lo scrive come BibTeX, RIS, CSL JSON o EndNote XML e dice che cosa va perso</td></tr>
-<tr><td><code>lanti lib file rekey FILE.bib</code></td><td>Dà alle voci chiavi di citazione come quelle di Lanti; <code>--dry-run</code> le elenca soltanto</td></tr>
-<tr><td><code>lanti lib file edit FILE.bib KEY --set year=2017</code></td><td>Cambia un campo, e nient’altro nel file</td></tr>
+<tr><td><code>lanti lib file convert FILE <span>-o</span> OUT.ris</code></td><td>Lo scrive come BibTeX, RIS, CSL JSON o EndNote XML e dice che cosa va perso</td></tr>
+<tr><td><code>lanti lib file rekey FILE.bib</code></td><td>Dà alle voci chiavi di citazione come quelle di Lanti; <code><span>--dry-run</span></code> le elenca soltanto</td></tr>
+<tr><td><code>lanti lib file edit FILE.bib KEY <span>--set</span> year=2017</code></td><td>Cambia un campo, e nient’altro nel file</td></tr>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>Gli articoli che vi compaiono più di una volta</td></tr>
-<tr><td><code>lanti default-app</code></td><td>Quale app apre i PDF e i file di riferimenti; con <code>--set bib,ris</code> diventa Lanti</td></tr>
+<tr><td><code>lanti default-app</code></td><td>Quale app apre i PDF e i file di riferimenti; con <code><span>--set</span> bib,ris</code> diventa Lanti</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">Citazioni e bibliografie</a></h2>
 <p>Articoli della tua libreria, scritti in uno <a href="/it/docs/styles/">stile di citazione</a>.</p>
@@ -171,50 +171,50 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>Comando</th><th>Che cosa fa</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib cite KEY…</code></td><td>La citazione, come <code>(Vaswani et al., 2017)</code></td></tr>
-<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>La bibliografia di questi articoli; senza chiavi, quella di tutto il progetto</td></tr>
-<tr><td><code>lanti lib cite --collection PERCORSO</code></td><td>La bibliografia di una raccolta</td></tr>
-<tr><td><code>lanti lib style search PAROLE…</code></td><td>Cerca uno stile per nome; <code>--kind numeric</code> e <code>--field biology</code> restringono la ricerca</td></tr>
-<tr><td><code>lanti lib style set STILE</code></td><td>Imposta lo stile del progetto; <code>--locale</code> ne sceglie la lingua, <code>--copy</code> mette nel progetto anche il suo file</td></tr>
+<tr><td><code>lanti lib cite KEY… <span>--bibliography</span></code></td><td>La bibliografia di questi articoli; senza chiavi, quella di tutto il progetto</td></tr>
+<tr><td><code>lanti lib cite <span>--collection</span> PERCORSO</code></td><td>La bibliografia di una raccolta</td></tr>
+<tr><td><code>lanti lib style search PAROLE…</code></td><td>Cerca uno stile per nome; <code><span>--kind</span> numeric</code> e <code><span>--field</span> biology</code> restringono la ricerca</td></tr>
+<tr><td><code>lanti lib style set STILE</code></td><td>Imposta lo stile del progetto; <code><span>--locale</span></code> ne sceglie la lingua, <code><span>--copy</span></code> mette nel progetto anche il suo file</td></tr>
 <tr><td><code>lanti lib style unset</code></td><td>Toglie lo stile dal progetto</td></tr>
 <tr><td><code>lanti lib style list</code></td><td>Gli stili che hai aggiunto</td></tr>
 <tr><td><code>lanti lib style add FILE</code></td><td>Aggiunge uno stile da un file <code>.csl</code> o da un indirizzo web</td></tr>
 <tr><td><code>lanti lib style remove ID</code></td><td>Sposta nel cestino uno stile che hai aggiunto</td></tr>
 <tr><td><code>lanti lib style check FILE</code></td><td>Dice che cosa c’è di sbagliato in un file <code>.csl</code>, e in quale riga</td></tr>
 </tbody></table></div>
-<p>Senza <code>--style</code> si usa lo stile del progetto, altrimenti APA. <code>--locale it-IT</code> imposta la lingua.</p>
-<p>Per un solo articolo, <code>--locator "p. 5"</code> indica il punto, <code>--prefix</code> e <code>--suffix</code> aggiungono parole prima e dopo, e <code>--suppress-author</code> omette gli autori.</p>
-<p><code>-o</code> scrive un file: <code>.rtf</code>, <code>.html</code>, <code>.md</code> o <code>.txt</code>. Senza file, il formato si sceglie con <code>--format</code>. Gli articoli con i numeri di pagina non hanno l’indirizzo web, a meno che tu aggiunga <code>--urls</code>.</p>
+<p>Senza <code><span>--style</span></code> si usa lo stile del progetto, altrimenti APA. <code><span>--locale</span> it-IT</code> imposta la lingua.</p>
+<p>Per un solo articolo, <code><span>--locator</span> "p. 5"</code> indica il punto, <code><span>--prefix</span></code> e <code><span>--suffix</span></code> aggiungono parole prima e dopo, e <code><span>--suppress-author</span></code> omette gli autori.</p>
+<p><code><span>-o</span></code> scrive un file: <code>.rtf</code>, <code>.html</code>, <code>.md</code> o <code>.txt</code>. Senza file, il formato si sceglie con <code><span>--format</span></code>. Gli articoli con i numeri di pagina non hanno l’indirizzo web, a meno che tu aggiunga <code><span>--urls</span></code>.</p>
 <h2 id="pdf"><a href="#pdf">Dentro un articolo</a></h2>
 <p>Dove un comando vuole un PDF, <code>@KEY</code> indica un articolo della tua libreria. Va bene anche il percorso di un file.</p>
 <div class="table"><table>
 <thead><tr><th>Comando</th><th>Che cosa fa</th></tr></thead>
 <tbody>
-<tr><td><code>lanti text @KEY --pages 3-5</code></td><td>Estrae il testo</td></tr>
+<tr><td><code>lanti text @KEY <span>--pages</span> 3-5</code></td><td>Estrae il testo</td></tr>
 <tr><td><code>lanti search @KEY "parole"</code></td><td>Cerca in un articolo</td></tr>
 <tr><td><code>lanti grep "parole" "refs/**/*.pdf"</code></td><td>Cerca nel testo di molti PDF</td></tr>
 <tr><td><code>lanti outline @KEY</code></td><td>L’indice</td></tr>
-<tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>Trasforma una pagina in un’immagine</td></tr>
-<tr><td><code>lanti annotate @KEY --quote "testo"</code></td><td><a href="/it/docs/agents/#annotate">Evidenzia una frase</a></td></tr>
+<tr><td><code>lanti render @KEY <span>--pages</span> 1 <span>-o</span> page.png</code></td><td>Trasforma una pagina in un’immagine</td></tr>
+<tr><td><code>lanti annotate @KEY <span>--quote</span> "testo"</code></td><td><a href="/it/docs/agents/#annotate">Evidenzia una frase</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>Elenca le annotazioni</td></tr>
-<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>Cambia il commento di un’annotazione, o il colore con <code>--color</code></td></tr>
-<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>Elimina un’annotazione</td></tr>
-<tr><td><code>lanti annotate export @KEY -o FILE.xfdf</code></td><td>Esporta le annotazioni</td></tr>
-<tr><td><code>lanti annotate import FILE --to @KEY</code></td><td>Importa annotazioni</td></tr>
-<tr><td><code>lanti takeoff @KEY --csv FILE.csv</code></td><td>Scrive le misure in una tabella</td></tr>
+<tr><td><code>lanti annotate edit @KEY <span>--id</span> ID <span>--text</span> "…"</code></td><td>Cambia il commento di un’annotazione, o il colore con <code><span>--color</span></code></td></tr>
+<tr><td><code>lanti annotate delete @KEY <span>--id</span> ID</code></td><td>Elimina un’annotazione</td></tr>
+<tr><td><code>lanti annotate export @KEY <span>-o</span> FILE.xfdf</code></td><td>Esporta le annotazioni</td></tr>
+<tr><td><code>lanti annotate import FILE <span>--to</span> @KEY</code></td><td>Importa annotazioni</td></tr>
+<tr><td><code>lanti takeoff @KEY <span>--csv</span> FILE.csv</code></td><td>Scrive le misure in una tabella</td></tr>
 <tr><td><code>lanti ocr @KEY</code></td><td>Riconosce il testo di una scansione. Su Linux, apri prima una scansione nell’app una volta, per scaricare i modelli. Su Windows, farlo rende il riconoscimento più preciso</td></tr>
 </tbody></table></div>
-<p>Ce ne sono decine di altri per i PDF in generale: unire, dividere, ruotare, comprimere, crittografare, firmare, compilare moduli, confrontare due versioni e così via. Vedi <code>lanti --help</code>. Non cambiano mai un PDF della tua libreria e non sovrascrivono i file che Lanti conserva insieme all’articolo: usa <code>-o</code> per scrivere un altro file.</p>
+<p>Ce ne sono decine di altri per i PDF in generale: unire, dividere, ruotare, comprimere, crittografare, firmare, compilare moduli, confrontare due versioni e così via. Vedi <code>lanti <span>--help</span></code>. Non cambiano mai un PDF della tua libreria e non sovrascrivono i file che Lanti conserva insieme all’articolo: usa <code><span>-o</span></code> per scrivere un altro file.</p>
 <h2 id="paths"><a href="#paths">Impostazioni e log</a></h2>
 <p><code>lanti paths</code> indica dove si trovano il file delle impostazioni, i log e l’elenco dei tuoi progetti, e a quale progetto appartiene la cartella corrente. Aggiungi un nome per avere un solo percorso, da usare in uno script:</p>
 <pre class="run"><code>cat "$(lanti paths settings)"
 tail "$(lanti paths app-log)"</code></pre>
 <h2 id="update"><a href="#update">Aggiornare</a></h2>
-<p>Il comando incluso nell’app si aggiorna con l’app. Se hai installato solo il comando, <code>lanti update</code> lo sostituisce con la versione più recente, mentre <code>lanti update --check</code> ti dice soltanto se ce n’è una.</p>
+<p>Il comando incluso nell’app si aggiorna con l’app. Se hai installato solo il comando, <code>lanti update</code> lo sostituisce con la versione più recente, mentre <code>lanti update <span>--check</span></code> ti dice soltanto se ce n’è una.</p>
 <h2 id="scripts"><a href="#scripts">Negli script</a></h2>
 <ul>
-<li><code>--json</code> produce JSON. In quel caso anche gli errori, comprese le opzioni sbagliate, arrivano come JSON sullo standard error, con un codice e spesso un suggerimento.</li>
-<li>I comandi che modificano la libreria accettano <code>--dry-run</code>, che dice che cosa succederebbe e non cambia nulla.</li>
-<li><code>lanti schema lib-list</code> descrive l’output di <code>lanti lib list</code>, e così per gli altri; <code>lanti commands --json</code> elenca tutti i comandi, le opzioni e i codici di errore.</li>
+<li><code><span>--json</span></code> produce JSON. In quel caso anche gli errori, comprese le opzioni sbagliate, arrivano come JSON sullo standard error, con un codice e spesso un suggerimento.</li>
+<li>I comandi che modificano la libreria accettano <code><span>--dry-run</span></code>, che dice che cosa succederebbe e non cambia nulla.</li>
+<li><code>lanti schema lib-list</code> descrive l’output di <code>lanti lib list</code>, e così per gli altri; <code>lanti commands <span>--json</span></code> elenca tutti i comandi, le opzioni e i codici di errore.</li>
 <li><code>lanti batch</code> legge molte operazioni dallo standard input e le esegue in parallelo.</li>
 <li>I comandi non si fermano mai per fare una domanda.</li>
 </ul>
@@ -222,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Codice di uscita</th><th>Significato</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Ha funzionato</td></tr>
-<tr><td>1</td><td>È stato eseguito, e la risposta è no: l’articolo c’è già o non si può identificare, <code>grep</code> non ha trovato nulla, <code>lib check</code> o <code>lib style check</code> ha trovato errori, una conversione con <code>--strict</code> farebbe perdere dati, oppure un elemento è stato rinominato, spostato o eliminato ma non è stato possibile correggere un collegamento che vi rimandava</td></tr>
+<tr><td>1</td><td>È stato eseguito, e la risposta è no: l’articolo c’è già o non si può identificare, <code>grep</code> non ha trovato nulla, <code>lib check</code> o <code>lib style check</code> ha trovato errori, una conversione con <code><span>--strict</span></code> farebbe perdere dati, oppure un elemento è stato rinominato, spostato o eliminato ma non è stato possibile correggere un collegamento che vi rimandava</td></tr>
 <tr><td>2</td><td>Opzioni sbagliate, oppure progetto, elemento o raccolta inesistente</td></tr>
 <tr><td>3</td><td>Non è stato possibile leggere o scrivere un file, oppure un altro programma continuava a modificare il progetto</td></tr>
 <tr><td>4</td><td>Un file è danneggiato o non ha senso</td></tr>

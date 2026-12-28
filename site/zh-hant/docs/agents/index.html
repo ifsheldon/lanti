@@ -38,7 +38,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -121,7 +121,7 @@
 </ul>
 <p>第一次打開蘭亭時也會問你要不要安裝。要用命令列安裝 skill，執行：</p>
 <pre class="run"><code>lanti skill install</code></pre>
-<p>如果你的 AI agent 不支援 skill，讓它執行 <code>lanti --help</code> 就好。</p>
+<p>如果你的 AI agent 不支援 skill，讓它執行 <code>lanti <span>--help</span></code> 就好。</p>
 <h2 id="try"><a href="#try">試試看</a></h2>
 <p>在專案資料夾裡打開你的 AI agent，用平常說話的方式告訴它：</p>
 <ul>
@@ -138,10 +138,10 @@
   --comment "核心觀點" --by Claude</code></pre>
 <ul>
 <li><code>@</code> 後面是引用鍵。</li>
-<li><code>--quote</code> 是論文裡的原文，蘭亭會自己找到位置。如果找不到，或者出現不只一次，就會回報錯誤，什麼都不寫入。</li>
-<li><code>--page</code> 可以省略，省略時會搜尋整篇論文。</li>
-<li><code>--by</code> 是 AI agent 的名字，方便你分辨哪些是它加的，哪些是你加的。</li>
-<li><code>--kind</code> 也可以是 <code>underline</code>、<code>squiggly</code>、<code>strikeout</code> 或 <code>note</code>（需要 <code>--comment</code>），<code>--color</code> 可以改顏色。</li>
+<li><code><span>--quote</span></code> 是論文裡的原文，蘭亭會自己找到位置。如果找不到，或者出現不只一次，就會回報錯誤，什麼都不寫入。</li>
+<li><code><span>--page</span></code> 可以省略，省略時會搜尋整篇論文。</li>
+<li><code><span>--by</span></code> 是 AI agent 的名字，方便你分辨哪些是它加的，哪些是你加的。</li>
+<li><code><span>--kind</span></code> 也可以是 <code>underline</code>、<code>squiggly</code>、<code>strikeout</code> 或 <code>note</code>（需要 <code><span>--comment</span></code>），<code><span>--color</span></code> 可以改顏色。</li>
 </ul>
 <p>列出一篇論文的所有標注：</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
@@ -152,13 +152,13 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
   vaswani2017attention he2016deep
 lanti lib style search nature</code></pre>
-<p>第一行指令把列出的論文排成參考文獻表，一篇都不寫就是整個專案的。沒有寫 <code>--style</code> 時用專案指定的樣式，專案沒有指定就用 APA。第二行依名稱找<a href="/zh-hant/docs/styles/">樣式</a>。</p>
+<p>第一行指令把列出的論文排成參考文獻表，一篇都不寫就是整個專案的。沒有寫 <code><span>--style</span></code> 時用專案指定的樣式，專案沒有指定就用 APA。第二行依名稱找<a href="/zh-hant/docs/styles/">樣式</a>。</p>
 <h2 id="files"><a href="#files">直接讀寫檔案</a></h2>
 <p>加標籤、移除標籤、替標籤改名，用 <code>lanti lib tag</code>。修改書目資訊或寫筆記，沒有專用的指令。AI agent 會直接編輯<a href="/zh-hant/docs/files/">專案資料夾</a>裡的檔案，再執行 <code>lanti lib check</code>，確認一切正常。</p>
 <h2 id="safety"><a href="#safety">AI agent 弄不壞的</a></h2>
 <ul>
 <li><code>lanti</code> 指令絕不會改動論文的 PDF。編輯的結果會寫到副本，輸出的檔案也不能取代蘭亭放在論文旁邊的檔案。</li>
-<li>會更動文獻庫的指令都可以加 <code>--dry-run</code>，只說明會發生什麼，不會真的執行。</li>
+<li>會更動文獻庫的指令都可以加 <code><span>--dry-run</span></code>，只說明會發生什麼，不會真的執行。</li>
 <li>把專案放進 Git，就能看到 AI agent 改過的每一處，也能退回去。</li>
 </ul>
 <div class="steps"><a class="previous" href="/zh-hant/docs/sync/"><small>上一頁</small>同步和備份</a><a class="next" href="/zh-hant/docs/cli/"><small>下一頁</small>命令列</a></div>

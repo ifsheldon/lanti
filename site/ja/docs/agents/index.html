@@ -38,7 +38,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -121,7 +121,7 @@
 </ul>
 <p>Lantiを初めて開いたときにも、インストールするかどうかを選べます。スキルをコマンドラインからインストールするには、次を実行します：</p>
 <pre class="run"><code>lanti skill install</code></pre>
-<p>エージェントがスキルに対応していない場合は、<code>lanti --help</code>を実行させてください。</p>
+<p>エージェントがスキルに対応していない場合は、<code>lanti <span>--help</span></code>を実行させてください。</p>
 <h2 id="try"><a href="#try">試してみる</a></h2>
 <p>プロジェクトフォルダでエージェントを開き、普段の言葉で頼みます。</p>
 <ul>
@@ -138,10 +138,10 @@
   --comment "中心となる主張" --by Claude</code></pre>
 <ul>
 <li><code>@</code>のあとには引用キーを書きます。</li>
-<li><code>--quote</code>は論文の中のテキストです。位置はLantiが探します。見つからないときや、同じテキストが2か所以上にあるときは、エラーになり、何も書き込まれません。</li>
-<li><code>--page</code>は省略できます。省略すると論文全体から探します。</li>
-<li><code>--by</code>はエージェントの名前です。自分の注釈と区別できます。</li>
-<li><code>--kind</code>には<code>underline</code>、<code>squiggly</code>、<code>strikeout</code>、<code>note</code>（<code>--comment</code>が必要）も指定できます。<code>--color</code>で色を変えられます。</li>
+<li><code><span>--quote</span></code>は論文の中のテキストです。位置はLantiが探します。見つからないときや、同じテキストが2か所以上にあるときは、エラーになり、何も書き込まれません。</li>
+<li><code><span>--page</span></code>は省略できます。省略すると論文全体から探します。</li>
+<li><code><span>--by</span></code>はエージェントの名前です。自分の注釈と区別できます。</li>
+<li><code><span>--kind</span></code>には<code>underline</code>、<code>squiggly</code>、<code>strikeout</code>、<code>note</code>（<code><span>--comment</span></code>が必要）も指定できます。<code><span>--color</span></code>で色を変えられます。</li>
 </ul>
 <p>論文の注釈をすべて表示するには、次を実行します：</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
@@ -152,13 +152,13 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
   vaswani2017attention he2016deep
 lanti lib style search nature</code></pre>
-<p>1つ目のコマンドは、指定した論文の参考文献リストを書き出します。論文を指定しなければ、プロジェクト全体が対象です。<code>--style</code>を省略すると、プロジェクトで決めたスタイル、なければAPAになります。2つ目は、<a href="/ja/docs/styles/">スタイル</a>を名前で探します。</p>
+<p>1つ目のコマンドは、指定した論文の参考文献リストを書き出します。論文を指定しなければ、プロジェクト全体が対象です。<code><span>--style</span></code>を省略すると、プロジェクトで決めたスタイル、なければAPAになります。2つ目は、<a href="/ja/docs/styles/">スタイル</a>を名前で探します。</p>
 <h2 id="files"><a href="#files">ファイルを直接読み書きする</a></h2>
 <p>タグは<code>lanti lib tag</code>で付けたり、外したり、名前を変えたりできます。論文の情報を変更するコマンドや、メモを書くコマンドはありません。エージェントは<a href="/ja/docs/files/">プロジェクトフォルダ</a>のファイルを直接編集し、<code>lanti lib check</code>で問題がないかを確認します。</p>
 <h2 id="safety"><a href="#safety">エージェントに壊されないもの</a></h2>
 <ul>
 <li><code>lanti</code>コマンドが論文のPDFを変更することはありません。編集結果はコピーに書き込まれます。出力先に、Lantiが論文と一緒に保存しているファイルを指定して上書きすることもできません。</li>
-<li>ライブラリを変更するコマンドには<code>--dry-run</code>を付けられます。何が起きるかを表示するだけで、実際には変更しません。</li>
+<li>ライブラリを変更するコマンドには<code><span>--dry-run</span></code>を付けられます。何が起きるかを表示するだけで、実際には変更しません。</li>
 <li>プロジェクトをGitで管理していれば、エージェントが変更したところをすべて確認でき、元に戻すこともできます。</li>
 </ul>
 <div class="steps"><a class="previous" href="/ja/docs/sync/"><small>前へ</small>同期とバックアップ</a><a class="next" href="/ja/docs/cli/"><small>次へ</small>コマンドライン</a></div>

@@ -40,7 +40,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-SemiBold.woff2?v=1d63c68b" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -123,7 +123,7 @@
 </ul>
 <p>Lanti bunları ilk açılışta da sorar. Skill’i komut satırından yüklemek için:</p>
 <pre class="run"><code>lanti skill install</code></pre>
-<p>Yapay zekâ aracınız skill desteklemiyorsa ona <code>lanti --help</code> komutunu çalıştırmasını söyleyin.</p>
+<p>Yapay zekâ aracınız skill desteklemiyorsa ona <code>lanti <span>--help</span></code> komutunu çalıştırmasını söyleyin.</p>
 <h2 id="try"><a href="#try">Deneyin</a></h2>
 <p>Yapay zekâ aracınızı proje klasöründe açın ve isteğinizi gündelik dille yazın:</p>
 <ul>
@@ -140,10 +140,10 @@
   --comment "ana fikir" --by Claude</code></pre>
 <ul>
 <li><code>@</code> işaretinden sonra atıf anahtarı gelir.</li>
-<li><code>--quote</code>, makaleden alınan metindir. Yerini Lanti bulur. Metin yoksa ya da birden çok yerde geçiyorsa hata alırsınız ve hiçbir şey yazılmaz.</li>
-<li><code>--page</code> isteğe bağlıdır. Yazmazsanız makalenin tamamında aranır.</li>
-<li><code>--by</code>, aracının adıdır; böylece onun ek açıklamalarını kendinizinkilerden ayırt edersiniz.</li>
-<li><code>--kind</code> için <code>underline</code>, <code>squiggly</code>, <code>strikeout</code> veya <code>note</code> (bu, <code>--comment</code> ister) de yazılabilir; <code>--color</code> rengi değiştirir.</li>
+<li><code><span>--quote</span></code>, makaleden alınan metindir. Yerini Lanti bulur. Metin yoksa ya da birden çok yerde geçiyorsa hata alırsınız ve hiçbir şey yazılmaz.</li>
+<li><code><span>--page</span></code> isteğe bağlıdır. Yazmazsanız makalenin tamamında aranır.</li>
+<li><code><span>--by</span></code>, aracının adıdır; böylece onun ek açıklamalarını kendinizinkilerden ayırt edersiniz.</li>
+<li><code><span>--kind</span></code> için <code>underline</code>, <code>squiggly</code>, <code>strikeout</code> veya <code>note</code> (bu, <code><span>--comment</span></code> ister) de yazılabilir; <code><span>--color</span></code> rengi değiştirir.</li>
 </ul>
 <p>Bir makaledeki bütün ek açıklamaları listelemek için:</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
@@ -154,13 +154,13 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
   vaswani2017attention he2016deep
 lanti lib style search nature</code></pre>
-<p>İlk komut, belirttiğiniz makalelerin kaynakçasını yazar; hiçbirini belirtmezseniz projenin tamamınınkini yazar. <code>--style</code> verilmezse projenin stili, o da yoksa APA kullanılır. İkinci komut bir <a href="/tr/docs/styles/">stili</a> adıyla bulur.</p>
+<p>İlk komut, belirttiğiniz makalelerin kaynakçasını yazar; hiçbirini belirtmezseniz projenin tamamınınkini yazar. <code><span>--style</span></code> verilmezse projenin stili, o da yoksa APA kullanılır. İkinci komut bir <a href="/tr/docs/styles/">stili</a> adıyla bulur.</p>
 <h2 id="files"><a href="#files">Dosyaları okuma ve yazma</a></h2>
 <p><code>lanti lib tag</code> makalelere etiket verir, etiketleri kaldırır ve yeniden adlandırır. Künye bilgilerini değiştirmek ya da not yazmak için ayrı komutlar yoktur. Aracılar <a href="/tr/docs/files/">proje klasöründeki</a> dosyaları doğrudan düzenler, sonra her şeyin yolunda olduğundan emin olmak için <code>lanti lib check</code> komutunu çalıştırır.</p>
 <h2 id="safety"><a href="#safety">Aracıların bozamayacağı şeyler</a></h2>
 <ul>
 <li><code>lanti</code> komutları bir makalenin PDF’sini hiçbir zaman değiştirmez. Düzenlemeler bir kopyaya yazılır ve hiçbir çıktı, Lanti’nin makaleyle birlikte tuttuğu dosyaların yerini alamaz.</li>
-<li>Kitaplığınızı değiştiren komutlar <code>--dry-run</code> seçeneğini kabul eder; bu seçenek yalnızca ne olacağını söyler.</li>
+<li>Kitaplığınızı değiştiren komutlar <code><span>--dry-run</span></code> seçeneğini kabul eder; bu seçenek yalnızca ne olacağını söyler.</li>
 <li>Projeniz Git’teyse aracının değiştirdiği her şeyi görebilir ve geri dönebilirsiniz.</li>
 </ul>
 <div class="steps"><a class="previous" href="/tr/docs/sync/"><small>Önceki</small>Eşitleme ve yedekleme</a><a class="next" href="/tr/docs/cli/"><small>Sonraki</small>Komut satırı</a></div>

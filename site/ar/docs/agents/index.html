@@ -39,7 +39,7 @@
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -122,7 +122,7 @@
 </ul>
 <p>ويسألك Lanti عنهما أيضًا عندما تفتحه أول مرة. ولتثبيت المهارة من سطر الأوامر:</p>
 <pre class="run"><code>lanti skill install</code></pre>
-<p>وإذا كان وكيلك لا يدعم المهارات، فاطلب منه تشغيل <code>lanti --help</code>.</p>
+<p>وإذا كان وكيلك لا يدعم المهارات، فاطلب منه تشغيل <code>lanti <span>--help</span></code>.</p>
 <h2 id="try"><a href="#try">جرّبه</a></h2>
 <p>افتح وكيلك في مجلد المشروع واطلب منه بكلمات عادية:</p>
 <ul>
@@ -139,10 +139,10 @@
   --comment "الفكرة الأساسية" --by Claude</code></pre>
 <ul>
 <li>بعد <code>@</code> يأتي مفتاح الاستشهاد.</li>
-<li>الخيار <code>--quote</code> نص من الورقة، ويعثر Lanti على موضعه. وإذا لم يكن موجودًا، أو ورد أكثر من مرة، ظهر خطأ ولم يُكتب شيء.</li>
-<li>الخيار <code>--page</code> اختياري. ومن دونه يجري البحث في الورقة كلها.</li>
-<li>الخيار <code>--by</code> اسم الوكيل، كي تميّز تعليقاته التوضيحية من تعليقاتك.</li>
-<li>يمكن أن يكون <code>--kind</code> أيضًا <code>underline</code> أو <code>squiggly</code> أو <code>strikeout</code> أو <code>note</code> (ويحتاج الأخير إلى <code>--comment</code>)، ويغيّر <code>--color</code> اللون.</li>
+<li>الخيار <code><span>--quote</span></code> نص من الورقة، ويعثر Lanti على موضعه. وإذا لم يكن موجودًا، أو ورد أكثر من مرة، ظهر خطأ ولم يُكتب شيء.</li>
+<li>الخيار <code><span>--page</span></code> اختياري. ومن دونه يجري البحث في الورقة كلها.</li>
+<li>الخيار <code><span>--by</span></code> اسم الوكيل، كي تميّز تعليقاته التوضيحية من تعليقاتك.</li>
+<li>يمكن أن يكون <code><span>--kind</span></code> أيضًا <code>underline</code> أو <code>squiggly</code> أو <code>strikeout</code> أو <code>note</code> (ويحتاج الأخير إلى <code><span>--comment</span></code>)، ويغيّر <code><span>--color</span></code> اللون.</li>
 </ul>
 <p>لعرض كل التعليقات التوضيحية على ورقة:</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
@@ -153,13 +153,13 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
   vaswani2017attention he2016deep
 lanti lib style search nature</code></pre>
-<p>يكتب الأمر الأول قائمة مراجع للأوراق التي تذكرها، أو للمشروع كله إن لم تذكر شيئًا. ومن دون <code>--style</code> يُستخدم نمط المشروع، فإن لم يكن له نمط فنمط APA. أما الأمر الثاني فيعثر على <a href="/ar/docs/styles/">نمط</a> باسمه.</p>
+<p>يكتب الأمر الأول قائمة مراجع للأوراق التي تذكرها، أو للمشروع كله إن لم تذكر شيئًا. ومن دون <code><span>--style</span></code> يُستخدم نمط المشروع، فإن لم يكن له نمط فنمط APA. أما الأمر الثاني فيعثر على <a href="/ar/docs/styles/">نمط</a> باسمه.</p>
 <h2 id="files"><a href="#files">قراءة الملفات وكتابتها</a></h2>
 <p>يضيف <code>lanti lib tag</code> الوسوم إلى الأوراق ويزيلها ويغيّر أسماءها. ولا توجد أوامر لتغيير البيانات ولا لكتابة الملاحظات، بل يحرّر الوكلاء الملفات في <a href="/ar/docs/files/">مجلد المشروع</a> مباشرة، ثم يشغّلون <code>lanti lib check</code> للتأكد من سلامة كل شيء.</p>
 <h2 id="safety"><a href="#safety">ما لا يستطيع الوكلاء إفساده</a></h2>
 <ul>
 <li>لا تغيّر أوامر <code>lanti</code> ملف PDF الخاص بالورقة أبدًا. تذهب التعديلات إلى نسخة، ولا يمكن أن يحل ملف ناتج محل الملفات التي يحفظها Lanti مع الورقة.</li>
-<li>تقبل الأوامر التي تغيّر مكتبتك الخيار <code>--dry-run</code>، وهو يذكر ما سيحدث فحسب.</li>
+<li>تقبل الأوامر التي تغيّر مكتبتك الخيار <code><span>--dry-run</span></code>، وهو يذكر ما سيحدث فحسب.</li>
 <li>إذا كان المشروع في Git، أمكنك رؤية كل ما غيّره الوكيل والتراجع عنه.</li>
 </ul>
 <div class="steps"><a class="previous" href="/ar/docs/sync/"><small>السابق</small>المزامنة والنسخ الاحتياطي</a><a class="next" href="/ar/docs/cli/"><small>التالي</small>سطر الأوامر</a></div>

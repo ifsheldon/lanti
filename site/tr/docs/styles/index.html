@@ -40,7 +40,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-SemiBold.woff2?v=1d63c68b" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -119,7 +119,7 @@
 <p>Listeyi atıf biçimine (yazar ve yıl, numara, dipnot) ve konuya göre de daraltabilirsiniz. Birçok dergi bir başkasıyla aynı stili kullanır; hangisiyle aynı olduğu listede yazar. Dili en altta seçersiniz, stilin kendi dili varsa değiştirilemez.</p>
 <p>Komut satırında:</p>
 <pre class="run"><code>lanti lib style search jama</code></pre>
-<p>Her satırın başında stilin kimliği (ID) bulunur. <code>--style</code> seçeneğine bunu yazarsınız.</p>
+<p>Her satırın başında stilin kimliği (ID) bulunur. <code><span>--style</span></code> seçeneğine bunu yazarsınız.</p>
 <h2 id="bibliography"><a href="#bibliography">Kaynakça oluşturma</a></h2>
 <p>Seçili makalelere veya bir koleksiyona sağ tıklayıp kaynakça oluşturun. Projenin tamamı için de oluşturabilirsiniz. Kopyalamadan, yazdırmadan veya RTF, HTML ya da Markdown olarak kaydetmeden önce tamamını görürsünüz. RTF dosyalarını Word ve LibreOffice açar. Yılı eksik olan makaleler işaretlenir; tıklayıp tamamlayabilirsiniz.</p>
 <p>Hızlıca kopyalamak için makaleleri seçin, kaynakça için ⇧⌘C (Ctrl+Shift+C), atıf için ⌥⌘C (Alt+Shift+C) tuşlarına basın ve yazdığınız yere yapıştırın. İtalikler korunur. Genellikle kullandığınız stili ayarlardan seçersiniz.</p>
@@ -137,7 +137,7 @@ lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <pre class="run"><code>lanti lib style set ieee
 lanti lib style set apa --locale tr-TR
 lanti lib style unset</code></pre>
-<p><code>--locale</code> dildir. <code>--copy</code> stilin dosyasını da projeye koyar, <code>--dry-run</code> ise yalnızca neyin değişeceğini gösterir.</p>
+<p><code><span>--locale</span></code> dildir. <code><span>--copy</span></code> stilin dosyasını da projeye koyar, <code><span>--dry-run</span></code> ise yalnızca neyin değişeceğini gösterir.</p>
 <p><code>lanti.toml</code> dosyasına kendiniz de yazabilirsiniz: <code>style</code> bir stilin kimliği veya proje klasöründeki bir <code>.csl</code> dosyası, <code>locale</code> ise dildir. Projenin stili kullanılamıyorsa veya yalnızca sizde varsa <code>lanti lib check</code> bunu söyler.</p>
 <h2 id="gbt7714"><a href="#gbt7714">Çince ve İngilizce GB/T 7714</a></h2>
 <p><code>7714</code> diye arayın ve adında “双语” (iki dilli) geçen bir stil seçin. 2025 ve 2015 sürümleri vardır; her birinin numaralı, yazar ve yıllı ve notlu biçimleri bulunur. Çince eserlerde “等”, İngilizce eserlerde “et al.” yazılır:</p>

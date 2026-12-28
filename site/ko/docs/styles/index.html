@@ -38,7 +38,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -117,7 +117,7 @@
 <p>인용 방식(저자와 연도, 번호, 각주)이나 분야로 목록을 좁힐 수도 있습니다. 다른 학술지와 같은 스타일을 쓰는 학술지가 많은데, 어느 것과 같은지 목록에 나옵니다. 언어는 맨 아래에서 고릅니다. 스타일에 언어가 정해져 있으면 바꿀 수 없습니다.</p>
 <p>명령줄에서는 이렇게 찾습니다.</p>
 <pre class="run"><code>lanti lib style search jama</code></pre>
-<p>각 줄의 맨 앞이 스타일의 ID입니다. <code>--style</code>에 이 ID를 씁니다.</p>
+<p>각 줄의 맨 앞이 스타일의 ID입니다. <code><span>--style</span></code>에 이 ID를 씁니다.</p>
 <h2 id="bibliography"><a href="#bibliography">참고문헌 목록 만들기</a></h2>
 <p>선택한 논문이나 컬렉션을 오른쪽 클릭해 참고문헌 목록을 만드세요. 프로젝트 전체로도 만들 수 있습니다. 전체를 먼저 보고 나서 복사하거나 프린트하거나 RTF, HTML, Markdown으로 저장합니다. RTF는 Word와 LibreOffice에서 열립니다. 연도가 빠진 논문은 표시되며, 클릭해서 채울 수 있습니다.</p>
 <p>빨리 복사하려면 논문을 선택하고 참고문헌 목록은 ⇧⌘C(Ctrl+Shift+C), 인용은 ⌥⌘C(Alt+Shift+C)를 누른 다음 쓰고 있는 글에 붙여넣으세요. 기울임꼴도 그대로 유지됩니다. 자주 쓰는 스타일은 설정에서 고릅니다.</p>
@@ -135,7 +135,7 @@ lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <pre class="run"><code>lanti lib style set ieee
 lanti lib style set apa --locale ko-KR
 lanti lib style unset</code></pre>
-<p><code>--locale</code>은 언어입니다. <code>--copy</code>는 스타일 파일도 프로젝트에 넣고, <code>--dry-run</code>은 무엇이 바뀔지 보여 주기만 합니다.</p>
+<p><code><span>--locale</span></code>은 언어입니다. <code><span>--copy</span></code>는 스타일 파일도 프로젝트에 넣고, <code><span>--dry-run</span></code>은 무엇이 바뀔지 보여 주기만 합니다.</p>
 <p><code>lanti.toml</code>에 직접 적어도 됩니다. <code>style</code>에는 스타일의 ID나 프로젝트 폴더에 있는 <code>.csl</code> 파일을, <code>locale</code>에는 언어를 적습니다. 프로젝트의 스타일을 쓸 수 없거나 나에게만 있으면 <code>lanti lib check</code>가 알려 줍니다.</p>
 <h2 id="gbt7714"><a href="#gbt7714">중국어와 영어로 된 GB/T 7714</a></h2>
 <p><code>7714</code>를 검색해 이름에 “双语”(두 언어)가 있는 스타일을 고르세요. 2025년판과 2015년판이 있고, 각각 번호, 저자와 연도, 주석 방식이 있습니다. 중국어 문헌에는 “等”, 영어 문헌에는 “et al.”이 붙습니다.</p>

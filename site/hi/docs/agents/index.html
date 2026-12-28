@@ -39,7 +39,7 @@
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -122,7 +122,7 @@
 </ul>
 <p>पहली बार खोलने पर भी Lanti इनके बारे में पूछता है। कमांड लाइन से स्किल इंस्टॉल करने के लिए:</p>
 <pre class="run"><code>lanti skill install</code></pre>
-<p>अगर आपका एजेंट स्किल नहीं समझता, तो उससे <code>lanti --help</code> चलवाएँ।</p>
+<p>अगर आपका एजेंट स्किल नहीं समझता, तो उससे <code>lanti <span>--help</span></code> चलवाएँ।</p>
 <h2 id="try"><a href="#try">आज़माएँ</a></h2>
 <p>अपने एजेंट को प्रोजेक्ट फ़ोल्डर में खोलें और सीधी-सादी भाषा में कहें:</p>
 <ul>
@@ -139,10 +139,10 @@
   --comment "मुख्य दावा" --by Claude</code></pre>
 <ul>
 <li><code>@</code> के बाद उद्धरण कुंजी आती है।</li>
-<li><code>--quote</code> पेपर का टेक्स्ट है। वह कहाँ है, यह Lanti ढूंढता है। अगर वह न मिले, या एक से ज़्यादा जगह हो, तो त्रुटि आती है और कुछ नहीं लिखा जाता।</li>
-<li><code>--page</code> ज़रूरी नहीं है। इसके बिना पूरे पेपर में खोजा जाता है।</li>
-<li><code>--by</code> एजेंट का नाम है, ताकि आप उसके एनोटेशन अपने एनोटेशन से अलग पहचान सकें।</li>
-<li><code>--kind</code> में <code>underline</code>, <code>squiggly</code>, <code>strikeout</code> या <code>note</code> (जिसके लिए <code>--comment</code> चाहिए) भी दे सकते हैं, और <code>--color</code> रंग बदलता है।</li>
+<li><code><span>--quote</span></code> पेपर का टेक्स्ट है। वह कहाँ है, यह Lanti ढूंढता है। अगर वह न मिले, या एक से ज़्यादा जगह हो, तो त्रुटि आती है और कुछ नहीं लिखा जाता।</li>
+<li><code><span>--page</span></code> ज़रूरी नहीं है। इसके बिना पूरे पेपर में खोजा जाता है।</li>
+<li><code><span>--by</span></code> एजेंट का नाम है, ताकि आप उसके एनोटेशन अपने एनोटेशन से अलग पहचान सकें।</li>
+<li><code><span>--kind</span></code> में <code>underline</code>, <code>squiggly</code>, <code>strikeout</code> या <code>note</code> (जिसके लिए <code><span>--comment</span></code> चाहिए) भी दे सकते हैं, और <code><span>--color</span></code> रंग बदलता है।</li>
 </ul>
 <p>पेपर के सभी एनोटेशन की सूची देखें:</p>
 <pre class="run"><code>lanti annotations @vaswani2017attention</code></pre>
@@ -153,13 +153,13 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <pre class="run"><code>lanti lib cite --bibliography --style apa --format markdown \
   vaswani2017attention he2016deep
 lanti lib style search nature</code></pre>
-<p>पहली कमांड आपके बताए पेपरों की संदर्भ सूची लिखती है, या कोई न बताने पर पूरे प्रोजेक्ट की। <code>--style</code> न देने पर प्रोजेक्ट की शैली लगती है, और वह तय न हो तो APA। दूसरी कमांड <a href="/hi/docs/styles/">शैली</a> को उसके नाम से खोजती है।</p>
+<p>पहली कमांड आपके बताए पेपरों की संदर्भ सूची लिखती है, या कोई न बताने पर पूरे प्रोजेक्ट की। <code><span>--style</span></code> न देने पर प्रोजेक्ट की शैली लगती है, और वह तय न हो तो APA। दूसरी कमांड <a href="/hi/docs/styles/">शैली</a> को उसके नाम से खोजती है।</p>
 <h2 id="files"><a href="#files">फ़ाइलें पढ़ना और लिखना</a></h2>
 <p><code>lanti lib tag</code> पेपरों पर टैग लगाता है, हटाता है और टैग का नाम बदलता है। विवरण बदलने या नोट लिखने के लिए कोई कमांड नहीं है। एजेंट <a href="/hi/docs/files/">प्रोजेक्ट फ़ोल्डर</a> की फ़ाइलें सीधे बदलते हैं, फिर <code>lanti lib check</code> चलाकर पक्का करते हैं कि सब ठीक है।</p>
 <h2 id="safety"><a href="#safety">एजेंट क्या नहीं बिगाड़ सकते</a></h2>
 <ul>
 <li><code>lanti</code> कमांड पेपर की PDF कभी नहीं बदलते। संपादन एक कॉपी में जाता है, और कोई आउटपुट उन फ़ाइलों की जगह नहीं ले सकता जो Lanti पेपर के साथ रखता है।</li>
-<li>लाइब्रेरी बदलने वाले कमांड <code>--dry-run</code> लेते हैं, जो सिर्फ़ बताता है कि क्या होगा।</li>
+<li>लाइब्रेरी बदलने वाले कमांड <code><span>--dry-run</span></code> लेते हैं, जो सिर्फ़ बताता है कि क्या होगा।</li>
 <li>प्रोजेक्ट Git में हो, तो आप देख सकते हैं कि एजेंट ने क्या-क्या बदला, और पिछली स्थिति पर लौट सकते हैं।</li>
 </ul>
 <div class="steps"><a class="previous" href="/hi/docs/sync/"><small>पिछला</small>सिंक और बैकअप</a><a class="next" href="/hi/docs/cli/"><small>अगला</small>कमांड लाइन</a></div>

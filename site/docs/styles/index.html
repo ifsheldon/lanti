@@ -38,7 +38,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -117,7 +117,7 @@
 <p>You can also narrow the list by how a style cites (author and year, numbers, footnotes) and by subject. Many journals use the same style as another, and the list says which. Choose the language at the bottom, unless the style has one of its own.</p>
 <p>On the command line:</p>
 <pre class="run"><code>lanti lib style search jama</code></pre>
-<p>The first word of each line is the style’s id. That’s what you give to <code>--style</code>.</p>
+<p>The first word of each line is the style’s id. That’s what you give to <code><span>--style</span></code>.</p>
 <h2 id="bibliography"><a href="#bibliography">Make a bibliography</a></h2>
 <p>Right-click the papers you’ve selected, or a collection, and create a bibliography. You can make one of the whole project too. You see all of it before you copy it, print it, or save it as RTF, HTML or Markdown. Word and LibreOffice open RTF. A paper without a year is marked, and a click lets you fill it in.</p>
 <p>For a quick copy, select the papers and press ⇧⌘C (Ctrl+Shift+C) for the bibliography or ⌥⌘C (Alt+Shift+C) for the citation, then paste it where you’re writing. The italics come along. Set the style you usually use in the settings.</p>
@@ -135,7 +135,7 @@ lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <pre class="run"><code>lanti lib style set ieee
 lanti lib style set apa --locale en-GB
 lanti lib style unset</code></pre>
-<p><code>--locale</code> is the language. <code>--copy</code> puts the style’s file in the project too, and <code>--dry-run</code> only shows what would change.</p>
+<p><code><span>--locale</span></code> is the language. <code><span>--copy</span></code> puts the style’s file in the project too, and <code><span>--dry-run</span></code> only shows what would change.</p>
 <p>You can also write it into <code>lanti.toml</code> yourself: <code>style</code> is a style’s id, or a <code>.csl</code> file in the project folder, and <code>locale</code> is the language. <code>lanti lib check</code> tells you when the project’s style can’t be used, or when only you have it.</p>
 <h2 id="gbt7714"><a href="#gbt7714">GB/T 7714 in Chinese and English</a></h2>
 <p>Search for <code>7714</code> and choose a style marked “双语” (bilingual). There’s the 2025 edition and the 2015 one, each with numbers, author and year, or notes. Chinese works then get “等”, and English ones “et al.”:</p>

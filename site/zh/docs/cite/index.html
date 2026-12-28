@@ -39,7 +39,7 @@
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/NotoSansSC-ellipsis.woff2?v=22889039" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -139,7 +139,7 @@
 <p>兰亭没有这些软件的插件，所以贴进去以后不会自动更新。如果你用 Markdown 写作，Pandoc 可以直接生成 Word 文件，用的也是 <code>.csl</code> 样式：</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">在 TeX 和 PDF 之间跳转</a></h2>
-<p>写 LaTeX 时，可以用兰亭看正在写的文章，和编辑器互相跳转。编译时要加 <code>-synctex=1</code>，用 <code>latexmk</code> 也一样。</p>
+<p>写 LaTeX 时，可以用兰亭看正在写的文章，和编辑器互相跳转。编译时要加 <code><span>-synctex=1</span></code>，用 <code>latexmk</code> 也一样。</p>
 <ul>
 <li><b>从 PDF 跳到源码：</b>按住 ⇧⌘（Ctrl+Shift）点一下，或者右键选“跳转到 TeX 源码”。先在“设置 › 阅读器”里选好编辑器：VS Code、Cursor、Zed、Sublime Text、Emacs、VimTeX，或者别的程序。</li>
 <li><b>从源码跳到 PDF：</b>让编辑器运行这条命令，文件和行号换成它自己的写法：</li>

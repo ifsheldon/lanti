@@ -38,7 +38,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -117,7 +117,7 @@
 <p>يمكنك أيضًا تضييق القائمة بحسب طريقة الاستشهاد (المؤلف والسنة، أو الأرقام، أو الحواشي السفلية) وبحسب التخصص. تستخدم مجلات كثيرة نمط مجلة أخرى، والقائمة تذكر أيّها. اختر اللغة في الأسفل، إلا إذا كانت للنمط لغة خاصة به.</p>
 <p>في سطر الأوامر:</p>
 <pre class="run"><code>lanti lib style search jama</code></pre>
-<p>يبدأ كل سطر بمعرّف النمط، وهو ما تكتبه بعد <code>--style</code>.</p>
+<p>يبدأ كل سطر بمعرّف النمط، وهو ما تكتبه بعد <code><span>--style</span></code>.</p>
 <h2 id="bibliography"><a href="#bibliography">إنشاء قائمة مراجع</a></h2>
 <p>انقر بالزر الأيمن على الأوراق المحددة أو على مجموعة، وأنشئ قائمة مراجع. ويمكنك إنشاؤها للمشروع كله أيضًا. تراها كاملة قبل أن تنسخها أو تطبعها أو تحفظها بصيغة RTF أو HTML أو Markdown. يفتح Word وLibreOffice ملفات RTF. وإذا كانت ورقة بلا سنة، وُضعت عليها علامة، وبنقرة يمكنك إضافتها.</p>
 <p>للنسخ السريع، حدّد الأوراق واضغط ‎⇧⌘C‎ ‏(Ctrl+Shift+C) لقائمة المراجع أو ‎⌥⌘C‎ ‏(Alt+Shift+C) للاستشهاد، ثم الصق حيث تكتب. يبقى الخط المائل كما هو. أما النمط الذي تستخدمه عادةً فتختاره في الإعدادات.</p>
@@ -135,7 +135,7 @@ lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <pre class="run"><code>lanti lib style set ieee
 lanti lib style set apa --locale ar
 lanti lib style unset</code></pre>
-<p>‏<code>--locale</code> هي اللغة. ويضع <code>--copy</code> ملف النمط في المشروع أيضًا، أما <code>--dry-run</code> فيعرض ما سيتغيّر فقط.</p>
+<p>‏<code><span>--locale</span></code> هي اللغة. ويضع <code><span>--copy</span></code> ملف النمط في المشروع أيضًا، أما <code><span>--dry-run</span></code> فيعرض ما سيتغيّر فقط.</p>
 <p>ويمكنك كتابته بنفسك في <code>lanti.toml</code>: ‏<code>style</code> هو معرّف نمط أو ملف <code>.csl</code> في مجلد المشروع، و<code>locale</code> هي اللغة. ويخبرك <code>lanti lib check</code> إذا تعذّر استخدام نمط المشروع، أو إذا لم يكن لدى أحد غيرك.</p>
 <h2 id="gbt7714"><a href="#gbt7714">‏GB/T 7714 بالصينية والإنجليزية</a></h2>
 <p>ابحث عن <code>7714</code> واختر نمطًا في اسمه «双语» (ثنائي اللغة). هناك إصدار 2025 وإصدار 2015، ولكل منهما صيغة بالأرقام، وأخرى بالمؤلف والسنة، وثالثة بالحواشي. عندئذ تُكتب «等» مع الأعمال الصينية و«et al.‎» مع الإنجليزية:</p>

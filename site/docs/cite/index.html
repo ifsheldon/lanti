@@ -39,7 +39,7 @@
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -139,7 +139,7 @@
 <p>There are no plugins for these programs, so what you’ve pasted doesn’t change by itself. If you write in Markdown, Pandoc can make the Word file, with the same <code>.csl</code> styles:</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
 <h2 id="synctex"><a href="#synctex">Jump between TeX and the PDF</a></h2>
-<p>If you write LaTeX, Lanti can show the article you’re writing and keep it in step with your editor. Build it with <code>-synctex=1</code>; <code>latexmk -synctex=1</code> works too.</p>
+<p>If you write LaTeX, Lanti can show the article you’re writing and keep it in step with your editor. Build it with <code><span>-synctex=1</span></code>; <code>latexmk <span>-synctex=1</span></code> works too.</p>
 <ul>
 <li><b>From the PDF to the source:</b> hold ⇧⌘ (Ctrl+Shift) and click, or right-click and choose “Jump to TeX source”. Choose your editor first, under “Settings › Reader”: VS Code, Cursor, Zed, Sublime Text, Emacs, VimTeX or another program.</li>
 <li><b>From the source to the PDF:</b> have your editor run this command, with its own words for the file and line:</li>

@@ -40,7 +40,7 @@
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-more-SemiBold.woff2?v=1d63c68b" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -119,7 +119,7 @@
 <p>Список можно сузить по способу цитирования (автор и год, номера, сноски) и по области науки. Многие журналы используют тот же стиль, что и другой журнал; в списке сказано, какой. Язык выбирается внизу, если только у стиля нет своего.</p>
 <p>В командной строке:</p>
 <pre class="run"><code>lanti lib style search jama</code></pre>
-<p>Каждая строка начинается с идентификатора стиля. Его и нужно указывать в <code>--style</code>.</p>
+<p>Каждая строка начинается с идентификатора стиля. Его и нужно указывать в <code><span>--style</span></code>.</p>
 <h2 id="bibliography"><a href="#bibliography">Составить список литературы</a></h2>
 <p>Щёлкните правой кнопкой по выбранным статьям или по коллекции и создайте список литературы. Можно составить его и для всего проекта. Вы видите его целиком, прежде чем скопировать, напечатать или сохранить в формате RTF, HTML или Markdown. RTF открывается в Word и LibreOffice. Если у статьи не указан год, она отмечена, и одним щелчком его можно добавить.</p>
 <p>Чтобы скопировать быстро, выберите статьи и нажмите ⇧⌘C (Ctrl+Shift+C) для списка литературы или ⌥⌘C (Alt+Shift+C) для ссылки на источник, а затем вставьте её в свой текст. Курсив сохраняется. Стиль, которым вы обычно пользуетесь, выбирается в настройках.</p>
@@ -137,7 +137,7 @@ lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <pre class="run"><code>lanti lib style set ieee
 lanti lib style set apa --locale ru-RU
 lanti lib style unset</code></pre>
-<p><code>--locale</code> — это язык. <code>--copy</code> кладёт в проект и файл стиля, а <code>--dry-run</code> только показывает, что изменится.</p>
+<p><code><span>--locale</span></code> — это язык. <code><span>--copy</span></code> кладёт в проект и файл стиля, а <code><span>--dry-run</span></code> только показывает, что изменится.</p>
 <p>Можно записать стиль в <code>lanti.toml</code> и самостоятельно: <code>style</code> — это идентификатор стиля или файл <code>.csl</code> из папки проекта, <code>locale</code> — язык. <code>lanti lib check</code> сообщит, если стиль проекта нельзя использовать или если он есть только у вас.</p>
 <h2 id="gbt7714"><a href="#gbt7714">GB/T 7714 на китайском и английском</a></h2>
 <p>Найдите <code>7714</code> и выберите стиль, в названии которого есть «双语» (двуязычный). Есть редакции 2025 и 2015 годов, каждая с номерами, с автором и годом или с примечаниями. Тогда у китайских работ стоит «等», а у английских — «et al.»:</p>

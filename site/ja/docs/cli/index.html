@@ -39,7 +39,7 @@
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/NotoSansSC-ellipsis.woff2?v=22889039" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -113,11 +113,11 @@
 <article>
 <h1>コマンドライン</h1>
 <p class="line">アプリがライブラリに対してできることは、ほとんどすべて<code>lanti</code>コマンドでも、ウインドウを開かずにできます。インストール方法は<a href="/ja/docs/agents/#setup">AIエージェントと使う</a>を、アプリなしでコマンドだけを使う場合は<a href="/ja/docs/#cli-only">はじめに</a>をご覧ください。</p>
-<p>どのコマンドも、<code>lanti lib add --help</code>のように<code>--help</code>を付けると説明が表示されます。<code>lanti --help</code>ではすべてのコマンドを一覧できます。</p>
+<p>どのコマンドも、<code>lanti lib add <span>--help</span></code>のように<code><span>--help</span></code>を付けると説明が表示されます。<code>lanti <span>--help</span></code>ではすべてのコマンドを一覧できます。</p>
 <h2 id="init"><a href="#init">プロジェクトを作る</a></h2>
 <pre class="run"><code>cd my-research
 lanti lib init --gitignore</code></pre>
-<p>このフォルダとその下のフォルダで実行したコマンドは、このプロジェクトを対象にします。Gitと似た仕組みです。ほかの場所からは<code>--project FOLDER</code>で指定します。<code>--global</code>はメインのライブラリを指します。</p>
+<p>このフォルダとその下のフォルダで実行したコマンドは、このプロジェクトを対象にします。Gitと似た仕組みです。ほかの場所からは<code><span>--project</span> FOLDER</code>で指定します。<code><span>--global</span></code>はメインのライブラリを指します。</p>
 <h2 id="library"><a href="#library">ライブラリ</a></h2>
 <div class="table"><table>
 <thead><tr><th>コマンド</th><th>できること</th></tr></thead>
@@ -127,21 +127,21 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search WORDS…</code></td><td>タイトル、著者、年、掲載誌、タグ、引用キーを検索する</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>1本の論文の情報をすべて表示する</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>リーディングリストを表示する。読んでいる途中の論文と新しい論文です</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>プロジェクト全体、または指定した論文のBibTeXを出力する。別の形式にするには<code>--to ris</code>、<code>csl-json</code>、<code>endnote-xml</code></td></tr>
+<tr><td><code>lanti lib bib</code></td><td>プロジェクト全体、または指定した論文のBibTeXを出力する。別の形式にするには<code><span>--to</span> ris</code>、<code>csl-json</code>、<code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>このコンピュータにないPDFをダウンロードし、確認する</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>情報不足の項目をもう一度調べる</td></tr>
 <tr><td><code>lanti lib rename OLD NEW</code></td><td>引用キーを変更する</td></tr>
-<tr><td><code>lanti lib move KEY… --collection PATH</code></td><td>別のコレクションやプロジェクトに移動する</td></tr>
-<tr><td><code>lanti lib copy KEY… --collection PATH</code></td><td>独立したコピーを作る</td></tr>
-<tr><td><code>lanti lib link KEY… --collection PATH</code></td><td>別のコレクションにリンクを追加する</td></tr>
-<tr><td><code>lanti lib unlink KEY… --collection PATH</code></td><td>削除せずにコレクションから外す</td></tr>
+<tr><td><code>lanti lib move KEY… <span>--collection</span> PATH</code></td><td>別のコレクションやプロジェクトに移動する</td></tr>
+<tr><td><code>lanti lib copy KEY… <span>--collection</span> PATH</code></td><td>独立したコピーを作る</td></tr>
+<tr><td><code>lanti lib link KEY… <span>--collection</span> PATH</code></td><td>別のコレクションにリンクを追加する</td></tr>
+<tr><td><code>lanti lib unlink KEY… <span>--collection</span> PATH</code></td><td>削除せずにコレクションから外す</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>論文やコレクションをゴミ箱に入れる</td></tr>
 <tr><td><code>lanti lib tag add TAG KEY…</code></td><td>複数の論文にタグを付ける。<code>tag rename</code>と<code>tag remove</code>でタグを変更する</td></tr>
 <tr><td><code>lanti lib relate KEY KEY…</code></td><td>論文を互いに関連付ける。<code>unrelate</code>で解除する</td></tr>
 <tr><td><code>lanti lib merge KEY KEY…</code></td><td>重複した同じ論文を統合する</td></tr>
 <tr><td><code>lanti lib collection rename PATH NAME</code></td><td>コレクション名を変更する。中を指すリンクも追従します</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>PDFが変わったあと、注釈の位置を探し直す</td></tr>
-<tr><td><code>lanti lib export KEY --pdf -o FILE</code></td><td>注釈付きのPDFを書き出す</td></tr>
+<tr><td><code>lanti lib export KEY <span>--pdf</span> <span>-o</span> FILE</code></td><td>注釈付きのPDFを書き出す</td></tr>
 <tr><td><code>lanti lib import zotero</code></td><td>Zoteroから読み込む</td></tr>
 <tr><td><code>lanti lib import folder DIR</code></td><td>フォルダのPDFをすべてコピーして取り込む。中のフォルダはコレクションになります</td></tr>
 <tr><td><code>lanti lib connector</code></td><td>アプリなしで、ブラウザの拡張機能から論文を受け取る</td></tr>
@@ -160,11 +160,11 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>コマンド</th><th>できること</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib file show FILE</code></td><td>中身を表示する</td></tr>
-<tr><td><code>lanti lib file convert FILE -o OUT.ris</code></td><td>BibTeX、RIS、CSL JSON、EndNote XMLに変換し、失われる情報を表示する</td></tr>
-<tr><td><code>lanti lib file rekey FILE.bib</code></td><td>エントリにLantiと同じ形の引用キーを付ける。<code>--dry-run</code>なら一覧を表示するだけです</td></tr>
-<tr><td><code>lanti lib file edit FILE.bib KEY --set year=2017</code></td><td>フィールドを1つ変更する。ファイルのほかの部分は変わりません</td></tr>
+<tr><td><code>lanti lib file convert FILE <span>-o</span> OUT.ris</code></td><td>BibTeX、RIS、CSL JSON、EndNote XMLに変換し、失われる情報を表示する</td></tr>
+<tr><td><code>lanti lib file rekey FILE.bib</code></td><td>エントリにLantiと同じ形の引用キーを付ける。<code><span>--dry-run</span></code>なら一覧を表示するだけです</td></tr>
+<tr><td><code>lanti lib file edit FILE.bib KEY <span>--set</span> year=2017</code></td><td>フィールドを1つ変更する。ファイルのほかの部分は変わりません</td></tr>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>重複している論文を探す</td></tr>
-<tr><td><code>lanti default-app</code></td><td>PDFと文献ファイルを開くアプリを表示する。<code>--set bib,ris</code>でLantiに変更できます</td></tr>
+<tr><td><code>lanti default-app</code></td><td>PDFと文献ファイルを開くアプリを表示する。<code><span>--set</span> bib,ris</code>でLantiに変更できます</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">引用と参考文献リスト</a></h2>
 <p>ライブラリの論文を、<a href="/ja/docs/styles/">引用スタイル</a>に沿って出力するコマンドです。</p>
@@ -172,50 +172,50 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>コマンド</th><th>できること</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib cite KEY…</code></td><td><code>(Vaswani et al., 2017)</code>のような、本文中の引用</td></tr>
-<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>指定した論文の参考文献リスト。キーがなければプロジェクト全体</td></tr>
-<tr><td><code>lanti lib cite --collection PATH</code></td><td>コレクションの参考文献リスト</td></tr>
-<tr><td><code>lanti lib style search WORDS…</code></td><td>名前でスタイルを探す。<code>--kind numeric</code>や<code>--field biology</code>で絞り込める</td></tr>
-<tr><td><code>lanti lib style set STYLE</code></td><td>プロジェクトのスタイルにする。<code>--locale</code>で言語を指定し、<code>--copy</code>でスタイルのファイルもプロジェクトに入れる</td></tr>
+<tr><td><code>lanti lib cite KEY… <span>--bibliography</span></code></td><td>指定した論文の参考文献リスト。キーがなければプロジェクト全体</td></tr>
+<tr><td><code>lanti lib cite <span>--collection</span> PATH</code></td><td>コレクションの参考文献リスト</td></tr>
+<tr><td><code>lanti lib style search WORDS…</code></td><td>名前でスタイルを探す。<code><span>--kind</span> numeric</code>や<code><span>--field</span> biology</code>で絞り込める</td></tr>
+<tr><td><code>lanti lib style set STYLE</code></td><td>プロジェクトのスタイルにする。<code><span>--locale</span></code>で言語を指定し、<code><span>--copy</span></code>でスタイルのファイルもプロジェクトに入れる</td></tr>
 <tr><td><code>lanti lib style unset</code></td><td>プロジェクトのスタイルの指定をやめる</td></tr>
 <tr><td><code>lanti lib style list</code></td><td>自分で追加したスタイル</td></tr>
 <tr><td><code>lanti lib style add FILE</code></td><td><code>.csl</code>ファイルかWebアドレスからスタイルを追加する</td></tr>
 <tr><td><code>lanti lib style remove ID</code></td><td>自分で追加したスタイルをゴミ箱に入れる</td></tr>
 <tr><td><code>lanti lib style check FILE</code></td><td><code>.csl</code>ファイルの間違いと、その行を示す</td></tr>
 </tbody></table></div>
-<p><code>--style</code>がなければプロジェクトのスタイル、それもなければAPAになります。言語は<code>--locale ja-JP</code>のように指定します。</p>
-<p>論文が1本だけのときは、<code>--locator "p. 5"</code>で引用箇所を示し、<code>--prefix</code>と<code>--suffix</code>で前後に言葉を足し、<code>--suppress-author</code>で著者を省けます。</p>
-<p><code>-o</code>でファイルに書き出します。<code>.rtf</code>、<code>.html</code>、<code>.md</code>、<code>.txt</code>が使えます。ファイルに書き出さないときは、<code>--format</code>で形式を選びます。ページ番号のある論文にはWebアドレスが付きません。付けるには<code>--urls</code>を加えます。</p>
+<p><code><span>--style</span></code>がなければプロジェクトのスタイル、それもなければAPAになります。言語は<code><span>--locale</span> ja-JP</code>のように指定します。</p>
+<p>論文が1本だけのときは、<code><span>--locator</span> "p. 5"</code>で引用箇所を示し、<code><span>--prefix</span></code>と<code><span>--suffix</span></code>で前後に言葉を足し、<code><span>--suppress-author</span></code>で著者を省けます。</p>
+<p><code><span>-o</span></code>でファイルに書き出します。<code>.rtf</code>、<code>.html</code>、<code>.md</code>、<code>.txt</code>が使えます。ファイルに書き出さないときは、<code><span>--format</span></code>で形式を選びます。ページ番号のある論文にはWebアドレスが付きません。付けるには<code><span>--urls</span></code>を加えます。</p>
 <h2 id="pdf"><a href="#pdf">論文の中身</a></h2>
 <p>PDFを指定するコマンドでは、<code>@KEY</code>と書くとライブラリの論文を指します。ファイルのパスも使えます。</p>
 <div class="table"><table>
 <thead><tr><th>コマンド</th><th>できること</th></tr></thead>
 <tbody>
-<tr><td><code>lanti text @KEY --pages 3-5</code></td><td>テキストを取り出す</td></tr>
+<tr><td><code>lanti text @KEY <span>--pages</span> 3-5</code></td><td>テキストを取り出す</td></tr>
 <tr><td><code>lanti search @KEY "words"</code></td><td>1本の論文の中を検索する</td></tr>
 <tr><td><code>lanti grep "words" "refs/**/*.pdf"</code></td><td>たくさんのPDFの本文を検索する</td></tr>
 <tr><td><code>lanti outline @KEY</code></td><td>目次を表示する</td></tr>
-<tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>ページを画像にする</td></tr>
-<tr><td><code>lanti annotate @KEY --quote "text"</code></td><td><a href="/ja/docs/agents/#annotate">文をハイライトする</a></td></tr>
+<tr><td><code>lanti render @KEY <span>--pages</span> 1 <span>-o</span> page.png</code></td><td>ページを画像にする</td></tr>
+<tr><td><code>lanti annotate @KEY <span>--quote</span> "text"</code></td><td><a href="/ja/docs/agents/#annotate">文をハイライトする</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>注釈を一覧する</td></tr>
-<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>注釈のコメントを変える。<code>--color</code>で色も変えられる</td></tr>
-<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>注釈を削除する</td></tr>
-<tr><td><code>lanti annotate export @KEY -o FILE.xfdf</code></td><td>注釈を書き出す</td></tr>
-<tr><td><code>lanti annotate import FILE --to @KEY</code></td><td>注釈を読み込む</td></tr>
-<tr><td><code>lanti takeoff @KEY --csv FILE.csv</code></td><td>測定の結果を表に書き出す</td></tr>
+<tr><td><code>lanti annotate edit @KEY <span>--id</span> ID <span>--text</span> "…"</code></td><td>注釈のコメントを変える。<code><span>--color</span></code>で色も変えられる</td></tr>
+<tr><td><code>lanti annotate delete @KEY <span>--id</span> ID</code></td><td>注釈を削除する</td></tr>
+<tr><td><code>lanti annotate export @KEY <span>-o</span> FILE.xfdf</code></td><td>注釈を書き出す</td></tr>
+<tr><td><code>lanti annotate import FILE <span>--to</span> @KEY</code></td><td>注釈を読み込む</td></tr>
+<tr><td><code>lanti takeoff @KEY <span>--csv</span> FILE.csv</code></td><td>測定の結果を表に書き出す</td></tr>
 <tr><td><code>lanti ocr @KEY</code></td><td>スキャンのテキストを認識する。Linuxでは、先に一度アプリでスキャンしたPDFを開き、モデルをダウンロードしておいてください。Windowsでも、そうすると精度が上がります</td></tr>
 </tbody></table></div>
-<p>ほかにも、結合、分割、回転、圧縮、暗号化、署名、フォームへの入力、2つのバージョンの比較など、PDF全般を扱うコマンドが数十個あります。<code>lanti --help</code>をご覧ください。ライブラリのPDFを変更したり、Lantiが一緒に保存しているファイルを上書きしたりすることはありません。結果は、<code>-o</code>で別のファイルに書き出してください。</p>
+<p>ほかにも、結合、分割、回転、圧縮、暗号化、署名、フォームへの入力、2つのバージョンの比較など、PDF全般を扱うコマンドが数十個あります。<code>lanti <span>--help</span></code>をご覧ください。ライブラリのPDFを変更したり、Lantiが一緒に保存しているファイルを上書きしたりすることはありません。結果は、<code><span>-o</span></code>で別のファイルに書き出してください。</p>
 <h2 id="paths"><a href="#paths">設定とログ</a></h2>
 <p><code>lanti paths</code>は、設定ファイル、ログ、プロジェクト一覧の場所と、今のフォルダがどのプロジェクトに入っているかを表示します。名前を付けるとパスを1つだけ出力するので、スクリプトで使えます：</p>
 <pre class="run"><code>cat "$(lanti paths settings)"
 tail "$(lanti paths app-log)"</code></pre>
 <h2 id="update"><a href="#update">アップデート</a></h2>
-<p>アプリに付属するコマンドは、アプリと一緒に更新されます。コマンドだけをインストールした場合は、<code>lanti update</code>で最新版に置き換えられます。<code>lanti update --check</code>は、新しいバージョンがあるかどうかを表示するだけです。</p>
+<p>アプリに付属するコマンドは、アプリと一緒に更新されます。コマンドだけをインストールした場合は、<code>lanti update</code>で最新版に置き換えられます。<code>lanti update <span>--check</span></code>は、新しいバージョンがあるかどうかを表示するだけです。</p>
 <h2 id="scripts"><a href="#scripts">スクリプトで使う</a></h2>
 <ul>
-<li><code>--json</code>を付けるとJSONで出力します。オプションの間違いも含め、エラーは標準エラー出力にJSONで出ます。エラーにはコードが付き、多くの場合ヒントも付きます。</li>
-<li>ライブラリを変更するコマンドには<code>--dry-run</code>を付けられます。何が起きるかを表示し、何も変更しません。</li>
-<li><code>lanti schema lib-list</code>は<code>lanti lib list</code>の出力形式を説明します。ほかのコマンドも同様です。<code>lanti commands --json</code>は、すべてのコマンドとオプション、すべてのエラーコードを一覧します。</li>
+<li><code><span>--json</span></code>を付けるとJSONで出力します。オプションの間違いも含め、エラーは標準エラー出力にJSONで出ます。エラーにはコードが付き、多くの場合ヒントも付きます。</li>
+<li>ライブラリを変更するコマンドには<code><span>--dry-run</span></code>を付けられます。何が起きるかを表示し、何も変更しません。</li>
+<li><code>lanti schema lib-list</code>は<code>lanti lib list</code>の出力形式を説明します。ほかのコマンドも同様です。<code>lanti commands <span>--json</span></code>は、すべてのコマンドとオプション、すべてのエラーコードを一覧します。</li>
 <li><code>lanti batch</code>は、標準入力からたくさんの処理を読み取り、同時に実行します。</li>
 <li>途中で質問して止まるコマンドはありません。</li>
 </ul>
@@ -223,7 +223,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>終了コード</th><th>意味</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>成功</td></tr>
-<tr><td>1</td><td>実行はできたが、答えは「いいえ」。論文がすでにある、または特定できない、<code>grep</code>で何も見つからない、<code>lib check</code>か<code>lib style check</code>でエラーが見つかった、<code>--strict</code>付きの変換で情報が失われる、名前の変更・移動・削除はできたが、それを指すリンクを直せなかった</td></tr>
+<tr><td>1</td><td>実行はできたが、答えは「いいえ」。論文がすでにある、または特定できない、<code>grep</code>で何も見つからない、<code>lib check</code>か<code>lib style check</code>でエラーが見つかった、<code><span>--strict</span></code>付きの変換で情報が失われる、名前の変更・移動・削除はできたが、それを指すリンクを直せなかった</td></tr>
 <tr><td>2</td><td>オプションの間違い、または指定したプロジェクト、項目、コレクションがない</td></tr>
 <tr><td>3</td><td>ファイルの読み書きができない、またはほかのプログラムがプロジェクトを変更し続けている</td></tr>
 <tr><td>4</td><td>ファイルが壊れているか、内容を解釈できない</td></tr>

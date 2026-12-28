@@ -38,7 +38,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -117,7 +117,7 @@
 <p>引用の形式（著者と年、番号、脚注）や分野で絞り込むこともできます。ほかの雑誌と同じスタイルを使う雑誌も多く、どれと同じかが一覧に書かれています。言語はいちばん下で選びます。スタイル自体に言語が決められている場合は変えられません。</p>
 <p>コマンドラインでは：</p>
 <pre class="run"><code>lanti lib style search jama</code></pre>
-<p>各行の先頭がスタイルのidです。<code>--style</code>にはこれを指定します。</p>
+<p>各行の先頭がスタイルのidです。<code><span>--style</span></code>にはこれを指定します。</p>
 <h2 id="bibliography"><a href="#bibliography">参考文献リストを作る</a></h2>
 <p>選択した論文かコレクションを右クリックして、参考文献リストを作成します。プロジェクト全体のリストも作れます。全体を確かめてから、コピー、プリント、またはRTF、HTML、Markdownでの保存ができます。RTFはWordやLibreOfficeで開けます。年が入っていない論文には印が付き、クリックすると補えます。</p>
 <p>すばやくコピーするには、論文を選択して、参考文献リストなら⇧⌘C（Ctrl+Shift+C）、引用なら⌥⌘C（Alt+Shift+C）を押し、書いている文章にペーストします。斜体もそのまま残ります。普段使うスタイルは設定で選びます。</p>
@@ -135,7 +135,7 @@ lanti lib cite vaswani2017attention --style apa --locator "p. 5"</code></pre>
 <pre class="run"><code>lanti lib style set ieee
 lanti lib style set apa --locale ja-JP
 lanti lib style unset</code></pre>
-<p><code>--locale</code>は言語です。<code>--copy</code>はスタイルのファイルもプロジェクトに入れ、<code>--dry-run</code>は何が変わるかを示すだけです。</p>
+<p><code><span>--locale</span></code>は言語です。<code><span>--copy</span></code>はスタイルのファイルもプロジェクトに入れ、<code><span>--dry-run</span></code>は何が変わるかを示すだけです。</p>
 <p><code>lanti.toml</code>に自分で書いてもかまいません。<code>style</code>にはスタイルのidか、プロジェクトフォルダにある<code>.csl</code>ファイル、<code>locale</code>には言語を書きます。プロジェクトのスタイルが使えないとき、または自分しか持っていないときは、<code>lanti lib check</code>が知らせます。</p>
 <h2 id="gbt7714"><a href="#gbt7714">中国語と英語のGB/T 7714</a></h2>
 <p><code>7714</code>で検索し、名前に「双语」（2言語）とあるスタイルを選びます。2025年版と2015年版があり、それぞれに番号、著者と年、注の3種類があります。中国語の文献には「等」、英語の文献には「et al.」が付きます：</p>

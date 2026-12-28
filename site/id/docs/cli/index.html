@@ -38,7 +38,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=cc9e6d6a">
+<link rel="stylesheet" href="/style.css?v=20fd3cb2">
 <script src="/theme.js?v=d3d3c51d"></script>
 <script src="/languages.js?v=b9eda38e"></script>
 <script src="/again.js?v=e94b5472" defer></script>
@@ -112,11 +112,11 @@
 <article>
 <h1>Baris perintah</h1>
 <p class="line">Hampir semua yang dapat dilakukan aplikasi dengan pustaka Anda juga dapat dilakukan perintah <code>lanti</code> tanpa membuka jendela. Untuk menginstalnya, lihat <a href="/id/docs/agents/#setup">Bekerja dengan agen AI</a>, atau <a href="/id/docs/#cli-only">Mulai menggunakan Lanti</a> untuk perintahnya saja tanpa aplikasi.</p>
-<p>Setiap perintah punya penjelasannya sendiri, misalnya <code>lanti lib add --help</code>. <code>lanti --help</code> menampilkan daftar semuanya.</p>
+<p>Setiap perintah punya penjelasannya sendiri, misalnya <code>lanti lib add <span>--help</span></code>. <code>lanti <span>--help</span></code> menampilkan daftar semuanya.</p>
 <h2 id="init"><a href="#init">Membuat proyek</a></h2>
 <pre class="run"><code>cd my-research
 lanti lib init --gitignore</code></pre>
-<p>Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, sekarang memakai proyek ini, mirip dengan Git. Dari tempat lain, sebutkan proyeknya dengan <code>--project FOLDER</code>. <code>--global</code> berarti pustaka utama Anda.</p>
+<p>Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, sekarang memakai proyek ini, mirip dengan Git. Dari tempat lain, sebutkan proyeknya dengan <code><span>--project</span> FOLDER</code>. <code><span>--global</span></code> berarti pustaka utama Anda.</p>
 <h2 id="library"><a href="#library">Pustaka</a></h2>
 <div class="table"><table>
 <thead><tr><th>Perintah</th><th>Fungsinya</th></tr></thead>
@@ -126,21 +126,21 @@ lanti lib init --gitignore</code></pre>
 <tr><td><code>lanti lib search KATA…</code></td><td>Mencari judul, penulis, tahun, jurnal atau konferensi, tag, dan kunci sitasi</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Semua informasi tentang satu makalah</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>Rak baca: yang sedang Anda baca dan yang baru</td></tr>
-<tr><td><code>lanti lib bib</code></td><td>BibTeX seluruh proyek, atau hanya makalah yang disebutkan; untuk format lain, <code>--to ris</code>, <code>csl-json</code>, atau <code>endnote-xml</code></td></tr>
+<tr><td><code>lanti lib bib</code></td><td>BibTeX seluruh proyek, atau hanya makalah yang disebutkan; untuk format lain, <code><span>--to</span> ris</code>, <code>csl-json</code>, atau <code>endnote-xml</code></td></tr>
 <tr><td><code>lanti lib fetch</code></td><td>Mengunduh PDF yang tidak ada di komputer ini, dan memeriksanya</td></tr>
 <tr><td><code>lanti lib complete KEY</code></td><td>Mencari sekali lagi detail item yang perlu dilengkapi</td></tr>
 <tr><td><code>lanti lib rename LAMA BARU</code></td><td>Mengubah kunci sitasi</td></tr>
-<tr><td><code>lanti lib move KEY… --collection KOLEKSI</code></td><td>Memindahkan ke koleksi atau proyek lain</td></tr>
-<tr><td><code>lanti lib copy KEY… --collection KOLEKSI</code></td><td>Membuat salinan terpisah</td></tr>
-<tr><td><code>lanti lib link KEY… --collection KOLEKSI</code></td><td>Menambahkan tautan di koleksi lain</td></tr>
-<tr><td><code>lanti lib unlink KEY… --collection KOLEKSI</code></td><td>Mengeluarkan dari koleksi tanpa menghapus</td></tr>
+<tr><td><code>lanti lib move KEY… <span>--collection</span> KOLEKSI</code></td><td>Memindahkan ke koleksi atau proyek lain</td></tr>
+<tr><td><code>lanti lib copy KEY… <span>--collection</span> KOLEKSI</code></td><td>Membuat salinan terpisah</td></tr>
+<tr><td><code>lanti lib link KEY… <span>--collection</span> KOLEKSI</code></td><td>Menambahkan tautan di koleksi lain</td></tr>
+<tr><td><code>lanti lib unlink KEY… <span>--collection</span> KOLEKSI</code></td><td>Mengeluarkan dari koleksi tanpa menghapus</td></tr>
 <tr><td><code>lanti lib delete KEY…</code></td><td>Memindahkan makalah atau koleksi ke tempat sampah</td></tr>
 <tr><td><code>lanti lib tag add TAG KEY…</code></td><td>Memberi tag pada beberapa makalah; <code>tag rename</code> dan <code>tag remove</code> mengubah tag</td></tr>
 <tr><td><code>lanti lib relate KEY KEY…</code></td><td>Menghubungkan makalah satu sama lain; <code>unrelate</code> melepasnya</td></tr>
 <tr><td><code>lanti lib merge KEY KEY…</code></td><td>Menggabungkan salinan makalah yang sama</td></tr>
 <tr><td><code>lanti lib collection rename KOLEKSI NAMA</code></td><td>Mengganti nama koleksi; tautan ke dalamnya ikut menyesuaikan</td></tr>
 <tr><td><code>lanti lib relocate KEY</code></td><td>Mencari lagi letak anotasi setelah PDF berubah</td></tr>
-<tr><td><code>lanti lib export KEY --pdf -o FILE</code></td><td>Mengekspor PDF beserta anotasinya</td></tr>
+<tr><td><code>lanti lib export KEY <span>--pdf</span> <span>-o</span> FILE</code></td><td>Mengekspor PDF beserta anotasinya</td></tr>
 <tr><td><code>lanti lib import zotero</code></td><td>Mengimpor dari Zotero</td></tr>
 <tr><td><code>lanti lib import folder FOLDER</code></td><td>Menyalin semua PDF di sebuah folder, dengan folder di dalamnya sebagai koleksi</td></tr>
 <tr><td><code>lanti lib connector</code></td><td>Menerima makalah dari ekstensi browser tanpa aplikasi</td></tr>
@@ -159,11 +159,11 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>Perintah</th><th>Fungsinya</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib file show FILE</code></td><td>Menampilkan isinya</td></tr>
-<tr><td><code>lanti lib file convert FILE -o HASIL.ris</code></td><td>Menulisnya sebagai BibTeX, RIS, CSL JSON, atau EndNote XML, dan menyebutkan apa yang hilang</td></tr>
-<tr><td><code>lanti lib file rekey FILE.bib</code></td><td>Memberi entrinya kunci sitasi seperti kunci Lanti; <code>--dry-run</code> hanya menampilkan daftarnya</td></tr>
-<tr><td><code>lanti lib file edit FILE.bib KEY --set year=2017</code></td><td>Mengubah satu bidang, tanpa mengubah bagian lain di file</td></tr>
+<tr><td><code>lanti lib file convert FILE <span>-o</span> HASIL.ris</code></td><td>Menulisnya sebagai BibTeX, RIS, CSL JSON, atau EndNote XML, dan menyebutkan apa yang hilang</td></tr>
+<tr><td><code>lanti lib file rekey FILE.bib</code></td><td>Memberi entrinya kunci sitasi seperti kunci Lanti; <code><span>--dry-run</span></code> hanya menampilkan daftarnya</td></tr>
+<tr><td><code>lanti lib file edit FILE.bib KEY <span>--set</span> year=2017</code></td><td>Mengubah satu bidang, tanpa mengubah bagian lain di file</td></tr>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>Makalah yang muncul lebih dari sekali di dalamnya</td></tr>
-<tr><td><code>lanti default-app</code></td><td>Aplikasi yang membuka PDF dan file referensi; <code>--set bib,ris</code> menjadikannya Lanti</td></tr>
+<tr><td><code>lanti default-app</code></td><td>Aplikasi yang membuka PDF dan file referensi; <code><span>--set</span> bib,ris</code> menjadikannya Lanti</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">Sitasi dan daftar pustaka</a></h2>
 <p>Makalah di pustaka Anda, ditulis dalam sebuah <a href="/id/docs/styles/">gaya sitasi</a>.</p>
@@ -171,50 +171,50 @@ lanti lib bib -o references.bib</code></pre>
 <thead><tr><th>Perintah</th><th>Fungsinya</th></tr></thead>
 <tbody>
 <tr><td><code>lanti lib cite KEY…</code></td><td>Menampilkan sitasi, misalnya <code>(Vaswani et al., 2017)</code></td></tr>
-<tr><td><code>lanti lib cite KEY… --bibliography</code></td><td>Menampilkan daftar pustaka makalah-makalah ini; tanpa kunci, seluruh proyek</td></tr>
-<tr><td><code>lanti lib cite --collection KOLEKSI</code></td><td>Menampilkan daftar pustaka sebuah koleksi</td></tr>
-<tr><td><code>lanti lib style search KATA…</code></td><td>Mencari gaya menurut nama; <code>--kind numeric</code> dan <code>--field biology</code> mempersempitnya</td></tr>
-<tr><td><code>lanti lib style set GAYA</code></td><td>Menetapkan gaya proyek; <code>--locale</code> menentukan bahasanya, <code>--copy</code> menaruh juga filenya di proyek</td></tr>
+<tr><td><code>lanti lib cite KEY… <span>--bibliography</span></code></td><td>Menampilkan daftar pustaka makalah-makalah ini; tanpa kunci, seluruh proyek</td></tr>
+<tr><td><code>lanti lib cite <span>--collection</span> KOLEKSI</code></td><td>Menampilkan daftar pustaka sebuah koleksi</td></tr>
+<tr><td><code>lanti lib style search KATA…</code></td><td>Mencari gaya menurut nama; <code><span>--kind</span> numeric</code> dan <code><span>--field</span> biology</code> mempersempitnya</td></tr>
+<tr><td><code>lanti lib style set GAYA</code></td><td>Menetapkan gaya proyek; <code><span>--locale</span></code> menentukan bahasanya, <code><span>--copy</span></code> menaruh juga filenya di proyek</td></tr>
 <tr><td><code>lanti lib style unset</code></td><td>Mencabut gaya proyek</td></tr>
 <tr><td><code>lanti lib style list</code></td><td>Menampilkan gaya yang Anda tambahkan</td></tr>
 <tr><td><code>lanti lib style add FILE</code></td><td>Menambahkan gaya dari file <code>.csl</code> atau alamat web</td></tr>
 <tr><td><code>lanti lib style remove ID</code></td><td>Memindahkan gaya yang Anda tambahkan ke tempat sampah</td></tr>
 <tr><td><code>lanti lib style check FILE</code></td><td>Menyebutkan apa yang salah di file <code>.csl</code>, dan di baris mana</td></tr>
 </tbody></table></div>
-<p>Tanpa <code>--style</code>, yang dipakai adalah gaya proyek, atau APA jika tidak ada. <code>--locale id-ID</code> menentukan bahasanya.</p>
-<p>Untuk satu makalah, <code>--locator "p. 5"</code> menunjukkan tempatnya, <code>--prefix</code> dan <code>--suffix</code> menambahkan kata di depan dan di belakang, dan <code>--suppress-author</code> menghilangkan nama penulis.</p>
-<p><code>-o</code> menulis ke file: <code>.rtf</code>, <code>.html</code>, <code>.md</code>, atau <code>.txt</code>. Tanpa file, pilih formatnya dengan <code>--format</code>. Artikel yang punya nomor halaman tidak diberi alamat web, kecuali jika Anda menambahkan <code>--urls</code>.</p>
+<p>Tanpa <code><span>--style</span></code>, yang dipakai adalah gaya proyek, atau APA jika tidak ada. <code><span>--locale</span> id-ID</code> menentukan bahasanya.</p>
+<p>Untuk satu makalah, <code><span>--locator</span> "p. 5"</code> menunjukkan tempatnya, <code><span>--prefix</span></code> dan <code><span>--suffix</span></code> menambahkan kata di depan dan di belakang, dan <code><span>--suppress-author</span></code> menghilangkan nama penulis.</p>
+<p><code><span>-o</span></code> menulis ke file: <code>.rtf</code>, <code>.html</code>, <code>.md</code>, atau <code>.txt</code>. Tanpa file, pilih formatnya dengan <code><span>--format</span></code>. Artikel yang punya nomor halaman tidak diberi alamat web, kecuali jika Anda menambahkan <code><span>--urls</span></code>.</p>
 <h2 id="pdf"><a href="#pdf">Isi makalah</a></h2>
 <p>Di perintah mana pun yang menerima PDF, <code>@KEY</code> berarti makalah di pustaka Anda. Lokasi file juga bisa dipakai.</p>
 <div class="table"><table>
 <thead><tr><th>Perintah</th><th>Fungsinya</th></tr></thead>
 <tbody>
-<tr><td><code>lanti text @KEY --pages 3-5</code></td><td>Mengambil teksnya</td></tr>
+<tr><td><code>lanti text @KEY <span>--pages</span> 3-5</code></td><td>Mengambil teksnya</td></tr>
 <tr><td><code>lanti search @KEY "kata"</code></td><td>Mencari di satu makalah</td></tr>
 <tr><td><code>lanti grep "kata" "refs/**/*.pdf"</code></td><td>Mencari di teks banyak PDF</td></tr>
 <tr><td><code>lanti outline @KEY</code></td><td>Daftar isinya</td></tr>
-<tr><td><code>lanti render @KEY --pages 1 -o page.png</code></td><td>Mengubah halaman menjadi gambar</td></tr>
-<tr><td><code>lanti annotate @KEY --quote "teks"</code></td><td><a href="/id/docs/agents/#annotate">Menyorot kalimat</a></td></tr>
+<tr><td><code>lanti render @KEY <span>--pages</span> 1 <span>-o</span> page.png</code></td><td>Mengubah halaman menjadi gambar</td></tr>
+<tr><td><code>lanti annotate @KEY <span>--quote</span> "teks"</code></td><td><a href="/id/docs/agents/#annotate">Menyorot kalimat</a></td></tr>
 <tr><td><code>lanti annotations @KEY</code></td><td>Menampilkan daftar anotasi</td></tr>
-<tr><td><code>lanti annotate edit @KEY --id ID --text "…"</code></td><td>Mengubah komentar sebuah anotasi, atau warnanya dengan <code>--color</code></td></tr>
-<tr><td><code>lanti annotate delete @KEY --id ID</code></td><td>Menghapus sebuah anotasi</td></tr>
-<tr><td><code>lanti annotate export @KEY -o FILE.xfdf</code></td><td>Mengekspor anotasi</td></tr>
-<tr><td><code>lanti annotate import FILE --to @KEY</code></td><td>Mengimpor anotasi</td></tr>
-<tr><td><code>lanti takeoff @KEY --csv FILE.csv</code></td><td>Menulis hasil pengukuran sebagai tabel</td></tr>
+<tr><td><code>lanti annotate edit @KEY <span>--id</span> ID <span>--text</span> "…"</code></td><td>Mengubah komentar sebuah anotasi, atau warnanya dengan <code><span>--color</span></code></td></tr>
+<tr><td><code>lanti annotate delete @KEY <span>--id</span> ID</code></td><td>Menghapus sebuah anotasi</td></tr>
+<tr><td><code>lanti annotate export @KEY <span>-o</span> FILE.xfdf</code></td><td>Mengekspor anotasi</td></tr>
+<tr><td><code>lanti annotate import FILE <span>--to</span> @KEY</code></td><td>Mengimpor anotasi</td></tr>
+<tr><td><code>lanti takeoff @KEY <span>--csv</span> FILE.csv</code></td><td>Menulis hasil pengukuran sebagai tabel</td></tr>
 <tr><td><code>lanti ocr @KEY</code></td><td>Mengenali teks di hasil pindaian. Di Linux, buka dulu satu hasil pindaian di aplikasi agar modelnya terunduh. Di Windows, langkah ini membuat hasilnya lebih akurat</td></tr>
 </tbody></table></div>
-<p>Masih ada puluhan perintah lain untuk PDF pada umumnya: menggabungkan, memisahkan, memutar, mengompresi, mengenkripsi, menandatangani, mengisi formulir, membandingkan dua versi, dan sebagainya. Lihat <code>lanti --help</code>. Perintah-perintah itu tidak pernah mengubah PDF di pustaka Anda, dan tidak menimpa file yang disimpan Lanti bersamanya: gunakan <code>-o</code> untuk menulis ke file lain.</p>
+<p>Masih ada puluhan perintah lain untuk PDF pada umumnya: menggabungkan, memisahkan, memutar, mengompresi, mengenkripsi, menandatangani, mengisi formulir, membandingkan dua versi, dan sebagainya. Lihat <code>lanti <span>--help</span></code>. Perintah-perintah itu tidak pernah mengubah PDF di pustaka Anda, dan tidak menimpa file yang disimpan Lanti bersamanya: gunakan <code><span>-o</span></code> untuk menulis ke file lain.</p>
 <h2 id="paths"><a href="#paths">Pengaturan dan log</a></h2>
 <p><code>lanti paths</code> menampilkan lokasi file pengaturan, log, dan daftar proyek Anda, serta proyek tempat folder saat ini berada. Tambahkan sebuah nama untuk menampilkan satu lokasi saja, misalnya untuk skrip:</p>
 <pre class="run"><code>cat "$(lanti paths settings)"
 tail "$(lanti paths app-log)"</code></pre>
 <h2 id="update"><a href="#update">Pembaruan</a></h2>
-<p>Perintah yang disertakan dalam aplikasi diperbarui bersama aplikasinya. Jika Anda menginstal perintahnya saja, <code>lanti update</code> menggantinya dengan rilis terbaru, dan <code>lanti update --check</code> hanya memberi tahu apakah ada versi baru.</p>
+<p>Perintah yang disertakan dalam aplikasi diperbarui bersama aplikasinya. Jika Anda menginstal perintahnya saja, <code>lanti update</code> menggantinya dengan rilis terbaru, dan <code>lanti update <span>--check</span></code> hanya memberi tahu apakah ada versi baru.</p>
 <h2 id="scripts"><a href="#scripts">Dalam skrip</a></h2>
 <ul>
-<li><code>--json</code> menghasilkan JSON. Kesalahan, termasuk opsi yang salah, juga keluar sebagai JSON di standard error, dengan sebuah kode dan sering kali petunjuk.</li>
-<li>Perintah yang mengubah pustaka menerima <code>--dry-run</code>, yang memberi tahu apa yang akan terjadi tanpa mengubah apa pun.</li>
-<li><code>lanti schema lib-list</code> menjelaskan keluaran <code>lanti lib list</code>, begitu pula untuk perintah lain, dan <code>lanti commands --json</code> menampilkan daftar semua perintah dan opsi, serta semua kode kesalahan.</li>
+<li><code><span>--json</span></code> menghasilkan JSON. Kesalahan, termasuk opsi yang salah, juga keluar sebagai JSON di standard error, dengan sebuah kode dan sering kali petunjuk.</li>
+<li>Perintah yang mengubah pustaka menerima <code><span>--dry-run</span></code>, yang memberi tahu apa yang akan terjadi tanpa mengubah apa pun.</li>
+<li><code>lanti schema lib-list</code> menjelaskan keluaran <code>lanti lib list</code>, begitu pula untuk perintah lain, dan <code>lanti commands <span>--json</span></code> menampilkan daftar semua perintah dan opsi, serta semua kode kesalahan.</li>
 <li><code>lanti batch</code> membaca banyak tugas dari standard input dan menjalankannya bersamaan.</li>
 <li>Perintah tidak pernah berhenti untuk bertanya.</li>
 </ul>
@@ -222,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Kode keluar</th><th>Artinya</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Berhasil</td></tr>
-<tr><td>1</td><td>Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, <code>grep</code> tidak menemukan apa pun, <code>lib check</code> atau <code>lib style check</code> menemukan kesalahan, konversi dengan <code>--strict</code> akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki</td></tr>
+<tr><td>1</td><td>Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, <code>grep</code> tidak menemukan apa pun, <code>lib check</code> atau <code>lib style check</code> menemukan kesalahan, konversi dengan <code><span>--strict</span></code> akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki</td></tr>
 <tr><td>2</td><td>Opsi salah, atau proyek, item, atau koleksi itu tidak ada</td></tr>
 <tr><td>3</td><td>File tidak dapat dibaca atau ditulis, atau program lain terus mengubah proyek</td></tr>
 <tr><td>4</td><td>File rusak atau isinya tidak dapat dipahami</td></tr>
