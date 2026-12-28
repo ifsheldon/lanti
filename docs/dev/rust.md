@@ -17,6 +17,15 @@
 - 钉版本时取那个小版本的最后一个补丁版。1.96.1、1.97.1、1.98.1、1.99.1 修的都是编译器生成错误代码的问题，1.100.1 修的是有些类型没被认出实现了 `Iterator`。1.101 到 2026-12-25 还没有补丁版，出了就跟上。
 - 用 rustup 的 `cargo`（`~/.cargo/bin/cargo`）。系统自带的 `cargo` 不看这个文件。
 
+## 接口
+
+各个 crate 的接口照发布的标准设计（所有者 2026-12-28 定）：只给自己用的 crate，文档可以少写，接口可以常变，设计不能将就。
+
+- **外面的人会拿来比较的词，是一个枚举。** 出了什么错（`ErrorKind`、`ProblemKind`）、标注的种类（`MarkKind`）、阅读状态都是。字符串只在读写文件和输出 JSON 时出现，经过它的 `as_str`（错误是 `code`）和 `parse`；别人写的、我们不认识的词照原样留着。
+- **要先锁好才能调用的函数，第一个参数是那把锁。** 每种锁有自己的类型，记着锁的是哪里（`guard.rs`），所以忘了锁、拿错了锁都编不过；只有拿的是别的项目的锁要到运行时才知道，调试版会停下来。没有锁也对的情况，如试运行，写成 `Option`。
+- **返回的几样东西，看类型分不出谁是谁的，用有名字的结构或枚举。** 两个 `PathBuf`、两个 `bool`、两个列表都算；“原来在这里，现在在那里”一律是 `tree::Move`。`Result<(String, Entry)>` 这样类型自己说清楚了的，照旧用元组。
+- **加一样的时候，先看别处有没有同一个意思的类型。** 它在用它的几个 crate 都够得着的最底下那个里。
+
 ## 语言特性和 API
 
 按用途分。每条写的是：它是什么，哪一版进来的，用在我们代码的哪里，为什么比原来的写法好。写新代码时先在这里找有没有现成的。
@@ -89,7 +98,7 @@
 
   以后凡是“失败了要撤销”的地方都用它，不再手写 `Drop`。拿着它的变量要有名字（`_count` 也行），不能是 `_`：`let _ = DropGuard::new(…)` 当场就运行闭包。从 1.101 起 rustc 会拦下这种写法（`let_underscore_drop_guard`，默认 `deny`）。
 
-- **`File::lock`（1.89）：文件关了锁就放了。** 标注文件的写入要先锁住条目文件夹。原来有一个 `DirLock` 结构体，`Drop` 里调 `unlock`。其实不需要：锁跟着打开的文件走，文件一关锁就没了。现在锁都在 `crates/library/src/guard.rs`：`guard::item(dir)` 返回 `Guard`，里面就是打开的 `File`，没有 `Drop`；调用处 `let _lock = guard::item(dir)?;` 拿着它就是拿着锁。别的程序占着时会等，等太久就报 `project_busy`。
+- **`File::lock`（1.89）：文件关了锁就放了。** 标注文件的写入要先锁住条目文件夹。原来有一个 `DirLock` 结构体，`Drop` 里调 `unlock`。其实不需要：锁跟着打开的文件走，文件一关锁就没了。现在锁都在 `crates/library/src/guard.rs`：`guard::item(dir)` 返回 `ItemFolder`，里面就是打开的 `File`，没有 `Drop`；拿着它就是拿着锁，要锁好才能做的函数也要它作参数（见“接口”）。别的程序占着时会等，等太久就报 `project_busy`。
 
 ### 集合
 
@@ -121,6 +130,7 @@
 - **`String::from_utf16le`、`from_utf16be`（1.98）。** 直接从字节读 UTF-16，不用自己两个两个拼。用在读 UTF-16 的文献文件（`crates/ref-formats`）。
 - **`bool::toggle`（1.100）。** `x.toggle()` 代替 `x = !x`，路径长的时候不用写两遍。
 - **`LazyLock`（1.80）。** 第一次用到时才初始化的静态量。能在编译时建好的不用它：监视打开着的文件的那张表（`WatchedFiles`）就是普通的 `static`，一开始是空的，不必到处处理“还没初始化”。`ref-formats` 的正则用 `pattern::re(&CELL, "…")`（`OnceLock`）：模式写在用它的那一行，比挪到文件顶上的 `LazyLock` 好读。`library-pdf` 的 `preview.rs` 有几个，放在文件顶上，用 `LazyLock`。
+- **`SyncView`（1.101）。** 里面的值是不是 `Sync` 都算 `Sync`，代价是只能用 `&mut` 碰它。用在一个标记里：锁住项目的 `Projects` 只能在拿锁的那个线程上放，但别的线程可以看，写成 `PhantomData<SyncView<*const ()>>`，不用 `unsafe`。原来借 `PhantomData<MutexGuard<…>>` 来说这件事，clippy 会当它真是互斥锁，报“拿得太久”。我们的 `Mutex` 都是几个线程真的在共用，换不成它。
 - **`LocalKey::set`、`with_borrow`（1.73）。** 线程局部的 `RefCell` 直接 `KEY.set(v)`、`KEY.with_borrow(f)`，不用 `with(|c| *c.borrow_mut() = v)`。
 
 ### let 链（1.88，2024 版）
@@ -155,7 +165,6 @@
 - **`Allocator` API、`conjure_zst`、C 可变参数、浮点的 `algebraic_*`（1.98 到 1.100）**：前三个要 `unsafe` 或者是 FFI，这几个 crate 禁了 `unsafe`。`algebraic_*` 允许编译器改变浮点运算的结果，而标注的坐标是要写进文件的，同样的输入必须写出同样的数。
 - **`String::into_chars`（1.101）**：拿走 `String` 的字符迭代器。我们的 `chars()` 都是在还活着的字符串上当场用完，没有要把迭代器带出函数的地方，换了也不少分配。
 - **`#[optimize(size)]`、`#[optimize(speed)]`（1.101）**：给单个函数定优化的方向，只是提示。应用和 CLI 本来就按速度优化，没有量出哪个函数需要它。
-- **`SyncView`（1.101）**：让不是 `Sync` 的值能放进要求 `Sync` 的结构里，代价是只能用 `&mut` 碰它。我们的 `Mutex` 都是几个线程真的在共用，换不掉。
 - **`fmt` 各个 `Debug` 辅助类型的 `field_with`、`entry_with` 等，`CStr::display`，`NonZero` 的引用和数组转换，`funnel_shl`，指针的 `cast_slice`、`try_cast_aligned`（1.101）**：没有手写的 `Debug`，没有 `CStr`，也没有对应的运算；指针那几个是给 `unsafe` 用的。
 - **`Result::into_ok`、`into_err`**：1.101 的发布说明里有，但发布前两天撤回了，仍然不稳定。
 - **Cargo 的 `build.profile`、`install.profile`（1.101）**：改默认用哪个 profile。脚本和 CI 都明写 `--profile`、`--release` 或者就要 dev，不改默认。
