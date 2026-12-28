@@ -289,7 +289,7 @@ pub use super::settings::default_files::take_pdf;
 
 /// The toolbar's second row on an attachment, with the tools that change the PDF itself.
 pub mod edit_mode {
-    pub use crate::library::annotations::edit_mode::{button, button_w, changed, customizing, default_ids, follow, group, ids, load, reading, reset, row_el, save, shown, takes, with_hidden};
+    pub use crate::library::annotations::edit_mode::{button, button_w, changed, customizing, customizing_room, default_ids, follow, group, ids, load, reading, reset, row_el, save, shown, takes, with_hidden};
 }
 
 /// What the commands run, and when each can (`commands` has their names, places and keys).

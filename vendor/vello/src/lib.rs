@@ -519,7 +519,7 @@ impl Renderer {
     }
 
     /// Like [`Self::render_to_texture`], with the dynamic GPU buffers sized by `sizes` (lines,
-    /// binning, tile, seg_counts, segments, ptcl; a zero keeps the hand-picked default), and the
+    /// binning, tile, seg_counts, segments, ptcl, blend; a zero keeps the hand-picked default), and the
     /// GPU's actual use of them read back for [`Self::bump_usage`]. A render that ran out of
     /// room reports `failed != 0` there and its output is incomplete. (Our patch.)
     pub fn render_to_texture_sized(
@@ -580,6 +580,12 @@ impl Renderer {
             self.engine.free_image(atlas);
         }
         self.resolver = Resolver::new();
+    }
+
+    /// Drop any unread bump-usage readback from a superseded frame so it cannot be attributed to
+    /// a later, unrelated frame. (Our patch.)
+    pub fn discard_pending_bump(&mut self) {
+        self.pending_bump = None;
     }
 
     /// The buffer use the GPU reported for the last [`Self::render_to_texture_sized`], once

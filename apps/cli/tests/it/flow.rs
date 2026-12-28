@@ -125,10 +125,12 @@ fn json_export_respects_table_mode() {
         c.push_str(&format!("BT /F1 10 Tf 72 {y} Td ({item}) Tj 150 0 Td ({count}) Tj ET\n"));
     }
     let f = one_page(&d, &c);
-    for (mode, expected) in [("stream", true), ("none", false), ("lattice", false)] {
+    // The command line alone: mcp, which upstream tries here too, isn't offered.
+    for (mode, expected) in [("auto", true), ("stream", true), ("none", false), ("lattice", false)] {
         let flow = json(&["export", "--to", "json", "--tables", mode, s(&f)]);
         let blocks = flow["blocks"].as_array().unwrap();
         assert_eq!(blocks.iter().any(|b| b["kind"] == "table"), expected, "{mode}: {flow}");
+        assert!(flow["blocks"].to_string().contains("Pears"), "{mode}: {flow}");
     }
 }
 

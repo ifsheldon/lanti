@@ -116,6 +116,8 @@ pub struct TabEdit {
     /// Revisions of editors before this one (a save starts the history again), so the document's
     /// rev never comes round to one an agent read before.
     revs: u64,
+    /// Cached `flatten::can_flatten` result so per-poll menu-bar sync stays O(1).
+    pub(crate) flatten_cache: std::cell::Cell<Option<flatten::FlattenCache>>,
     /// A library attachment's annotations, kept in their own file (library/annotations).
     pub library: Option<crate::library::hooks::TabAnnotations>,
 }
@@ -623,6 +625,7 @@ pub(crate) fn restore_with_saved(s: &mut App, i: usize, doc: EditDoc, saved: u64
     let Some(tab) = s.tabs.get_mut(i) else { return false };
     tab.edit.signed = doc.is_signed();
     tab.edit.editor = Some(Editor { saved, rebased, saved_file, ..Editor::new(doc, base, keys, ckeys) });
+    tab.edit.flatten_cache.set(None);
     show(s, i);
     true
 }
@@ -723,10 +726,12 @@ pub(crate) fn apply_to(s: &mut App, i: usize, op: Op) -> Result<reader_ops::edit
 /// thread), left as applying those operations here (`apply_to`) would. The history's length
 /// before them.
 pub(crate) fn take_applied(s: &mut App, i: usize, doc: EditDoc) -> Option<usize> {
-    let ed = s.tabs.get_mut(i)?.edit.editor.as_mut()?;
+    let te = &mut s.tabs.get_mut(i)?.edit;
+    let ed = te.editor.as_mut()?;
     let before = ed.doc.history().len();
     ed.groups.retain(|g| g.end <= before);
     ed.doc = doc;
+    te.flatten_cache.set(None);
     Some(before)
 }
 
