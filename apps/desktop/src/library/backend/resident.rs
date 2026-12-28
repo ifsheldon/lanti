@@ -239,7 +239,8 @@ fn tray(app: rune::AppHandle<()>) -> Option<Tray> {
     static SHOWN: AtomicBool = AtomicBool::new(false);
     let leaving = app.clone();
     // The mark alone, 22 points at twice the size: macOS and Windows colour it
-    // after their bar. Linux's bars don't: the app's own icon there.
+    // after their bar. Linux's bars don't: the app's own icon there, and not by its name in the
+    // icon theme. An AppImage puts none there, and GNOME's bar then draws "…" for it.
     let icon = if cfg!(target_os = "linux") {
         TrayIcon::from_png(include_bytes!("../../../assets/icon/png/icon-48.png"))
     } else {
@@ -248,7 +249,6 @@ fn tray(app: rune::AppHandle<()>) -> Option<Tray> {
     let spec = icon.map(|icon| {
         TraySpec::new(crate::brand::BUNDLE_ID, display_name(), icon)
             .tooltip(display_name())
-            .icon_name(crate::brand::BUNDLE_ID)
             .menu(vec![TrayItem::action("open", t::library_stay_open(display_name())), TrayItem::Separator, TrayItem::action("quit", t::quit_app(display_name()))])
     });
     let made = spec.and_then(|spec| {
