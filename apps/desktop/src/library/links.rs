@@ -11,6 +11,7 @@ use crate::app::App;
 use crate::own_menu::{Item as MenuItem, Rows};
 use lanti_library::{Collection, Item};
 use lanti_library::link::{Link, Unlinked};
+use lanti_library::listing::CollectionNode;
 use lanti_library::transfer::{Mode, What};
 use reader_i18n::t;
 use rune::{El, Tx, col, el, icon, row, text};
@@ -97,19 +98,43 @@ fn show_in(s: &mut App, path: &str, tx: &mut Tx) {
 
 // ---- Adding a link, taking out ----
 
-/// The row menu's "Add link to": a new collection, and the project's but those every item in
-/// `items` is in already.
+/// The row menu's "Add link to": a new collection, and the project's, a level at a time as the sidebar
+/// has them. One with others in it opens to itself and those; one that every item in `items` is in
+/// already isn't offered, only what is in it.
 pub(super) fn add_to(s: &App, items: &[&Item]) -> MenuItem {
     let trash = s.library.backend.trash.borrow();
-    let mut rows = Rows::new().item(MenuItem::new("link-new", t::library_new_collection_with()).icon(&ic::FOLDER_ADD_LEFT)).group();
-    for (d, n) in s.library.data.iter().flat_map(|d| d.tree.iter().map(move |n| (d, n))) {
-        let parts = collections::parts(&n.path);
-        if trash.hides_collection(&d.lib.project.root, &n.path) || items.iter().all(|i| i.collections().any(|c| *c == parts)) {
-            continue;
-        }
-        rows = rows.item(MenuItem::new(format!("link:{}", n.path), shown(&parts)));
+    let new = MenuItem::new("link-new", t::library_new_collection_with()).icon(&ic::FOLDER_ADD_LEFT);
+    let mut rows = Rows::new().item(new).group();
+    if let Some(d) = &s.library.data {
+        // In the tree's order: a collection, then what is in it.
+        let there: Vec<&CollectionNode> = d.tree.iter().filter(|n| !trash.hides_collection(&d.lib.project.root, &n.path)).collect();
+        let is_in = |path: &str| {
+            let parts = collections::parts(path);
+            items.iter().all(|i| i.collections().any(|c| *c == parts))
+        };
+        rows = level(&there, &is_in, rows);
     }
     MenuItem::new("link", t::library_add_link_to()).icon(&ic::LINK).submenu(rows.done())
+}
+
+/// The collections of `all` that are in no other of them, after `rows`.
+fn level(all: &[&CollectionNode], is_in: &dyn Fn(&str) -> bool, mut rows: Rows) -> Rows {
+    let mut rest = all;
+    while let Some((n, after)) = rest.split_first() {
+        let (inside, next) = after.split_at(after.iter().take_while(|below| below.depth > n.depth).count());
+        rest = next;
+        let this = MenuItem::new(format!("link:{}", n.path), &n.name);
+        let open = !is_in(&n.path);
+        if inside.is_empty() {
+            rows = rows.item_if(open, this);
+            continue;
+        }
+        let sub = level(inside, is_in, Rows::new().item_if(open, this.icon(&ic::FOLDER)).group()).done();
+        if !sub.is_empty() {
+            rows = rows.item(MenuItem::new(format!("in:{}", n.path), &n.name).submenu(sub));
+        }
+    }
+    rows
 }
 
 /// The selected items linked in a collection still to be made: its name is typed in the sidebar.
