@@ -12,7 +12,7 @@ use crate::chars::{ends_romanesque, space, starts_romanesque};
 use crate::engine::{Area, Config, Engine};
 use crate::item::{Cite, Item};
 use crate::names::NameState;
-use crate::punct::{Brackets, adjust};
+use crate::punct::{Brackets, adjust, even, settle};
 use crate::queue::{How, Piece, untagged};
 use crate::registry::Keys;
 use crate::style::{Area as Laid, Collapse, Error, Mode, Position};
@@ -389,6 +389,10 @@ impl Engine {
                 f.prefix = prefix;
             }
         }
+        settle(&mut blobs);
+        if style.note {
+            even(&mut blobs, &mut Vec::new());
+        }
         adjust(&mut blobs, self.locales[self.main].punct_in_quote);
         let last = blobs.len().saturating_sub(1);
         let mut out: Vec<Piece> = Vec::new();
@@ -713,6 +717,7 @@ impl Engine {
             for b in &mut self.t.root {
                 b.purge();
             }
+            settle(&mut self.t.root);
             adjust(&mut self.t.root, inside);
             let mut s = self.finish_text();
             if s.is_empty() && style.mode == Mode::Numeric {

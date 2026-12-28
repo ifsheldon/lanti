@@ -182,6 +182,8 @@ pub struct Blob {
     /// Found again by it, when what was written is to change.
     pub mark: u32,
     pub who: Who,
+    /// The full stop after it ends a sentence, and gives way to a comma.
+    pub stop: bool,
 }
 
 impl Blob {

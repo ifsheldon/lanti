@@ -322,6 +322,82 @@ pub fn adjust(list: &mut [Blob], in_quote: bool) {
     }
 }
 
+/// What a style's delimiters make of fields that already say it: `arXiv: arXiv:1706.03762`, where the
+/// publisher and the number both name the archive, and `Second edition., vol. 3`.
+pub fn settle(list: &mut [Blob]) {
+    for b in list {
+        let delimiter = b.delimiter.as_deref().unwrap_or_default();
+        let (colon, comma) = (delimiter.trim() == ":", delimiter.starts_with(','));
+        let Body::Many(kids) = &mut b.body else { continue };
+        if colon {
+            let mut i = 0;
+            while i + 1 < kids.len() {
+                let named = matches!(kids.get(i..i + 2), Some([a, b]) if a.prefix.is_empty() && a.suffix.is_empty() && {
+                    let (a, b) = (words(a), words(b));
+                    !a.is_empty() && b.get(..a.len()).is_some_and(|s| s.eq_ignore_ascii_case(&a)) && b.get(a.len()..).is_some_and(|r| r.starts_with(':'))
+                });
+                if named {
+                    kids.remove(i);
+                } else {
+                    i += 1;
+                }
+            }
+        }
+        if comma && let Some((_, before)) = kids.split_last_mut() {
+            before.iter_mut().for_each(comma_follows);
+        }
+        settle(kids);
+    }
+}
+
+/// What a blob says, whatever it looks like.
+fn words(b: &Blob) -> String {
+    let inside = match (&b.body, &b.num) {
+        (_, Some(n)) => format!("{}{}", n.particle, n.num),
+        (Body::Text(t), _) => t.clone(),
+        (Body::Many(k), _) => k.iter().map(words).collect(),
+    };
+    [&b.prefix, &inside, &b.suffix].map(String::as_str).concat()
+}
+
+fn comma_follows(b: &mut Blob) {
+    if b.stop {
+        b.suffix.clear();
+    } else if b.suffix.is_empty() && let Body::Many(k) = &mut b.body && let Some(l) = k.last_mut() {
+        comma_follows(l);
+    }
+}
+
+/// Gives each closing bracket the shape of the one it closes. A style may open one before one element and
+/// close it after another, and only one of the two is counted: `(accessed 2024]`.
+pub fn even(list: &mut [Blob], open: &mut Vec<char>) {
+    fn affix(s: &mut String, open: &mut Vec<char>) {
+        if !s.contains(['(', ')', '[', ']']) {
+            return;
+        }
+        let mut shape = |c| match c {
+            '(' | '[' => {
+                open.push(c);
+                c
+            }
+            ')' | ']' => match open.pop() {
+                Some('(') => ')',
+                Some(_) => ']',
+                None => c,
+            },
+            c => c,
+        };
+        *s = s.chars().map(&mut shape).collect();
+    }
+    for b in list {
+        affix(&mut b.prefix, open);
+        if let Body::Many(k) = &mut b.body {
+            even(k, open);
+        }
+        affix(&mut b.suffix, open);
+    }
+}
+
 /// A note's brackets inside brackets are square.
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Brackets {

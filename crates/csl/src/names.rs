@@ -922,6 +922,7 @@ impl Engine {
         }
         let text = if only_even { normalised(&mut strings, &mut tags, with) } else { self.initialised(&mut strings, &mut tags, with) };
         let mut out = String::with_capacity(text.len());
+        let text = if name.starts_with(space) { text.as_str() } else { text.trim_start_matches(' ') };
         // Hyphens lose the spaces around them, and spaces that follow one another are one.
         for c in text.trim_end_matches(|c| matches!(c, '\t'..='\r' | ' ' | '\u{feff}' | '\u{a0}')).chars() {
             match c {

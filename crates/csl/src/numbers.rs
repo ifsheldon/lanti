@@ -184,6 +184,11 @@ fn roman(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b"ivxlcmIVXLCM".contains(&b))
 }
 
+/// A page numbered within its chapter: `1.20`.
+fn in_section(s: &str) -> bool {
+    s.contains('.') && s.split('.').all(digits)
+}
+
 /// A number with nothing but letters after it.
 fn numbered(s: &str) -> bool {
     let rest = s.trim_start_matches(|c: char| c.is_ascii_digit());
@@ -401,11 +406,13 @@ impl Engine {
             let label = first.label.clone();
             let n = values.iter().skip(start).take_while(|v| v.label == label).count();
             let joins = parse_int(&first.value).is_some() || roman(&first.value);
-            let numeric = !first.value.is_empty() && is(&COUNTED, &first.value);
+            let numeric = !first.value.is_empty() && (is(&COUNTED, &first.value) || variable == "page" && n > 1 && in_section(&first.value));
+            // `2nd, revised` is one edition.
+            let counted = if variable == "edition" { values.iter().skip(start).take(n).filter(|v| is(&COUNTED, &v.value)).count() } else { n };
             for v in values.iter_mut().skip(start).take(n) {
                 v.numeric = numeric;
                 v.joins = joins;
-                v.plural = numeric && joins && n > 1;
+                v.plural = numeric && joins && counted > 1;
             }
             if !label.starts_with("var:") {
                 let shown = start > 0 || if many { !long_label(&label).is_some_and(|t| self.locale().has(t)) } else { long_label(&label) != Some(variable) };
@@ -468,6 +475,15 @@ impl Engine {
     /// The range of the number at `i` and the one before it (`manglePageNumbers`).
     fn range(&self, values: &mut [Value], i: usize, variable: &str, count: &mut usize) {
         let Some([a, b]) = i.checked_sub(1).and_then(|s| values.get_mut(s..=i)) else { return };
+        let pages = variable == "page" || matches!(variable, "locator" | "locator-extra") && (b.label == "p." || b.label_before == "p.");
+        // `A1-3` and `1.1-1.20`, whose hyphen citeproc-js leaves.
+        let sections = in_section(&a.value) && in_section(&b.value);
+        let short = !a.particle.is_empty() && b.particle.is_empty() && parse_int(&a.value).zip(parse_int(&b.value)).is_some_and(|(a, b)| a < b);
+        if pages && a.joining == "-" && (sections || short) {
+            a.joining = self.delimiter_for(variable, b, "-", true);
+            *count = 0;
+            return;
+        }
         if a.particle != b.particle {
             return;
         }
@@ -480,7 +496,6 @@ impl Engine {
             a.joining = self.delimiter_for(variable, b, &a.joining, true);
             return;
         }
-        let pages = variable == "page" || matches!(variable, "locator" | "locator-extra") && (b.label == "p." || b.label_before == "p.");
         let whole = if pages && from.is_some() && to.is_some() {
             self.span(&format!("{}{} - {}{}", a.particle, a.value, b.particle, b.value), "page", self.style.page_range.as_deref(), false)
         } else {

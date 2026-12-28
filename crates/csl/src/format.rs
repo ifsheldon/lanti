@@ -166,7 +166,7 @@ impl Format {
                 Decor::Underline => ("<span style=\"text-decoration:underline;\">", "</span>"),
                 Decor::Sup => ("<sup>", "</sup>"),
                 Decor::Sub => ("<sub>", "</sub>"),
-                Decor::Baseline => ("<span style=\"baseline\">", "</span>"),
+                Decor::Baseline => ("<span style=\"vertical-align:baseline;\">", "</span>"),
                 Decor::Entry => ("  <div class=\"csl-entry\">", "</div>\n"),
                 Decor::Block => ("\n\n    <div class=\"csl-block\">", "</div>\n"),
                 Decor::LeftMargin => ("\n    <div class=\"csl-left-margin\">", "</div>"),

@@ -579,6 +579,10 @@ impl Engine {
             s = self.noise(&s, how == "demote");
         }
         self.write_text(&s, &look);
+        // `Second edition., vol. 3`, but `Rev. ed., vol. 3` and the German `2., vol. 3`.
+        if v == "edition" && look.suffix == "." && s.ends_with(char::is_alphabetic) && !s.ends_with("ed") && let Some(b) = self.level().last_mut() {
+            b.stop = true;
+        }
         self.t.probably_rendered = true;
         if self.t.can_block_substitute {
             let mark = self.mark_level();
