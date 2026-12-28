@@ -94,6 +94,7 @@ pub struct State {
     /// What was picked in projects whose files name another: until the app quits.
     here: Vec<Here>,
     entry: entry::Laying,
+    rest: entry::Rest,
     setting: setting::Laying,
     picker: Option<picker::Picker>,
     window: Option<window::Window>,
@@ -123,7 +124,7 @@ impl State {
     }
 
     fn busy(&self) -> bool {
-        self.reading.is_some() || self.copying.is_some() || self.adding.busy() || self.entry.busy() || self.setting.busy() || self.picker.as_ref().is_some_and(picker::Picker::busy) || self.window.as_ref().is_some_and(window::Window::busy)
+        self.reading.is_some() || self.copying.is_some() || self.adding.busy() || self.entry.busy() || self.rest.waits() || self.setting.busy() || self.picker.as_ref().is_some_and(picker::Picker::busy) || self.window.as_ref().is_some_and(window::Window::busy)
     }
 }
 
@@ -392,7 +393,7 @@ pub(super) fn poll(s: &mut App, tx: &mut Tx) -> bool {
         changed = true;
     }
     changed |= copy_done(s, tx);
-    changed |= entry::poll(s);
+    changed |= entry::poll(s, tx);
     changed |= setting::poll(s);
     changed |= add::poll(s);
     changed |= picker::poll(s);

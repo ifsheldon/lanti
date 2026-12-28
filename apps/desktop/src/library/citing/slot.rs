@@ -41,6 +41,16 @@ impl<K: Clone + PartialEq, T: Send + 'static> Slot<K, T> {
         }
     }
 
+    /// Nothing is wanted for now: what is had is another's.
+    pub fn pass(&mut self) {
+        (self.wanted, self.next) = (None, None);
+    }
+
+    /// Whether the answer for `key` is the one that is had.
+    pub fn has(&self, key: &K) -> bool {
+        self.have.as_ref().is_some_and(|(k, _)| k == key)
+    }
+
     /// Whether `key` is what is wanted already.
     pub fn wants(&self, key: &K) -> bool {
         self.wanted.as_ref() == Some(key)

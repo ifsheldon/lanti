@@ -14,7 +14,9 @@ use reader_i18n::t;
 use rune::{El, TextStyle, Tx, col, el, icon, row, text};
 use rune_kit::{ControlSize, IconButton, IconButtonVariant, Kit};
 use rune_theme_opencode::icons as ic;
-use std::path::PathBuf;
+use rune::time::Instant;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// The copy button's key, and what `State::copied` calls it.
 pub const COPY: &str = "library-copy-reference";
@@ -23,19 +25,60 @@ const STYLE_BUTTON: &str = "library-entry-style";
 /// By the style, the item's folder and the items' revision.
 pub type Laying = Slot<(In, PathBuf, u64), One>;
 
+/// How long the selection rests on a row before its entry is made, when it came there from one it
+/// hadn't rested on: a key held down passes a row every 30 ms, and an entry takes 5 of the processor's.
+const REST: Duration = Duration::from_millis(150);
+
+/// Where the selection came last, and when.
+#[derive(Default)]
+pub struct Rest {
+    at: Option<(PathBuf, Instant)>,
+    /// Its entry waits for the selection to rest there.
+    waits: bool,
+}
+
+impl Rest {
+    pub fn waits(&self) -> bool {
+        self.waits
+    }
+
+    /// How long the entry of the item in `dir` is still to wait: not at all, for one chosen by itself.
+    fn left(&mut self, dir: &Path) -> Option<Duration> {
+        let now = Instant::now();
+        let since = self.at.as_ref().map(|(_, at)| now.saturating_duration_since(*at));
+        if self.at.as_ref().is_none_or(|(d, _)| d != dir) {
+            self.waits = since.is_some_and(|t| t < REST);
+            self.at = Some((dir.to_path_buf(), now));
+            return self.waits.then_some(REST);
+        }
+        self.waits = self.waits && since.is_some_and(|t| t < REST);
+        self.waits.then(|| REST.saturating_sub(since.unwrap_or_default()))
+    }
+}
+
 /// The one item selected, while its details show.
-pub fn poll(s: &mut App) -> bool {
+pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let changed = s.library.citing.entry.poll();
     if !super::super::shown(s) || !s.library.panes.detail_open || s.library.table.selected_len() > 1 {
+        s.library.citing.rest.waits = false;
         return changed;
     }
     let of = super::now(s);
     let st = &s.library;
-    let Some((item, d)) = st.selected_item().zip(st.data.as_ref()) else { return changed };
-    let key = (of.clone(), item.dir.clone(), st.data_rev);
-    if item.bib.is_none() || st.citing.entry.wants(&key) {
+    // Its place in the project, for one that has an entry.
+    let key = st.selected_item().filter(|i| i.bib.is_some()).map(|i| (of.clone(), i.dir.clone(), st.data_rev));
+    let citing = &mut s.library.citing;
+    let Some(key) = key.filter(|k| !citing.entry.wants(k)) else {
+        citing.rest.waits = false;
+        return changed;
+    };
+    if let Some(left) = citing.rest.left(&key.1).filter(|_| !citing.entry.has(&key)) {
+        citing.entry.pass();
+        tx.wake_after(left);
         return changed;
     }
+    let st = &s.library;
+    let Some((item, d)) = st.selected_item().zip(st.data.as_ref()) else { return changed };
     // As the library has it, with what it takes over from the entries it refers to.
     let entry = d.lib.entries(Which::Folders(std::slice::from_ref(&item.dir))).ok().and_then(|(mut e, _)| e.pop()).or_else(|| item.bib.clone());
     s.library.citing.entry.want(key, || {
