@@ -54,7 +54,7 @@
   - 两张表都在 `crates/styles/journals.br`，269 KB，取自 Zotero 的 `abbreviations.json`。LTWA 归 ISSN 国际中心所有，它没有写明能不能转发；所有者决定带上并致谢（2026-12-28），写在 `crates/styles/NOTICE.txt` 和网站的样式那一页。
 - **日期**认得更多写法（`20050315`）；姓名里的 `Jr.` 不当成姓的一部分，没写逗号也认得（`Martin Luther King Jr.`、`King Jr., Martin Luther`）。
 - **`and others`** 就是“et al.”，算一个人：作者、编者、机构后面都一样。Zotero 把它当成一个姓 others 的人。
-- **没有内容的条目**（样式一个字也没有给它写）在文献表里略去，说出是哪几条，不算进条数。Zotero 写一句英文的出错说明。
+- **没有内容的条目**（样式一个字也没有给它写）在文献表里略去，说出是哪几条，不算进条数。Zotero 写一句英文的出错说明。样式给条目编号时，它还有一个编号，所以留着（`[1]`）：少一行，后面的编号就对不上了。
 - **标题开头的标点**留在引号里面：`“...And Justice for All”`、`“.NET in Practice”`。Zotero 把它挪到引号外；样式还要改大小写时又多写一遍（`...“...And Justice for All”`，没有引号的样式写成 `......And`）。标点是标题的一部分，所有者决定不跟（2026-12-28）。大小写和去句点（`strip-periods`）都不动它；没有引号的样式里，它照旧和前面的标点合并。
 - **不认识的页码种类**（`series 2`）照原样写出来。
 - **括号里的括号**只在脚注的引文里换成方括号，文献表里不换，和 Zotero 单独生成文献表时一样。它在 Word 里会把引文留下的状态带进文献表，写成 `(9.3.2024]`。
@@ -92,7 +92,7 @@
 - `lib cite <键…>`：这几篇是同一处引用。`--locator "p. 5"`、`--prefix`、`--suffix`、`--suppress-author` 只能用在一篇上。
 - `--bibliography`：参考文献表，给了键就是它们，没给就是整个项目；`--collection` 是一个集合的。`--each`：换成一条一条的引用。
 - `--style`、`--locale` 没给时用项目的，再没有就是 APA 和美国英语。`--locale` 给了没有的语言是用法错误；项目里写的，提醒一句，用美国英语。`--format` 没给时看 `-o` 的扩展名，再没有就是纯文本。
-- `lib style search`、`list`（自己加的）、`add`（文件或网址）、`remove`。
+- `lib style search`（`--kind` 和 `--field` 按引用的方式和学科筛，`--limit` 是最多几个，0 不限）、`list`（自己加的）、`add`（文件或网址）、`remove`。
 - `lib style set <样式>`：定为项目的样式（17.1）；`--locale` 是语言，`--copy` 把文件也放进去。`lib style unset`：不再指定。
   - 都有 `--dry-run`。输出是 `lanti.lib-style-set/1`：现在写的（`now`）、原来写的（`before`）和放进去的文件（`file`）。
 - `lib style check <文件>`：查错，每一处给行号；有错时退出码是 1。查 XML、不认识的元素、属性、变量和条目类型（拼得像的说出是哪个）、调用了没有的宏、自己调用自己的宏。最多说 1,000 处。自带的三千多种里它只报两处，都是真的。

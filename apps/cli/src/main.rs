@@ -45,7 +45,7 @@ pub struct Global {
     /// Machine output on stdout: JSON (one document per input, JSON Lines per page where a command streams pages).
     #[arg(long, global = true)]
     pub json: bool,
-    /// Print only results and errors: no notes or warnings on stderr.
+    /// Print only results and errors: no notes or warnings on stderr, but for what a `lib` command couldn't do.
     #[arg(short, long, global = true)]
     pub quiet: bool,
     /// Worker threads for per-page and per-file work (0: one per core).

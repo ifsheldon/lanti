@@ -235,7 +235,7 @@ vaswani2017attention/
   - 代价：BibTeX 格式比较乱（LaTeX 转义、方言差异），界面显示和搜索前要先把它解析成干净的文字；转成引文样式要经过一层映射。
 - 整个项目的 `.bib` 是导出物，把各条目的 `ref.bib` 拼起来。
 - 写法只有一种，这样同样的内容总是写出同样的字节：
-  - 用传统 BibTeX 的字段名（`year`、`journal`），不用 BibLaTeX 的（`date`、`journaltitle`）。
+  - 用传统 BibTeX 的字段名（`year`、`journal`）：BibLaTeX 的 `journaltitle`、`location` 和只有年份的 `date` 写成 `journal`、`address`、`year`。带月份或日子的 `date` 照原样留着。
   - 网页、软件、数据集写成 `@online`、`@software`、`@dataset`，版本写在 `version`（所有者 2026-12-25）。这些是 BibLaTeX 的：BibTeX 的样式不认识，给一条警告，照 `@misc` 排；写成 `@misc` 就看不出它是什么了。手工新建时的菜单里没有这三种，都归在“预印本、网页及其他”（`misc`）里。
   - 中文和带重音的字母直接写 UTF-8，不写成 LaTeX 转义。
   - 摘要放在 `abstract` 字段里。

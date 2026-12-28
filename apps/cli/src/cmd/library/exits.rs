@@ -111,7 +111,7 @@ exits! { Zotero:
 /// Words `lanti-styles` has for its errors, and those of the reader's commands that their own table
 /// leaves out.
 const WORDS: [(u8, &[&str]); 4] = [
-    (2, &["no_such_style", "style_comes_with", "style_outside", "password_file", "plugin_package", "no_session", "session_exists"]),
+    (2, &["no_such_tag", "no_such_style", "style_comes_with", "style_outside", "password_file", "plugin_package", "no_session", "session_exists"]),
     (3, &["no_config_dir"]),
     (4, &["invalid_style", "no_parent_style", "style_too_old"]),
     (6, &["redaction_incomplete", "plugin_denied", "plugin_limit", "plugin_script", "plugin_shader", "plugin_protocol", "plugin_unavailable", "plugin_proposal", "no_proposal", "no_texture"]),
@@ -119,7 +119,7 @@ const WORDS: [(u8, &[&str]); 4] = [
 
 /// What an exit status means where the library adds to it.
 const MEANINGS: [(u8, &str); 5] = [
-    (1, "grep found nothing; diff and textdiff found differences; a form's validation rejected a value; signature verification failed or unsupported; lib check found errors; lib add, complete, fetch and import folder: the project has the paper already (for import folder that is no failure), or another arXiv version of it, no source knows it, it isn't recognised, a folder has no PDFs, lock.toml gives no URL, or the bytes aren't the ones lock.toml lists; skill install: a skill of that name that isn't this one is there; lib file convert --strict: something would be lost; lib cite: none of the items reads, or there are none; lib rename, move, unlink, delete and collection rename: it is done, but links to it couldn't be put right"),
+    (1, "grep found nothing; diff and textdiff found differences; a form's validation rejected a value; signature verification failed or unsupported; lib check found errors; lib add, complete, fetch and import folder: the project has the paper already (for import folder that is no failure), or another arXiv version of it, no source knows it, it isn't recognised, a folder has no PDFs, lock.toml gives no URL, or the bytes aren't the ones lock.toml lists; skill install: a skill of that name that isn't this one is there; lib file convert --strict: something would be lost; lib cite: none of the items reads, or there are none; lib rename, move, unlink, delete, merge and collection rename: it is done, but links to it couldn't be put right"),
     (2, "bad arguments or signing identity (and a library attachment or a file the library keeps itself, which are never written, nor its own annotations; what an annotation file has no place for; a quote that matches no place or several; a PDF whose XFDF and pages differ)"),
     (3, "reading or writing a file failed, or it changed meanwhile; the system's trash didn't take it; another program kept changing the project past the wait; lib connector's port is taken; the app-state store was kept busy by another process past the wait; Zotero kept writing to its library"),
     (4, "not a PDF the engine can read, or one cut short before any of its pages; a library file that doesn't read, or a key two items hold; an app-state store that doesn't read or is a newer version's; an XFDF file that doesn't read; a Zotero library of a version this can't read; a citation style that can't be used"),
