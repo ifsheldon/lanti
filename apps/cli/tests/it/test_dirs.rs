@@ -11,7 +11,7 @@ use std::path::PathBuf;
 /// Gone when the tests have passed. The name is short because the app's socket is under it: that
 /// path has room for 104 bytes on macOS, where the temporary folder alone takes 49.
 fn root() -> PathBuf {
-    std::env::temp_dir().join(format!("tests-{}", std::process::id()))
+    std::env::temp_dir().join(format!("reader-{}", std::process::id()))
 }
 
 #[used]
