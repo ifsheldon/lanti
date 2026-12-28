@@ -112,6 +112,8 @@ const KNOWN: &[(&str, Kind)] = &[
     // The citation style used last, and its language (library/citing).
     ("library.citation-style", Kind::Text),
     ("library.citation-language", Kind::Text),
+    // The BibTeX fields that copies go without, and exports to begin with (library/without.rs).
+    ("library.fields-left-out", Kind::List),
     ("library.stay-in-background", Kind::Switch),
     // Whether a dialog says what a copy, or a link, is before one is made (library/links.rs).
     ("library.explain-copies", Kind::Switch),

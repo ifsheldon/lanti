@@ -102,6 +102,7 @@ mod table;
 mod tabs;
 mod titles;
 mod view;
+mod without;
 
 use actions::{can_add, copy_bibtex, copy_key, go_to, import_folder, import_zotero, open_item, open_selected, reveal, reveal_path, targets, toggle_read, web_page};
 use first_run::user_name;

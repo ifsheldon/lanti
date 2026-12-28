@@ -8,7 +8,7 @@ use super::first_run::{self, tour};
 use super::ingest::{self, by_hand, folder};
 use super::sidebar::{collections, tags};
 use super::table::{column_drag, columns, filters, relating, row_drag, tagging};
-use super::{Data, TABLE, citing, drop_layer, links, merging, notice, prefs, reffile, related, shelf, tabs, trace};
+use super::{Data, TABLE, citing, drop_layer, export, links, merging, notice, prefs, reffile, related, shelf, tabs, trace, without};
 use crate::windows;
 use lanti_library::{Collection, Item};
 use lanti_library::columns::Column;
@@ -164,6 +164,9 @@ pub struct State {
     pub(super) row_drag: Option<row_drag::RowDrag>,
     /// A copy or a link waiting for the dialog that says what it is (`links::explain`).
     pub(super) explaining: Option<links::Explaining>,
+    /// An export waiting for the fields it leaves out, and the list of those that copies do (`without`).
+    pub(super) exporting: Option<export::Asking>,
+    pub(super) choosing: Option<without::Choosing>,
     /// An item to select once its project has been read: one a drop added while the project
     /// was being switched to, or the one a notice's Show is about. Its project, and its folder.
     pub(super) reveal_after: Option<(PathBuf, PathBuf)>,
@@ -249,6 +252,8 @@ impl State {
             missing: related::Missing::default(),
             row_drag: None,
             explaining: None,
+            exporting: None,
+            choosing: None,
             reveal_after: None,
             asked: None,
             data_rev: 0,
@@ -278,6 +283,7 @@ impl State {
         self.collections.naming = None;
         self.relating = None;
         self.merging = None;
+        self.exporting = None;
         self.citing.close();
         self.table.reset_selection();
         self.backend.look(self.me, &path);

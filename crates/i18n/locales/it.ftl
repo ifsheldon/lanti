@@ -3812,6 +3812,10 @@ library-copied-citation = Citazione copiata: { $style }
 library-cite-settings = Citazioni
 library-cite-default = Stile predefinito
 library-cite-default-about = Ecco come appare: { $sample }
+library-fields-out = Campi omessi
+library-fields-out-about = Il BibTeX che copi non contiene questi campi. Quando esporti, sono già selezionati.
+library-fields-out-none = Nessuno
+library-field-needed = Ogni voce ha bisogno del campo { $name }.
 library-subject-anthropology = Antropologia
 library-subject-astronomy = Astronomia
 library-subject-biology = Biologia
@@ -3844,6 +3848,8 @@ library-selected-count = { $count ->
 }
 library-export-bib = Esporta BibTeX…
 library-export-as = Esporta come { $format }
+library-export-without = I campi selezionati non vengono scritti nel file.
+library-export-without-default = Cambia i predefiniti…
 library-exported-bib = { $count ->
     [one] { $count } voce esportata in { $file }.
    *[other] { $count } voci esportate in { $file }.

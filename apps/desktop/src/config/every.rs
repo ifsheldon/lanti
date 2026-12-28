@@ -56,6 +56,7 @@ const EVERY: &[Setting] = &[
     Setting("library.drop-other-project", "\"switch\"", "After files are dropped on another project: \"switch\" to it, or \"stay\"."),
     Setting("library.citation-style", "\"\"", "The citation style used where a project names none, by its id: \"apa\". Empty: the usual one for your language."),
     Setting("library.citation-language", "\"\"", "The language of styles that have none of their own: \"en-GB\". Empty: American English."),
+    Setting("library.fields-left-out", "[\"abstract\", \"file\"]", "The BibTeX fields left out of what you copy, by name. An export asks, with these ticked."),
     Setting("library.stay-in-background", "false", "Stay in the background once the last window closes, for saving from the browser."),
     Setting("library.explain-copies", "true", "Say what a copy is before making one."),
     Setting("library.explain-links", "true", "Say what a link is before making one."),

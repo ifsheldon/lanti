@@ -1,11 +1,11 @@
-//! The default style, one row in Settings ▸ General, with a citation made in it.
+//! The default style, a row in Settings ▸ General, with a citation made in it.
 
 use super::picker::{self, Why};
 use super::rich::Rich;
 use super::sheet::{self, In};
 use super::slot::Slot;
 use crate::app::App;
-use crate::settings::{section, setting_with};
+use crate::settings::setting_with;
 use crate::tokens;
 use lanti_library::Entry;
 use reader_i18n::t;
@@ -53,5 +53,5 @@ pub fn view(s: &App, k: &Kit) -> Option<El> {
         .on_press(|s: &mut App, tx: &mut Tx| picker::open(s, Why::Default, tx))
         .build(k)
         .key("library-default-style");
-    Some(section(k, "citations", Some(t::library_cite_settings()), vec![setting_with(k, "citation-style", t::library_cite_default(), Some(about), Some(button))]))
+    Some(setting_with(k, "citation-style", t::library_cite_default(), Some(about), Some(button)))
 }

@@ -5914,6 +5914,14 @@ library-cite-settings = Citations
 library-cite-default = Default style
 # Settings, General: under “Default style”; { $sample } is a citation in it.
 library-cite-default-about = It looks like this: { $sample }
+# Settings, General, under Citations: the BibTeX fields that copies go without, such as abstract; also the title of the dialog where they’re ticked.
+library-fields-out = Fields left out
+# Settings, General: under “Fields left out”, and in its dialog.
+library-fields-out-about = BibTeX you copy goes without these fields. When you export, they start out ticked.
+# Settings, General: instead of the fields’ names, when none are left out.
+library-fields-out-none = None
+# In that dialog: a field typed there that can’t be left out; { $name } is its BibTeX name, such as title or author.
+library-field-needed = Every entry needs its { $name }.
 # Citation styles: a subject styles are filed under, in a menu that filters them by it.
 library-subject-anthropology = Anthropology
 # Citation styles: a subject styles are filed under, in a menu that filters them by it.
@@ -5975,6 +5983,10 @@ library-selected-count = { $count ->
 library-export-bib = Export BibTeX…
 # Library view: title of the save dialog when some items, or a collection, are exported; { $format } is the format's name, such as BibTeX or RIS.
 library-export-as = Export as { $format }
+# Export: over a list of the fields the items have, before the save dialog.
+library-export-without = Ticked fields aren’t written to the file.
+# Export: button under that list: opens the list of “Fields left out”, the fields ticked to begin with.
+library-export-without-default = Change default…
 # Library view: confirmation pill after exporting; { $file } is the file's name.
 library-exported-bib = { $count ->
     [one] Exported { $count } entry to { $file }.
@@ -6838,7 +6850,7 @@ library-file-becomes = { $format } files aren’t changed in place. Your changes
 library-file-here = Already in the library
 # Button and menu item beside it: goes to that item in the library.
 library-file-show-there = Show in library
-# Reference file tab: button under an entry's fields, and the name of its menu.
+# Reference file tab: button under an entry's fields, and the name of its menu; a field’s placeholder where the fields left out are chosen.
 library-file-add-field = Add field
 # In that menu: a field whose name is typed.
 library-file-other-field = Other…

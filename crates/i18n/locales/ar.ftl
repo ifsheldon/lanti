@@ -4174,6 +4174,10 @@ library-copied-citation = نُسخ الاستشهاد: { $style }
 library-cite-settings = الاستشهادات
 library-cite-default = النمط الافتراضي
 library-cite-default-about = يبدو هكذا: { $sample }
+library-fields-out = الحقول المستبعدة
+library-fields-out-about = يخلو BibTeX الذي تنسخه من هذه الحقول. وعند التصدير تكون محددة منذ البداية.
+library-fields-out-none = لا شيء
+library-field-needed = كل مدخل يحتاج إلى الحقل { $name }.
 library-subject-anthropology = الأنثروبولوجيا
 library-subject-astronomy = علم الفلك
 library-subject-biology = علم الأحياء
@@ -4209,6 +4213,8 @@ library-selected-count = { $count ->
 }
 library-export-bib = تصدير BibTeX…
 library-export-as = التصدير بصيغة { $format }
+library-export-without = لا تُكتب الحقول المحددة في الملف.
+library-export-without-default = تغيير الافتراضي…
 library-exported-bib = { $count ->
     [zero] لم يُصدَّر أي مدخل إلى { $file }.
     [one] صُدّر مدخل واحد إلى { $file }.

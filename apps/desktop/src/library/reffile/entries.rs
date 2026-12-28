@@ -1,6 +1,6 @@
 //! What is done to a file's entries: deleted, copied, added to the project, their keys renamed.
 
-use crate::library::{ingest, notice};
+use crate::library::{clip, ingest, notice, without};
 use super::{Doc, ask, change, detail, doc, failed, find, shown_id};
 use crate::app::App;
 use lanti_library::reffile::RefFile;
@@ -71,11 +71,11 @@ pub(super) fn copy_keys(s: &mut App, tx: &mut Tx) {
 pub fn copy_bibtex(s: &mut App, tx: &mut Tx) {
     let Some(d) = doc(s) else { return };
     let Some(f) = d.file() else { return };
-    let texts: Vec<String> = d.targets().into_iter().filter_map(|i| f.entry_text(i)).map(|t| t.trim_end().to_string()).collect();
+    let texts: Vec<String> = d.targets().into_iter().filter_map(|i| f.entry_text(i)).collect();
     if texts.is_empty() {
         return;
     }
-    tx.copy(format!("{}\n", texts.join("\n\n")));
+    clip::put(s, clip::Bib::new(&texts, &without::usual()), tx);
     notice::show(s, t::library_copied_bibtex(texts.len() as u64), None);
 }
 

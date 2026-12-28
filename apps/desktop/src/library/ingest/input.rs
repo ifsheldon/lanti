@@ -287,7 +287,7 @@ pub fn import(s: &mut App, content: &rune::ClipboardContent) {
         drop_files(s, &files, None);
         return;
     }
-    let text = content.text();
+    let text = &*clip::whole(s, content.text());
     match requests_in(text) {
         Ok(reqs) => enqueue_picked(s, reqs),
         Err(why) => {
@@ -304,14 +304,18 @@ pub fn import(s: &mut App, content: &rune::ClipboardContent) {
 
 /// Add…'s field: Return adds what's in it (the field closes), or says under it why it can't.
 pub fn submit_field(s: &mut App, tx: &mut Tx) {
-    let Some(f) = &mut s.library.ingest.field else { return };
-    match requests_in(&f.edit.text) {
+    let Some(f) = &s.library.ingest.field else { return };
+    match requests_in(&clip::whole(s, &f.edit.text)) {
         Ok(reqs) => {
             s.library.ingest.field = None;
             enqueue_picked(s, reqs);
             tx.focus(TABLE, false);
         }
-        Err(why) => f.fail(why.to_string()),
+        Err(why) => {
+            if let Some(f) = &mut s.library.ingest.field {
+                f.fail(why.to_string());
+            }
+        }
     }
 }
 

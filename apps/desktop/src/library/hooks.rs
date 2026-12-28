@@ -19,7 +19,7 @@ use super::first_run::tour;
 use super::ingest::{self, zotero};
 use super::settings::default_files;
 use super::table::{relating, tagging};
-use super::{clip, merging, poll, reffile, titles};
+use super::{clip, merging, poll, reffile, titles, without};
 #[cfg(not(target_arch = "wasm32"))]
 use super::backend::resident;
 use crate::app::App;
@@ -197,6 +197,7 @@ pub fn composing(s: &App) -> bool {
         || l.relating.as_ref().is_some_and(relating::Relating::composing)
         || l.merging.as_ref().is_some_and(merging::Merging::composing)
         || l.citing.composing()
+        || l.choosing.as_ref().is_some_and(without::Choosing::composing)
         || l.ingest.field.as_ref().is_some_and(|f| f.edit.is_composing())
         || [&l.first.folder, &l.first.name, &l.first.settings_name].iter().any(|e| e.is_composing())
         || l.files.composing()

@@ -5,12 +5,15 @@ pub mod cli_and_skill;
 pub mod default_files;
 pub mod network;
 
-use super::{citing, first_run};
+use super::{citing, first_run, without};
 use crate::app::App;
+use crate::settings::section;
+use reader_i18n::t;
 use rune::{El, col};
 use rune_kit::Kit;
 
-/// The Library section, the command line and the agents' skill, and what may use the network.
+/// The Library section, citing, the command line and the agents' skill, and what may use the network.
 pub fn general(s: &App, k: &Kit) -> El {
-    col().w_full().gap(24.0).child(first_run::settings(s, k)).children(citing::setting(s, k)).child(cli_and_skill::settings(k)).child(network::settings(k))
+    let citations = section(k, "citations", Some(t::library_cite_settings()), citing::setting(s, k).into_iter().chain([without::setting_row(k)]).collect());
+    col().w_full().gap(24.0).child(first_run::settings(s, k)).child(citations).child(cli_and_skill::settings(k)).child(network::settings(k))
 }

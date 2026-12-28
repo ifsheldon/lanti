@@ -3971,6 +3971,10 @@ library-copied-citation = Ссылка на источник скопирова�
 library-cite-settings = Цитирование
 library-cite-default = Стиль по умолчанию
 library-cite-default-about = Выглядит так: { $sample }
+library-fields-out = Пропускаемые поля
+library-fields-out-about = В скопированном BibTeX этих полей нет. При экспорте они отмечены с самого начала.
+library-fields-out-none = Нет
+library-field-needed = Поле { $name } нужно каждой записи.
 library-subject-anthropology = Антропология
 library-subject-astronomy = Астрономия
 library-subject-biology = Биология
@@ -4004,6 +4008,8 @@ library-selected-count = { $count ->
 }
 library-export-bib = Экспортировать BibTeX…
 library-export-as = Экспорт в { $format }
+library-export-without = Отмеченные поля не попадут в файл.
+library-export-without-default = Изменить по умолчанию…
 library-exported-bib = { $count ->
     [one] { $count } запись экспортирована в { $file }.
     [few] { $count } записи экспортированы в { $file }.
