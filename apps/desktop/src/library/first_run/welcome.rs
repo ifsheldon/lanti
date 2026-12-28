@@ -123,9 +123,14 @@ pub fn again(s: &mut App, tx: &mut Tx) {
     }
 }
 
-/// Whether staying in the background is asked about. It is for the browser extension, which only
-/// macOS has so far, inside the app; elsewhere it waits in Settings until there is one to install.
-const ASKS_TO_STAY: bool = cfg!(target_os = "macos");
+/// Whether staying in the background is asked about, which the browser's extension is quicker with: not
+/// where nothing can stay.
+fn asks_to_stay() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    return false;
+    #[cfg(not(target_arch = "wasm32"))]
+    resident::has_tray()
+}
 
 fn go(s: &mut App, to: Screen) {
     let f = &mut s.library.first;
@@ -135,6 +140,8 @@ fn go(s: &mut App, to: Screen) {
         // Known by the time the last screen asks.
         default_app::refresh();
         default_files::refresh();
+        #[cfg(not(target_arch = "wasm32"))]
+        resident::look();
     }
     if !f.again {
         keep(|st| st.screen = Some(to));
@@ -161,7 +168,7 @@ fn on(s: &mut App, tx: &mut Tx) {
                 cli_and_skill::install_all();
             }
             #[cfg(not(target_arch = "wasm32"))]
-            if ASKS_TO_STAY && f.stay != resident::enabled() {
+            if asks_to_stay() && f.stay != resident::enabled() {
                 resident::set_enabled(f.stay);
             }
             let pdf = pdf && default_app::can_ask();
@@ -471,6 +478,6 @@ fn system(s: &App, k: &Kit, dark: bool) -> Vec<El> {
     // In the disk image still: the command would point into it.
     let moved = cli_and_skill::must_move().then(|| about(&t::library_tools_command_move(app), k));
     let tools = choice("welcome-tools", f.tools, cli_and_skill::first_run_words(), t::library_tools_start_about(), |s| s.library.first.tools = !s.library.first.tools);
-    let stay = ASKS_TO_STAY.then(|| choice("welcome-stay", f.stay, t::library_stay().to_string(), &t::library_stay_about(app), |s| s.library.first.stay = !s.library.first.stay));
+    let stay = asks_to_stay().then(|| choice("welcome-stay", f.stay, t::library_stay().to_string(), &t::library_stay_about(app), |s| s.library.first.stay = !s.library.first.stay));
     vec![title(t::welcome_system().to_string(), dark)].into_iter().chain(pdf).chain(files).chain([col().w_full().gap(8.0).child(tools).children(moved.map(|m| m.pl(BOX)))]).chain(stay).collect()
 }

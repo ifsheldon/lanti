@@ -3932,6 +3932,7 @@ library-stay = Resta in background
 library-stay-about = Fai clic su Salva nel browser e l’articolo va direttamente nella libreria, senza aprire prima { $app }. { $app } si avvia al login e usa sempre un po’ di memoria.
 library-stay-login-off = Le impostazioni di sistema impediscono a { $app } di avviarsi al login.
 library-stay-login-failed = Impossibile impostare l’avvio di { $app } al login: { $error }
+library-stay-no-tray = Il tuo ambiente desktop non mostra icone nell’area di notifica, quindi { $app } si chiude comunque con l’ultima finestra.
 library-stay-login-settings = Apri Impostazioni di Sistema
 library-stay-open = Apri { $app }
 library-browser = Salvataggio dal browser

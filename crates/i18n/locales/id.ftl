@@ -3529,6 +3529,7 @@ library-stay = Tetap di latar belakang
 library-stay-about = Klik Simpan di browser dan makalah langsung masuk ke pustaka Anda, tanpa membuka { $app } lebih dulu. { $app } akan mulai saat Anda masuk dan selalu memakai sedikit memori.
 library-stay-login-off = Pengaturan sistem mencegah { $app } dimulai saat Anda masuk.
 library-stay-login-failed = { $app } tidak dapat diatur agar dimulai saat Anda masuk: { $error }
+library-stay-no-tray = Desktop Anda tidak menampilkan ikon baki sistem, jadi { $app } tetap tertutup bersama jendela terakhirnya.
 library-stay-login-settings = Buka Pengaturan Sistem
 library-stay-open = Buka { $app }
 library-browser = Menyimpan dari browser

@@ -4292,6 +4292,7 @@ library-stay = البقاء في الخلفية
 library-stay-about = انقر على «حفظ» في المتصفح فتدخل الورقة إلى مكتبتك مباشرة، دون فتح { $app } أولًا. يبدأ { $app } عندئذ عند تسجيل الدخول ويستخدم بعض الذاكرة دائمًا.
 library-stay-login-off = تمنع إعدادات النظام بدء { $app } عند تسجيل الدخول.
 library-stay-login-failed = تعذّر ضبط { $app } ليبدأ عند تسجيل الدخول: { $error }
+library-stay-no-tray = لا تعرض بيئة سطح المكتب لديك أيقونات في شريط النظام، لذا يظل { $app } يُغلق مع آخر نافذة له.
 library-stay-login-settings = فتح إعدادات النظام
 library-stay-open = فتح { $app }
 library-browser = الحفظ من المتصفح

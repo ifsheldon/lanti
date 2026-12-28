@@ -3731,6 +3731,7 @@ library-stay = Arka planda kal
 library-stay-about = Tarayıcıda Kaydet’i tıklayın; makale, önce { $app } uygulamasını açmanız gerekmeden doğrudan kitaplığınıza gider. { $app } oturum açtığınızda başlar ve her zaman biraz bellek kullanır.
 library-stay-login-off = Sistem ayarları, { $app } uygulamasının oturum açıldığında başlamasını engelliyor.
 library-stay-login-failed = { $app } oturum açıldığında başlayacak şekilde ayarlanamadı: { $error }
+library-stay-no-tray = Masaüstü ortamınız tepsi simgelerini göstermiyor; bu yüzden { $app } yine son penceresiyle birlikte kapanır.
 library-stay-login-settings = Sistem Ayarları’nı Aç
 library-stay-open = { $app } Uygulamasını Aç
 library-browser = Tarayıcıdan kaydetme

@@ -267,6 +267,7 @@ pub fn settings(k: &Kit) -> Vec<El> {
     // login item (run from its build folder) says so too.
     let login = on.then(resident::login).flatten();
     let (note, open) = match login {
+        Some(_) if !resident::has_tray() => (Some(t::library_stay_no_tray(app)), false),
         Some(Err(e)) => (Some(t::library_stay_login_failed(app, e)), false),
         Some(Ok(LoginItemStatus::RequiresApproval | LoginItemStatus::Disabled)) => (Some(t::library_stay_login_off(app)), cfg!(target_os = "macos")),
         _ => (None, false),

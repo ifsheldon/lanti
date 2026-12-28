@@ -6115,6 +6115,8 @@ library-stay-about = Click Save in your browser and the paper goes straight into
 library-stay-login-off = The system’s settings keep { $app } from starting when you log in.
 # Settings, under the same switch: the system refused. $error is its message.
 library-stay-login-failed = { $app } couldn’t be set to start when you log in: { $error }
+# Settings, under the same switch when it is on: some desktops on Linux have no tray to show an icon in, and { $app } doesn’t stay where nobody would see it. Tray icons: the small ones beside the clock.
+library-stay-no-tray = Your desktop doesn’t show tray icons, so { $app } still closes with its last window.
 # Settings: the button beside the line above that says the system’s settings keep it from starting; it opens the login items there.
 library-stay-login-settings = Open System Settings
 # The menu of the icon in the menu bar or the tray: opens the app’s window. Quit below it is quit-app.

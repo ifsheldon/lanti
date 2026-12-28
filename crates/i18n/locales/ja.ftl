@@ -3534,6 +3534,7 @@ library-stay = バックグラウンドに常駐
 library-stay-about = ブラウザで保存をクリックすると、先に { $app } を開かなくても論文がそのままライブラリに入ります。{ $app } はログイン時に起動し、常にメモリを少し使います。
 library-stay-login-off = システムの設定で、{ $app } のログイン時の起動がオフになっています。
 library-stay-login-failed = { $app } をログイン時に起動するように設定できませんでした：{ $error }
+library-stay-no-tray = このデスクトップ環境はトレイアイコンを表示しないため、最後のウインドウを閉じると { $app } は終了します。
 library-stay-login-settings = システム設定を開く
 library-stay-open = { $app } を開く
 library-browser = ブラウザからの保存

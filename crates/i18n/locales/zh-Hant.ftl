@@ -3523,6 +3523,7 @@ library-stay = 常駐背景
 library-stay-about = 在瀏覽器裡按一下「儲存」，論文就直接存進文獻庫，不必先打開{ $app }。{ $app }會在登入時啟動，並一直佔用一些記憶體。
 library-stay-login-off = 系統設定不讓{ $app }在登入時啟動。
 library-stay-login-failed = 無法將{ $app }設為登入時啟動：{ $error }
+library-stay-no-tray = 這個桌面環境不顯示系統匣圖示，關閉最後一個視窗後{ $app }仍會結束。
 library-stay-login-settings = 打開「系統設定」
 library-stay-open = 打開{ $app }
 library-browser = 從瀏覽器儲存

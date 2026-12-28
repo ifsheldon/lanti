@@ -3507,6 +3507,7 @@ library-stay = 常驻后台
 library-stay-about = 在浏览器里点保存，论文直接存进文献库，不用先打开{ $app }。{ $app }会在登录时启动，并一直占用一些内存。
 library-stay-login-off = 系统设置不让{ $app }在登录时启动。
 library-stay-login-failed = 没能把{ $app }设成登录时启动：{ $error }
+library-stay-no-tray = 这个桌面环境不显示托盘图标，关掉最后一个窗口后{ $app }仍会退出。
 library-stay-login-settings = 打开系统设置
 library-stay-open = 打开{ $app }
 library-browser = 从浏览器保存

@@ -3978,6 +3978,7 @@ library-stay = Rester en arrière-plan
 library-stay-about = Cliquez sur Enregistrer dans votre navigateur et l’article va directement dans votre bibliothèque, sans ouvrir { $app } au préalable. { $app } démarre alors à l’ouverture de session et utilise en permanence un peu de mémoire.
 library-stay-login-off = Les réglages du système empêchent { $app } de démarrer à l’ouverture de session.
 library-stay-login-failed = Impossible de faire démarrer { $app } à l’ouverture de session : { $error }
+library-stay-no-tray = Votre environnement de bureau n’affiche pas d’icônes de notification : { $app } se ferme donc toujours avec sa dernière fenêtre.
 library-stay-login-settings = Ouvrir Réglages Système
 library-stay-open = Ouvrir { $app }
 library-browser = Enregistrement depuis le navigateur

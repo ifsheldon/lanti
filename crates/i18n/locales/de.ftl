@@ -3877,6 +3877,7 @@ library-stay = Im Hintergrund bleiben
 library-stay-about = Klicke im Browser auf „Speichern“, und der Artikel landet direkt in deiner Bibliothek, ohne dass du { $app } vorher öffnest. { $app } startet dann bei der Anmeldung und belegt dauerhaft etwas Speicher.
 library-stay-login-off = Die Systemeinstellungen verhindern, dass { $app } bei der Anmeldung startet.
 library-stay-login-failed = { $app } konnte nicht für den Start bei der Anmeldung eingerichtet werden: { $error }
+library-stay-no-tray = Deine Desktop-Umgebung zeigt keine Tray-Symbole, daher wird { $app } weiterhin mit dem letzten Fenster beendet.
 library-stay-login-settings = Systemeinstellungen öffnen
 library-stay-open = { $app } öffnen
 library-browser = Aus dem Browser speichern

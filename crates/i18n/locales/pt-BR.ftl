@@ -3932,6 +3932,7 @@ library-stay = Permanecer em segundo plano
 library-stay-about = Clique em Salvar no navegador e o artigo vai direto para a sua biblioteca, sem abrir o { $app } antes. O { $app } passa a abrir quando você inicia a sessão e sempre usa um pouco de memória.
 library-stay-login-off = Os ajustes do sistema impedem que o { $app } abra quando você inicia a sessão.
 library-stay-login-failed = Não foi possível configurar o { $app } para abrir ao iniciar a sessão: { $error }
+library-stay-no-tray = Seu ambiente de trabalho não mostra ícones na bandeja do sistema, então o { $app } continua fechando com a última janela.
 library-stay-login-settings = Abrir os ajustes do sistema
 library-stay-open = Abrir o { $app }
 library-browser = Salvar pelo navegador

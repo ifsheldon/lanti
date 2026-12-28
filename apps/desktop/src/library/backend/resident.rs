@@ -6,6 +6,9 @@
 //! bar or the tray, with no window, library or PDF in memory. The system starts the same process
 //! at login. Opening the app ends it again. Quitting the app (⌘Q, Quit in the menu) starts none.
 //!
+//! What nobody can see doesn't stay: it leaves when the desktop has nowhere to show the icon, as a Linux one
+//! may not (GNOME's has no tray unless an extension brings one).
+//!
 //! One of the two runs at a time: the app holds [`LOCK`] shared (two copies of it may run on
 //! macOS) and the process that stays holds it alone. That one leaves once [`MARK`] doesn't name it
 //! any more, which is how the app asks, on every system alike.
@@ -37,6 +40,8 @@ const MARK: &str = "staying";
 /// How long the one waits for the other to have gone.
 const PATIENCE: Duration = Duration::from_secs(10);
 const LOOK: Duration = Duration::from_millis(100);
+/// How long the desktop has to show the icon. At login its bar may come after this process.
+const TRAY: Duration = Duration::from_secs(60);
 
 /// Held for as long as the process lives.
 static HELD: Mutex<Option<File>> = Mutex::new(None);
@@ -220,15 +225,19 @@ pub fn run() {
             return;
         }
     };
+    let Some(tray) = tray(handle) else { return };
     connector::start(|| {});
-    let tray = tray(handle);
     app.run();
     drop((tray, watcher));
     reader_log::flush();
 }
 
-/// The icon: always there while the process is, with the way out in its menu.
+/// The icon: always there while the process is, with the way out in its menu. The process ends when the
+/// desktop hasn't shown it once in [`TRAY`]. One that went later comes back: GNOME puts its extensions
+/// away behind the locked screen.
 fn tray(app: rune::AppHandle<()>) -> Option<Tray> {
+    static SHOWN: AtomicBool = AtomicBool::new(false);
+    let leaving = app.clone();
     // The mark alone, 22 points at twice the size: macOS and Windows colour it
     // after their bar. Linux's bars don't: the app's own icon there.
     let icon = if cfg!(target_os = "linux") {
@@ -247,11 +256,41 @@ fn tray(app: rune::AppHandle<()>) -> Option<Tray> {
             TrayEvent::Activate { token } => open_app(&[], token),
             TrayEvent::Menu(id) if id == "open" => open_app(&[], None),
             TrayEvent::Menu(id) if id == "quit" => app.quit(),
+            TrayEvent::HostChanged(true) => SHOWN.store(true, Ordering::Relaxed),
             _ => {}
         })
     });
-    // Without it the way out is the app itself: opened, then quit.
-    made.inspect_err(|e| tracing::warn!("no tray icon: {e}")).ok()
+    let tray = made.inspect_err(|e| tracing::warn!("no tray icon: {e}")).ok()?;
+    // Linux answers later; the others have it by now, and say nothing.
+    if tray.host_shown() != Some(true) {
+        off_ui("tray", move || {
+            std::thread::sleep(TRAY);
+            if !SHOWN.load(Ordering::Relaxed) {
+                tracing::warn!("nothing shows the tray icon: not staying in the background");
+                leaving.quit();
+            }
+        });
+    }
+    Some(tray)
+}
+
+/// The desktop has no tray, as last looked at.
+static NO_TRAY: AtomicBool = AtomicBool::new(false);
+
+/// Whether the desktop would show the icon, and so whether anything can stay ([`look`]).
+pub fn has_tray() -> bool {
+    !NO_TRAY.load(Ordering::Relaxed)
+}
+
+/// Asks the session bus whether something there shows tray icons. Blocks.
+#[cfg(target_os = "linux")]
+fn tray_host() -> bool {
+    const WATCHER: &str = "org.kde.StatusNotifierWatcher";
+    let asked: zbus::Result<bool> = zbus::block_on(async {
+        let conn = zbus::Connection::session().await?;
+        zbus::Proxy::new(&conn, WATCHER, "/StatusNotifierWatcher", WATCHER).await?.get_property("IsStatusNotifierHostRegistered").await
+    });
+    asked.inspect_err(|e| tracing::debug!("no tray: {e}")).unwrap_or(false)
 }
 
 // ---- Starting at login ----
@@ -299,9 +338,11 @@ fn register() {
     }
 }
 
-/// Looks at how the system has it now, on a thread.
-fn look() {
+/// Looks at how the system has it now, and whether there is a tray, on a thread.
+pub fn look() {
     off_ui("login-item", || {
+        #[cfg(target_os = "linux")]
+        NO_TRAY.store(!tray_host(), Ordering::Relaxed);
         let now = login_item::status_with(&login_item());
         *LOGIN.lock().unwrap_or_else(PoisonError::into_inner) = Some(Ok(now));
         crate::library::wake();

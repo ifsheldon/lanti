@@ -3525,6 +3525,7 @@ library-stay = 백그라운드에 상주
 library-stay-about = 브라우저에서 저장을 클릭하면 { $app } 앱을 먼저 열지 않아도 논문이 바로 라이브러리에 저장됩니다. { $app } 앱은 로그인할 때 시작되고 항상 메모리를 조금 사용합니다.
 library-stay-login-off = 시스템 설정에서 { $app } 앱이 로그인할 때 시작되지 않도록 되어 있습니다.
 library-stay-login-failed = { $app } 앱이 로그인할 때 시작되도록 설정할 수 없음: { $error }
+library-stay-no-tray = 이 데스크톱 환경은 트레이 아이콘을 표시하지 않으므로 마지막 윈도우를 닫으면 { $app } 앱이 종료됩니다.
 library-stay-login-settings = 시스템 설정 열기
 library-stay-open = { $app } 열기
 library-browser = 브라우저에서 저장
