@@ -4,7 +4,7 @@ Haz doble clic en un artículo para abrirlo. Lo que añades se guarda al momento
 
 ## El estante de lectura {#shelf}
 
-El estante es la segunda pestaña. En él están los artículos que estás leyendo, con la página por la que vas, y después los nuevos que aún no has abierto. Cada proyecto tiene una fila. Haz clic en un artículo para volver a donde lo dejaste.
+El estante es la segunda pestaña. En él están los artículos que estás leyendo, con la página por la que vas, y después los nuevos que aún no has abierto. Cada proyecto tiene una fila, y los PDF que no están en ningún proyecto tienen la suya, arriba del todo. Haz clic en un artículo para volver a donde lo dejaste.
 
 ![El estante de lectura: una fila por proyecto, con la página en la que se dejó cada artículo](/pics/en-shelf-light.webp)
 

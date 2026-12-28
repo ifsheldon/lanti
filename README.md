@@ -94,7 +94,7 @@ target/release/lanti --help         # the command line
 
 On macOS, `scripts/bundle-macos.sh` makes an app bundle, `target/dist/Lanti.app`.
 
-With [Nix](https://nixos.org) (flakes), `nix build` makes the app and the command line, `nix build .#cli` the command line alone, `nix run . -- file.pdf` runs the app, and `nix develop` opens a shell with the toolchain.
+With [Nix](https://nixos.org) (flakes), `nix build` makes the app and the command line, `nix build .#cli` the command line alone, `nix run . -- file.pdf` runs the app, and `nix develop` opens a shell with the toolchain. They need Rust 1.101, which nixpkgs doesn't have yet.
 
 ## The command line
 

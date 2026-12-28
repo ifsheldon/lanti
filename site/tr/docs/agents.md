@@ -69,7 +69,7 @@ lanti lib style search nature
 
 ## Dosyaları okuma ve yazma {#files}
 
-`lanti lib tag` makalelere etiket verir, etiketleri kaldırır ve yeniden adlandırır. Künye bilgilerini değiştirmek ya da not yazmak için ayrı komutlar yoktur. Aracılar [proje klasöründeki](/tr/docs/files/) dosyaları doğrudan düzenler, sonra her şeyin yolunda olduğundan emin olmak için `lanti lib check` komutunu çalıştırır.
+`lanti lib tag` makalelere etiket verir, etiketleri kaldırır ve yeniden adlandırır; `lanti lib file edit` ise bir `ref.bib` dosyasındaki künye bilgilerini değiştirir. Not yazmak için ayrı bir komut yoktur. Aracılar [proje klasöründeki](/tr/docs/files/) dosyaları doğrudan düzenler, sonra her şeyin yolunda olduğundan emin olmak için `lanti lib check` komutunu çalıştırır.
 
 ## Aracıların bozamayacağı şeyler {#safety}
 

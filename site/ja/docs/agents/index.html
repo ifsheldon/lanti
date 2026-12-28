@@ -154,7 +154,7 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 lanti lib style search nature</code></pre>
 <p>1つ目のコマンドは、指定した論文の参考文献リストを書き出します。論文を指定しなければ、プロジェクト全体が対象です。<code><span>--style</span></code>を省略すると、プロジェクトで決めたスタイル、なければAPAになります。2つ目は、<a href="/ja/docs/styles/">スタイル</a>を名前で探します。</p>
 <h2 id="files"><a href="#files">ファイルを直接読み書きする</a></h2>
-<p>タグは<code>lanti lib tag</code>で付けたり、外したり、名前を変えたりできます。論文の情報を変更するコマンドや、メモを書くコマンドはありません。エージェントは<a href="/ja/docs/files/">プロジェクトフォルダ</a>のファイルを直接編集し、<code>lanti lib check</code>で問題がないかを確認します。</p>
+<p>タグは<code>lanti lib tag</code>で付けたり、外したり、名前を変えたりでき、<code>ref.bib</code>の内容は<code>lanti lib file edit</code>で変更できます。メモを書くコマンドはありません。エージェントは<a href="/ja/docs/files/">プロジェクトフォルダ</a>のファイルを直接編集し、<code>lanti lib check</code>で問題がないかを確認します。</p>
 <h2 id="safety"><a href="#safety">エージェントに壊されないもの</a></h2>
 <ul>
 <li><code>lanti</code>コマンドが論文のPDFを変更することはありません。編集結果はコピーに書き込まれます。出力先に、Lantiが論文と一緒に保存しているファイルを指定して上書きすることもできません。</li>

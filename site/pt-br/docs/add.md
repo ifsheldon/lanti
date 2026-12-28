@@ -44,7 +44,7 @@ Arraste um arquivo exportado de outro programa ou de uma base de dados, ou cole 
 - **Catálogos de bibliotecas:** MARC, MARCXML, MAB2, MODS, METS
 - **Outros:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON do DataCite e do OpenAlex, favoritos exportados de um navegador
 
-As chaves de citação do BibTeX são mantidas sempre que possível. Os arquivos precisam estar em UTF-8. Adicionar a partir de um arquivo de referências não acessa a internet nem baixa PDFs. Se o arquivo tiver campos que não cabem na biblioteca, o Lanti diz quais ficaram de fora.
+As chaves de citação do BibTeX são mantidas sempre que possível. Os arquivos precisam estar em UTF-8 ou UTF-16. Adicionar a partir de um arquivo de referências não acessa a internet nem baixa PDFs. Se o arquivo tiver campos que não cabem na biblioteca, o Lanti diz quais ficaram de fora.
 
 ## Abra sem adicionar {#open-file}
 
@@ -65,7 +65,8 @@ Escolha um tipo em “Arquivo › Novo item”, como artigo de periódico, livro
 
 Se um PDF não for reconhecido, ou se você estiver sem internet ao adicioná-lo, ele é adicionado mesmo assim, com a marca “A completar”. Selecione-o e:
 
-- clique em “Tentar de novo” para buscar mais uma vez, ou
+- clique em “Tentar de novo” para buscar mais uma vez,
+- encontre o DOI dele, digite-o no campo DOI e clique em “Tentar de novo”, ou
 - preencha os dados você mesmo.
 
 Um DOI, um ID do arXiv ou um ISBN precisa da internet. Sem conexão, nada é adicionado, e você pode clicar em “Tentar de novo” mais tarde.

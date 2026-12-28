@@ -65,7 +65,7 @@ O Lanti faz algumas perguntas. Você pode ir apertando Return até o fim e mudar
 2. **O visual.** Idioma, modo claro ou escuro e uma cor.
 3. **Onde fica a biblioteca.** Em uma pasta `Lanti` dentro de Documentos, a menos que você escolha outra. Se a pasta escolhida já tiver uma biblioteca, o Lanti usa essa. Aqui ele também pergunta se deve reconhecer PDFs automaticamente, o que [envia as primeiras páginas ao serviço do Zotero](/pt-br/docs/privacy/).
 4. **Sua biblioteca do Zotero**, se houver uma neste computador: [copie-a para o Lanti](/pt-br/docs/zotero/) agora, ou pule esta etapa e faça isso depois pelo menu Arquivo.
-5. **A integração com o computador.** Se o Lanti deve abrir PDFs e arquivos `.bib` e `.ris`, se deve instalar o comando `lanti` e as instruções para agentes e, no macOS, se deve permanecer em segundo plano.
+5. **A integração com o computador.** Se o Lanti deve abrir PDFs e arquivos `.bib` e `.ris`, se deve instalar o comando `lanti` e as instruções para agentes e se deve permanecer em segundo plano.
 
 ## Adicione o primeiro artigo {#first-paper}
 

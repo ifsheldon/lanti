@@ -155,7 +155,7 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 lanti lib style search nature</code></pre>
 <p>El primer comando escribe la bibliografía de los artículos que indiques, o de todo el proyecto si no indicas ninguno. Sin <code><span>--style</span></code> usa el estilo del proyecto y, si no tiene, APA. El segundo busca un <a href="/es/docs/styles/">estilo</a> por su nombre.</p>
 <h2 id="files"><a href="#files">Leer y escribir los archivos</a></h2>
-<p><code>lanti lib tag</code> etiqueta artículos, les quita etiquetas y las renombra. No hay comandos para cambiar datos ni para escribir notas: los agentes editan directamente los archivos de la <a href="/es/docs/files/">carpeta del proyecto</a> y luego ejecutan <code>lanti lib check</code> para comprobar que todo está bien.</p>
+<p><code>lanti lib tag</code> etiqueta artículos, les quita etiquetas y las renombra, y <code>lanti lib file edit</code> cambia los datos de un <code>ref.bib</code>. No hay ningún comando para escribir notas: los agentes editan directamente los archivos de la <a href="/es/docs/files/">carpeta del proyecto</a> y luego ejecutan <code>lanti lib check</code> para comprobar que todo está bien.</p>
 <h2 id="safety"><a href="#safety">Lo que un agente no puede estropear</a></h2>
 <ul>
 <li>Los comandos de <code>lanti</code> nunca cambian el PDF de un artículo. Las ediciones van a una copia, y ningún resultado puede sustituir los archivos que Lanti guarda junto a un artículo.</li>

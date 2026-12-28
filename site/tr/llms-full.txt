@@ -71,7 +71,7 @@ Lanti birkaç şey sorar. Hepsini Return tuşuyla geçebilir, sonra Ayarlar’da
 2. **Görünüm.** Dil, açık veya koyu görünüm ve bir renk.
 3. **Kitaplığınızın yeri.** Başka bir yer seçmezseniz Belgeler’deki `Lanti` klasörü. Seçtiğiniz klasörde zaten bir kitaplık varsa Lanti onu kullanır. Burada PDF’lerin otomatik tanınıp tanınmayacağı da sorulur; bu özellik [PDF’lerin ilk sayfalarını Zotero’nun hizmetine gönderir](https://lanti.reify.ing/tr/docs/privacy/).
 4. **Zotero kitaplığınız**, bu bilgisayarda varsa: Hemen [Lanti’ye kopyalayabilir](https://lanti.reify.ing/tr/docs/zotero/) ya da bu adımı atlayıp sonra Dosya menüsünden yapabilirsiniz.
-5. **Bilgisayarınızla bağlantısı.** PDF’lerin, `.bib` ve `.ris` dosyalarının Lanti ile açılıp açılmayacağı, `lanti` komutunun ve yapay zekâ aracılarına yönelik yönergelerin yüklenip yüklenmeyeceği ve macOS’ta Lanti’nin arka planda kalıp kalmayacağı.
+5. **Bilgisayarınızla bağlantısı.** PDF’lerin, `.bib` ve `.ris` dosyalarının Lanti ile açılıp açılmayacağı, `lanti` komutunun ve yapay zekâ aracılarına yönelik yönergelerin yüklenip yüklenmeyeceği ve Lanti’nin arka planda kalıp kalmayacağı.
 
 ### İlk makalenizi ekleyin
 
@@ -144,7 +144,7 @@ lanti lib import zotero
 ### Gelmeyenler
 
 - Zotero’nun çöp kutusundaki öğeler ve RSS akışları.
-- Zotero’ya kendi eklediğiniz atıf stilleri. Lanti [11.000’den fazla stille](https://lanti.reify.ing/tr/docs/styles/) gelir. Başka birini eklemek için `.csl` dosyasını pencereye bırakın.
+- Zotero’ya kendi eklediğiniz atıf stilleri. Lanti [11.000’den fazla stille](https://lanti.reify.ing/tr/docs/styles/) gelir. Başka birini eklemek için `.csl` dosyasını stil seçtiğiniz pencereye bırakın.
 - Bulunamayan dosyalar. Öğe yine gelir, eksik dosya sonuçta belirtilir. [Sonradan ekleyebilirsiniz](#again).
 - Kitaplığınızda zaten olan makaleler; bunlar DOI’ye veya arXiv kimliğine, kitaplar ISBN’ye göre saptanır. Komut satırında `--force` bunları da getirir.
 
@@ -198,7 +198,7 @@ Başka bir yazılımdan veya veri tabanından dışa aktarılmış bir dosyayı 
 - **Kütüphane katalogları:** MARC, MARCXML, MAB2, MODS, METS
 - **Diğerleri:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, DataCite ve OpenAlex’in JSON’u, tarayıcıdan dışa aktarılan yer imleri
 
-BibTeX’teki atıf anahtarları mümkün olduğunca korunur. Dosyalar UTF-8 olmalıdır. Kaynakça dosyasından eklerken internete bağlanılmaz ve PDF indirilmez. Dosyada kitaplıkta karşılığı olmayan alanlar varsa Lanti dışarıda bıraktıklarını tek tek söyler.
+BibTeX’teki atıf anahtarları mümkün olduğunca korunur. Dosyalar UTF-8 veya UTF-16 olmalıdır. Kaynakça dosyasından eklerken internete bağlanılmaz ve PDF indirilmez. Dosyada kitaplıkta karşılığı olmayan alanlar varsa Lanti dışarıda bıraktıklarını tek tek söyler.
 
 ### Eklemeden açın
 
@@ -219,7 +219,8 @@ Bu dosyaları çift tıklayarak açmak için “Ayarlar › Genel” bölümünd
 
 Bir PDF tanınamazsa ya da eklediğiniz sırada çevrimdışıysanız PDF yine eklenir ve “Tamamlanacak” olarak işaretlenir. Öğeyi seçin, sonra:
 
-- yeniden aramak için “Yeniden dene”yi tıklayın veya
+- yeniden aramak için “Yeniden dene”yi tıklayın,
+- DOI’sini bulup DOI alanına yazın ve “Yeniden dene”yi tıklayın veya
 - bilgileri kendiniz doldurun.
 
 DOI, arXiv kimliği ve ISBN için internet gerekir. Çevrimdışıysanız hiçbir şey eklenmez, daha sonra “Yeniden dene”yi tıklayabilirsiniz.
@@ -286,7 +287,7 @@ Sayfada uzantının okuyabildiği bir makale yoksa “Web sayfası olarak kaydet
 
 ### Pencereyi açmadan kaydetme
 
-“Ayarlar › Genel” bölümünde “Arka planda kal”ı açın. Böylece Lanti’nin penceresini kapattıktan sonra da tarayıcıdan kaydedebilirsiniz. Lanti oturum açtığınızda başlar; menü çubuğunda veya sistem tepsisinde bir simgesi olur, oradan çıkabilirsiniz.
+“Ayarlar › Genel” bölümünde “Arka planda kal”ı açın. Böylece Lanti’nin penceresini kapattıktan sonra da tarayıcıdan kaydedebilirsiniz. Lanti oturum açtığınızda başlar; menü çubuğunda veya sistem tepsisinde bir simgesi olur, oradan çıkabilirsiniz. Tepsi simgelerini göstermeyen bir Linux masaüstünde (örneğin bunun için eklentisi olmayan GNOME’da) Lanti yine son penceresiyle birlikte kapanır.
 
 ### Zotero’nun uzantısıyla birlikte
 
@@ -392,7 +393,7 @@ Bir makaleyi açmak için çift tıklayın. Eklediğiniz her şey hemen kaydedil
 
 ### Okuma rafı
 
-Raf, ikinci sekmedir. Önce okumakta olduğunuz makaleler kaldığınız sayfayla, ardından henüz açmadığınız yeniler durur. Her projenin bir satırı vardır. Kaldığınız yere dönmek için makaleyi tıklayın.
+Raf, ikinci sekmedir. Önce okumakta olduğunuz makaleler kaldığınız sayfayla, ardından henüz açmadığınız yeniler durur. Her projenin bir satırı vardır; hiçbir projede olmayan PDF’ler en üstte ayrı bir satırdadır. Kaldığınız yere dönmek için makaleyi tıklayın.
 
 Bir makale, açtığınız anda okunuyor sayılır. Bitirdiğinizde makaleye sağ tıklayıp “Okundu olarak işaretle”yi seçin, raftan kalkar.
 
@@ -906,7 +907,7 @@ lanti lib style search nature
 
 ### Dosyaları okuma ve yazma
 
-`lanti lib tag` makalelere etiket verir, etiketleri kaldırır ve yeniden adlandırır. Künye bilgilerini değiştirmek ya da not yazmak için ayrı komutlar yoktur. Aracılar [proje klasöründeki](https://lanti.reify.ing/tr/docs/files/) dosyaları doğrudan düzenler, sonra her şeyin yolunda olduğundan emin olmak için `lanti lib check` komutunu çalıştırır.
+`lanti lib tag` makalelere etiket verir, etiketleri kaldırır ve yeniden adlandırır; `lanti lib file edit` ise bir `ref.bib` dosyasındaki künye bilgilerini değiştirir. Not yazmak için ayrı bir komut yoktur. Aracılar [proje klasöründeki](https://lanti.reify.ing/tr/docs/files/) dosyaları doğrudan düzenler, sonra her şeyin yolunda olduğundan emin olmak için `lanti lib check` komutunu çalıştırır.
 
 ### Aracıların bozamayacağı şeyler
 
@@ -935,7 +936,7 @@ Artık bu klasörde veya altındaki herhangi bir yerde çalıştırdığınız k
 |---|---|
 | `lanti lib add KAYNAK…` | Makale ekler: PDF’ler, DOI’ler, arXiv kimlikleri, ISBN’ler, adresler, kaynakça dosyaları |
 | `lanti lib list` | Makaleleri listeler; isterseniz koleksiyona, etikete, yazara, yayın yerine, tarihe, okuma durumuna ve başka ölçütlere göre |
-| `lanti lib search SÖZCÜKLER…` | Başlıklarda, yazarlarda, yıllarda, yayın yerlerinde, etiketlerde ve atıf anahtarlarında arar |
+| `lanti lib search SÖZCÜKLER…` | Başlıklarda, yazarlarda, editörlerde, yıllarda, yayın yerlerinde, yayıncılarda, etiketlerde ve atıf anahtarlarında arar |
 | `lanti lib show KEY` | Bir makaleyle ilgili her şeyi gösterir |
 | `lanti lib shelf` | Okuma rafı: okuduklarınız ve yeniler |
 | `lanti lib bib` | Projenin tamamının ya da yalnızca adı verilen makalelerin BibTeX’i; başka biçim için `--to ris`, `csl-json` veya `endnote-xml` |
@@ -982,7 +983,7 @@ Tek başına, projesiz bir `.bib`, RIS veya başka bir kaynakça dosyası için.
 | `lanti lib file rekey DOSYA.bib` | Kayıtlara Lanti’ninkiler gibi atıf anahtarları verir; `--dry-run` yalnızca listeler |
 | `lanti lib file edit DOSYA.bib KEY --set year=2017` | Bir alanı değiştirir, dosyada başka hiçbir şeye dokunmaz |
 | `lanti lib file duplicates DOSYA` | Dosyada birden çok kez bulunan makaleler |
-| `lanti default-app` | PDF ve kaynakça dosyalarını hangi uygulamanın açtığı; `--set bib,ris` Lanti’yi seçer |
+| `lanti default-app` | PDF ve kaynakça dosyalarını hangi uygulamanın açtığı; `--set bib,ris` Lanti’yi seçer (Windows’ta ayarlar açılır ve seçimi siz yaparsınız) |
 
 ### Atıflar ve kaynakçalar
 
@@ -1053,7 +1054,7 @@ Uygulamayla gelen komut, uygulamayla birlikte güncellenir. Komutu tek başına 
 | Çıkış kodu | Anlamı |
 |---|---|
 | 0 | Başarılı |
-| 1 | Çalıştı ama yanıt olumsuz: makale zaten var veya tanınamadı, `grep` hiçbir şey bulamadı, `lib check` veya `lib style check` hata buldu, `--strict` ile yapılan dönüştürmede bilgi kaybolacaktı ya da yeniden adlandırma, taşıma veya silme yapıldı ama ona giden bir bağlantı düzeltilemedi |
+| 1 | Çalıştı ama yanıt olumsuz: makale zaten var veya tanınamadı, `grep` veya `lib style search` hiçbir şey bulamadı, `lib cite` için atıf yapılacak bir şey yoktu, `lib check` veya `lib style check` hata buldu, `--strict` ile yapılan dönüştürmede bilgi kaybolacaktı ya da yeniden adlandırma, taşıma veya silme yapıldı ama ona giden bir bağlantı düzeltilemedi |
 | 2 | Yanlış seçenekler ya da böyle bir proje, öğe veya koleksiyon yok |
 | 3 | Bir dosya okunamadı veya yazılamadı ya da başka bir program projeyi sürekli değiştirdi |
 | 4 | Bir dosya bozuk veya anlamsız |
@@ -1226,7 +1227,7 @@ Hayır. Lanti, AGPL-3.0 lisanslı açık kaynak bir yazılımdır ve bütün öz
 
 ### Bir makale tanınmadı. Ne yapmalıyım?
 
-Makale “Tamamlanacak” olarak işaretlenir. En hızlı yol, makalenin DOI’sini veya arXiv kimliğini bulup yapıştırmak, PDF’yi yeni öğenin üzerine sürüklemek ve tanınmayanı silmektir. Bilgileri kendiniz de doldurabilirsiniz.
+Makale “Tamamlanacak” olarak işaretlenir. En hızlı yol, makalenin DOI’sini bulup öğenin DOI alanına yazmak ve “Yeniden dene”yi tıklamaktır. Makale arXiv’deyse adresini URL alanına yazın. Bilgileri kendiniz de doldurabilirsiniz.
 
 ### Ek açıklamadaki “Konumu Bulunamadı” ne demek?
 

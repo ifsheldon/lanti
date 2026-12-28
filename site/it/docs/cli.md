@@ -19,7 +19,7 @@ Da qui in poi i comandi che esegui in questa cartella, o in una qualsiasi al suo
 |---|---|
 | `lanti lib add COSA…` | Aggiunge articoli: PDF, DOI, ID arXiv, ISBN, indirizzi, file di riferimenti |
 | `lanti lib list` | Elenca gli articoli, se vuoi per raccolta, tag, autore, rivista o convegno, data, stato di lettura e altro |
-| `lanti lib search PAROLE…` | Cerca in titoli, autori, anni, riviste e convegni, tag e chiavi di citazione |
+| `lanti lib search PAROLE…` | Cerca in titoli, autori, curatori, anni, riviste e convegni, editori, tag e chiavi di citazione |
 | `lanti lib show KEY` | Tutto su un articolo |
 | `lanti lib shelf` | Lo scaffale di lettura: che cosa stai leggendo e che cosa c’è di nuovo |
 | `lanti lib bib` | Il BibTeX di tutto il progetto, o dei soli articoli indicati; per un altro formato, `--to ris`, `csl-json` o `endnote-xml` |
@@ -66,7 +66,7 @@ Un file `.bib`, RIS o un altro file di riferimenti preso da solo, senza un proge
 | `lanti lib file rekey FILE.bib` | Dà alle voci chiavi di citazione come quelle di Lanti; `--dry-run` le elenca soltanto |
 | `lanti lib file edit FILE.bib KEY --set year=2017` | Cambia un campo, e nient’altro nel file |
 | `lanti lib file duplicates FILE` | Gli articoli che vi compaiono più di una volta |
-| `lanti default-app` | Quale app apre i PDF e i file di riferimenti; con `--set bib,ris` diventa Lanti |
+| `lanti default-app` | Quale app apre i PDF e i file di riferimenti; con `--set bib,ris` diventa Lanti (su Windows si aprono le impostazioni, dove scegli tu) |
 
 ## Citazioni e bibliografie {#cite}
 
@@ -137,7 +137,7 @@ Il comando incluso nell’app si aggiorna con l’app. Se hai installato solo il
 | Codice di uscita | Significato |
 |---|---|
 | 0 | Ha funzionato |
-| 1 | È stato eseguito, e la risposta è no: l’articolo c’è già o non si può identificare, `grep` non ha trovato nulla, `lib check` o `lib style check` ha trovato errori, una conversione con `--strict` farebbe perdere dati, oppure un elemento è stato rinominato, spostato o eliminato ma non è stato possibile correggere un collegamento che vi rimandava |
+| 1 | È stato eseguito, e la risposta è no: l’articolo c’è già o non si può identificare, `grep` o `lib style search` non ha trovato nulla, `lib cite` non aveva nulla da citare, `lib check` o `lib style check` ha trovato errori, una conversione con `--strict` farebbe perdere dati, oppure un elemento è stato rinominato, spostato o eliminato ma non è stato possibile correggere un collegamento che vi rimandava |
 | 2 | Opzioni sbagliate, oppure progetto, elemento o raccolta inesistente |
 | 3 | Non è stato possibile leggere o scrivere un file, oppure un altro programma continuava a modificare il progetto |
 | 4 | Un file è danneggiato o non ha senso |

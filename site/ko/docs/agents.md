@@ -69,7 +69,7 @@ lanti lib style search nature
 
 ## 파일 읽고 쓰기 {#files}
 
-태그는 `lanti lib tag`로 붙이거나 떼고, 이름도 바꿀 수 있습니다. 세부 정보를 바꾸거나 메모를 쓰는 명령은 없습니다. 에이전트가 [프로젝트 폴더](/ko/docs/files/)의 파일을 직접 편집한 다음 `lanti lib check`를 실행해 문제가 없는지 확인합니다.
+태그는 `lanti lib tag`로 붙이거나 떼고, 이름도 바꿀 수 있습니다. `ref.bib`의 내용은 `lanti lib file edit`로 바꿉니다. 메모를 쓰는 명령은 없습니다. 에이전트가 [프로젝트 폴더](/ko/docs/files/)의 파일을 직접 편집한 다음 `lanti lib check`를 실행해 문제가 없는지 확인합니다.
 
 ## 에이전트가 망가뜨릴 수 없는 것 {#safety}
 

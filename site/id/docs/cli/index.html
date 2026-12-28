@@ -123,7 +123,7 @@ lanti lib init --gitignore</code></pre>
 <tbody>
 <tr><td><code>lanti lib add SUMBER…</code></td><td>Menambahkan makalah: PDF, DOI, ID arXiv, ISBN, alamat web, file referensi</td></tr>
 <tr><td><code>lanti lib list</code></td><td>Menampilkan daftar makalah, bisa disaring menurut koleksi, tag, penulis, jurnal atau konferensi, tanggal, status baca, dan lainnya</td></tr>
-<tr><td><code>lanti lib search KATA…</code></td><td>Mencari judul, penulis, tahun, jurnal atau konferensi, tag, dan kunci sitasi</td></tr>
+<tr><td><code>lanti lib search KATA…</code></td><td>Mencari judul, penulis, editor, tahun, jurnal atau konferensi, penerbit, tag, dan kunci sitasi</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Semua informasi tentang satu makalah</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>Rak baca: yang sedang Anda baca dan yang baru</td></tr>
 <tr><td><code>lanti lib bib</code></td><td>BibTeX seluruh proyek, atau hanya makalah yang disebutkan; untuk format lain, <code><span>--to</span> ris</code>, <code>csl-json</code>, atau <code>endnote-xml</code></td></tr>
@@ -163,7 +163,7 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file rekey FILE.bib</code></td><td>Memberi entrinya kunci sitasi seperti kunci Lanti; <code><span>--dry-run</span></code> hanya menampilkan daftarnya</td></tr>
 <tr><td><code>lanti lib file edit FILE.bib KEY <span>--set</span> year=2017</code></td><td>Mengubah satu bidang, tanpa mengubah bagian lain di file</td></tr>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>Makalah yang muncul lebih dari sekali di dalamnya</td></tr>
-<tr><td><code>lanti default-app</code></td><td>Aplikasi yang membuka PDF dan file referensi; <code><span>--set</span> bib,ris</code> menjadikannya Lanti</td></tr>
+<tr><td><code>lanti default-app</code></td><td>Aplikasi yang membuka PDF dan file referensi; <code><span>--set</span> bib,ris</code> menjadikannya Lanti (di Windows, pengaturan terbuka dan Anda yang memilih)</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">Sitasi dan daftar pustaka</a></h2>
 <p>Makalah di pustaka Anda, ditulis dalam sebuah <a href="/id/docs/styles/">gaya sitasi</a>.</p>
@@ -222,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Kode keluar</th><th>Artinya</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Berhasil</td></tr>
-<tr><td>1</td><td>Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, <code>grep</code> tidak menemukan apa pun, <code>lib check</code> atau <code>lib style check</code> menemukan kesalahan, konversi dengan <code><span>--strict</span></code> akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki</td></tr>
+<tr><td>1</td><td>Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, <code>grep</code> atau <code>lib style search</code> tidak menemukan apa pun, <code>lib cite</code> tidak punya apa pun untuk disitasi, <code>lib check</code> atau <code>lib style check</code> menemukan kesalahan, konversi dengan <code><span>--strict</span></code> akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki</td></tr>
 <tr><td>2</td><td>Opsi salah, atau proyek, item, atau koleksi itu tidak ada</td></tr>
 <tr><td>3</td><td>File tidak dapat dibaca atau ditulis, atau program lain terus mengubah proyek</td></tr>
 <tr><td>4</td><td>File rusak atau isinya tidak dapat dipahami</td></tr>

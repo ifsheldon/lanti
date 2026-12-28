@@ -44,7 +44,7 @@ Trascina un file esportato da un altro programma o da una banca dati, oppure inc
 - **Cataloghi di biblioteche:** MARC, MARCXML, MAB2, MODS, METS
 - **Altri:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON di DataCite e OpenAlex, segnalibri esportati da un browser
 
-Le chiavi di citazione presenti nel BibTeX vengono mantenute quando è possibile. I file devono essere in UTF-8. Aggiungere da un file di riferimenti non richiede la rete e non scarica PDF. Se un file ha campi che la libreria non sa dove mettere, Lanti ti dice quali ha tralasciato.
+Le chiavi di citazione presenti nel BibTeX vengono mantenute quando è possibile. I file devono essere in UTF-8 o UTF-16. Aggiungere da un file di riferimenti non richiede la rete e non scarica PDF. Se un file ha campi che la libreria non sa dove mettere, Lanti ti dice quali ha tralasciato.
 
 ## Aprire senza aggiungere {#open-file}
 
@@ -65,7 +65,8 @@ Scegli un tipo in “File › Nuovo elemento”, per esempio articolo di rivista
 
 Se un PDF non viene riconosciuto, o se sei offline quando lo aggiungi, viene aggiunto lo stesso e segnato come “Da completare”. Selezionalo, poi:
 
-- fai clic su “Riprova” per cercarlo di nuovo, oppure
+- fai clic su “Riprova” per cercarlo di nuovo,
+- trova il suo DOI, scrivilo nel campo DOI e fai clic su “Riprova”, oppure
 - compila tu i dati.
 
 Per un DOI, un ID arXiv o un ISBN serve la rete. Se sei offline non viene aggiunto nulla, e puoi fare clic su “Riprova” più tardi.

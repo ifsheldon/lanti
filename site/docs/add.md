@@ -44,7 +44,7 @@ Drag in a file exported from other software or a database, or paste its contents
 - **Library catalogues:** MARC, MARCXML, MAB2, MODS, METS
 - **Others:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON from DataCite and OpenAlex, bookmarks exported from a browser
 
-Citation keys in BibTeX are kept where they can be. Files need to be in UTF-8. Adding from a reference file doesn’t go online or download PDFs. If a file has fields the library has no place for, Lanti names those it left out.
+Citation keys in BibTeX are kept where they can be. Files need to be in UTF-8 or UTF-16. Adding from a reference file doesn’t go online or download PDFs. If a file has fields the library has no place for, Lanti names those it left out.
 
 ## Open without adding {#open-file}
 
@@ -65,7 +65,8 @@ Choose a kind under “File › New item”, such as journal article, book or Ph
 
 If a PDF isn’t recognised, or you’re offline when you add it, it’s added all the same and marked “To be completed”. Select it, then:
 
-- click “Try again” to look it up once more, or
+- click “Try again” to look it up once more,
+- find its DOI, type it into the DOI field and click “Try again”, or
 - fill in the details yourself.
 
 A DOI, arXiv ID or ISBN needs the network. If you’re offline, nothing is added, and you can click “Try again” later.

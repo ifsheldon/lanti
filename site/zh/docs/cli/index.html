@@ -124,7 +124,7 @@ lanti lib init --gitignore</code></pre>
 <tbody>
 <tr><td><code>lanti lib add 编号或文件…</code></td><td>添加论文：PDF、DOI、arXiv 号、ISBN、网址、文献文件</td></tr>
 <tr><td><code>lanti lib list</code></td><td>列出论文，可以按集合、标签、作者、刊物、日期、阅读状态等筛选</td></tr>
-<tr><td><code>lanti lib search 词…</code></td><td>按标题、作者、年份、刊物、标签、引用键搜索</td></tr>
+<tr><td><code>lanti lib search 词…</code></td><td>按标题、作者、编者、年份、刊物、出版方、标签、引用键搜索</td></tr>
 <tr><td><code>lanti lib show 键</code></td><td>一篇论文的全部信息</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>阅读架：正在读的和还没读的</td></tr>
 <tr><td><code>lanti lib bib</code></td><td>整个项目的 BibTeX，给了键就只有那几篇；要别的格式，加 <code><span>--to</span> ris</code>、<code>csl-json</code> 或 <code>endnote-xml</code></td></tr>
@@ -164,7 +164,7 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file rekey 文件.bib</code></td><td>按兰亭的惯例改引用键；加 <code><span>--dry-run</span></code> 只列出来</td></tr>
 <tr><td><code>lanti lib file edit 文件.bib 引用键 <span>--set</span> year=2017</code></td><td>改一个字段，文件别处不动</td></tr>
 <tr><td><code>lanti lib file duplicates 文件</code></td><td>找出重复的论文</td></tr>
-<tr><td><code>lanti default-app</code></td><td>PDF 和文献文件由哪个程序打开；<code><span>--set</span> bib,ris</code> 设成兰亭</td></tr>
+<tr><td><code>lanti default-app</code></td><td>PDF 和文献文件由哪个程序打开；<code><span>--set</span> bib,ris</code> 设成兰亭（在 Windows 上会打开系统设置，由你来选）</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">引用和参考文献表</a></h2>
 <p>把文献库里的论文按某种<a href="/zh/docs/styles/">引文样式</a>排出来。</p>
@@ -223,7 +223,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>退出码</th><th>意思</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>成功</td></tr>
-<tr><td>1</td><td>跑完了，但结果是“不行”：已经有这篇、认不出是哪篇、<code>grep</code> 没找到、<code>lib check</code> 或 <code>lib style check</code> 查出错误，加了 <code><span>--strict</span></code> 的转换会丢内容，或者改名、移动、删除做完了，但有指向它的链接改不对</td></tr>
+<tr><td>1</td><td>跑完了，但结果是“不行”：已经有这篇、认不出是哪篇、<code>grep</code> 或 <code>lib style search</code> 没找到、<code>lib cite</code> 没有可引用的条目、<code>lib check</code> 或 <code>lib style check</code> 查出错误，加了 <code><span>--strict</span></code> 的转换会丢内容，或者改名、移动、删除做完了，但有指向它的链接改不对</td></tr>
 <tr><td>2</td><td>参数不对，或者找不到项目、条目或集合</td></tr>
 <tr><td>3</td><td>读写文件失败，或者一直有别的程序在改这个项目</td></tr>
 <tr><td>4</td><td>文件读不懂或损坏</td></tr>

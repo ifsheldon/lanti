@@ -50,7 +50,7 @@ Si une page ne contient aucun article que l’extension sache lire, choisissez �
 
 ## Enregistrer sans ouvrir la fenêtre {#background}
 
-Activez « Rester en arrière-plan » dans « Réglages › Général ». Vous pourrez alors enregistrer depuis le navigateur même après avoir fermé la fenêtre de Lanti. Il démarre à l’ouverture de votre session, avec une icône dans la barre des menus ou la zone de notification, d’où vous pouvez le quitter.
+Activez « Rester en arrière-plan » dans « Réglages › Général ». Vous pourrez alors enregistrer depuis le navigateur même après avoir fermé la fenêtre de Lanti. Il démarre à l’ouverture de votre session, avec une icône dans la barre des menus ou la zone de notification, d’où vous pouvez le quitter. Sur un bureau Linux qui n’affiche pas d’icônes de notification, comme GNOME sans extension pour cela, Lanti se ferme toujours avec sa dernière fenêtre.
 
 ## À côté de l’extension de Zotero {#with-zotero}
 

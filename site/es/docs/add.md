@@ -44,7 +44,7 @@ Arrastra un archivo exportado de otro programa o de una base de datos, o pega su
 - **Catálogos de bibliotecas:** MARC, MARCXML, MAB2, MODS, METS
 - **Otros:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON de DataCite y OpenAlex, marcadores exportados de un navegador
 
-Las claves de cita del BibTeX se conservan cuando es posible. Los archivos tienen que estar en UTF-8. Al añadir desde un archivo de referencias, Lanti no se conecta a internet ni descarga PDF. Si un archivo tiene campos que no caben en la biblioteca, Lanti te dice cuáles ha dejado fuera.
+Las claves de cita del BibTeX se conservan cuando es posible. Los archivos tienen que estar en UTF-8 o UTF-16. Al añadir desde un archivo de referencias, Lanti no se conecta a internet ni descarga PDF. Si un archivo tiene campos que no caben en la biblioteca, Lanti te dice cuáles ha dejado fuera.
 
 ## Abrir sin añadir {#open-file}
 
@@ -65,7 +65,8 @@ Elige un tipo en «Archivo › Nuevo elemento», como artículo de revista, libr
 
 Si un PDF no se reconoce, o no tienes conexión cuando lo añades, se añade igualmente y queda marcado como «Por completar». Selecciónalo y luego:
 
-- haz clic en «Volver a intentarlo» para volver a buscarlo, o
+- haz clic en «Volver a intentarlo» para volver a buscarlo,
+- busca su DOI, escríbelo en el campo DOI y haz clic en «Volver a intentarlo», o
 - rellena tú los datos.
 
 Un DOI, un identificador de arXiv o un ISBN necesitan conexión. Si no la tienes, no se añade nada, y puedes hacer clic en «Volver a intentarlo» más tarde.

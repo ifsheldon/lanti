@@ -123,7 +123,7 @@ lanti lib init --gitignore</code></pre>
 <tbody>
 <tr><td><code>lanti lib add WHAT…</code></td><td>पेपर जोड़ता है: PDF, DOI, arXiv ID, ISBN, पते, संदर्भ फ़ाइलें</td></tr>
 <tr><td><code>lanti lib list</code></td><td>पेपरों की सूची दिखाता है, चाहें तो संग्रह, टैग, लेखक, प्रकाशन, तारीख, पढ़ने की स्थिति वगैरह के हिसाब से</td></tr>
-<tr><td><code>lanti lib search WORDS…</code></td><td>शीर्षक, लेखक, वर्ष, प्रकाशन, टैग और उद्धरण कुंजियों में खोजता है</td></tr>
+<tr><td><code>lanti lib search WORDS…</code></td><td>शीर्षक, लेखक, संपादक, वर्ष, प्रकाशन, प्रकाशक, टैग और उद्धरण कुंजियों में खोजता है</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>एक पेपर के बारे में सब कुछ</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>पठन शेल्फ़: आप क्या पढ़ रहे हैं और नया क्या है</td></tr>
 <tr><td><code>lanti lib bib</code></td><td>पूरे प्रोजेक्ट का या सिर्फ़ बताए गए पेपरों का BibTeX; दूसरे फ़ॉर्मैट के लिए <code><span>--to</span> ris</code>, <code>csl-json</code> या <code>endnote-xml</code></td></tr>
@@ -163,7 +163,7 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file rekey FILE.bib</code></td><td>उसकी प्रविष्टियों को Lanti जैसी उद्धरण कुंजियाँ देता है; <code><span>--dry-run</span></code> सिर्फ़ सूची दिखाता है</td></tr>
 <tr><td><code>lanti lib file edit FILE.bib KEY <span>--set</span> year=2017</code></td><td>एक फ़ील्ड बदलता है, फ़ाइल में और कुछ नहीं</td></tr>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>वे पेपर जो उसमें एक से ज़्यादा बार हैं</td></tr>
-<tr><td><code>lanti default-app</code></td><td>PDF और संदर्भ फ़ाइलें किस ऐप में खुलती हैं; <code><span>--set</span> bib,ris</code> से Lanti में खुलने लगती हैं</td></tr>
+<tr><td><code>lanti default-app</code></td><td>PDF और संदर्भ फ़ाइलें किस ऐप में खुलती हैं; <code><span>--set</span> bib,ris</code> से Lanti में खुलने लगती हैं (Windows पर सेटिंग्स खुलती हैं, जहाँ आप खुद चुनते हैं)</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">उद्धरण और संदर्भ सूचियाँ</a></h2>
 <p>आपकी लाइब्रेरी के पेपर, किसी <a href="/hi/docs/styles/">उद्धरण शैली</a> में लिखे हुए।</p>
@@ -222,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>एग्ज़िट कोड</th><th>मतलब</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>काम हो गया</td></tr>
-<tr><td>1</td><td>कमांड चला, पर जवाब “नहीं” है: पेपर पहले से मौजूद है या पहचाना नहीं जा सका, <code>grep</code> को कुछ नहीं मिला, <code>lib check</code> या <code>lib style check</code> को गड़बड़ियाँ मिलीं, <code><span>--strict</span></code> के साथ फ़ॉर्मैट बदलने पर कुछ जानकारी छूट जाती, या नाम बदलना, ले जाना या मिटाना हो गया पर उसका कोई लिंक ठीक नहीं किया जा सका</td></tr>
+<tr><td>1</td><td>कमांड चला, पर जवाब “नहीं” है: पेपर पहले से मौजूद है या पहचाना नहीं जा सका, <code>grep</code> या <code>lib style search</code> को कुछ नहीं मिला, <code>lib cite</code> के पास उद्धृत करने को कुछ नहीं था, <code>lib check</code> या <code>lib style check</code> को गड़बड़ियाँ मिलीं, <code><span>--strict</span></code> के साथ फ़ॉर्मैट बदलने पर कुछ जानकारी छूट जाती, या नाम बदलना, ले जाना या मिटाना हो गया पर उसका कोई लिंक ठीक नहीं किया जा सका</td></tr>
 <tr><td>2</td><td>गलत विकल्प, या ऐसा कोई प्रोजेक्ट, आइटम या संग्रह नहीं है</td></tr>
 <tr><td>3</td><td>कोई फ़ाइल पढ़ी या लिखी नहीं जा सकी, या कोई दूसरा प्रोग्राम प्रोजेक्ट को लगातार बदल रहा था</td></tr>
 <tr><td>4</td><td>कोई फ़ाइल खराब है या उसका कोई मतलब नहीं निकलता</td></tr>

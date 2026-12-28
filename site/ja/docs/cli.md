@@ -19,7 +19,7 @@ lanti lib init --gitignore
 |---|---|
 | `lanti lib add WHAT…` | 論文を追加する。PDF、DOI、arXiv ID、ISBN、アドレス、文献ファイルを指定できます |
 | `lanti lib list` | 論文を一覧する。コレクション、タグ、著者、掲載誌、日付、読書状況などで絞り込めます |
-| `lanti lib search WORDS…` | タイトル、著者、年、掲載誌、タグ、引用キーを検索する |
+| `lanti lib search WORDS…` | タイトル、著者、編者、年、掲載誌、出版社、タグ、引用キーを検索する |
 | `lanti lib show KEY` | 1本の論文の情報をすべて表示する |
 | `lanti lib shelf` | リーディングリストを表示する。読んでいる途中の論文と新しい論文です |
 | `lanti lib bib` | プロジェクト全体、または指定した論文のBibTeXを出力する。別の形式にするには`--to ris`、`csl-json`、`endnote-xml` |
@@ -66,7 +66,7 @@ lanti lib bib -o references.bib
 | `lanti lib file rekey FILE.bib` | エントリにLantiと同じ形の引用キーを付ける。`--dry-run`なら一覧を表示するだけです |
 | `lanti lib file edit FILE.bib KEY --set year=2017` | フィールドを1つ変更する。ファイルのほかの部分は変わりません |
 | `lanti lib file duplicates FILE` | 重複している論文を探す |
-| `lanti default-app` | PDFと文献ファイルを開くアプリを表示する。`--set bib,ris`でLantiに変更できます |
+| `lanti default-app` | PDFと文献ファイルを開くアプリを表示する。`--set bib,ris`でLantiに変更できます（Windowsでは設定が開くので、そこで選びます） |
 
 ## 引用と参考文献リスト {#cite}
 
@@ -137,7 +137,7 @@ tail "$(lanti paths app-log)"
 | 終了コード | 意味 |
 |---|---|
 | 0 | 成功 |
-| 1 | 実行はできたが、答えは「いいえ」。論文がすでにある、または特定できない、`grep`で何も見つからない、`lib check`か`lib style check`でエラーが見つかった、`--strict`付きの変換で情報が失われる、名前の変更・移動・削除はできたが、それを指すリンクを直せなかった |
+| 1 | 実行はできたが、答えは「いいえ」。論文がすでにある、または特定できない、`grep`か`lib style search`で何も見つからない、`lib cite`で引用する項目がない、`lib check`か`lib style check`でエラーが見つかった、`--strict`付きの変換で情報が失われる、名前の変更・移動・削除はできたが、それを指すリンクを直せなかった |
 | 2 | オプションの間違い、または指定したプロジェクト、項目、コレクションがない |
 | 3 | ファイルの読み書きができない、またはほかのプログラムがプロジェクトを変更し続けている |
 | 4 | ファイルが壊れているか、内容を解釈できない |

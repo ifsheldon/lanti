@@ -123,7 +123,7 @@ lanti lib init --gitignore</code></pre>
 <tbody>
 <tr><td><code>lanti lib add ITEM…</code></td><td>Adiciona artigos: PDFs, DOIs, IDs do arXiv, ISBNs, endereços, arquivos de referências</td></tr>
 <tr><td><code>lanti lib list</code></td><td>Lista os artigos; se quiser, por coleção, etiqueta, autor, periódico ou evento, data, status de leitura e mais</td></tr>
-<tr><td><code>lanti lib search PALAVRAS…</code></td><td>Busca em títulos, autores, anos, periódicos e eventos, etiquetas e chaves de citação</td></tr>
+<tr><td><code>lanti lib search PALAVRAS…</code></td><td>Busca em títulos, autores, organizadores, anos, periódicos e eventos, editoras, etiquetas e chaves de citação</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Tudo sobre um artigo</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>A estante de leitura: o que você está lendo e o que há de novo</td></tr>
 <tr><td><code>lanti lib bib</code></td><td>O BibTeX do projeto inteiro, ou só dos artigos indicados; para outro formato, <code><span>--to</span> ris</code>, <code>csl-json</code> ou <code>endnote-xml</code></td></tr>
@@ -163,7 +163,7 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file rekey ARQUIVO.bib</code></td><td>Dá às entradas chaves de citação como as do Lanti; <code><span>--dry-run</span></code> só as lista</td></tr>
 <tr><td><code>lanti lib file edit ARQUIVO.bib KEY <span>--set</span> year=2017</code></td><td>Altera um campo e nada mais no arquivo</td></tr>
 <tr><td><code>lanti lib file duplicates ARQUIVO</code></td><td>Artigos que aparecem nele mais de uma vez</td></tr>
-<tr><td><code>lanti default-app</code></td><td>Qual app abre arquivos PDF e de referências; <code><span>--set</span> bib,ris</code> define o Lanti</td></tr>
+<tr><td><code>lanti default-app</code></td><td>Qual app abre arquivos PDF e de referências; <code><span>--set</span> bib,ris</code> define o Lanti (no Windows, abre as configurações, onde você escolhe)</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">Citações e bibliografias</a></h2>
 <p>Artigos da sua biblioteca, escritos em um <a href="/pt-br/docs/styles/">estilo de citação</a>.</p>
@@ -222,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Código de saída</th><th>Significado</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Deu certo</td></tr>
-<tr><td>1</td><td>O comando rodou, e a resposta é não: o artigo já está lá ou não pode ser identificado, o <code>grep</code> não encontrou nada, o <code>lib check</code> ou o <code>lib style check</code> encontrou erros, uma conversão com <code><span>--strict</span></code> perderia dados, ou o item foi renomeado, movido ou apagado, mas não foi possível corrigir um link para ele</td></tr>
+<tr><td>1</td><td>O comando rodou, e a resposta é não: o artigo já está lá ou não pode ser identificado, o <code>grep</code> ou o <code>lib style search</code> não encontrou nada, o <code>lib cite</code> não tinha nada para citar, o <code>lib check</code> ou o <code>lib style check</code> encontrou erros, uma conversão com <code><span>--strict</span></code> perderia dados, ou o item foi renomeado, movido ou apagado, mas não foi possível corrigir um link para ele</td></tr>
 <tr><td>2</td><td>Opções inválidas, ou o projeto, o item ou a coleção não existe</td></tr>
 <tr><td>3</td><td>Não foi possível ler ou gravar um arquivo, ou outro programa não parava de alterar o projeto</td></tr>
 <tr><td>4</td><td>Um arquivo está danificado ou não faz sentido</td></tr>

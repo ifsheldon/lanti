@@ -123,7 +123,7 @@ lanti lib init --gitignore</code></pre>
 <tbody>
 <tr><td><code>lanti lib add QUOI…</code></td><td>Ajouter des articles : PDF, DOI, identifiants arXiv, ISBN, adresses, fichiers de références</td></tr>
 <tr><td><code>lanti lib list</code></td><td>Lister les articles, au besoin par collection, étiquette, auteur, revue ou colloque, date, état de lecture, etc.</td></tr>
-<tr><td><code>lanti lib search MOTS…</code></td><td>Chercher dans les titres, auteurs, années, revues et colloques, étiquettes et clés de citation</td></tr>
+<tr><td><code>lanti lib search MOTS…</code></td><td>Chercher dans les titres, auteurs, éditeurs scientifiques, années, revues et colloques, maisons d’édition, étiquettes et clés de citation</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Tout sur un article</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>L’étagère de lecture : vos lectures en cours et les nouveautés</td></tr>
 <tr><td><code>lanti lib bib</code></td><td>Le BibTeX de tout le projet, ou des seuls articles indiqués ; pour un autre format, <code><span>--to</span> ris</code>, <code>csl-json</code> ou <code>endnote-xml</code></td></tr>
@@ -163,7 +163,7 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file rekey FICHIER.bib</code></td><td>Donner à ses entrées des clés de citation comme celles de Lanti ; <code><span>--dry-run</span></code> les liste seulement</td></tr>
 <tr><td><code>lanti lib file edit FICHIER.bib KEY <span>--set</span> year=2017</code></td><td>Modifier un champ, et rien d’autre dans le fichier</td></tr>
 <tr><td><code>lanti lib file duplicates FICHIER</code></td><td>Trouver les articles qui y figurent plusieurs fois</td></tr>
-<tr><td><code>lanti default-app</code></td><td>Voir quelle app ouvre les PDF et les fichiers de références ; <code><span>--set</span> bib,ris</code> choisit Lanti</td></tr>
+<tr><td><code>lanti default-app</code></td><td>Voir quelle app ouvre les PDF et les fichiers de références ; <code><span>--set</span> bib,ris</code> choisit Lanti (sous Windows, les paramètres s’ouvrent et c’est vous qui choisissez)</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">Citations et bibliographies</a></h2>
 <p>Des articles de votre bibliothèque, écrits dans un <a href="/fr/docs/styles/">style de citation</a>.</p>
@@ -222,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Code de sortie</th><th>Signification</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Tout a fonctionné</td></tr>
-<tr><td>1</td><td>La commande s’est exécutée, et la réponse est non : l’article est déjà là ou ne peut pas être identifié, <code>grep</code> n’a rien trouvé, <code>lib check</code> ou <code>lib style check</code> a trouvé des erreurs, une conversion avec <code><span>--strict</span></code> perdrait des informations, ou bien un renommage, un déplacement ou une suppression est fait mais un lien concerné n’a pas pu être corrigé</td></tr>
+<tr><td>1</td><td>La commande s’est exécutée, et la réponse est non : l’article est déjà là ou ne peut pas être identifié, <code>grep</code> ou <code>lib style search</code> n’a rien trouvé, <code>lib cite</code> n’avait rien à citer, <code>lib check</code> ou <code>lib style check</code> a trouvé des erreurs, une conversion avec <code><span>--strict</span></code> perdrait des informations, ou bien un renommage, un déplacement ou une suppression est fait mais un lien concerné n’a pas pu être corrigé</td></tr>
 <tr><td>2</td><td>Options incorrectes, ou projet, élément ou collection inexistants</td></tr>
 <tr><td>3</td><td>Un fichier n’a pas pu être lu ou écrit, ou un autre programme modifiait sans cesse le projet</td></tr>
 <tr><td>4</td><td>Un fichier est endommagé ou incompréhensible</td></tr>

@@ -40,7 +40,7 @@ lanti lib import zotero
 ## Gelmeyenler {#left-out}
 
 - Zotero’nun çöp kutusundaki öğeler ve RSS akışları.
-- Zotero’ya kendi eklediğiniz atıf stilleri. Lanti [11.000’den fazla stille](/tr/docs/styles/) gelir. Başka birini eklemek için `.csl` dosyasını pencereye bırakın.
+- Zotero’ya kendi eklediğiniz atıf stilleri. Lanti [11.000’den fazla stille](/tr/docs/styles/) gelir. Başka birini eklemek için `.csl` dosyasını stil seçtiğiniz pencereye bırakın.
 - Bulunamayan dosyalar. Öğe yine gelir, eksik dosya sonuçta belirtilir. [Sonradan ekleyebilirsiniz](#again).
 - Kitaplığınızda zaten olan makaleler; bunlar DOI’ye veya arXiv kimliğine, kitaplar ISBN’ye göre saptanır. Komut satırında `--force` bunları da getirir.
 

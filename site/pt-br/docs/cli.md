@@ -19,7 +19,7 @@ Os comandos que você executar nessa pasta, ou em qualquer pasta dentro dela, pa
 |---|---|
 | `lanti lib add ITEM…` | Adiciona artigos: PDFs, DOIs, IDs do arXiv, ISBNs, endereços, arquivos de referências |
 | `lanti lib list` | Lista os artigos; se quiser, por coleção, etiqueta, autor, periódico ou evento, data, status de leitura e mais |
-| `lanti lib search PALAVRAS…` | Busca em títulos, autores, anos, periódicos e eventos, etiquetas e chaves de citação |
+| `lanti lib search PALAVRAS…` | Busca em títulos, autores, organizadores, anos, periódicos e eventos, editoras, etiquetas e chaves de citação |
 | `lanti lib show KEY` | Tudo sobre um artigo |
 | `lanti lib shelf` | A estante de leitura: o que você está lendo e o que há de novo |
 | `lanti lib bib` | O BibTeX do projeto inteiro, ou só dos artigos indicados; para outro formato, `--to ris`, `csl-json` ou `endnote-xml` |
@@ -66,7 +66,7 @@ Um arquivo `.bib`, RIS ou de outro formato de referências, por si só, sem proj
 | `lanti lib file rekey ARQUIVO.bib` | Dá às entradas chaves de citação como as do Lanti; `--dry-run` só as lista |
 | `lanti lib file edit ARQUIVO.bib KEY --set year=2017` | Altera um campo e nada mais no arquivo |
 | `lanti lib file duplicates ARQUIVO` | Artigos que aparecem nele mais de uma vez |
-| `lanti default-app` | Qual app abre arquivos PDF e de referências; `--set bib,ris` define o Lanti |
+| `lanti default-app` | Qual app abre arquivos PDF e de referências; `--set bib,ris` define o Lanti (no Windows, abre as configurações, onde você escolhe) |
 
 ## Citações e bibliografias {#cite}
 
@@ -137,7 +137,7 @@ O comando que veio com o app é atualizado junto com ele. Se você instalou só 
 | Código de saída | Significado |
 |---|---|
 | 0 | Deu certo |
-| 1 | O comando rodou, e a resposta é não: o artigo já está lá ou não pode ser identificado, o `grep` não encontrou nada, o `lib check` ou o `lib style check` encontrou erros, uma conversão com `--strict` perderia dados, ou o item foi renomeado, movido ou apagado, mas não foi possível corrigir um link para ele |
+| 1 | O comando rodou, e a resposta é não: o artigo já está lá ou não pode ser identificado, o `grep` ou o `lib style search` não encontrou nada, o `lib cite` não tinha nada para citar, o `lib check` ou o `lib style check` encontrou erros, uma conversão com `--strict` perderia dados, ou o item foi renomeado, movido ou apagado, mas não foi possível corrigir um link para ele |
 | 2 | Opções inválidas, ou o projeto, o item ou a coleção não existe |
 | 3 | Não foi possível ler ou gravar um arquivo, ou outro programa não parava de alterar o projeto |
 | 4 | Um arquivo está danificado ou não faz sentido |

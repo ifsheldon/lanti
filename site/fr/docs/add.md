@@ -44,7 +44,7 @@ Glissez un fichier exporté depuis un autre logiciel ou une base de données, ou
 - **Catalogues de bibliothèques :** MARC, MARCXML, MAB2, MODS, METS
 - **Autres :** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON de DataCite et d’OpenAlex, favoris exportés d’un navigateur
 
-Les clés de citation du BibTeX sont gardées quand c’est possible. Les fichiers doivent être en UTF-8. L’ajout depuis un fichier de références n’utilise pas Internet et ne télécharge pas de PDF. Si un fichier contient des champs que la bibliothèque ne peut pas accueillir, Lanti indique ceux qu’il a laissés de côté.
+Les clés de citation du BibTeX sont gardées quand c’est possible. Les fichiers doivent être en UTF-8 ou en UTF-16. L’ajout depuis un fichier de références n’utilise pas Internet et ne télécharge pas de PDF. Si un fichier contient des champs que la bibliothèque ne peut pas accueillir, Lanti indique ceux qu’il a laissés de côté.
 
 ## Ouvrir sans ajouter {#open-file}
 
@@ -65,7 +65,8 @@ Choisissez un type sous « Fichier › Nouvel élément », comme article de r
 
 Si un PDF n’est pas reconnu, ou si vous êtes hors ligne au moment de l’ajouter, il est ajouté quand même, avec la mention « À compléter ». Sélectionnez-le, puis :
 
-- cliquez sur « Réessayer » pour relancer la recherche, ou
+- cliquez sur « Réessayer » pour relancer la recherche,
+- trouvez son DOI, saisissez-le dans le champ DOI et cliquez sur « Réessayer », ou
 - remplissez les informations vous-même.
 
 Un DOI, un identifiant arXiv ou un ISBN demande une connexion. Hors ligne, rien n’est ajouté, et vous pouvez cliquer sur « Réessayer » plus tard.

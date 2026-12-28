@@ -185,7 +185,7 @@
 - **符号名改用 v0 方案（1.97）。** 回溯和性能分析工具里的函数名写法变了，代码不依赖它。
 - **Cargo 抓 git 依赖默认用 `git` 命令（1.101）。** Rune 等 65 个包来自 git。没装 `git` 时 Cargo 退回内置的实现，给一条警告；以后的版本可能不再退回。`scripts/release-linux.sh` 里编静态 CLI 的 `debian:12` 容器装了 `git`。
 - **表达式上的 `#[cfg]`，去掉它会使语法不成立的，现在在哪个平台上都报错（1.101）。** 原来条件成立的平台能编，别的平台才报错。我们的代码里没有这种写法。
-- **Nix 的包和 shell 用 nixpkgs 的 Rust**，比 `rust-version` 旧时 Cargo 会报错停下。升版本后要等 nixpkgs 也有了，再 `nix flake update`。2026-12-25 锁着的是 1.100.0，nixpkgs 还没有 1.101。
+- **Nix 的包和 shell 用 nixpkgs 的 Rust**，比 `rust-version` 旧时 Cargo 会报错停下。升版本后要等 nixpkgs 也有了，再 `nix flake update`。2026-12-29 nixpkgs 还只有 1.100，所以 `nix build` 现在编不过，两份 README 里都说了。等它有了 1.101，更新 `flake.lock`，再去掉 README 里的那句。
 - **`cargo run` 不再把 `OUT_DIR` 传给运行的程序（1.101）。** 只有各个 `build.rs` 读它，不受影响。
 - **和 `Ord` 有关的几处（`BTreeMap::append` 1.96、`derive(PartialOrd)` 1.98、`Iterator::min`/`max` 1.100）** 只影响 `Ord` 和 `PartialOrd` 写得不一致的类型。我们的代码里没有手写的 `Ord`，全是派生的。
 

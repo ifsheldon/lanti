@@ -19,7 +19,7 @@ lanti lib init --gitignore
 |---|---|
 | `lanti lib add 编号或文件…` | 添加论文：PDF、DOI、arXiv 号、ISBN、网址、文献文件 |
 | `lanti lib list` | 列出论文，可以按集合、标签、作者、刊物、日期、阅读状态等筛选 |
-| `lanti lib search 词…` | 按标题、作者、年份、刊物、标签、引用键搜索 |
+| `lanti lib search 词…` | 按标题、作者、编者、年份、刊物、出版方、标签、引用键搜索 |
 | `lanti lib show 键` | 一篇论文的全部信息 |
 | `lanti lib shelf` | 阅读架：正在读的和还没读的 |
 | `lanti lib bib` | 整个项目的 BibTeX，给了键就只有那几篇；要别的格式，加 `--to ris`、`csl-json` 或 `endnote-xml` |
@@ -66,7 +66,7 @@ lanti lib bib -o references.bib
 | `lanti lib file rekey 文件.bib` | 按兰亭的惯例改引用键；加 `--dry-run` 只列出来 |
 | `lanti lib file edit 文件.bib 引用键 --set year=2017` | 改一个字段，文件别处不动 |
 | `lanti lib file duplicates 文件` | 找出重复的论文 |
-| `lanti default-app` | PDF 和文献文件由哪个程序打开；`--set bib,ris` 设成兰亭 |
+| `lanti default-app` | PDF 和文献文件由哪个程序打开；`--set bib,ris` 设成兰亭（在 Windows 上会打开系统设置，由你来选） |
 
 ## 引用和参考文献表 {#cite}
 
@@ -137,7 +137,7 @@ tail "$(lanti paths app-log)"
 | 退出码 | 意思 |
 |---|---|
 | 0 | 成功 |
-| 1 | 跑完了，但结果是“不行”：已经有这篇、认不出是哪篇、`grep` 没找到、`lib check` 或 `lib style check` 查出错误，加了 `--strict` 的转换会丢内容，或者改名、移动、删除做完了，但有指向它的链接改不对 |
+| 1 | 跑完了，但结果是“不行”：已经有这篇、认不出是哪篇、`grep` 或 `lib style search` 没找到、`lib cite` 没有可引用的条目、`lib check` 或 `lib style check` 查出错误，加了 `--strict` 的转换会丢内容，或者改名、移动、删除做完了，但有指向它的链接改不对 |
 | 2 | 参数不对，或者找不到项目、条目或集合 |
 | 3 | 读写文件失败，或者一直有别的程序在改这个项目 |
 | 4 | 文件读不懂或损坏 |

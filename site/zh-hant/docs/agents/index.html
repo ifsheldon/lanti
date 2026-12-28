@@ -154,7 +154,7 @@ lanti annotate delete @vaswani2017attention --id ID</code></pre>
 lanti lib style search nature</code></pre>
 <p>第一行指令把列出的論文排成參考文獻表，一篇都不寫就是整個專案的。沒有寫 <code><span>--style</span></code> 時用專案指定的樣式，專案沒有指定就用 APA。第二行依名稱找<a href="/zh-hant/docs/styles/">樣式</a>。</p>
 <h2 id="files"><a href="#files">直接讀寫檔案</a></h2>
-<p>加標籤、移除標籤、替標籤改名，用 <code>lanti lib tag</code>。修改書目資訊或寫筆記，沒有專用的指令。AI agent 會直接編輯<a href="/zh-hant/docs/files/">專案資料夾</a>裡的檔案，再執行 <code>lanti lib check</code>，確認一切正常。</p>
+<p>加標籤、移除標籤、替標籤改名，用 <code>lanti lib tag</code>；修改 <code>ref.bib</code> 裡的書目資訊，用 <code>lanti lib file edit</code>。寫筆記沒有專用的指令，AI agent 會直接編輯<a href="/zh-hant/docs/files/">專案資料夾</a>裡的檔案，再執行 <code>lanti lib check</code>，確認一切正常。</p>
 <h2 id="safety"><a href="#safety">AI agent 弄不壞的</a></h2>
 <ul>
 <li><code>lanti</code> 指令絕不會改動論文的 PDF。編輯的結果會寫到副本，輸出的檔案也不能取代蘭亭放在論文旁邊的檔案。</li>

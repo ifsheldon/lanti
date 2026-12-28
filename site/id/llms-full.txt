@@ -71,7 +71,7 @@ Lanti menanyakan beberapa hal. Anda dapat terus menekan Return sampai selesai da
 2. **Tampilan.** Bahasa, terang atau gelap, dan warna.
 3. **Lokasi pustaka.** Folder `Lanti` di Dokumen, kecuali Anda memilih folder lain. Jika folder yang Anda pilih sudah berisi pustaka, Lanti memakai pustaka itu. Lanti juga menanyakan apakah PDF perlu dikenali secara otomatis; untuk itu, [halaman-halaman pertamanya dikirim ke layanan Zotero](https://lanti.reify.ing/id/docs/privacy/).
 4. **Pustaka Zotero Anda**, jika ada di komputer ini: [salin ke Lanti](https://lanti.reify.ing/id/docs/zotero/) sekarang, atau lewati dan lakukan nanti dari menu File.
-5. **Hubungan dengan komputer Anda.** Apakah PDF serta file `.bib` dan `.ris` dibuka dengan Lanti, apakah perintah `lanti` dan petunjuk untuk agen AI diinstal, dan, di macOS, apakah Lanti tetap berjalan di latar belakang.
+5. **Hubungan dengan komputer Anda.** Apakah PDF serta file `.bib` dan `.ris` dibuka dengan Lanti, apakah perintah `lanti` dan petunjuk untuk agen AI diinstal, dan apakah Lanti tetap berjalan di latar belakang.
 
 ### Tambahkan makalah pertama
 
@@ -144,7 +144,7 @@ lanti lib import zotero
 ### Yang tidak ikut
 
 - Item di tempat sampah Zotero, dan feed.
-- Gaya sitasi yang Anda tambahkan sendiri ke Zotero. Lanti sudah membawa [lebih dari 11.000](https://lanti.reify.ing/id/docs/styles/). Untuk menambahkan yang lain, lepaskan file `.csl`-nya di jendela.
+- Gaya sitasi yang Anda tambahkan sendiri ke Zotero. Lanti sudah membawa [lebih dari 11.000](https://lanti.reify.ing/id/docs/styles/). Untuk menambahkan yang lain, seret file `.csl`-nya ke jendela tempat memilih gaya.
 - File yang tidak ditemukan. Itemnya tetap diimpor, dan hasil impor menyebutkan apa yang kurang. Anda dapat [menambahkannya nanti](#again).
 - Makalah yang sudah ada di pustaka Anda, berdasarkan DOI atau ID arXiv, dan untuk buku berdasarkan ISBN. Di baris perintah, `--force` tetap mengimpornya.
 
@@ -198,7 +198,7 @@ Seret file yang diekspor dari perangkat lunak lain atau dari basis data, atau te
 - **Katalog perpustakaan:** MARC, MARCXML, MAB2, MODS, METS
 - **Lainnya:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON dari DataCite dan OpenAlex, penanda yang diekspor dari browser
 
-Kunci sitasi di BibTeX dipertahankan jika memungkinkan. File harus memakai UTF-8. Saat menambahkan dari file referensi, Lanti tidak terhubung ke internet dan tidak mengunduh PDF. Jika file berisi bidang yang tidak punya tempat di pustaka, Lanti menyebutkan bidang mana saja yang tidak disimpan.
+Kunci sitasi di BibTeX dipertahankan jika memungkinkan. File harus memakai UTF-8 atau UTF-16. Saat menambahkan dari file referensi, Lanti tidak terhubung ke internet dan tidak mengunduh PDF. Jika file berisi bidang yang tidak punya tempat di pustaka, Lanti menyebutkan bidang mana saja yang tidak disimpan.
 
 ### Buka tanpa menambahkan
 
@@ -219,7 +219,8 @@ Pilih jenisnya di “File › Item baru”, misalnya artikel jurnal, buku, atau 
 
 Jika PDF tidak dikenali, atau Anda sedang offline saat menambahkannya, PDF itu tetap ditambahkan dan ditandai “Perlu dilengkapi”. Pilih itemnya, lalu:
 
-- klik “Coba lagi” untuk mencari detailnya sekali lagi, atau
+- klik “Coba lagi” untuk mencari detailnya sekali lagi,
+- cari DOI-nya, isikan di bidang DOI, lalu klik “Coba lagi”, atau
 - isi sendiri detailnya.
 
 DOI, ID arXiv, dan ISBN memerlukan jaringan. Jika Anda sedang offline, tidak ada yang ditambahkan, dan Anda dapat mengeklik “Coba lagi” nanti.
@@ -286,7 +287,7 @@ Jika di halaman itu tidak ada makalah yang dapat dibaca ekstensi, pilih “Simpa
 
 ### Simpan tanpa membuka jendela
 
-Aktifkan “Tetap di latar belakang” di “Pengaturan › Umum”. Setelah itu, Anda tetap dapat menyimpan dari browser meskipun jendela Lanti sudah ditutup. Lanti mulai saat Anda masuk ke komputer, dengan ikon di bilah menu atau baki sistem; dari ikon itu Anda dapat keluar dari Lanti.
+Aktifkan “Tetap di latar belakang” di “Pengaturan › Umum”. Setelah itu, Anda tetap dapat menyimpan dari browser meskipun jendela Lanti sudah ditutup. Lanti mulai saat Anda masuk ke komputer, dengan ikon di bilah menu atau baki sistem; dari ikon itu Anda dapat keluar dari Lanti. Di desktop Linux yang tidak menampilkan ikon baki sistem, seperti GNOME tanpa ekstensi untuk itu, Lanti tetap tertutup bersama jendela terakhirnya.
 
 ### Berdampingan dengan ekstensi Zotero
 
@@ -392,7 +393,7 @@ Klik dua kali sebuah makalah untuk membukanya. Yang Anda tambahkan langsung ters
 
 ### Rak baca
 
-Rak baca adalah tab kedua. Isinya makalah yang sedang Anda baca beserta halaman terakhirnya, diikuti makalah baru yang belum dibuka. Setiap proyek punya satu baris. Klik sebuah makalah untuk kembali ke tempat terakhir Anda membaca.
+Rak baca adalah tab kedua. Isinya makalah yang sedang Anda baca beserta halaman terakhirnya, diikuti makalah baru yang belum dibuka. Setiap proyek punya satu baris, dan PDF yang tidak ada di proyek mana pun punya baris sendiri di paling atas. Klik sebuah makalah untuk kembali ke tempat terakhir Anda membaca.
 
 Makalah dianggap sedang dibaca begitu Anda membukanya. Jika sudah selesai, klik kanan makalahnya dan pilih “Tandai sudah dibaca”, dan makalah itu keluar dari rak.
 
@@ -906,7 +907,7 @@ Perintah pertama menulis daftar pustaka dari makalah yang Anda sebutkan, atau da
 
 ### Membaca dan menulis file
 
-`lanti lib tag` memberi tag pada makalah, melepasnya, dan mengganti namanya. Tidak ada perintah untuk mengubah detail atau menulis catatan. Agen AI langsung mengedit file di [folder proyek](https://lanti.reify.ing/id/docs/files/), lalu menjalankan `lanti lib check` untuk memastikan semuanya beres.
+`lanti lib tag` memberi tag pada makalah, melepasnya, dan mengganti namanya, sedangkan `lanti lib file edit` mengubah detail di `ref.bib`. Tidak ada perintah untuk menulis catatan. Agen AI langsung mengedit file di [folder proyek](https://lanti.reify.ing/id/docs/files/), lalu menjalankan `lanti lib check` untuk memastikan semuanya beres.
 
 ### Yang tidak dapat dirusak agen AI
 
@@ -935,7 +936,7 @@ Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, 
 |---|---|
 | `lanti lib add SUMBER…` | Menambahkan makalah: PDF, DOI, ID arXiv, ISBN, alamat web, file referensi |
 | `lanti lib list` | Menampilkan daftar makalah, bisa disaring menurut koleksi, tag, penulis, jurnal atau konferensi, tanggal, status baca, dan lainnya |
-| `lanti lib search KATA…` | Mencari judul, penulis, tahun, jurnal atau konferensi, tag, dan kunci sitasi |
+| `lanti lib search KATA…` | Mencari judul, penulis, editor, tahun, jurnal atau konferensi, penerbit, tag, dan kunci sitasi |
 | `lanti lib show KEY` | Semua informasi tentang satu makalah |
 | `lanti lib shelf` | Rak baca: yang sedang Anda baca dan yang baru |
 | `lanti lib bib` | BibTeX seluruh proyek, atau hanya makalah yang disebutkan; untuk format lain, `--to ris`, `csl-json`, atau `endnote-xml` |
@@ -982,7 +983,7 @@ File `.bib`, RIS, atau file referensi lain yang berdiri sendiri, tanpa proyek.
 | `lanti lib file rekey FILE.bib` | Memberi entrinya kunci sitasi seperti kunci Lanti; `--dry-run` hanya menampilkan daftarnya |
 | `lanti lib file edit FILE.bib KEY --set year=2017` | Mengubah satu bidang, tanpa mengubah bagian lain di file |
 | `lanti lib file duplicates FILE` | Makalah yang muncul lebih dari sekali di dalamnya |
-| `lanti default-app` | Aplikasi yang membuka PDF dan file referensi; `--set bib,ris` menjadikannya Lanti |
+| `lanti default-app` | Aplikasi yang membuka PDF dan file referensi; `--set bib,ris` menjadikannya Lanti (di Windows, pengaturan terbuka dan Anda yang memilih) |
 
 ### Sitasi dan daftar pustaka
 
@@ -1053,7 +1054,7 @@ Perintah yang disertakan dalam aplikasi diperbarui bersama aplikasinya. Jika And
 | Kode keluar | Artinya |
 |---|---|
 | 0 | Berhasil |
-| 1 | Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, `grep` tidak menemukan apa pun, `lib check` atau `lib style check` menemukan kesalahan, konversi dengan `--strict` akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki |
+| 1 | Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, `grep` atau `lib style search` tidak menemukan apa pun, `lib cite` tidak punya apa pun untuk disitasi, `lib check` atau `lib style check` menemukan kesalahan, konversi dengan `--strict` akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki |
 | 2 | Opsi salah, atau proyek, item, atau koleksi itu tidak ada |
 | 3 | File tidak dapat dibaca atau ditulis, atau program lain terus mengubah proyek |
 | 4 | File rusak atau isinya tidak dapat dipahami |
@@ -1226,7 +1227,7 @@ Tidak. Lanti bersumber terbuka dengan lisensi AGPL-3.0, dan semua fiturnya grati
 
 ### Ada makalah yang tidak dikenali. Lalu bagaimana?
 
-Makalah itu ditandai “Perlu dilengkapi”. Cara tercepat: cari DOI atau ID arXiv makalahnya dan tempelkan, seret PDF-nya ke item yang baru, lalu hapus item yang tidak dikenali. Anda juga dapat mengisi sendiri detailnya.
+Makalah itu ditandai “Perlu dilengkapi”. Cara tercepat: cari DOI makalahnya, isikan di bidang DOI pada item itu, lalu klik “Coba lagi”. Untuk makalah di arXiv, isikan alamatnya di bidang URL. Anda juga dapat mengisi sendiri detailnya.
 
 ### Apa arti “Tidak ditemukan letaknya” pada anotasi?
 

@@ -123,7 +123,7 @@ lanti lib init --gitignore</code></pre>
 <tbody>
 <tr><td><code>lanti lib add WAS…</code></td><td>Artikel hinzufügen: PDFs, DOIs, arXiv-IDs, ISBNs, Adressen, Literaturdateien</td></tr>
 <tr><td><code>lanti lib list</code></td><td>Artikel auflisten, auf Wunsch nach Sammlung, Schlagwort, Autor, Zeitschrift oder Tagung, Datum, Lesestatus und mehr</td></tr>
-<tr><td><code>lanti lib search WÖRTER…</code></td><td>In Titeln, Autoren, Jahren, Zeitschriften und Tagungen, Schlagwörtern und Zitierschlüsseln suchen</td></tr>
+<tr><td><code>lanti lib search WÖRTER…</code></td><td>In Titeln, Autoren, Herausgebern, Jahren, Zeitschriften und Tagungen, Verlagen, Schlagwörtern und Zitierschlüsseln suchen</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Alles über einen Artikel</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>Das Leseregal: was du gerade liest und was neu ist</td></tr>
 <tr><td><code>lanti lib bib</code></td><td>Das BibTeX des ganzen Projekts oder nur der genannten Artikel; für ein anderes Format <code><span>--to</span> ris</code>, <code>csl-json</code> oder <code>endnote-xml</code></td></tr>
@@ -163,7 +163,7 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file rekey DATEI.bib</code></td><td>Den Einträgen Zitierschlüssel wie in Lanti geben; <code><span>--dry-run</span></code> listet sie nur auf</td></tr>
 <tr><td><code>lanti lib file edit DATEI.bib KEY <span>--set</span> year=2017</code></td><td>Ein Feld ändern und sonst nichts in der Datei</td></tr>
 <tr><td><code>lanti lib file duplicates DATEI</code></td><td>Artikel, die mehr als einmal darin stehen</td></tr>
-<tr><td><code>lanti default-app</code></td><td>Welche App PDFs und Literaturdateien öffnet; <code><span>--set</span> bib,ris</code> legt Lanti dafür fest</td></tr>
+<tr><td><code>lanti default-app</code></td><td>Welche App PDFs und Literaturdateien öffnet; <code><span>--set</span> bib,ris</code> legt Lanti dafür fest (unter Windows öffnen sich die Einstellungen, dort wählst du)</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">Zitationen und Literaturverzeichnisse</a></h2>
 <p>Artikel aus deiner Bibliothek, ausgegeben in einem <a href="/de/docs/styles/">Zitierstil</a>.</p>
@@ -222,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Exit-Code</th><th>Bedeutung</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Es hat geklappt</td></tr>
-<tr><td>1</td><td>Der Befehl lief, und die Antwort ist nein: Der Artikel ist schon da oder lässt sich nicht zuordnen, <code>grep</code> hat nichts gefunden, <code>lib check</code> oder <code>lib style check</code> hat Fehler gefunden, eine Umwandlung mit <code><span>--strict</span></code> würde Angaben verlieren, oder etwas wurde umbenannt, verschoben oder gelöscht, aber eine Verknüpfung dorthin ließ sich nicht anpassen</td></tr>
+<tr><td>1</td><td>Der Befehl lief, und die Antwort ist nein: Der Artikel ist schon da oder lässt sich nicht zuordnen, <code>grep</code> oder <code>lib style search</code> hat nichts gefunden, für <code>lib cite</code> gab es nichts zu zitieren, <code>lib check</code> oder <code>lib style check</code> hat Fehler gefunden, eine Umwandlung mit <code><span>--strict</span></code> würde Angaben verlieren, oder etwas wurde umbenannt, verschoben oder gelöscht, aber eine Verknüpfung dorthin ließ sich nicht anpassen</td></tr>
 <tr><td>2</td><td>Falsche Optionen, oder das Projekt, den Eintrag oder die Sammlung gibt es nicht</td></tr>
 <tr><td>3</td><td>Eine Datei ließ sich nicht lesen oder schreiben, oder ein anderes Programm hat das Projekt ständig geändert</td></tr>
 <tr><td>4</td><td>Eine Datei ist beschädigt oder ergibt keinen Sinn</td></tr>

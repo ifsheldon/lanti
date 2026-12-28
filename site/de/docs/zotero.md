@@ -40,7 +40,7 @@ lanti lib import zotero
 ## Was nicht mitkommt {#left-out}
 
 - Einträge im Papierkorb von Zotero und Feeds.
-- Zitierstile, die du selbst zu Zotero hinzugefügt hast. Lanti bringt [mehr als 11.000](/de/docs/styles/) mit. Fehlt einer, zieh seine `.csl`-Datei auf das Fenster.
+- Zitierstile, die du selbst zu Zotero hinzugefügt hast. Lanti bringt [mehr als 11.000](/de/docs/styles/) mit. Fehlt einer, zieh seine `.csl`-Datei auf das Fenster, in dem du den Stil auswählst.
 - Dateien, die nicht zu finden sind. Der Eintrag wird trotzdem übernommen, und das Ergebnis sagt dir, was fehlt. Du kannst sie [später ergänzen](#again).
 - Artikel, die deine Bibliothek schon hat. Verglichen werden DOI und arXiv-ID, bei Büchern die ISBN. In der Befehlszeile holt `--force` sie trotzdem.
 

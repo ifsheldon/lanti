@@ -10,7 +10,7 @@ No. Lanti es de código abierto con licencia AGPL-3.0, y todas las funciones son
 
 ## No se ha reconocido un artículo. ¿Qué hago? {#not-recognised}
 
-Queda marcado como «Por completar». Lo más rápido es buscar el DOI o el identificador de arXiv del artículo y pegarlo, arrastrar el PDF sobre el elemento nuevo y luego eliminar el que no se reconoció. También puedes rellenar tú los datos.
+Queda marcado como «Por completar». Lo más rápido es buscar el DOI del artículo, escribirlo en el campo DOI del elemento y hacer clic en «Volver a intentarlo». Si el artículo está en arXiv, escribe su dirección en el campo URL. También puedes rellenar tú los datos.
 
 ## ¿Qué significa «Sin ubicar» en una anotación? {#unlocated}
 

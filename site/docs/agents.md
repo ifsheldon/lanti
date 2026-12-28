@@ -69,7 +69,7 @@ The first command writes a bibliography of the papers you name, or of the whole 
 
 ## Read and write the files {#files}
 
-`lanti lib tag` tags papers, takes tags off and renames them. There are no commands for changing details or writing notes: agents edit the files in the [project folder](/docs/files/) directly, then run `lanti lib check` to make sure all is well.
+`lanti lib tag` tags papers, takes tags off and renames them, and `lanti lib file edit` changes the details in a `ref.bib`. There’s no command for writing notes: agents edit the files in the [project folder](/docs/files/) directly, then run `lanti lib check` to make sure all is well.
 
 ## What agents can’t break {#safety}
 

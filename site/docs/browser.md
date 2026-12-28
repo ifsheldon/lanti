@@ -50,7 +50,7 @@ If a page has no paper on it that the extension can read, choose “Save as a we
 
 ## Save without opening the window {#background}
 
-Turn on “Stay in the background” under “Settings › General”. You can then save from the browser after closing Lanti’s window. It starts when you log in, with an icon in the menu bar or system tray that you can quit it from.
+Turn on “Stay in the background” under “Settings › General”. You can then save from the browser after closing Lanti’s window. It starts when you log in, with an icon in the menu bar or system tray that you can quit it from. On a Linux desktop that doesn’t show tray icons, such as GNOME without an extension for them, Lanti still closes with its last window.
 
 ## Alongside Zotero’s extension {#with-zotero}
 

@@ -19,7 +19,7 @@ lanti lib init --gitignore
 |---|---|
 | `lanti lib add 內容…` | 加入論文：PDF、DOI、arXiv 編號、ISBN、網址、文獻檔案 |
 | `lanti lib list` | 列出論文，可以依集合、標籤、作者、期刊或會議、日期、閱讀狀態等篩選 |
-| `lanti lib search 詞…` | 搜尋標題、作者、年份、期刊或會議、標籤和引用鍵 |
+| `lanti lib search 詞…` | 搜尋標題、作者、編者、年份、期刊或會議、出版者、標籤和引用鍵 |
 | `lanti lib show KEY` | 一篇論文的全部資訊 |
 | `lanti lib shelf` | 閱讀架：正在讀的和新加入的 |
 | `lanti lib bib` | 整個專案的 BibTeX，給了鍵就只有那幾篇；要別的格式，加 `--to ris`、`csl-json` 或 `endnote-xml` |
@@ -66,7 +66,7 @@ lanti lib bib -o references.bib
 | `lanti lib file rekey 檔案.bib` | 依蘭亭的規則更改引用鍵；加上 `--dry-run` 只列出來 |
 | `lanti lib file edit 檔案.bib KEY --set year=2017` | 修改一個欄位，檔案的其他地方不動 |
 | `lanti lib file duplicates 檔案` | 找出重複出現的論文 |
-| `lanti default-app` | PDF 和文獻檔案由哪個 App 打開；`--set bib,ris` 會設成蘭亭 |
+| `lanti default-app` | PDF 和文獻檔案由哪個 App 打開；`--set bib,ris` 會設成蘭亭（在 Windows 上會打開系統設定，由你選擇） |
 
 ## 引用和參考文獻表 {#cite}
 
@@ -137,7 +137,7 @@ tail "$(lanti paths app-log)"
 | 結束代碼 | 意思 |
 |---|---|
 | 0 | 成功 |
-| 1 | 執行完了，但答案是「否」：論文已經有了或認不出來、`grep` 什麼都沒找到、`lib check` 或 `lib style check` 發現錯誤、加了 `--strict` 的轉換會遺失資訊，或者重新命名、移動、刪除已經完成，但有指向它的連結無法改好 |
+| 1 | 執行完了，但答案是「否」：論文已經有了或認不出來、`grep` 或 `lib style search` 什麼都沒找到、`lib cite` 沒有可以引用的條目、`lib check` 或 `lib style check` 發現錯誤、加了 `--strict` 的轉換會遺失資訊，或者重新命名、移動、刪除已經完成，但有指向它的連結無法改好 |
 | 2 | 選項不對，或者沒有這個專案、條目或集合 |
 | 3 | 檔案無法讀取或寫入，或者有其他程式一直在更動這個專案 |
 | 4 | 檔案損壞，或者內容無法理解 |

@@ -19,7 +19,7 @@ Befehle, die du in diesem Ordner oder irgendwo darunter ausführst, verwenden je
 |---|---|
 | `lanti lib add WAS…` | Artikel hinzufügen: PDFs, DOIs, arXiv-IDs, ISBNs, Adressen, Literaturdateien |
 | `lanti lib list` | Artikel auflisten, auf Wunsch nach Sammlung, Schlagwort, Autor, Zeitschrift oder Tagung, Datum, Lesestatus und mehr |
-| `lanti lib search WÖRTER…` | In Titeln, Autoren, Jahren, Zeitschriften und Tagungen, Schlagwörtern und Zitierschlüsseln suchen |
+| `lanti lib search WÖRTER…` | In Titeln, Autoren, Herausgebern, Jahren, Zeitschriften und Tagungen, Verlagen, Schlagwörtern und Zitierschlüsseln suchen |
 | `lanti lib show KEY` | Alles über einen Artikel |
 | `lanti lib shelf` | Das Leseregal: was du gerade liest und was neu ist |
 | `lanti lib bib` | Das BibTeX des ganzen Projekts oder nur der genannten Artikel; für ein anderes Format `--to ris`, `csl-json` oder `endnote-xml` |
@@ -66,7 +66,7 @@ Eine `.bib`-, RIS- oder andere Literaturdatei für sich, ohne Projekt.
 | `lanti lib file rekey DATEI.bib` | Den Einträgen Zitierschlüssel wie in Lanti geben; `--dry-run` listet sie nur auf |
 | `lanti lib file edit DATEI.bib KEY --set year=2017` | Ein Feld ändern und sonst nichts in der Datei |
 | `lanti lib file duplicates DATEI` | Artikel, die mehr als einmal darin stehen |
-| `lanti default-app` | Welche App PDFs und Literaturdateien öffnet; `--set bib,ris` legt Lanti dafür fest |
+| `lanti default-app` | Welche App PDFs und Literaturdateien öffnet; `--set bib,ris` legt Lanti dafür fest (unter Windows öffnen sich die Einstellungen, dort wählst du) |
 
 ## Zitationen und Literaturverzeichnisse {#cite}
 
@@ -137,7 +137,7 @@ Der Befehl, der mit der App kam, wird mit der App aktualisiert. Hast du ihn alle
 | Exit-Code | Bedeutung |
 |---|---|
 | 0 | Es hat geklappt |
-| 1 | Der Befehl lief, und die Antwort ist nein: Der Artikel ist schon da oder lässt sich nicht zuordnen, `grep` hat nichts gefunden, `lib check` oder `lib style check` hat Fehler gefunden, eine Umwandlung mit `--strict` würde Angaben verlieren, oder etwas wurde umbenannt, verschoben oder gelöscht, aber eine Verknüpfung dorthin ließ sich nicht anpassen |
+| 1 | Der Befehl lief, und die Antwort ist nein: Der Artikel ist schon da oder lässt sich nicht zuordnen, `grep` oder `lib style search` hat nichts gefunden, für `lib cite` gab es nichts zu zitieren, `lib check` oder `lib style check` hat Fehler gefunden, eine Umwandlung mit `--strict` würde Angaben verlieren, oder etwas wurde umbenannt, verschoben oder gelöscht, aber eine Verknüpfung dorthin ließ sich nicht anpassen |
 | 2 | Falsche Optionen, oder das Projekt, den Eintrag oder die Sammlung gibt es nicht |
 | 3 | Eine Datei ließ sich nicht lesen oder schreiben, oder ein anderes Programm hat das Projekt ständig geändert |
 | 4 | Eine Datei ist beschädigt oder ergibt keinen Sinn |

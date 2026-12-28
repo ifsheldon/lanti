@@ -4,7 +4,7 @@ Double-cliquez sur un article pour l’ouvrir. Ce que vous ajoutez est enregistr
 
 ## L’étagère de lecture {#shelf}
 
-L’étagère est le deuxième onglet. Elle réunit les articles en cours de lecture, avec la page où vous en êtes, puis les nouveaux que vous n’avez pas encore ouverts. Chaque projet a sa rangée. Cliquez sur un article pour reprendre là où vous en étiez.
+L’étagère est le deuxième onglet. Elle réunit les articles en cours de lecture, avec la page où vous en êtes, puis les nouveaux que vous n’avez pas encore ouverts. Chaque projet a sa rangée, et les PDF qui ne sont dans aucun projet ont la leur, tout en haut. Cliquez sur un article pour reprendre là où vous en étiez.
 
 ![L’étagère de lecture : une rangée par projet, avec la page où chaque article a été laissé](/pics/en-shelf-light.webp)
 

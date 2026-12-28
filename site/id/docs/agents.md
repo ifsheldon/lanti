@@ -69,7 +69,7 @@ Perintah pertama menulis daftar pustaka dari makalah yang Anda sebutkan, atau da
 
 ## Membaca dan menulis file {#files}
 
-`lanti lib tag` memberi tag pada makalah, melepasnya, dan mengganti namanya. Tidak ada perintah untuk mengubah detail atau menulis catatan. Agen AI langsung mengedit file di [folder proyek](/id/docs/files/), lalu menjalankan `lanti lib check` untuk memastikan semuanya beres.
+`lanti lib tag` memberi tag pada makalah, melepasnya, dan mengganti namanya, sedangkan `lanti lib file edit` mengubah detail di `ref.bib`. Tidak ada perintah untuk menulis catatan. Agen AI langsung mengedit file di [folder proyek](/id/docs/files/), lalu menjalankan `lanti lib check` untuk memastikan semuanya beres.
 
 ## Yang tidak dapat dirusak agen AI {#safety}
 

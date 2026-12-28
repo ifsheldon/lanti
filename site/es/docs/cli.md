@@ -19,7 +19,7 @@ Los comandos que ejecutes en esta carpeta, o en cualquiera que esté dentro, usa
 |---|---|
 | `lanti lib add QUÉ…` | Añade artículos: PDF, DOI, identificadores de arXiv, ISBN, direcciones, archivos de referencias |
 | `lanti lib list` | Muestra los artículos; si quieres, filtrados por colección, etiqueta, autor, publicación, fecha, estado de lectura y más |
-| `lanti lib search PALABRAS…` | Busca en títulos, autores, años, publicaciones, etiquetas y claves de cita |
+| `lanti lib search PALABRAS…` | Busca en títulos, autores, editores, años, publicaciones, editoriales, etiquetas y claves de cita |
 | `lanti lib show KEY` | Todo sobre un artículo |
 | `lanti lib shelf` | El estante de lectura: lo que estás leyendo y lo nuevo |
 | `lanti lib bib` | El BibTeX de todo el proyecto o solo de los artículos indicados; para otro formato, `--to ris`, `csl-json` o `endnote-xml` |
@@ -66,7 +66,7 @@ Un archivo `.bib`, RIS u otro archivo de referencias por sí solo, sin proyecto.
 | `lanti lib file rekey ARCHIVO.bib` | Da a sus entradas claves de cita como las de Lanti; `--dry-run` solo las muestra |
 | `lanti lib file edit ARCHIVO.bib KEY --set year=2017` | Cambia un campo y nada más en el archivo |
 | `lanti lib file duplicates ARCHIVO` | Los artículos que aparecen más de una vez |
-| `lanti default-app` | Qué app abre los PDF y los archivos de referencias; `--set bib,ris` pone Lanti |
+| `lanti default-app` | Qué app abre los PDF y los archivos de referencias; `--set bib,ris` pone Lanti (en Windows abre la configuración, donde eliges tú) |
 
 ## Citas y bibliografías {#cite}
 
@@ -137,7 +137,7 @@ El comando que viene con la app se actualiza con ella. Si instalaste solo el com
 | Código de salida | Significado |
 |---|---|
 | 0 | Ha funcionado |
-| 1 | Se ejecutó, pero la respuesta es no: el artículo ya está o no se puede identificar, `grep` no encontró nada, `lib check` o `lib style check` encontró errores, una conversión con `--strict` perdería datos, o se renombró, movió o eliminó algo, pero no se pudo corregir un enlace que llevaba a ello |
+| 1 | Se ejecutó, pero la respuesta es no: el artículo ya está o no se puede identificar, `grep` o `lib style search` no encontró nada, `lib cite` no tenía nada que citar, `lib check` o `lib style check` encontró errores, una conversión con `--strict` perdería datos, o se renombró, movió o eliminó algo, pero no se pudo corregir un enlace que llevaba a ello |
 | 2 | Opciones incorrectas, o no existe ese proyecto, elemento o colección |
 | 3 | No se pudo leer o escribir un archivo, u otro programa no dejaba de modificar el proyecto |
 | 4 | Un archivo está dañado o no tiene sentido |

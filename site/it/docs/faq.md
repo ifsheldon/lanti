@@ -10,7 +10,7 @@ No. Lanti è open source con licenza AGPL-3.0, e tutte le funzioni sono gratuite
 
 ## Un articolo non è stato riconosciuto. Che cosa faccio? {#not-recognised}
 
-È segnato come “Da completare”. Il modo più rapido è trovare il DOI o l’ID arXiv dell’articolo e incollarlo, trascinare il PDF sul nuovo elemento e poi eliminare quello non riconosciuto. Puoi anche compilare tu i dati.
+È segnato come “Da completare”. Il modo più rapido è trovare il DOI dell’articolo, scriverlo nel campo DOI dell’elemento e fare clic su “Riprova”. Se l’articolo è su arXiv, scrivi il suo indirizzo nel campo URL. Puoi anche compilare tu i dati.
 
 ## Che cosa significa “Non localizzata” su un’annotazione? {#unlocated}
 

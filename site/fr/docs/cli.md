@@ -19,7 +19,7 @@ Les commandes que vous exécutez dans ce dossier, ou n’importe où en dessous,
 |---|---|
 | `lanti lib add QUOI…` | Ajouter des articles : PDF, DOI, identifiants arXiv, ISBN, adresses, fichiers de références |
 | `lanti lib list` | Lister les articles, au besoin par collection, étiquette, auteur, revue ou colloque, date, état de lecture, etc. |
-| `lanti lib search MOTS…` | Chercher dans les titres, auteurs, années, revues et colloques, étiquettes et clés de citation |
+| `lanti lib search MOTS…` | Chercher dans les titres, auteurs, éditeurs scientifiques, années, revues et colloques, maisons d’édition, étiquettes et clés de citation |
 | `lanti lib show KEY` | Tout sur un article |
 | `lanti lib shelf` | L’étagère de lecture : vos lectures en cours et les nouveautés |
 | `lanti lib bib` | Le BibTeX de tout le projet, ou des seuls articles indiqués ; pour un autre format, `--to ris`, `csl-json` ou `endnote-xml` |
@@ -66,7 +66,7 @@ Un fichier `.bib`, RIS ou un autre fichier de références seul, sans projet.
 | `lanti lib file rekey FICHIER.bib` | Donner à ses entrées des clés de citation comme celles de Lanti ; `--dry-run` les liste seulement |
 | `lanti lib file edit FICHIER.bib KEY --set year=2017` | Modifier un champ, et rien d’autre dans le fichier |
 | `lanti lib file duplicates FICHIER` | Trouver les articles qui y figurent plusieurs fois |
-| `lanti default-app` | Voir quelle app ouvre les PDF et les fichiers de références ; `--set bib,ris` choisit Lanti |
+| `lanti default-app` | Voir quelle app ouvre les PDF et les fichiers de références ; `--set bib,ris` choisit Lanti (sous Windows, les paramètres s’ouvrent et c’est vous qui choisissez) |
 
 ## Citations et bibliographies {#cite}
 
@@ -137,7 +137,7 @@ La commande fournie avec l’app est mise à jour avec elle. Si vous avez instal
 | Code de sortie | Signification |
 |---|---|
 | 0 | Tout a fonctionné |
-| 1 | La commande s’est exécutée, et la réponse est non : l’article est déjà là ou ne peut pas être identifié, `grep` n’a rien trouvé, `lib check` ou `lib style check` a trouvé des erreurs, une conversion avec `--strict` perdrait des informations, ou bien un renommage, un déplacement ou une suppression est fait mais un lien concerné n’a pas pu être corrigé |
+| 1 | La commande s’est exécutée, et la réponse est non : l’article est déjà là ou ne peut pas être identifié, `grep` ou `lib style search` n’a rien trouvé, `lib cite` n’avait rien à citer, `lib check` ou `lib style check` a trouvé des erreurs, une conversion avec `--strict` perdrait des informations, ou bien un renommage, un déplacement ou une suppression est fait mais un lien concerné n’a pas pu être corrigé |
 | 2 | Options incorrectes, ou projet, élément ou collection inexistants |
 | 3 | Un fichier n’a pas pu être lu ou écrit, ou un autre programme modifiait sans cesse le projet |
 | 4 | Un fichier est endommagé ou incompréhensible |

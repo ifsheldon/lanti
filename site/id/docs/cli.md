@@ -19,7 +19,7 @@ Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, 
 |---|---|
 | `lanti lib add SUMBER…` | Menambahkan makalah: PDF, DOI, ID arXiv, ISBN, alamat web, file referensi |
 | `lanti lib list` | Menampilkan daftar makalah, bisa disaring menurut koleksi, tag, penulis, jurnal atau konferensi, tanggal, status baca, dan lainnya |
-| `lanti lib search KATA…` | Mencari judul, penulis, tahun, jurnal atau konferensi, tag, dan kunci sitasi |
+| `lanti lib search KATA…` | Mencari judul, penulis, editor, tahun, jurnal atau konferensi, penerbit, tag, dan kunci sitasi |
 | `lanti lib show KEY` | Semua informasi tentang satu makalah |
 | `lanti lib shelf` | Rak baca: yang sedang Anda baca dan yang baru |
 | `lanti lib bib` | BibTeX seluruh proyek, atau hanya makalah yang disebutkan; untuk format lain, `--to ris`, `csl-json`, atau `endnote-xml` |
@@ -66,7 +66,7 @@ File `.bib`, RIS, atau file referensi lain yang berdiri sendiri, tanpa proyek.
 | `lanti lib file rekey FILE.bib` | Memberi entrinya kunci sitasi seperti kunci Lanti; `--dry-run` hanya menampilkan daftarnya |
 | `lanti lib file edit FILE.bib KEY --set year=2017` | Mengubah satu bidang, tanpa mengubah bagian lain di file |
 | `lanti lib file duplicates FILE` | Makalah yang muncul lebih dari sekali di dalamnya |
-| `lanti default-app` | Aplikasi yang membuka PDF dan file referensi; `--set bib,ris` menjadikannya Lanti |
+| `lanti default-app` | Aplikasi yang membuka PDF dan file referensi; `--set bib,ris` menjadikannya Lanti (di Windows, pengaturan terbuka dan Anda yang memilih) |
 
 ## Sitasi dan daftar pustaka {#cite}
 
@@ -137,7 +137,7 @@ Perintah yang disertakan dalam aplikasi diperbarui bersama aplikasinya. Jika And
 | Kode keluar | Artinya |
 |---|---|
 | 0 | Berhasil |
-| 1 | Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, `grep` tidak menemukan apa pun, `lib check` atau `lib style check` menemukan kesalahan, konversi dengan `--strict` akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki |
+| 1 | Perintah berjalan, tetapi jawabannya tidak: makalahnya sudah ada atau tidak dapat dikenali, `grep` atau `lib style search` tidak menemukan apa pun, `lib cite` tidak punya apa pun untuk disitasi, `lib check` atau `lib style check` menemukan kesalahan, konversi dengan `--strict` akan menghilangkan detail, atau penggantian nama, pemindahan, atau penghapusan sudah selesai tetapi ada tautan ke sana yang tidak dapat diperbaiki |
 | 2 | Opsi salah, atau proyek, item, atau koleksi itu tidak ada |
 | 3 | File tidak dapat dibaca atau ditulis, atau program lain terus mengubah proyek |
 | 4 | File rusak atau isinya tidak dapat dipahami |

@@ -69,7 +69,7 @@ O primeiro comando escreve a bibliografia dos artigos indicados, ou do projeto i
 
 ## Ler e gravar os arquivos {#files}
 
-`lanti lib tag` etiqueta artigos, tira etiquetas e as renomeia. Não há comandos para mudar dados nem para escrever notas: os agentes editam diretamente os arquivos da [pasta do projeto](/pt-br/docs/files/) e depois executam `lanti lib check` para conferir se está tudo certo.
+`lanti lib tag` etiqueta artigos, tira etiquetas e as renomeia, e `lanti lib file edit` muda os dados de um `ref.bib`. Não há comando para escrever notas: os agentes editam diretamente os arquivos da [pasta do projeto](/pt-br/docs/files/) e depois executam `lanti lib check` para conferir se está tudo certo.
 
 ## O que os agentes não conseguem estragar {#safety}
 

@@ -10,7 +10,7 @@ Tidak. Lanti bersumber terbuka dengan lisensi AGPL-3.0, dan semua fiturnya grati
 
 ## Ada makalah yang tidak dikenali. Lalu bagaimana? {#not-recognised}
 
-Makalah itu ditandai “Perlu dilengkapi”. Cara tercepat: cari DOI atau ID arXiv makalahnya dan tempelkan, seret PDF-nya ke item yang baru, lalu hapus item yang tidak dikenali. Anda juga dapat mengisi sendiri detailnya.
+Makalah itu ditandai “Perlu dilengkapi”. Cara tercepat: cari DOI makalahnya, isikan di bidang DOI pada item itu, lalu klik “Coba lagi”. Untuk makalah di arXiv, isikan alamatnya di bidang URL. Anda juga dapat mengisi sendiri detailnya.
 
 ## Apa arti “Tidak ditemukan letaknya” pada anotasi? {#unlocated}
 

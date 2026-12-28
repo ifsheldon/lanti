@@ -44,7 +44,7 @@ Zieh eine Datei hinein, die du aus einem anderen Programm oder einer Datenbank e
 - **Bibliothekskataloge:** MARC, MARCXML, MAB2, MODS, METS
 - **Weitere:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON von DataCite und OpenAlex, aus einem Browser exportierte Lesezeichen
 
-Zitierschlüssel in BibTeX bleiben erhalten, wo es geht. Die Dateien müssen in UTF-8 vorliegen. Beim Hinzufügen aus einer Literaturdatei geht Lanti nicht ins Internet und lädt keine PDFs. Hat eine Datei Felder, für die in der Bibliothek kein Platz ist, nennt Lanti die, die es ausgelassen hat.
+Zitierschlüssel in BibTeX bleiben erhalten, wo es geht. Die Dateien müssen in UTF-8 oder UTF-16 vorliegen. Beim Hinzufügen aus einer Literaturdatei geht Lanti nicht ins Internet und lädt keine PDFs. Hat eine Datei Felder, für die in der Bibliothek kein Platz ist, nennt Lanti die, die es ausgelassen hat.
 
 ## Öffnen, ohne hinzuzufügen {#open-file}
 
@@ -65,7 +65,8 @@ Wähle unter „Datei › Neuer Eintrag“ eine Art, zum Beispiel Zeitschriftena
 
 Wird ein PDF nicht erkannt oder bist du beim Hinzufügen offline, kommt es trotzdem in die Bibliothek und wird mit „Noch zu vervollständigen“ gekennzeichnet. Wähle den Eintrag aus, und dann:
 
-- klicke auf „Erneut versuchen“, um noch einmal nachzuschlagen, oder
+- klicke auf „Erneut versuchen“, um noch einmal nachzuschlagen,
+- such die DOI, trag sie im Feld „DOI“ ein und klicke auf „Erneut versuchen“, oder
 - fülle die Angaben selbst aus.
 
 Eine DOI, arXiv-ID oder ISBN braucht das Internet. Bist du offline, wird nichts hinzugefügt, und du kannst später auf „Erneut versuchen“ klicken.

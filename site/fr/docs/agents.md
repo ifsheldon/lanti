@@ -69,7 +69,7 @@ La première commande écrit la bibliographie des articles que vous indiquez, ou
 
 ## Lire et écrire les fichiers {#files}
 
-`lanti lib tag` étiquette des articles, retire des étiquettes et les renomme. Il n’y a pas de commande pour modifier les informations ni pour écrire des notes. Les agents modifient directement les fichiers du [dossier du projet](/fr/docs/files/), puis exécutent `lanti lib check` pour s’assurer que tout va bien.
+`lanti lib tag` étiquette des articles, retire des étiquettes et les renomme, et `lanti lib file edit` modifie les informations d’un `ref.bib`. Il n’y a pas de commande pour écrire des notes. Les agents modifient directement les fichiers du [dossier du projet](/fr/docs/files/), puis exécutent `lanti lib check` pour s’assurer que tout va bien.
 
 ## Ce que les agents ne peuvent pas abîmer {#safety}
 

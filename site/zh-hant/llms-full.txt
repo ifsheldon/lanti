@@ -71,7 +71,7 @@ target/release/lanti-desktop
 2. **外觀。** 語言、淺色或深色，還有主題色。
 3. **文獻庫放在哪裡。** 預設是「文件」裡的 `Lanti` 資料夾，也可以另選。如果選的資料夾裡已經有文獻庫，蘭亭會直接使用它。這一步也會問要不要自動辨識 PDF，辨識時[前幾頁會傳到 Zotero 的服務](https://lanti.reify.ing/zh-hant/docs/privacy/)。
 4. **你的 Zotero 文獻庫。** 這台電腦上有的話，可以現在就[複製到蘭亭](https://lanti.reify.ing/zh-hant/docs/zotero/)，也可以先略過，之後再從「檔案」選單匯入。
-5. **和系統接上。** 要不要用蘭亭打開 PDF、打開 `.bib` 和 `.ris` 檔案，要不要安裝 `lanti` 指令和給 AI agent 用的說明，在 macOS 上還有要不要常駐背景。
+5. **和系統接上。** 要不要用蘭亭打開 PDF、打開 `.bib` 和 `.ris` 檔案，要不要安裝 `lanti` 指令和給 AI agent 用的說明，要不要常駐背景。
 
 ### 加入第一篇論文
 
@@ -144,7 +144,7 @@ lanti lib import zotero
 ### 不會匯入的內容
 
 - Zotero 垃圾桶裡的條目，以及訂閱來源（feed）。
-- 你自己加進 Zotero 的引文樣式。蘭亭內建[超過 11,000 種](https://lanti.reify.ing/zh-hant/docs/styles/)，還缺哪一種，把它的 `.csl` 檔案拖到視窗上就好。
+- 你自己加進 Zotero 的引文樣式。蘭亭內建[超過 11,000 種](https://lanti.reify.ing/zh-hant/docs/styles/)，還缺哪一種，把它的 `.csl` 檔案拖到選擇樣式的視窗上就好。
 - 找不到的檔案。條目還是會匯入，結果裡會寫明缺少哪些，[之後可以補上](#again)。
 - 文獻庫裡已經有的論文，以 DOI 或 arXiv 編號判斷，書則看 ISBN。在命令列加上 `--force`，還是可以匯入。
 
@@ -198,7 +198,7 @@ lanti lib import zotero
 - **圖書館目錄：** MARC、MARCXML、MAB2、MODS、METS
 - **其他：** Zotero RDF、OVID、Citavi、Primo、DSpace、Crossref、DataCite 和 OpenAlex 的 JSON、從瀏覽器匯出的書籤
 
-BibTeX 裡原有的引用鍵，能用的都會保留。檔案必須是 UTF-8 編碼。從文獻檔案加入時不會連上網路，也不會下載 PDF。檔案裡如果有文獻庫放不下的欄位，蘭亭會列出哪些沒有保留。
+BibTeX 裡原有的引用鍵，能用的都會保留。檔案必須是 UTF-8 或 UTF-16 編碼。從文獻檔案加入時不會連上網路，也不會下載 PDF。檔案裡如果有文獻庫放不下的欄位，蘭亭會列出哪些沒有保留。
 
 ### 只打開，不加入
 
@@ -219,7 +219,8 @@ BibTeX 裡原有的引用鍵，能用的都會保留。檔案必須是 UTF-8 編
 
 如果認不出 PDF，或者加入時沒有網路，條目還是會加進來，並標成「待補全」。選取它，然後：
 
-- 按「重試」，再查一次；或者
+- 按「重試」，再查一次；
+- 找到它的 DOI，填進 DOI 欄位，再按「重試」；或者
 - 自己填寫詳細資訊。
 
 用 DOI、arXiv 編號或 ISBN 加入時需要網路。沒有網路就不會加入任何條目，之後再按「重試」就好。
@@ -286,7 +287,7 @@ extension/build.sh
 
 ### 不打開視窗也能儲存
 
-在「設定 › 一般」裡開啟「常駐背景」。這樣關閉蘭亭的視窗以後，還是可以從瀏覽器儲存。它會在你登入時啟動，選單列或系統匣裡會有圖示，可以從那裡結束。
+在「設定 › 一般」裡開啟「常駐背景」。這樣關閉蘭亭的視窗以後，還是可以從瀏覽器儲存。它會在你登入時啟動，選單列或系統匣裡會有圖示，可以從那裡結束。Linux 的桌面如果不顯示系統匣圖示（例如沒有安裝擴充功能的 GNOME），關閉最後一個視窗後，蘭亭仍會結束。
 
 ### 和 Zotero 的擴充功能一起用
 
@@ -392,7 +393,7 @@ extension/build.sh
 
 ### 閱讀架
 
-閱讀架是第二個標籤頁。前面是正在讀的論文，寫著讀到第幾頁，後面是新加入、還沒打開過的。每個專案一列。按一下論文，就回到上次讀到的地方。
+閱讀架是第二個標籤頁。前面是正在讀的論文，寫著讀到第幾頁，後面是新加入、還沒打開過的。每個專案一列，不在任何專案裡的 PDF 另有一列，排在最上面。按一下論文，就回到上次讀到的地方。
 
 論文只要打開過，就算正在讀。讀完以後，在它上面按右鍵，選「標為已讀」，它就會離開閱讀架。
 
@@ -906,7 +907,7 @@ lanti lib style search nature
 
 ### 直接讀寫檔案
 
-加標籤、移除標籤、替標籤改名，用 `lanti lib tag`。修改書目資訊或寫筆記，沒有專用的指令。AI agent 會直接編輯[專案資料夾](https://lanti.reify.ing/zh-hant/docs/files/)裡的檔案，再執行 `lanti lib check`，確認一切正常。
+加標籤、移除標籤、替標籤改名，用 `lanti lib tag`；修改 `ref.bib` 裡的書目資訊，用 `lanti lib file edit`。寫筆記沒有專用的指令，AI agent 會直接編輯[專案資料夾](https://lanti.reify.ing/zh-hant/docs/files/)裡的檔案，再執行 `lanti lib check`，確認一切正常。
 
 ### AI agent 弄不壞的
 
@@ -935,7 +936,7 @@ lanti lib init --gitignore
 |---|---|
 | `lanti lib add 內容…` | 加入論文：PDF、DOI、arXiv 編號、ISBN、網址、文獻檔案 |
 | `lanti lib list` | 列出論文，可以依集合、標籤、作者、期刊或會議、日期、閱讀狀態等篩選 |
-| `lanti lib search 詞…` | 搜尋標題、作者、年份、期刊或會議、標籤和引用鍵 |
+| `lanti lib search 詞…` | 搜尋標題、作者、編者、年份、期刊或會議、出版者、標籤和引用鍵 |
 | `lanti lib show KEY` | 一篇論文的全部資訊 |
 | `lanti lib shelf` | 閱讀架：正在讀的和新加入的 |
 | `lanti lib bib` | 整個專案的 BibTeX，給了鍵就只有那幾篇；要別的格式，加 `--to ris`、`csl-json` 或 `endnote-xml` |
@@ -982,7 +983,7 @@ lanti lib bib -o references.bib
 | `lanti lib file rekey 檔案.bib` | 依蘭亭的規則更改引用鍵；加上 `--dry-run` 只列出來 |
 | `lanti lib file edit 檔案.bib KEY --set year=2017` | 修改一個欄位，檔案的其他地方不動 |
 | `lanti lib file duplicates 檔案` | 找出重複出現的論文 |
-| `lanti default-app` | PDF 和文獻檔案由哪個 App 打開；`--set bib,ris` 會設成蘭亭 |
+| `lanti default-app` | PDF 和文獻檔案由哪個 App 打開；`--set bib,ris` 會設成蘭亭（在 Windows 上會打開系統設定，由你選擇） |
 
 ### 引用和參考文獻表
 
@@ -1053,7 +1054,7 @@ tail "$(lanti paths app-log)"
 | 結束代碼 | 意思 |
 |---|---|
 | 0 | 成功 |
-| 1 | 執行完了，但答案是「否」：論文已經有了或認不出來、`grep` 什麼都沒找到、`lib check` 或 `lib style check` 發現錯誤、加了 `--strict` 的轉換會遺失資訊，或者重新命名、移動、刪除已經完成，但有指向它的連結無法改好 |
+| 1 | 執行完了，但答案是「否」：論文已經有了或認不出來、`grep` 或 `lib style search` 什麼都沒找到、`lib cite` 沒有可以引用的條目、`lib check` 或 `lib style check` 發現錯誤、加了 `--strict` 的轉換會遺失資訊，或者重新命名、移動、刪除已經完成，但有指向它的連結無法改好 |
 | 2 | 選項不對，或者沒有這個專案、條目或集合 |
 | 3 | 檔案無法讀取或寫入，或者有其他程式一直在更動這個專案 |
 | 4 | 檔案損壞，或者內容無法理解 |
@@ -1226,7 +1227,7 @@ arXiv 的 PDF 第一頁印有編號，有編號就夠了，所以不會傳送任
 
 ### 論文認不出來怎麼辦？
 
-它會標成「待補全」。最快的方法是找到論文的 DOI 或 arXiv 編號，貼到文獻庫裡，再把 PDF 拖到新的條目上，最後刪除認不出來的那一筆。也可以自己填寫詳細資訊。
+它會標成「待補全」。最快的方法是找到論文的 DOI，填進條目的 DOI 欄位，再按「重試」。arXiv 上的論文，把它的網址填進「網址」欄位。也可以自己填寫詳細資訊。
 
 ### 標注上的「未定位」是什麼意思？
 

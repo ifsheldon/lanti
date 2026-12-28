@@ -10,7 +10,7 @@ No. Lanti is open source under AGPL-3.0, and every feature is free.
 
 ## A paper wasn’t recognised. What now? {#not-recognised}
 
-It’s marked “To be completed”. The quickest way is to find the paper’s DOI or arXiv ID and paste it in, drag the PDF onto the new item, then delete the unrecognised one. You can also fill in the details yourself.
+It’s marked “To be completed”. The quickest way is to find the paper’s DOI, type it into the item’s DOI field and click “Try again”. For a paper on arXiv, put its address in the URL field. You can also fill in the details yourself.
 
 ## What does “Unlocated” mean on an annotation? {#unlocated}
 

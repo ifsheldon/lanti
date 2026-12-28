@@ -50,7 +50,7 @@ Jika di halaman itu tidak ada makalah yang dapat dibaca ekstensi, pilih “Simpa
 
 ## Simpan tanpa membuka jendela {#background}
 
-Aktifkan “Tetap di latar belakang” di “Pengaturan › Umum”. Setelah itu, Anda tetap dapat menyimpan dari browser meskipun jendela Lanti sudah ditutup. Lanti mulai saat Anda masuk ke komputer, dengan ikon di bilah menu atau baki sistem; dari ikon itu Anda dapat keluar dari Lanti.
+Aktifkan “Tetap di latar belakang” di “Pengaturan › Umum”. Setelah itu, Anda tetap dapat menyimpan dari browser meskipun jendela Lanti sudah ditutup. Lanti mulai saat Anda masuk ke komputer, dengan ikon di bilah menu atau baki sistem; dari ikon itu Anda dapat keluar dari Lanti. Di desktop Linux yang tidak menampilkan ikon baki sistem, seperti GNOME tanpa ekstensi untuk itu, Lanti tetap tertutup bersama jendela terakhirnya.
 
 ## Berdampingan dengan ekstensi Zotero {#with-zotero}
 

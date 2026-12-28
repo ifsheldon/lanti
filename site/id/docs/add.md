@@ -44,7 +44,7 @@ Seret file yang diekspor dari perangkat lunak lain atau dari basis data, atau te
 - **Katalog perpustakaan:** MARC, MARCXML, MAB2, MODS, METS
 - **Lainnya:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON dari DataCite dan OpenAlex, penanda yang diekspor dari browser
 
-Kunci sitasi di BibTeX dipertahankan jika memungkinkan. File harus memakai UTF-8. Saat menambahkan dari file referensi, Lanti tidak terhubung ke internet dan tidak mengunduh PDF. Jika file berisi bidang yang tidak punya tempat di pustaka, Lanti menyebutkan bidang mana saja yang tidak disimpan.
+Kunci sitasi di BibTeX dipertahankan jika memungkinkan. File harus memakai UTF-8 atau UTF-16. Saat menambahkan dari file referensi, Lanti tidak terhubung ke internet dan tidak mengunduh PDF. Jika file berisi bidang yang tidak punya tempat di pustaka, Lanti menyebutkan bidang mana saja yang tidak disimpan.
 
 ## Buka tanpa menambahkan {#open-file}
 
@@ -65,7 +65,8 @@ Pilih jenisnya di “File › Item baru”, misalnya artikel jurnal, buku, atau 
 
 Jika PDF tidak dikenali, atau Anda sedang offline saat menambahkannya, PDF itu tetap ditambahkan dan ditandai “Perlu dilengkapi”. Pilih itemnya, lalu:
 
-- klik “Coba lagi” untuk mencari detailnya sekali lagi, atau
+- klik “Coba lagi” untuk mencari detailnya sekali lagi,
+- cari DOI-nya, isikan di bidang DOI, lalu klik “Coba lagi”, atau
 - isi sendiri detailnya.
 
 DOI, ID arXiv, dan ISBN memerlukan jaringan. Jika Anda sedang offline, tidak ada yang ditambahkan, dan Anda dapat mengeklik “Coba lagi” nanti.

@@ -19,7 +19,7 @@ lanti lib init --gitignore
 |---|---|
 | `lanti lib add 대상…` | 논문 추가: PDF, DOI, arXiv ID, ISBN, 주소, 참고문헌 파일 |
 | `lanti lib list` | 논문 나열. 컬렉션, 태그, 저자, 게재지, 날짜, 읽기 상태 등으로 좁힐 수 있음 |
-| `lanti lib search 단어…` | 제목, 저자, 연도, 게재지, 태그, 인용 키에서 검색 |
+| `lanti lib search 단어…` | 제목, 저자, 편집자, 연도, 게재지, 출판사, 태그, 인용 키에서 검색 |
 | `lanti lib show KEY` | 논문 한 편의 모든 정보 |
 | `lanti lib shelf` | 읽기 책장: 읽고 있는 논문과 새 논문 |
 | `lanti lib bib` | 프로젝트 전체 또는 지정한 논문의 BibTeX. 다른 형식은 `--to ris`, `csl-json`, `endnote-xml` |
@@ -66,7 +66,7 @@ lanti lib bib -o references.bib
 | `lanti lib file rekey 파일.bib` | 항목에 Lanti 방식의 인용 키 붙이기. `--dry-run`을 쓰면 나열만 함 |
 | `lanti lib file edit 파일.bib KEY --set year=2017` | 필드 하나만 바꾸고 파일의 나머지는 그대로 두기 |
 | `lanti lib file duplicates 파일` | 두 번 이상 들어 있는 논문 |
-| `lanti default-app` | PDF와 참고문헌 파일을 여는 앱. `--set bib,ris`를 쓰면 Lanti로 지정 |
+| `lanti default-app` | PDF와 참고문헌 파일을 여는 앱. `--set bib,ris`를 쓰면 Lanti로 지정(Windows에서는 설정이 열리고, 거기서 직접 고름) |
 
 ## 인용과 참고문헌 목록 {#cite}
 
@@ -137,7 +137,7 @@ tail "$(lanti paths app-log)"
 | 종료 코드 | 의미 |
 |---|---|
 | 0 | 성공 |
-| 1 | 실행은 했지만 결과가 “아니요”: 논문이 이미 있거나 식별할 수 없음, `grep`이 아무것도 찾지 못함, `lib check`나 `lib style check`에서 오류를 찾음, `--strict`로 변환하면 정보가 빠짐, 또는 이름 변경이나 이동, 삭제는 끝났지만 그 항목을 가리키는 링크를 바로잡지 못함 |
+| 1 | 실행은 했지만 결과가 “아니요”: 논문이 이미 있거나 식별할 수 없음, `grep`이나 `lib style search`가 아무것도 찾지 못함, `lib cite`로 인용할 항목이 없음, `lib check`나 `lib style check`에서 오류를 찾음, `--strict`로 변환하면 정보가 빠짐, 또는 이름 변경이나 이동, 삭제는 끝났지만 그 항목을 가리키는 링크를 바로잡지 못함 |
 | 2 | 잘못된 옵션이거나, 그런 프로젝트, 항목, 컬렉션이 없음 |
 | 3 | 파일을 읽거나 쓸 수 없거나, 다른 프로그램이 프로젝트를 계속 바꾸고 있음 |
 | 4 | 파일이 손상되었거나 내용을 해석할 수 없음 |

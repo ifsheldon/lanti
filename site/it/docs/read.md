@@ -4,7 +4,7 @@ Fai doppio clic su un articolo per aprirlo. Quello che aggiungi viene salvato su
 
 ## Lo scaffale di lettura {#shelf}
 
-Lo scaffale è la seconda scheda. Ci trovi gli articoli che stai leggendo, con la pagina a cui sei, e poi quelli nuovi che non hai ancora aperto. Ogni progetto ha la sua fila. Fai clic su un articolo per riprendere da dove eri rimasto.
+Lo scaffale è la seconda scheda. Ci trovi gli articoli che stai leggendo, con la pagina a cui sei, e poi quelli nuovi che non hai ancora aperto. Ogni progetto ha la sua fila, e i PDF che non sono in nessun progetto hanno la loro, in cima. Fai clic su un articolo per riprendere da dove eri rimasto.
 
 ![Lo scaffale di lettura: una fila per ogni progetto, con la pagina a cui è rimasto ogni articolo](/pics/en-shelf-light.webp)
 

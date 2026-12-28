@@ -123,7 +123,7 @@ lanti lib init --gitignore</code></pre>
 <tbody>
 <tr><td><code>lanti lib add COSA…</code></td><td>Aggiunge articoli: PDF, DOI, ID arXiv, ISBN, indirizzi, file di riferimenti</td></tr>
 <tr><td><code>lanti lib list</code></td><td>Elenca gli articoli, se vuoi per raccolta, tag, autore, rivista o convegno, data, stato di lettura e altro</td></tr>
-<tr><td><code>lanti lib search PAROLE…</code></td><td>Cerca in titoli, autori, anni, riviste e convegni, tag e chiavi di citazione</td></tr>
+<tr><td><code>lanti lib search PAROLE…</code></td><td>Cerca in titoli, autori, curatori, anni, riviste e convegni, editori, tag e chiavi di citazione</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Tutto su un articolo</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>Lo scaffale di lettura: che cosa stai leggendo e che cosa c’è di nuovo</td></tr>
 <tr><td><code>lanti lib bib</code></td><td>Il BibTeX di tutto il progetto, o dei soli articoli indicati; per un altro formato, <code><span>--to</span> ris</code>, <code>csl-json</code> o <code>endnote-xml</code></td></tr>
@@ -163,7 +163,7 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file rekey FILE.bib</code></td><td>Dà alle voci chiavi di citazione come quelle di Lanti; <code><span>--dry-run</span></code> le elenca soltanto</td></tr>
 <tr><td><code>lanti lib file edit FILE.bib KEY <span>--set</span> year=2017</code></td><td>Cambia un campo, e nient’altro nel file</td></tr>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>Gli articoli che vi compaiono più di una volta</td></tr>
-<tr><td><code>lanti default-app</code></td><td>Quale app apre i PDF e i file di riferimenti; con <code><span>--set</span> bib,ris</code> diventa Lanti</td></tr>
+<tr><td><code>lanti default-app</code></td><td>Quale app apre i PDF e i file di riferimenti; con <code><span>--set</span> bib,ris</code> diventa Lanti (su Windows si aprono le impostazioni, dove scegli tu)</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">Citazioni e bibliografie</a></h2>
 <p>Articoli della tua libreria, scritti in uno <a href="/it/docs/styles/">stile di citazione</a>.</p>
@@ -222,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Codice di uscita</th><th>Significato</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Ha funzionato</td></tr>
-<tr><td>1</td><td>È stato eseguito, e la risposta è no: l’articolo c’è già o non si può identificare, <code>grep</code> non ha trovato nulla, <code>lib check</code> o <code>lib style check</code> ha trovato errori, una conversione con <code><span>--strict</span></code> farebbe perdere dati, oppure un elemento è stato rinominato, spostato o eliminato ma non è stato possibile correggere un collegamento che vi rimandava</td></tr>
+<tr><td>1</td><td>È stato eseguito, e la risposta è no: l’articolo c’è già o non si può identificare, <code>grep</code> o <code>lib style search</code> non ha trovato nulla, <code>lib cite</code> non aveva nulla da citare, <code>lib check</code> o <code>lib style check</code> ha trovato errori, una conversione con <code><span>--strict</span></code> farebbe perdere dati, oppure un elemento è stato rinominato, spostato o eliminato ma non è stato possibile correggere un collegamento che vi rimandava</td></tr>
 <tr><td>2</td><td>Opzioni sbagliate, oppure progetto, elemento o raccolta inesistente</td></tr>
 <tr><td>3</td><td>Non è stato possibile leggere o scrivere un file, oppure un altro programma continuava a modificare il progetto</td></tr>
 <tr><td>4</td><td>Un file è danneggiato o non ha senso</td></tr>

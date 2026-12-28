@@ -50,7 +50,7 @@ Sayfada uzantının okuyabildiği bir makale yoksa “Web sayfası olarak kaydet
 
 ## Pencereyi açmadan kaydetme {#background}
 
-“Ayarlar › Genel” bölümünde “Arka planda kal”ı açın. Böylece Lanti’nin penceresini kapattıktan sonra da tarayıcıdan kaydedebilirsiniz. Lanti oturum açtığınızda başlar; menü çubuğunda veya sistem tepsisinde bir simgesi olur, oradan çıkabilirsiniz.
+“Ayarlar › Genel” bölümünde “Arka planda kal”ı açın. Böylece Lanti’nin penceresini kapattıktan sonra da tarayıcıdan kaydedebilirsiniz. Lanti oturum açtığınızda başlar; menü çubuğunda veya sistem tepsisinde bir simgesi olur, oradan çıkabilirsiniz. Tepsi simgelerini göstermeyen bir Linux masaüstünde (örneğin bunun için eklentisi olmayan GNOME’da) Lanti yine son penceresiyle birlikte kapanır.
 
 ## Zotero’nun uzantısıyla birlikte {#with-zotero}
 

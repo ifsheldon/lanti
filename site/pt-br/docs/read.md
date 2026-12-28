@@ -4,7 +4,7 @@ Clique duas vezes em um artigo para abri-lo. O que você adiciona é salvo na ho
 
 ## A estante de leitura {#shelf}
 
-A estante é a segunda aba. Ela reúne os artigos que você está lendo, com a página em que parou, e depois os novos, que você ainda não abriu. Cada projeto tem uma fileira. Clique em um artigo para voltar ao ponto em que parou.
+A estante é a segunda aba. Ela reúne os artigos que você está lendo, com a página em que parou, e depois os novos, que você ainda não abriu. Cada projeto tem uma fileira, e os PDFs que não estão em nenhum projeto têm a deles, no alto. Clique em um artigo para voltar ao ponto em que parou.
 
 ![A estante de leitura: uma fileira por projeto, com a página em que cada artigo ficou](/pics/en-shelf-light.webp)
 

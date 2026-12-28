@@ -125,7 +125,7 @@ lanti lib init --gitignore</code></pre>
 <tbody>
 <tr><td><code>lanti lib add ЧТО…</code></td><td>Добавляет статьи: PDF, DOI, идентификаторы arXiv, ISBN, адреса, библиографические файлы</td></tr>
 <tr><td><code>lanti lib list</code></td><td>Выводит список статей, при желании по коллекции, метке, автору, источнику, дате, статусу чтения и другим признакам</td></tr>
-<tr><td><code>lanti lib search СЛОВА…</code></td><td>Ищет по названиям, авторам, годам, источникам (журналам, сборникам), меткам и ключам цитирования</td></tr>
+<tr><td><code>lanti lib search СЛОВА…</code></td><td>Ищет по названиям, авторам, редакторам, годам, источникам (журналам, сборникам), издательствам, меткам и ключам цитирования</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Показывает всё об одной статье</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>Показывает полку для чтения: что вы читаете и что нового</td></tr>
 <tr><td><code>lanti lib bib</code></td><td>Выводит BibTeX всего проекта или только указанных статей; для другого формата — <code><span>--to</span> ris</code>, <code>csl-json</code> или <code>endnote-xml</code></td></tr>
@@ -165,7 +165,7 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file rekey ФАЙЛ.bib</code></td><td>Даёт записям ключи цитирования, как в Lanti; с <code><span>--dry-run</span></code> только показывает их</td></tr>
 <tr><td><code>lanti lib file edit ФАЙЛ.bib KEY <span>--set</span> year=2017</code></td><td>Меняет одно поле и больше ничего в файле</td></tr>
 <tr><td><code>lanti lib file duplicates ФАЙЛ</code></td><td>Находит статьи, которые встречаются в нём несколько раз</td></tr>
-<tr><td><code>lanti default-app</code></td><td>Показывает, какое приложение открывает PDF и библиографические файлы; <code><span>--set</span> bib,ris</code> назначает Lanti</td></tr>
+<tr><td><code>lanti default-app</code></td><td>Показывает, какое приложение открывает PDF и библиографические файлы; <code><span>--set</span> bib,ris</code> назначает Lanti (на Windows открываются параметры, и выбираете вы сами)</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">Ссылки на источники и списки литературы</a></h2>
 <p>Статьи из вашей библиотеки, оформленные в одном из <a href="/ru/docs/styles/">стилей цитирования</a>.</p>
@@ -224,7 +224,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Код завершения</th><th>Значение</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Всё получилось</td></tr>
-<tr><td>1</td><td>Команда выполнена, но ответ отрицательный: статья уже есть или её не удалось определить, <code>grep</code> ничего не нашёл, <code>lib check</code> или <code>lib style check</code> нашёл ошибки, при преобразовании с <code><span>--strict</span></code> потерялись бы сведения, либо переименование, перемещение или удаление выполнено, но ссылку на запись не удалось исправить</td></tr>
+<tr><td>1</td><td>Команда выполнена, но ответ отрицательный: статья уже есть или её не удалось определить, <code>grep</code> или <code>lib style search</code> ничего не нашли, для <code>lib cite</code> не нашлось, что цитировать, <code>lib check</code> или <code>lib style check</code> нашёл ошибки, при преобразовании с <code><span>--strict</span></code> потерялись бы сведения, либо переименование, перемещение или удаление выполнено, но ссылку на запись не удалось исправить</td></tr>
 <tr><td>2</td><td>Неверные параметры или нет такого проекта, записи или коллекции</td></tr>
 <tr><td>3</td><td>Не удалось прочитать или записать файл, или другая программа всё время изменяла проект</td></tr>
 <tr><td>4</td><td>Файл повреждён или не имеет смысла</td></tr>

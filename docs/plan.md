@@ -140,7 +140,7 @@
   - [引文样式](plans/citation-styles.md)的排版引擎用自己移植的（所有者 2026-12-28 定）。以后和现成的比一次，有更合适的再换。同一批条目各排一遍，看和 Zotero 差多少、多快、多大。要比的有三个：`citeproc-rs` 的一个分支（ABorakati/citeproc-rs，也以和 Zotero 一字不差为目标）、`citeprocx`、`weavon-citeproc`。hayagriva 不用再比，845 个官方测试它只过 582 个。
   - BibTeX 的解析器和 `biblatex` 0.12 比过。一个文件里只要有一条写坏了（缺逗号、键里有空格、括号没配对），它整个文件都读不出来；我们的只报坏的那条，其余照读，注释和写法也留着。两边一样快，都是 2 万条约 20 毫秒。
   - `trash`（Windows 和 Linux 的回收站）的作者不再维护了，5.4.2 是最后一版。现在没有已知的问题，先用着。接手的 `trash2` 太新，几乎没人用；等它站稳了再换，或者照 macOS 那样自己直接调系统。
-- `ref-formats` 发布到 crates.io 给别人用（所有者 2026-12-28 定）：准备做完了，0.1.2 出来以后由所有者用自己的账号发，命令是 `cargo publish -p ref-formats`。它是从 Zotero 的翻译脚本移植的，许可证只能是 AGPL。版本怎么定写在 `AGENTS.md` 里。
+- `ref-formats` 发布到 crates.io 给别人用（所有者 2026-12-28 定）：准备做完了，可以发了，由所有者用自己的账号发，命令是 `cargo publish -p ref-formats`。它是从 Zotero 的翻译脚本移植的，许可证只能是 AGPL。版本怎么定写在 `AGENTS.md` 里。
 - `ref-styles`（引文排版）以后也发布到 crates.io 给别人用（所有者 2026-12-28 定）。它是从 citeproc-js 移植的，许可证照 `ref-formats` 用 AGPL。样式、语言文件和期刊缩写表都不在里面，由调用的程序给。别的几个 crate 都连着文献库，单独拿出去没有用。
 - 把扫描项目得到的条目列表缓存进状态库（SQLite），启动时不用每次都把整个项目扫一遍。盘上的文件仍是准的，缓存对不上时以文件为准。
 - 在 Windows 上量内存，量法同上。现在只有一台没有显卡的 Windows 虚拟机，量出来的不能当数，所以排在后面。

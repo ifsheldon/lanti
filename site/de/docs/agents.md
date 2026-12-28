@@ -69,7 +69,7 @@ Der erste Befehl schreibt ein Literaturverzeichnis der genannten Artikel oder, w
 
 ## Dateien lesen und schreiben {#files}
 
-`lanti lib tag` vergibt Schlagwörter, entfernt sie und benennt sie um. Um Angaben zu ändern oder Notizen zu schreiben, gibt es keine Befehle: Agenten bearbeiten die Dateien im [Projektordner](/de/docs/files/) direkt und führen dann `lanti lib check` aus, um sicherzugehen, dass alles stimmt.
+`lanti lib tag` vergibt Schlagwörter, entfernt sie und benennt sie um, und `lanti lib file edit` ändert die Angaben in einer `ref.bib`. Um Notizen zu schreiben, gibt es keinen Befehl: Agenten bearbeiten die Dateien im [Projektordner](/de/docs/files/) direkt und führen dann `lanti lib check` aus, um sicherzugehen, dass alles stimmt.
 
 ## Was Agenten nicht kaputt machen können {#safety}
 

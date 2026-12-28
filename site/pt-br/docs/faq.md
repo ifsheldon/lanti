@@ -10,7 +10,7 @@ Não. O Lanti tem código aberto sob a licença AGPL-3.0, e todos os recursos s�
 
 ## Um artigo não foi reconhecido. E agora? {#not-recognised}
 
-Ele fica marcado como “A completar”. O jeito mais rápido é encontrar o DOI ou o ID do arXiv do artigo e colá-lo na biblioteca, arrastar o PDF para o novo item e depois apagar o que não foi reconhecido. Você também pode preencher os dados à mão.
+Ele fica marcado como “A completar”. O jeito mais rápido é encontrar o DOI do artigo, digitá-lo no campo DOI do item e clicar em “Tentar de novo”. Se o artigo estiver no arXiv, coloque o endereço dele no campo URL. Você também pode preencher os dados à mão.
 
 ## O que significa “Não localizada” em uma anotação? {#unlocated}
 

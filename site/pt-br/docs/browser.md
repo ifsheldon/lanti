@@ -50,7 +50,7 @@ Se a página não tiver nenhum artigo que a extensão consiga ler, escolha “Sa
 
 ## Salve sem abrir a janela {#background}
 
-Ative “Permanecer em segundo plano” em “Ajustes › Geral”. Assim você pode salvar pelo navegador mesmo depois de fechar a janela do Lanti. Ele abre quando você inicia a sessão e mostra um ícone na barra de menus ou na bandeja do sistema, por onde você pode encerrá-lo.
+Ative “Permanecer em segundo plano” em “Ajustes › Geral”. Assim você pode salvar pelo navegador mesmo depois de fechar a janela do Lanti. Ele abre quando você inicia a sessão e mostra um ícone na barra de menus ou na bandeja do sistema, por onde você pode encerrá-lo. Em um ambiente Linux que não mostra ícones na bandeja, como o GNOME sem uma extensão para isso, o Lanti continua fechando com a última janela.
 
 ## Junto com a extensão do Zotero {#with-zotero}
 

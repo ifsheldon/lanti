@@ -4,7 +4,7 @@ Doppelklicke auf einen Artikel, um ihn zu öffnen. Was du hinzufügst, wird sofo
 
 ## Das Leseregal {#shelf}
 
-Das Leseregal ist der zweite Tab. Dort stehen die Artikel, die du gerade liest, jeweils mit deiner aktuellen Seite, und dahinter neue, die du noch nicht geöffnet hast. Jedes Projekt hat eine Reihe. Klicke auf einen Artikel, um dort weiterzulesen, wo du aufgehört hast.
+Das Leseregal ist der zweite Tab. Dort stehen die Artikel, die du gerade liest, jeweils mit deiner aktuellen Seite, und dahinter neue, die du noch nicht geöffnet hast. Jedes Projekt hat eine Reihe, und PDFs, die in keinem Projekt sind, stehen in einer eigenen ganz oben. Klicke auf einen Artikel, um dort weiterzulesen, wo du aufgehört hast.
 
 ![Das Leseregal: eine Reihe pro Projekt, an jedem Artikel die Seite, auf der du zuletzt warst](/pics/en-shelf-light.webp)
 

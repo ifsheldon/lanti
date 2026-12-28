@@ -4,7 +4,7 @@ Klik dua kali sebuah makalah untuk membukanya. Yang Anda tambahkan langsung ters
 
 ## Rak baca {#shelf}
 
-Rak baca adalah tab kedua. Isinya makalah yang sedang Anda baca beserta halaman terakhirnya, diikuti makalah baru yang belum dibuka. Setiap proyek punya satu baris. Klik sebuah makalah untuk kembali ke tempat terakhir Anda membaca.
+Rak baca adalah tab kedua. Isinya makalah yang sedang Anda baca beserta halaman terakhirnya, diikuti makalah baru yang belum dibuka. Setiap proyek punya satu baris, dan PDF yang tidak ada di proyek mana pun punya baris sendiri di paling atas. Klik sebuah makalah untuk kembali ke tempat terakhir Anda membaca.
 
 ![Rak baca: satu baris untuk setiap proyek, dengan halaman terakhir setiap makalah](/pics/en-shelf-light.webp)
 

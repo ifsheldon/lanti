@@ -123,7 +123,7 @@ lanti lib init --gitignore</code></pre>
 <tbody>
 <tr><td><code>lanti lib add WHAT…</code></td><td>Add papers: PDFs, DOIs, arXiv IDs, ISBNs, addresses, reference files</td></tr>
 <tr><td><code>lanti lib list</code></td><td>List papers, by collection, tag, author, venue, date, reading status and more if you like</td></tr>
-<tr><td><code>lanti lib search WORDS…</code></td><td>Search titles, authors, years, venues, tags and citation keys</td></tr>
+<tr><td><code>lanti lib search WORDS…</code></td><td>Search titles, authors, editors, years, venues, publishers, tags and citation keys</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Everything about one paper</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>The reading shelf: what you’re reading and what’s new</td></tr>
 <tr><td><code>lanti lib bib</code></td><td>The BibTeX of the whole project, or of the papers named; for another format, <code><span>--to</span> ris</code>, <code>csl-json</code> or <code>endnote-xml</code></td></tr>
@@ -163,7 +163,7 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file rekey FILE.bib</code></td><td>Give its entries citation keys like Lanti’s; <code><span>--dry-run</span></code> only lists them</td></tr>
 <tr><td><code>lanti lib file edit FILE.bib KEY <span>--set</span> year=2017</code></td><td>Change a field, and nothing else in the file</td></tr>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>Papers that are in it more than once</td></tr>
-<tr><td><code>lanti default-app</code></td><td>Which app opens PDF and reference files; <code><span>--set</span> bib,ris</code> makes it Lanti</td></tr>
+<tr><td><code>lanti default-app</code></td><td>Which app opens PDF and reference files; <code><span>--set</span> bib,ris</code> makes it Lanti (on Windows it opens the settings, where you choose)</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">Citations and bibliographies</a></h2>
 <p>Papers in your library, written out in a <a href="/docs/styles/">citation style</a>.</p>
@@ -222,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Exit code</th><th>Meaning</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>It worked</td></tr>
-<tr><td>1</td><td>It ran, and the answer is no: the paper is there already or can’t be identified, <code>grep</code> found nothing, <code>lib check</code> or <code>lib style check</code> found errors, a conversion with <code><span>--strict</span></code> would lose details, or a rename, move or delete is done but a link to it couldn’t be put right</td></tr>
+<tr><td>1</td><td>It ran, and the answer is no: the paper is there already or can’t be identified, <code>grep</code> or <code>lib style search</code> found nothing, <code>lib cite</code> had nothing to cite, <code>lib check</code> or <code>lib style check</code> found errors, a conversion with <code><span>--strict</span></code> would lose details, or a rename, move or delete is done but a link to it couldn’t be put right</td></tr>
 <tr><td>2</td><td>Wrong options, or no such project, item or collection</td></tr>
 <tr><td>3</td><td>A file couldn’t be read or written, or another program kept changing the project</td></tr>
 <tr><td>4</td><td>A file is damaged or makes no sense</td></tr>

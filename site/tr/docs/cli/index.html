@@ -125,7 +125,7 @@ lanti lib init --gitignore</code></pre>
 <tbody>
 <tr><td><code>lanti lib add KAYNAK…</code></td><td>Makale ekler: PDF’ler, DOI’ler, arXiv kimlikleri, ISBN’ler, adresler, kaynakça dosyaları</td></tr>
 <tr><td><code>lanti lib list</code></td><td>Makaleleri listeler; isterseniz koleksiyona, etikete, yazara, yayın yerine, tarihe, okuma durumuna ve başka ölçütlere göre</td></tr>
-<tr><td><code>lanti lib search SÖZCÜKLER…</code></td><td>Başlıklarda, yazarlarda, yıllarda, yayın yerlerinde, etiketlerde ve atıf anahtarlarında arar</td></tr>
+<tr><td><code>lanti lib search SÖZCÜKLER…</code></td><td>Başlıklarda, yazarlarda, editörlerde, yıllarda, yayın yerlerinde, yayıncılarda, etiketlerde ve atıf anahtarlarında arar</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>Bir makaleyle ilgili her şeyi gösterir</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>Okuma rafı: okuduklarınız ve yeniler</td></tr>
 <tr><td><code>lanti lib bib</code></td><td>Projenin tamamının ya da yalnızca adı verilen makalelerin BibTeX’i; başka biçim için <code><span>--to</span> ris</code>, <code>csl-json</code> veya <code>endnote-xml</code></td></tr>
@@ -165,7 +165,7 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file rekey DOSYA.bib</code></td><td>Kayıtlara Lanti’ninkiler gibi atıf anahtarları verir; <code><span>--dry-run</span></code> yalnızca listeler</td></tr>
 <tr><td><code>lanti lib file edit DOSYA.bib KEY <span>--set</span> year=2017</code></td><td>Bir alanı değiştirir, dosyada başka hiçbir şeye dokunmaz</td></tr>
 <tr><td><code>lanti lib file duplicates DOSYA</code></td><td>Dosyada birden çok kez bulunan makaleler</td></tr>
-<tr><td><code>lanti default-app</code></td><td>PDF ve kaynakça dosyalarını hangi uygulamanın açtığı; <code><span>--set</span> bib,ris</code> Lanti’yi seçer</td></tr>
+<tr><td><code>lanti default-app</code></td><td>PDF ve kaynakça dosyalarını hangi uygulamanın açtığı; <code><span>--set</span> bib,ris</code> Lanti’yi seçer (Windows’ta ayarlar açılır ve seçimi siz yaparsınız)</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">Atıflar ve kaynakçalar</a></h2>
 <p>Kitaplığınızdaki makaleleri bir <a href="/tr/docs/styles/">atıf stiliyle</a> yazan komutlar.</p>
@@ -224,7 +224,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>Çıkış kodu</th><th>Anlamı</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Başarılı</td></tr>
-<tr><td>1</td><td>Çalıştı ama yanıt olumsuz: makale zaten var veya tanınamadı, <code>grep</code> hiçbir şey bulamadı, <code>lib check</code> veya <code>lib style check</code> hata buldu, <code><span>--strict</span></code> ile yapılan dönüştürmede bilgi kaybolacaktı ya da yeniden adlandırma, taşıma veya silme yapıldı ama ona giden bir bağlantı düzeltilemedi</td></tr>
+<tr><td>1</td><td>Çalıştı ama yanıt olumsuz: makale zaten var veya tanınamadı, <code>grep</code> veya <code>lib style search</code> hiçbir şey bulamadı, <code>lib cite</code> için atıf yapılacak bir şey yoktu, <code>lib check</code> veya <code>lib style check</code> hata buldu, <code><span>--strict</span></code> ile yapılan dönüştürmede bilgi kaybolacaktı ya da yeniden adlandırma, taşıma veya silme yapıldı ama ona giden bir bağlantı düzeltilemedi</td></tr>
 <tr><td>2</td><td>Yanlış seçenekler ya da böyle bir proje, öğe veya koleksiyon yok</td></tr>
 <tr><td>3</td><td>Bir dosya okunamadı veya yazılamadı ya da başka bir program projeyi sürekli değiştirdi</td></tr>
 <tr><td>4</td><td>Bir dosya bozuk veya anlamsız</td></tr>

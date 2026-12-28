@@ -10,7 +10,7 @@ Nein. Lanti ist Open Source unter AGPL-3.0, und alle Funktionen sind kostenlos.
 
 ## Ein Artikel wurde nicht erkannt. Was nun? {#not-recognised}
 
-Er ist mit „Noch zu vervollständigen“ gekennzeichnet. Am schnellsten geht es so: Such die DOI oder arXiv-ID des Artikels und füge sie ein, zieh das PDF auf den neuen Eintrag und lösche dann den nicht erkannten. Du kannst die Angaben auch selbst ausfüllen.
+Er ist mit „Noch zu vervollständigen“ gekennzeichnet. Am schnellsten geht es so: Such die DOI des Artikels, trag sie beim Eintrag im Feld „DOI“ ein und klicke auf „Erneut versuchen“. Steht der Artikel auf arXiv, trag seine Adresse im Feld „URL“ ein. Du kannst die Angaben auch selbst ausfüllen.
 
 ## Was bedeutet „Nicht gefunden“ bei einer Anmerkung? {#unlocated}
 

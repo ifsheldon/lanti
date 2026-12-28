@@ -44,7 +44,7 @@ Başka bir yazılımdan veya veri tabanından dışa aktarılmış bir dosyayı 
 - **Kütüphane katalogları:** MARC, MARCXML, MAB2, MODS, METS
 - **Diğerleri:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, DataCite ve OpenAlex’in JSON’u, tarayıcıdan dışa aktarılan yer imleri
 
-BibTeX’teki atıf anahtarları mümkün olduğunca korunur. Dosyalar UTF-8 olmalıdır. Kaynakça dosyasından eklerken internete bağlanılmaz ve PDF indirilmez. Dosyada kitaplıkta karşılığı olmayan alanlar varsa Lanti dışarıda bıraktıklarını tek tek söyler.
+BibTeX’teki atıf anahtarları mümkün olduğunca korunur. Dosyalar UTF-8 veya UTF-16 olmalıdır. Kaynakça dosyasından eklerken internete bağlanılmaz ve PDF indirilmez. Dosyada kitaplıkta karşılığı olmayan alanlar varsa Lanti dışarıda bıraktıklarını tek tek söyler.
 
 ## Eklemeden açın {#open-file}
 
@@ -65,7 +65,8 @@ Bu dosyaları çift tıklayarak açmak için “Ayarlar › Genel” bölümünd
 
 Bir PDF tanınamazsa ya da eklediğiniz sırada çevrimdışıysanız PDF yine eklenir ve “Tamamlanacak” olarak işaretlenir. Öğeyi seçin, sonra:
 
-- yeniden aramak için “Yeniden dene”yi tıklayın veya
+- yeniden aramak için “Yeniden dene”yi tıklayın,
+- DOI’sini bulup DOI alanına yazın ve “Yeniden dene”yi tıklayın veya
 - bilgileri kendiniz doldurun.
 
 DOI, arXiv kimliği ve ISBN için internet gerekir. Çevrimdışıysanız hiçbir şey eklenmez, daha sonra “Yeniden dene”yi tıklayabilirsiniz.

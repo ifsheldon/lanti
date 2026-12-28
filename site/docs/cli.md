@@ -19,7 +19,7 @@ Commands you run in this folder, or anywhere below it, now use this project, muc
 |---|---|
 | `lanti lib add WHAT…` | Add papers: PDFs, DOIs, arXiv IDs, ISBNs, addresses, reference files |
 | `lanti lib list` | List papers, by collection, tag, author, venue, date, reading status and more if you like |
-| `lanti lib search WORDS…` | Search titles, authors, years, venues, tags and citation keys |
+| `lanti lib search WORDS…` | Search titles, authors, editors, years, venues, publishers, tags and citation keys |
 | `lanti lib show KEY` | Everything about one paper |
 | `lanti lib shelf` | The reading shelf: what you’re reading and what’s new |
 | `lanti lib bib` | The BibTeX of the whole project, or of the papers named; for another format, `--to ris`, `csl-json` or `endnote-xml` |
@@ -66,7 +66,7 @@ A `.bib`, RIS or other reference file by itself, without a project.
 | `lanti lib file rekey FILE.bib` | Give its entries citation keys like Lanti’s; `--dry-run` only lists them |
 | `lanti lib file edit FILE.bib KEY --set year=2017` | Change a field, and nothing else in the file |
 | `lanti lib file duplicates FILE` | Papers that are in it more than once |
-| `lanti default-app` | Which app opens PDF and reference files; `--set bib,ris` makes it Lanti |
+| `lanti default-app` | Which app opens PDF and reference files; `--set bib,ris` makes it Lanti (on Windows it opens the settings, where you choose) |
 
 ## Citations and bibliographies {#cite}
 
@@ -137,7 +137,7 @@ The command that came with the app is updated with the app. If you installed the
 | Exit code | Meaning |
 |---|---|
 | 0 | It worked |
-| 1 | It ran, and the answer is no: the paper is there already or can’t be identified, `grep` found nothing, `lib check` or `lib style check` found errors, a conversion with `--strict` would lose details, or a rename, move or delete is done but a link to it couldn’t be put right |
+| 1 | It ran, and the answer is no: the paper is there already or can’t be identified, `grep` or `lib style search` found nothing, `lib cite` had nothing to cite, `lib check` or `lib style check` found errors, a conversion with `--strict` would lose details, or a rename, move or delete is done but a link to it couldn’t be put right |
 | 2 | Wrong options, or no such project, item or collection |
 | 3 | A file couldn’t be read or written, or another program kept changing the project |
 | 4 | A file is damaged or makes no sense |

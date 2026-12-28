@@ -40,7 +40,7 @@ lanti lib import zotero
 ## Lo que no se importa {#left-out}
 
 - Los elementos de la papelera de Zotero y los canales RSS.
-- Los estilos de cita que añadiste tú a Zotero. Lanti incluye [más de 11 000](/es/docs/styles/). Para añadir otro, suelta su archivo `.csl` sobre la ventana.
+- Los estilos de cita que añadiste tú a Zotero. Lanti incluye [más de 11 000](/es/docs/styles/). Para añadir otro, arrastra su archivo `.csl` a la ventana donde se elige el estilo.
 - Los archivos que no se encuentran. El elemento se importa igualmente y el resultado indica qué falta. Puedes [añadirlos más tarde](#again).
 - Los artículos que ya están en tu biblioteca, según su DOI o identificador de arXiv y, en el caso de los libros, su ISBN. En la línea de comandos, `--force` los importa de todos modos.
 

@@ -50,7 +50,7 @@ Se in una pagina non c’è un articolo che l’estensione sappia leggere, scegl
 
 ## Salvare senza aprire la finestra {#background}
 
-Attiva “Resta in background” in “Impostazioni › Generali”. Così puoi salvare dal browser anche dopo aver chiuso la finestra di Lanti. Lanti si avvia al login, con un’icona nella barra dei menu o nell’area di notifica da cui puoi chiuderlo.
+Attiva “Resta in background” in “Impostazioni › Generali”. Così puoi salvare dal browser anche dopo aver chiuso la finestra di Lanti. Lanti si avvia al login, con un’icona nella barra dei menu o nell’area di notifica da cui puoi chiuderlo. Su un desktop Linux che non mostra icone nell’area di notifica, come GNOME senza un’estensione per questo, Lanti si chiude comunque con l’ultima finestra.
 
 ## Insieme all’estensione di Zotero {#with-zotero}
 

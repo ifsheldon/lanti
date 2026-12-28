@@ -65,7 +65,7 @@ Lanti menanyakan beberapa hal. Anda dapat terus menekan Return sampai selesai da
 2. **Tampilan.** Bahasa, terang atau gelap, dan warna.
 3. **Lokasi pustaka.** Folder `Lanti` di Dokumen, kecuali Anda memilih folder lain. Jika folder yang Anda pilih sudah berisi pustaka, Lanti memakai pustaka itu. Lanti juga menanyakan apakah PDF perlu dikenali secara otomatis; untuk itu, [halaman-halaman pertamanya dikirim ke layanan Zotero](/id/docs/privacy/).
 4. **Pustaka Zotero Anda**, jika ada di komputer ini: [salin ke Lanti](/id/docs/zotero/) sekarang, atau lewati dan lakukan nanti dari menu File.
-5. **Hubungan dengan komputer Anda.** Apakah PDF serta file `.bib` dan `.ris` dibuka dengan Lanti, apakah perintah `lanti` dan petunjuk untuk agen AI diinstal, dan, di macOS, apakah Lanti tetap berjalan di latar belakang.
+5. **Hubungan dengan komputer Anda.** Apakah PDF serta file `.bib` dan `.ris` dibuka dengan Lanti, apakah perintah `lanti` dan petunjuk untuk agen AI diinstal, dan apakah Lanti tetap berjalan di latar belakang.
 
 ## Tambahkan makalah pertama {#first-paper}
 

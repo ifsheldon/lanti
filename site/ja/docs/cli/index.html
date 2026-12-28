@@ -124,7 +124,7 @@ lanti lib init --gitignore</code></pre>
 <tbody>
 <tr><td><code>lanti lib add WHAT…</code></td><td>論文を追加する。PDF、DOI、arXiv ID、ISBN、アドレス、文献ファイルを指定できます</td></tr>
 <tr><td><code>lanti lib list</code></td><td>論文を一覧する。コレクション、タグ、著者、掲載誌、日付、読書状況などで絞り込めます</td></tr>
-<tr><td><code>lanti lib search WORDS…</code></td><td>タイトル、著者、年、掲載誌、タグ、引用キーを検索する</td></tr>
+<tr><td><code>lanti lib search WORDS…</code></td><td>タイトル、著者、編者、年、掲載誌、出版社、タグ、引用キーを検索する</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>1本の論文の情報をすべて表示する</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>リーディングリストを表示する。読んでいる途中の論文と新しい論文です</td></tr>
 <tr><td><code>lanti lib bib</code></td><td>プロジェクト全体、または指定した論文のBibTeXを出力する。別の形式にするには<code><span>--to</span> ris</code>、<code>csl-json</code>、<code>endnote-xml</code></td></tr>
@@ -164,7 +164,7 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file rekey FILE.bib</code></td><td>エントリにLantiと同じ形の引用キーを付ける。<code><span>--dry-run</span></code>なら一覧を表示するだけです</td></tr>
 <tr><td><code>lanti lib file edit FILE.bib KEY <span>--set</span> year=2017</code></td><td>フィールドを1つ変更する。ファイルのほかの部分は変わりません</td></tr>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>重複している論文を探す</td></tr>
-<tr><td><code>lanti default-app</code></td><td>PDFと文献ファイルを開くアプリを表示する。<code><span>--set</span> bib,ris</code>でLantiに変更できます</td></tr>
+<tr><td><code>lanti default-app</code></td><td>PDFと文献ファイルを開くアプリを表示する。<code><span>--set</span> bib,ris</code>でLantiに変更できます（Windowsでは設定が開くので、そこで選びます）</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">引用と参考文献リスト</a></h2>
 <p>ライブラリの論文を、<a href="/ja/docs/styles/">引用スタイル</a>に沿って出力するコマンドです。</p>
@@ -223,7 +223,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>終了コード</th><th>意味</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>成功</td></tr>
-<tr><td>1</td><td>実行はできたが、答えは「いいえ」。論文がすでにある、または特定できない、<code>grep</code>で何も見つからない、<code>lib check</code>か<code>lib style check</code>でエラーが見つかった、<code><span>--strict</span></code>付きの変換で情報が失われる、名前の変更・移動・削除はできたが、それを指すリンクを直せなかった</td></tr>
+<tr><td>1</td><td>実行はできたが、答えは「いいえ」。論文がすでにある、または特定できない、<code>grep</code>か<code>lib style search</code>で何も見つからない、<code>lib cite</code>で引用する項目がない、<code>lib check</code>か<code>lib style check</code>でエラーが見つかった、<code><span>--strict</span></code>付きの変換で情報が失われる、名前の変更・移動・削除はできたが、それを指すリンクを直せなかった</td></tr>
 <tr><td>2</td><td>オプションの間違い、または指定したプロジェクト、項目、コレクションがない</td></tr>
 <tr><td>3</td><td>ファイルの読み書きができない、またはほかのプログラムがプロジェクトを変更し続けている</td></tr>
 <tr><td>4</td><td>ファイルが壊れているか、内容を解釈できない</td></tr>

@@ -71,7 +71,7 @@ Lanti vous pose quelques questions. Vous pouvez appuyer sur Entrée jusqu’au b
 2. **L’apparence.** La langue, le mode clair ou sombre, et une couleur.
 3. **L’emplacement de votre bibliothèque.** Un dossier `Lanti` dans Documents, sauf si vous en choisissez un autre. Si le dossier choisi contient déjà une bibliothèque, Lanti utilise celle-là. Il demande aussi s’il faut reconnaître automatiquement les PDF, ce qui [envoie leurs premières pages au service de Zotero](https://lanti.reify.ing/fr/docs/privacy/).
 4. **Votre bibliothèque Zotero**, s’il y en a une sur cet ordinateur : [copiez-la dans Lanti](https://lanti.reify.ing/fr/docs/zotero/) tout de suite, ou passez cette étape et faites-le plus tard depuis le menu Fichier.
-5. **L’intégration à votre ordinateur.** Ouvrir ou non les PDF et les fichiers `.bib` et `.ris` avec Lanti, installer la commande `lanti` et les instructions pour les agents et, sous macOS, rester en arrière-plan.
+5. **L’intégration à votre ordinateur.** Ouvrir ou non les PDF et les fichiers `.bib` et `.ris` avec Lanti, installer la commande `lanti` et les instructions pour les agents, et rester en arrière-plan.
 
 ### Ajouter votre premier article
 
@@ -144,7 +144,7 @@ lanti lib import zotero
 ### Ce qui n’est pas importé
 
 - Les éléments de la corbeille de Zotero, et les flux.
-- Les styles de citation que vous avez ajoutés vous-même à Zotero. Lanti en fournit [plus de 11 000](https://lanti.reify.ing/fr/docs/styles/). Pour en ajouter un autre, déposez son fichier `.csl` sur la fenêtre.
+- Les styles de citation que vous avez ajoutés vous-même à Zotero. Lanti en fournit [plus de 11 000](https://lanti.reify.ing/fr/docs/styles/). Pour en ajouter un autre, déposez son fichier `.csl` sur la fenêtre où vous choisissez le style.
 - Les fichiers introuvables. L’élément est tout de même importé, et le résultat indique ce qui manque. Vous pourrez [les ajouter plus tard](#again).
 - Les articles déjà dans votre bibliothèque, d’après leur DOI ou leur identifiant arXiv, et l’ISBN pour les livres. En ligne de commande, `--force` les importe quand même.
 
@@ -198,7 +198,7 @@ Glissez un fichier exporté depuis un autre logiciel ou une base de données, ou
 - **Catalogues de bibliothèques :** MARC, MARCXML, MAB2, MODS, METS
 - **Autres :** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON de DataCite et d’OpenAlex, favoris exportés d’un navigateur
 
-Les clés de citation du BibTeX sont gardées quand c’est possible. Les fichiers doivent être en UTF-8. L’ajout depuis un fichier de références n’utilise pas Internet et ne télécharge pas de PDF. Si un fichier contient des champs que la bibliothèque ne peut pas accueillir, Lanti indique ceux qu’il a laissés de côté.
+Les clés de citation du BibTeX sont gardées quand c’est possible. Les fichiers doivent être en UTF-8 ou en UTF-16. L’ajout depuis un fichier de références n’utilise pas Internet et ne télécharge pas de PDF. Si un fichier contient des champs que la bibliothèque ne peut pas accueillir, Lanti indique ceux qu’il a laissés de côté.
 
 ### Ouvrir sans ajouter
 
@@ -219,7 +219,8 @@ Choisissez un type sous « Fichier › Nouvel élément », comme article de r
 
 Si un PDF n’est pas reconnu, ou si vous êtes hors ligne au moment de l’ajouter, il est ajouté quand même, avec la mention « À compléter ». Sélectionnez-le, puis :
 
-- cliquez sur « Réessayer » pour relancer la recherche, ou
+- cliquez sur « Réessayer » pour relancer la recherche,
+- trouvez son DOI, saisissez-le dans le champ DOI et cliquez sur « Réessayer », ou
 - remplissez les informations vous-même.
 
 Un DOI, un identifiant arXiv ou un ISBN demande une connexion. Hors ligne, rien n’est ajouté, et vous pouvez cliquer sur « Réessayer » plus tard.
@@ -286,7 +287,7 @@ Si une page ne contient aucun article que l’extension sache lire, choisissez �
 
 ### Enregistrer sans ouvrir la fenêtre
 
-Activez « Rester en arrière-plan » dans « Réglages › Général ». Vous pourrez alors enregistrer depuis le navigateur même après avoir fermé la fenêtre de Lanti. Il démarre à l’ouverture de votre session, avec une icône dans la barre des menus ou la zone de notification, d’où vous pouvez le quitter.
+Activez « Rester en arrière-plan » dans « Réglages › Général ». Vous pourrez alors enregistrer depuis le navigateur même après avoir fermé la fenêtre de Lanti. Il démarre à l’ouverture de votre session, avec une icône dans la barre des menus ou la zone de notification, d’où vous pouvez le quitter. Sur un bureau Linux qui n’affiche pas d’icônes de notification, comme GNOME sans extension pour cela, Lanti se ferme toujours avec sa dernière fenêtre.
 
 ### À côté de l’extension de Zotero
 
@@ -392,7 +393,7 @@ Double-cliquez sur un article pour l’ouvrir. Ce que vous ajoutez est enregistr
 
 ### L’étagère de lecture
 
-L’étagère est le deuxième onglet. Elle réunit les articles en cours de lecture, avec la page où vous en êtes, puis les nouveaux que vous n’avez pas encore ouverts. Chaque projet a sa rangée. Cliquez sur un article pour reprendre là où vous en étiez.
+L’étagère est le deuxième onglet. Elle réunit les articles en cours de lecture, avec la page où vous en êtes, puis les nouveaux que vous n’avez pas encore ouverts. Chaque projet a sa rangée, et les PDF qui ne sont dans aucun projet ont la leur, tout en haut. Cliquez sur un article pour reprendre là où vous en étiez.
 
 Un article est considéré comme en cours dès que vous l’ouvrez. Quand vous l’avez fini, faites un clic droit dessus et choisissez « Marquer comme lu » : il quitte l’étagère.
 
@@ -906,7 +907,7 @@ La première commande écrit la bibliographie des articles que vous indiquez, ou
 
 ### Lire et écrire les fichiers
 
-`lanti lib tag` étiquette des articles, retire des étiquettes et les renomme. Il n’y a pas de commande pour modifier les informations ni pour écrire des notes. Les agents modifient directement les fichiers du [dossier du projet](https://lanti.reify.ing/fr/docs/files/), puis exécutent `lanti lib check` pour s’assurer que tout va bien.
+`lanti lib tag` étiquette des articles, retire des étiquettes et les renomme, et `lanti lib file edit` modifie les informations d’un `ref.bib`. Il n’y a pas de commande pour écrire des notes. Les agents modifient directement les fichiers du [dossier du projet](https://lanti.reify.ing/fr/docs/files/), puis exécutent `lanti lib check` pour s’assurer que tout va bien.
 
 ### Ce que les agents ne peuvent pas abîmer
 
@@ -935,7 +936,7 @@ Les commandes que vous exécutez dans ce dossier, ou n’importe où en dessous,
 |---|---|
 | `lanti lib add QUOI…` | Ajouter des articles : PDF, DOI, identifiants arXiv, ISBN, adresses, fichiers de références |
 | `lanti lib list` | Lister les articles, au besoin par collection, étiquette, auteur, revue ou colloque, date, état de lecture, etc. |
-| `lanti lib search MOTS…` | Chercher dans les titres, auteurs, années, revues et colloques, étiquettes et clés de citation |
+| `lanti lib search MOTS…` | Chercher dans les titres, auteurs, éditeurs scientifiques, années, revues et colloques, maisons d’édition, étiquettes et clés de citation |
 | `lanti lib show KEY` | Tout sur un article |
 | `lanti lib shelf` | L’étagère de lecture : vos lectures en cours et les nouveautés |
 | `lanti lib bib` | Le BibTeX de tout le projet, ou des seuls articles indiqués ; pour un autre format, `--to ris`, `csl-json` ou `endnote-xml` |
@@ -982,7 +983,7 @@ Un fichier `.bib`, RIS ou un autre fichier de références seul, sans projet.
 | `lanti lib file rekey FICHIER.bib` | Donner à ses entrées des clés de citation comme celles de Lanti ; `--dry-run` les liste seulement |
 | `lanti lib file edit FICHIER.bib KEY --set year=2017` | Modifier un champ, et rien d’autre dans le fichier |
 | `lanti lib file duplicates FICHIER` | Trouver les articles qui y figurent plusieurs fois |
-| `lanti default-app` | Voir quelle app ouvre les PDF et les fichiers de références ; `--set bib,ris` choisit Lanti |
+| `lanti default-app` | Voir quelle app ouvre les PDF et les fichiers de références ; `--set bib,ris` choisit Lanti (sous Windows, les paramètres s’ouvrent et c’est vous qui choisissez) |
 
 ### Citations et bibliographies
 
@@ -1053,7 +1054,7 @@ La commande fournie avec l’app est mise à jour avec elle. Si vous avez instal
 | Code de sortie | Signification |
 |---|---|
 | 0 | Tout a fonctionné |
-| 1 | La commande s’est exécutée, et la réponse est non : l’article est déjà là ou ne peut pas être identifié, `grep` n’a rien trouvé, `lib check` ou `lib style check` a trouvé des erreurs, une conversion avec `--strict` perdrait des informations, ou bien un renommage, un déplacement ou une suppression est fait mais un lien concerné n’a pas pu être corrigé |
+| 1 | La commande s’est exécutée, et la réponse est non : l’article est déjà là ou ne peut pas être identifié, `grep` ou `lib style search` n’a rien trouvé, `lib cite` n’avait rien à citer, `lib check` ou `lib style check` a trouvé des erreurs, une conversion avec `--strict` perdrait des informations, ou bien un renommage, un déplacement ou une suppression est fait mais un lien concerné n’a pas pu être corrigé |
 | 2 | Options incorrectes, ou projet, élément ou collection inexistants |
 | 3 | Un fichier n’a pas pu être lu ou écrit, ou un autre programme modifiait sans cesse le projet |
 | 4 | Un fichier est endommagé ou incompréhensible |
@@ -1226,7 +1227,7 @@ Non. Lanti est open source sous licence AGPL-3.0, et toutes ses fonctions sont g
 
 ### Un article n’a pas été reconnu. Que faire ?
 
-Il porte la mention « À compléter ». Le plus rapide est de trouver le DOI ou l’identifiant arXiv de l’article et de le coller, de glisser le PDF sur le nouvel élément, puis de supprimer celui qui n’a pas été reconnu. Vous pouvez aussi remplir les informations vous-même.
+Il porte la mention « À compléter ». Le plus rapide est de trouver le DOI de l’article, de le saisir dans le champ DOI de l’élément et de cliquer sur « Réessayer ». Pour un article d’arXiv, saisissez son adresse dans le champ URL. Vous pouvez aussi remplir les informations vous-même.
 
 ### Que veut dire « Non localisée » sur une annotation ?
 

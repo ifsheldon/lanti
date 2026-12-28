@@ -10,7 +10,7 @@ Non. Lanti est open source sous licence AGPL-3.0, et toutes ses fonctions sont g
 
 ## Un article n’a pas été reconnu. Que faire ? {#not-recognised}
 
-Il porte la mention « À compléter ». Le plus rapide est de trouver le DOI ou l’identifiant arXiv de l’article et de le coller, de glisser le PDF sur le nouvel élément, puis de supprimer celui qui n’a pas été reconnu. Vous pouvez aussi remplir les informations vous-même.
+Il porte la mention « À compléter ». Le plus rapide est de trouver le DOI de l’article, de le saisir dans le champ DOI de l’élément et de cliquer sur « Réessayer ». Pour un article d’arXiv, saisissez son adresse dans le champ URL. Vous pouvez aussi remplir les informations vous-même.
 
 ## Que veut dire « Non localisée » sur une annotation ? {#unlocated}
 

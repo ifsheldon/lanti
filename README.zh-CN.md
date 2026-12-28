@@ -94,7 +94,7 @@ target/release/lanti --help         # 命令行
 
 在 macOS 上，`scripts/bundle-macos.sh` 会打包出 `target/dist/Lanti.app`。
 
-用 [Nix](https://nixos.org)（flakes）的话，`nix build` 编译应用和命令行，`nix build .#cli` 只编译命令行，`nix run . -- file.pdf` 直接运行应用，`nix develop` 进入带工具链的 shell。
+用 [Nix](https://nixos.org)（flakes）的话，`nix build` 编译应用和命令行，`nix build .#cli` 只编译命令行，`nix run . -- file.pdf` 直接运行应用，`nix develop` 进入带工具链的 shell。它们要用 Rust 1.101，nixpkgs 里暂时还没有。
 
 ## 命令行
 

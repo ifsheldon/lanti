@@ -19,7 +19,7 @@ Artık bu klasörde veya altındaki herhangi bir yerde çalıştırdığınız k
 |---|---|
 | `lanti lib add KAYNAK…` | Makale ekler: PDF’ler, DOI’ler, arXiv kimlikleri, ISBN’ler, adresler, kaynakça dosyaları |
 | `lanti lib list` | Makaleleri listeler; isterseniz koleksiyona, etikete, yazara, yayın yerine, tarihe, okuma durumuna ve başka ölçütlere göre |
-| `lanti lib search SÖZCÜKLER…` | Başlıklarda, yazarlarda, yıllarda, yayın yerlerinde, etiketlerde ve atıf anahtarlarında arar |
+| `lanti lib search SÖZCÜKLER…` | Başlıklarda, yazarlarda, editörlerde, yıllarda, yayın yerlerinde, yayıncılarda, etiketlerde ve atıf anahtarlarında arar |
 | `lanti lib show KEY` | Bir makaleyle ilgili her şeyi gösterir |
 | `lanti lib shelf` | Okuma rafı: okuduklarınız ve yeniler |
 | `lanti lib bib` | Projenin tamamının ya da yalnızca adı verilen makalelerin BibTeX’i; başka biçim için `--to ris`, `csl-json` veya `endnote-xml` |
@@ -66,7 +66,7 @@ Tek başına, projesiz bir `.bib`, RIS veya başka bir kaynakça dosyası için.
 | `lanti lib file rekey DOSYA.bib` | Kayıtlara Lanti’ninkiler gibi atıf anahtarları verir; `--dry-run` yalnızca listeler |
 | `lanti lib file edit DOSYA.bib KEY --set year=2017` | Bir alanı değiştirir, dosyada başka hiçbir şeye dokunmaz |
 | `lanti lib file duplicates DOSYA` | Dosyada birden çok kez bulunan makaleler |
-| `lanti default-app` | PDF ve kaynakça dosyalarını hangi uygulamanın açtığı; `--set bib,ris` Lanti’yi seçer |
+| `lanti default-app` | PDF ve kaynakça dosyalarını hangi uygulamanın açtığı; `--set bib,ris` Lanti’yi seçer (Windows’ta ayarlar açılır ve seçimi siz yaparsınız) |
 
 ## Atıflar ve kaynakçalar {#cite}
 
@@ -137,7 +137,7 @@ Uygulamayla gelen komut, uygulamayla birlikte güncellenir. Komutu tek başına 
 | Çıkış kodu | Anlamı |
 |---|---|
 | 0 | Başarılı |
-| 1 | Çalıştı ama yanıt olumsuz: makale zaten var veya tanınamadı, `grep` hiçbir şey bulamadı, `lib check` veya `lib style check` hata buldu, `--strict` ile yapılan dönüştürmede bilgi kaybolacaktı ya da yeniden adlandırma, taşıma veya silme yapıldı ama ona giden bir bağlantı düzeltilemedi |
+| 1 | Çalıştı ama yanıt olumsuz: makale zaten var veya tanınamadı, `grep` veya `lib style search` hiçbir şey bulamadı, `lib cite` için atıf yapılacak bir şey yoktu, `lib check` veya `lib style check` hata buldu, `--strict` ile yapılan dönüştürmede bilgi kaybolacaktı ya da yeniden adlandırma, taşıma veya silme yapıldı ama ona giden bir bağlantı düzeltilemedi |
 | 2 | Yanlış seçenekler ya da böyle bir proje, öğe veya koleksiyon yok |
 | 3 | Bir dosya okunamadı veya yazılamadı ya da başka bir program projeyi sürekli değiştirdi |
 | 4 | Bir dosya bozuk veya anlamsız |

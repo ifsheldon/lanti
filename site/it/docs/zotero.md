@@ -40,7 +40,7 @@ lanti lib import zotero
 ## Che cosa non viene importato {#left-out}
 
 - Gli elementi nel cestino di Zotero e i feed.
-- Gli stili di citazione che hai aggiunto tu a Zotero. Lanti ne comprende [più di 11.000](/it/docs/styles/). Per aggiungerne un altro, trascina il suo file `.csl` sulla finestra.
+- Gli stili di citazione che hai aggiunto tu a Zotero. Lanti ne comprende [più di 11.000](/it/docs/styles/). Per aggiungerne un altro, trascina il suo file `.csl` sulla finestra in cui scegli lo stile.
 - I file che non si trovano. L’elemento viene importato lo stesso, e il risultato dice che cosa manca. Puoi [aggiungerli più tardi](#again).
 - Gli articoli che la tua libreria ha già, in base al DOI o all’ID arXiv, e per i libri all’ISBN. Dalla riga di comando, `--force` li importa comunque.
 

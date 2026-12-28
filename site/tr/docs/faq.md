@@ -10,7 +10,7 @@ Hayır. Lanti, AGPL-3.0 lisanslı açık kaynak bir yazılımdır ve bütün öz
 
 ## Bir makale tanınmadı. Ne yapmalıyım? {#not-recognised}
 
-Makale “Tamamlanacak” olarak işaretlenir. En hızlı yol, makalenin DOI’sini veya arXiv kimliğini bulup yapıştırmak, PDF’yi yeni öğenin üzerine sürüklemek ve tanınmayanı silmektir. Bilgileri kendiniz de doldurabilirsiniz.
+Makale “Tamamlanacak” olarak işaretlenir. En hızlı yol, makalenin DOI’sini bulup öğenin DOI alanına yazmak ve “Yeniden dene”yi tıklamaktır. Makale arXiv’deyse adresini URL alanına yazın. Bilgileri kendiniz de doldurabilirsiniz.
 
 ## Ek açıklamadaki “Konumu Bulunamadı” ne demek? {#unlocated}
 

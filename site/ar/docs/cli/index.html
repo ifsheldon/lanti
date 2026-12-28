@@ -123,7 +123,7 @@ lanti lib init --gitignore</code></pre>
 <tbody>
 <tr><td><code>lanti lib add WHAT…</code></td><td>إضافة أوراق: ملفات PDF أو معرّفات DOI أو معرّفات arXiv أو أرقام ISBN أو روابط أو ملفات مراجع</td></tr>
 <tr><td><code>lanti lib list</code></td><td>عرض الأوراق، حسب المجموعة أو الوسم أو المؤلف أو مكان النشر أو التاريخ أو حالة القراءة وغيرها إن أردت</td></tr>
-<tr><td><code>lanti lib search WORDS…</code></td><td>البحث في العناوين والمؤلفين والسنوات وأماكن النشر والوسوم ومفاتيح الاستشهاد</td></tr>
+<tr><td><code>lanti lib search WORDS…</code></td><td>البحث في العناوين والمؤلفين والمحررين والسنوات وأماكن النشر والناشرين والوسوم ومفاتيح الاستشهاد</td></tr>
 <tr><td><code>lanti lib show KEY</code></td><td>كل شيء عن ورقة واحدة</td></tr>
 <tr><td><code>lanti lib shelf</code></td><td>رف القراءة: ما تقرؤه وما هو جديد</td></tr>
 <tr><td><code>lanti lib bib</code></td><td>‏BibTeX للمشروع كله، أو للأوراق المذكورة فقط؛ ولصيغة أخرى استخدم <code><span>--to</span> ris</code> أو <code>csl-json</code> أو <code>endnote-xml</code></td></tr>
@@ -163,7 +163,7 @@ lanti lib bib -o references.bib</code></pre>
 <tr><td><code>lanti lib file rekey FILE.bib</code></td><td>إعطاء مدخلاته مفاتيح استشهاد على طريقة Lanti؛ والخيار <code><span>--dry-run</span></code> يعرضها فقط</td></tr>
 <tr><td><code>lanti lib file edit FILE.bib KEY <span>--set</span> year=2017</code></td><td>تغيير حقل واحد، ولا شيء غيره في الملف</td></tr>
 <tr><td><code>lanti lib file duplicates FILE</code></td><td>الأوراق التي ترد فيه أكثر من مرة</td></tr>
-<tr><td><code>lanti default-app</code></td><td>التطبيق الذي يفتح ملفات PDF وملفات المراجع؛ والخيار <code><span>--set</span> bib,ris</code> يجعله Lanti</td></tr>
+<tr><td><code>lanti default-app</code></td><td>التطبيق الذي يفتح ملفات PDF وملفات المراجع؛ والخيار <code><span>--set</span> bib,ris</code> يجعله Lanti (وعلى Windows تُفتح الإعدادات لتختار بنفسك)</td></tr>
 </tbody></table></div>
 <h2 id="cite"><a href="#cite">الاستشهادات وقوائم المراجع</a></h2>
 <p>أوراق من مكتبتك، مكتوبة بأحد <a href="/ar/docs/styles/">أنماط الاستشهاد</a>.</p>
@@ -222,7 +222,7 @@ tail "$(lanti paths app-log)"</code></pre>
 <thead><tr><th>رمز الخروج</th><th>المعنى</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>نجح الأمر</td></tr>
-<tr><td>1</td><td>نُفّذ الأمر، والجواب «لا»: الورقة موجودة بالفعل أو يتعذّر التعرّف عليها، أو لم يعثر <code>grep</code> على شيء، أو وجد <code>lib check</code> أو <code>lib style check</code> أخطاء، أو كان التحويل مع <code><span>--strict</span></code> سيُضيع بيانات، أو تمت إعادة تسمية أو نقل أو حذف وتعذّر تصحيح رابط يؤدي إليه</td></tr>
+<tr><td>1</td><td>نُفّذ الأمر، والجواب «لا»: الورقة موجودة بالفعل أو يتعذّر التعرّف عليها، أو لم يعثر <code>grep</code> أو <code>lib style search</code> على شيء، أو لم يجد <code>lib cite</code> ما يستشهد به، أو وجد <code>lib check</code> أو <code>lib style check</code> أخطاء، أو كان التحويل مع <code><span>--strict</span></code> سيُضيع بيانات، أو تمت إعادة تسمية أو نقل أو حذف وتعذّر تصحيح رابط يؤدي إليه</td></tr>
 <tr><td>2</td><td>خيارات خاطئة، أو لا يوجد مشروع أو عنصر أو مجموعة بهذا الاسم</td></tr>
 <tr><td>3</td><td>تعذّرت قراءة ملف أو كتابته، أو ظل برنامج آخر يغيّر المشروع</td></tr>
 <tr><td>4</td><td>ملف تالف أو غير مفهوم</td></tr>

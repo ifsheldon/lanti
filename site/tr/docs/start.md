@@ -65,7 +65,7 @@ Lanti birkaç şey sorar. Hepsini Return tuşuyla geçebilir, sonra Ayarlar’da
 2. **Görünüm.** Dil, açık veya koyu görünüm ve bir renk.
 3. **Kitaplığınızın yeri.** Başka bir yer seçmezseniz Belgeler’deki `Lanti` klasörü. Seçtiğiniz klasörde zaten bir kitaplık varsa Lanti onu kullanır. Burada PDF’lerin otomatik tanınıp tanınmayacağı da sorulur; bu özellik [PDF’lerin ilk sayfalarını Zotero’nun hizmetine gönderir](/tr/docs/privacy/).
 4. **Zotero kitaplığınız**, bu bilgisayarda varsa: Hemen [Lanti’ye kopyalayabilir](/tr/docs/zotero/) ya da bu adımı atlayıp sonra Dosya menüsünden yapabilirsiniz.
-5. **Bilgisayarınızla bağlantısı.** PDF’lerin, `.bib` ve `.ris` dosyalarının Lanti ile açılıp açılmayacağı, `lanti` komutunun ve yapay zekâ aracılarına yönelik yönergelerin yüklenip yüklenmeyeceği ve macOS’ta Lanti’nin arka planda kalıp kalmayacağı.
+5. **Bilgisayarınızla bağlantısı.** PDF’lerin, `.bib` ve `.ris` dosyalarının Lanti ile açılıp açılmayacağı, `lanti` komutunun ve yapay zekâ aracılarına yönelik yönergelerin yüklenip yüklenmeyeceği ve Lanti’nin arka planda kalıp kalmayacağı.
 
 ## İlk makalenizi ekleyin {#first-paper}
 

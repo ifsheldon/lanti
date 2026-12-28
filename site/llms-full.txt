@@ -71,7 +71,7 @@ Lanti asks a few things. You can press Return all the way through and change any
 2. **How it looks.** Language, light or dark, and a colour.
 3. **Where your library goes.** A `Lanti` folder in Documents, unless you choose another. If the folder you choose has a library in it already, Lanti uses that one. It also asks whether to recognise PDFs automatically, which [sends their first pages to Zotero’s service](https://lanti.reify.ing/docs/privacy/).
 4. **Your Zotero library**, if there is one on this computer: [copy it into Lanti](https://lanti.reify.ing/docs/zotero/) now, or skip this and do it later from the File menu.
-5. **How it fits into your computer.** Whether to open PDFs, and `.bib` and `.ris` files, with Lanti, install the `lanti` command and the instructions for agents, and, on macOS, stay in the background.
+5. **How it fits into your computer.** Whether to open PDFs, and `.bib` and `.ris` files, with Lanti, install the `lanti` command and the instructions for agents, and stay in the background.
 
 ### Add your first paper
 
@@ -144,7 +144,7 @@ lanti lib import zotero
 ### What stays behind
 
 - Items in Zotero’s trash, and feeds.
-- Citation styles you added to Zotero yourself. [More than 11,000](https://lanti.reify.ing/docs/styles/) come with Lanti. To add another, drop its `.csl` file on the window.
+- Citation styles you added to Zotero yourself. [More than 11,000](https://lanti.reify.ing/docs/styles/) come with Lanti. To add another, drop its `.csl` file on the window where you choose a style.
 - Files that can’t be found. The item still comes over, and the result says what is missing. You can [add them later](#again).
 - Papers your library has already, by DOI or arXiv ID, and for books by ISBN. On the command line, `--force` brings them in anyway.
 
@@ -198,7 +198,7 @@ Drag in a file exported from other software or a database, or paste its contents
 - **Library catalogues:** MARC, MARCXML, MAB2, MODS, METS
 - **Others:** Zotero RDF, OVID, Citavi, Primo, DSpace, Crossref, JSON from DataCite and OpenAlex, bookmarks exported from a browser
 
-Citation keys in BibTeX are kept where they can be. Files need to be in UTF-8. Adding from a reference file doesn’t go online or download PDFs. If a file has fields the library has no place for, Lanti names those it left out.
+Citation keys in BibTeX are kept where they can be. Files need to be in UTF-8 or UTF-16. Adding from a reference file doesn’t go online or download PDFs. If a file has fields the library has no place for, Lanti names those it left out.
 
 ### Open without adding
 
@@ -219,7 +219,8 @@ Choose a kind under “File › New item”, such as journal article, book or Ph
 
 If a PDF isn’t recognised, or you’re offline when you add it, it’s added all the same and marked “To be completed”. Select it, then:
 
-- click “Try again” to look it up once more, or
+- click “Try again” to look it up once more,
+- find its DOI, type it into the DOI field and click “Try again”, or
 - fill in the details yourself.
 
 A DOI, arXiv ID or ISBN needs the network. If you’re offline, nothing is added, and you can click “Try again” later.
@@ -286,7 +287,7 @@ If a page has no paper on it that the extension can read, choose “Save as a we
 
 ### Save without opening the window
 
-Turn on “Stay in the background” under “Settings › General”. You can then save from the browser after closing Lanti’s window. It starts when you log in, with an icon in the menu bar or system tray that you can quit it from.
+Turn on “Stay in the background” under “Settings › General”. You can then save from the browser after closing Lanti’s window. It starts when you log in, with an icon in the menu bar or system tray that you can quit it from. On a Linux desktop that doesn’t show tray icons, such as GNOME without an extension for them, Lanti still closes with its last window.
 
 ### Alongside Zotero’s extension
 
@@ -392,7 +393,7 @@ Double-click a paper to open it. What you add is saved right away, and the PDF i
 
 ### The reading shelf
 
-The shelf is the second tab. It holds the papers you’re reading, with the page you’re on, then new ones you haven’t opened. Each project has a row. Click a paper to go back to where you left off.
+The shelf is the second tab. It holds the papers you’re reading, with the page you’re on, then new ones you haven’t opened. Each project has a row, after one for the PDFs that aren’t in any project. Click a paper to go back to where you left off.
 
 A paper counts as being read once you open it. When you’ve finished, right-click it and choose “Mark as read”, and it leaves the shelf.
 
@@ -906,7 +907,7 @@ The first command writes a bibliography of the papers you name, or of the whole 
 
 ### Read and write the files
 
-`lanti lib tag` tags papers, takes tags off and renames them. There are no commands for changing details or writing notes: agents edit the files in the [project folder](https://lanti.reify.ing/docs/files/) directly, then run `lanti lib check` to make sure all is well.
+`lanti lib tag` tags papers, takes tags off and renames them, and `lanti lib file edit` changes the details in a `ref.bib`. There’s no command for writing notes: agents edit the files in the [project folder](https://lanti.reify.ing/docs/files/) directly, then run `lanti lib check` to make sure all is well.
 
 ### What agents can’t break
 
@@ -935,7 +936,7 @@ Commands you run in this folder, or anywhere below it, now use this project, muc
 |---|---|
 | `lanti lib add WHAT…` | Add papers: PDFs, DOIs, arXiv IDs, ISBNs, addresses, reference files |
 | `lanti lib list` | List papers, by collection, tag, author, venue, date, reading status and more if you like |
-| `lanti lib search WORDS…` | Search titles, authors, years, venues, tags and citation keys |
+| `lanti lib search WORDS…` | Search titles, authors, editors, years, venues, publishers, tags and citation keys |
 | `lanti lib show KEY` | Everything about one paper |
 | `lanti lib shelf` | The reading shelf: what you’re reading and what’s new |
 | `lanti lib bib` | The BibTeX of the whole project, or of the papers named; for another format, `--to ris`, `csl-json` or `endnote-xml` |
@@ -982,7 +983,7 @@ A `.bib`, RIS or other reference file by itself, without a project.
 | `lanti lib file rekey FILE.bib` | Give its entries citation keys like Lanti’s; `--dry-run` only lists them |
 | `lanti lib file edit FILE.bib KEY --set year=2017` | Change a field, and nothing else in the file |
 | `lanti lib file duplicates FILE` | Papers that are in it more than once |
-| `lanti default-app` | Which app opens PDF and reference files; `--set bib,ris` makes it Lanti |
+| `lanti default-app` | Which app opens PDF and reference files; `--set bib,ris` makes it Lanti (on Windows it opens the settings, where you choose) |
 
 ### Citations and bibliographies
 
@@ -1053,7 +1054,7 @@ The command that came with the app is updated with the app. If you installed the
 | Exit code | Meaning |
 |---|---|
 | 0 | It worked |
-| 1 | It ran, and the answer is no: the paper is there already or can’t be identified, `grep` found nothing, `lib check` or `lib style check` found errors, a conversion with `--strict` would lose details, or a rename, move or delete is done but a link to it couldn’t be put right |
+| 1 | It ran, and the answer is no: the paper is there already or can’t be identified, `grep` or `lib style search` found nothing, `lib cite` had nothing to cite, `lib check` or `lib style check` found errors, a conversion with `--strict` would lose details, or a rename, move or delete is done but a link to it couldn’t be put right |
 | 2 | Wrong options, or no such project, item or collection |
 | 3 | A file couldn’t be read or written, or another program kept changing the project |
 | 4 | A file is damaged or makes no sense |
@@ -1226,7 +1227,7 @@ No. Lanti is open source under AGPL-3.0, and every feature is free.
 
 ### A paper wasn’t recognised. What now?
 
-It’s marked “To be completed”. The quickest way is to find the paper’s DOI or arXiv ID and paste it in, drag the PDF onto the new item, then delete the unrecognised one. You can also fill in the details yourself.
+It’s marked “To be completed”. The quickest way is to find the paper’s DOI, type it into the item’s DOI field and click “Try again”. For a paper on arXiv, put its address in the URL field. You can also fill in the details yourself.
 
 ### What does “Unlocated” mean on an annotation?
 

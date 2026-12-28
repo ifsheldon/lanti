@@ -69,7 +69,7 @@ lanti lib style search nature
 
 ## ファイルを直接読み書きする {#files}
 
-タグは`lanti lib tag`で付けたり、外したり、名前を変えたりできます。論文の情報を変更するコマンドや、メモを書くコマンドはありません。エージェントは[プロジェクトフォルダ](/ja/docs/files/)のファイルを直接編集し、`lanti lib check`で問題がないかを確認します。
+タグは`lanti lib tag`で付けたり、外したり、名前を変えたりでき、`ref.bib`の内容は`lanti lib file edit`で変更できます。メモを書くコマンドはありません。エージェントは[プロジェクトフォルダ](/ja/docs/files/)のファイルを直接編集し、`lanti lib check`で問題がないかを確認します。
 
 ## エージェントに壊されないもの {#safety}
 

@@ -4,7 +4,7 @@ Double-click a paper to open it. What you add is saved right away, and the PDF i
 
 ## The reading shelf {#shelf}
 
-The shelf is the second tab. It holds the papers you’re reading, with the page you’re on, then new ones you haven’t opened. Each project has a row. Click a paper to go back to where you left off.
+The shelf is the second tab. It holds the papers you’re reading, with the page you’re on, then new ones you haven’t opened. Each project has a row, after one for the PDFs that aren’t in any project. Click a paper to go back to where you left off.
 
 ![The reading shelf: a row for each project, with the page each paper was left at](/pics/en-shelf-light.webp)
 

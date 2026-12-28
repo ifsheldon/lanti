@@ -50,7 +50,7 @@ Si en una página no hay ningún artículo que la extensión pueda leer, elige �
 
 ## Guardar sin abrir la ventana {#background}
 
-Activa «Permanecer en segundo plano» en «Ajustes › General». Así puedes guardar desde el navegador después de cerrar la ventana de Lanti. Se inicia al iniciar sesión y muestra un icono en la barra de menús o en la bandeja del sistema, desde el que puedes salir.
+Activa «Permanecer en segundo plano» en «Ajustes › General». Así puedes guardar desde el navegador después de cerrar la ventana de Lanti. Se inicia al iniciar sesión y muestra un icono en la barra de menús o en la bandeja del sistema, desde el que puedes salir. En un escritorio de Linux que no muestra iconos en la bandeja, como GNOME sin una extensión para ello, Lanti se sigue cerrando con su última ventana.
 
 ## Junto a la extensión de Zotero {#with-zotero}
 

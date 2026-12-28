@@ -50,7 +50,7 @@ Steht auf einer Seite kein Artikel, den die Erweiterung lesen kann, wähle „Al
 
 ## Speichern, ohne das Fenster zu öffnen {#background}
 
-Schalte unter „Einstellungen › Allgemein“ die Option „Im Hintergrund bleiben“ ein. Dann kannst du aus dem Browser speichern, auch wenn du das Fenster von Lanti geschlossen hast. Lanti startet bei der Anmeldung und zeigt ein Symbol in der Menüleiste oder im Infobereich, über das du es beenden kannst.
+Schalte unter „Einstellungen › Allgemein“ die Option „Im Hintergrund bleiben“ ein. Dann kannst du aus dem Browser speichern, auch wenn du das Fenster von Lanti geschlossen hast. Lanti startet bei der Anmeldung und zeigt ein Symbol in der Menüleiste oder im Infobereich, über das du es beenden kannst. Zeigt deine Desktop-Umgebung unter Linux keine Tray-Symbole, wie GNOME ohne eine Erweiterung dafür, wird Lanti weiterhin mit dem letzten Fenster beendet.
 
 ## Neben der Erweiterung von Zotero {#with-zotero}
 

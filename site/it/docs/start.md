@@ -65,7 +65,7 @@ Lanti ti chiede alcune cose. Puoi premere Invio fino in fondo e cambiare tutto p
 2. **L’aspetto.** La lingua, il tema chiaro o scuro e un colore.
 3. **Dove mettere la libreria.** In una cartella `Lanti` dentro Documenti, se non ne scegli un’altra. Se la cartella che scegli contiene già una libreria, Lanti usa quella. Ti chiede anche se riconoscere automaticamente i PDF: per farlo [ne invia le prime pagine al servizio di Zotero](/it/docs/privacy/).
 4. **La tua libreria di Zotero**, se ce n’è una su questo computer: puoi [copiarla in Lanti](/it/docs/zotero/) subito, oppure saltare questo passaggio e farlo più tardi dal menu File.
-5. **Come si integra nel computer.** Se aprire con Lanti i PDF e i file `.bib` e `.ris`, se installare il comando `lanti` e le istruzioni per gli agenti e, su macOS, se restare in background.
+5. **Come si integra nel computer.** Se aprire con Lanti i PDF e i file `.bib` e `.ris`, se installare il comando `lanti` e le istruzioni per gli agenti e se restare in background.
 
 ## Aggiungere il primo articolo {#first-paper}
 

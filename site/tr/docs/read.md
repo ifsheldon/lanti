@@ -4,7 +4,7 @@ Bir makaleyi açmak için çift tıklayın. Eklediğiniz her şey hemen kaydedil
 
 ## Okuma rafı {#shelf}
 
-Raf, ikinci sekmedir. Önce okumakta olduğunuz makaleler kaldığınız sayfayla, ardından henüz açmadığınız yeniler durur. Her projenin bir satırı vardır. Kaldığınız yere dönmek için makaleyi tıklayın.
+Raf, ikinci sekmedir. Önce okumakta olduğunuz makaleler kaldığınız sayfayla, ardından henüz açmadığınız yeniler durur. Her projenin bir satırı vardır; hiçbir projede olmayan PDF’ler en üstte ayrı bir satırdadır. Kaldığınız yere dönmek için makaleyi tıklayın.
 
 ![Okuma rafı: her proje için bir satır, her makalede kalınan sayfa](/pics/en-shelf-light.webp)
 
