@@ -24,6 +24,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 const DIALOG: &str = "library-bibliography";
+const WIDTH: f32 = 760.0;
 const LANGUAGES: &str = "library-bib-languages";
 const SAVE: &str = "library-bib-save";
 /// The sidebar menus' row that opens it.
@@ -341,7 +342,10 @@ pub fn dialog(s: &App, w: &Window, k: &Kit, layer: &mut Vec<El>, window_w: f32) 
             w.copied = None;
         }
     });
-    let choices = row().w_full().gap(8.0).center_y().px(side).pb(16.0).child(style).children(tongue).child(el().grow(1.0)).child(what.build(k));
+    let chips = row().gap(8.0).center_y().child(style).children(tongue);
+    // A long name beside long words fits the widest dialog alone.
+    let choices = if window_w < WIDTH + 32.0 { col().w_full().gap(12.0).child(chips) } else { row().w_full().gap(8.0).center_y().child(chips).child(el().grow(1.0)) };
+    let choices = choices.px(side).pb(16.0).child(what.build(k));
 
     let counts = laid.map(|l| {
         let bare = l.lines.iter().filter(|line| l.no_year.get(line.item).copied().unwrap_or_default()).count();
@@ -377,5 +381,5 @@ pub fn dialog(s: &App, w: &Window, k: &Kit, layer: &mut Vec<El>, window_w: f32) 
 
     let head = row().w_full().px(side).pt(20.0).pb(12.0).child(title);
     let all = col().w_full().grow(1.0).min_h(0.0).child(head).child(choices).child(body(w, side, k)).child(foot);
-    Dialog::new(DIALOG, t::library_bib_create()).header(false).close_button(false).width(760.0_f32.min(window_w - 32.0)).height(if narrow { 660.0 } else { 640.0 }).open(true).on_close(close).child(all).build(k, layer);
+    Dialog::new(DIALOG, t::library_bib_create()).header(false).close_button(false).width(WIDTH.min(window_w - 32.0)).height(if narrow { 660.0 } else { 640.0 }).open(true).on_close(close).child(all).build(k, layer);
 }
