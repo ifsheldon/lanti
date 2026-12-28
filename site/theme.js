@@ -12,10 +12,12 @@
 
   // A picture's dark version is chosen by its media query, which only knows the system's theme:
   // with a theme picked, the query is swapped for one that always, or never, matches.
+  const query = (s, theme) => {
+    const own = (s.dataset.media ??= s.media);
+    return theme ? own.replace(DARK, theme === "dark" ? "(min-width: 0)" : "(max-width: 0)") : own;
+  };
   const source = (s) => {
-    s.dataset.media ??= s.media;
-    if (!s.dataset.media.includes(DARK)) return;
-    const want = kept ? s.dataset.media.replace(DARK, kept === "dark" ? "(min-width: 0)" : "(max-width: 0)") : s.dataset.media;
+    const want = query(s, kept);
     if (s.media !== want) s.media = want;
   };
   const show = () => {
@@ -28,6 +30,21 @@
     b.setAttribute("aria-label", dark() ? b.dataset.light : b.dataset.dark);
     b.title = b.getAttribute("aria-label");
   };
+  // The pictures on the screen as the other theme has them, fetched before it is shown: they would
+  // change after everything else.
+  const others = () => {
+    const other = dark() ? "light" : "dark";
+    const seen = [...document.querySelectorAll("picture")].filter((p) => {
+      const r = p.getBoundingClientRect();
+      return r.bottom > 0 && r.top < innerHeight;
+    });
+    return Promise.all(seen.map((p) => {
+      const s = [...p.querySelectorAll("source")].find((s) => matchMedia(query(s, other)).matches);
+      const picture = new Image();
+      picture.src = s ? s.srcset : p.querySelector("img").src;
+      return picture.decode().catch(() => {});
+    }));
+  };
   show();
   // Pictures are set as they are read, so the wrong one is never drawn. The browser may still
   // fetch the first of them ahead, by the system's theme.
@@ -36,11 +53,16 @@
   addEventListener("DOMContentLoaded", () => {
     reading.disconnect();
     show();
-    document.querySelector(".theme").addEventListener("click", () => {
+    const button = document.querySelector(".theme");
+    button.addEventListener("pointerenter", others);
+    button.addEventListener("click", async () => {
+      // A slow network isn't waited for.
+      await Promise.race([others(), new Promise((r) => setTimeout(r, 300))]);
       const next = dark() ? "light" : "dark";
       kept = next === (system.matches ? "dark" : "light") ? null : next;
       try { kept ? localStorage.setItem("theme", kept) : localStorage.removeItem("theme"); } catch {}
-      show();
+      // How it turns is in style.css.
+      if (document.startViewTransition) document.startViewTransition(show); else show();
     });
   });
   system.addEventListener("change", show);

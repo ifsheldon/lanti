@@ -58,6 +58,15 @@ body {
   -webkit-font-smoothing: antialiased; overflow-x: clip;
 }
 img { display: block; max-width: 100%; height: auto; }
+
+/* From one page to another, and from light to dark, the one fades into the other. Never out and then
+   in: the page would go empty in between and blink. What both have in the same place stays as it is;
+   the documentation's contents move back under the header when the page before had been scrolled. A
+   browser that can't do this changes with nothing in between, and so does a page whose reader asked
+   for less motion. */
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .2s; animation-timing-function: ease-out; }
+
 a { color: var(--accent-text); text-underline-offset: .2em; text-decoration-thickness: 1px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .band :focus-visible { outline-color: var(--band-text); }
@@ -294,7 +303,7 @@ section.part { padding: 140px 0; }
 .docs nav li a:hover { color: var(--strong); text-decoration: none; }
 .docs .toc li a { margin-inline-start: -12px; padding-inline: 12px; border-radius: 8px; }
 .docs .toc a[aria-current] { background: light-dark(rgb(58 95 208 / .1), rgb(123 154 240 / .16)); color: var(--accent-text); font-weight: 600; }
-.docs .toc { padding-inline-start: 12px; margin-inline-start: -12px; }
+.docs .toc { padding-inline-start: 12px; margin-inline-start: -12px; view-transition-name: contents; }
 .docs .toc input { position: absolute; opacity: 0; pointer-events: none; }
 .docs .toc input, .docs .toc label { display: none; }
 .docs aside .source { color: var(--muted); font-size: 14px; }
@@ -302,6 +311,9 @@ section.part { padding: 140px 0; }
 .docs article { padding-top: 14px; }
 .docs h1 { font-size: clamp(34px, 4vw, 46px); margin-bottom: 16px; }
 :is(.docs, .page) h2 { font-size: 26px; line-height: 1.35; margin: 56px 0 14px; scroll-margin-top: 24px; letter-spacing: 0; }
+/* The heading a link led to, in colour for a moment: near the end of a page it can't come to the top. */
+.docs h2:target { animation: led-to 1.6s ease-in-out; }
+@keyframes led-to { from, 40% { color: var(--accent-text); } }
 .docs h2 a { color: inherit; text-decoration: none; }
 .docs h2 a:hover::after { content: " #"; color: var(--muted); font-weight: 400; }
 .docs article > * + p, .docs article > * + ul, .docs article > * + ol, .docs article > * + pre { margin-top: 16px; }
@@ -402,6 +414,7 @@ section.part { padding: 140px 0; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   /* Nothing moves: show the paper being dropped, which is what the title says. */
   .drop .after img { opacity: 0; }
   .drop .file { opacity: 1; transform: rotate(-3deg); }
