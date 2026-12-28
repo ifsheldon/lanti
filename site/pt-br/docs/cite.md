@@ -1,6 +1,6 @@
 # Citar
 
-Todo artigo tem uma chave de citação, como `vaswani2017attention`. Você a usa para indicar o artigo enquanto escreve, e o BibTeX cuida da bibliografia.
+Todo artigo tem uma chave de citação, como `vaswani2017attention`. Você a usa para indicar o artigo enquanto escreve, e o BibTeX cuida da bibliografia. O Lanti também pode [criar a bibliografia](#styles) no estilo de que você precisa.
 
 ## Copiar {#copy}
 
@@ -47,7 +47,7 @@ O Transformer se baseia apenas em atenção [@vaswani2017attention].
 
 São essas ferramentas que definem a aparência das citações.
 
-## No Word e em outros programas {#word}
+## Bibliografias e estilos de citação {#styles}
 
 O Lanti também escreve citações e bibliografias, em [mais de 11 mil estilos](/pt-br/docs/styles/). Copie e cole no Word, no LibreOffice, no Google Docs ou em um e-mail.
 

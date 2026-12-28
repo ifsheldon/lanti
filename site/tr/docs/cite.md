@@ -1,6 +1,6 @@
 # Atıf yapma
 
-Her makalenin `vaswani2017attention` gibi bir atıf anahtarı vardır. Yazarken makaleyi bu anahtarla gösterirsiniz, kaynakçayı BibTeX halleder.
+Her makalenin `vaswani2017attention` gibi bir atıf anahtarı vardır. Yazarken makaleyi bu anahtarla gösterirsiniz, kaynakçayı BibTeX halleder. Lanti [kaynakçayı kendisi de oluşturabilir](#styles), hem de istediğiniz stilde.
 
 ## Kopyalama {#copy}
 
@@ -47,7 +47,7 @@ The Transformer relies on attention alone [@vaswani2017attention].
 
 Atıfların nasıl görüneceğini bu araçlar belirler.
 
-## Word’de ve başka yerlerde {#word}
+## Kaynakça ve atıf stilleri {#styles}
 
 Lanti atıfları ve kaynakçayı kendisi de yazabilir, hem de [11.000’den fazla stilde](/tr/docs/styles/). Kopyalayıp Word’e, LibreOffice’e, Google Dokümanlar’a veya bir e-postaya yapıştırın.
 

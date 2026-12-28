@@ -1,6 +1,6 @@
 # Citing
 
-Every paper has a citation key, such as `vaswani2017attention`. You use it to point to the paper as you write, and BibTeX takes care of the bibliography.
+Every paper has a citation key, such as `vaswani2017attention`. You use it to point to the paper as you write, and BibTeX takes care of the bibliography. Lanti can also [make the bibliography itself](#styles), in the style you need.
 
 ## Copy {#copy}
 
@@ -47,7 +47,7 @@ The Transformer relies on attention alone [@vaswani2017attention].
 
 These tools decide how citations look.
 
-## In Word and elsewhere {#word}
+## Bibliographies and citation styles {#styles}
 
 Lanti can also write out citations and bibliographies itself, in [more than 11,000 styles](/docs/styles/). Copy them and paste them into Word, LibreOffice, Google Docs or an email.
 

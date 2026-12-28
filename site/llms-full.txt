@@ -464,7 +464,7 @@ Lanti is a full PDF editor as well: change text and tables, add pictures, sign, 
 
 ## Citing
 
-Every paper has a citation key, such as `vaswani2017attention`. You use it to point to the paper as you write, and BibTeX takes care of the bibliography.
+Every paper has a citation key, such as `vaswani2017attention`. You use it to point to the paper as you write, and BibTeX takes care of the bibliography. Lanti can also [make the bibliography itself](#styles), in the style you need.
 
 ### Copy
 
@@ -511,7 +511,7 @@ The Transformer relies on attention alone [@vaswani2017attention].
 
 These tools decide how citations look.
 
-### In Word and elsewhere
+### Bibliographies and citation styles
 
 Lanti can also write out citations and bibliographies itself, in [more than 11,000 styles](https://lanti.reify.ing/docs/styles/). Copy them and paste them into Word, LibreOffice, Google Docs or an email.
 

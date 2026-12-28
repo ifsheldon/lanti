@@ -112,7 +112,7 @@
 </nav></div>
 <article>
 <h1>Citar</h1>
-<p class="line">Cada artículo tiene una clave de cita, como <code>vaswani2017attention</code>. Con ella te refieres al artículo mientras escribes, y BibTeX se encarga de la bibliografía.</p>
+<p class="line">Cada artículo tiene una clave de cita, como <code>vaswani2017attention</code>. Con ella te refieres al artículo mientras escribes, y BibTeX se encarga de la bibliografía. Lanti también puede <a href="#styles">crear la bibliografía</a> en el estilo que necesites.</p>
 <h2 id="copy"><a href="#copy">Copiar</a></h2>
 <p>Selecciona un artículo y haz clic en «Copiar clave de cita» o en «Copiar BibTeX» en sus detalles. Las dos opciones están también en el menú del clic derecho. Si seleccionas varios artículos, los obtienes todos, con las claves separadas por comas, listas para <code>\cite{}</code>.</p>
 <h2 id="export"><a href="#export">Exportar todo el proyecto</a></h2>
@@ -134,7 +134,7 @@
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>El Transformer se basa únicamente en la atención [@vaswani2017attention].</code></pre>
 <p>El aspecto de las citas lo deciden estas herramientas.</p>
-<h2 id="word"><a href="#word">En Word y otros programas</a></h2>
+<h2 id="styles"><a href="#styles">Bibliografías y estilos de cita</a></h2>
 <p>Lanti también puede escribir las citas y la bibliografía, en <a href="/es/docs/styles/">más de 11 000 estilos</a>. Cópialas y pégalas en Word, LibreOffice, Google Docs o un correo.</p>
 <p>No hay complementos para estos programas, así que lo que has pegado no cambia solo. Si escribes en Markdown, Pandoc puede crear el archivo de Word con los mismos estilos <code>.csl</code>:</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
@@ -161,7 +161,7 @@
 <li><a href="#export">Exportar todo el proyecto</a></li>
 <li><a href="#export-some">Exportar algunos artículos</a></li>
 <li><a href="#write">En tu texto</a></li>
-<li><a href="#word">En Word y otros programas</a></li>
+<li><a href="#styles">Bibliografías y estilos de cita</a></li>
 <li><a href="#synctex">Saltar entre TeX y el PDF</a></li>
 <li><a href="#keys">Claves de cita</a></li>
 <li><a href="#edit">Cambiar los datos</a></li>

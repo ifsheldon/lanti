@@ -112,7 +112,7 @@
 </nav></div>
 <article>
 <h1>Citare</h1>
-<p class="line">Ogni articolo ha una chiave di citazione, come <code>vaswani2017attention</code>. Mentre scrivi, la usi per rimandare all’articolo, e alla bibliografia pensa BibTeX.</p>
+<p class="line">Ogni articolo ha una chiave di citazione, come <code>vaswani2017attention</code>. Mentre scrivi, la usi per rimandare all’articolo, e alla bibliografia pensa BibTeX. Lanti può anche <a href="#styles">creare da sé la bibliografia</a>, nello stile che ti serve.</p>
 <h2 id="copy"><a href="#copy">Copiare</a></h2>
 <p>Seleziona un articolo e fai clic su “Copia chiave di citazione” o “Copia BibTeX” nei dettagli. Trovi entrambi anche nel menu del clic destro. Se selezioni più articoli li ottieni tutti, con le chiavi separate da virgole, pronte per <code>\cite{}</code>.</p>
 <h2 id="export"><a href="#export">Esportare tutto il progetto</a></h2>
@@ -134,7 +134,7 @@
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>Il Transformer si basa solo sull’attenzione [@vaswani2017attention].</code></pre>
 <p>L’aspetto delle citazioni lo decidono questi strumenti.</p>
-<h2 id="word"><a href="#word">In Word e altrove</a></h2>
+<h2 id="styles"><a href="#styles">Bibliografie e stili di citazione</a></h2>
 <p>Lanti può anche scrivere da sé citazioni e bibliografie, in <a href="/it/docs/styles/">più di 11.000 stili</a>. Copiale e incollale in Word, LibreOffice, Google Docs o in un’email.</p>
 <p>Non ci sono plugin per questi programmi, quindi quello che hai incollato non cambia da solo. Se scrivi in Markdown, Pandoc può creare il file Word con gli stessi stili <code>.csl</code>:</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
@@ -161,7 +161,7 @@
 <li><a href="#export">Esportare tutto il progetto</a></li>
 <li><a href="#export-some">Esportare alcuni articoli</a></li>
 <li><a href="#write">Nel tuo testo</a></li>
-<li><a href="#word">In Word e altrove</a></li>
+<li><a href="#styles">Bibliografie e stili di citazione</a></li>
 <li><a href="#synctex">Passare dal TeX al PDF e viceversa</a></li>
 <li><a href="#keys">Chiavi di citazione</a></li>
 <li><a href="#edit">Modificare i dati</a></li>

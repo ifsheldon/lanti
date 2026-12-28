@@ -1,6 +1,6 @@
 # Citare
 
-Ogni articolo ha una chiave di citazione, come `vaswani2017attention`. Mentre scrivi, la usi per rimandare all’articolo, e alla bibliografia pensa BibTeX.
+Ogni articolo ha una chiave di citazione, come `vaswani2017attention`. Mentre scrivi, la usi per rimandare all’articolo, e alla bibliografia pensa BibTeX. Lanti può anche [creare da sé la bibliografia](#styles), nello stile che ti serve.
 
 ## Copiare {#copy}
 
@@ -47,7 +47,7 @@ Il Transformer si basa solo sull’attenzione [@vaswani2017attention].
 
 L’aspetto delle citazioni lo decidono questi strumenti.
 
-## In Word e altrove {#word}
+## Bibliografie e stili di citazione {#styles}
 
 Lanti può anche scrivere da sé citazioni e bibliografie, in [più di 11.000 stili](/it/docs/styles/). Copiale e incollale in Word, LibreOffice, Google Docs o in un’email.
 

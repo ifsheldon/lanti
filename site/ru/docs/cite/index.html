@@ -113,7 +113,7 @@
 </nav></div>
 <article>
 <h1>Цитирование</h1>
-<p class="line">У каждой статьи есть ключ цитирования, например <code>vaswani2017attention</code>. В тексте вы ссылаетесь на статью по этому ключу, а список литературы составляет BibTeX.</p>
+<p class="line">У каждой статьи есть ключ цитирования, например <code>vaswani2017attention</code>. В тексте вы ссылаетесь на статью по этому ключу, а список литературы составляет BibTeX. Lanti может и сам <a href="#styles">составить список литературы</a> в нужном вам стиле.</p>
 <h2 id="copy"><a href="#copy">Скопировать</a></h2>
 <p>Выберите статью и в сведениях о ней нажмите «Скопировать ключ цитирования» или «Скопировать BibTeX». Обе команды есть и в контекстном меню. Если выбрано несколько статей, скопируются все сразу, а ключи будут разделены запятыми, как нужно для <code>\cite{}</code>.</p>
 <h2 id="export"><a href="#export">Экспортировать весь проект</a></h2>
@@ -135,7 +135,7 @@
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>The Transformer relies on attention alone [@vaswani2017attention].</code></pre>
 <p>Как выглядят ссылки на источники, решают сами эти инструменты.</p>
-<h2 id="word"><a href="#word">В Word и других программах</a></h2>
+<h2 id="styles"><a href="#styles">Список литературы и стили цитирования</a></h2>
 <p>Lanti может и сам оформить ссылки на источники и список литературы, в <a href="/ru/docs/styles/">более чем 11 000 стилей</a>. Скопируйте их и вставьте в Word, LibreOffice, Google Docs или письмо.</p>
 <p>Плагинов для этих программ нет, поэтому вставленный текст сам не меняется. Если вы пишете в Markdown, Pandoc может создать файл Word с теми же стилями <code>.csl</code>:</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
@@ -162,7 +162,7 @@
 <li><a href="#export">Экспортировать весь проект</a></li>
 <li><a href="#export-some">Экспортировать часть статей</a></li>
 <li><a href="#write">В вашем тексте</a></li>
-<li><a href="#word">В Word и других программах</a></li>
+<li><a href="#styles">Список литературы и стили цитирования</a></li>
 <li><a href="#synctex">Переход между TeX и PDF</a></li>
 <li><a href="#keys">Ключи цитирования</a></li>
 <li><a href="#edit">Изменить сведения</a></li>

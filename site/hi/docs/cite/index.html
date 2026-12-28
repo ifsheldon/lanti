@@ -112,7 +112,7 @@
 </nav></div>
 <article>
 <h1>उद्धृत करना</h1>
-<p class="line">हर पेपर की एक उद्धरण कुंजी होती है, जैसे <code>vaswani2017attention</code>। लिखते समय आप इसी से पेपर का हवाला देते हैं, और संदर्भ सूची BibTeX सँभाल लेता है।</p>
+<p class="line">हर पेपर की एक उद्धरण कुंजी होती है, जैसे <code>vaswani2017attention</code>। लिखते समय आप इसी से पेपर का हवाला देते हैं, और संदर्भ सूची BibTeX सँभाल लेता है। Lanti खुद भी <a href="#styles">संदर्भ सूची बना सकता है</a>, आपको जो शैली चाहिए उसी में।</p>
 <h2 id="copy"><a href="#copy">कॉपी करें</a></h2>
 <p>पेपर चुनें और उसके विवरण में “उद्धरण कुंजी कॉपी करें” या “BibTeX कॉपी करें” पर क्लिक करें। दोनों राइट-क्लिक मेन्यू में भी हैं। कई पेपर चुने हों तो सबका एक साथ मिलता है, कुंजियाँ कॉमा से अलग की हुई, सीधे <code>\cite{}</code> में डालने लायक।</p>
 <h2 id="export"><a href="#export">पूरा प्रोजेक्ट निर्यात करें</a></h2>
@@ -134,7 +134,7 @@
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>The Transformer relies on attention alone [@vaswani2017attention].</code></pre>
 <p>उद्धरण कैसे दिखेंगे, यह ये टूल तय करते हैं।</p>
-<h2 id="word"><a href="#word">Word और दूसरे प्रोग्राम में</a></h2>
+<h2 id="styles"><a href="#styles">संदर्भ सूची और उद्धरण शैलियाँ</a></h2>
 <p>Lanti उद्धरण और संदर्भ सूची खुद भी लिख सकता है, <a href="/hi/docs/styles/">11,000 से ज़्यादा शैलियों</a> में। उन्हें कॉपी करके Word, LibreOffice, Google Docs या ईमेल में पेस्ट करें।</p>
 <p>इन प्रोग्रामों के लिए कोई प्लगइन नहीं है, इसलिए पेस्ट किया हुआ हिस्सा अपने-आप नहीं बदलता। अगर आप Markdown में लिखते हैं, तो Pandoc उन्हीं <code>.csl</code> शैलियों से Word फ़ाइल बना सकता है:</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
@@ -161,7 +161,7 @@
 <li><a href="#export">पूरा प्रोजेक्ट निर्यात करें</a></li>
 <li><a href="#export-some">कुछ पेपर निर्यात करें</a></li>
 <li><a href="#write">अपने लेख में</a></li>
-<li><a href="#word">Word और दूसरे प्रोग्राम में</a></li>
+<li><a href="#styles">संदर्भ सूची और उद्धरण शैलियाँ</a></li>
 <li><a href="#synctex">TeX और PDF के बीच आना-जाना</a></li>
 <li><a href="#keys">उद्धरण कुंजियाँ</a></li>
 <li><a href="#edit">विवरण बदलें</a></li>

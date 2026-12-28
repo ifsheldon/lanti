@@ -464,7 +464,7 @@ Lanti è anche un editor PDF completo: puoi modificare testo e tabelle, aggiunge
 
 ## Citare
 
-Ogni articolo ha una chiave di citazione, come `vaswani2017attention`. Mentre scrivi, la usi per rimandare all’articolo, e alla bibliografia pensa BibTeX.
+Ogni articolo ha una chiave di citazione, come `vaswani2017attention`. Mentre scrivi, la usi per rimandare all’articolo, e alla bibliografia pensa BibTeX. Lanti può anche [creare da sé la bibliografia](#styles), nello stile che ti serve.
 
 ### Copiare
 
@@ -511,7 +511,7 @@ Il Transformer si basa solo sull’attenzione [@vaswani2017attention].
 
 L’aspetto delle citazioni lo decidono questi strumenti.
 
-### In Word e altrove
+### Bibliografie e stili di citazione
 
 Lanti può anche scrivere da sé citazioni e bibliografie, in [più di 11.000 stili](https://lanti.reify.ing/it/docs/styles/). Copiale e incollale in Word, LibreOffice, Google Docs o in un’email.
 

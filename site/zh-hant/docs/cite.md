@@ -1,6 +1,6 @@
 # 引用
 
-每篇論文都有一個引用鍵，例如 `vaswani2017attention`。寫作時用它來指這篇論文，參考文獻就交給 BibTeX 處理。
+每篇論文都有一個引用鍵，例如 `vaswani2017attention`。寫作時用它來指這篇論文，參考文獻就交給 BibTeX 處理。蘭亭也能[直接排好參考文獻表](#styles)，樣式任選。
 
 ## 拷貝 {#copy}
 
@@ -47,7 +47,7 @@ Transformer 只使用注意力機制 [@vaswani2017attention]。
 
 引用的樣式由這些工具決定。
 
-## 在 Word 等軟體裡使用 {#word}
+## 參考文獻表和引用樣式 {#styles}
 
 蘭亭也能直接寫出引用和參考文獻表，有[一萬一千多種樣式](/zh-hant/docs/styles/)。拷貝以後貼到 Word、LibreOffice、Google 文件或電子郵件裡就行。
 

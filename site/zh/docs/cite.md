@@ -1,6 +1,6 @@
 # 引用
 
-每篇论文有一个引用键，比如 `vaswani2017attention`。写作时用它指这篇论文，参考文献由 BibTeX 生成。
+每篇论文有一个引用键，比如 `vaswani2017attention`。写作时用它指这篇论文，参考文献由 BibTeX 生成。兰亭也能[直接排好参考文献表](#styles)，样式任选。
 
 ## 拷贝 {#copy}
 
@@ -47,7 +47,7 @@ Transformer 只用注意力机制 [@vaswani2017attention]。
 
 引文的样式由这些工具决定。
 
-## 在 Word 等软件里用 {#word}
+## 参考文献表和引文样式 {#styles}
 
 兰亭也能直接排出引用和参考文献表，有[一万一千多种样式](/zh/docs/styles/)。拷贝以后贴进 Word、LibreOffice、Google Docs 或者邮件就行。
 

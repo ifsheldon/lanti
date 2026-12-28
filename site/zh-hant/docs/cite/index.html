@@ -112,7 +112,7 @@
 </nav></div>
 <article>
 <h1>引用</h1>
-<p class="line">每篇論文都有一個引用鍵，例如 <code>vaswani2017attention</code>。寫作時用它來指這篇論文，參考文獻就交給 BibTeX 處理。</p>
+<p class="line">每篇論文都有一個引用鍵，例如 <code>vaswani2017attention</code>。寫作時用它來指這篇論文，參考文獻就交給 BibTeX 處理。蘭亭也能<a href="#styles">直接排好參考文獻表</a>，樣式任選。</p>
 <h2 id="copy"><a href="#copy">拷貝</a></h2>
 <p>選取論文，在詳細資訊裡按「拷貝引用鍵」或「拷貝 BibTeX」，右鍵選單裡也有這兩項。選取多篇論文時會一起拷貝，引用鍵之間以逗號分隔，可以直接貼進 <code>\cite{}</code>。</p>
 <h2 id="export"><a href="#export">匯出整個專案</a></h2>
@@ -134,7 +134,7 @@
 <p><b>Markdown（Pandoc、Quarto）</b></p>
 <pre><code>Transformer 只使用注意力機制 [@vaswani2017attention]。</code></pre>
 <p>引用的樣式由這些工具決定。</p>
-<h2 id="word"><a href="#word">在 Word 等軟體裡使用</a></h2>
+<h2 id="styles"><a href="#styles">參考文獻表和引用樣式</a></h2>
 <p>蘭亭也能直接寫出引用和參考文獻表，有<a href="/zh-hant/docs/styles/">一萬一千多種樣式</a>。拷貝以後貼到 Word、LibreOffice、Google 文件或電子郵件裡就行。</p>
 <p>蘭亭沒有這些軟體的外掛，所以貼上以後不會自動更新。如果你用 Markdown 寫作，Pandoc 可以直接產生 Word 檔案，用的也是 <code>.csl</code> 樣式：</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
@@ -161,7 +161,7 @@
 <li><a href="#export">匯出整個專案</a></li>
 <li><a href="#export-some">匯出一部分</a></li>
 <li><a href="#write">在文章裡使用</a></li>
-<li><a href="#word">在 Word 等軟體裡使用</a></li>
+<li><a href="#styles">參考文獻表和引用樣式</a></li>
 <li><a href="#synctex">在 TeX 和 PDF 之間跳轉</a></li>
 <li><a href="#keys">引用鍵</a></li>
 <li><a href="#edit">修改書目資訊</a></li>

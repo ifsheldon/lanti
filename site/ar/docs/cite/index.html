@@ -112,7 +112,7 @@
 </nav></div>
 <article>
 <h1>الاستشهاد</h1>
-<p class="line">لكل ورقة مفتاح استشهاد، مثل <code>vaswani2017attention</code>. تشير به إلى الورقة وأنت تكتب، ويتولى BibTeX قائمة المراجع.</p>
+<p class="line">لكل ورقة مفتاح استشهاد، مثل <code>vaswani2017attention</code>. تشير به إلى الورقة وأنت تكتب، ويتولى BibTeX قائمة المراجع. ويستطيع Lanti أيضًا أن <a href="#styles">ينشئ قائمة المراجع بنفسه</a> بالنمط الذي تحتاج إليه.</p>
 <h2 id="copy"><a href="#copy">النسخ</a></h2>
 <p>حدّد ورقة وانقر «نسخ مفتاح الاستشهاد» أو «نسخ BibTeX» في تفاصيلها. وتجد الأمرين أيضًا في قائمة النقر بالزر الأيمن. وإذا حدّدت عدة أوراق حصلت عليها كلها، والمفاتيح مفصولة بفواصل وجاهزة للوضع في <code>\cite{}</code>.</p>
 <h2 id="export"><a href="#export">تصدير المشروع كله</a></h2>
@@ -134,7 +134,7 @@
 <p><b>Markdown ‏(Pandoc وQuarto)</b></p>
 <pre><code>The Transformer relies on attention alone [@vaswani2017attention].</code></pre>
 <p>هذه الأدوات هي التي تحدد شكل الاستشهادات.</p>
-<h2 id="word"><a href="#word">في Word وغيره</a></h2>
+<h2 id="styles"><a href="#styles">قوائم المراجع وأنماط الاستشهاد</a></h2>
 <p>يستطيع Lanti أيضًا أن يكتب الاستشهادات وقوائم المراجع بنفسه، بأكثر من <a href="/ar/docs/styles/">11,000 نمط</a>. انسخها والصقها في Word أو LibreOffice أو Google Docs أو في رسالة بريد إلكتروني.</p>
 <p>لا توجد إضافات لهذه البرامج، ولذلك لا يتغيّر ما لصقته من تلقاء نفسه. وإذا كنت تكتب بصيغة Markdown، فيمكن أن ينشئ Pandoc ملف Word بأنماط <code>.csl</code> نفسها:</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
@@ -161,7 +161,7 @@
 <li><a href="#export">تصدير المشروع كله</a></li>
 <li><a href="#export-some">تصدير بعض الأوراق</a></li>
 <li><a href="#write">في ما تكتبه</a></li>
-<li><a href="#word">في Word وغيره</a></li>
+<li><a href="#styles">قوائم المراجع وأنماط الاستشهاد</a></li>
 <li><a href="#synctex">التنقل بين TeX وPDF</a></li>
 <li><a href="#keys">مفاتيح الاستشهاد</a></li>
 <li><a href="#edit">تغيير البيانات</a></li>

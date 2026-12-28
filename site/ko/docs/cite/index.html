@@ -112,7 +112,7 @@
 </nav></div>
 <article>
 <h1>인용하기</h1>
-<p class="line">모든 논문에는 <code>vaswani2017attention</code> 같은 인용 키가 있습니다. 글을 쓸 때 이 키로 논문을 가리키면 참고문헌 목록은 BibTeX가 만들어 줍니다.</p>
+<p class="line">모든 논문에는 <code>vaswani2017attention</code> 같은 인용 키가 있습니다. 글을 쓸 때 이 키로 논문을 가리키면 참고문헌 목록은 BibTeX가 만들어 줍니다. Lanti에서 원하는 스타일로 <a href="#styles">참고문헌 목록을 바로 만들 수도</a> 있습니다.</p>
 <h2 id="copy"><a href="#copy">복사하기</a></h2>
 <p>논문을 선택하고 세부 정보에서 “인용 키 복사”나 “BibTeX 복사”를 클릭하세요. 둘 다 오른쪽 클릭 메뉴에도 있습니다. 여러 편을 선택하면 모두 복사되며, 키는 쉼표로 구분되어 <code>\cite{}</code>에 바로 넣을 수 있습니다.</p>
 <h2 id="export"><a href="#export">프로젝트 전체 내보내기</a></h2>
@@ -134,7 +134,7 @@
 <p><b>Markdown(Pandoc, Quarto)</b></p>
 <pre><code>Transformer는 어텐션만 사용한다 [@vaswani2017attention].</code></pre>
 <p>인용이 어떤 모양으로 나올지는 이 도구들이 정합니다.</p>
-<h2 id="word"><a href="#word">Word 등에서 쓰기</a></h2>
+<h2 id="styles"><a href="#styles">참고문헌 목록과 인용 스타일</a></h2>
 <p>Lanti에서 인용과 참고문헌 목록을 바로 만들 수도 있습니다. <a href="/ko/docs/styles/">11,000가지가 넘는 스타일</a>이 있습니다. 복사해서 Word, LibreOffice, Google Docs나 이메일에 붙여넣으세요.</p>
 <p>이 프로그램들을 위한 플러그인은 없으므로 붙여넣은 내용은 저절로 바뀌지 않습니다. Markdown으로 글을 쓴다면 같은 <code>.csl</code> 스타일로 Pandoc이 Word 파일을 만들어 줍니다.</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
@@ -161,7 +161,7 @@
 <li><a href="#export">프로젝트 전체 내보내기</a></li>
 <li><a href="#export-some">일부 논문 내보내기</a></li>
 <li><a href="#write">글에서 인용하기</a></li>
-<li><a href="#word">Word 등에서 쓰기</a></li>
+<li><a href="#styles">참고문헌 목록과 인용 스타일</a></li>
 <li><a href="#synctex">TeX와 PDF 사이를 오가기</a></li>
 <li><a href="#keys">인용 키</a></li>
 <li><a href="#edit">세부 정보 바꾸기</a></li>

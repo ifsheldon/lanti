@@ -464,7 +464,7 @@ Lanti는 온전한 PDF 편집기이기도 합니다. 텍스트와 표를 바꾸�
 
 ## 인용하기
 
-모든 논문에는 `vaswani2017attention` 같은 인용 키가 있습니다. 글을 쓸 때 이 키로 논문을 가리키면 참고문헌 목록은 BibTeX가 만들어 줍니다.
+모든 논문에는 `vaswani2017attention` 같은 인용 키가 있습니다. 글을 쓸 때 이 키로 논문을 가리키면 참고문헌 목록은 BibTeX가 만들어 줍니다. Lanti에서 원하는 스타일로 [참고문헌 목록을 바로 만들 수도](#styles) 있습니다.
 
 ### 복사하기
 
@@ -511,7 +511,7 @@ Transformer는 어텐션만 사용한다 [@vaswani2017attention].
 
 인용이 어떤 모양으로 나올지는 이 도구들이 정합니다.
 
-### Word 등에서 쓰기
+### 참고문헌 목록과 인용 스타일
 
 Lanti에서 인용과 참고문헌 목록을 바로 만들 수도 있습니다. [11,000가지가 넘는 스타일](https://lanti.reify.ing/ko/docs/styles/)이 있습니다. 복사해서 Word, LibreOffice, Google Docs나 이메일에 붙여넣으세요.
 

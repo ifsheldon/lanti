@@ -1,6 +1,6 @@
 # Citar
 
-Cada artículo tiene una clave de cita, como `vaswani2017attention`. Con ella te refieres al artículo mientras escribes, y BibTeX se encarga de la bibliografía.
+Cada artículo tiene una clave de cita, como `vaswani2017attention`. Con ella te refieres al artículo mientras escribes, y BibTeX se encarga de la bibliografía. Lanti también puede [crear la bibliografía](#styles) en el estilo que necesites.
 
 ## Copiar {#copy}
 
@@ -47,7 +47,7 @@ El Transformer se basa únicamente en la atención [@vaswani2017attention].
 
 El aspecto de las citas lo deciden estas herramientas.
 
-## En Word y otros programas {#word}
+## Bibliografías y estilos de cita {#styles}
 
 Lanti también puede escribir las citas y la bibliografía, en [más de 11 000 estilos](/es/docs/styles/). Cópialas y pégalas en Word, LibreOffice, Google Docs o un correo.
 

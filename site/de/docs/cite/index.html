@@ -112,7 +112,7 @@
 </nav></div>
 <article>
 <h1>Zitieren</h1>
-<p class="line">Jeder Artikel hat einen Zitierschlüssel, zum Beispiel <code>vaswani2017attention</code>. Damit verweist du beim Schreiben auf den Artikel, und BibTeX kümmert sich um das Literaturverzeichnis.</p>
+<p class="line">Jeder Artikel hat einen Zitierschlüssel, zum Beispiel <code>vaswani2017attention</code>. Damit verweist du beim Schreiben auf den Artikel, und BibTeX kümmert sich um das Literaturverzeichnis. Lanti kann <a href="#styles">das Literaturverzeichnis auch selbst erstellen</a>, in dem Stil, den du brauchst.</p>
 <h2 id="copy"><a href="#copy">Kopieren</a></h2>
 <p>Wähle einen Artikel aus und klicke in den Details auf „Zitierschlüssel kopieren“ oder „BibTeX kopieren“. Beides steht auch im Kontextmenü. Sind mehrere Artikel ausgewählt, bekommst du alle auf einmal, die Schlüssel durch Kommas getrennt und damit fertig für <code>\cite{}</code>.</p>
 <h2 id="export"><a href="#export">Das ganze Projekt exportieren</a></h2>
@@ -134,7 +134,7 @@
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>Der Transformer kommt allein mit Attention aus [@vaswani2017attention].</code></pre>
 <p>Wie die Zitationen aussehen, bestimmen diese Programme.</p>
-<h2 id="word"><a href="#word">In Word und anderswo</a></h2>
+<h2 id="styles"><a href="#styles">Literaturverzeichnisse und Zitierstile</a></h2>
 <p>Lanti kann Zitationen und Literaturverzeichnisse auch selbst schreiben, in <a href="/de/docs/styles/">mehr als 11.000 Stilen</a>. Kopiere sie und füge sie in Word, LibreOffice, Google Docs oder eine E-Mail ein.</p>
 <p>Plugins für diese Programme gibt es nicht, deshalb ändert sich das Eingefügte nicht von selbst. Wenn du in Markdown schreibst, kann Pandoc die Word-Datei erzeugen, mit denselben <code>.csl</code>-Stilen:</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
@@ -161,7 +161,7 @@
 <li><a href="#export">Das ganze Projekt exportieren</a></li>
 <li><a href="#export-some">Einige Artikel exportieren</a></li>
 <li><a href="#write">In deinem Text</a></li>
-<li><a href="#word">In Word und anderswo</a></li>
+<li><a href="#styles">Literaturverzeichnisse und Zitierstile</a></li>
 <li><a href="#synctex">Zwischen TeX und PDF springen</a></li>
 <li><a href="#keys">Zitierschlüssel</a></li>
 <li><a href="#edit">Die Angaben ändern</a></li>

@@ -112,7 +112,7 @@
 </nav></div>
 <article>
 <h1>Citer</h1>
-<p class="line">Chaque article a une clé de citation, comme <code>vaswani2017attention</code>. C’est elle qui désigne l’article pendant que vous écrivez, et BibTeX s’occupe de la bibliographie.</p>
+<p class="line">Chaque article a une clé de citation, comme <code>vaswani2017attention</code>. C’est elle qui désigne l’article pendant que vous écrivez, et BibTeX s’occupe de la bibliographie. Lanti peut aussi <a href="#styles">créer lui-même la bibliographie</a>, dans le style qu’il vous faut.</p>
 <h2 id="copy"><a href="#copy">Copier</a></h2>
 <p>Sélectionnez un article et cliquez sur « Copier la clé de citation » ou « Copier le BibTeX » dans ses détails. Les deux sont aussi dans le menu du clic droit. Si plusieurs articles sont sélectionnés, vous les obtenez tous, avec les clés séparées par des virgules, prêtes pour <code>\cite{}</code>.</p>
 <h2 id="export"><a href="#export">Exporter tout le projet</a></h2>
@@ -134,7 +134,7 @@
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>Le Transformer repose uniquement sur l’attention [@vaswani2017attention].</code></pre>
 <p>Ce sont ces outils qui décident de l’aspect des citations.</p>
-<h2 id="word"><a href="#word">Dans Word et ailleurs</a></h2>
+<h2 id="styles"><a href="#styles">Bibliographies et styles de citation</a></h2>
 <p>Lanti peut aussi écrire lui-même les citations et les bibliographies, dans <a href="/fr/docs/styles/">plus de 11 000 styles</a>. Copiez-les et collez-les dans Word, LibreOffice, Google Docs ou un e-mail.</p>
 <p>Il n’y a pas de module pour ces logiciels, et ce que vous avez collé ne change donc pas tout seul. Si vous écrivez en Markdown, Pandoc peut produire le fichier Word, avec les mêmes styles <code>.csl</code> :</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
@@ -161,7 +161,7 @@
 <li><a href="#export">Exporter tout le projet</a></li>
 <li><a href="#export-some">Exporter quelques articles</a></li>
 <li><a href="#write">Dans votre texte</a></li>
-<li><a href="#word">Dans Word et ailleurs</a></li>
+<li><a href="#styles">Bibliographies et styles de citation</a></li>
 <li><a href="#synctex">Passer du TeX au PDF et inversement</a></li>
 <li><a href="#keys">Clés de citation</a></li>
 <li><a href="#edit">Modifier les informations</a></li>

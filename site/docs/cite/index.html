@@ -112,7 +112,7 @@
 </nav></div>
 <article>
 <h1>Citing</h1>
-<p class="line">Every paper has a citation key, such as <code>vaswani2017attention</code>. You use it to point to the paper as you write, and BibTeX takes care of the bibliography.</p>
+<p class="line">Every paper has a citation key, such as <code>vaswani2017attention</code>. You use it to point to the paper as you write, and BibTeX takes care of the bibliography. Lanti can also <a href="#styles">make the bibliography itself</a>, in the style you need.</p>
 <h2 id="copy"><a href="#copy">Copy</a></h2>
 <p>Select a paper and click “Copy citation key” or “Copy BibTeX” in its details. Both are in the right-click menu too. With several papers selected you get them all, the keys separated by commas, ready for <code>\cite{}</code>.</p>
 <h2 id="export"><a href="#export">Export the whole project</a></h2>
@@ -134,7 +134,7 @@
 <p><b>Markdown (Pandoc, Quarto)</b></p>
 <pre><code>The Transformer relies on attention alone [@vaswani2017attention].</code></pre>
 <p>These tools decide how citations look.</p>
-<h2 id="word"><a href="#word">In Word and elsewhere</a></h2>
+<h2 id="styles"><a href="#styles">Bibliographies and citation styles</a></h2>
 <p>Lanti can also write out citations and bibliographies itself, in <a href="/docs/styles/">more than 11,000 styles</a>. Copy them and paste them into Word, LibreOffice, Google Docs or an email.</p>
 <p>There are no plugins for these programs, so what you’ve pasted doesn’t change by itself. If you write in Markdown, Pandoc can make the Word file, with the same <code>.csl</code> styles:</p>
 <pre class="run"><code>pandoc article.md --citeproc --bibliography references.bib --csl my-journal.csl -o article.docx</code></pre>
@@ -161,7 +161,7 @@
 <li><a href="#export">Export the whole project</a></li>
 <li><a href="#export-some">Export some papers</a></li>
 <li><a href="#write">In your writing</a></li>
-<li><a href="#word">In Word and elsewhere</a></li>
+<li><a href="#styles">Bibliographies and citation styles</a></li>
 <li><a href="#synctex">Jump between TeX and the PDF</a></li>
 <li><a href="#keys">Citation keys</a></li>
 <li><a href="#edit">Change the details</a></li>

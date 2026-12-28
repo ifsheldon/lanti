@@ -1,6 +1,6 @@
 # Zitieren
 
-Jeder Artikel hat einen Zitierschlüssel, zum Beispiel `vaswani2017attention`. Damit verweist du beim Schreiben auf den Artikel, und BibTeX kümmert sich um das Literaturverzeichnis.
+Jeder Artikel hat einen Zitierschlüssel, zum Beispiel `vaswani2017attention`. Damit verweist du beim Schreiben auf den Artikel, und BibTeX kümmert sich um das Literaturverzeichnis. Lanti kann [das Literaturverzeichnis auch selbst erstellen](#styles), in dem Stil, den du brauchst.
 
 ## Kopieren {#copy}
 
@@ -47,7 +47,7 @@ Der Transformer kommt allein mit Attention aus [@vaswani2017attention].
 
 Wie die Zitationen aussehen, bestimmen diese Programme.
 
-## In Word und anderswo {#word}
+## Literaturverzeichnisse und Zitierstile {#styles}
 
 Lanti kann Zitationen und Literaturverzeichnisse auch selbst schreiben, in [mehr als 11.000 Stilen](/de/docs/styles/). Kopiere sie und füge sie in Word, LibreOffice, Google Docs oder eine E-Mail ein.
 

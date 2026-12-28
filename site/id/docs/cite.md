@@ -1,6 +1,6 @@
 # Mengutip
 
-Setiap makalah punya kunci sitasi, misalnya `vaswani2017attention`. Dengan kunci itu Anda merujuk ke makalahnya saat menulis, dan BibTeX yang mengurus daftar pustakanya.
+Setiap makalah punya kunci sitasi, misalnya `vaswani2017attention`. Dengan kunci itu Anda merujuk ke makalahnya saat menulis, dan BibTeX yang mengurus daftar pustakanya. Lanti juga dapat [membuat daftar pustakanya sendiri](#styles), dengan gaya yang Anda perlukan.
 
 ## Salin {#copy}
 
@@ -47,7 +47,7 @@ The Transformer relies on attention alone [@vaswani2017attention].
 
 Tampilan sitasi ditentukan oleh alat-alat ini.
 
-## Di Word dan program lain {#word}
+## Daftar pustaka dan gaya sitasi {#styles}
 
 Lanti juga dapat menulis sitasi dan daftar pustaka sendiri, dalam [lebih dari 11.000 gaya](/id/docs/styles/). Salin, lalu tempelkan di Word, LibreOffice, Google Docs, atau email.
 
