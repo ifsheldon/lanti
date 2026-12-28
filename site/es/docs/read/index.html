@@ -36,11 +36,14 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
-<script src="/theme.js"></script>
-<script src="/languages.js" defer></script>
-<script src="/copy.js" defer data-copy="Copiar" data-copied="Copiado" data-failed="No se pudo copiar"></script>
+<link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=c8db1615">
+<script src="/theme.js?v=11022bb0"></script>
+<script src="/languages.js?v=b9eda38e"></script>
+<script src="/copy.js?v=7dc6157a" defer data-copy="Copiar" data-copied="Copiado" data-failed="No se pudo copiar"></script>
+<script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": ["/", "/*/"]}, {"not": {"href_matches": ["/try/*", "/story/", "/*/story/"]}}]}, "eagerness": "moderate"}]}</script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -110,7 +113,7 @@
 <p class="line">Haz doble clic en un artículo para abrirlo. Lo que añades se guarda al momento, y el PDF en sí nunca cambia.</p>
 <h2 id="shelf"><a href="#shelf">El estante de lectura</a></h2>
 <p>El estante es la segunda pestaña. En él están los artículos que estás leyendo, con la página por la que vas, y después los nuevos que aún no has abierto. Cada proyecto tiene una fila. Haz clic en un artículo para volver a donde lo dejaste.</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp"><img src="/pics/en-shelf-light.webp" alt="El estante de lectura: una fila por proyecto, con la página en la que se dejó cada artículo" width="2560" height="1520" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp?v=449f15e0"><img src="/pics/en-shelf-light.webp?v=1db43647" alt="El estante de lectura: una fila por proyecto, con la página en la que se dejó cada artículo" width="2560" height="1520" loading="lazy"></picture>
 <p>Un artículo pasa a estar en lectura en cuanto lo abres. Cuando lo termines, haz clic derecho en él y elige «Marcar como leído»: saldrá del estante.</p>
 <h2 id="annotate"><a href="#annotate">Anotar</a></h2>
 <p>Selecciona un texto y haz clic en «Resaltar» en la barra de herramientas. O elige primero la herramienta y marca después el texto.</p>
@@ -120,7 +123,7 @@
 <li><b>Medidas:</b> longitud, perímetro, área, recuento. Si la página está dibujada a escala, elige antes «Establecer escala…»</li>
 </ul>
 <p>Haz clic en una anotación para cambiar su color, escribir un comentario o eliminarla. Con «Otro color…» puedes crear el tuyo. ⌘Z (Ctrl+Z) deshace.</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp"><img src="/pics/en-read1-light.webp" alt="Un artículo abierto para leer, con algunos resaltados" width="2080" height="1640" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp?v=8bee8537"><img src="/pics/en-read1-light.webp?v=064220c8" alt="Un artículo abierto para leer, con algunos resaltados" width="2080" height="1640" loading="lazy"></picture>
 <p>«Visualización › Notas» abre a la derecha una lista de todas las anotaciones por página, incluidas las que han añadido los agentes. Si hay más de un nombre, puedes mostrar solo las de uno.</p>
 <p>«Visualización › Marcas» las muestra en una tabla debajo de la página, con los valores de las medidas. Puedes ordenarla, filtrarla, marcar cada una como aceptada o rechazada, y exportarlo todo como CSV o PDF.</p>
 <p>Las anotaciones se guardan junto al artículo, en <code>annotation.jsonc</code>. Su formato se describe en <a href="/es/docs/files/#annotations">La carpeta del proyecto</a>.</p>

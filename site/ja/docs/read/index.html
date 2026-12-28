@@ -36,11 +36,14 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
-<script src="/theme.js"></script>
-<script src="/languages.js" defer></script>
-<script src="/copy.js" defer data-copy="コピー" data-copied="コピーしました" data-failed="コピーできませんでした"></script>
+<link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/NotoSansSC-ellipsis.woff2?v=22889039" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=c8db1615">
+<script src="/theme.js?v=11022bb0"></script>
+<script src="/languages.js?v=b9eda38e"></script>
+<script src="/copy.js?v=7dc6157a" defer data-copy="コピー" data-copied="コピーしました" data-failed="コピーできませんでした"></script>
+<script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": ["/", "/*/"]}, {"not": {"href_matches": ["/try/*", "/story/", "/*/story/"]}}]}, "eagerness": "moderate"}]}</script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -110,7 +113,7 @@
 <p class="line">論文をダブルクリックすると開きます。付けた注釈はすぐに保存され、PDF自体は変わりません。</p>
 <h2 id="shelf"><a href="#shelf">リーディングリスト</a></h2>
 <p>リーディングリストは2番目のタブです。読んでいる途中の論文が、読みかけのページとともに並び、その後ろに、まだ開いていない新しい論文が続きます。プロジェクトごとに1行です。論文をクリックすると、続きから読めます。</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp"><img src="/pics/en-shelf-light.webp" alt="リーディングリスト。プロジェクトごとに1行で、論文ごとに読みかけのページが表示されている" width="2560" height="1520" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp?v=449f15e0"><img src="/pics/en-shelf-light.webp?v=1db43647" alt="リーディングリスト。プロジェクトごとに1行で、論文ごとに読みかけのページが表示されている" width="2560" height="1520" loading="lazy"></picture>
 <p>論文は、一度開くと読んでいる途中になります。読み終えたら、右クリックして「既読にする」を選ぶと、リーディングリストから外れます。</p>
 <h2 id="annotate"><a href="#annotate">注釈を付ける</a></h2>
 <p>テキストを選択し、ツールバーの「ハイライト」をクリックします。先にツールを選んでから、テキストをなぞることもできます。</p>
@@ -120,7 +123,7 @@
 <li><b>測定：</b>長さ、周長、面積、カウント。縮尺のある図面では、先に「縮尺を設定…」を選びます</li>
 </ul>
 <p>注釈をクリックすると、色の変更、コメントの入力、削除ができます。「その他の色…」では、好きな色を作れます。⌘Z（Ctrl+Z）で取り消せます。</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp"><img src="/pics/en-read1-light.webp" alt="論文を開いて読んでいるところ。いくつかハイライトが付いている" width="2080" height="1640" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp?v=8bee8537"><img src="/pics/en-read1-light.webp?v=064220c8" alt="論文を開いて読んでいるところ。いくつかハイライトが付いている" width="2080" height="1640" loading="lazy"></picture>
 <p>「表示 › ノート」を選ぶと、すべての注釈がページ順に右側に並びます。エージェントが付けた注釈も含まれます。複数の人の注釈があるときは、1人分だけを表示することもできます。</p>
 <p>「表示 › マークアップ」を選ぶと、ページの下に表で並び、測定の値も表示されます。並べ替えや絞り込み、1件ごとの「承認済み」「却下」の印付け、CSVやPDFへの書き出しができます。</p>
 <p>注釈は、論文と同じフォルダの<code>annotation.jsonc</code>に保存されます。形式は<a href="/ja/docs/files/#annotations">プロジェクトフォルダ</a>で説明しています。</p>

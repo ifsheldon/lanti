@@ -36,11 +36,15 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
-<script src="/theme.js"></script>
-<script src="/languages.js" defer></script>
-<script src="/copy.js" defer data-copy="Kopyala" data-copied="Kopyalandı" data-failed="Kopyalanamadı"></script>
+<link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-more-SemiBold.woff2?v=1d63c68b" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=c8db1615">
+<script src="/theme.js?v=11022bb0"></script>
+<script src="/languages.js?v=b9eda38e"></script>
+<script src="/copy.js?v=7dc6157a" defer data-copy="Kopyala" data-copied="Kopyalandı" data-failed="Kopyalanamadı"></script>
+<script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": ["/", "/*/"]}, {"not": {"href_matches": ["/try/*", "/story/", "/*/story/"]}}]}, "eagerness": "moderate"}]}</script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -110,7 +114,7 @@
 <p class="line">Bir makaleyi açmak için çift tıklayın. Eklediğiniz her şey hemen kaydedilir, PDF’nin kendisi hiç değişmez.</p>
 <h2 id="shelf"><a href="#shelf">Okuma rafı</a></h2>
 <p>Raf, ikinci sekmedir. Önce okumakta olduğunuz makaleler kaldığınız sayfayla, ardından henüz açmadığınız yeniler durur. Her projenin bir satırı vardır. Kaldığınız yere dönmek için makaleyi tıklayın.</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp"><img src="/pics/en-shelf-light.webp" alt="Okuma rafı: her proje için bir satır, her makalede kalınan sayfa" width="2560" height="1520" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp?v=449f15e0"><img src="/pics/en-shelf-light.webp?v=1db43647" alt="Okuma rafı: her proje için bir satır, her makalede kalınan sayfa" width="2560" height="1520" loading="lazy"></picture>
 <p>Bir makale, açtığınız anda okunuyor sayılır. Bitirdiğinizde makaleye sağ tıklayıp “Okundu olarak işaretle”yi seçin, raftan kalkar.</p>
 <h2 id="annotate"><a href="#annotate">Ek açıklama yapma</a></h2>
 <p>Metin seçip araç çubuğunda “Vurgula”yı tıklayın. Ya da önce aracı seçin, sonra metni işaretleyin.</p>
@@ -120,7 +124,7 @@
 <li><b>Ölçüm:</b> uzunluk, çevre, alan, adet. Sayfa ölçekli çizilmişse önce “Ölçeği ayarla…”yı seçin</li>
 </ul>
 <p>Rengini değiştirmek, yorum yazmak veya silmek için ek açıklamayı tıklayın. “Başka renk…” ile kendi renginizi oluşturabilirsiniz. ⌘Z (Ctrl+Z) geri alır.</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp"><img src="/pics/en-read1-light.webp" alt="Okumak için açılmış, birkaç vurgusu olan bir makale" width="2080" height="1640" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp?v=8bee8537"><img src="/pics/en-read1-light.webp?v=064220c8" alt="Okumak için açılmış, birkaç vurgusu olan bir makale" width="2080" height="1640" loading="lazy"></picture>
 <p>“Görüntü › Notlar”, sağda bütün ek açıklamaları sayfa sırasıyla listeler; yapay zekâ aracılarının ekledikleri de buradadır. Birden çok kişinin adı varsa yalnızca birininkileri gösterebilirsiniz.</p>
 <p>“Görüntü › İşaretlemeler” bunları sayfanın altında, ölçümlerin değerleriyle birlikte bir tabloda gösterir. Tabloyu sıralayıp filtreleyebilir, her birini kabul edildi ya da reddedildi olarak işaretleyebilir ve tümünü CSV veya PDF olarak dışa aktarabilirsiniz.</p>
 <p>Ek açıklamalar makalenin yanındaki <code>annotation.jsonc</code> dosyasında tutulur. Biçimi <a href="/tr/docs/files/#annotations">Proje klasörü</a> sayfasında anlatılır.</p>

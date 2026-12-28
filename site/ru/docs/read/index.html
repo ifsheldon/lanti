@@ -36,11 +36,15 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
-<script src="/theme.js"></script>
-<script src="/languages.js" defer></script>
-<script src="/copy.js" defer data-copy="Копировать" data-copied="Скопировано" data-failed="Не удалось скопировать"></script>
+<link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-more-SemiBold.woff2?v=1d63c68b" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=c8db1615">
+<script src="/theme.js?v=11022bb0"></script>
+<script src="/languages.js?v=b9eda38e"></script>
+<script src="/copy.js?v=7dc6157a" defer data-copy="Копировать" data-copied="Скопировано" data-failed="Не удалось скопировать"></script>
+<script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": ["/", "/*/"]}, {"not": {"href_matches": ["/try/*", "/story/", "/*/story/"]}}]}, "eagerness": "moderate"}]}</script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -110,7 +114,7 @@
 <p class="line">Чтобы открыть статью, дважды щёлкните её. Всё, что вы добавляете, сразу сохраняется, а сам PDF никогда не меняется.</p>
 <h2 id="shelf"><a href="#shelf">Полка для чтения</a></h2>
 <p>Полка — это вторая вкладка. На ней стоят статьи, которые вы читаете, с номером текущей страницы, а за ними — новые, которые вы ещё не открывали. У каждого проекта свой ряд. Щёлкните статью, чтобы вернуться туда, где вы остановились.</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp"><img src="/pics/en-shelf-light.webp" alt="Полка для чтения: у каждого проекта свой ряд, у каждой статьи указана страница, на которой её оставили" width="2560" height="1520" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp?v=449f15e0"><img src="/pics/en-shelf-light.webp?v=1db43647" alt="Полка для чтения: у каждого проекта свой ряд, у каждой статьи указана страница, на которой её оставили" width="2560" height="1520" loading="lazy"></picture>
 <p>Статья попадает в число читаемых, как только вы её открыли. Когда дочитаете, щёлкните её правой кнопкой и выберите «Отметить как прочитанное»: она уйдёт с полки.</p>
 <h2 id="annotate"><a href="#annotate">Аннотации</a></h2>
 <p>Отметьте текст мышью и нажмите «Выделение» на панели инструментов. Или сначала возьмите инструмент, а потом проведите им по тексту.</p>
@@ -120,7 +124,7 @@
 <li><b>Измерения:</b> длина, периметр, площадь, количество. Если страница начерчена в масштабе, сначала выберите «Задать масштаб…»</li>
 </ul>
 <p>Щёлкните аннотацию, чтобы изменить её цвет, написать комментарий или удалить её. «Другой цвет…» позволяет подобрать собственный. ⌘Z (Ctrl+Z) отменяет действие.</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp"><img src="/pics/en-read1-light.webp" alt="Статья, открытая для чтения, с несколькими выделениями" width="2080" height="1640" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp?v=8bee8537"><img src="/pics/en-read1-light.webp?v=064220c8" alt="Статья, открытая для чтения, с несколькими выделениями" width="2080" height="1640" loading="lazy"></picture>
 <p>«Вид › Примечания» открывает справа список всех аннотаций по страницам, включая те, что добавили агенты. Если аннотации подписаны разными именами, можно оставить только одно.</p>
 <p>«Вид › Разметка» показывает их таблицей под страницей, вместе со значениями измерений. Её можно сортировать и фильтровать, каждую аннотацию — отметить как принятую или отклонённую, а всё вместе — экспортировать в CSV или PDF.</p>
 <p>Аннотации хранятся рядом со статьёй в файле <code>annotation.jsonc</code>. Его формат описан на странице <a href="/ru/docs/files/#annotations">Папка проекта</a>.</p>

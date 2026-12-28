@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The site's pages, made in every language, and the scripts that install the command alone.
 
-  scripts/site-docs.py            write the pages, llms-full.txt and install-cli.sh and .ps1
+  scripts/site-docs.py            write the pages, llms-full.txt and install-cli.sh and .ps1, and in
+                                  style.css the marks of the fonts and pictures it names
   scripts/site-docs.py --check    write nothing; fail if any of them isn't what it is made from
 
 What is written by hand:
@@ -31,6 +32,7 @@ lists, tables, fenced code, pictures on their own line, bold, code and links.
 install-cli.sh and install-cli.ps1 are the release's own install scripts, set to leave out the app
 (.github/release/render-install.sh). They are written here because the site serves them.
 """
+import hashlib
 import html
 import json
 import os
@@ -181,6 +183,29 @@ def fill(part, words):
     return re.sub(r"\{\{([a-z_0-9]+)(\|attr)?\}\}", lambda m: attr(words[m[1]]) if m[2] else words[m[1]], text)
 
 
+def marked(text):
+    """Every file of the site's that a page or its style names, with a mark of what is in it
+    (`/style.css?v=1a2b3c4d`): the browser keeps it for good under that address (site/vercel.json), and
+    a page is drawn without asking for it again. A changed file has another address."""
+    mark = lambda m: f"{m[1]}?v={hashlib.sha256((SITE / m[1][1:]).read_bytes()).hexdigest()[:8]}"
+    return re.sub(r'(?<=["(])(/(?:fonts|pics)/[\w.-]+|/[a-z]+\.(?:css|js))(?:\?v=\w+)?(?=[")])', mark, text)
+
+
+def fonts(tag, page):
+    """The font files a page has letters of, asked for as it starts to be read. Otherwise the browser asks
+    once it lays the text out, draws it without them, and every word moves a little when they come."""
+    seen = re.sub(r'<ul id="languages".*?</ul>|<svg.*?</svg>|<script.*?</script>', "", page.split("<body>")[1], flags=re.S)
+    bold = "".join(m[2] for m in re.finditer(r"<(h1|h2|b|th)\b[^>]*>(.*?)</\1>", seen, re.S))
+    files = ["Inter-Regular", "Inter-SemiBold"]
+    if tag in ("zh-Hans", "zh-Hant", "ja", "ko"):
+        files += ["NotoSansSC-ellipsis"] if "…" in seen else []
+    else:
+        spans = re.search(r"Inter-more-Regular[^}]*unicode-range: ([^;]+);", read("style.css"))[1]
+        more = re.compile("[" + "".join("-".join(chr(int(e, 16)) for e in s.strip()[2:].split("-")) for s in spans.split(",")) + "]")
+        files += [f"Inter-more-{weight}" for weight, text in (("Regular", seen), ("SemiBold", bold)) if more.search(re.sub(r"<[^>]*>", "", text))]
+    return "\n".join(f'<link rel="preload" href="/fonts/{f}.woff2" as="font" type="font/woff2" crossorigin>' for f in files)
+
+
 def frame(tag, words, path, title, about, more=""):
     """What the parts around a page say: `path` is its address under its language's folder."""
     _, _, locale, root = next(l for l in LANGUAGES if l[0] == tag)
@@ -204,6 +229,7 @@ def frame(tag, words, path, title, about, more=""):
         "logo": (PARTS / ("logo-zh.svg" if tag == "zh-Hans" else "logo-latin.svg")).read_text(encoding="utf-8").strip(),
         "pics": "zh" if tag == "zh-Hans" else "en",
         "share_picture": "share-zh.png" if tag == "zh-Hans" else "share-en.png",
+        "fonts": "{{fonts}}",  # which ones, the whole page says
     }
 
 
@@ -308,6 +334,7 @@ def build(tag, root):
     made[root + "llms-full.txt"] = "\n\n".join(full) + "\n"
     # The trial opens in the language of the page that leads to it (apps/desktop/assets/web/try.js).
     made = {p: x.replace('href="/try/"', f'href="/try/?lang={tag}"') if p.endswith(".html") else x for p, x in made.items()}
+    made = {p: marked(x.replace("{{fonts}}", fonts(tag, x))) if p.endswith(".html") else x for p, x in made.items()}
     return made, known
 
 
@@ -350,6 +377,12 @@ def main():
     check = sys.argv[1:] == ["--check"]
     if sys.argv[1:] and not check:
         sys.exit(__doc__)
+    # The style first: the pages' mark of it is of what it is in the end.
+    style = marked(read("style.css"))
+    if check and style != read("style.css"):
+        problems.append("style.css names a font or a picture as it was: run scripts/site-docs.py")
+    elif not check:
+        (SITE / "style.css").write_text(style, encoding="utf-8", newline="\n")
     made, known = {}, {}
     for tag, _, _, root in LANGUAGES:
         if root and not (SITE / root / "llms.txt").is_file():

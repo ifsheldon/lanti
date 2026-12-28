@@ -36,11 +36,14 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
-<script src="/theme.js"></script>
-<script src="/languages.js" defer></script>
-<script src="/copy.js" defer data-copy="نسخ" data-copied="نُسخ" data-failed="تعذّر النسخ"></script>
+<link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=c8db1615">
+<script src="/theme.js?v=11022bb0"></script>
+<script src="/languages.js?v=b9eda38e"></script>
+<script src="/copy.js?v=7dc6157a" defer data-copy="نسخ" data-copied="نُسخ" data-failed="تعذّر النسخ"></script>
+<script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": ["/", "/*/"]}, {"not": {"href_matches": ["/try/*", "/story/", "/*/story/"]}}]}, "eagerness": "moderate"}]}</script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -110,7 +113,7 @@
 <p class="line">انقر ورقة نقرًا مزدوجًا لفتحها. يُحفظ ما تضيفه على الفور، ولا يتغيّر ملف PDF نفسه أبدًا.</p>
 <h2 id="shelf"><a href="#shelf">رف القراءة</a></h2>
 <p>الرف هو علامة التبويب الثانية. فيه الأوراق التي تقرؤها مع الصفحة التي وصلت إليها، وتليها الأوراق الجديدة التي لم تفتحها بعد. ولكل مشروع صف. انقر ورقة لتعود إلى حيث توقفت.</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp"><img src="/pics/en-shelf-light.webp" alt="رف القراءة: صف لكل مشروع، ومع كل ورقة الصفحة التي توقفت القراءة عندها" width="2560" height="1520" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp?v=449f15e0"><img src="/pics/en-shelf-light.webp?v=1db43647" alt="رف القراءة: صف لكل مشروع، ومع كل ورقة الصفحة التي توقفت القراءة عندها" width="2560" height="1520" loading="lazy"></picture>
 <p>تُعدّ الورقة قيد القراءة بمجرد أن تفتحها. وعندما تنتهي منها، انقرها بالزر الأيمن واختر «تعليم كمقروء»، فتغادر الرف.</p>
 <h2 id="annotate"><a href="#annotate">إضافة التعليقات التوضيحية</a></h2>
 <p>حدّد نصًا وانقر «تظليل» في شريط الأدوات. أو اختر الأداة أولًا ثم علّم النص.</p>
@@ -120,7 +123,7 @@
 <li><b>القياس:</b> الطول، والمحيط، والمساحة، والعدّ. وإذا كانت الصفحة مرسومة بمقياس، فاختر أولًا «تعيين المقياس…»</li>
 </ul>
 <p>انقر تعليقًا توضيحيًا لتغيير لونه أو الكتابة عليه أو حذفه. ويتيح لك «لون آخر…» مزج لون خاص بك. وللتراجع اضغط ‎⌘Z (Ctrl+Z).</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp"><img src="/pics/en-read1-light.webp" alt="ورقة مفتوحة للقراءة، وفيها بضعة تظليلات" width="2080" height="1640" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp?v=8bee8537"><img src="/pics/en-read1-light.webp?v=064220c8" alt="ورقة مفتوحة للقراءة، وفيها بضعة تظليلات" width="2080" height="1640" loading="lazy"></picture>
 <p>يفتح «عرض › الملاحظات» على اليسار قائمة بكل التعليقات التوضيحية مرتبة حسب الصفحة، ومنها ما أضافه الوكلاء. وإذا كانت عليها أسماء عدة، أمكنك إظهار ما يخص اسمًا واحدًا.</p>
 <p>ويعرضها «عرض › العلامات» في جدول أسفل الصفحة، مع قيم القياسات. يمكنك ترتيبه وتصفيته، ووضع علامة «مقبولة» أو «مرفوضة» على كل منها، وتصدير ذلك كله بصيغة CSV أو PDF.</p>
 <p>تُحفظ التعليقات التوضيحية بجانب الورقة في <code>annotation.jsonc</code>. وتجد وصف صيغته في صفحة <a href="/ar/docs/files/#annotations">مجلد المشروع</a>.</p>

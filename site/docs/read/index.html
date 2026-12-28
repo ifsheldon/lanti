@@ -36,11 +36,14 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
-<script src="/theme.js"></script>
-<script src="/languages.js" defer></script>
-<script src="/copy.js" defer data-copy="Copy" data-copied="Copied" data-failed="Couldn’t copy"></script>
+<link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=c8db1615">
+<script src="/theme.js?v=11022bb0"></script>
+<script src="/languages.js?v=b9eda38e"></script>
+<script src="/copy.js?v=7dc6157a" defer data-copy="Copy" data-copied="Copied" data-failed="Couldn’t copy"></script>
+<script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": ["/", "/*/"]}, {"not": {"href_matches": ["/try/*", "/story/", "/*/story/"]}}]}, "eagerness": "moderate"}]}</script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -110,7 +113,7 @@
 <p class="line">Double-click a paper to open it. What you add is saved right away, and the PDF itself never changes.</p>
 <h2 id="shelf"><a href="#shelf">The reading shelf</a></h2>
 <p>The shelf is the second tab. It holds the papers you’re reading, with the page you’re on, then new ones you haven’t opened. Each project has a row. Click a paper to go back to where you left off.</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp"><img src="/pics/en-shelf-light.webp" alt="The reading shelf: a row for each project, with the page each paper was left at" width="2560" height="1520" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp?v=449f15e0"><img src="/pics/en-shelf-light.webp?v=1db43647" alt="The reading shelf: a row for each project, with the page each paper was left at" width="2560" height="1520" loading="lazy"></picture>
 <p>A paper counts as being read once you open it. When you’ve finished, right-click it and choose “Mark as read”, and it leaves the shelf.</p>
 <h2 id="annotate"><a href="#annotate">Annotate</a></h2>
 <p>Select some text and click “Highlight” in the toolbar. Or pick the tool first, then mark the text.</p>
@@ -120,7 +123,7 @@
 <li><b>Measuring:</b> length, perimeter, area, count. If the page is drawn to scale, choose “Set scale…” first</li>
 </ul>
 <p>Click an annotation to change its colour, write a comment or delete it. “Other colour…” lets you mix your own. ⌘Z (Ctrl+Z) undoes.</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp"><img src="/pics/en-read1-light.webp" alt="A paper open for reading, with a few highlights" width="2080" height="1640" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp?v=8bee8537"><img src="/pics/en-read1-light.webp?v=064220c8" alt="A paper open for reading, with a few highlights" width="2080" height="1640" loading="lazy"></picture>
 <p>“View › Notes” opens a list on the right of every annotation by page, including those agents added. When more than one name is on them, you can show just one.</p>
 <p>“View › Markups” shows them as a table below the page, with the values of measurements. You can sort and filter it, mark each one as accepted or rejected, and export it all as CSV or PDF.</p>
 <p>Annotations are kept beside the paper in <code>annotation.jsonc</code>. Its format is described in <a href="/docs/files/#annotations">The project folder</a>.</p>

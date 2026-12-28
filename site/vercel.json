@@ -13,6 +13,20 @@
       ]
     },
     {
+      "source": "/([a-z]+)\\.(css|js)",
+      "has": [{ "type": "query", "key": "v" }],
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/(fonts|pics)/(.*)",
+      "has": [{ "type": "query", "key": "v" }],
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
       "source": "/install-cli\\.(sh|ps1)",
       "headers": [
         { "key": "Content-Type", "value": "text/plain; charset=utf-8" }

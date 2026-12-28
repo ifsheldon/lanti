@@ -1,20 +1,26 @@
 /* The home page and its two small pages. Colours are the app's own (docs/design/visual.md):
    paper and ink, with a sky blue band at the top and the end from the accent's family. */
-@font-face { font-family: Inter; src: url(/fonts/Inter-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: Inter; src: url(/fonts/Inter-SemiBold.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
+@font-face { font-family: Inter; src: url(/fonts/Inter-Regular.woff2?v=edd44fee) format("woff2"); font-weight: 400; font-display: fallback; }
+@font-face { font-family: Inter; src: url(/fonts/Inter-SemiBold.woff2?v=24fc7bc7) format("woff2"); font-weight: 600 700; font-display: fallback; }
 /* The letters the files above leave out, for the other languages in Latin letters and for Russian:
    fetched only by a page that has some. */
-@font-face { font-family: Inter; src: url(/fonts/Inter-more-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0100-0148, U+014A-017F, U+0218-021B, U+0400-045F, U+0490-0491, U+201A, U+201E, U+2032-2033, U+2039-203A, U+20AC, U+2116, U+2212, U+2264-2265; }
-@font-face { font-family: Inter; src: url(/fonts/Inter-more-SemiBold.woff2) format("woff2"); font-weight: 600 700; font-display: swap; unicode-range: U+0100-0148, U+014A-017F, U+0218-021B, U+0400-045F, U+0490-0491, U+201A, U+201E, U+2032-2033, U+2039-203A, U+20AC, U+2116, U+2212, U+2264-2265; }
+@font-face { font-family: Inter; src: url(/fonts/Inter-more-Regular.woff2?v=74dac2e3) format("woff2"); font-weight: 400; font-display: fallback; unicode-range: U+0100-0148, U+014A-017F, U+0218-021B, U+0400-045F, U+0490-0491, U+201A, U+201E, U+2032-2033, U+2039-203A, U+20AC, U+2116, U+2212, U+2264-2265; }
+@font-face { font-family: Inter; src: url(/fonts/Inter-more-SemiBold.woff2?v=1d63c68b) format("woff2"); font-weight: 600 700; font-display: fallback; unicode-range: U+0100-0148, U+014A-017F, U+0218-021B, U+0400-045F, U+0490-0491, U+201A, U+201E, U+2032-2033, U+2039-203A, U+20AC, U+2116, U+2212, U+2264-2265; }
 
 /* The same files without the marks Chinese shares with English (dash, quotes, ellipsis): in Chinese
    text those come from the Chinese font. Except the ellipsis, which has to sit at mid height and
    doesn't in every system's font (it is on the baseline on a Mac): the site brings its own,
    once for each weight, since the browser only combines faces of the same weight. */
-@font-face { font-family: "Inter zh"; src: url(/fonts/NotoSansSC-ellipsis.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+2026; }
-@font-face { font-family: "Inter zh"; src: url(/fonts/NotoSansSC-ellipsis.woff2) format("woff2"); font-weight: 600 700; font-display: swap; unicode-range: U+2026; }
-@font-face { font-family: "Inter zh"; src: url(/fonts/Inter-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0020-007E, U+00A0-00B6, U+00B8-00FF, U+2013, U+2192; }
-@font-face { font-family: "Inter zh"; src: url(/fonts/Inter-SemiBold.woff2) format("woff2"); font-weight: 600 700; font-display: swap; unicode-range: U+0020-007E, U+00A0-00B6, U+00B8-00FF, U+2013, U+2192; }
+@font-face { font-family: "Inter zh"; src: url(/fonts/NotoSansSC-ellipsis.woff2?v=22889039) format("woff2"); font-weight: 400; font-display: fallback; unicode-range: U+2026; }
+@font-face { font-family: "Inter zh"; src: url(/fonts/NotoSansSC-ellipsis.woff2?v=22889039) format("woff2"); font-weight: 600 700; font-display: fallback; unicode-range: U+2026; }
+@font-face { font-family: "Inter zh"; src: url(/fonts/Inter-Regular.woff2?v=edd44fee) format("woff2"); font-weight: 400; font-display: fallback; unicode-range: U+0020-007E, U+00A0-00B6, U+00B8-00FF, U+2013, U+2192; }
+@font-face { font-family: "Inter zh"; src: url(/fonts/Inter-SemiBold.woff2?v=24fc7bc7) format("woff2"); font-weight: 600 700; font-display: fallback; unicode-range: U+0020-007E, U+00A0-00B6, U+00B8-00FF, U+2013, U+2192; }
+
+/* What stands in until Inter is here, which is on a slow first visit: Arial, set as wide and as tall as
+   Inter, so that nothing moves when Inter takes over. Only the letters: the marks above, and the
+   letters Inter doesn't have, are left to the fonts after it. */
+@font-face { font-family: "Inter stand-in"; src: local("Arial"), local("ArialMT"), local("Liberation Sans"); font-weight: 400; size-adjust: 106.7%; ascent-override: 90.8%; descent-override: 22.6%; line-gap-override: 0%; unicode-range: U+0020-007E, U+00A0-00B6, U+00B8-024F, U+0400-045F, U+0490-0491; }
+@font-face { font-family: "Inter stand-in"; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"); font-weight: 600 700; size-adjust: 101%; ascent-override: 95.9%; descent-override: 23.9%; line-gap-override: 0%; unicode-range: U+0020-007E, U+00A0-00B6, U+00B8-024F, U+0400-045F, U+0490-0491; }
 
 :root {
   --latin: Inter;
@@ -48,7 +54,7 @@
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body {
   background: var(--paper); color: var(--text);
-  font: 400 18px/1.6 var(--latin), var(--script), sans-serif;
+  font: 400 18px/1.6 var(--latin), "Inter stand-in", var(--script), sans-serif;
   -webkit-font-smoothing: antialiased; overflow-x: clip;
 }
 img { display: block; max-width: 100%; height: auto; }
@@ -258,7 +264,7 @@ section.part { padding: 140px 0; }
 .foot { padding: 64px 0 72px; text-align: center; font-size: 15px; color: var(--muted); }
 .foot nav { height: auto; flex-wrap: wrap; justify-content: center; gap: 10px 26px; font-size: 15px; }
 .foot a { color: inherit; }
-.foot .signature { width: 168px; height: 50px; margin: 40px auto 20px; background: light-dark(#aaa69e, #77736b); mask: url(/pics/signature.svg) center / contain no-repeat; }
+.foot .signature { width: 168px; height: 50px; margin: 40px auto 20px; background: light-dark(#aaa69e, #77736b); mask: url(/pics/signature.svg?v=c1a32287) center / contain no-repeat; }
 .page + .foot { border-top: 1px solid var(--line); }
 
 /* The download page. */

@@ -54,7 +54,7 @@ jobs:
       # The site is plain files: every picture, style and script its pages name has to be there.
       - name: The site's files
         run: |
-          grep -rhoE '(src|srcset|href)="/[^"]*\.[a-z0-9]+"' site --include='*.html' | cut -d'"' -f2 | sort -u | while read -r f; do
+          grep -rhoE '(src|srcset|href)="/[^"?]*\.[a-z0-9]+["?]' site --include='*.html' | cut -d'"' -f2 | tr -d '?' | sort -u | while read -r f; do
             test -s "site$f" || { echo "site$f is missing"; exit 1; }
           done
           python3 scripts/site-docs.py --check

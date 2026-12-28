@@ -36,11 +36,14 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
-<script src="/theme.js"></script>
-<script src="/languages.js" defer></script>
-<script src="/copy.js" defer data-copy="Copier" data-copied="Copié" data-failed="Copie impossible"></script>
+<link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=c8db1615">
+<script src="/theme.js?v=11022bb0"></script>
+<script src="/languages.js?v=b9eda38e"></script>
+<script src="/copy.js?v=7dc6157a" defer data-copy="Copier" data-copied="Copié" data-failed="Copie impossible"></script>
+<script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": ["/", "/*/"]}, {"not": {"href_matches": ["/try/*", "/story/", "/*/story/"]}}]}, "eagerness": "moderate"}]}</script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -110,7 +113,7 @@
 <p class="line">Double-cliquez sur un article pour l’ouvrir. Ce que vous ajoutez est enregistré aussitôt, et le PDF lui-même ne change jamais.</p>
 <h2 id="shelf"><a href="#shelf">L’étagère de lecture</a></h2>
 <p>L’étagère est le deuxième onglet. Elle réunit les articles en cours de lecture, avec la page où vous en êtes, puis les nouveaux que vous n’avez pas encore ouverts. Chaque projet a sa rangée. Cliquez sur un article pour reprendre là où vous en étiez.</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp"><img src="/pics/en-shelf-light.webp" alt="L’étagère de lecture : une rangée par projet, avec la page où chaque article a été laissé" width="2560" height="1520" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp?v=449f15e0"><img src="/pics/en-shelf-light.webp?v=1db43647" alt="L’étagère de lecture : une rangée par projet, avec la page où chaque article a été laissé" width="2560" height="1520" loading="lazy"></picture>
 <p>Un article est considéré comme en cours dès que vous l’ouvrez. Quand vous l’avez fini, faites un clic droit dessus et choisissez « Marquer comme lu » : il quitte l’étagère.</p>
 <h2 id="annotate"><a href="#annotate">Annoter</a></h2>
 <p>Sélectionnez du texte et cliquez sur « Surligner » dans la barre d’outils. Ou choisissez d’abord l’outil, puis marquez le texte.</p>
@@ -120,7 +123,7 @@
 <li><b>Mesures :</b> longueur, périmètre, aire, comptage. Si la page est dessinée à l’échelle, choisissez d’abord « Définir l’échelle… »</li>
 </ul>
 <p>Cliquez sur une annotation pour changer sa couleur, écrire un commentaire ou la supprimer. « Autre couleur… » vous permet de composer la vôtre. ⌘Z (Ctrl+Z) annule.</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp"><img src="/pics/en-read1-light.webp" alt="Un article ouvert, avec quelques surlignages" width="2080" height="1640" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp?v=8bee8537"><img src="/pics/en-read1-light.webp?v=064220c8" alt="Un article ouvert, avec quelques surlignages" width="2080" height="1640" loading="lazy"></picture>
 <p>« Présentation › Notes » ouvre à droite la liste de toutes les annotations, page par page, y compris celles que des agents ont ajoutées. Si elles portent plusieurs noms, vous pouvez n’en afficher qu’un.</p>
 <p>« Présentation › Balisages » les montre dans un tableau sous la page, avec la valeur des mesures. Vous pouvez le trier, le filtrer, marquer chacune comme acceptée ou rejetée, et exporter le tout en CSV ou en PDF.</p>
 <p>Les annotations sont enregistrées à côté de l’article, dans <code>annotation.jsonc</code>. Le format est décrit dans <a href="/fr/docs/files/#annotations">Le dossier du projet</a>.</p>

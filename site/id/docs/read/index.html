@@ -36,11 +36,14 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/Inter-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
-<script src="/theme.js"></script>
-<script src="/languages.js" defer></script>
-<script src="/copy.js" defer data-copy="Salin" data-copied="Disalin" data-failed="Tidak dapat menyalin"></script>
+<link rel="preload" href="/fonts/Inter-Regular.woff2?v=edd44fee" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-SemiBold.woff2?v=24fc7bc7" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Inter-more-Regular.woff2?v=74dac2e3" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=c8db1615">
+<script src="/theme.js?v=11022bb0"></script>
+<script src="/languages.js?v=b9eda38e"></script>
+<script src="/copy.js?v=7dc6157a" defer data-copy="Salin" data-copied="Disalin" data-failed="Tidak dapat menyalin"></script>
+<script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": ["/", "/*/"]}, {"not": {"href_matches": ["/try/*", "/story/", "/*/story/"]}}]}, "eagerness": "moderate"}]}</script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -110,7 +113,7 @@
 <p class="line">Klik dua kali sebuah makalah untuk membukanya. Yang Anda tambahkan langsung tersimpan, dan PDF-nya sendiri tidak pernah berubah.</p>
 <h2 id="shelf"><a href="#shelf">Rak baca</a></h2>
 <p>Rak baca adalah tab kedua. Isinya makalah yang sedang Anda baca beserta halaman terakhirnya, diikuti makalah baru yang belum dibuka. Setiap proyek punya satu baris. Klik sebuah makalah untuk kembali ke tempat terakhir Anda membaca.</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp"><img src="/pics/en-shelf-light.webp" alt="Rak baca: satu baris untuk setiap proyek, dengan halaman terakhir setiap makalah" width="2560" height="1520" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-shelf-dark.webp?v=449f15e0"><img src="/pics/en-shelf-light.webp?v=1db43647" alt="Rak baca: satu baris untuk setiap proyek, dengan halaman terakhir setiap makalah" width="2560" height="1520" loading="lazy"></picture>
 <p>Makalah dianggap sedang dibaca begitu Anda membukanya. Jika sudah selesai, klik kanan makalahnya dan pilih “Tandai sudah dibaca”, dan makalah itu keluar dari rak.</p>
 <h2 id="annotate"><a href="#annotate">Memberi anotasi</a></h2>
 <p>Pilih teks, lalu klik “Sorot” di bilah alat. Atau pilih alatnya dulu, baru tandai teksnya.</p>
@@ -120,7 +123,7 @@
 <li><b>Pengukuran:</b> panjang, keliling, luas, jumlah. Jika halamannya digambar dengan skala, pilih dulu “Atur skala…”</li>
 </ul>
 <p>Klik sebuah anotasi untuk mengubah warnanya, menulis komentar, atau menghapusnya. Di “Warna lain…” Anda dapat meracik warna sendiri. Tekan ⌘Z (Ctrl+Z) untuk mengurungkan.</p>
-<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp"><img src="/pics/en-read1-light.webp" alt="Makalah yang sedang dibaca, dengan beberapa sorotan" width="2080" height="1640" loading="lazy"></picture>
+<picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-read1-dark.webp?v=8bee8537"><img src="/pics/en-read1-light.webp?v=064220c8" alt="Makalah yang sedang dibaca, dengan beberapa sorotan" width="2080" height="1640" loading="lazy"></picture>
 <p>“Tampilan › Catatan” membuka daftar semua anotasi per halaman di sebelah kanan, termasuk yang ditambahkan agen AI. Jika anotasinya berasal dari lebih dari satu nama, Anda dapat menampilkan satu nama saja.</p>
 <p>“Tampilan › Markup” menampilkannya dalam tabel di bawah halaman, lengkap dengan nilai pengukurannya. Anda dapat mengurutkan dan memfilternya, menandai masing-masing sebagai diterima atau ditolak, dan mengekspor semuanya sebagai CSV atau PDF.</p>
 <p>Anotasi disimpan di samping makalahnya, di <code>annotation.jsonc</code>. Formatnya dijelaskan di <a href="/id/docs/files/#annotations">Folder proyek</a>.</p>
