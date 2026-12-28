@@ -5,13 +5,14 @@ use super::land::PdfFile;
 use super::staged::{home, put_listed, reserve, without};
 use super::{Action, AddError, AddOptions, Added, FirstLook, Ingest, Input, MAX_PDF_BYTES, NewVersion, PdfReader, Request, Rule, dup, looks_like_pdf, pdf_hash, web};
 use crate::bibtex::Entry;
+use crate::guard::{self, ItemFolder, Projects};
 use crate::hidden;
 use crate::ids::{self, EntryIds};
 use crate::item::{self, Item, is_item};
 use crate::lock::{self, LockEntry};
 use crate::net::{Address, DownloadOptions};
 use crate::scan::Library;
-use crate::{Error, ErrorKind, Result, guard, key};
+use crate::{Error, ErrorKind, Result, key};
 use std::path::{Path, PathBuf};
 
 /// A PDF still to be downloaded.
@@ -70,6 +71,14 @@ fn name_in(item: &Item, slot: Slot) -> Result<String> {
     there.map_or(Ok(name), |n| Err(Error::new(ErrorKind::KeyExists, format!("{key} has {n} already")).at(item.dir.join(n))))
 }
 
+/// An item held to be written to, and the projects its folder and the library are in.
+pub(super) struct HeldItem {
+    /// Its place in the library.
+    pub(super) pos: usize,
+    pub(super) item: ItemFolder,
+    _projects: Projects,
+}
+
 impl Ingest<'_> {
     /// With `--new-version`, the folder of the item an arXiv paper in another version goes to.
     pub(super) fn version_target(&self, ids: &EntryIds, opts: &AddOptions) -> Option<PathBuf> {
@@ -87,25 +96,24 @@ impl Ingest<'_> {
             return Ok(pos);
         }
         // Held: between its folder's one name and the next, an item being moved is nowhere.
-        let _held = guard::projects([self.lib.project.root.as_path()])?;
-        self.catch_up();
+        drop(self.hold_project()?);
         find(self.lib).ok_or_else(|| Error::new(ErrorKind::NoSuchItem, format!("no item {key} in the project")))
     }
 
-    /// `item` held to be written to, with the project its folder is in and the library's own; and its
-    /// place in the library, which is in step with the disk again, the item read anew. One that moved to
-    /// another collection meanwhile is found there.
-    pub(super) fn hold(&mut self, item: &Item) -> Result<(usize, (guard::Projects, guard::Guard))> {
+    /// `item` held to be written to, with the project its folder is in and the library's own, which is
+    /// in step with the disk again, the item read anew. One that moved to another collection meanwhile
+    /// is found there.
+    pub(super) fn hold(&mut self, item: &Item) -> Result<HeldItem> {
         let own = &self.lib.project;
-        let project = guard::projects([own.root.as_path(), home(own, &item.dir).root.as_path()])?;
-        self.catch_up();
+        let projects = guard::projects([own.root.as_path(), home(own, &item.dir).root.as_path()])?;
+        self.catch_up(&projects);
         let same = |i: &Item| i.outside == item.outside && key::same(&i.key, &item.key) && i.added == item.added && is_item(&i.dir);
         let items = &self.lib.items;
         let pos = items.iter().position(|i| i.dir == item.dir && same(i)).or_else(|| items.iter().position(same));
         let pos = pos.ok_or_else(|| Error::new(ErrorKind::NoSuchItem, format!("{} was renamed or removed meanwhile", item.key)).at(&item.dir))?;
-        let held = (project, guard::item(&items[pos].dir)?);
+        let held = guard::item(&items[pos].dir)?;
         self.read_again(pos);
-        Ok((pos, held))
+        Ok(HeldItem { pos, item: held, _projects: projects })
     }
 
     /// The item at `pos` as its files are now.
@@ -192,8 +200,8 @@ impl Ingest<'_> {
         let held = if opts.dry_run {
             None
         } else {
-            let (now, held) = self.hold(&item)?;
-            pos = now;
+            let held = self.hold(&item)?;
+            pos = held.pos;
             name = name_in(&self.lib.items[pos], slot)?;
             Some(held)
         };
@@ -212,9 +220,9 @@ impl Ingest<'_> {
             pdf.url = pdf.url.or(listed.url);
         }
         let attachment = LockEntry { name, hash: pdf.hash.clone(), url: pdf.url.clone() };
-        if let Some(from) = pdf.path().filter(|_| !opts.dry_run) {
+        if let Some((from, held)) = pdf.path().zip(held.as_ref()) {
             lock.upsert(&attachment);
-            let put = || put_listed(from, &target, &dir, &lock);
+            let put = || put_listed(&held.item, from, &attachment.name, &lock);
             if replaced {
                 // What was recognised on the pages of the one before: other words may be there now.
                 without(&dir.join(format!("{}{}", attachment.name, item::OCR_SUFFIX)), put)?;

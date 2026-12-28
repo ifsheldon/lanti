@@ -199,7 +199,8 @@ pub(crate) fn copy_checked(src: &Path, dst: &Path) -> Result<()> {
 /// The file or folder `from`, in a [`hidden::folder`] folder or one itself, to its place `to`, whose folder
 /// is there: whole or not at all. On another file system than the reference directory (a collection
 /// can be a disk of its own) it is copied once more, beside its place, and `from` stays for its
-/// folder to take away. For a caller that holds the project, so nothing is renamed meanwhile.
+/// folder to take away. Into a project, with that held ([`crate::guard`]), so nothing is renamed
+/// meanwhile.
 pub fn into_place(from: &Path, to: &Path) -> Result<()> {
     let io = |e| Error::io(to, e);
     if rename_or(from, to).map_err(io)? == Renamed::Done {

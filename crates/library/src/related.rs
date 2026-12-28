@@ -335,7 +335,7 @@ fn hold(lib: &mut Library, run: Run) -> Result<Option<guard::Projects>> {
     }
     let held = guard::projects([lib.project.root.as_path()])?;
     lib.project = Project::open(&lib.project.root, &lib.project.marker)?;
-    lib.catch_up();
+    lib.catch_up(&held);
     Ok(Some(held))
 }
 

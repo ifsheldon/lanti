@@ -15,7 +15,8 @@ use lanti_library::item::{self, ASSETS_DIR, BIB_FILE};
 use lanti_files::clone;
 use lanti_files::parallel::{at_once, par_map};
 use lanti_library::related::{self, Change};
-use lanti_library::{AnnotationFile, Error, ErrorKind, Item, Library, Lock, Metadata, Result, guard};
+use lanti_library::{AnnotationFile, Error, ErrorKind, Item, Library, Lock, Metadata, Result, guard, link};
+use lanti_library::guard::Projects;
 use ref_formats::text::collapse_ws;
 use reader_core::Document;
 use std::collections::{BTreeMap, HashSet};
@@ -221,15 +222,16 @@ impl<'a> Here<'a> {
         Here { known: lib.items.iter().map(|i| i.dir.clone()).collect(), refs, theirs: Index::default(), others: Vec::new(), lib }
     }
 
-    /// Read what others did to the folders since.
-    fn catch_up(&mut self) {
-        self.lib.catch_up();
+    /// The project held, and what others did to the folders since read.
+    fn hold(&mut self) -> Result<Projects> {
+        let held = self.lib.hold()?;
         for i in self.lib.items.iter().filter(|i| !i.outside) {
             if self.known.insert(i.dir.clone()) {
                 self.theirs.set(self.others.len(), i);
                 self.others.push((i.key.clone(), i.read_metadata().map_or_default(|m| m.zotero().into_iter().map(str::to_string).collect())));
             }
         }
+        Ok(held)
     }
 
     /// What becomes of `job` when someone else was here first: another import that made it, or a
@@ -251,15 +253,13 @@ impl<'a> Here<'a> {
     /// couldn't be had: then none of it is in.
     fn place(&mut self, batch: Vec<Made>) -> (Vec<(usize, Outcome)>, Option<Error>) {
         let failed = |job: &ItemJob, e: Error, problems| Outcome { problems, ..outcome(&job.link, &job.title, Status::Failed(e), &job.key) };
-        let root = self.lib.project.root.clone();
-        let _held = match guard::projects([root.as_path()]) {
+        let held = match self.hold() {
             Ok(g) => g,
             Err(e) => {
                 let all = batch.into_iter().map(|m| (m.at, failed(m.job, e.clone(), Vec::new()))).collect();
                 return (all, Some(e));
             }
         };
-        self.catch_up();
         let mut links = Vec::new();
         let mut done = Vec::with_capacity(batch.len());
         for m in batch {
@@ -269,7 +269,7 @@ impl<'a> Here<'a> {
                 continue;
             }
             let dir = job.parent.join(&job.key);
-            if let Err(e) = has_place(job).and_then(|()| m.staged.place_as(&dir)) {
+            if let Err(e) = has_place(job).and_then(|()| m.staged.place_as(&held, &dir)) {
                 done.push((m.at, failed(job, e, m.out.problems)));
                 continue;
             }
@@ -282,7 +282,7 @@ impl<'a> Here<'a> {
             done.push((m.at, Outcome { dir: Some(dir), ..m.out }));
         }
         // The items are in: a link that can't be made is a problem of its own.
-        let made = at_once(&links, |(_, c, dir)| dir.file_name().map_or(Ok(()), |k| if c.is_dir() { lanti_library::link::create(&c.join(k), dir) } else { Err(gone(c)) }));
+        let made = at_once(&links, |(_, c, dir)| dir.file_name().map_or(Ok(()), |k| if c.is_dir() { link::create(&held, &c.join(k), dir) } else { Err(gone(c)) }));
         for ((at, c, _), r) in links.iter().zip(made) {
             let Some((_, out)) = done.get_mut(*at) else { continue };
             match r {

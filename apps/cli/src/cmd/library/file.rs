@@ -293,7 +293,7 @@ struct Source<'a> {
     disk: Vec<u8>,
     /// Held until it is written, when it is changed where it is: 12 of these at once on one file
     /// left one's change in it.
-    held: Option<guard::Guard>,
+    held: Option<guard::BibFile>,
 }
 
 /// Whether the result goes over `file` itself: no output is named, or the same file is. Then nothing
@@ -458,7 +458,7 @@ fn put(source: &Source, f: &mut RefFile, new: String, output: Option<&str>, forc
         && let Some(b) = f.bytes()
     {
         match &source.held {
-            Some(held) => reffile::write_over(held, p, Some(&source.disk), &b),
+            Some(held) => reffile::write_over(held, Some(&source.disk), &b),
             None => fsio::save(p, &b),
         }
         .map_err(fail)?;

@@ -3,12 +3,13 @@
 use super::files::{Plan, links_to};
 use super::stamps_of;
 use crate::delete::Trash;
+use crate::guard::{self, Projects};
 use crate::kept::{Kept, Of};
 use crate::link::{self, LINK_FILE, Unlinked};
 use crate::project::Project;
 use crate::related::{self, Change};
 use crate::tree::{Moves, into_place, taken};
-use crate::{Error, ErrorKind, Result, fsio, guard, hidden, item, key, scan};
+use crate::{Error, ErrorKind, Result, fsio, hidden, item, key, scan};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -64,7 +65,7 @@ impl Plan {
         // when it is set aside.
         let stage = hidden::folder(&self.refs, self.dir.parent().unwrap_or(&self.refs))?;
         self.build(&stage)?;
-        let _held = guard::projects([self.project.root.as_path()])?;
+        let held = guard::projects([self.project.root.as_path()])?;
         let now = scan::folders(&self.project);
         let dirs: Vec<&Path> = self.of.iter().map(|(d, ..)| d.as_path()).collect();
         if let Some((dir, key, _)) = self.of.iter().find(|(d, ..)| !now.items.contains(d)) {
@@ -84,8 +85,8 @@ impl Plan {
             unlinked: Vec::new(),
             base: self.of.get(self.base).map_or_default(|(_, k, _)| k.clone()),
         };
-        self.swap(&stage, &links, &mut done).map_err(|e| {
-            let left = done.put_back();
+        self.swap(&held, &stage, &links, &mut done).map_err(|e| {
+            let left = done.put_back(&held);
             left.into_iter().fold(e, |e, (dir, b)| e.also(format!("and {} couldn't be put back ({})", dir.display(), b.message)))
         })?;
         // The one is there: what fails from here on is said, not undone.
@@ -94,7 +95,7 @@ impl Plan {
         parents.dedup();
         for p in parents {
             let at = p.join(&self.key);
-            done.unlinked.extend(link::create(&at, &self.dir).err().map(|e| (at, e)));
+            done.unlinked.extend(link::create(&held, &at, &self.dir).err().map(|e| (at, e)));
         }
         match related::merged(&self.project, self.of.iter().map(|(_, k, _)| k), &self.key) {
             Ok(c) => done.related = c,
@@ -107,7 +108,7 @@ impl Plan {
     }
 
     /// The originals and the links to them out of the way, and the one in its place.
-    fn swap(&self, stage: &Path, links: &[&link::Link], done: &mut Merged) -> Result<()> {
+    fn swap(&self, held: &Projects, stage: &Path, links: &[&link::Link], done: &mut Merged) -> Result<()> {
         for (i, (dir, key, stamps)) in self.of.iter().enumerate() {
             // An annotation being written is waited for, and then it isn't as it was.
             let _item = guard::item(dir)?;
@@ -122,9 +123,10 @@ impl Plan {
         for l in links {
             let file = l.dir.join(LINK_FILE);
             let text = std::fs::read(&file).map_err(|e| Error::io(&file, e))?;
-            link::remove(&l.dir)?;
+            link::remove(held, &l.dir)?;
             done.links.push((l.dir.clone(), text));
         }
+        held.must_cover(&self.dir);
         into_place(stage, &self.dir)?;
         done.stamps = stamps_of(&self.dir).unwrap_or_default();
         Ok(())
@@ -180,7 +182,8 @@ impl Merged {
     }
 
     /// The originals and the links to them where they were; those that couldn't be, with why.
-    fn put_back(&mut self) -> Vec<Unlinked> {
+    fn put_back(&mut self, held: &Projects) -> Vec<Unlinked> {
+        held.must_cover(&self.dir);
         let mut left = Vec::new();
         for a in std::mem::take(&mut self.aside) {
             if let Err(e) = std::fs::rename(&a.at, &a.from) {
@@ -231,7 +234,7 @@ impl Merged {
     /// isn't lost: it goes to the `trash` then. What couldn't be put right is given back. An error
     /// when nothing was done.
     pub fn undo(mut self, trash: &impl Trash) -> Result<Vec<Unlinked>> {
-        let _held = guard::projects([self.project.root.clone().as_path()])?;
+        let held = guard::projects([self.project.root.clone().as_path()])?;
         // Whoever made them, they lead nowhere without it.
         let links: Vec<PathBuf> = links_to(&scan::folders(&self.project).links, &[self.dir.as_path()]).into_iter().map(|l| l.dir.clone()).collect();
         self.check_free(&links)?;
@@ -248,9 +251,9 @@ impl Merged {
         }
         for dir in links {
             // `lib check` shows one that stays.
-            link::remove(&dir).unwrap_or_default();
+            link::remove(&held, &dir).unwrap_or_default();
         }
-        let mut left = self.put_back();
+        let mut left = self.put_back(&held);
         if self.key != self.first {
             left.extend(related::renamed(&self.project, &self.key, &self.first));
         }

@@ -9,6 +9,9 @@
 //! - [`beside`]: one file outside any project, by the folder it is in (the project registry).
 //! - [`bib`]: a `.bib` changed where it is, wherever that is (spec 7.6).
 //!
+//! Each gives a guard of its own type, and what may only be done under one takes the guard as its
+//! first argument: there is no other way to say that it is held.
+//!
 //! In this order when more than one is held: projects, then an item; never two items. All are
 //! advisory: they order this crate's writers, not an editor saving a file by hand. A file system
 //! without locks (some network ones) refuses them, and then the write goes ahead unlocked rather
@@ -20,6 +23,7 @@ use std::cell::{Cell, RefCell};
 use std::fs::{File, TryLockError};
 use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
+use std::sync::SyncView;
 use std::time::{Duration, Instant};
 
 /// How long another writer is waited for. Each holds a project for the folder work of one batch
@@ -31,25 +35,73 @@ const PATIENCE: Duration = Duration::from_secs(20);
 /// the longest seen (200 quotes found again in a 10 MB PDF) 70.
 const HURRIED: Duration = Duration::from_millis(500);
 
-/// A lock held until this is dropped (closing the file lets it go).
+/// An item's folder held ([`item`]), until this is dropped (closing the file lets the lock go).
 #[derive(Debug)]
 #[must_use = "the lock is let go when this is dropped"]
-pub struct Guard {
+pub struct ItemFolder {
+    dir: PathBuf,
     _file: Option<File>,
 }
 
-/// The projects this thread holds, by their real folders: held again further down (a move that
-/// renames), the lock isn't asked for twice, which on another handle would wait for itself.
+impl ItemFolder {
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// The folder was renamed to `dir`, and is held there now.
+    pub(crate) fn moved(self, dir: &Path) -> ItemFolder {
+        ItemFolder { dir: dir.to_path_buf(), ..self }
+    }
+}
+
+/// A `.bib` held ([`bib`]), until this is dropped.
+#[derive(Debug)]
+#[must_use = "the lock is let go when this is dropped"]
+pub struct BibFile {
+    path: PathBuf,
+    _file: Option<File>,
+}
+
+impl BibFile {
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+/// A file outside any project held ([`beside`]), until this is dropped.
+#[derive(Debug)]
+#[must_use = "the lock is let go when this is dropped"]
+pub struct Beside {
+    _file: Option<File>,
+}
+
+/// Projects held ([`projects`]), until this is dropped.
+///
+/// One this thread holds already is held on: asked for again further down (a move that renames), its
+/// lock on another handle would wait for itself.
 #[derive(Debug)]
 #[must_use = "the locks are let go when this is dropped"]
 pub struct Projects {
+    /// As they were asked for.
+    roots: Vec<PathBuf>,
+    /// By their real folders, those that weren't held before.
     mine: Vec<PathBuf>,
     _files: Vec<File>,
-    /// Let go on the thread that took them: [`HELD`] is that thread's.
-    _here: PhantomData<*const ()>,
+    /// Let go on the thread that took them, for [`HELD`] is that thread's (a pointer isn't `Send`);
+    /// those it has work for it may see them (`Sync` all the same).
+    _here: PhantomData<SyncView<*const ()>>,
+}
+
+impl Projects {
+    /// `path` is to be in one of these: holding another project says nothing of it. One that isn't is
+    /// a slip of the caller's, found by the first test that comes this way.
+    pub(crate) fn must_cover(&self, path: &Path) {
+        debug_assert!(self.roots.iter().any(|r| path.starts_with(r)), "{} is in none of the projects held", path.display());
+    }
 }
 
 thread_local! {
+    /// The projects this thread holds, by their real folders.
     static HELD: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
     static ITEM_PATIENCE: Cell<Duration> = const { Cell::new(PATIENCE) };
 }
@@ -106,29 +158,34 @@ fn wait(f: Option<File>, at: &Path, patience: Duration) -> Result<Option<File>> 
 
 /// The item folder `dir`, for as long as the guard is held. Never held twice by one thread.
 /// `ProjectBusy` when another writer doesn't let go in time ([`hurry`]).
-pub fn item(dir: &Path) -> Result<Guard> {
-    Ok(Guard { _file: wait(open(dir, "", 2), dir, ITEM_PATIENCE.get())? })
+pub fn item(dir: &Path) -> Result<ItemFolder> {
+    Ok(ItemFolder { dir: dir.to_path_buf(), _file: wait(open(dir, "", 2), dir, ITEM_PATIENCE.get())? })
 }
 
 /// The file at `path`, by the folder it is in, which is made when it isn't there.
-pub fn beside(path: &Path) -> Result<Guard> {
-    let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) else { return Ok(Guard { _file: None }) };
+pub fn beside(path: &Path) -> Result<Beside> {
+    Ok(Beside { _file: file_beside(path)? })
+}
+
+fn file_beside(path: &Path) -> Result<Option<File>> {
+    let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) else { return Ok(None) };
     std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
-    Ok(Guard { _file: wait(open(dir, "f", 16), path, PATIENCE)? })
+    wait(open(dir, "f", 16), path, PATIENCE)
 }
 
 /// The `.bib` at `path`, changed where it is: by the app's reference file tabs and by commands, which
 /// have to ask for the same lock. By where it really is, for `path` may be a link; an item's own
 /// (`ref.bib`) by its item.
-pub fn bib(path: &Path) -> Result<Guard> {
+pub fn bib(path: &Path) -> Result<BibFile> {
     // Where that can't be said (Windows, while another command replaces the file), by the path given
     // made whole: a bare `a.bib` names no folder, and went unlocked. Eight commands at once on one
     // lost a change in 5 rounds of 2267, without a word.
     let real = crate::fsio::real(path).or_else(|_| std::path::absolute(path)).unwrap_or_else(|_| path.to_path_buf());
-    match real.parent() {
-        Some(dir) if real.file_name().is_some_and(|n| n == BIB_FILE) => item(dir),
-        _ => beside(&real),
-    }
+    let file = match real.parent() {
+        Some(dir) if real.file_name().is_some_and(|n| n == BIB_FILE) => item(dir)?._file,
+        _ => file_beside(&real)?,
+    };
+    Ok(BibFile { path: path.to_path_buf(), _file: file })
 }
 
 /// The projects at `roots`, for making, moving, renaming or removing folders in them. In one
@@ -136,7 +193,8 @@ pub fn bib(path: &Path) -> Result<Guard> {
 /// that will be needed are asked for at once. One this thread holds already is held on.
 /// `ProjectBusy` when another writer doesn't let go in time.
 pub fn projects<'a>(roots: impl IntoIterator<Item = &'a Path>) -> Result<Projects> {
-    let mut wanted: Vec<PathBuf> = roots.into_iter().map(|r| r.canonicalize().unwrap_or_else(|_| r.to_path_buf())).collect();
+    let roots: Vec<PathBuf> = roots.into_iter().map(Path::to_path_buf).collect();
+    let mut wanted: Vec<PathBuf> = roots.iter().map(|r| r.canonicalize().unwrap_or_else(|_| r.clone())).collect();
     wanted.sort();
     wanted.dedup();
     wanted.retain(|r| HELD.with_borrow(|h| !h.contains(r)));
@@ -145,5 +203,11 @@ pub fn projects<'a>(roots: impl IntoIterator<Item = &'a Path>) -> Result<Project
         files.extend(wait(open(root, "p", 32), root, PATIENCE)?);
     }
     HELD.with_borrow_mut(|h| h.extend(wanted.iter().cloned()));
-    Ok(Projects { mine: wanted, _files: files, _here: PhantomData })
+    Ok(Projects { roots, mine: wanted, _files: files, _here: PhantomData })
+}
+
+/// The same for what has to be finished whoever has them: links to what has moved, which would lead
+/// nowhere. When another writer doesn't let go in time, these are taken for held.
+pub(crate) fn projects_to_finish<'a>(roots: impl IntoIterator<Item = &'a Path> + Clone) -> Projects {
+    projects(roots.clone()).unwrap_or_else(|_| Projects { roots: roots.into_iter().map(Path::to_path_buf).collect(), mine: Vec::new(), _files: Vec::new(), _here: PhantomData })
 }

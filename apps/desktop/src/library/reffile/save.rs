@@ -62,7 +62,7 @@ pub(super) fn save(s: &mut App, id: u64, closing: Option<Closing>, over: bool, t
         if let Err(why) = may_write(&path) {
             return News::Saved(id, Err(why));
         }
-        let done = guard::bib(&path).and_then(|held| files::write_over(&held, &path, (!over).then_some(&*disk), &bytes));
+        let done = guard::bib(&path).and_then(|held| files::write_over(&held, (!over).then_some(&*disk), &bytes));
         News::Saved(id, match done {
             Ok(()) => Ok(Some(bytes.into())),
             Err(e) if e.kind == ErrorKind::Changed => Ok(None),

@@ -282,8 +282,9 @@ struct Run<'a> {
     relinked: Vec<(PathBuf, PathBuf)>,
     /// In a dry run, where items, links and loose files would be by now.
     planned: HashSet<PathBuf>,
-    /// The projects, while they are held; whether others could change them since they were last
-    /// looked at.
+    /// The projects, while they are held. Once they were asked for ([`Run::hold`]), none is a dry
+    /// run, which holds and writes nothing. And whether others could change them since they were
+    /// last looked at.
     held: Option<guard::Projects>,
     stale: bool,
     /// Items copied and not in place yet, since when.
@@ -320,10 +321,15 @@ fn result(item: &Item, to: PathBuf) -> ItemResult {
 }
 
 impl<'a> Run<'a> {
+    /// Where the projects are.
+    fn roots(&self) -> impl Iterator<Item = &Path> + Clone {
+        std::iter::once(self.src).chain(self.dst.as_deref()).map(|l| l.project.root.as_path())
+    }
+
     /// No one else changes the projects' folders from here on.
     fn hold(&mut self) -> Result<()> {
         if self.held.is_none() && !self.dry {
-            self.held = Some(guard::projects(std::iter::once(self.src).chain(self.dst.as_deref()).map(|l| l.project.root.as_path()))?);
+            self.held = Some(guard::projects(self.roots())?);
         }
         Ok(())
     }
@@ -331,10 +337,12 @@ impl<'a> Run<'a> {
     /// The projects held, and what others did at the target while they weren't known.
     fn fresh(&mut self) -> Result<()> {
         self.hold()?;
-        if std::mem::take(&mut self.stale) {
+        if let Some(held) = &self.held
+            && std::mem::take(&mut self.stale)
+        {
             match &mut self.dst {
                 Some(dst) => {
-                    if dst.catch_up() {
+                    if dst.catch_up(held) {
                         self.index = None;
                         (self.keys, self.theirs) = keys_of(dst);
                     }
@@ -400,24 +408,24 @@ impl<'a> Run<'a> {
             Status::Failed(e)
         } else if r.to == item.dir || self.is_link_at(&r.to, &item.dir) {
             // It shows there already; a link moved there is one too many, unless it's that one.
-            match old.filter(|l| l.dir != r.to) {
-                Some(_) if self.dry => Status::Done,
-                Some(l) => link::remove(&l.dir).map_or_else(Status::Failed, |()| Status::Done),
-                None => Status::Unchanged,
+            match (old.filter(|l| l.dir != r.to), &self.held) {
+                (Some(l), Some(held)) => link::remove(held, &l.dir).map_or_else(Status::Failed, |()| Status::Done),
+                (Some(_), None) => Status::Done,
+                (None, _) => Status::Unchanged,
             }
         } else if let Some((rule, have)) = self.already(item) {
             r.outside = false;
             Status::Duplicate { rule, key: have.key.clone(), dir: have.dir.clone() }
         } else if self.is_at(&r.to) || (self.dst.is_some() && self.taken(item, &item.key)) {
             Status::Failed(Error::new(ErrorKind::KeyExists, format!("another item or a collection is called {} there", item.key)).at(&r.to))
-        } else if self.dry {
-            Status::Done
-        } else {
-            let done = link::create(&r.to, &item.dir).and_then(|()| {
+        } else if let Some(held) = &self.held {
+            let done = link::create(held, &r.to, &item.dir).and_then(|()| {
                 self.relinked.push((r.to.clone(), item.dir.clone()));
-                old.map_or(Ok(()), |l| link::remove(&l.dir))
+                old.map_or(Ok(()), |l| link::remove(held, &l.dir))
             });
             done.map_or_else(Status::Failed, |()| Status::Done)
+        } else {
+            Status::Done
         };
         if matches!(r.status, Status::Done) {
             if self.dry {
@@ -500,9 +508,9 @@ impl<'a> Run<'a> {
                 }
             }
         }
-        let fin = match self.place(item, &to.dir, line, mode) {
-            Ok((fin, _)) if self.dry => self.can_have_key(item, line).map(|()| fin),
-            Ok((fin, there)) => match rename_to(&item.dir, &fin, &item.key, there.as_deref()) {
+        let fin = match (self.place(item, &to.dir, line, mode), &self.held) {
+            (Ok((fin, _)), None) => self.can_have_key(item, line).map(|()| fin),
+            (Ok((fin, there)), Some(held)) => match rename_to(held, &item.dir, &fin, &item.key, there.as_deref()) {
                 Ok(Renamed::OtherDisk) => {
                     self.apart = true;
                     self.copy(item, to, line, true);
@@ -510,7 +518,7 @@ impl<'a> Run<'a> {
                 }
                 r => r.map(|_| fin),
             },
-            Err(e) => Err(e),
+            (Err(e), _) => Err(e),
         };
         self.done(item, fin, to, line, mode);
     }
@@ -644,17 +652,15 @@ impl<'a> Run<'a> {
             }
             let mode = if was.is_some() { Mode::Move } else { Mode::Copy };
             let fin = self.room(&to.dir).and_then(|()| self.place(item, &to.dir, line, mode)).and_then(|(fin, there)| {
-                let _item = was.is_some().then(|| guard::item(&item.dir)).transpose()?;
+                let Some(held) = &self.held else { return Ok(fin) };
+                let original = was.is_some().then(|| guard::item(&item.dir)).transpose()?;
                 // Written to since it was copied (an annotation): copied again, now that no one can.
                 let stage = match stage.filter(|_| was.is_none() || was == stamps(&item.dir).ok()) {
                     Some(stage) => stage,
                     None => copy_to_stage(&item.dir, hidden::folder(&self.waits, &to.dir)?, true)?.0,
                 };
-                if was.is_none() {
-                    return put_in_place(&stage, &fin, &item.dir).map(|()| fin);
-                }
-                link::in_place_of(there.as_deref(), || put_in_place(&stage, &fin, &item.dir))?;
-                remove_original(&item.dir, &fin).map(|()| fin)
+                link::in_place_of(held, there.as_deref(), || put_in_place(held, &stage, &fin, &item.dir))?;
+                original.map_or(Ok(()), |o| remove_original(held, &o, &fin)).map(|()| fin)
             });
             self.done(item, fin, &to, line, mode);
         }
@@ -685,7 +691,7 @@ impl<'a> Run<'a> {
                 Err(e) => self.report.bad_links.push((l.dir.clone(), e)),
             }
         }
-        if self.dry {
+        let Some(held) = &self.held else {
             let mut made = HashMap::new();
             for (l, at, to) in to_make {
                 let leads = |t: &Path| self.is_link_at(&at, t);
@@ -699,7 +705,7 @@ impl<'a> Run<'a> {
                 }
             }
             return;
-        }
+        };
         // Several at a time, as `link::relink` does: each is a small file synced, and the
         // projects are held. Two that come to one place (a collection in two reference
         // directories, merged) are made one after the other.
@@ -708,8 +714,8 @@ impl<'a> Run<'a> {
         let (first, again): (Vec<_>, Vec<_>) = to_make.partition(|(_, _, at, _)| places.insert(at.clone()));
         let moving = self.mode == Mode::Move;
         let make = |(there, l, at, to): &(bool, &Link, PathBuf, PathBuf)| {
-            let made = if *there || to.parent() == at.parent() || leads_to(at, to) { Ok(()) } else { link::create(at, to) };
-            made.and_then(|()| if moving && *at != l.dir { link::remove(&l.dir) } else { Ok(()) }).err().map(|e| (l.dir.clone(), e))
+            let made = if *there || to.parent() == at.parent() || leads_to(at, to) { Ok(()) } else { link::create(held, at, to) };
+            made.and_then(|()| if moving && *at != l.dir { link::remove(held, &l.dir) } else { Ok(()) }).err().map(|e| (l.dir.clone(), e))
         };
         self.report.bad_links.extend(lanti_files::parallel::at_once(&first, make).into_iter().flatten());
         self.report.bad_links.extend(again.iter().filter_map(make));
@@ -847,17 +853,17 @@ impl<'a> Run<'a> {
     fn finish(mut self) -> Report {
         self.put_copied();
         self.finish_links();
-        if !self.moved.is_empty() || !self.emptied.is_empty() {
-            // Waited for in vain: the links to what moved would lead nowhere, so they are made
-            // right all the same.
-            self.hold().unwrap_or_default();
+        if self.held.is_none() && !self.dry && !(self.moved.is_empty() && self.emptied.is_empty()) {
+            self.held = Some(guard::projects_to_finish(self.roots()));
         }
-        if !self.dry && !self.moved.is_empty() {
+        if let Some(held) = &self.held
+            && !self.moved.is_empty()
+        {
             let theirs = self.dst.as_ref().map_or(&[][..], |d| &d.links);
-            self.report.bad_links.extend(link::relink(self.src.links.iter().filter(|l| !self.seen.contains(&l.dir)).chain(theirs), &self.moved));
+            self.report.bad_links.extend(link::relink(held, self.src.links.iter().filter(|l| !self.seen.contains(&l.dir)).chain(theirs), &self.moved));
             for (at, item) in &self.relinked {
                 if let Some(now) = self.landed.get(item).filter(|now| *now != item) {
-                    self.report.bad_links.extend(link::write(at, now).err().map(|e| (at.clone(), e)));
+                    self.report.bad_links.extend(link::write(held, at, now).err().map(|e| (at.clone(), e)));
                 }
             }
         }
@@ -947,10 +953,10 @@ pub fn transfer(src: &mut Library, dst: Option<&mut Library>, what: &[What], mod
         }
     }
     let held = if opts.dry_run { None } else { Some(guard::projects(std::iter::once(&*src).chain(dst.as_deref()).map(|l| l.project.root.as_path()))?) };
-    if held.is_some() {
-        src.catch_up();
+    if let Some(held) = &held {
+        src.catch_up(held);
         if let Some(dst) = &mut dst {
-            dst.catch_up();
+            dst.catch_up(held);
         }
     }
     let src: &Library = src;

@@ -2,10 +2,11 @@
 //! then removed, the files named after its key following a new one.
 
 use crate::fsio::write_atomic;
+use crate::guard::{self, ItemFolder, Projects};
 use crate::hidden::{self, Hidden};
 use crate::item::{ANNOTATION_FILE, BIB_FILE, LOCK_FILE, METADATA_FILE};
 use crate::tree::{Renamed, copy_checked, copy_tree, into_place, rename_fresh, rename_or, taken};
-use crate::{Error, ErrorKind, Result, guard, key, link, rename};
+use crate::{Error, ErrorKind, Result, key, link, rename};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -59,7 +60,8 @@ fn make_writable(file: &Path) -> std::io::Result<()> {
 
 /// The copy of the item folder `src` in `stage` to its place `fin`, its key changed on the way
 /// when it is called otherwise there. Whole or not at all: the folder appears with every file in it.
-pub(crate) fn put_in_place(stage: &Hidden, fin: &Path, src: &Path) -> Result<()> {
+pub(crate) fn put_in_place(held: &Projects, stage: &Hidden, fin: &Path, src: &Path) -> Result<()> {
+    held.must_cover(fin);
     let key = |dir: &Path| dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
     let (old, new) = (key(src), key(fin));
     if !key::same(&old, &new) {
@@ -73,9 +75,11 @@ pub(crate) fn put_in_place(stage: &Hidden, fin: &Path, src: &Path) -> Result<()>
     into_place(stage, fin)
 }
 
-/// The original `src` removed, its copy being at `fin`: out of sight first, in one step, as half of
+/// The `original` removed, its copy being at `fin`: out of sight first, in one step, as half of
 /// it would still be an item, with the key of the whole one.
-pub(crate) fn remove_original(src: &Path, fin: &Path) -> Result<()> {
+pub(crate) fn remove_original(held: &Projects, original: &ItemFolder, fin: &Path) -> Result<()> {
+    let src = original.dir();
+    held.must_cover(src);
     let name = src.file_name().map_or_default(|n| n.to_string_lossy());
     let hidden = hidden::moving(src.parent().unwrap_or(src), &name);
     std::fs::rename(src, &hidden).map_err(|e| Error::new(ErrorKind::Io, format!("copied to {}, but the original couldn't be removed ({e}); the item is in both places now", fin.display())).at(src))?;
@@ -87,19 +91,20 @@ pub(crate) fn remove_original(src: &Path, fin: &Path) -> Result<()> {
 /// Move the item folder `src` (key `old`) to `fin` by renaming it, the files named after the key
 /// following; the link in `there`, if any, makes room for it. Under a hidden name in the target
 /// folder first, so that another file system is found out before anything changes. It is back where
-/// it was after an error. For a caller that holds the project.
-pub(crate) fn rename_to(src: &Path, fin: &Path, old: &str, there: Option<&Path>) -> Result<Renamed> {
+/// it was after an error.
+pub(crate) fn rename_to(held: &Projects, src: &Path, fin: &Path, old: &str, there: Option<&Path>) -> Result<Renamed> {
     let new = fin.file_name().map_or_default(|n| n.to_string_lossy());
     let parent = fin.parent().unwrap_or(fin);
     // An annotation or a field being written is waited for, and the next one finds it moved.
-    let _item = guard::item(src)?;
+    let item = guard::item(src)?;
     let (moves, writes) = if key::same(old, &new) { (Vec::new(), Vec::new()) } else { rename::rewrites(src, old, &new)? };
     std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
     let stage = hidden::moving(parent, &new);
     if let Renamed::OtherDisk = rename_or(src, &stage).map_err(|e| Error::io(src, e))? {
         return Ok(Renamed::OtherDisk);
     }
-    let placed = link::in_place_of(there, || rename::rename_item(&stage, fin, &moves, &writes));
+    let item = item.moved(&stage);
+    let placed = link::in_place_of(held, there, || rename::rename_item(held, &item, fin, &moves, &writes));
     placed.map(|()| Renamed::Done).map_err(|e| match std::fs::rename(&stage, src) {
         Ok(()) => e,
         Err(back) => e.also(format!("and it couldn't be put back: it is at {} ({back})", stage.display())),
@@ -107,18 +112,17 @@ pub(crate) fn rename_to(src: &Path, fin: &Path, old: &str, there: Option<&Path>)
 }
 
 /// Move the item folder `from` to `to`, keeping its key: a rename, or across file systems a
-/// checked copy, then the original removed. The link in `there`, if any, makes room for it. For a
-/// caller that holds the project.
-pub(crate) fn move_item(from: &Path, to: &Path, there: Option<&Path>) -> Result<()> {
+/// checked copy, then the original removed. The link in `there`, if any, makes room for it.
+pub(crate) fn move_item(held: &Projects, from: &Path, to: &Path, there: Option<&Path>) -> Result<()> {
     let k = to.file_name().map_or_default(|n| n.to_string_lossy());
-    match rename_to(from, to, &k, there)? {
+    match rename_to(held, from, to, &k, there)? {
         Renamed::Done => Ok(()),
         Renamed::OtherDisk => {
-            let _item = guard::item(from)?;
+            let original = guard::item(from)?;
             let beside = to.parent().unwrap_or(to);
             let (copy, _) = copy_to_stage(from, hidden::folder(beside, beside)?, true)?;
-            link::in_place_of(there, || put_in_place(&copy, to, from))?;
-            remove_original(from, to)
+            link::in_place_of(held, there, || put_in_place(held, &copy, to, from))?;
+            remove_original(held, &original, to)
         }
     }
 }

@@ -31,7 +31,7 @@ use crate::kept::Kept;
 use crate::lock::{self, LockEntry};
 use crate::net::{Address, Downloader, NetError, NetErrorKind, Recognized, Recognizer, RecognizerInput, Resolver};
 use crate::scan::Library;
-use crate::{Collection, Error, ErrorKind, Result, collection, guard, latex};
+use crate::{Collection, Error, ErrorKind, Result, collection, latex};
 use dup::Rule;
 use land::{NewItem, PdfFile, Ready};
 use std::collections::HashSet;
@@ -334,10 +334,7 @@ impl<'a> Ingest<'a> {
             // Of an item that has moved or gone since the library was read. (A dry run's own
             // aren't on disk.)
             Err(AddError::Duplicate { dir, .. } | AddError::OtherVersion { dir, .. }) if !opts.dry_run && !crate::item::is_item(&dir) => {
-                {
-                    let _held = guard::projects([self.lib.project.root.as_path()])?;
-                    self.catch_up();
-                }
+                drop(self.hold_project()?);
                 self.look_up(req, opts)
             }
             r => r,

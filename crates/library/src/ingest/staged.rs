@@ -1,6 +1,7 @@
 //! Files on their way into a project, and an item's folder built in the reference directory it goes
 //! to.
 
+use crate::guard::{ItemFolder, Projects};
 use crate::hidden::{self, Hidden};
 use crate::item::{self, LOCK_FILE};
 use crate::lock;
@@ -52,16 +53,17 @@ pub fn copy_hashing(src: &Path, dst: &Path) -> std::io::Result<String> {
     lock::hash_file(dst)
 }
 
-/// The file `from` to its place `to` in the item folder `dir` ([`into_place`]), and `lock.toml`
+/// The file `from` to its place in the folder of `item`, as `name` ([`into_place`]), and `lock.toml`
 /// there as `lock`, which lists it: both or neither. The list goes first: when it can't be
 /// written, the file `to` was before is untouched, and a stop between the two loses nothing
-/// (`lib check` says that the two don't match). For a caller that holds the item.
-pub(super) fn put_listed(from: &Path, to: &Path, dir: &Path, lock: &lock::Lock) -> Result<()> {
+/// (`lib check` says that the two don't match).
+pub(super) fn put_listed(item: &ItemFolder, from: &Path, name: &str, lock: &lock::Lock) -> Result<()> {
+    let dir = item.dir();
     let was = item::read_lock(dir)?;
     let had = dir.join(LOCK_FILE).exists();
     item::write_lock(dir, lock)?;
     let back = || if had { item::write_lock(dir, &was) } else { std::fs::remove_file(dir.join(LOCK_FILE)).map_err(|e| Error::io(dir.join(LOCK_FILE), e)) };
-    into_place(from, to).map_err(|e| match back() {
+    into_place(from, &dir.join(name)).map_err(|e| match back() {
         Ok(()) => e,
         Err(b) => e.also(format!("and {} lists the new file all the same ({})", LOCK_FILE, b.message)),
     })
@@ -98,7 +100,8 @@ impl Staged {
 
     /// The folder in its place, with every file in it, as `dir`; the collection is made with it.
     /// `KeyExists` when a folder has the name.
-    pub fn place_as(self, dir: &Path) -> Result<()> {
+    pub fn place_as(self, held: &Projects, dir: &Path) -> Result<()> {
+        held.must_cover(dir);
         if dir.exists() {
             return Err(taken(dir));
         }

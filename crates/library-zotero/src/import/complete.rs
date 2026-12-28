@@ -6,10 +6,11 @@ use super::fill::Run;
 use super::{Outcome, Status};
 use crate::marks;
 use crate::plan::MoreJob;
+use lanti_library::guard::{self, ItemFolder};
 use lanti_library::hidden;
 use lanti_library::tree::{into_place, refuse_symlinks};
 use lanti_library::item::{self, ASSETS_DIR};
-use lanti_library::{Error, ErrorKind, Result, annotate, guard, lock};
+use lanti_library::{Error, ErrorKind, Result, annotate, lock};
 use reader_core::Document;
 use std::path::Path;
 
@@ -17,9 +18,10 @@ fn is_there(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
 
-/// Move `rel` from the folder `from` into the folder `to`, and count it; false when something has
-/// the name.
-fn move_in(from: &Path, to: &Path, rel: &str, out: &mut Outcome) -> Result<bool> {
+/// Move `rel` from the folder `from` into the item that is held, and count it; false when something
+/// has the name.
+fn move_in(item: &ItemFolder, from: &Path, rel: &str, out: &mut Outcome) -> Result<bool> {
+    let to = item.dir();
     refuse_symlinks(to, rel)?;
     let dest = to.join(rel);
     if is_there(&dest) {
@@ -41,7 +43,7 @@ pub(super) fn complete(run: &Run, job: &MoreJob, out: &mut Outcome) -> Result<()
     // Counted as they go in: one can be there already.
     (out.files, out.bytes) = (0, 0);
 
-    let _held = guard::item(dir)?;
+    let held = guard::item(dir)?;
     // Read under the lock: the plan's view of it may be minutes old.
     let mut meta = item::read_metadata(dir)?;
     if !meta.zotero().contains(&job.link.as_str()) {
@@ -71,13 +73,13 @@ pub(super) fn complete(run: &Run, job: &MoreJob, out: &mut Outcome) -> Result<()
     let was = lock.to_string();
     for c in &mut came {
         let name = &c.job.name;
-        if !move_in(&stage, dir, name, out)? && lock::hash_file(&dir.join(name)).ok() != c.hash {
+        if !move_in(&held, &stage, name, out)? && lock::hash_file(&dir.join(name)).ok() != c.hash {
             // Put there by the person since, who has the file they want.
             c.hash = None;
             c.left.clear();
         } else {
             for (_, rel) in c.job.places().skip(1).filter(|(key, _)| !c.left.contains_key(key)) {
-                move_in(&stage, dir, &rel, out)?;
+                move_in(&held, &stage, &rel, out)?;
             }
             if let Some(mut e) = c.listed() {
                 e.url = lock.get(name).and_then(|l| l.url).or(e.url);

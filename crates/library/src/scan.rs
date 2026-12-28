@@ -10,6 +10,7 @@
 //! back up would loop).
 
 use crate::Collection;
+use crate::guard::{self, Projects};
 use crate::item::{Item, is_item};
 use crate::key;
 use crate::link::{self, LINK_FILE, Link, State};
@@ -320,18 +321,26 @@ fn read(project: &Project, found: Found, links: Vec<Link>, problems: Vec<ScanPro
 }
 
 impl Library {
-    /// `project` with nothing of it read yet: [`Library::catch_up`] reads it.
+    /// `project` with nothing of it read yet: [`Library::hold`] reads it.
     pub fn unread(project: Project) -> Library {
         Library { project, items: Vec::new(), problems: Vec::new(), collections: Vec::new(), links: Vec::new() }
     }
 
+    /// The project held to be changed, and this in step with it ([`Self::catch_up`]).
+    pub fn hold(&mut self) -> crate::Result<Projects> {
+        let held = guard::projects([self.project.root.as_path()])?;
+        self.catch_up(&held);
+        Ok(held)
+    }
+
     /// In step with the folders on disk: items, links and collections others made, moved or took
-    /// away since this was read. For a writer that holds the project ([`crate::guard::projects`]),
-    /// before it picks a key or looks for a paper that is there already. Only folders are listed
-    /// and only new items read; an item changed in place stays as it was read. Whether an item or
-    /// a link came or went: when none did, `items` is in the order it was, and what was made of it
-    /// (a duplicate index) still holds.
-    pub fn catch_up(&mut self) -> bool {
+    /// away since this was read; before a writer picks a key or looks for a paper that is there
+    /// already. With the project held, as an item being moved is nowhere for a moment, and as only
+    /// then what is seen stays so. Only folders are listed and only new items read; an item changed
+    /// in place stays as it was read. Whether an item or a link came or went: when none did, `items`
+    /// is in the order it was, and what was made of it (a duplicate index) still holds.
+    pub fn catch_up(&mut self, held: &Projects) -> bool {
+        held.must_cover(&self.project.root);
         let project = self.project.clone();
         let mut problems = Vec::new();
         let had: HashSet<&Path> = self.items.iter().filter(|i| !i.outside).map(|i| i.dir.as_path()).collect();

@@ -2,12 +2,13 @@
 //! itself is there, it moves to where one of its links is, or to the top. The same for what a
 //! deleted collection held that is in another one too.
 
+use crate::guard::Projects;
 use crate::item::is_item;
 use crate::link::{self, DS_STORE, LINK_FILE, Link, Unlinked, same_dir};
 use crate::moving::move_item;
 use crate::scan::Library;
 use crate::tree::taken;
-use crate::{Collection, Error, ErrorKind, Item, Result, Run, guard};
+use crate::{Collection, Error, ErrorKind, Item, Result, Run};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -39,10 +40,8 @@ pub fn take_out(lib: &mut Library, keys: &[String], c: &Collection, run: Run) ->
     if c.is_empty() {
         return Err(Error::new(ErrorKind::InvalidArgument, "every item is in the project: name a collection to take it out of"));
     }
-    let _held = run.is_real().then(|| guard::projects([lib.project.root.as_path()])).transpose()?;
-    if run.is_real() {
-        lib.catch_up();
-    }
+    // None: a dry run.
+    let held = run.is_real().then(|| lib.hold()).transpose()?;
     let lib = &*lib;
     let links = link::by_item(&lib.links);
     let mut out = TookOut::default();
@@ -57,7 +56,7 @@ pub fn take_out(lib: &mut Library, keys: &[String], c: &Collection, run: Run) ->
             }
         };
         let mine = links.get(item.dir.as_path()).map_or(&[][..], Vec::as_slice);
-        let r = take_one(lib, item, mine, c, run);
+        let r = take_one(held.as_ref(), lib, item, mine, c);
         if let Ok(Taken::ToLink { from, to, .. } | Taken::ToTop { from, to }) = &r {
             moved.push((from.clone(), to.clone()));
             // The link whose place it took.
@@ -65,8 +64,8 @@ pub fn take_out(lib: &mut Library, keys: &[String], c: &Collection, run: Run) ->
         }
         out.results.push((k.clone(), r.map(|t| (item.dir.clone(), t))));
     }
-    if run.is_real() {
-        out.unlinked = link::relink(lib.links.iter().filter(|l| !gone.contains(&l.dir)), &moved);
+    if let Some(held) = &held {
+        out.unlinked = link::relink(held, lib.links.iter().filter(|l| !gone.contains(&l.dir)), &moved);
     }
     Ok(out)
 }
@@ -75,13 +74,13 @@ pub(crate) fn not_in(item: &Item, c: &Collection) -> Error {
     Error::new(ErrorKind::NotInCollection, format!("{} isn't in the collection {c}", item.key))
 }
 
-/// `item` out of the collection `c`; `mine` are its links.
-fn take_one(lib: &Library, item: &Item, mine: &[&Link], c: &Collection, run: Run) -> Result<Taken> {
+/// `item` out of the collection `c`; `mine` are its links. With nothing `held`, how it would go.
+fn take_one(held: Option<&Projects>, lib: &Library, item: &Item, mine: &[&Link], c: &Collection) -> Result<Taken> {
     let not_there = || not_in(item, c);
     if item.outside || item.collection != *c {
         let l = mine.iter().find(|l| l.collection == *c).ok_or_else(not_there)?;
-        if run.is_real() {
-            link::remove(&l.dir)?;
+        if let Some(held) = held {
+            link::remove(held, &l.dir)?;
         }
         return Ok(Taken::Link(l.dir.clone()));
     }
@@ -93,8 +92,8 @@ fn take_one(lib: &Library, item: &Item, mine: &[&Link], c: &Collection, run: Run
         None => lib.project.refs_dirs().into_iter().find(|(n, _)| *n == item.refs).map(|(_, r)| r.join(name)).ok_or_else(not_there)?,
     };
     check_free(&to, next.map(|l| l.dir.as_path()))?;
-    if run.is_real() {
-        move_item(&from, &to, next.map(|l| l.dir.as_path()))?;
+    if let Some(held) = held {
+        move_item(held, &from, &to, next.map(|l| l.dir.as_path()))?;
     }
     Ok(match next {
         Some(l) => Taken::ToLink { from, to, collection: l.collection.clone() },
@@ -123,8 +122,7 @@ pub struct PutBack {
 /// made again, or the item moved back where it was, its link again where it is now. `lib` is
 /// brought up to date first.
 pub fn put_back(lib: &mut Library, took: &[(PathBuf, Taken)]) -> Result<PutBack> {
-    let _held = guard::projects([lib.project.root.as_path()])?;
-    lib.catch_up();
+    let held = lib.hold()?;
     let mut out = PutBack::default();
     let mut again = Vec::new();
     for (item, t) in took {
@@ -133,8 +131,8 @@ pub fn put_back(lib: &mut Library, took: &[(PathBuf, Taken)]) -> Result<PutBack>
                 let key = item.file_name().unwrap_or_default().display();
                 out.failed.push(Error::new(ErrorKind::NoSuchItem, format!("{key} was moved, renamed or removed meanwhile")).at(item));
             }
-            Taken::Link(dir) => out.failed.extend(link::create(dir, item).err()),
-            Taken::ToLink { from, to, .. } | Taken::ToTop { from, to } => match move_item(to, from, None) {
+            Taken::Link(dir) => out.failed.extend(link::create(&held, dir, item).err()),
+            Taken::ToLink { from, to, .. } | Taken::ToTop { from, to } => match move_item(&held, to, from, None) {
                 Ok(()) => {
                     out.moved.push((to.clone(), from.clone()));
                     if matches!(t, Taken::ToLink { .. }) {
@@ -145,8 +143,8 @@ pub fn put_back(lib: &mut Library, took: &[(PathBuf, Taken)]) -> Result<PutBack>
             },
         }
     }
-    out.unlinked = link::relink(&lib.links, &out.moved);
-    out.unlinked.extend(again.into_iter().filter_map(|(link, item)| Some((link.clone(), link::create(link, item).err()?))));
+    out.unlinked = link::relink(&held, &lib.links, &out.moved);
+    out.unlinked.extend(again.into_iter().filter_map(|(link, item)| Some((link.clone(), link::create(&held, link, item).err()?))));
     Ok(out)
 }
 
@@ -168,18 +166,18 @@ pub(crate) fn elsewhere<'a>(items: impl Iterator<Item = &'a Path>, links: &'a [L
 }
 
 /// Before the collection folders `folders` are deleted: those of `items` that are [`elsewhere`]
-/// too moved there, so deleting a collection never takes a paper out of another. For a caller
-/// that holds the project ([`guard::projects`]), with its items and links as they are now.
-pub(crate) fn rescue<'a>(items: impl Iterator<Item = &'a Path>, links: &'a [Link], folders: &[PathBuf]) -> Rescued {
+/// too moved there, so deleting a collection never takes a paper out of another. `items` and
+/// `links` are the project's as they are now that it is `held`.
+pub(crate) fn rescue<'a>(held: &Projects, items: impl Iterator<Item = &'a Path>, links: &'a [Link], folders: &[PathBuf]) -> Rescued {
     let mut r = Rescued::default();
     for (dir, l, to) in elsewhere(items, links, folders) {
-        if let Err(e) = move_item(dir, &to, Some(&l.dir)) {
+        if let Err(e) = move_item(held, dir, &to, Some(&l.dir)) {
             r.stopped = Some(e);
             break;
         }
         r.moved.push((dir.to_path_buf(), to));
     }
     // Those inside too when it stopped: they stay, and what they lead to may have moved.
-    r.unlinked = link::relink(links.iter().filter(|l| r.stopped.is_some() || !folders.iter().any(|f| l.dir.starts_with(f))), &r.moved);
+    r.unlinked = link::relink(held, links.iter().filter(|l| r.stopped.is_some() || !folders.iter().any(|f| l.dir.starts_with(f))), &r.moved);
     r
 }

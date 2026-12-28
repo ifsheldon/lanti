@@ -19,6 +19,7 @@
 //! Every move and rename made here keeps the links right ([`relink`]). One made by hand breaks
 //! them, which is said ([`State::Broken`]) and not repaired.
 
+use crate::guard::Projects;
 use crate::item::is_item;
 use crate::project::Project;
 use crate::tree::{Moves, taken};
@@ -170,7 +171,8 @@ impl Link {
 }
 
 /// `link.toml` in `dir` made to lead to the item folder `to`; what else is in it stays.
-pub(crate) fn write(dir: &Path, to: &Path) -> Result<()> {
+pub(crate) fn write(held: &Projects, dir: &Path, to: &Path) -> Result<()> {
+    held.must_cover(dir);
     let path = path_to(dir, to)?;
     let file = dir.join(LINK_FILE);
     let mut doc: DocumentMut = fsio::read_opt(&file)?.and_then(|t| t.parse().ok()).unwrap_or_default();
@@ -179,20 +181,21 @@ pub(crate) fn write(dir: &Path, to: &Path) -> Result<()> {
     fsio::write_atomic(&file, doc.to_string().as_bytes())
 }
 
-/// Make the folder `dir` a link to the item folder `to`. Nothing may be at `dir`. For a caller that
-/// holds the project (`guard::projects`).
-pub fn create(dir: &Path, to: &Path) -> Result<()> {
+/// Make the folder `dir` a link to the item folder `to`. Nothing may be at `dir`,
+/// which is in one of the projects `held`.
+pub fn create(held: &Projects, dir: &Path, to: &Path) -> Result<()> {
+    held.must_cover(dir);
     if let Some(parent) = dir.parent() {
         std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
     }
     #[expect(clippy::create_dir, reason = "one folder, made fresh: one already there must be an error")]
     std::fs::create_dir(dir).map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { taken(dir) } else { Error::io(dir, e) })?;
-    write(dir, to).inspect_err(|_| std::fs::remove_dir(dir).unwrap_or_default())
+    write(held, dir, to).inspect_err(|_| std::fs::remove_dir(dir).unwrap_or_default())
 }
 
-/// Take the link in `dir` away: its file, and its folder when nothing else is in it. For a caller
-/// that holds the project (`guard::projects`).
-pub(crate) fn remove(dir: &Path) -> Result<()> {
+/// Take the link in `dir` away: its file, and its folder when nothing else is in it.
+pub(crate) fn remove(held: &Projects, dir: &Path) -> Result<()> {
+    held.must_cover(dir);
     let file = dir.join(LINK_FILE);
     std::fs::remove_file(&file).map_err(|e| Error::io(&file, e))?;
     // A file the person put beside it keeps the folder.
@@ -229,17 +232,17 @@ pub type Unlinked = (PathBuf, Error);
 /// After the folders `moved` (from, to: items, or collections with all in them) moved, the links
 /// as they were read before are made right: those to an item that moved, and those that moved
 /// themselves. A link's folder follows its item's new key.
-pub(crate) fn relink<'a>(links: impl IntoIterator<Item = &'a Link>, moved: &[(PathBuf, PathBuf)]) -> Vec<Unlinked> {
+pub(crate) fn relink<'a>(held: &Projects, links: impl IntoIterator<Item = &'a Link>, moved: &[(PathBuf, PathBuf)]) -> Vec<Unlinked> {
     if moved.is_empty() {
         return Vec::new();
     }
     let links: Vec<&Link> = links.into_iter().collect();
     let moved = Moves::of(moved);
     // Several at a time: each is one small file synced, 4 s for 1000 links one after another.
-    lanti_files::parallel::at_once(&links, |l| relink_one(l, &moved).err()).into_iter().flatten().collect()
+    lanti_files::parallel::at_once(&links, |l| relink_one(held, l, &moved).err()).into_iter().flatten().collect()
 }
 
-fn relink_one(l: &Link, moved: &Moves<'_>) -> std::result::Result<(), Unlinked> {
+fn relink_one(held: &Projects, l: &Link, moved: &Moves<'_>) -> std::result::Result<(), Unlinked> {
     let Some(target) = &l.target else { return Ok(()) };
     let now = |p: &Path| moved.follow(p).unwrap_or_else(|| p.to_path_buf());
     let (mut dir, to) = (now(&l.dir), now(target));
@@ -258,16 +261,16 @@ fn relink_one(l: &Link, moved: &Moves<'_>) -> std::result::Result<(), Unlinked> 
     if path_to(&dir, &to).is_ok_and(|p| p == l.path) && to.file_name() == target.file_name() {
         return Ok(());
     }
-    write(&dir, &to).map_err(|e| (dir, e))
+    write(held, &dir, &to).map_err(|e| (dir, e))
 }
 
 /// `f`, which puts an item where the link in `there` is, with that link out of the way. When `f`
 /// fails the link is there again, byte for byte.
-pub(crate) fn in_place_of<T>(there: Option<&Path>, f: impl FnOnce() -> Result<T>) -> Result<T> {
+pub(crate) fn in_place_of<T>(held: &Projects, there: Option<&Path>, f: impl FnOnce() -> Result<T>) -> Result<T> {
     let Some(dir) = there else { return f() };
     let file = dir.join(LINK_FILE);
     let kept = std::fs::read(&file).map_err(|e| Error::io(&file, e))?;
-    remove(dir)?;
+    remove(held, dir)?;
     f().map_err(|e| {
         // The folder is still there where the collection can't be written to, which is what
         // stopped `f`, or where the person put a file beside the link.

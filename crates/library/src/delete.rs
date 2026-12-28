@@ -156,7 +156,7 @@ impl Plan {
     /// Do it. An error when none of it was done, the project being held by someone else for too
     /// long (`ProjectBusy`); after that each item and folder has its own outcome.
     pub fn apply(&self, trash: &impl Trash) -> Result<Deleted> {
-        let _held = guard::projects([self.project.root.as_path()])?;
+        let held = guard::projects([self.project.root.as_path()])?;
         // As it is now: an item linked elsewhere since the plan was made stays, there.
         let now = scan::folders(&self.project);
         let put = |dir: &Path| {
@@ -166,7 +166,7 @@ impl Plan {
             trash.put(dir)
         };
         let named: HashSet<&Path> = self.named.iter().map(|(dir, _)| dir.as_path()).collect();
-        let r = takeout::rescue(now.items.iter().map(PathBuf::as_path).filter(|d| !named.contains(d)), &now.links, &self.folders);
+        let r = takeout::rescue(&held, now.items.iter().map(PathBuf::as_path).filter(|d| !named.contains(d)), &now.links, &self.folders);
         let mut out = Deleted::default();
         for f in &self.folders {
             out.folders.push((f.clone(), r.stopped.clone().map_or_else(|| put(f), Err)));
@@ -190,7 +190,7 @@ impl Plan {
         // The links that led to what went, but for those that went with a collection.
         let links = link::by_item(&now.links);
         let gone = out.items.iter().filter(|(_, _, went)| went.is_ok()).filter_map(|(dir, ..)| links.get(dir.as_path()));
-        out.unlinked.extend(gone.flatten().filter(|l| link::is_link(&l.dir)).filter_map(|l| Some((l.dir.clone(), link::remove(&l.dir).err()?))));
+        out.unlinked.extend(gone.flatten().filter(|l| link::is_link(&l.dir)).filter_map(|l| Some((l.dir.clone(), link::remove(&held, &l.dir).err()?))));
         // And what it was related to; but for a key another folder has by mistake.
         let went: HashSet<&Path> = out.items.iter().filter(|(_, _, went)| went.is_ok()).map(|(dir, ..)| dir.as_path()).collect();
         let still: HashSet<_> = now.items.iter().filter(|d| !went.contains(d.as_path())).filter_map(|d| d.file_name()).collect();
@@ -202,6 +202,6 @@ impl Plan {
 /// Delete the links in the folders `dirs` of the project at `root`, at once: a link is a small
 /// file that is easily made again ([`takeout::put_back`]), so it doesn't go to the trash. How each went.
 pub fn links(root: &Path, dirs: &[PathBuf]) -> Result<Vec<(PathBuf, Result<()>)>> {
-    let _held = guard::projects([root])?;
-    Ok(dirs.iter().map(|d| (d.clone(), link::remove(d))).collect())
+    let held = guard::projects([root])?;
+    Ok(dirs.iter().map(|d| (d.clone(), link::remove(&held, d))).collect())
 }

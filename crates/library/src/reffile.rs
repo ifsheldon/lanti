@@ -11,7 +11,8 @@
 use crate::bibtex::{self, Comment, Entry, Loose, Part};
 use crate::ingest::dup::{self, Same};
 use crate::ingest::{self, Input, Request};
-use crate::{Error, ErrorKind, Result, fsio, guard, key};
+use crate::guard::BibFile;
+use crate::{Error, ErrorKind, Result, fsio, key};
 use ref_formats::audit::{self, Loss, LossKind};
 use ref_formats::bibtex_edit::EditError;
 use ref_formats::export::{self, Target};
@@ -410,11 +411,12 @@ fn refused(why: EditError) -> Error {
     Error::new(kind, why.to_string())
 }
 
-/// Write a changed `.bib` where it is, with its lock ([`guard::bib`]) `_held`. `was` is what it had
+/// Write the changed `.bib` that is `held` where it is. `was` is what it had
 /// when it was read: an editor or a sync service asks for no lock, and what one wrote there since
 /// isn't written over (`Changed`), unless `was` is `None`. A file that is gone is no one's change:
 /// it is written again.
-pub fn write_over(_held: &guard::Guard, path: &Path, was: Option<&[u8]>, bytes: &[u8]) -> Result<()> {
+pub fn write_over(held: &BibFile, was: Option<&[u8]>, bytes: &[u8]) -> Result<()> {
+    let path = held.path();
     if let Some(was) = was {
         match std::fs::read(path) {
             Ok(now) if now != was => return Err(Error::new(ErrorKind::Changed, "another program changed the file meanwhile: nothing was written").at(path)),

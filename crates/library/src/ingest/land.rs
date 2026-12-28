@@ -5,6 +5,7 @@ use super::staged::{Staged, copy_hashing};
 use super::version::Source;
 use super::{Action, AddError, AddOptions, Added, Incomplete, Ingest, PDF};
 use crate::bibtex::{Entry, Part};
+use crate::guard::{self, Projects};
 use crate::hidden::{self, Hidden};
 use crate::ids::{EntryIds, Identifier};
 use crate::item::{self, BIB_FILE, Item};
@@ -13,7 +14,7 @@ use crate::lock::{Lock, LockEntry};
 use crate::metadata::Metadata;
 use crate::project::Project;
 use crate::net::Recognized;
-use crate::{Error, ErrorKind, Result, collection, guard, key};
+use crate::{Error, ErrorKind, Result, collection, key};
 use std::path::{Path, PathBuf};
 
 /// How many items are written while the project is held once: enough that catching up with the
@@ -154,9 +155,15 @@ pub(super) fn clean(e: &mut Entry) {
 }
 
 impl Ingest<'_> {
-    /// In step with the disk, for whoever holds the project.
-    pub(super) fn catch_up(&mut self) {
-        self.lib.catch_up();
+    /// The project held, and the library and its index in step with the disk.
+    pub(super) fn hold_project(&mut self) -> Result<Projects> {
+        let held = guard::projects([self.lib.project.root.as_path()])?;
+        self.catch_up(&held);
+        Ok(held)
+    }
+
+    pub(super) fn catch_up(&mut self, held: &Projects) {
+        self.lib.catch_up(held);
         self.index.follow(self.lib);
     }
 
@@ -182,16 +189,16 @@ impl Ingest<'_> {
         // A dry run writes nothing: nobody waits for it, and its items aren't on disk to be found.
         if left.iter().any(|(_, _, o)| !o.dry_run) {
             match guard::projects([self.lib.project.root.as_path()]) {
-                Ok(_held) => {
+                Ok(held) => {
                     while !left.is_empty() {
-                        self.catch_up();
-                        left = self.land_some(left, &mut out, &mut versions);
+                        self.catch_up(&held);
+                        left = self.land_some(Some(&held), left, &mut out, &mut versions);
                     }
                 }
                 Err(e) => left.into_iter().for_each(|(at, _, _)| out[at] = Some(Err(e.clone().into()))),
             }
         } else {
-            self.land_some(left, &mut out, &mut versions);
+            self.land_some(None, left, &mut out, &mut versions);
         }
         // An item there already may be another project's, by a link: that one is to be held.
         for (Version { at, pdf, dir, ids, _stage }, opts) in versions {
@@ -200,10 +207,10 @@ impl Ingest<'_> {
         out.into_iter().flatten().collect()
     }
 
-    /// Name `news` and write them side by side; those that are another version for an item there
-    /// go to `versions`. Given back are those taken for the same paper as one that then couldn't
-    /// be written: they are to be tried without it.
-    fn land_some<'o>(&mut self, news: Vec<(usize, NewItem, &'o AddOptions)>, out: &mut [Option<Outcome>], versions: &mut Vec<(Version, &'o AddOptions)>) -> Vec<(usize, NewItem, &'o AddOptions)> {
+    /// Name `news` and write them side by side, with the project `held` (`None`: all are dry runs);
+    /// those that are another version for an item there go to `versions`. Given back are those taken
+    /// for the same paper as one that then couldn't be written: they are to be tried without it.
+    fn land_some<'o>(&mut self, held: Option<&Projects>, news: Vec<(usize, NewItem, &'o AddOptions)>, out: &mut [Option<Outcome>], versions: &mut Vec<(Version, &'o AddOptions)>) -> Vec<(usize, NewItem, &'o AddOptions)> {
         let mut named = Vec::with_capacity(news.len());
         let mut twice = Vec::new();
         for (at, mut new, opts) in news {
@@ -223,11 +230,12 @@ impl Ingest<'_> {
                 Err(e) => out[at] = Some(Err(e.into())),
             }
         }
-        let written = lanti_files::parallel::at_once(&named, |(_, n, opts)| if opts.dry_run { Ok(None) } else { write(n).map(Some) });
+        let real = |o: &AddOptions| held.filter(|_| !o.dry_run);
+        let written = lanti_files::parallel::at_once(&named, |(_, n, opts)| real(opts).map(|held| Ok((held, write(n)?))).transpose());
         let mut failed: Vec<PathBuf> = Vec::new();
         for ((at, mut n, opts), written) in named.into_iter().zip(written) {
             let own = n.new.stage.take();
-            let made = written.and_then(|w| w.map(|(stage, item)| stage.or(own).map_or(Ok(()), |s| s.place_as(&n.dir)).map(|()| item)).transpose());
+            let made = written.and_then(|w| w.map(|(held, (stage, item))| stage.or(own).map_or(Ok(()), |s| s.place_as(held, &n.dir)).map(|()| item)).transpose());
             out[at] = Some(match made {
                 Ok(item) => {
                     if let Some(i) = &item {
@@ -251,9 +259,12 @@ impl Ingest<'_> {
                 out[at] = Some(Err(e));
             }
         }
-        if !failed.is_empty() && again.is_empty() {
+        if let Some(held) = held
+            && !failed.is_empty()
+            && again.is_empty()
+        {
             // The places held for what isn't there are given up.
-            self.catch_up();
+            self.catch_up(held);
         }
         again
     }

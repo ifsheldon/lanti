@@ -65,10 +65,10 @@ impl Ingest<'_> {
         let got = self.services.downloader.download(url, &DownloadOptions { max_bytes: if m.entry.is_asset() { MAX_FETCH_BYTES } else { super::MAX_PDF_BYTES }, from: Address::Listed }, &tmp).map_err(|e| Error::from(e).at(&target))?;
         let hash = lock::hash_text(&got.hash);
         // As the item is now, and where: the download took its time.
-        let (pos, _held) = self.hold(m.item)?;
-        let dir = self.lib.items[pos].dir.clone();
+        let held = self.hold(m.item)?;
+        let dir = held.item.dir();
         let target = dir.join(name);
-        let mut l = item::read_lock(&dir)?;
+        let mut l = item::read_lock(dir)?;
         let mut hash_recorded = false;
         match l.get(name).as_ref().unwrap_or(m.entry).hash.as_ref() {
             Some(want) if *want != hash => {
@@ -90,14 +90,14 @@ impl Ingest<'_> {
         if target.exists() {
             return Err(Error::new(ErrorKind::KeyExists, format!("{} appeared meanwhile", target.display())).at(&target));
         }
-        let parent = target.parent().unwrap_or(&dir);
+        let parent = target.parent().unwrap_or(dir);
         std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
-        tree::refuse_symlinks(&dir, name)?;
+        tree::refuse_symlinks(dir, name)?;
         if !matches!((parent.canonicalize(), dir.canonicalize()), (Ok(p), Ok(d)) if p.starts_with(&d)) {
             return Err(Error::new(ErrorKind::InvalidArgument, format!("{name} isn't inside its item's folder (a symlink?)")).at(&target));
         }
-        if hash_recorded { put_listed(&tmp, &target, &dir, &l) } else { tree::into_place(&tmp, &target) }?;
-        self.read_again(pos);
+        if hash_recorded { put_listed(&held.item, &tmp, name, &l) } else { tree::into_place(&tmp, &target) }?;
+        self.read_again(held.pos);
         Ok(Fetched { path: target, bytes: got.bytes, hash, hash_recorded })
     }
 }

@@ -12,13 +12,14 @@
 //! and the `crossref` and `xref` of the project's other items.
 //! A rename is the person choosing the key, so `metadata.toml`'s `provisional-key` goes with it.
 
+use crate::guard::{self, ItemFolder, Projects};
 use crate::item::{ANNOTATION_FILE, BIB_FILE, Item, LOCK_FILE, METADATA_FILE};
 use crate::kept::{Kept, Of};
 use crate::link;
 use crate::project::Project;
 use crate::scan::{self, Library};
 use crate::tree::{self, folded, listed, rename_fresh};
-use crate::{Error, ErrorKind, Result, bibtex, edit, fsio, guard, item, key, related};
+use crate::{Error, ErrorKind, Result, bibtex, edit, fsio, item, key, related};
 use ref_formats::bibtex_edit;
 use std::path::{Path, PathBuf};
 
@@ -222,7 +223,7 @@ impl RenamePlan {
     /// why: the rename itself is done.
     pub fn apply(self) -> Result<Renamed> {
         let RenamePlan { mut what, project } = self;
-        let _project = guard::projects([project.root.as_path()])?;
+        let held = guard::projects([project.root.as_path()])?;
         let now = scan::folders(&project);
         if !now.items.contains(&what.from) {
             return Err(Error::new(ErrorKind::NoSuchItem, format!("{} moved or was renamed meanwhile", what.old)).at(&what.from));
@@ -231,13 +232,13 @@ impl RenamePlan {
             return Err(taken(&what.new));
         }
         {
-            let _item = guard::item(&what.from)?;
+            let item = guard::item(&what.from)?;
             let (moves, writes) = changes(&what.from, &what.to, &what.old, &what.new)?;
-            rename_item(&what.from, &what.to, &moves, &writes)?;
+            rename_item(&held, &item, &what.to, &moves, &writes)?;
             (what.moves, what.rewritten) = (moves, names_of(writes));
         }
         let of = |key: &str| Of::new(&project.root, key);
-        let mut unlinked = link::relink(&now.links, &[(what.from.clone(), what.to.clone())]);
+        let mut unlinked = link::relink(&held, &now.links, &[(what.from.clone(), what.to.clone())]);
         unlinked.extend(related::renamed(&project, &what.old, &what.new));
         // One gone meanwhile has nothing to change.
         what.naming.retain(|dir| item::is_item(dir));
@@ -252,9 +253,10 @@ impl RenamePlan {
     }
 }
 
-/// The item folder `from` renamed to `to`, then its files as [`rewrites`] says; all put back when
-/// one step fails. For a caller that holds the project and the item.
-pub(crate) fn rename_item(from: &Path, to: &Path, moves: &[(String, String)], writes: &[(String, String)]) -> Result<()> {
+/// The folder of `item` renamed to `to`, then its files as [`rewrites`] says; all put back when
+/// one step fails.
+pub(crate) fn rename_item(held: &Projects, item: &ItemFolder, to: &Path, moves: &[(String, String)], writes: &[(String, String)]) -> Result<()> {
+    held.must_cover(to);
     let mut done = Vec::new();
     let mut all = || -> Result<()> {
         let mut step = |a: PathBuf, b: PathBuf| -> Result<()> {
@@ -262,7 +264,7 @@ pub(crate) fn rename_item(from: &Path, to: &Path, moves: &[(String, String)], wr
             done.push(Done::Moved(a, b));
             Ok(())
         };
-        step(from.to_path_buf(), to.to_path_buf())?;
+        step(item.dir().to_path_buf(), to.to_path_buf())?;
         for (a, b) in moves {
             step(to.join(a), to.join(b))?;
         }

@@ -341,7 +341,7 @@ pub struct Renamed {
 /// it). Items keep their keys; their folders move with it, and the project's links into it and
 /// out of it are made right.
 pub fn rename(project: &Project, c: &Collection, name: &str) -> Result<Renamed> {
-    let _held = guard::projects([project.root.as_path()])?;
+    let held = guard::projects([project.root.as_path()])?;
     // As they are now, not as the caller last read the project.
     let links = scan::folders(project).links;
     let found = renamable(project, c, name)?;
@@ -355,6 +355,6 @@ pub fn rename(project: &Project, c: &Collection, name: &str) -> Result<Renamed> 
         }
         done.push((from, to));
     }
-    let unlinked = link::relink(&links, &done);
+    let unlinked = link::relink(&held, &links, &done);
     Ok(Renamed { folders: done, unlinked })
 }

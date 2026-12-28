@@ -95,7 +95,7 @@ impl Ingest<'_> {
         // what they are now.
         let (pos, held) = match run {
             Run::Dry => (pos, None),
-            Run::Real => self.hold(&item).map(|(pos, held)| (pos, Some(held)))?,
+            Run::Real => self.hold(&item).map(|held| (held.pos, Some(held)))?,
         };
         dir.clone_from(&self.lib.items[pos].dir);
         // Another item that is this paper: say so, change nothing (the person keeps one).
