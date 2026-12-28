@@ -7,9 +7,9 @@ use crate::cmd::library::fail;
 use crate::input::Input;
 use crate::out::{BIN, Fail, line, print_json};
 use clap::Args;
-use lanti_library::annotate::{self, KINDS, TextAnnotation};
+use lanti_library::annotate::{self, TextAnnotation};
 use lanti_library::look::Passage;
-use lanti_library::{Annotation, ErrorKind, Run, time};
+use lanti_library::{Annotation, ErrorKind, MarkKind, Run, time};
 use lanti_library_pdf::quote::{self, QuoteMatch};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -75,13 +75,11 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
         return Err(Fail::usage("annotate needs an action (add, edit, move, sign, delete) or a library item: annotate @KEY --quote TEXT").hint(format!("`{BIN} annotate --help`")));
     };
     let quote_text = a.quote.as_deref().filter(|q| !q.trim().is_empty()).ok_or_else(|| Fail::usage("say what to mark: --quote TEXT"))?;
-    if !KINDS.contains(&a.kind.as_str()) {
-        return Err(Fail::usage(format!("--kind {}: one of {}", a.kind, KINDS.join(", "))));
-    }
-    if annotate::color_of(&a.color, &a.kind).is_err() {
+    let kind = MarkKind::parse(&a.kind).filter(|k| k.takes_quote()).ok_or_else(|| Fail::usage(format!("--kind {}: one of {}", a.kind, annotate::accepted_kinds())))?;
+    if annotate::color_of(&a.color, kind).is_err() {
         return Err(Fail::usage(format!("--color {}: it takes {}", a.color, lanti_library::color::accepted())));
     }
-    if a.kind == "note" && a.comment.as_deref().is_none_or(|c| c.trim().is_empty()) {
+    if kind == MarkKind::Note && a.comment.as_deref().is_none_or(|c| c.trim().is_empty()) {
         return Err(Fail::usage("a note is its comment: give --comment TEXT"));
     }
     if a.by.as_deref().is_some_and(|b| b.trim().is_empty()) {
@@ -115,7 +113,7 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
     let t = TextAnnotation {
         file: r.file.clone(),
         page: m.page as u64 + 1,
-        kind: a.kind.clone(),
+        kind,
         color: a.color.clone(),
         quads: m.quads.clone(),
         passage: m.passage.clone(),
@@ -128,5 +126,5 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
         return print_json(&doc_of(&[added]));
     }
     let rel = rel_file(&r);
-    line(format!("{} {} to {}: page {} {} \"{}\"", if a.dry_run { "would add" } else { "added" }, added.id().unwrap_or(""), rel.display(), t.page, t.kind, t.passage.quote))
+    line(format!("{} {} to {}: page {} {} \"{}\"", if a.dry_run { "would add" } else { "added" }, added.id().unwrap_or(""), rel.display(), t.page, t.kind.as_str(), t.passage.quote))
 }

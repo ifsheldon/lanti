@@ -10,15 +10,9 @@
 use crate::annotation::{Annotation, AnnotationFile, Json};
 use crate::item::ANNOTATION_FILE;
 use crate::look::Passage;
+use crate::mark_kind::{self, MarkKind};
 use crate::{Error, ErrorKind, Result, Run, color, look};
 use std::path::Path;
-
-/// What an annotation made from a quote can be (spec 5.1): the marks on text, and a note, which
-/// takes a `rect`.
-pub const KINDS: &[&str] = &["highlight", "underline", "squiggly", "strikeout", "note"];
-
-/// The kinds drawn on the page, with no quote: a box, a text box, handwriting and the rest.
-pub const DRAWN: &[&str] = &["ink", "square", "circle", "line", "polygon", "polyline", "caret", "freetext"];
 
 /// How many characters of context `before` and `after` keep (spec 5: "a short stretch").
 pub const CONTEXT_CHARS: usize = 32;
@@ -31,7 +25,8 @@ pub struct TextAnnotation {
     pub file: String,
     /// 1-based.
     pub page: u64,
-    pub kind: String,
+    /// One that [takes a quote](MarkKind::takes_quote).
+    pub kind: MarkKind,
     /// `#rrggbb` or a name (`color::parse`); written as the first.
     pub color: String,
     pub quads: Vec<[f64; 8]>,
@@ -68,7 +63,7 @@ pub fn rect_json(r: [f64; 4]) -> Json {
 
 /// Set an annotation's place: a note's `rect`, any other kind's `quads`.
 pub fn set_place(a: &mut Annotation, quads: &[[f64; 8]]) {
-    if a.get("kind").and_then(Json::as_str) == Some("note") {
+    if a.kind() == Some(MarkKind::Note) {
         if let Some(r) = bounds(quads) {
             a.set("rect", rect_json(r));
         }
@@ -78,16 +73,26 @@ pub fn set_place(a: &mut Annotation, quads: &[[f64; 8]]) {
 }
 
 /// A colour given for a mark of `kind`, as the file writes it.
-pub fn color_of(c: &str, kind: &str) -> Result<String> {
-    color::parse(c, color::Shade::of(kind)).map(color::hex).ok_or_else(|| Error::new(ErrorKind::InvalidArgument, format!("colour {c:?} isn't {}", color::accepted())))
+pub fn color_of(c: &str, kind: MarkKind) -> Result<String> {
+    color::parse(c, kind.shade()).map(color::hex).ok_or_else(|| Error::new(ErrorKind::InvalidArgument, format!("colour {c:?} isn't {}", color::accepted())))
+}
+
+/// The kinds an annotation made from a quote can be, for an error.
+pub fn accepted_kinds() -> String {
+    mark_kind::words(MarkKind::ALL.into_iter().filter(|k| k.takes_quote()))
+}
+
+/// The other kinds, drawn on the page with no quote: a box, a text box, handwriting and the rest.
+pub fn drawn_kinds() -> String {
+    mark_kind::words(MarkKind::ALL.into_iter().filter(|k| !k.takes_quote()))
 }
 
 impl TextAnnotation {
     fn check(&self) -> Result<()> {
-        if !KINDS.contains(&self.kind.as_str()) {
-            return Err(Error::new(ErrorKind::InvalidArgument, format!("kind {:?} isn't one of {}", self.kind, KINDS.join(", "))));
+        if !self.kind.takes_quote() {
+            return Err(Error::new(ErrorKind::InvalidArgument, format!("kind {:?} isn't one of {}", self.kind.as_str(), accepted_kinds())));
         }
-        color_of(&self.color, &self.kind)?;
+        color_of(&self.color, self.kind)?;
         if self.page == 0 || self.quads.is_empty() {
             return Err(Error::new(ErrorKind::InvalidArgument, "an annotation needs a page from 1 and a place on it"));
         }
@@ -100,8 +105,8 @@ impl TextAnnotation {
         a.set("id", Json::Str(id.to_string()));
         a.set("file", Json::Str(self.file.clone()));
         a.set("page", Json::num(self.page));
-        a.set("kind", Json::Str(self.kind.clone()));
-        a.set("color", Json::Str(color_of(&self.color, &self.kind).unwrap_or_else(|_| self.color.clone())));
+        a.set_kind(self.kind);
+        a.set("color", Json::Str(color_of(&self.color, self.kind).unwrap_or_else(|_| self.color.clone())));
         set_place(&mut a, &self.quads);
         look::set_quote(&mut a, self.passage.clone());
         if let Some(c) = &self.comment {

@@ -6,7 +6,7 @@ use crate::note::plain;
 use crate::source::Annotation as Mark;
 use lanti_library::annotate::{self, num, quads_json, rect_json};
 use lanti_library::look::Passage;
-use lanti_library::{Annotation, AnnotationFile, Json, look};
+use lanti_library::{Annotation, AnnotationFile, Json, MarkKind, look};
 use lanti_library_pdf::markup::text_at;
 use lanti_library_pdf::space::PageSpace;
 use ref_formats::text::collapse_ws;
@@ -102,7 +102,7 @@ pub struct Writer<'a> {
 
 impl Writer<'_> {
     /// `m`, on `page` (0-based), as a record without its place; none when the PDF has no such page.
-    fn base(&self, m: &Mark, page: u64, kind: &str) -> Option<Annotation> {
+    fn base(&self, m: &Mark, page: u64, kind: MarkKind) -> Option<Annotation> {
         let number = page.checked_add(1)?;
         if self.pages.is_some_and(|n| page >= n as u64) {
             return None;
@@ -112,7 +112,7 @@ impl Writer<'_> {
         let mut a = Annotation::default();
         a.set("file", Json::Str(self.file.to_string()));
         a.set("page", Json::num(number));
-        a.set("kind", Json::Str(kind.to_string()));
+        a.set_kind(kind);
         a.set("color", Json::Str(color));
         if let Some(by) = Some(m.author.trim()).filter(|a| !a.is_empty()).or(self.by) {
             a.set("by", Json::Str(by.to_string()));
@@ -130,7 +130,7 @@ impl Writer<'_> {
     }
 
     /// A mark on text: on its page, and the rest of it on the next when it goes on there.
-    fn on_text(&self, m: &Mark, page: u64, position: &Value, kind: &str) -> Vec<Annotation> {
+    fn on_text(&self, m: &Mark, page: u64, position: &Value, kind: MarkKind) -> Vec<Annotation> {
         let mut out = Vec::new();
         let parts = [(page, rects(position.get("rects"))), (page.saturating_add(1), rects(position.get("nextPageRects")))];
         let whole = parts.iter().filter(|(_, r)| !r.is_empty()).count() == 1;
@@ -154,14 +154,14 @@ impl Writer<'_> {
         let Some(page) = position.get("pageIndex").and_then(Value::as_u64) else { return Vec::new() };
         let mut comment = comment_of(m);
         let mut out = match m.kind {
-            1 => self.on_text(m, page, &position, "highlight"),
-            5 => self.on_text(m, page, &position, "underline"),
+            1 => self.on_text(m, page, &position, MarkKind::Highlight),
+            5 => self.on_text(m, page, &position, MarkKind::Underline),
             2 | 3 | 6 => {
                 let Some(r) = rects(position.get("rects")).first().copied() else { return Vec::new() };
                 let (kind, own) = match m.kind {
-                    2 => ("note", None),
-                    3 => ("square", Some(("width", AREA_WIDTH))),
-                    _ => ("freetext", Some(("size", position.get("fontSize").and_then(Value::as_f64).filter(|s| *s > 0.0).unwrap_or(TEXT_SIZE)))),
+                    2 => (MarkKind::Note, None),
+                    3 => (MarkKind::Square, Some(("width", AREA_WIDTH))),
+                    _ => (MarkKind::FreeText, Some(("size", position.get("fontSize").and_then(Value::as_f64).filter(|s| *s > 0.0).unwrap_or(TEXT_SIZE)))),
                 };
                 let Some(mut a) = self.base(m, page, kind) else { return Vec::new() };
                 a.set("rect", rect_json(r));
@@ -175,7 +175,7 @@ impl Writer<'_> {
                 if strokes.is_empty() {
                     return Vec::new();
                 }
-                let Some(mut a) = self.base(m, page, "ink") else { return Vec::new() };
+                let Some(mut a) = self.base(m, page, MarkKind::Ink) else { return Vec::new() };
                 a.set("ink", Json::Arr(strokes));
                 if let Some(w) = position.get("width").and_then(Value::as_f64) {
                     a.set("width", num(w));

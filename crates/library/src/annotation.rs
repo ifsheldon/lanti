@@ -25,6 +25,7 @@
 //! its file) with `"unlocated": true`.
 
 use crate::look::nums;
+use crate::mark_kind::MarkKind;
 
 pub(crate) const FORMAT_VERSION: u64 = 1;
 
@@ -182,8 +183,18 @@ impl Annotation {
         self.get("page").and_then(Json::as_u64)
     }
 
-    pub fn kind(&self) -> &str {
+    /// None for a kind this version doesn't know, which [`Self::kind_word`] still names.
+    pub fn kind(&self) -> Option<MarkKind> {
+        MarkKind::parse(self.kind_word())
+    }
+
+    /// Its kind as the file has it: for what tells records apart or names one, known or not.
+    pub fn kind_word(&self) -> &str {
         self.get("kind").and_then(Json::as_str).unwrap_or("")
+    }
+
+    pub fn set_kind(&mut self, kind: MarkKind) {
+        self.set("kind", Json::Str(kind.as_str().to_string()));
     }
 
     pub fn unset(&mut self, key: &str) {

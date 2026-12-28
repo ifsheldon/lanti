@@ -11,36 +11,31 @@
 use crate::quote::{passage, searchable};
 use crate::space::PageSpace;
 use lanti_library::annotate::{num, quads_json, rect_json};
-use lanti_library::look::{self, ENDS, Passage, TEXT_SIZE, WIDTH, has_line, lists, nums, usual_opacity};
-use lanti_library::{Annotation, Json, color};
+use lanti_library::look::{self, ENDS, Passage, TEXT_SIZE, WIDTH, lists, nums};
+use lanti_library::{Annotation, Json, MarkKind, color};
 use reader_core::TextPage;
 use reader_core::measure::{AnnotStatus, MeasureData, MeasureKind, Scale, Unit};
 use reader_ops::edit::annots::{self, LineEnding, Markup, Shape};
 use reader_ops::edit::{EditDoc, FontSpec, Op, OpResult, StandardFont};
 use reader_ops::pdf::Ref;
 
-/// The file's `kind` for a shape (spec 5.1).
-pub fn kind_of(shape: &Shape) -> &'static str {
+/// What the file calls a shape (spec 5.1).
+pub fn kind_of(shape: &Shape) -> MarkKind {
     match shape {
-        Shape::Highlight(_) => "highlight",
-        Shape::Underline(_) => "underline",
-        Shape::Squiggly(_) => "squiggly",
-        Shape::StrikeOut(_) => "strikeout",
-        Shape::Note(_) => "note",
-        Shape::Ink(_) | Shape::PressureInk(_) => "ink",
-        Shape::Square(_) => "square",
-        Shape::Circle(_) => "circle",
-        Shape::Arrow(..) | Shape::Line { .. } => "line",
-        Shape::Polygon(_) => "polygon",
-        Shape::PolyLine(_) => "polyline",
-        Shape::Caret(_) => "caret",
-        Shape::FreeText { .. } => "freetext",
+        Shape::Highlight(_) => MarkKind::Highlight,
+        Shape::Underline(_) => MarkKind::Underline,
+        Shape::Squiggly(_) => MarkKind::Squiggly,
+        Shape::StrikeOut(_) => MarkKind::StrikeOut,
+        Shape::Note(_) => MarkKind::Note,
+        Shape::Ink(_) | Shape::PressureInk(_) => MarkKind::Ink,
+        Shape::Square(_) => MarkKind::Square,
+        Shape::Circle(_) => MarkKind::Circle,
+        Shape::Arrow(..) | Shape::Line { .. } => MarkKind::Line,
+        Shape::Polygon(_) => MarkKind::Polygon,
+        Shape::PolyLine(_) => MarkKind::PolyLine,
+        Shape::Caret(_) => MarkKind::Caret,
+        Shape::FreeText { .. } => MarkKind::FreeText,
     }
-}
-
-/// The marks on text, whose `quote` is the text under them.
-pub fn on_text(shape: &Shape) -> bool {
-    look::on_text(kind_of(shape))
 }
 
 /// The keys a place is under: a record has one of them.
@@ -84,10 +79,14 @@ fn font_named(name: &str) -> Option<FontSpec> {
     annots::normalize_text_box_font(Some(f)).filter(annots::text_box_font_available)
 }
 
-/// The colour under `key`: `#rrggbb`, or a name in the shade its kind of mark has.
+/// The colour under `key`, as the editor takes it.
 fn rgb(a: &Annotation, key: &str) -> Option<[f64; 3]> {
-    let c = a.get(key).and_then(Json::as_str)?;
-    color::parse(c, color::Shade::of(a.kind())).map(|c| c.map(|v| f64::from(v) / 255.0))
+    look::color(a, key).map(fractions)
+}
+
+/// A colour's bytes as parts of one.
+pub fn fractions(c: [u8; 3]) -> [f64; 3] {
+    c.map(|v| f64::from(v) / 255.0)
 }
 
 /// A colour as the file writes it.
@@ -106,16 +105,16 @@ pub fn shape_of(a: &Annotation, space: &PageSpace) -> Option<Shape> {
     let at = |p: [f64; 2]| space.point_to_page(p[0], p[1]);
     let points = |key: &str, least: usize| -> Option<Vec<[f64; 2]>> { Some(pairs(&nums(a.get(key)?)).map(at).collect::<Vec<_>>()).filter(|p| p.len() >= least) };
     let word = |key: &str| a.get(key).and_then(Json::as_str);
-    Some(match a.kind() {
-        "highlight" => Shape::Highlight(quads()?),
-        "underline" => Shape::Underline(quads()?),
-        "squiggly" => Shape::Squiggly(quads()?),
-        "strikeout" => Shape::StrikeOut(quads()?),
-        "note" => {
+    Some(match a.kind()? {
+        MarkKind::Highlight => Shape::Highlight(quads()?),
+        MarkKind::Underline => Shape::Underline(quads()?),
+        MarkKind::Squiggly => Shape::Squiggly(quads()?),
+        MarkKind::StrikeOut => Shape::StrikeOut(quads()?),
+        MarkKind::Note => {
             let r = rect()?;
             Shape::Note([r[0], r[1]])
         }
-        "ink" => {
+        MarkKind::Ink => {
             let strokes: Vec<Vec<[f64; 2]>> = lists(a, "ink").iter().filter(|s| s.len() >= 2).map(|s| pairs(s).map(at).collect()).collect();
             if strokes.is_empty() {
                 return None;
@@ -127,10 +126,10 @@ pub fn shape_of(a: &Annotation, space: &PageSpace) -> Option<Shape> {
                 Shape::Ink(strokes)
             }
         }
-        "square" => Shape::Square(rect()?),
-        "circle" => Shape::Circle(rect()?),
-        "caret" => Shape::Caret(rect()?),
-        "line" => {
+        MarkKind::Square => Shape::Square(rect()?),
+        MarkKind::Circle => Shape::Circle(rect()?),
+        MarkKind::Caret => Shape::Caret(rect()?),
+        MarkKind::Line => {
             let p = points("line", 2)?;
             let ends = a.get("ends").and_then(Json::as_array).unwrap_or_default();
             let end = |i: usize| ends.get(i).and_then(Json::as_str).and_then(LineEnding::parse).unwrap_or_default();
@@ -139,9 +138,9 @@ pub fn shape_of(a: &Annotation, space: &PageSpace) -> Option<Shape> {
                 (start_end, end_end) => Shape::Line { from: p[0], to: p[1], start_end, end_end },
             }
         }
-        "polygon" => Shape::Polygon(points("points", 3)?),
-        "polyline" => Shape::PolyLine(points("points", 2)?),
-        "freetext" => Shape::FreeText {
+        MarkKind::Polygon => Shape::Polygon(points("points", 3)?),
+        MarkKind::PolyLine => Shape::PolyLine(points("points", 2)?),
+        MarkKind::FreeText => Shape::FreeText {
             rect: rect()?,
             size: a.get("size").and_then(Json::as_f64).filter(|s| s.is_finite()).unwrap_or(TEXT_SIZE).clamp(4.0, 144.0),
             align: word("align").and_then(|w| ALIGN.iter().position(|x| *x == w)).and_then(|i| u8::try_from(i).ok()),
@@ -150,7 +149,6 @@ pub fn shape_of(a: &Annotation, space: &PageSpace) -> Option<Shape> {
             font: word("font").and_then(font_named),
             fit: a.get("fit") == Some(&Json::Bool(true)),
         },
-        _ => return None,
     })
 }
 
@@ -158,18 +156,19 @@ pub fn shape_of(a: &Annotation, space: &PageSpace) -> Option<Shape> {
 /// options then change it), in `color`.
 pub fn plain_mark(shape: Shape, color: [f64; 3]) -> Markup {
     let fill_color = if let Shape::FreeText { fill_color, .. } = &shape { *fill_color } else { None };
-    Markup { opacity: usual_opacity(kind_of(&shape)), width: WIDTH, fill_color, shape, color, ..Markup::default() }
+    Markup { opacity: kind_of(&shape).usual_opacity(), width: WIDTH, fill_color, shape, color, ..Markup::default() }
 }
 
-/// A named colour in the shade `kind` has (`--color` left out: yellow for a mark on text and a
-/// note, black for what is drawn).
-pub fn usual_color(kind: &str) -> [f64; 3] {
-    look::usual_color(kind).map(|v| f64::from(v) / 255.0)
+/// A shape's colour when nothing says another (`--color` left out, a record without one).
+pub fn usual_color(shape: &Shape) -> [f64; 3] {
+    fractions(kind_of(shape).usual_color())
 }
 
 /// A record as the markup it is drawn as, with its comment and `by`.
 pub fn markup_of(a: &Annotation, space: &PageSpace) -> Option<Markup> {
-    let mut m = plain_mark(shape_of(a, space)?, rgb(a, "color").unwrap_or_else(|| usual_color(a.kind())));
+    let shape = shape_of(a, space)?;
+    let color = rgb(a, "color").unwrap_or_else(|| usual_color(&shape));
+    let mut m = plain_mark(shape, color);
     let of = |key: &str| a.get(key).and_then(Json::as_f64).filter(|v| v.is_finite());
     m.opacity = of("opacity").map_or(m.opacity, |v| v.clamp(0.0, 1.0));
     m.width = of("width").map_or(m.width, |v| v.clamp(0.0, 48.0));
@@ -188,10 +187,11 @@ pub fn markup_of(a: &Annotation, space: &PageSpace) -> Option<Markup> {
 fn look(m: &Markup) -> Vec<(&'static str, Option<Json>)> {
     let word = |w: &str| Json::Str(w.to_string());
     let list = |v: &mut dyn Iterator<Item = f64>| Json::Arr(v.map(num).collect());
-    let drawn = has_line(kind_of(&m.shape));
+    let kind = kind_of(&m.shape);
+    let drawn = kind.has_line();
     let mut out = vec![
         ("color", Some(word(&hex(m.color)))),
-        ("opacity", ((m.opacity - usual_opacity(kind_of(&m.shape))).abs() > 0.004).then(|| num(m.opacity))),
+        ("opacity", ((m.opacity - kind.usual_opacity()).abs() > 0.004).then(|| num(m.opacity))),
         ("width", drawn.then(|| num(m.width))),
         ("dash", (drawn && !m.dash.is_empty()).then(|| list(&mut m.dash.iter().copied()))),
         ("fill", m.fill_color.filter(|_| drawn || matches!(m.shape, Shape::FreeText { .. })).map(|c| word(&hex(c)))),
@@ -299,7 +299,7 @@ pub fn update(a: &mut Annotation, now: &Markup, space: &PageSpace) {
     }
     // A box that was turned is a polygon.
     if kind_of(&was.shape) != kind_of(&now.shape) {
-        a.set("kind", Json::Str(kind_of(&now.shape).to_string()));
+        a.set_kind(kind_of(&now.shape));
     }
     for key in PLACES.iter().filter(|k| **k != to.0) {
         a.unset(key);
@@ -505,7 +505,7 @@ pub fn record(file: &str, page: usize, m: &Markup, space: &PageSpace, passage: O
     let mut a = Annotation::default();
     a.set("file", Json::Str(file.to_string()));
     a.set("page", Json::num(page as u64 + 1));
-    a.set("kind", Json::Str(kind_of(&m.shape).to_string()));
+    a.set_kind(kind_of(&m.shape));
     for (key, v) in look(m) {
         if let Some(v) = v {
             a.set(key, v);

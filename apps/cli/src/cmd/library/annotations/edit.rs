@@ -25,8 +25,8 @@ use crate::Global;
 use crate::input::Input;
 use crate::out::{BIN, Fail, line, print_json};
 use reader_core::Document;
-use lanti_library::annotate;
-use lanti_library::{Annotation, ErrorKind, Json, Run, time};
+use lanti_library::color::{self, Shade};
+use lanti_library::{Annotation, ErrorKind, Json, Run, annotate, look, time};
 use lanti_library_pdf::markup as records;
 use lanti_library_pdf::space::PageSpace;
 use reader_ops::edit::annots::{self, Markup, Shape};
@@ -52,14 +52,14 @@ fn no_place(r: &ItemRef, flags: &[(&str, bool)]) -> Result<(), Fail> {
     given.is_empty().ok_or_else(|| Fail::of(Own::NotInAnnotationFile, format!("{} {} no place in {}'s annotation file (it keeps kind, look, place, comment and by)", given.join(", "), if given.len() == 1 { "has" } else { "have" }, r.item.key)).hint(copy_hint(r)))
 }
 
-/// A colour given for a mark of `kind`: a name (the app's shade of it for that kind) or `#rrggbb`.
-fn color(c: &str, kind: &str) -> Result<[f64; 3], Fail> {
-    lanti_library::color::parse(c, lanti_library::color::Shade::of(kind)).map(|c| c.map(|v| f64::from(v) / 255.0)).ok_or_else(|| Fail::usage(format!("a colour is {}: not {c}", lanti_library::color::accepted())))
+/// A colour given for a mark whose named colours are in `shade`.
+fn color(c: &str, shade: Shade) -> Result<[f64; 3], Fail> {
+    color::parse(c, shade).map(records::fractions).ok_or_else(|| Fail::usage(format!("a colour is {}: not {c}", color::accepted())))
 }
 
 /// `--fill`: a colour, or `none`.
-fn fill(c: &str, kind: &str) -> Result<Option<[f64; 3]>, Fail> {
-    if c.eq_ignore_ascii_case("none") { Ok(None) } else { color(c, kind).map(Some) }
+fn fill(c: &str, shade: Shade) -> Result<Option<[f64; 3]>, Fail> {
+    if c.eq_ignore_ascii_case("none") { Ok(None) } else { color(c, shade).map(Some) }
 }
 
 fn page_index(doc: &Document, page: usize) -> Result<usize, Fail> {
@@ -83,7 +83,7 @@ fn report(r: &ItemRef, action: &'static str, a: &Annotation, dry_run: bool, g: &
     let s = |k: &str| a.get(k).and_then(Json::as_str).unwrap_or("");
     let quote = if s("quote").is_empty() { String::new() } else { format!(" \"{}\"", s("quote")) };
     let to = if action == "add" { "to" } else { "in" };
-    line(format!("{verb} {} {to} {}: page {} {}{quote}", a.id().unwrap_or(""), rel_file(r).display(), a.page().unwrap_or(0), s("kind")))
+    line(format!("{verb} {} {to} {}: page {} {}{quote}", a.id().unwrap_or(""), rel_file(r).display(), a.page().unwrap_or(0), a.kind_word()))
 }
 
 // ---- add ----
@@ -94,7 +94,7 @@ pub fn add(a: &AnnotateAddArgs, g: &Global) -> Option<Result<(), Fail>> {
 
 fn add_to(r: &ItemRef, a: &AnnotateAddArgs, g: &Global) -> Result<(), Fail> {
     let mut shape = shape_of(a)?;
-    let kind = records::kind_of(&shape);
+    let shade = records::kind_of(&shape).shade();
     no_place(
         r,
         &[
@@ -110,11 +110,11 @@ fn add_to(r: &ItemRef, a: &AnnotateAddArgs, g: &Global) -> Result<(), Fail> {
     if a.author.as_deref().is_some_and(|b| b.trim().is_empty()) {
         return Err(Fail::usage("--author (--by) takes a name; leave it out for none"));
     }
-    let paint = a.color.as_deref().map_or_else(|| Ok(records::usual_color(kind)), |c| color(c, kind))?;
-    let filled = a.fill.as_deref().map(|c| fill(c, kind)).transpose()?.flatten();
+    let paint = a.color.as_deref().map_or_else(|| Ok(records::usual_color(&shape)), |c| color(c, shade))?;
+    let filled = a.fill.as_deref().map(|c| fill(c, shade)).transpose()?.flatten();
     if let Shape::FreeText { fill_color, border_color, .. } = &mut shape {
         *fill_color = filled;
-        *border_color = a.border_color.as_deref().map(|c| fill(c, kind)).transpose()?.flatten();
+        *border_color = a.border_color.as_deref().map(|c| fill(c, shade)).transpose()?.flatten();
     }
     let mut m = records::plain_mark(shape, paint);
     m.fill_color = filled;
@@ -205,9 +205,9 @@ pub fn edit(a: &AnnotateEditArgs, g: &Global) -> Option<Result<(), Fail>> {
 }
 
 /// `annotate edit`'s options for how a mark looks.
-fn restyle(m: &mut Markup, a: &AnnotateEditArgs, kind: &str) -> Result<(), Fail> {
+fn restyle(m: &mut Markup, a: &AnnotateEditArgs) -> Result<(), Fail> {
     if let Some(c) = &a.fill {
-        m.fill_color = fill(c, kind)?;
+        m.fill_color = fill(c, records::kind_of(&m.shape).shade())?;
         if let Shape::FreeText { fill_color, .. } = &mut m.shape {
             *fill_color = m.fill_color;
         }
@@ -247,7 +247,7 @@ fn edit_in(r: &ItemRef, a: &AnnotateEditArgs, g: &Global) -> Result<(), Fail> {
     // a change another process made to it since `record` read it stays.
     let done = annotate::change(&r.item.dir, a.id.trim(), &time::now_utc(), Run::dry_if(a.files.write.dry_run), |x| {
         if let Some(c) = &a.color {
-            let c = color(c, x.kind())?;
+            let c = color(c, look::shade(x))?;
             x.set("color", Json::Str(records::hex(c)));
         }
         match a.text.as_deref().map(str::trim) {
@@ -262,7 +262,7 @@ fn edit_in(r: &ItemRef, a: &AnnotateEditArgs, g: &Global) -> Result<(), Fail> {
         }
         if drawn {
             let (space, mut m, from) = placed(r, x, password)?;
-            restyle(&mut m, a, x.kind())?;
+            restyle(&mut m, a)?;
             if let Some(to) = to {
                 m.shape = moved(&m.shape, from, to)?;
             }
@@ -293,7 +293,7 @@ fn move_in(r: &ItemRef, a: &AnnotateMoveArgs, g: &Global) -> Result<(), Fail> {
     let done = annotate::change(&r.item.dir, a.id.trim(), &time::now_utc(), Run::dry_if(a.files.write.dry_run), |x| {
         let (space, mut m, from) = placed(r, x, password)?;
         m.shape = if let Some(deg) = a.rotate {
-            m.shape.rotated(deg).ok_or_else(|| Fail::usage(format!("a {} can't be turned", x.kind())))?
+            m.shape.rotated(deg).ok_or_else(|| Fail::usage(format!("a {} can't be turned", x.kind_word())))?
         } else if ends {
             let [s, e] = m.shape.ends().ok_or_else(|| Fail::usage("--start and --end are for a line or an arrow"))?;
             m.shape.with_ends(start.unwrap_or(s), end.unwrap_or(e)).ok_or_else(|| Fail::usage("--start and --end are for a line or an arrow"))?

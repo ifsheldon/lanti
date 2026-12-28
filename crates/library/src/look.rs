@@ -3,7 +3,8 @@
 //! (`lanti-library-pdf`), which have to agree, or a mark would change by being exported.
 
 use crate::annotation::{Annotation, Json};
-use crate::color;
+use crate::color::{self, Shade};
+use crate::mark_kind::MarkKind;
 
 /// A line's width, and the size of a text box's type, in points, when the record doesn't say.
 pub const WIDTH: f64 = 2.0;
@@ -21,26 +22,15 @@ pub const ENDS: [(&str, &str); 8] = [
     ("slash", "Slash"),
 ];
 
-/// The kinds on text, whose `quote` is the text under them.
-pub fn on_text(kind: &str) -> bool {
-    matches!(kind, "highlight" | "underline" | "squiggly" | "strikeout")
+/// Which of a named colour's two a mark has: its kind's, the dark one for a kind this version doesn't
+/// know.
+pub fn shade(a: &Annotation) -> Shade {
+    a.kind().map_or(Shade::Dark, MarkKind::shade)
 }
 
-/// The kinds drawn with a line, which has a width.
-pub fn has_line(kind: &str) -> bool {
-    matches!(kind, "ink" | "square" | "circle" | "line" | "polygon" | "polyline")
-}
-
-/// How opaque a mark is when its record doesn't say: a highlight lets its text through, the rest
-/// don't.
-pub fn usual_opacity(kind: &str) -> f64 {
-    if kind == "highlight" { 0.4 } else { 1.0 }
-}
-
-/// Its colour when the record doesn't say, in the shade its kind has: yellow for a mark on text and
-/// a note, black for what is drawn.
-pub fn usual_color(kind: &str) -> [u8; 3] {
-    color::parse(if on_text(kind) || kind == "note" { "yellow" } else { "black" }, color::Shade::of(kind)).unwrap_or_default()
+/// The colour under `key`: `#rrggbb`, or a name in the mark's [`shade`].
+pub fn color(a: &Annotation, key: &str) -> Option<[u8; 3]> {
+    color::parse(a.get(key).and_then(Json::as_str)?, shade(a))
 }
 
 /// An array's numbers.

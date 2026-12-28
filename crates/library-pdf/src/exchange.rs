@@ -186,7 +186,7 @@ fn pages(own: Own, known: &[Annotation]) -> Brought {
 /// its words. The rest (a font this computer doesn't have) may be drawn otherwise than recorded
 /// without anyone having changed it.
 fn looks_same(a: &Annotation, b: &Annotation) -> bool {
-    a.kind() == b.kind()
+    a.kind_word() == b.kind_word()
         && a.page() == b.page()
         && ["rect", "quads", "ink", "line", "points", "color", "fill", "width", "comment"].iter().all(|k| match (a.get(k), b.get(k)) {
             (Some(Json::Str(x)), Some(Json::Str(y))) if *k == "comment" => x.trim() == y.trim(),

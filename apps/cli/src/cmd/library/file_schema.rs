@@ -325,8 +325,8 @@ pub fn schema(name: &str) -> Option<Schema> {
     };
     let fill = [
         ("FIELD_ORDER", if name == "lib-file-ref" { bibtex::ORDER.join(", ") } else { annotation::KNOWN.join(", ") }),
-        ("KINDS", annotate::KINDS.join(", ")),
-        ("DRAWN", annotate::DRAWN.join(", ")),
+        ("KINDS", annotate::accepted_kinds()),
+        ("DRAWN", annotate::drawn_kinds()),
         ("COLORS", lanti_library::color::NAMED.map(|n| n.0).join(", ")),
         ("CONTEXT", annotate::CONTEXT_CHARS.to_string()),
         ("MARKER", format!("`{}`", brand::PROJECT_FILE)),

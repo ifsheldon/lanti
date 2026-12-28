@@ -20,18 +20,12 @@ pub const NAMED: [(&str, [u8; 3], [u8; 3]); 8] = [
 pub const ORANGE: [u8; 3] = [0xff, 0x72, 0x04];
 pub const PINK: [u8; 3] = [0xf2, 0x4b, 0x9a];
 
-/// Which of a named colour's two is meant.
+/// Which of a named colour's two is meant: each kind of mark has one
+/// ([`MarkKind::shade`](crate::MarkKind::shade)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shade {
     Light,
     Dark,
-}
-
-impl Shade {
-    /// The one a mark of `kind` has.
-    pub fn of(kind: &str) -> Shade {
-        if matches!(kind, "highlight" | "note") { Shade::Light } else { Shade::Dark }
-    }
 }
 
 /// `#rrggbb` (or `#rgb`), or a name, in its `shade`.

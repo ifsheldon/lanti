@@ -183,7 +183,7 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     let map = PageMap::of(&ed.doc);
     let (original, space) = (map.original(page)?, PageSpace::edited(&ed.doc, page)?);
     // A mark on text records the text (spec 5): the selection's, which it was made from.
-    let quote = if records::on_text(&markup.shape) { selected_text(s, i, page) } else { None };
+    let quote = if records::kind_of(&markup.shape).on_text() { selected_text(s, i, page) } else { None };
     // Spec 5.1: the name in Settings, if the person gave one; none, no `by`.
     let name = super::super::user_name();
     let created = lanti_library::time::now_utc();

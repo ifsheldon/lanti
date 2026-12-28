@@ -16,8 +16,9 @@
 use crate::annotate::{self, num};
 use crate::annotation::{Annotation, Json};
 use crate::foreign::{STANDARD, Style, UNSEEN, is_own_id, iso_date, join_reply, pdf_date};
-use crate::look::{self, ENDS, TEXT_SIZE, WIDTH, has_line, lists, nums, on_text, usual_opacity};
+use crate::look::{self, ENDS, TEXT_SIZE, WIDTH, lists, nums};
 use crate::color::{self, Shade};
+use crate::mark_kind::MarkKind;
 use crate::{Error, ErrorKind, Result};
 use roxmltree::{Document, Node, ParsingOptions};
 use std::collections::{BTreeMap, HashSet};
@@ -40,17 +41,13 @@ const MOST_NAMESPACES: usize = 100;
 /// The keys XFDF has a place for in every kind that has them: never in `record`.
 const CARRIED: [&str; 19] = ["id", "name", "file", "page", "kind", "color", "opacity", "width", "dash", "rect", "quads", "ink", "line", "points", "comment", "by", "created", "modified", "unlocated"];
 
-/// The kinds, ours and XFDF's.
-fn element_of(kind: &str) -> Option<&str> {
-    match kind {
-        "note" => Some("text"),
-        "text" => None,
-        k => annotate::KINDS.iter().chain(annotate::DRAWN).find(|x| **x == k).copied(),
-    }
+/// XFDF's element for a kind: our word for it, but for a note.
+fn element_of(kind: MarkKind) -> &'static str {
+    if kind == MarkKind::Note { "text" } else { kind.as_str() }
 }
 
-fn kind_of(element: &str) -> Option<&str> {
-    if element == "text" { Some("note") } else { element_of(element).filter(|_| element != "note") }
+fn kind_of(element: &str) -> Option<MarkKind> {
+    MarkKind::ALL.into_iter().find(|k| element_of(*k) == element)
 }
 
 fn word<'a>(a: &'a Annotation, key: &str) -> Option<&'a str> {
@@ -91,7 +88,7 @@ pub fn write(list: &[Annotation], file: &str) -> Written {
             body.push('\n');
             out.count += 1;
         } else {
-            *out.skipped.entry(a.kind().to_string()).or_default() += 1;
+            *out.skipped.entry(a.kind_word().to_string()).or_default() += 1;
         }
     }
     out.xml = document(&body, Some(file));
@@ -158,18 +155,14 @@ fn around(v: &[f64], by: f64) -> Option<[f64; 4]> {
     look::around(v.as_chunks::<2>().0.iter().copied()).map(|b| [b[0] - by, b[1] - by, b[2] + by, b[3] + by])
 }
 
-fn rgb(a: &Annotation, key: &str) -> Option<[u8; 3]> {
-    color::parse(word(a, key)?, Shade::of(a.kind()))
-}
-
 fn code(c: [u8; 3]) -> String {
     color::hex(c).to_ascii_uppercase()
 }
 
 #[expect(clippy::too_many_lines, reason = "one kind after another, each a few lines")]
 fn element(a: &Annotation, record: Option<&str>) -> Option<String> {
-    let kind = a.kind();
-    let tag = element_of(kind)?;
+    let kind = a.kind()?;
+    let tag = element_of(kind);
     let mut out = format!("<{tag}");
     let mut attr = |k: &str, v: &str| write!(out, " {k}=\"{}\"", escaped(v)).unwrap_or_default();
     attr("page", &a.page()?.checked_sub(1)?.to_string());
@@ -180,14 +173,14 @@ fn element(a: &Annotation, record: Option<&str>) -> Option<String> {
     let strokes: Vec<Vec<f64>> = lists(a, "ink").into_iter().filter(|s| s.len() >= 2).collect();
     let quads: Vec<Vec<f64>> = lists(a, "quads").into_iter().filter(|q| q.len() == 8).collect();
     let area = match kind {
-        k if on_text(k) => around(&quads.concat(), 0.0)?,
-        "ink" => around(&strokes.concat(), width / 2.0)?,
+        MarkKind::Highlight | MarkKind::Underline | MarkKind::Squiggly | MarkKind::StrikeOut => around(&quads.concat(), 0.0)?,
+        MarkKind::Ink => around(&strokes.concat(), width / 2.0)?,
         // An arrow's head is wider than its line.
-        "line" => around(line.as_ref()?, width * 5.0)?,
-        "polygon" | "polyline" => around(corners.as_ref()?, width)?,
+        MarkKind::Line => around(line.as_ref()?, width * 5.0)?,
+        MarkKind::Polygon | MarkKind::PolyLine => around(corners.as_ref()?, width)?,
         // A box's `rect` in the record is the middle of its line, in XFDF the outside of it.
-        "square" | "circle" => around(rect.as_ref()?, width / 2.0)?,
-        _ => around(rect.as_ref()?, 0.0)?,
+        MarkKind::Square | MarkKind::Circle => around(rect.as_ref()?, width / 2.0)?,
+        MarkKind::Note | MarkKind::Caret | MarkKind::FreeText => around(rect.as_ref()?, 0.0)?,
     };
     attr("rect", &joined(&area));
     match (word(a, "name"), a.id()) {
@@ -208,13 +201,13 @@ fn element(a: &Annotation, record: Option<&str>) -> Option<String> {
             attr(k, &d);
         }
     }
-    attr("flags", if kind == "note" { "print,nozoom,norotate" } else { "print" });
-    if let Some(o) = of(a, "opacity").or_else(|| Some(usual_opacity(kind)).filter(|o| *o < 1.0)) {
+    attr("flags", if kind == MarkKind::Note { "print,nozoom,norotate" } else { "print" });
+    if let Some(o) = of(a, "opacity").or_else(|| Some(kind.usual_opacity()).filter(|o| *o < 1.0)) {
         attr("opacity", &number(o));
     }
-    let main = rgb(a, "color").unwrap_or_else(|| look::usual_color(kind));
-    let fill = rgb(a, "fill");
-    if kind == "freetext" {
+    let main = look::color(a, "color").unwrap_or_else(|| kind.usual_color());
+    let fill = look::color(a, "fill");
+    if kind == MarkKind::FreeText {
         // A text box's `color` is what is behind its words.
         if let Some(f) = fill {
             attr("color", &code(f));
@@ -233,7 +226,7 @@ fn element(a: &Annotation, record: Option<&str>) -> Option<String> {
             attr("interior-color", &code(f));
         }
     }
-    if has_line(kind) {
+    if kind.has_line() {
         attr("width", &number(width));
         if let Some(d) = a.get("dash").map(nums).filter(|d| !d.is_empty()) {
             attr("style", "dash");
@@ -244,13 +237,13 @@ fn element(a: &Annotation, record: Option<&str>) -> Option<String> {
     match kind {
         // From a line's top left, right and down as it is read; the record's are from its
         // bottom left.
-        k if on_text(k) => attr("coords", &quads.iter().map(|q| joined(&[q[4], q[5], q[6], q[7], q[0], q[1], q[2], q[3]])).collect::<Vec<_>>().join(",")),
-        "note" => attr("icon", "Comment"),
-        "ink" => {
+        MarkKind::Highlight | MarkKind::Underline | MarkKind::Squiggly | MarkKind::StrikeOut => attr("coords", &quads.iter().map(|q| joined(&[q[4], q[5], q[6], q[7], q[0], q[1], q[2], q[3]])).collect::<Vec<_>>().join(",")),
+        MarkKind::Note => attr("icon", "Comment"),
+        MarkKind::Ink => {
             inside = strokes.iter().map(|s| format!("<gesture>{}</gesture>", points(s))).collect();
             inside = format!("<inklist>{inside}</inklist>");
         }
-        "line" => {
+        MarkKind::Line => {
             let l = line?;
             attr("start", &joined(&l[..2]));
             attr("end", &joined(&l[2..]));
@@ -260,12 +253,12 @@ fn element(a: &Annotation, record: Option<&str>) -> Option<String> {
                 attr(k, ENDS.iter().find(|x| x.0 == e).map_or("None", |x| x.1));
             }
         }
-        "polygon" | "polyline" => inside = format!("<vertices>{}</vertices>", points(&corners?)),
-        "caret" => attr("symbol", "None"),
-        "freetext" => {
+        MarkKind::Polygon | MarkKind::PolyLine => inside = format!("<vertices>{}</vertices>", points(&corners?)),
+        MarkKind::Caret => attr("symbol", "None"),
+        MarkKind::FreeText => {
             let size = number(of(a, "size").unwrap_or(TEXT_SIZE));
             let [r, g, b] = main.map(|v| format!("{:.3}", f64::from(v) / 255.0));
-            let edge = rgb(a, "border").map_or_default(|c| {
+            let edge = look::color(a, "border").map_or_default(|c| {
                 let [r, g, b] = c.map(|v| format!("{:.3}", f64::from(v) / 255.0));
                 format!("{r} {g} {b} RG ")
             });
@@ -273,7 +266,7 @@ fn element(a: &Annotation, record: Option<&str>) -> Option<String> {
             let (resource, family) = STANDARD.iter().find(|f| f.1 == font).map_or(("Helv", font), |f| (f.0, f.1));
             inside = format!("<defaultappearance>{edge}{r} {g} {b} rg /{resource} {size} Tf</defaultappearance><defaultstyle>font: {} {size}pt; color: {}</defaultstyle>", escaped(family), code(main));
         }
-        _ => {}
+        MarkKind::Square | MarkKind::Circle => {}
     }
     if let Some(r) = record {
         attr("lanti:record", r);
@@ -439,15 +432,15 @@ fn json(v: &[f64]) -> Json {
     Json::Arr(v.iter().map(|v| num(*v)).collect())
 }
 
-fn mark(n: Node<'_, '_>, kind: &str) -> Option<Annotation> {
+fn mark(n: Node<'_, '_>, kind: MarkKind) -> Option<Annotation> {
     let attr = |k: &str| n.attribute(k).map(str::trim).filter(|v| !v.is_empty());
     let one = |k: &str| attr(k).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite());
-    let shade = |k: &str| attr(k).filter(|v| v.starts_with('#')).and_then(|v| color::parse(v, Shade::of(kind)));
+    let shade = |k: &str| attr(k).filter(|v| v.starts_with('#')).and_then(|v| color::parse(v, kind.shade()));
     let mut a = Annotation::default();
     let mut set = |k: &str, v: Json| a.set(k, v);
     let page = attr("page")?.parse::<u64>().ok()?;
     set("page", Json::num(page.checked_add(1)?));
-    set("kind", Json::Str(kind.to_string()));
+    set("kind", Json::Str(kind.as_str().to_string()));
     let words = |s: &str| Json::Str(s.to_string());
     match (n.attribute((OURS, "id")), attr("name")) {
         (Some(id), name) if is_own_id(id) => {
@@ -463,7 +456,7 @@ fn mark(n: Node<'_, '_>, kind: &str) -> Option<Annotation> {
     let rect = attr("rect").map(floats).filter(|r| r.len() == 4).map(|r| [r[0].min(r[2]), r[1].min(r[3]), r[0].max(r[2]), r[1].max(r[3])]);
     let list = |name: &str| child(n, name).map(|c| floats(&text(c)));
     match kind {
-        k if on_text(k) => {
+        MarkKind::Highlight | MarkKind::Underline | MarkKind::Squiggly | MarkKind::StrikeOut => {
             // The four corners in whatever order: the box around them, as the record has it.
             let quads: Vec<[f64; 8]> = floats(attr("coords")?).as_chunks::<8>().0.iter().filter_map(|q| around(q, 0.0)).map(|[x0, y0, x1, y1]| [x0, y0, x1, y0, x0, y1, x1, y1]).collect();
             if quads.is_empty() {
@@ -471,14 +464,14 @@ fn mark(n: Node<'_, '_>, kind: &str) -> Option<Annotation> {
             }
             set("quads", annotate::quads_json(&quads));
         }
-        "ink" => {
+        MarkKind::Ink => {
             let strokes: Vec<Json> = child(n, "inklist")?.children().filter(|g| g.tag_name().name() == "gesture").map(|g| floats(&text(g))).filter(|s| s.len() >= 2 && s.len() % 2 == 0).map(|s| json(&s)).collect();
             if strokes.is_empty() {
                 return None;
             }
             set("ink", Json::Arr(strokes));
         }
-        "line" => {
+        MarkKind::Line => {
             let l: Vec<f64> = ["start", "end"].iter().filter_map(|k| attr(k)).flat_map(floats).collect();
             if l.len() != 4 {
                 return None;
@@ -490,28 +483,28 @@ fn mark(n: Node<'_, '_>, kind: &str) -> Option<Annotation> {
                 set("ends", Json::Arr(ends.map(words).into()));
             }
         }
-        "polygon" | "polyline" => {
+        MarkKind::Polygon | MarkKind::PolyLine => {
             let mut p = list("vertices")?;
             // Some close a polygon by giving its first corner again.
-            if kind == "polygon" && p.len() > 6 && p.get(..2) == p.get(p.len() - 2..) {
+            if kind == MarkKind::Polygon && p.len() > 6 && p.get(..2) == p.get(p.len() - 2..) {
                 p.truncate(p.len() - 2);
             }
-            if p.len() % 2 != 0 || p.len() < if kind == "polygon" { 6 } else { 4 } {
+            if p.len() % 2 != 0 || p.len() < if kind == MarkKind::Polygon { 6 } else { 4 } {
                 return None;
             }
             set("points", json(&p));
         }
-        "square" | "circle" => {
+        MarkKind::Square | MarkKind::Circle => {
             let [x0, y0, x1, y1] = rect?;
             // How far in from `rect` the box itself is, when it says.
             let f = attr("fringe").map(floats).filter(|f| f.len() == 4 && f.iter().any(|v| *v > 0.0)).unwrap_or_else(|| vec![width / 2.0; 4]);
             let r = [x0 + f[0], y0 + f[1], x1 - f[2], y1 - f[3]];
             set("rect", annotate::rect_json(if r[0] < r[2] && r[1] < r[3] { r } else { [x0, y0, x1, y1] }));
         }
-        _ => set("rect", annotate::rect_json(rect?)),
+        MarkKind::Note | MarkKind::Caret | MarkKind::FreeText => set("rect", annotate::rect_json(rect?)),
     }
     let mut main = shade("color");
-    if kind == "freetext" {
+    if kind == MarkKind::FreeText {
         let style = style_of(n);
         if let Some(c) = main {
             set("fill", Json::Str(color::hex(c)));
@@ -533,20 +526,20 @@ fn mark(n: Node<'_, '_>, kind: &str) -> Option<Annotation> {
             set("align", words(align));
         }
         width = 0.0;
-    } else if let Some(c) = shade("interior-color").filter(|_| has_line(kind)) {
+    } else if let Some(c) = shade("interior-color").filter(|_| kind.has_line()) {
         set("fill", Json::Str(color::hex(c)));
     }
     if let Some(c) = main {
         set("color", Json::Str(color::hex(c)));
     }
-    if has_line(kind) {
+    if kind.has_line() {
         set("width", num(width));
         if let Some(d) = attr("dashes").map(floats).filter(|d| !d.is_empty() && attr("style").is_none_or(|s| s.eq_ignore_ascii_case("dash"))) {
             set("dash", json(&d));
         }
     }
     let opacity = one("opacity").unwrap_or(1.0).clamp(0.0, 1.0);
-    if (opacity - usual_opacity(kind)).abs() > 0.004 {
+    if (opacity - kind.usual_opacity()).abs() > 0.004 {
         set("opacity", num(opacity));
     }
     if let Some(by) = attr("title") {

@@ -5,6 +5,7 @@ use crate::annotate;
 use crate::annotation::{Annotation, Json};
 use crate::look::nums;
 use crate::color::{self, Shade};
+use crate::mark_kind::MarkKind;
 use crate::{Result, Run, xfdf};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -116,7 +117,7 @@ impl Index {
         for n in names(a) {
             self.named.entry(n.to_string()).or_default().push(at);
         }
-        self.placed.entry((a.kind().to_string(), a.page())).or_default().push(Placed { at, place: place_of(a) });
+        self.placed.entry((a.kind_word().to_string(), a.page())).or_default().push(Placed { at, place: place_of(a) });
     }
 
     /// Those that `a` is, in order.
@@ -124,7 +125,7 @@ impl Index {
         let mut out: Vec<usize> = names(a).filter_map(|n| self.named.get(n)).flatten().copied().collect();
         if names(a).next().is_none() {
             let place = place_of(a);
-            let near = self.placed.get(&(a.kind().to_string(), a.page())).into_iter().flatten();
+            let near = self.placed.get(&(a.kind_word().to_string(), a.page())).into_iter().flatten();
             out.extend(near.filter(|p| p.place.len() == place.len() && p.place.iter().zip(&place).all(|(x, y)| (x - y).abs() < NEAR)).map(|p| p.at));
         }
         out.sort_unstable();
@@ -154,8 +155,8 @@ pub(crate) fn same(a: &Annotation, b: &Annotation) -> bool {
 /// [`close`], of what two marks of `kind` have under `key`. A note is drawn as an icon at a corner of
 /// its rectangle, whatever the size (one made from a quote spans the text): the same corner is the
 /// same place.
-pub fn close_in(kind: &str, key: &str, a: &Json, b: &Json) -> bool {
-    if kind == "note" && key == "rect"
+pub fn close_in(kind: Option<MarkKind>, key: &str, a: &Json, b: &Json) -> bool {
+    if kind == Some(MarkKind::Note) && key == "rect"
         && let (&[ax, ay, ar, at], &[bx, by, br, bt]) = (&nums(a)[..], &nums(b)[..])
     {
         let near = |a: f64, b: f64| (a - b).abs() < NEAR;

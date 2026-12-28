@@ -12,7 +12,9 @@ use super::Own;
 use crate::app::App;
 use crate::edit::notes;
 use reader_i18n::t;
-use lanti_library::{Annotation, Json, color};
+use lanti_library::color::Shade;
+use lanti_library::{Annotation, Json, MarkKind, look};
+use lanti_library_pdf::markup::fractions;
 use rune::{El, GrowthSpec, Key, KeyEvent, ScrollSpec, SurfaceFit, TextEdit, TextStyle, Tx, col, el, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar, ScrollBarStyle};
 use reader_ops::pdf::Ref;
@@ -64,44 +66,42 @@ impl Row<'_> {
     }
 }
 
-/// The kind in words.
-fn kind(k: &str) -> &'static str {
+/// The kind in words; one this version doesn't know (a stamp, a video) goes for a note.
+fn kind(k: Option<MarkKind>) -> &'static str {
     match k {
-        "highlight" | "Highlight" => t::markup_highlight(),
-        "underline" | "Underline" => t::markup_underline(),
-        "squiggly" | "Squiggly" => t::markup_squiggly(),
-        "strikeout" | "StrikeOut" => t::markup_strike_through(),
-        "ink" | "Ink" => t::sign_ink(),
-        "square" | "Square" => t::markup_rectangle(),
-        "circle" | "Circle" => t::markup_ellipse(),
-        "line" | "Line" => t::markup_line(),
-        "arrow" => t::markup_arrow(),
-        "polygon" | "Polygon" => t::markup_polygon(),
-        "polyline" | "PolyLine" => t::markup_polyline(),
-        "caret" | "Caret" => t::markup_caret(),
-        "freetext" | "FreeText" => t::markup_text_box(),
-        _ => t::markup_note(),
+        Some(MarkKind::Highlight) => t::markup_highlight(),
+        Some(MarkKind::Underline) => t::markup_underline(),
+        Some(MarkKind::Squiggly) => t::markup_squiggly(),
+        Some(MarkKind::StrikeOut) => t::markup_strike_through(),
+        Some(MarkKind::Ink) => t::sign_ink(),
+        Some(MarkKind::Square) => t::markup_rectangle(),
+        Some(MarkKind::Circle) => t::markup_ellipse(),
+        Some(MarkKind::Line) => t::markup_line(),
+        Some(MarkKind::Polygon) => t::markup_polygon(),
+        Some(MarkKind::PolyLine) => t::markup_polyline(),
+        Some(MarkKind::Caret) => t::markup_caret(),
+        Some(MarkKind::FreeText) => t::markup_text_box(),
+        Some(MarkKind::Note) | None => t::markup_note(),
     }
 }
 
 /// The colour's dot, as the swatches show it.
 fn dot(a: &Annotation, k: &Kit) -> Option<El> {
-    let kind = a.kind();
-    let rgb = color::parse(field(a, "color")?, color::Shade::of(kind))?.map(|v| f64::from(v) / 255.0);
-    let c = crate::mark_color::dot(rgb, matches!(kind, "highlight" | "note"));
+    let c = crate::mark_color::dot(fractions(look::color(a, "color")?), look::shade(a) == Shade::Light);
     notes::dot(Some([c.r, c.g, c.b]), k)
 }
 
 /// A line with an arrow's head is an arrow.
 fn word(a: &Annotation) -> &'static str {
     let head = |v: &Json| v.as_str().is_some_and(|e| e.ends_with("arrow"));
-    let arrow = a.kind() == "line" && a.get("ends").and_then(Json::as_array).is_some_and(|e| e.iter().any(head));
+    let arrow = a.kind() == Some(MarkKind::Line) && a.get("ends").and_then(Json::as_array).is_some_and(|e| e.iter().any(head));
     match a.get("measure").and_then(|m| m.get("kind")).and_then(Json::as_str) {
         Some("length") => t::measure_length(),
         Some("perimeter") => t::measure_perimeter(),
         Some("area") => t::measure_area(),
         Some("count") => t::measure_count(),
-        _ => kind(if arrow { "arrow" } else { a.kind() }),
+        _ if arrow => t::markup_arrow(),
+        _ => kind(a.kind()),
     }
 }
 
@@ -318,7 +318,7 @@ fn row_el(s: &App, r: &Row, drawn: &HashMap<Rc<str>, (usize, Ref)>, k: &Kit) -> 
     let typing = mode.and_then(|m| m.typing.as_ref()).filter(|t| id.as_ref() == Some(&t.id));
     let (dot_el, kind_word) = match r {
         Row::File(a) => (dot(a, k), word(a)),
-        Row::Pdf(o) => (notes::dot(o.annot.color, k), kind(&o.annot.subtype)),
+        Row::Pdf(o) => (notes::dot(o.annot.color, k), kind(MarkKind::of_subtype(&o.annot.subtype))),
     };
     let mut meta = row().w_full().gap(6.0).center_y().children(dot_el).child(text(kind_word).font(k.ty.small).color(c.text_faint));
     // What sets it apart: the PDF's own, or not found in this version of the file.

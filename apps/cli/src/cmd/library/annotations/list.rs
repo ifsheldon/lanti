@@ -9,7 +9,7 @@ use crate::cmd::library::schema;
 use crate::input::Input;
 use crate::out::{Fail, line, note, print_json};
 use lanti_library::item::ANNOTATION_FILE;
-use lanti_library::{Annotation, Json, annotate};
+use lanti_library::{Annotation, Json, MarkKind, annotate};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -93,7 +93,7 @@ fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g:
         if !wanted.contains(&page.wrapping_sub(1)) {
             continue;
         }
-        let kind = s(x, "kind").unwrap_or_default();
+        let kind = x.kind_word().to_string();
         if !a.types.is_empty() && !a.types.iter().any(|t| t.eq_ignore_ascii_case(&kind)) {
             continue;
         }
@@ -121,7 +121,7 @@ fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g:
             if (a.markup_only || a.types.is_empty()) && matches!(x.subtype.as_str(), "Widget" | "Popup" | "Link") {
                 continue;
             }
-            if matches!(x.subtype.as_str(), "Highlight" | "Underline" | "StrikeOut" | "Squiggly") {
+            if MarkKind::of_subtype(&x.subtype).is_some_and(MarkKind::on_text) {
                 let areas: Vec<[f32; 4]> = if x.quads.is_empty() {
                     vec![x.rect]
                 } else {

@@ -4,7 +4,7 @@
 //! where it is.
 
 use crate::background::Lane;
-use lanti_library::{Annotation, Json};
+use lanti_library::{Annotation, Json, MarkKind};
 use lanti_library_pdf::space::PageSpace;
 use reader_core::{CancelToken, Document, PixelRect, RenderRequest};
 use rune::Pixels;
@@ -55,7 +55,7 @@ impl Default for Areas {
 
 /// Where a box is, for the kinds that have a picture.
 fn place(a: &Annotation) -> Option<(Place, [f64; 4])> {
-    if !matches!(a.kind(), "square" | "circle") || a.get("measure").is_some() || a.unlocated() {
+    if !matches!(a.kind(), Some(MarkKind::Square | MarkKind::Circle)) || a.get("measure").is_some() || a.unlocated() {
         return None;
     }
     let page = usize::try_from(a.page()?.checked_sub(1)?).ok()?;
