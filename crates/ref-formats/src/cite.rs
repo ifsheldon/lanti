@@ -7,7 +7,7 @@
 //! from citeproc-js, Copyright © 2009-2019 Frank Bennett, licensed under the same.
 
 use crate::bibtex::Entry;
-use crate::date::{Edtf, Ymd, edtf, era_year, looks_like_edtf, str_to_date};
+use crate::date::{Edtf, Ymd, edtf, named_span, era_year, looks_like_edtf, str_to_date};
 use crate::item::Item;
 use crate::pattern::re;
 use crate::schema::{CSL_DATES, CSL_NAMES, CSL_TEXT, CSL_TYPES, creator_in_lower, csl_variable, primary_creator};
@@ -28,6 +28,13 @@ pub fn entry(e: &Entry, addresses: bool) -> Map<String, Value> {
     let mut item = bibtex_item::read_as(e, |name, tex| latex::rich(tex, TITLES.contains(&name)));
     if let Some(l) = item.get("language").and_then(language_code) {
         item.set("language", Some(l));
+    }
+    // `month = {May-June}`, of which an item's date has one.
+    let said = |name: &str| e.fields.iter().find(|f| f.name.eq_ignore_ascii_case(name)).map(|f| f.value.latex());
+    if said("date").is_none()
+        && let Some(span) = said("month").zip(said("year")).map(|(m, y)| format!("{m} {y}")).filter(|s| named_span(s).is_some())
+    {
+        item.set("date", Some(span));
     }
     let item = item.to_write();
     let mut out = to_csl(&item);
@@ -190,6 +197,9 @@ fn date(s: &str, accessed: bool) -> Value {
             return json!({ "literal": s });
         }
     }
+    if !accessed && let Some(d) = named_span(s) {
+        return edtf_parts(&d);
+    }
     let d = str_to_date(s);
     let Some(year) = d.year else { return json!({ "literal": s }) };
     let mut parts = vec![era_year(&year).or_else(|| year.parse().ok()).map_or_else(|| Value::from(year), Value::from)];
@@ -329,6 +339,15 @@ fn particles(family: &str, given: &str) -> Map<String, Value> {
             suffix = Some(after.to_string());
         }
         given = given.get(..m.start()).unwrap_or_default();
+    }
+    // `Sammy III`, where Zotero writes `Davis, S. I.`; `V` may be an initial.
+    if suffix.is_none() && dropping.is_none()
+        && let Some((name, last)) = given.trim_end().rsplit_once(' ')
+        && !name.trim().is_empty()
+        && matches!(last, "Jr" | "Jr." | "Sr" | "Sr." | "II" | "III" | "IV")
+    {
+        suffix = Some(last.to_string());
+        given = name.trim_end();
     }
     let (given, after) = trailing(given);
     out.insert("given".into(), given.into());

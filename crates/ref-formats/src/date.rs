@@ -226,6 +226,40 @@ fn era(s: &str) -> Option<String> {
     })
 }
 
+/// A span whose months are named, which Zotero reads one end of: `May-June 2020`, `Dec. 2019–Jan. 2020`,
+/// `3-5 May 2020`, `May 30 – June 2, 2020`.
+pub fn named_span(s: &str) -> Option<Edtf> {
+    let s = hyphens(s).to_lowercase();
+    let (from, to) = s.split_once(['-', '/', '–', '—']).or_else(|| s.split_once(" to "))?;
+    let read = |s: &str| -> Option<(Option<i64>, Option<u32>, Option<u32>)> {
+        let mut out = (None, None, None);
+        for w in s.split(|c: char| c.is_whitespace() || matches!(c, ',' | '.')).filter(|w| !w.is_empty()) {
+            let named = |(short, long): (&&str, &&str)| w == *short || w == long.to_lowercase() || w == "sept" && *short == "sep";
+            if let Some(m) = MONTHS_SHORT.iter().zip(&MONTHS).position(named) {
+                if out.1.replace(u32::try_from(m + 1).ok()?).is_some() {
+                    return None;
+                }
+            } else if w.len() == 4 && w.bytes().all(|b| b.is_ascii_digit()) {
+                if out.0.replace(w.parse().ok()?).is_some() {
+                    return None;
+                }
+            } else {
+                let day = w.strip_suffix("st").or_else(|| w.strip_suffix("nd")).or_else(|| w.strip_suffix("rd")).or_else(|| w.strip_suffix("th")).unwrap_or(w);
+                if day.len() > 2 || out.2.replace(day.parse().ok().filter(|d| (1..=31).contains(d))?).is_some() {
+                    return None;
+                }
+            }
+        }
+        Some(out)
+    };
+    let (from, to) = (read(from)?, read(to)?);
+    let year = to.0?;
+    let begin = (from.0.unwrap_or(year), from.1.or(to.1), from.2);
+    let end = (year, to.1.or(from.1), to.2);
+    // Both ends as exact as each other, the second later.
+    (begin.1.is_some() && begin.2.is_some() == end.2.is_some() && begin < end).then_some(Edtf { begin, end: Some(end), circa: false })
+}
+
 /// `parseEraYear`: a year with its era as a signed one.
 pub fn era_year(s: &str) -> Option<i64> {
     era(&hyphens(s)).filter(|e| !e.contains('/'))?.parse().ok()
