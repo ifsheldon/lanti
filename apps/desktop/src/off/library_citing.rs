@@ -30,6 +30,10 @@ pub fn loading(_s: &App) -> bool {
 pub fn poll(_s: &mut App, _tx: &mut Tx) -> bool {
     false
 }
+pub fn window_open(_: &App) -> bool {
+    false
+}
+
 pub fn dialog(_s: &App, _k: &Kit, _layer: &mut Vec<El>, _window_w: f32) -> bool {
     false
 }

@@ -114,7 +114,9 @@ fn table_area(s: &App, k: &Kit, dark: bool, (side, detail): (bool, bool), table_
     if detail && st.data.as_ref().is_some_and(|d| !d.rows.is_empty()) {
         middle = middle.child(details::panel(s, k, dark).child(kit::handle("library-detail-handle", true)));
     }
-    let below: Vec<El> = notice::pill(s, k).into_iter().chain(undo::pills(s, k)).chain(kit::failed_pill(s, k)).collect();
+    // Under a bibliography's window a click on Undo would only close it: they are in it then.
+    let undone = if citing::window_open(s) { Vec::new() } else { undo::pills(s, k) };
+    let below: Vec<El> = notice::pill(s, k).into_iter().chain(undone).chain(kit::failed_pill(s, k)).collect();
     let pills = crate::chrome::pills(&[], below, 16.0, k);
     let area = col()
         .key("library")

@@ -7,7 +7,7 @@ use super::sheet::{self, In, Laid, Read, Source, Tongue, Whole};
 use super::slot::Slot;
 use super::{Asker, What, languages, printing};
 use crate::app::App;
-use crate::library::backend::jobs::Job;
+use crate::library::backend::{jobs::Job, undo};
 use crate::library::export::Scope;
 use crate::library::{annotations, details, errors, go_to, kit, name_of, notice};
 use crate::own_menu::{self, At, Item as MenuItem, Rows};
@@ -380,6 +380,8 @@ pub fn dialog(s: &App, w: &Window, k: &Kit, layer: &mut Vec<El>, window_w: f32) 
     let foot = row().w_full().gap(8.0).center_y().px(side).py(12.0).child(row().grow(1.0).shrink().min_w(0.0).children(counts)).child(print).child(save).child(copy);
 
     let head = row().w_full().px(side).pt(20.0).pb(12.0).child(title);
-    let all = col().w_full().grow(1.0).min_h(0.0).child(head).child(choices).child(body(w, side, k)).child(foot);
+    // What can be undone, the project's style perhaps, over the list's foot.
+    let undone = crate::chrome::pills(&[], undo::pills(s, k), 72.0, k);
+    let all = col().w_full().grow(1.0).min_h(0.0).child(head).child(choices).child(body(w, side, k)).child(foot).children(undone);
     Dialog::new(DIALOG, t::library_bib_create()).header(false).close_button(false).width(WIDTH.min(window_w - 32.0)).height(if narrow { 660.0 } else { 640.0 }).open(true).on_close(close).child(all).build(k, layer);
 }

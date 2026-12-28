@@ -471,6 +471,11 @@ fn read_known(s: &mut App) {
     s.library.citing.reading = Some(Job::spawn("library-styles", move || sheet::known(&of)));
 }
 
+/// A bibliography's window is the one that shows.
+pub(super) fn window_open(s: &App) -> bool {
+    s.library.citing.window.is_some() && s.library.citing.picker.is_none()
+}
+
 /// Its windows, when one is open.
 pub(super) fn dialog(s: &App, k: &Kit, layer: &mut Vec<El>, window_w: f32) -> bool {
     let c = &s.library.citing;
