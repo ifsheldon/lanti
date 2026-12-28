@@ -58,9 +58,9 @@ Funziona nei PDF che contengono questi link. Se un articolo non ne ha, non compa
 
 “Vista” nella barra degli strumenti cambia i colori della carta e del testo: originale, scuro, nero, neve, seppia, o i tuoi. Con “Segui l’app” le pagine sono scure finché lo è l’app. Vale solo per la lettura. Il file resta com’è, e per la stampa e l’esportazione si usano i colori originali.
 
-“Vista › Modalità lettura” reimpagina il testo in una sola colonna, comoda nelle finestre strette.
-
 Le foto mantengono i loro colori sulle pagine scure. Per scurire anche quelle, disattiva “Mantieni i colori delle immagini sulle pagine scure” in “Impostazioni › Lettore”.
+
+“Vista › Modalità lettura” reimpagina il testo in una sola colonna, comoda nelle finestre strette.
 
 ## Articoli scansionati {#ocr}
 

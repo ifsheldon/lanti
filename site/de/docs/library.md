@@ -50,6 +50,12 @@ Klicke auf die Schaltfläche neben dem Suchfeld und wähle, wonach gefiltert wir
 
 Wonach gefiltert wird, steht immer über der Liste. Klicke darauf, um es zu ändern, oder auf ×, um es zu entfernen.
 
+## Was zu einem Artikel gehört {#contents}
+
+Das Symbol vor dem Titel zeigt, was es ist: Zeitschriftenartikel, Preprint, Buch, Webseite und so weiter. Lass den Zeiger darauf ruhen, um den Typ zu lesen. Eine Büroklammer am Ende der Zeile bedeutet, dass es ein PDF gibt. Ist sie blass, liegt das PDF nicht auf diesem Computer.
+
+Klicke auf den Pfeil vor einem Artikel, um darunter seine PDFs, Notizen und anderen Dateien zu sehen, und auf den Pfeil vor einem PDF, um deine Anmerkungen darin zu sehen. Wähle etwas davon aus, um rechts die Details zu sehen, oder doppelklicke darauf, um es zu öffnen.
+
 ## Spalten {#columns}
 
 Klicke mit der rechten Maustaste auf einen Spaltenkopf, um:

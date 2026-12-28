@@ -13,6 +13,7 @@ Pulsa ⇧⌘P (Ctrl+Shift+P) para abrir «Todos los comandos» y escribe un nomb
 | Cortar, copiar los artículos seleccionados | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
 | Copiar la bibliografía, la cita | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Seleccionar todo | ⌘A | Ctrl+A | Ctrl+A |
+| Mostrar, ocultar lo que contiene el artículo seleccionado | →, ← | →, ← | →, ← |
 | Trasladar a la papelera | ⌫ | Delete | Delete |
 | Deshacer una eliminación, en los 6 segundos siguientes | ⌘Z | Ctrl+Z | Ctrl+Z |
 

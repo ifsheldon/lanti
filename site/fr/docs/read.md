@@ -58,9 +58,9 @@ Cela fonctionne avec les PDF qui contiennent de tels liens. Si un article n’en
 
 « Présentation » dans la barre d’outils change les couleurs du papier et du texte : original, sombre, noir, neige, sépia, ou les vôtres. Avec « Suivre l’app », les pages sont sombres tant que l’app l’est. C’est seulement pour la lecture. Le fichier reste tel quel, et l’impression et l’exportation utilisent les couleurs d’origine.
 
-« Présentation › Mode lecture » recompose le texte sur une seule colonne, ce qui est pratique dans une fenêtre étroite.
-
 Les photos gardent leurs couleurs sur les pages sombres. Pour les assombrir aussi, désactivez « Conserver les couleurs des images sur les pages sombres » dans « Réglages › Lecteur ».
+
+« Présentation › Mode lecture » recompose le texte sur une seule colonne, ce qui est pratique dans une fenêtre étroite.
 
 ## Articles numérisés {#ocr}
 

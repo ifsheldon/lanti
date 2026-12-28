@@ -50,6 +50,12 @@ Cliquez sur le bouton à côté du champ de recherche et choisissez un critère 
 
 Les filtres restent affichés au-dessus de la liste. Cliquez sur l’un d’eux pour le modifier, ou sur son × pour l’effacer.
 
+## Ce que contient un article {#contents}
+
+L’icône devant un titre indique ce que c’est : un article de revue, une prépublication, un livre, une page web, etc. Laissez le pointeur dessus pour lire le type. Un trombone au bout de la ligne signifie qu’il y a un PDF. S’il est pâle, le PDF n’est pas sur cet ordinateur.
+
+Cliquez sur la flèche devant un article pour voir en dessous ses PDF, ses notes et ses autres fichiers, et sur la flèche devant un PDF pour voir vos annotations. Sélectionnez l’un d’eux pour en voir les détails à droite, ou double-cliquez dessus pour l’ouvrir.
+
 ## Colonnes {#columns}
 
 Faites un clic droit sur l’en-tête d’une colonne pour :

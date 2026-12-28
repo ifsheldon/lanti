@@ -13,6 +13,7 @@ Tekan ⇧⌘P (Ctrl+Shift+P) untuk membuka “Semua perintah”, lalu ketik nama
 | Potong, salin makalah yang dipilih | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
 | Salin daftar pustaka, sitasi | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Pilih semua | ⌘A | Ctrl+A | Ctrl+A |
+| Tampilkan, sembunyikan isi makalah yang dipilih | →, ← | →, ← | →, ← |
 | Pindahkan ke Tempat Sampah | ⌫ | Delete | Delete |
 | Urungkan penghapusan, dalam 6 detik | ⌘Z | Ctrl+Z | Ctrl+Z |
 

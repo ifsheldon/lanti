@@ -13,6 +13,7 @@
 | 剪下、拷貝選取的論文 | ⌘X、⌘C | Ctrl+X、Ctrl+C | Ctrl+X、Ctrl+C |
 | 拷貝參考文獻表、引用 | ⇧⌘C、⌥⌘C | Ctrl+Shift+C、Alt+Shift+C | Ctrl+Shift+C、Alt+Shift+C |
 | 全選 | ⌘A | Ctrl+A | Ctrl+A |
+| 展開、收合選取的論文 | →、← | →、← | →、← |
 | 移到垃圾桶 | ⌫ | Delete | Delete |
 | 還原刪除（6 秒內） | ⌘Z | Ctrl+Z | Ctrl+Z |
 

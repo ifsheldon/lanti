@@ -13,6 +13,7 @@
 | 剪切、拷贝选中的论文 | ⌘X、⌘C | Ctrl+X、Ctrl+C | Ctrl+X、Ctrl+C |
 | 拷贝参考文献表、引用 | ⇧⌘C、⌥⌘C | Ctrl+Shift+C、Alt+Shift+C | Ctrl+Shift+C、Alt+Shift+C |
 | 全选 | ⌘A | Ctrl+A | Ctrl+A |
+| 展开、收起选中的论文 | →、← | →、← | →、← |
 | 移到废纸篓 | ⌫ | Delete | Delete |
 | 撤销删除（6 秒内） | ⌘Z | Ctrl+Z | Ctrl+Z |
 

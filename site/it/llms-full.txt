@@ -345,6 +345,12 @@ Premi il pulsante accanto al campo di ricerca e scegli per che cosa filtrare: ta
 
 I filtri restano visibili sopra l’elenco. Fai clic su uno per cambiarlo, o sulla sua × per rimuoverlo.
 
+### Che cosa c’è in un articolo
+
+L’icona prima del titolo indica di che cosa si tratta: un articolo di rivista, un preprint, un libro, una pagina web e così via. Ferma il puntatore sull’icona per leggere il tipo. Una graffetta alla fine della riga significa che c’è un PDF. Se è sbiadita, il PDF non è su questo computer.
+
+Fai clic sulla freccia prima di un articolo per vedere sotto i suoi PDF, le note e gli altri file, e sulla freccia prima di un PDF per vedere le tue annotazioni. Selezionane uno per vederne i dettagli a destra, o fai doppio clic per aprirlo.
+
 ### Colonne
 
 Fai clic destro sull’intestazione di una colonna per:
@@ -443,9 +449,9 @@ Funziona nei PDF che contengono questi link. Se un articolo non ne ha, non compa
 
 “Vista” nella barra degli strumenti cambia i colori della carta e del testo: originale, scuro, nero, neve, seppia, o i tuoi. Con “Segui l’app” le pagine sono scure finché lo è l’app. Vale solo per la lettura. Il file resta com’è, e per la stampa e l’esportazione si usano i colori originali.
 
-“Vista › Modalità lettura” reimpagina il testo in una sola colonna, comoda nelle finestre strette.
-
 Le foto mantengono i loro colori sulle pagine scure. Per scurire anche quelle, disattiva “Mantieni i colori delle immagini sulle pagine scure” in “Impostazioni › Lettore”.
+
+“Vista › Modalità lettura” reimpagina il testo in una sola colonna, comoda nelle finestre strette.
 
 ### Articoli scansionati
 
@@ -1092,6 +1098,7 @@ Per trovare qualsiasi cosa, premi ⇧⌘P (Ctrl+Shift+P) per aprire “Tutti i c
 | Taglia, copia gli articoli selezionati | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
 | Copia la bibliografia, la citazione | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Seleziona tutto | ⌘A | Ctrl+A | Ctrl+A |
+| Mostra, nascondi il contenuto dell’articolo selezionato | →, ← | →, ← | →, ← |
 | Sposta nel cestino | ⌫ | Delete | Delete |
 | Annulla un’eliminazione, entro 6 secondi | ⌘Z | Ctrl+Z | Ctrl+Z |
 

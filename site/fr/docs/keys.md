@@ -13,6 +13,7 @@ Appuyez sur ⇧⌘P (Ctrl+Shift+P) pour ouvrir « Toutes les commandes » et t
 | Couper, copier les articles sélectionnés | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
 | Copier la bibliographie, la citation | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Tout sélectionner | ⌘A | Ctrl+A | Ctrl+A |
+| Afficher, masquer le contenu de l’article sélectionné | →, ← | →, ← | →, ← |
 | Placer dans la corbeille | ⌫ | Delete | Delete |
 | Annuler une suppression, dans les 6 secondes | ⌘Z | Ctrl+Z | Ctrl+Z |
 

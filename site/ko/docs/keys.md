@@ -13,6 +13,7 @@
 | 선택한 논문 오려두기, 복사 | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
 | 참고문헌 목록, 인용 복사 | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | 전체 선택 | ⌘A | Ctrl+A | Ctrl+A |
+| 선택한 논문의 내용 펼치기, 접기 | →, ← | →, ← | →, ← |
 | 휴지통으로 이동 | ⌫ | Delete | Delete |
 | 삭제 취소(6초 이내) | ⌘Z | Ctrl+Z | Ctrl+Z |
 

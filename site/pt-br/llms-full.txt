@@ -345,6 +345,12 @@ Clique no botão ao lado do campo de busca e escolha por que filtrar: etiquetas,
 
 Os filtros ficam à vista acima da lista. Clique em um para mudá-lo, ou no × dele para limpá-lo.
 
+### O que há em um artigo
+
+O ícone antes do título mostra o que é: um artigo de periódico, um preprint, um livro, uma página da web e assim por diante. Pare o ponteiro sobre ele para ler o tipo. Um clipe no fim da linha significa que há um PDF. Se ele estiver apagado, o PDF não está neste computador.
+
+Clique na seta antes de um artigo para ver abaixo os PDFs, as notas e os outros arquivos dele, e na seta antes de um PDF para ver as suas anotações. Selecione um deles para ver os detalhes à direita, ou clique duas vezes para abri-lo.
+
 ### Colunas
 
 Clique com o botão direito no título de uma coluna para:
@@ -443,9 +449,9 @@ Isso funciona em PDFs que têm esses links. Se um artigo não tiver nenhum, nada
 
 “Visualizar”, na barra de ferramentas, muda as cores do papel e do texto: original, escuro, preto, neve, sépia ou as suas próprias. Com “Seguir o app”, as páginas ficam escuras enquanto o app estiver escuro. Isso vale só para a leitura. O arquivo fica como está, e a impressão e a exportação usam as cores originais.
 
-“Visualizar › Modo de leitura” recompõe o texto em uma única coluna, o que ajuda em janelas estreitas.
-
 As fotos mantêm as cores nas páginas escuras. Para escurecê-las também, desative “Manter as cores das imagens em páginas escuras” em “Ajustes › Leitor”.
+
+“Visualizar › Modo de leitura” recompõe o texto em uma única coluna, o que ajuda em janelas estreitas.
 
 ### Artigos digitalizados
 
@@ -1092,6 +1098,7 @@ Aperte ⇧⌘P (Ctrl+Shift+P) para abrir “Todos os comandos” e digite um nom
 | Recortar, copiar os artigos selecionados | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
 | Copiar a bibliografia, a citação | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Selecionar tudo | ⌘A | Ctrl+A | Ctrl+A |
+| Mostrar, ocultar o que há no artigo selecionado | →, ← | →, ← | →, ← |
 | Mover para o Lixo | ⌫ | Delete | Delete |
 | Desfazer uma exclusão, em até 6 segundos | ⌘Z | Ctrl+Z | Ctrl+Z |
 

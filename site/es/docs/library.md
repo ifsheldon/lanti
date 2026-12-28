@@ -50,6 +50,12 @@ Pulsa el botón que hay junto al campo de búsqueda y elige por qué filtrar: et
 
 Los filtros quedan a la vista encima de la lista. Pulsa uno para cambiarlo, o su × para borrarlo.
 
+## Qué contiene un artículo {#contents}
+
+El icono que hay delante del título indica qué es: un artículo de revista, un preprint, un libro, una página web, etc. Deja el puntero encima para leer el tipo. Un clip al final de la fila significa que hay un PDF. Si se ve tenue, el PDF no está en este ordenador.
+
+Haz clic en la flecha que hay delante de un artículo para ver debajo sus PDF, notas y otros archivos, y en la que hay delante de un PDF para ver tus anotaciones. Selecciona uno para ver sus detalles a la derecha, o haz doble clic en él para abrirlo.
+
 ## Columnas {#columns}
 
 Haz clic derecho en el encabezado de una columna para:

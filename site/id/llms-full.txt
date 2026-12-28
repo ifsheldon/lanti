@@ -345,6 +345,12 @@ Klik tombol di samping kolom pencarian, lalu pilih dasar filternya: tag, penulis
 
 Filter yang dipakai tetap terlihat di atas daftar. Klik salah satunya untuk mengubahnya, atau klik × untuk menghapusnya.
 
+### Isi sebuah makalah
+
+Ikon di depan judul menunjukkan jenisnya: artikel jurnal, pracetak, buku, halaman web, dan sebagainya. Arahkan penunjuk ke ikon itu untuk membaca jenisnya. Klip kertas di ujung baris berarti ada PDF. Jika warnanya pudar, PDF itu tidak ada di komputer ini.
+
+Klik panah di depan sebuah makalah untuk melihat PDF, catatan, dan file lainnya di bawahnya, dan panah di depan sebuah PDF untuk melihat anotasi Anda di dalamnya. Pilih salah satunya untuk melihat detailnya di kanan, atau klik dua kali untuk membukanya.
+
 ### Kolom
 
 Klik kanan judul kolom untuk:
@@ -443,9 +449,9 @@ Ini berfungsi di PDF yang memiliki tautan semacam itu. Jika makalahnya tidak pun
 
 “Tampilan” di bilah alat mengubah warna kertas dan teks: asli, gelap, hitam, salju, sepia, atau warna Anda sendiri. Dengan “Ikuti aplikasi”, halaman ikut gelap selama aplikasinya gelap. Ini hanya untuk membaca. Filenya tetap seperti semula, dan pencetakan serta ekspor memakai warna asli.
 
-“Tampilan › Mode baca” menyusun ulang teks dalam satu kolom, cocok untuk jendela yang sempit.
-
 Foto tetap berwarna asli di halaman gelap. Agar foto ikut gelap, matikan “Pertahankan warna gambar di halaman gelap” di “Pengaturan › Pembaca”.
+
+“Tampilan › Mode baca” menyusun ulang teks dalam satu kolom, cocok untuk jendela yang sempit.
 
 ### Makalah hasil pindaian
 
@@ -1092,6 +1098,7 @@ Tekan ⇧⌘P (Ctrl+Shift+P) untuk membuka “Semua perintah”, lalu ketik nama
 | Potong, salin makalah yang dipilih | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
 | Salin daftar pustaka, sitasi | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Pilih semua | ⌘A | Ctrl+A | Ctrl+A |
+| Tampilkan, sembunyikan isi makalah yang dipilih | →, ← | →, ← | →, ← |
 | Pindahkan ke Tempat Sampah | ⌫ | Delete | Delete |
 | Urungkan penghapusan, dalam 6 detik | ⌘Z | Ctrl+Z | Ctrl+Z |
 

@@ -345,6 +345,12 @@ Cliquez sur le bouton à côté du champ de recherche et choisissez un critère 
 
 Les filtres restent affichés au-dessus de la liste. Cliquez sur l’un d’eux pour le modifier, ou sur son × pour l’effacer.
 
+### Ce que contient un article
+
+L’icône devant un titre indique ce que c’est : un article de revue, une prépublication, un livre, une page web, etc. Laissez le pointeur dessus pour lire le type. Un trombone au bout de la ligne signifie qu’il y a un PDF. S’il est pâle, le PDF n’est pas sur cet ordinateur.
+
+Cliquez sur la flèche devant un article pour voir en dessous ses PDF, ses notes et ses autres fichiers, et sur la flèche devant un PDF pour voir vos annotations. Sélectionnez l’un d’eux pour en voir les détails à droite, ou double-cliquez dessus pour l’ouvrir.
+
 ### Colonnes
 
 Faites un clic droit sur l’en-tête d’une colonne pour :
@@ -443,9 +449,9 @@ Cela fonctionne avec les PDF qui contiennent de tels liens. Si un article n’en
 
 « Présentation » dans la barre d’outils change les couleurs du papier et du texte : original, sombre, noir, neige, sépia, ou les vôtres. Avec « Suivre l’app », les pages sont sombres tant que l’app l’est. C’est seulement pour la lecture. Le fichier reste tel quel, et l’impression et l’exportation utilisent les couleurs d’origine.
 
-« Présentation › Mode lecture » recompose le texte sur une seule colonne, ce qui est pratique dans une fenêtre étroite.
-
 Les photos gardent leurs couleurs sur les pages sombres. Pour les assombrir aussi, désactivez « Conserver les couleurs des images sur les pages sombres » dans « Réglages › Lecteur ».
+
+« Présentation › Mode lecture » recompose le texte sur une seule colonne, ce qui est pratique dans une fenêtre étroite.
 
 ### Articles numérisés
 
@@ -1092,6 +1098,7 @@ Appuyez sur ⇧⌘P (Ctrl+Shift+P) pour ouvrir « Toutes les commandes » et t
 | Couper, copier les articles sélectionnés | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
 | Copier la bibliographie, la citation | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Tout sélectionner | ⌘A | Ctrl+A | Ctrl+A |
+| Afficher, masquer le contenu de l’article sélectionné | →, ← | →, ← | →, ← |
 | Placer dans la corbeille | ⌫ | Delete | Delete |
 | Annuler une suppression, dans les 6 secondes | ⌘Z | Ctrl+Z | Ctrl+Z |
 

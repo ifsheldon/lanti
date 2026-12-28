@@ -58,9 +58,9 @@ Funciona en los PDF que tienen esos enlaces. Si un artículo no los tiene, no ap
 
 «Visualización», en la barra de herramientas, cambia los colores del papel y del texto: original, oscuro, negro, nieve, sepia o los tuyos. Con «Seguir la app», las páginas son oscuras mientras lo sea la app. Es solo para leer. El archivo se queda como está, y al imprimir y exportar se usan los colores originales.
 
-«Visualización › Modo lectura» recompone el texto en una sola columna, algo muy cómodo en ventanas estrechas.
-
 Las fotos conservan sus colores en las páginas oscuras. Para oscurecerlas también, desactiva «Conservar los colores de las imágenes en páginas oscuras» en «Ajustes › Lector».
+
+«Visualización › Modo lectura» recompone el texto en una sola columna, algo muy cómodo en ventanas estrechas.
 
 ## Artículos escaneados {#ocr}
 

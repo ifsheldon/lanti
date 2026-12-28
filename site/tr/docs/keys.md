@@ -13,6 +13,7 @@ Aradığınız her şeyi bulmak için ⇧⌘P (Ctrl+Shift+P) ile “Tüm Komutla
 | Seçili makaleleri kes, kopyala | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
 | Kaynakçayı, atfı kopyala | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Tümünü seç | ⌘A | Ctrl+A | Ctrl+A |
+| Seçili makalenin içindekileri göster, gizle | →, ← | →, ← | →, ← |
 | Çöp Sepetine taşı | ⌫ | Delete | Delete |
 | Silmeyi geri al, 6 saniye içinde | ⌘Z | Ctrl+Z | Ctrl+Z |
 

@@ -58,9 +58,9 @@ Bu, böyle bağlantıları olan PDF’lerde çalışır. Makalede bağlantı yok
 
 Araç çubuğundaki “Görüntü”, kâğıdın ve metnin renklerini değiştirir: özgün, koyu, siyah, kar, sepya veya kendi renkleriniz. “Uygulamayı izle” seçiliyken, uygulama koyu olduğu sürece sayfalar da koyudur. Bu yalnızca okumak içindir. Dosya olduğu gibi kalır; yazdırırken ve dışa aktarırken özgün renkler kullanılır.
 
-“Görüntü › Okuma Modu” metni tek sütun hâlinde yeniden dizer, dar pencerelerde işe yarar.
-
 Fotoğraflar koyu sayfalarda renklerini korur. Onları da koyulaştırmak için “Ayarlar › Okuyucu” bölümünde “Koyu sayfalarda görüntü renklerini koru” seçeneğini kapatın.
+
+“Görüntü › Okuma Modu” metni tek sütun hâlinde yeniden dizer, dar pencerelerde işe yarar.
 
 ## Taranmış makaleler {#ocr}
 

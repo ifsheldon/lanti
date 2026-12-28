@@ -13,6 +13,7 @@
 | 選択した論文をカット、コピー | ⌘X、⌘C | Ctrl+X、Ctrl+C | Ctrl+X、Ctrl+C |
 | 参考文献リスト、引用をコピー | ⇧⌘C、⌥⌘C | Ctrl+Shift+C、Alt+Shift+C | Ctrl+Shift+C、Alt+Shift+C |
 | すべてを選択 | ⌘A | Ctrl+A | Ctrl+A |
+| 選択した論文の中身を表示、隠す | →、← | →、← | →、← |
 | ゴミ箱に入れる | ⌫ | Delete | Delete |
 | 削除を取り消す（6秒以内） | ⌘Z | Ctrl+Z | Ctrl+Z |
 

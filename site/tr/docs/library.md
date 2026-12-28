@@ -50,6 +50,12 @@ Arama alanının yanındaki düğmeye basın ve neye göre filtreleneceğini se�
 
 Filtreler listenin üstünde görünür kalır. Değiştirmek için filtreye, temizlemek için yanındaki × işaretine tıklayın.
 
+## Bir makalede neler var {#contents}
+
+Başlığın önündeki simge onun ne olduğunu gösterir: dergi makalesi, ön baskı, kitap, web sayfası ve benzeri. Türü okumak için işaretçiyi simgenin üzerinde bekletin. Satırın sonundaki ataş, bir PDF olduğu anlamına gelir. Ataş soluksa PDF bu bilgisayarda değildir.
+
+PDF’lerini, notlarını ve diğer dosyalarını altında görmek için bir makalenin önündeki oku, içindeki ek açıklamalarınızı görmek için de bir PDF’nin önündeki oku tıklayın. Ayrıntılarını sağda görmek için birini seçin, açmak için çift tıklayın.
+
 ## Sütunlar {#columns}
 
 Bir sütun başlığına sağ tıklayarak:

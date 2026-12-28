@@ -13,6 +13,7 @@ Press ⇧⌘P (Ctrl+Shift+P) for “All commands” and type a name to find anyt
 | Cut, copy the selected papers | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
 | Copy the bibliography, the citation | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Select all | ⌘A | Ctrl+A | Ctrl+A |
+| Show, hide what’s in the selected paper | →, ← | →, ← | →, ← |
 | Move to Trash | ⌫ | Delete | Delete |
 | Undo a deletion, within 6 seconds | ⌘Z | Ctrl+Z | Ctrl+Z |
 

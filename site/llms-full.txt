@@ -345,6 +345,12 @@ Press the button beside the search field and choose what to filter by: tags, aut
 
 What you filter by stays above the list. Press one to change it, or its × to clear it.
 
+### What’s in a paper
+
+The icon before a title shows what it is: a journal article, a preprint, a book, a web page and so on. Rest the pointer on it to read the type. A paperclip at the end of a row means there’s a PDF. When it’s faint, the PDF isn’t on this computer.
+
+Click the arrow before a paper to see its PDFs, notes and other files below it, and the arrow before a PDF to see your annotations in it. Select one to see its details on the right, or double-click it to open it.
+
 ### Columns
 
 Right-click a column’s heading to:
@@ -443,9 +449,9 @@ This works in PDFs that have such links. If a paper has none, nothing shows.
 
 “View” in the toolbar changes the colours of paper and text: original, dark, black, snow, sepia, or your own. With “Follow app”, pages are dark while the app is. It’s only for reading. The file stays as it is, and printing and exporting use the original colours.
 
-“View › Reading mode” sets the text again in one column, which is good for narrow windows.
-
 Photos keep their colours on dark pages. To make them dark too, turn off “Keep image colours on dark pages” under “Settings › Reader”.
+
+“View › Reading mode” sets the text again in one column, which is good for narrow windows.
 
 ### Scanned papers
 
@@ -1092,6 +1098,7 @@ Press ⇧⌘P (Ctrl+Shift+P) for “All commands” and type a name to find anyt
 | Cut, copy the selected papers | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
 | Copy the bibliography, the citation | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Select all | ⌘A | Ctrl+A | Ctrl+A |
+| Show, hide what’s in the selected paper | →, ← | →, ← | →, ← |
 | Move to Trash | ⌫ | Delete | Delete |
 | Undo a deletion, within 6 seconds | ⌘Z | Ctrl+Z | Ctrl+Z |
 

@@ -13,6 +13,7 @@
 | चुने हुए पेपर काटें, कॉपी करें | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
 | संदर्भ सूची, उद्धरण कॉपी करें | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | सभी चुनें | ⌘A | Ctrl+A | Ctrl+A |
+| चुने हुए पेपर की सामग्री दिखाएँ, छिपाएँ | →, ← | →, ← | →, ← |
 | ट्रैश में डालें | ⌫ | Delete | Delete |
 | मिटाना पूर्ववत करें, 6 सेकंड के अंदर | ⌘Z | Ctrl+Z | Ctrl+Z |
 

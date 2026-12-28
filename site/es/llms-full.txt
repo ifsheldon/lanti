@@ -345,6 +345,12 @@ Pulsa el botón que hay junto al campo de búsqueda y elige por qué filtrar: et
 
 Los filtros quedan a la vista encima de la lista. Pulsa uno para cambiarlo, o su × para borrarlo.
 
+### Qué contiene un artículo
+
+El icono que hay delante del título indica qué es: un artículo de revista, un preprint, un libro, una página web, etc. Deja el puntero encima para leer el tipo. Un clip al final de la fila significa que hay un PDF. Si se ve tenue, el PDF no está en este ordenador.
+
+Haz clic en la flecha que hay delante de un artículo para ver debajo sus PDF, notas y otros archivos, y en la que hay delante de un PDF para ver tus anotaciones. Selecciona uno para ver sus detalles a la derecha, o haz doble clic en él para abrirlo.
+
 ### Columnas
 
 Haz clic derecho en el encabezado de una columna para:
@@ -443,9 +449,9 @@ Funciona en los PDF que tienen esos enlaces. Si un artículo no los tiene, no ap
 
 «Visualización», en la barra de herramientas, cambia los colores del papel y del texto: original, oscuro, negro, nieve, sepia o los tuyos. Con «Seguir la app», las páginas son oscuras mientras lo sea la app. Es solo para leer. El archivo se queda como está, y al imprimir y exportar se usan los colores originales.
 
-«Visualización › Modo lectura» recompone el texto en una sola columna, algo muy cómodo en ventanas estrechas.
-
 Las fotos conservan sus colores en las páginas oscuras. Para oscurecerlas también, desactiva «Conservar los colores de las imágenes en páginas oscuras» en «Ajustes › Lector».
+
+«Visualización › Modo lectura» recompone el texto en una sola columna, algo muy cómodo en ventanas estrechas.
 
 ### Artículos escaneados
 
@@ -1092,6 +1098,7 @@ Pulsa ⇧⌘P (Ctrl+Shift+P) para abrir «Todos los comandos» y escribe un nomb
 | Cortar, copiar los artículos seleccionados | ⌘X, ⌘C | Ctrl+X, Ctrl+C | Ctrl+X, Ctrl+C |
 | Copiar la bibliografía, la cita | ⇧⌘C, ⌥⌘C | Ctrl+Shift+C, Alt+Shift+C | Ctrl+Shift+C, Alt+Shift+C |
 | Seleccionar todo | ⌘A | Ctrl+A | Ctrl+A |
+| Mostrar, ocultar lo que contiene el artículo seleccionado | →, ← | →, ← | →, ← |
 | Trasladar a la papelera | ⌫ | Delete | Delete |
 | Deshacer una eliminación, en los 6 segundos siguientes | ⌘Z | Ctrl+Z | Ctrl+Z |
 

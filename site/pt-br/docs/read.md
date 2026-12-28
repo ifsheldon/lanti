@@ -58,9 +58,9 @@ Isso funciona em PDFs que têm esses links. Se um artigo não tiver nenhum, nada
 
 “Visualizar”, na barra de ferramentas, muda as cores do papel e do texto: original, escuro, preto, neve, sépia ou as suas próprias. Com “Seguir o app”, as páginas ficam escuras enquanto o app estiver escuro. Isso vale só para a leitura. O arquivo fica como está, e a impressão e a exportação usam as cores originais.
 
-“Visualizar › Modo de leitura” recompõe o texto em uma única coluna, o que ajuda em janelas estreitas.
-
 As fotos mantêm as cores nas páginas escuras. Para escurecê-las também, desative “Manter as cores das imagens em páginas escuras” em “Ajustes › Leitor”.
+
+“Visualizar › Modo de leitura” recompõe o texto em uma única coluna, o que ajuda em janelas estreitas.
 
 ## Artigos digitalizados {#ocr}
 
