@@ -130,7 +130,7 @@ extension/build.sh
 
 扩展放在 macOS 应用里（规格 7.5），由 `bundle-macos.sh` 装进去：设好 `SAFARI_EXTENSION` 就带上，发布时一定带上。2026-12-23 在本机确认过，系统能登记这个外壳，所有者在 Safari 里存过一篇。应用因此大了 11 MB（没压缩）。Apple 的打包工具只提醒三项用不上：`management`、`open_in_tab`、`webRequestBlocking`。
 
-[Apple 写明](https://developer.apple.com/documentation/safariservices/distributing-your-safari-web-extension)不上 Mac App Store 也能发布，用 Developer ID 签名并公证，没有人工审核。账号 2026-12-23 开了，签名见[发布计划](release.md)第 3 节。没有正式签名的，用户每次打开 Safari 都要在设置的“开发者”里重新勾“允许未签名的扩展”。只想试扩展时不用外壳：Safari 可以[临时加载一个扩展文件夹](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension)，24 小时后或退出 Safari 时失效。
+[Apple 写明](https://developer.apple.com/documentation/safariservices/distributing-your-safari-web-extension)不上 Mac App Store 也能发布，用 Developer ID 签名并公证，没有人工审核。账号 2026-12-23 开了，签名见[怎么发布一版](../dev/release.md)第 4 节。没有正式签名的，用户每次打开 Safari 都要在设置的“开发者”里重新勾“允许未签名的扩展”。只想试扩展时不用外壳：Safari 可以[临时加载一个扩展文件夹](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension)，24 小时后或退出 Safari 时失效。
 
 - [ ] 把上面“要所有者测的”在 Safari 里走一遍：一次存多篇、已经有的、兰亭没开着、出版方的网站。
 - [x] 用 Developer ID 签名的应用，确认 Safari 的设置里直接有兰亭的扩展，退出 Safari 再打开还在。（2026-12-23）

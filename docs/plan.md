@@ -6,10 +6,11 @@
 - [`specs/`](specs/README.md) 记已经决定的细节，按功能模块分成几份文件。
 - [`visual.md`](design/visual.md) 是视觉规范：颜色、字、间距、布局。
 - [`interaction.md`](design/interaction.md) 是交互规则：动效、文案、错误怎么呈现、控件的行为。英文，来自上游。
-- [`connector.md`](plans/connector.md) 从浏览器一键入库：剩下的验证和发布。[`connector-stores.md`](plans/connector-stores.md) 是扩展上架要填的内容。
+- [`connector.md`](plans/connector.md) 从浏览器一键入库：剩下的验证和上架。[`connector-stores.md`](plans/connector-stores.md) 是扩展上架要填的内容。
 - [`ref-files.md`](plans/ref-files.md) 单独的文献文件（`.bib`、RIS 等）做完之后，还没试过和没定的事。
 - [`windows.md`](plans/windows.md) 多窗口做完之后，还没试过和没定的事。
-- [`release.md`](plans/release.md) 规划第一版怎么构建、签名、发布和更新。
+- [`release.md`](plans/release.md) 发布上还没做、还没试过的。怎么发布一版在 [`dev/release.md`](dev/release.md)。
+- [`citation-styles.md`](plans/citation-styles.md) 引文样式做完之后剩下的。
 - [`right-click.md`](plans/right-click.md) 右键菜单：Zotero 的都有什么，我们有没有，还没做的是哪些。
 
 规则：
@@ -82,11 +83,9 @@
 
 ## 3. 待讨论的问题
 
-目前没有挡着第一版开工的问题。第一版的范围、文件格式、命令、验收标准都在 specs 里。
+实现时会冒出来的细节，定了就直接写进 specs；需要所有者拿主意的，列在这里。现在没有要所有者拿主意的。
 
-实现时会冒出来的细节，定了就直接写进 specs；需要所有者拿主意的，列在这里。
-
-**第一版在 macOS 上还没试过的。**
+**在 macOS 上还没试过的。**
 
 - 删除改用 `NSFileManager` 之后，废纸篓里有没有“放回原处”。那个库的文档说有的系统上没有。废纸篓受系统保护，程序读不了，要人在访达里看一眼。
 
@@ -110,7 +109,7 @@
 - 复制引用时带上页码（所有者 2026-12-22）。照 Zotero 11 的“引文自动页码”：引用一篇正开着的论文，它建议填正在看的那一页，按一下才加上，不自动塞进去。
   - 我们没有 Word 插件，用在复制上：阅读时复制的引用带当前页，从一条标注复制的带标注所在的页，比如 `\cite[p.~5]{键}`、`[@键, p. 5]`、`#cite(<键>, supplement: [p. 5])`。
   - 页码用印在纸上的那个（PDF 的页码标签），没有才用第几页。Zotero 也是这样取的。
-  - 要先定：复制成哪种写法、放在哪里。和“引文样式”（规格 15）一起想。
+  - 命令行已经能带：`lib cite 键 --locator "p. 5"`（规格 17）。界面上要先定：复制成哪种写法、放在哪里。
 - 命令行改了阅读状态，已经开着的窗口看不到，要到下次启动才显示。条目的文件变了窗口会跟着刷新，状态库变了还没有人告诉它。
 - 读 arXiv 版本戳还差的：第 1 页带旋转的 PDF 读不出戳（当作没有）；用 `--to` 把 PDF 给已有条目时不读戳。
 - 启动后鼠标一移过去就立刻点，第一下点击会丢。只在无屏幕的 Wayland 会话里见过，分不清是应用还是合成器的问题。
@@ -139,11 +138,11 @@
   - [引文样式](plans/citation-styles.md)的排版引擎用自己移植的（所有者 2026-12-28 定）。以后和现成的比一次，有更合适的再换。同一批条目各排一遍，看和 Zotero 差多少、多快、多大。要比的有三个：`citeproc-rs` 的一个分支（ABorakati/citeproc-rs，也以和 Zotero 一字不差为目标）、`citeprocx`、`weavon-citeproc`。hayagriva 不用再比，845 个官方测试它只过 582 个。
   - BibTeX 的解析器和 `biblatex` 0.12 比过。一个文件里只要有一条写坏了（缺逗号、键里有空格、括号没配对），它整个文件都读不出来；我们的只报坏的那条，其余照读，注释和写法也留着。两边一样快，都是 2 万条约 20 毫秒。
   - `trash`（Windows 和 Linux 的回收站）的作者不再维护了，5.4.2 是最后一版。现在没有已知的问题，先用着。接手的 `trash2` 太新，几乎没人用；等它站稳了再换，或者照 macOS 那样自己直接调系统。
-- `ref-formats` 发布到 crates.io 给别人用（所有者 2026-12-28 定）：准备做完了，等 0.1.2 出来再发，由所有者用自己的账号发，命令是 `cargo publish -p ref-formats`。它是从 Zotero 的翻译脚本移植的，许可证只能是 AGPL。版本怎么定写在 `AGENTS.md` 里。
+- `ref-formats` 发布到 crates.io 给别人用（所有者 2026-12-28 定）：准备做完了，0.1.2 出来以后由所有者用自己的账号发，命令是 `cargo publish -p ref-formats`。它是从 Zotero 的翻译脚本移植的，许可证只能是 AGPL。版本怎么定写在 `AGENTS.md` 里。
 - `ref-styles`（引文排版）以后也发布到 crates.io 给别人用（所有者 2026-12-28 定）。它是从 citeproc-js 移植的，许可证照 `ref-formats` 用 AGPL。样式、语言文件和期刊缩写表都不在里面，由调用的程序给。别的几个 crate 都连着文献库，单独拿出去没有用。
 - 把扫描项目得到的条目列表缓存进状态库（SQLite），启动时不用每次都把整个项目扫一遍。盘上的文件仍是准的，缓存对不上时以文件为准。
 - 在 Windows 上量内存，量法同上。现在只有一台没有显卡的 Windows 虚拟机，量出来的不能当数，所以排在后面。
-- 第一版发布之后整理的三处（所有者 2026-12-25）：
+- 要整理的三处（所有者 2026-12-25，说好在第一版之后）：
   - Firefox 里网页的右键菜单，兰亭那几项有三层，改浅一些。
   - 少改上游管窗口状态的代码，合并上游时少冲突。
   - 扩展的补丁里，只为删掉 Zotero 用不到的代码的那些，改回不删；保存面板的改动挪进我们自己的文件。每个补丁都可能在换 Zotero 的版本时对不上。
@@ -159,7 +158,7 @@
 - 在整个项目里搜全文（比如 `grep 词 @`），和全文搜索一起做。
 - 命令行给条目加测量、设图纸比例、改主题和审阅状态。应用里都能做，写进标注文件；命令行的 `measure`、`scale set` 和 `annotate` 的 `--subject` 对附件只能用 `-o` 写到另一份 PDF，`scale show`、`measure status` 也看不到标注文件里的。
 - 给附件换一个处理过的版本：解密、压缩或修复之后替换原来的，更新锁文件，标注重新定位。
-- [浏览器采集](plans/connector.md)。Chrome、Firefox 和 Safari 的扩展做完了（规格 7.5）。Safari 的随 macOS 应用发布，另外两个还没有上架。剩下的是在 Windows 上试，在 macOS 的 Firefox 和 Safari 上多试几样，以及上架。扩展和兰亭之间的配对、机构代理的规则给命令行用，是更靠后的事。
+- [浏览器采集](plans/connector.md)。Chrome、Firefox 和 Safari 的扩展做完了（规格 7.5）。Safari 的随 macOS 应用发布；Chrome、Edge 和 Firefox 的已经交给商店，在等审核。剩下的是在 Windows 上试，在 macOS 的 Firefox 和 Safari 上多试几样。扩展和兰亭之间的配对、机构代理的规则给命令行用，是更靠后的事。
   - Safari 有时会在打开着的网页里把扩展的脚本放进去两遍，控制台里有报错；这时按保存按钮可能没有反应，重新载入网页就好（2026-12-25 在 macOS 27.3 上看到报错，没有重现按钮失灵）。Zotero 的扩展也有这个问题，它只在刚授权以后自动重新载入。可以在按钮失灵时说一句“请重新载入网页”。
   - Firefox 的隐私窗口和容器标签页里，抓取脚本自己发的请求（引文导出、详情页）带的还是平常的 cookie，只有取 PDF 用的是那个标签页的。Zotero 的扩展也是这样。
 - [单独的文献文件](plans/ref-files.md)。做完了，等所有者试过再收尾。推后的：
