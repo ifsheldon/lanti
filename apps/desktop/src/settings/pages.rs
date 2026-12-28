@@ -99,6 +99,7 @@ fn general(s: &App, k: &Kit) -> El {
     rows.push(reopen(k));
     rows.push(recent_files(k));
     rows.push(smooth_scroll(k));
+    rows.push(arrow_key_navigation(k));
     rows.push(settings_file(s, k));
     col()
         .w_full()
@@ -131,6 +132,18 @@ fn smooth_scroll(k: &Kit) -> El {
         .build(crate::chrome::switch_kit(k.dark))
         .key("smooth-scroll-switch");
     setting(k, "smooth-scroll", t::settings_smooth_scroll(), Some(t::settings_smooth_scroll_about()), Some(switch))
+}
+
+/// Whether Up and Down glide and Left and Right turn the page (app.rs).
+fn arrow_key_navigation(k: &Kit) -> El {
+    let on = crate::app::arrow_key_navigation();
+    let switch = Switch::new(on)
+        .label(t::settings_arrow_keys())
+        .hide_label()
+        .on_toggle(move |_: &mut App| crate::app::set_arrow_key_navigation(!on))
+        .build(crate::chrome::switch_kit(k.dark))
+        .key("arrow-key-navigation-switch");
+    setting(k, "arrow-key-navigation", t::settings_arrow_keys(), Some(t::settings_arrow_keys_about()), Some(switch))
 }
 
 /// Whether the files closed last are kept and shown (recents.rs).
@@ -400,6 +413,33 @@ mod tests {
             assert!(rt.find("models-3d-switch").is_some());
             assert!(rt.find("open-3d-switch").is_none(), "auto-open hidden while 3D models are off");
             assert!(rt.find("auto-save-switch").is_some(), "beside them, the switches for a PDF's own work");
+        });
+    }
+
+    /// Arrow key navigation (`arrow-key-navigation`, default off) defaults cleanly when absent,
+    /// round-trips through settings.toml, which keeps every setting, and flags a wrong-typed value.
+    #[test]
+    fn arrow_key_navigation_config_round_trip() {
+        crate::config::with_test("version = 1\n", || {
+            assert!(!crate::app::arrow_key_navigation());
+            assert!(crate::config::problems().is_empty());
+            crate::app::set_arrow_key_navigation(true);
+            assert!(crate::app::arrow_key_navigation());
+            let saved = crate::config::export();
+            crate::config::with_test(&saved, || {
+                assert_eq!(crate::config::switch(crate::app::ARROW_KEY_NAVIGATION), Some(true));
+                assert!(crate::app::arrow_key_navigation());
+                crate::app::set_arrow_key_navigation(false);
+                let cleared = crate::config::export();
+                crate::config::with_test(&cleared, || {
+                    assert_eq!(crate::config::switch(crate::app::ARROW_KEY_NAVIGATION), Some(false));
+                    assert!(!crate::app::arrow_key_navigation());
+                });
+            });
+        });
+        crate::config::with_test("version = 1\narrow-key-navigation = \"yes\"\n", || {
+            assert!(!crate::app::arrow_key_navigation());
+            assert_eq!(crate::config::problems().len(), 1);
         });
     }
 

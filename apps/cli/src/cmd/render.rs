@@ -45,6 +45,9 @@ pub struct RenderArgs {
     /// --dark-pages), `black`, `snow`, `sepia`, or two colours, `#rrggbb/#rrggbb`.
     #[arg(long, value_name = "NAME", conflicts_with = "dark_pages", value_parser = page_color)]
     pub page_color: Option<PageTheme>,
+    /// On dark pages, turn photographs and colour figures dark too.
+    #[arg(long)]
+    pub invert_images: bool,
     /// Paper colour: `white` (default, dark with --dark-pages), `transparent`, or `#rrggbb`.
     #[arg(long, default_value = "white")]
     pub background: String,
@@ -257,7 +260,7 @@ fn raster_for(threads: usize) -> u16 {
 
 pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
     let region = a.region.as_deref().map(parse_region).transpose()?;
-    let theme = a.page_color.unwrap_or(PageTheme::from_dark(a.dark_pages));
+    let theme = a.page_color.unwrap_or(PageTheme::from_dark(a.dark_pages)).with_keep_images(!a.invert_images);
     let bg = parse_color(&a.background)?;
     // `render FILE.pdf out.png`: the second path is where the image goes, as -o would say.
     let mut common = a.common.clone();

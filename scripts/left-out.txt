@@ -30,6 +30,9 @@ scripts/sim-lock.sh
 tear
 scripts/m4-run.sh
 
+# Its tests of light page themes, which here are the finished page moved to their colours (spec 7.1).
+crates/core/tests/it/page_theme.rs
+
 # Its release service, website deployment, model releases and store signing: we release on GitHub
 # (.github/workflows/release.yml).
 .github/site

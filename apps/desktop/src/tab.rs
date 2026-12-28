@@ -137,9 +137,6 @@ impl Tab {
 
     /// Keep both cameras in step, including the one behind an inactive split.
     pub fn apply_page_theme(&mut self, default: PageTheme) -> bool {
-        if self.page_theme_override == Some(default) {
-            self.page_theme_override = None;
-        }
         let theme = self.page_theme_override.unwrap_or(default);
         let changed = self.view.page_theme != theme;
         self.view.page_theme = theme;
@@ -156,15 +153,26 @@ impl Tab {
         if per_row <= 1 {
             return Arrange::default();
         }
-        let hints = match (self.hints, &self.doc) {
+        let hints = self.layout_hints();
+        Arrange { per_row, cover: self.view.cover.unwrap_or(hints.0), r2l: self.view.r2l.unwrap_or(hints.1) }
+    }
+
+    /// Whether this document reads right to left, including in single-page view where
+    /// `arrangement(1)` leaves `Arrange::r2l` unset.
+    pub fn right_to_left(&mut self) -> bool {
+        let a = self.view.layout.arrange;
+        if a.per_row > 1 { a.r2l } else { self.view.r2l.unwrap_or_else(|| self.layout_hints().1) }
+    }
+
+    fn layout_hints(&mut self) -> (bool, bool) {
+        match (self.hints, &self.doc) {
             (Some(h), _) => h,
             (None, Some(doc)) => {
                 let info = doc.info();
                 *self.hints.insert((info.cover_alone(), info.right_to_left()))
             }
             (None, None) => (false, false),
-        };
-        Arrange { per_row, cover: self.view.cover.unwrap_or(hints.0), r2l: self.view.r2l.unwrap_or(hints.1) }
+        }
     }
 }
 

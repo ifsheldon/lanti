@@ -840,7 +840,7 @@ impl Renderer<'_> {
             // Stream reductions that wouldn't fit the decoded image cache. Night mode
             // classifies the whole source before changing its colours.
             hayro_interpret::Image::Raster(ref r)
-                if full_charge && !self.in_type3_glyph && !self.theme.is_dark()
+                if full_charge && !self.in_type3_glyph && self.theme.is_original()
                 && u64::from(r.width()) * u64::from(r.height()) > (decoded_image_budget().min(hayro_interpret::hayro_syntax::max_decoded_len()) / 3) as u64
                 && let Some((pixmap, at, bounds, quality)) = reduce::streamed(
                     r,
@@ -861,7 +861,7 @@ impl Renderer<'_> {
                 // decode only the visible source window for JPEG 2000 and large Flate images.
                 let window = if !self.ctx.recording()
                     && !self.in_type3_glyph
-                    && self.theme == crate::PageTheme::Original
+                    && self.theme.is_original()
                 {
                     let filters = r.stream().filters();
                     let is_jpx = filters.last() == Some(&hayro_interpret::hayro_syntax::Filter::JpxDecode);
@@ -906,7 +906,7 @@ impl Renderer<'_> {
                 let guard = self.global.guard.clone();
                 let mut draw =
                     |mut image: ImageData, mut alpha: Option<LumaData>, origin: (u32, u32), full_size: Option<(u32, u32)>, allow_window_resize: bool| -> Option<DecodedEntry> {
-                        let night = self.theme.is_dark() && {
+                        let night = !self.theme.is_original() && {
                             // Scanners can split one page into full-width or full-height bands.
                             // Compare with the whole crop, not with the tile being rendered.
                             let area = props.transform.determinant().abs() * local.width() * local.height();

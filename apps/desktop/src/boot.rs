@@ -100,6 +100,23 @@ pub fn scale_guess() -> f32 {
     rune::primary_display_scale().unwrap_or(2.0)
 }
 
+/// Best-effort OS dark-mode estimate before Rune creates its window (`AppleInterfaceStyle` on
+/// macOS can lag Auto appearance; elsewhere false). Rune's `Cx::system_dark()` is authoritative
+/// and re-plans on frame 0 whenever the actual window appearance differs.
+pub fn system_dark_guess() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_foundation::{NSString, NSUserDefaults};
+        NSUserDefaults::standardUserDefaults()
+            .stringForKey(&NSString::from_str("AppleInterfaceStyle"))
+            .is_some_and(|s| s.to_string().eq_ignore_ascii_case("dark"))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        false
+    }
+}
+
 /// The files the command line names. Rune's own flags and their values (`--window-script FILE`)
 /// and other options aren't, nor AppKit's defaults and their values (`-AppleLanguages "(de)"`,
 /// `-NSRequiresAquaSystemAppearance YES`: a capital after one dash), which were opened as files.
@@ -197,6 +214,7 @@ pub fn start(session_on: bool) {
     let renderer = Arc::new(crate::background::page_renderer(RENDER_BUDGET));
     let (tx, rx) = channel();
     let split = sess.as_ref().and_then(|s| s.split.clone());
+    crate::appearance::dark(system_dark_guess());
     if let Some(t) = tabs.get_mut(active) {
         t.started = true;
         // In a split, the first page renders for its pane.

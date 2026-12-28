@@ -2,24 +2,33 @@
 //! app's theme, and named so that nobody takes it for that: it changes the pages alone.
 //!
 //! One setting for every PDF and window, `page-color` in settings.toml: absent for the original,
-//! `dark`, `black`, `snow`, `sepia`, or a paper and an ink of one's own (`#e4eddb/#22301f`). As many
+//! `follow-app` for dark pages while the app is dark, `dark`, `black`, `snow`, `sepia`, or a paper and an ink of one's own (`#e4eddb/#22301f`). As many
 //! of those as one likes are kept in `page-colors`. Picked in the toolbar's View popover, Settings
 //! ▸ Reader, View ▸ Page colour and the palette; one's own are added, changed and deleted in the
 //! first two. View ▸ Use dark pages is for one document, until its tab closes (`App::set_dark_pages`); picking a
-//! colour ends that.
+//! colour ends that. `preserve-images` turned off, photographs on dark pages are inverted with them.
 
 use crate::app::App;
-use reader_core::PageTheme;
+use reader_core::{PageTheme, contrast_ratio, format_contrast_floor, improve_ink_contrast};
 use reader_i18n::t;
 use rune::{Color, El, TextEdit, Tx, col, row, text};
 use reader_view_core::tiles::solid_color;
-use rune_kit::{Button, ButtonVariant, ColorPicker, ControlSize, Hsv, Kit};
+use rune_kit::{Button, ButtonVariant, ColorPicker, ControlSize, Hsv, Kit, Switch};
 
 pub const KEY: &str = "page-color";
 pub const OWN_KEY: &str = "page-colors";
+const IMAGES_KEY: &str = "preserve-images";
+
+/// The ones with a name, as settings spell it and in the order shown; the one without colours goes
+/// with the app (`theme_of`).
+const NAMED: [(&str, Option<PageTheme>); 1 + PageTheme::NAMED.len()] = {
+    let [original, dark, black, snow, sepia] = PageTheme::NAMED;
+    [(original.0, Some(original.1)), (FOLLOW, None), (dark.0, Some(dark.1)), (black.0, Some(black.1)), (snow.0, Some(snow.1)), (sepia.0, Some(sepia.1))]
+};
+const FOLLOW: &str = "follow-app";
 
 /// Colours are numbered: the named ones, then one's own from here.
-const OWN: usize = PageTheme::NAMED.len();
+const OWN: usize = NAMED.len();
 /// How many of one's own can be added: each needs its command in the menu's table (`COMMANDS`).
 const MOST: usize = 12;
 /// The commands there are, for all that can be (`exists`).
@@ -42,6 +51,8 @@ pub struct State {
     pub changing: bool,
     paper: Picked,
     ink: Picked,
+    /// Whether the app was dark when the pages last took their colour up (`catch_up`).
+    dark: bool,
 }
 
 #[derive(Default)]
@@ -63,7 +74,7 @@ impl Picked {
 impl State {
     /// As the settings hold them.
     pub fn read() -> State {
-        let mut st = State { changing: false, paper: Picked::default(), ink: Picked::default() };
+        let mut st = State { changing: false, paper: Picked::default(), ink: Picked::default(), dark: crate::appearance::is_dark() };
         st.put(default());
         st
     }
@@ -71,7 +82,7 @@ impl State {
     fn put(&mut self, c: PageTheme) {
         let rgb = |[r, g, b, _]: [u8; 4]| [r, g, b];
         self.paper.put(rgb(c.paper()));
-        self.ink.put(rgb(c.type_color()));
+        self.ink.put(rgb(c.ink_color()));
     }
 
     fn theme(&self) -> PageTheme {
@@ -81,7 +92,7 @@ impl State {
 
 /// The setting's colour when it is one of one's own and not a name.
 fn own_chosen() -> Option<PageTheme> {
-    crate::config::string(KEY).filter(|c| PageTheme::NAMED.iter().all(|n| n.0 != c)).and_then(|c| PageTheme::parse(&c))
+    crate::config::string(KEY).filter(|c| NAMED.iter().all(|n| n.0 != c)).and_then(|c| PageTheme::parse(&c))
 }
 
 /// One's own, in the order they were added; the chosen one too if the file has it only there.
@@ -103,7 +114,7 @@ fn keep(all: &[PageTheme], n: usize) {
 fn choose(all: &[PageTheme], n: usize) {
     let value = match n {
         0 => None,
-        _ => PageTheme::NAMED.get(n).map(|c| c.0.to_string()).or_else(|| all.get(n - OWN).map(|c| c.custom_code())),
+        _ => NAMED.get(n).map(|c| c.0.to_string()).or_else(|| all.get(n - OWN).map(|c| c.custom_code())),
     };
     crate::config::set(KEY, value);
 }
@@ -112,13 +123,46 @@ fn choose(all: &[PageTheme], n: usize) {
 fn chosen() -> usize {
     match own_chosen() {
         Some(c) => OWN + own().iter().position(|o| *o == c).unwrap_or(0),
-        None => crate::config::string(KEY).and_then(|name| PageTheme::NAMED.iter().position(|n| n.0 == name)).unwrap_or(0),
+        None => crate::config::string(KEY).and_then(|name| NAMED.iter().position(|n| n.0 == name)).unwrap_or(0),
     }
+}
+
+/// A named one's colours.
+fn theme_of(n: usize) -> PageTheme {
+    NAMED[n].1.unwrap_or_else(|| PageTheme::from_dark(crate::appearance::is_dark()))
 }
 
 /// What a document opens in.
 pub fn default() -> PageTheme {
-    own_chosen().unwrap_or_else(|| PageTheme::NAMED[chosen()].1)
+    own_chosen().unwrap_or_else(|| theme_of(chosen())).with_keep_images(keep_images())
+}
+
+/// Whether photographs keep their colours on dark pages; off, they are inverted too.
+pub fn keep_images() -> bool {
+    crate::config::switch(IMAGES_KEY).unwrap_or(true)
+}
+
+pub fn set_keep_images(s: &mut App, keep: bool, tx: &mut Tx) {
+    crate::config::set(IMAGES_KEY, (!keep).then_some(false));
+    s.apply_page_theme_default();
+    tx.instant();
+}
+
+/// The app turned light or dark since the pages took their colour up: they do so again in the
+/// frame that shows it. Every window looks for itself, whoever changed it (the system, Settings).
+pub fn catch_up(s: &App) -> Option<El> {
+    let dark = crate::appearance::is_dark();
+    (dark != s.page_color.dark).then(|| {
+        rune::el().key(format!("page-colour-follows-{dark}")).absolute(0.0, 0.0).size(0.0, 0.0).a11y_hidden().on_mount(|s: &mut App, tx: &mut Tx| {
+            s.apply_page_theme_default();
+            tx.instant();
+        })
+    })
+}
+
+/// The pages have the colour that goes with the app as it is.
+pub fn caught_up(s: &mut App) {
+    s.page_color.dark = crate::appearance::is_dark();
 }
 
 /// How many colours there are now.
@@ -128,12 +172,13 @@ pub fn count() -> usize {
 
 /// Colour `n`'s id, and its command's ("page-colour-sepia", "page-colour-custom-1").
 pub fn id(n: usize) -> String {
-    PageTheme::NAMED.get(n).map_or_else(|| format!("custom-{}", n + 1 - OWN), |c| c.0.to_string())
+    NAMED.get(n).map_or_else(|| format!("custom-{}", n + 1 - OWN), |c| c.0.to_string())
 }
 
 pub fn name(n: usize) -> &'static str {
-    match PageTheme::NAMED.get(n).map(|c| c.0) {
+    match NAMED.get(n).map(|c| c.0) {
         Some("original") => t::page_colour_original(),
+        Some(FOLLOW) => t::page_appearance_follow_app(),
         Some("dark") => t::reading_theme_dark(),
         Some("black") => t::page_colour_black(),
         Some("snow") => t::page_colour_snow(),
@@ -144,7 +189,7 @@ pub fn name(n: usize) -> &'static str {
 
 /// The settings changed: the chosen one's colours as they hold them.
 pub fn reread(s: &mut App) {
-    let c = default();
+    let c = default().with_keep_images(true);
     if s.page_color.theme() != c {
         s.page_color.put(c);
     }
@@ -160,7 +205,7 @@ pub fn set(s: &mut App, n: usize, tx: &mut Tx) {
 /// after it as pale in another hue (the golden angle on, so that no two are near).
 fn add(s: &mut App, tx: &mut Tx) {
     let mut all = own();
-    let [paper, ink] = [START.paper(), START.type_color()].map(|[r, g, b, _]| Hsv::from_srgb8([r, g, b]));
+    let [paper, ink] = [START.paper(), START.ink_color()].map(|[r, g, b, _]| Hsv::from_srgb8([r, g, b]));
     let turned = |c: Hsv, n: usize| Hsv::new(c.h + 137.5 * n as f32, c.s, c.v).to_srgb8();
     let fresh = (0..=all.len()).map(|n| if n == 0 { START } else { PageTheme::new(turned(paper, n), turned(ink, n)) }).find(|c| !all.contains(c));
     all.push(fresh.unwrap_or(START));
@@ -190,6 +235,12 @@ fn change(s: &mut App) {
         all[n - OWN] = s.page_color.theme();
         keep(&all, n);
         s.apply_page_theme_default();
+        // What was drawn in the colours on the way here isn't asked for again.
+        for tab in &s.tabs {
+            if let Some(doc) = tab.doc.as_ref().filter(|_| tab.view.page_theme.is_custom()) {
+                s.renderer.forget_other_custom_themes(doc.id(), tab.view.page_theme);
+            }
+        }
     }
 }
 
@@ -212,7 +263,7 @@ pub fn is_on(s: &App, n: usize) -> bool {
 /// The one the page being read is in: its own (dark pages for this document) or the settings'.
 fn shown(s: &App) -> usize {
     match s.tab().and_then(|t| t.page_theme_override) {
-        Some(own) => PageTheme::NAMED.iter().position(|n| n.1 == own).unwrap_or(0),
+        Some(own) => NAMED.iter().position(|n| n.1 == Some(own.with_keep_images(true))).unwrap_or(0),
         None => chosen(),
     }
 }
@@ -221,14 +272,14 @@ fn shown(s: &App) -> usize {
 /// colours' swatches), and after them one that adds another.
 fn cards(s: &App, k: &Kit, now: usize) -> El {
     let own = own();
-    let of = |n: usize| match PageTheme::NAMED.get(n) {
-        Some(c) => c.1,
+    let of = |n: usize| match NAMED.get(n) {
+        Some(_) => theme_of(n),
         // Follows the pickers as they are dragged.
         None if n == now => s.page_color.theme(),
         None => own[n - OWN],
     };
     let shape = |on: bool, fill: Color, inside: El, label: El| {
-        let paper = row().w_full().h(40.0).center_y().justify_center().radius(6.0).fill(fill).border(1.0, k.c.border_base).child(inside);
+        let paper = row().w_full().h(40.0).center_y().justify_center().radius(6.0).clip_rounded(6.0).fill(fill).border(1.0, k.c.border_base).child(inside);
         col()
             .w(CARD)
             .gap(4.0)
@@ -241,7 +292,7 @@ fn cards(s: &App, k: &Kit, now: usize) -> El {
     let mut all: Vec<El> = (0..OWN + own.len())
         .map(|n| {
             let (on, theme) = (n == now, of(n));
-            let sample = text(SAMPLE).font(k.ty.ui_medium).color(solid_color(Some(theme.type_color())));
+            let sample = if NAMED.get(n).is_some_and(|c| c.1.is_none()) { halves(k) } else { sample(k, SAMPLE, theme) };
             let label = text(name(n)).font(k.ty.small).color(if on { k.c.text_base } else { k.c.text_muted }).truncate();
             shape(on, solid_color(Some(theme.paper())), sample, label)
                 .key(format!("page-colour-{}", id(n)))
@@ -263,6 +314,38 @@ fn cards(s: &App, k: &Kit, now: usize) -> El {
         rows = rows.child(row().gap(GAP).children(all.by_ref().take(3).collect::<Vec<_>>()));
     }
     rows
+}
+
+fn sample(k: &Kit, letters: &str, theme: PageTheme) -> El {
+    text(letters).font(k.ty.ui_medium).color(solid_color(Some(theme.ink_color())))
+}
+
+/// The card of the one that goes with the app: a letter on each of its two.
+fn halves(k: &Kit) -> El {
+    let (first, second) = SAMPLE.split_at(1);
+    let half = |letter: &str, theme: PageTheme| row().grow(1.0).h_full().center_y().justify_center().fill(solid_color(Some(theme.paper()))).child(sample(k, letter, theme));
+    row().w_full().h_full().child(half(first, PageTheme::Original)).child(half(second, PageTheme::Night))
+}
+
+/// Under the pickers while the type is hard to read on the paper: how hard, and a way out.
+fn contrast(s: &App, k: &Kit) -> Option<El> {
+    let rgb = |[r, g, b, _]: [u8; 4]| [r, g, b];
+    let theme = s.page_color.theme();
+    let (paper, ink) = (rgb(theme.paper()), rgb(theme.ink_color()));
+    let ratio = contrast_ratio(paper, ink);
+    (ratio < PageTheme::MIN_CONTRAST).then(|| {
+        let improve = Button::new(t::page_colours_improve())
+            .variant(ButtonVariant::Neutral)
+            .control_size(ControlSize::Small)
+            .on_press(move |s: &mut App| {
+                s.page_color.put(PageTheme::new(paper, improve_ink_contrast(paper, ink)));
+                change(s);
+            })
+            .build(k)
+            .key("page-colour-improve");
+        let words = text(t::page_colours_low_contrast(format_contrast_floor(ratio))).font(k.ty.small.features(crate::chrome::TNUM)).color(k.c.text_muted).wrap().w_full();
+        col().key("page-colour-contrast").w_full().gap(6.0).items_start().child(words).child(improve)
+    })
 }
 
 /// The two colours of the chosen one of one's own, each picker `w` wide.
@@ -300,17 +383,26 @@ pub fn section(s: &App, k: &Kit) -> El {
             .build(k)
             .key("page-colour-change");
         let buttons = row().w(W).justify_between().child(change).child(delete_button(k));
-        col().gap(8.0).child(buttons).children(changing.then(|| pickers(s, k, (W - 16.0) / 2.0, 16.0)))
+        col().w(W).gap(8.0).child(buttons).children(changing.then(|| pickers(s, k, (W - 16.0) / 2.0, 16.0))).children(changing.then(|| contrast(s, k)).flatten())
     });
     col().gap(8.0).child(text(t::page_colour()).font(k.ty.small).color(k.c.text_muted)).child(cards(s, k, now)).children(own)
 }
 
-/// Settings ▸ Reader's rows: the colours, and under them the two of one's own while it is on.
+/// Settings ▸ Reader's rows: the colours, under them the two of one's own while it is on, and
+/// whether photographs keep theirs.
 pub fn settings(s: &App, k: &Kit) -> Vec<El> {
     let now = chosen();
     let mut rows = vec![crate::settings::setting(k, "page-colour", t::page_colour(), Some(t::page_colour_about()), Some(cards(s, k, now)))];
     if now >= OWN {
-        rows.push(col().key("page-colour-change").w_full().py(12.0).gap(12.0).items_start().child(pickers(s, k, 220.0, 24.0)).child(delete_button(k)));
+        rows.push(col().key("page-colour-change").w_full().py(12.0).gap(12.0).items_start().child(pickers(s, k, 220.0, 24.0)).children(contrast(s, k)).child(delete_button(k)));
     }
+    let on = keep_images();
+    let switch = Switch::new(on)
+        .label(t::keep_image_colours())
+        .hide_label()
+        .on_toggle_tx(move |s: &mut App, tx: &mut Tx| set_keep_images(s, !on, tx))
+        .build(crate::chrome::switch_kit(k.dark))
+        .key("keep-image-colours-switch");
+    rows.push(crate::settings::setting(k, "keep-image-colours", t::keep_image_colours(), Some(t::keep_image_colours_about()), Some(switch)));
     rows
 }

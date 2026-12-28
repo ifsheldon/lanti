@@ -2,8 +2,8 @@
 //! borderless column grid stay in the table so no header or trailing groups are dropped in
 //! Markdown or XLSX, while wide prose between two separate tables does not merge them.
 
-use reader_core::{CancelToken, Document};
-use reader_export::{Block, CellSpan, Format, Options, Pass, TableMethod, Tables, export, flow, page_tables, plain};
+use reader_core::{CancelToken, Document, OcrLine, OcrPage, OcrWord, Quad, Rect};
+use reader_export::{Block, CellSpan, Format, Options, Pass, TableMethod, Tables, export, flow, page_tables, plain, table_cells};
 #[cfg(feature = "xlsx")]
 use reader_export::Sheets;
 
@@ -2484,4 +2484,639 @@ fn hybrid_two_line_header_with_numbers_and_years_stays_header() {
     ] {
         assert!(md.lines().any(|l| l.trim() == want), "missing `{want}`:\n{md}");
     }
+}
+
+/// A real bug's guard: a CV's dates, set at the right of each job's title, came out together after
+/// the last job. A margin note beside wrapped text stays out of the sentence.
+#[test]
+fn dates_beside_a_title_stay_with_it_and_margin_notes_out_of_the_text() {
+    let run_md = |tag: &str, c: &str| {
+        let (doc, path) = open_temp(tag, &page_pdf(c));
+        let mut buf = Vec::new();
+        export(&doc, &[0], &Options::default(), None, &CancelToken::new(), &mut buf).unwrap();
+        let _ = std::fs::remove_file(path);
+        String::from_utf8(buf).unwrap()
+    };
+    let mut c = String::new();
+    for (y, title, dates, did) in [
+        (700.0, "Maths Teacher, Greenfield College", "2018 - 2024", "Taught maths to classes of 30 to 35 students aged 13 to 17 for six years."),
+        (674.0, "Data Volunteer, Lagos Food Bank", "2023 - 2024", "Cleaned donation records and produced a monthly dashboard for the board."),
+    ] {
+        text_at_size(&mut c, 10.0, 60.0, y, title);
+        text_at_size(&mut c, 10.0, 490.0, y, dates);
+        text_at_size(&mut c, 10.0, 60.0, y - 13.0, did);
+    }
+    let md = run_md("job-dates", &c);
+    assert!(md.contains("Greenfield College 2018 - 2024\n"), "{md}");
+    assert!(md.contains("Lagos Food Bank 2023 - 2024\n"), "{md}");
+
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 60.0, 700.0, "The committee met to review the plan, and the chair then asked each region to");
+    text_at_size(&mut c, 10.0, 60.0, 687.0, "go ahead, provided that the costs stay within the budget agreed last year in");
+    text_at_size(&mut c, 10.0, 440.0, 687.0, "See page 4");
+    text_at_size(&mut c, 10.0, 60.0, 674.0, "Tallinn and Lagos. The board will publish a short summary in the autumn.");
+    let md = run_md("margin-note", &c);
+    assert!(md.contains("last year in Tallinn and Lagos"), "{md}");
+}
+
+fn run_markdown(tag: &str, content: &str) -> String {
+    let (doc, path) = open_temp(tag, &page_pdf(content));
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &CancelToken::new(), &mut buf).unwrap();
+    let _ = std::fs::remove_file(path);
+    String::from_utf8(buf).unwrap()
+}
+
+#[test]
+fn last_line_aside_joins_with_whole_block_and_all_or_none_rejects_trailing_column() {
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 60.0, 700.0, "Globale Nummer:");
+    text_at_size(&mut c, 10.0, 430.0, 700.0, "12345");
+    text_at_size(&mut c, 10.0, 60.0, 687.0, "Name:");
+    text_at_size(&mut c, 10.0, 330.0, 687.0, "Lieferant GmbH");
+    let md = run_markdown("invoice-last-line", &c);
+    assert!(md.contains("Globale Nummer: 12345"), "{md}");
+    assert!(md.contains("Name: Lieferant GmbH"), "{md}");
+
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 60.0, 700.0, "Name:");
+    text_at_size(&mut c, 10.0, 300.0, 700.0, "ACME");
+    text_at_size(&mut c, 10.0, 60.0, 687.0, "City:");
+    text_at_size(&mut c, 10.0, 420.0, 687.0, "Berlin");
+    text_at_size(&mut c, 10.0, 420.0, 674.0, "Germany");
+    let md = run_markdown("invoice-all-or-none", &c);
+    assert!(!md.contains("Name: ACME"), "{md}");
+    assert!(!md.contains("City: Berlin"), "{md}");
+    assert!(md.contains("ACME") && md.contains("Germany"), "{md}");
+}
+
+/// A real bug's guard: with a place over the dates at the right, both came out after the last job.
+/// Two addresses side by side stay apart.
+#[test]
+fn a_place_over_the_dates_stays_with_its_job_and_addresses_apart() {
+    let mut c = String::new();
+    // Set flush right by hand: Helvetica's widths at 10 pt.
+    for (y, company, place, title, dates, did) in [
+        (700.0, "Northwind", (505.6, "Tallinn"), "Engineer", (481.6, "2016 - 2020"), "Built the billing service and moved it to a new data centre in the spring."),
+        (661.0, "Lucena Research", (470.5, "Lagos, Nigeria"), "Data Scientist", (427.7, "Summer 2012 and 2013"), "Tested trading strategies and wrote the reports for the board each month."),
+    ] {
+        text_at_size(&mut c, 10.0, 60.0, y, company);
+        text_at_size(&mut c, 10.0, place.0, y, place.1);
+        text_at_size(&mut c, 10.0, 60.0, y - 13.0, title);
+        text_at_size(&mut c, 10.0, dates.0, y - 13.0, dates.1);
+        text_at_size(&mut c, 10.0, 60.0, y - 26.0, did);
+    }
+    let md = run_markdown("place-over-dates", &c);
+    for row in ["Northwind Tallinn", "Engineer 2016 - 2020", "Lucena Research Lagos, Nigeria", "Data Scientist Summer 2012 and 2013"] {
+        assert!(md.contains(row), "missing `{row}`:\n{md}");
+    }
+
+    // In a list, the points under the job stay under it.
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 60.0, 700.0, "- Northwind");
+    text_at_size(&mut c, 10.0, 505.6, 700.0, "Tallinn");
+    text_at_size(&mut c, 10.0, 70.0, 687.0, "Engineer");
+    text_at_size(&mut c, 10.0, 481.6, 687.0, "2016 - 2020");
+    text_at_size(&mut c, 10.0, 80.0, 674.0, "- Built the billing service and moved it to a new data centre.");
+    text_at_size(&mut c, 10.0, 80.0, 661.0, "- Led a team of four engineers through two audits.");
+    let md = run_markdown("place-over-dates-list", &c);
+    assert!(md.contains("- Northwind Tallinn Engineer 2016 - 2020\n  - Built") && md.contains("\n  - Led"), "{md}");
+
+    let mut c = String::new();
+    for (y, from, to) in [(700.0, "Northwind", "Harbour Freight"), (687.0, "Long Street 12, Tallinn 10115", "Marina Road 4, Lagos")] {
+        text_at_size(&mut c, 10.0, 60.0, y, from);
+        text_at_size(&mut c, 10.0, 330.0, y, to);
+    }
+    let md = run_markdown("two-addresses", &c);
+    assert!(!md.contains("Northwind Harbour"), "{md}");
+}
+
+#[test]
+fn preceding_wrapped_description_stays_one_paragraph_and_jobs_keep_dates() {
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 60.0, 730.0, "Senior Data Analyst, Northwind Systems");
+    text_at_size(&mut c, 10.0, 500.0, 730.0, "2020 - 2024");
+    text_at_size(&mut c, 10.0, 60.0, 717.0, "Built forecasting models for regional sales and presented weekly results to the board.");
+    text_at_size(&mut c, 10.0, 60.0, 704.0, "They also prepared weekly labs for new analysts.");
+    text_at_size(&mut c, 10.0, 60.0, 691.0, "Research Assistant, Baltic Institute");
+    text_at_size(&mut c, 10.0, 500.0, 691.0, "2017 - 2019");
+    text_at_size(&mut c, 10.0, 60.0, 678.0, "Collected survey data and maintained the project database.");
+    let md = run_markdown("wrapped-desc-dates", &c);
+    assert!(md.contains("Northwind Systems 2020 - 2024\n"), "{md}");
+    assert!(md.contains("Baltic Institute 2017 - 2019\n"), "{md}");
+    assert!(md.contains("to the board. They also prepared weekly labs"), "{md}");
+}
+
+#[test]
+fn heading_with_multi_token_percent_aside_keeps_heading_level() {
+    let mut c = String::new();
+    text_at_size(&mut c, 12.0, 50.0, 720.0, "1. Growth");
+    text_at_size(&mut c, 10.0, 400.0, 720.0, "YoY 12%");
+    text_at_size(&mut c, 10.0, 50.0, 705.0, "Revenue grew across every region during the quarter.");
+    text_at_size(&mut c, 12.0, 50.0, 680.0, "2. Outlook");
+    text_at_size(&mut c, 10.0, 50.0, 665.0, "Margins should hold steady through the coming year.");
+    let md = run_markdown("heading-pct-aside", &c);
+    assert!(md.lines().any(|l| l.starts_with('#') && l.contains("1. Growth YoY 12%")), "{md}");
+    assert!(md.contains("## 1. Growth YoY 12%") || md.contains("# 1. Growth YoY 12%"), "{md}");
+}
+
+#[test]
+fn asides_reject_unsafe_layouts_and_accept_slash_dates() {
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 60.0, 700.0, "Alpha:");
+    text_at_size(&mut c, 10.0, 60.0, 674.0, "Gamma:");
+    text_at_size(&mut c, 10.0, 420.0, 700.0, "2020");
+    text_at_size(&mut c, 10.0, 60.0, 687.0, "Beta:");
+    let md = run_markdown("non-monotonic-stream", &c);
+    assert!(!md.contains("Alpha: 2020"), "{md}");
+    assert!(md.find("Alpha").unwrap() < md.find("Gamma").unwrap(), "{md}");
+
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 40.0, 700.0, "Label:");
+    text_at_size(&mut c, 10.0, 220.0, 700.0, "Revenue increased steadily across every region during the quarter.");
+    text_at_size(&mut c, 10.0, 40.0, 687.0, "Value:");
+    let md = run_markdown("two-col-sentence", &c);
+    assert!(!md.contains("Label: Revenue"), "{md}");
+    assert!(md.contains("Revenue increased steadily"), "{md}");
+
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 40.0, 700.0, "Name:");
+    text_at_size(&mut c, 10.0, 300.0, 700.0, "Section");
+    text_at_size(&mut c, 10.0, 40.0, 687.0, "Date:");
+    text_at_size(&mut c, 10.0, 300.0, 678.0, "Body line one stays in column two.");
+    text_at_size(&mut c, 10.0, 300.0, 664.0, "Body line two stays in column two.");
+    let md = run_markdown("two-col-heading", &c);
+    assert!(!md.contains("Name: Section"), "{md}");
+    assert!(md.contains("Body line one stays"), "{md}");
+
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 40.0, 700.0, "Name:");
+    text_at_size(&mut c, 48.0, 300.0, 700.0, "APPROVED");
+    text_at_size(&mut c, 10.0, 40.0, 687.0, "Date:");
+    let md = run_markdown("font-mismatch", &c);
+    assert!(!md.contains("Name: APPROVED"), "{md}");
+
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 60.0, 700.0, "Analyst, Example Corp");
+    text_at_size(&mut c, 10.0, 490.0, 700.0, "01/2024");
+    text_at_size(&mut c, 10.0, 60.0, 687.0, "Led research projects and prepared quarterly reports for the board.");
+    let md = run_markdown("slash-date", &c);
+    assert!(md.contains("Example Corp 01/2024"), "{md}");
+
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 60.0, 700.0, "The project covered non-");
+    text_at_size(&mut c, 10.0, 440.0, 700.0, "see note 3");
+    text_at_size(&mut c, 10.0, 60.0, 687.0, "European countries and regions in detail.");
+    let md = run_markdown("hyphen-aside", &c);
+    assert!(!md.contains("non- see note 3"), "{md}");
+    assert!(md.contains("see note 3"), "{md}");
+    assert!(md.contains("European"), "{md}");
+}
+
+#[test]
+fn joined_aside_keeps_wrapped_prose_and_rejected_marker_in_place() {
+    // Wrapped prose before an unjoined bullet and an indented joined line stays one paragraph and
+    // the bullet keeps its indented line; the nested bullet stays nested.
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 60.0, 730.0, "The regional team reviewed every contract in the");
+    text_at_size(&mut c, 10.0, 60.0, 717.0, "Tallinn office prepared a summary for the board.");
+    text_at_size(&mut c, 10.0, 60.0, 704.0, "- Northwind");
+    text_at_size(&mut c, 10.0, 70.0, 691.0, "Engineer");
+    text_at_size(&mut c, 10.0, 420.0, 691.0, "2016 - 2020");
+    text_at_size(&mut c, 10.0, 80.0, 678.0, "- Built the billing service and moved it to a new data centre.");
+    let md = run_markdown("prose-before-bullet-joined", &c);
+
+    assert!(md.contains("every contract in the Tallinn office prepared a summary for the board"), "{md}");
+    assert!(md.contains("- Northwind Engineer 2016 - 2020"), "{md}");
+    assert!(md.contains("  - Built the billing service"), "{md}");
+
+    // A rejected mid-paragraph numbered marker under wrapped prose stays prose when the line
+    // below it joins its aside; it must not become an ordered list item.
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 60.0, 730.0, "We discussed item pricing and delivery with the");
+    text_at_size(&mut c, 10.0, 60.0, 717.0, "Tallinn team across the quarter for the plan");
+    text_at_size(&mut c, 10.0, 60.0, 704.0, "4. Summary");
+    text_at_size(&mut c, 10.0, 70.0, 691.0, "Engineer");
+    text_at_size(&mut c, 10.0, 420.0, 691.0, "2016 - 2020");
+    text_at_size(&mut c, 10.0, 70.0, 678.0, "- Follow-up");
+    let md = run_markdown("prose-before-rejected-marker-joined", &c);
+
+    assert!(md.contains("We discussed item pricing and delivery with the Tallinn team across the quarter"), "{md}");
+    assert!(md.contains("Engineer 2016 - 2020"), "{md}");
+    assert!(!md.lines().any(|l| l.trim_start().starts_with("4. ")), "{md}");
+}
+
+#[test]
+fn three_line_bullet_item_keeps_all_lines_and_nested_bullets() {
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 60.0, 730.0, "- Northwind");
+    text_at_size(&mut c, 10.0, 505.6, 730.0, "Tallinn");
+    text_at_size(&mut c, 10.0, 70.0, 717.0, "Engineer");
+    text_at_size(&mut c, 10.0, 481.6, 717.0, "2016 - 2020");
+    text_at_size(&mut c, 10.0, 70.0, 704.0, "Platform team");
+    text_at_size(&mut c, 10.0, 80.0, 691.0, "- Built the billing service and moved it to a new data centre.");
+    text_at_size(&mut c, 10.0, 80.0, 678.0, "- Led a team of four engineers through two audits.");
+    let md = run_markdown("three-line-bullet-dates", &c);
+
+    assert!(md.contains("- Northwind Tallinn Engineer 2016 - 2020 Platform team"), "{md}");
+    assert!(md.contains("  - Built the billing service"), "{md}");
+    assert!(md.contains("  - Led a team of four engineers"), "{md}");
+}
+
+#[test]
+fn matching_right_edge_column_heading_still_blocks_join() {
+    // The right column below the heading is justified: all its lines share x0 and x1, and its x1
+    // matches the heading's x1. The heading must still be treated as a column heading, not a job
+    // aside.
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 60.0, 700.0, "Name:");
+    text_at_size(&mut c, 10.0, 300.0, 700.0, "Col 1234");
+    text_at_size(&mut c, 10.0, 60.0, 687.0, "Date:");
+    text_at_size(&mut c, 10.0, 300.0, 678.0, "Col 5678");
+    text_at_size(&mut c, 10.0, 300.0, 664.0, "Col 2468");
+    let md = run_markdown("matching-right-edge-creates-column", &c);
+
+    assert!(!md.contains("Name: Col 1234"), "{md}");
+    assert!(md.contains("Col 5678") && md.contains("Col 2468"), "{md}");
+}
+
+#[test]
+fn multi_line_columns_prose_and_addresses_stay_apart() {
+    // A 3-line flush-right column is not joined row by row.
+    let mut c = String::new();
+    for (y, left, right) in [
+        (730.0, "Location one:", "Region 1"),
+        (717.0, "Location two:", "Region 2"),
+        (704.0, "Location three:", "Region 3"),
+    ] {
+        text_at_size(&mut c, 10.0, 60.0, y, left);
+        text_right_size(&mut c, 10.0, 520.0, y, right);
+    }
+    let md = run_markdown("three-line-column", &c);
+
+    for l in ["Location one:", "Location two:", "Location three:"] {
+        assert!(!md.contains(&format!("{l} Region")), "{md}");
+    }
+
+    // A 2-line justified right-hand prose column (both edges aligned, long lines) is not joined.
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 60.0, 700.0, "Department:");
+    text_at_size(&mut c, 10.0, 300.0, 700.0, "Region 1 covers every area");
+    text_at_size(&mut c, 10.0, 60.0, 687.0, "Office:");
+    text_at_size(&mut c, 10.0, 300.0, 687.0, "Region 2 covers every area");
+    let md = run_markdown("two-line-justified-prose", &c);
+
+    assert!(!md.contains("Department: Region 1"), "{md}");
+    assert!(!md.contains("Office: Region 2"), "{md}");
+
+    // Two flush-right address blocks over a full-width letter greeting stay apart.
+    let mut c = String::new();
+    text_at_size(&mut c, 10.0, 60.0, 730.0, "Northwind");
+    text_right_size(&mut c, 10.0, 540.0, 730.0, "Harbour Freight");
+    text_at_size(&mut c, 10.0, 60.0, 717.0, "Long Street 12, Tallinn 10115");
+    text_right_size(&mut c, 10.0, 540.0, 717.0, "Marina Road 4, Lagos");
+    text_at_size(&mut c, 10.0, 60.0, 704.0, "Dear Hiring Manager, thank you for reviewing my application and portfolio.");
+    let md = run_markdown("two-line-addresses-greeting", &c);
+
+    assert!(!md.contains("Northwind Harbour"), "{md}");
+    assert!(!md.contains("Long Street 12, Tallinn 10115 Marina"), "{md}");
+    assert!(md.contains("Dear Hiring Manager, thank you for reviewing my application"), "{md}");
+}
+
+#[test]
+fn page_numbers_with_two_years_are_still_rejected_while_year_ranges_join() {
+    for (tag, aside, joined) in [
+        ("page-year-range", "Page 2012 of 2013", false),
+        ("seite-year-range", "Seite 1998 von 2005", false),
+        ("bare-year-range", "2012 of 2013", false),
+        ("summer-year-range", "Summer 2012 and 2013", true),
+    ] {
+        let mut c = String::new();
+        text_at_size(&mut c, 10.0, 60.0, 700.0, "Analyst, Example Corp");
+        text_at_size(&mut c, 10.0, 430.0, 700.0, aside);
+        text_at_size(&mut c, 10.0, 60.0, 687.0, "Led research projects and prepared quarterly reports for the board.");
+        let md = run_markdown(tag, &c);
+
+        let joined_text = format!("Example Corp {aside}");
+        assert_eq!(md.contains(&joined_text), joined, "{aside}: {md}");
+        assert!(md.contains(aside), "{aside} lost: {md}");
+    }
+}
+
+/// Spans on a table grid: every one inside the grid, none covering the same cell twice.
+fn assert_disjoint_spans(rows: usize, cols: usize, spans: &[CellSpan]) {
+    let mut occupied = vec![false; rows * cols];
+    for s in spans {
+        assert!(s.rows > 0 && s.cols > 0, "degenerate span {s:?}");
+        assert!(s.row + s.rows <= rows && s.col + s.cols <= cols, "span {s:?} outside {rows}x{cols}");
+        for r in s.row..s.row + s.rows {
+            for c in s.col..s.col + s.cols {
+                let k = r * cols + c;
+                assert!(!occupied[k], "span {s:?} overlaps cell ({r}, {c})");
+                occupied[k] = true;
+            }
+        }
+    }
+}
+
+#[test]
+fn grouped_header_spans_are_disjoint_and_both_headings_survive() {
+    // A hybrid table whose group row has two adjacent phrases over two columns each; the second
+    // phrase could expand left into the first phrase's cleared tail and overlap its span.
+    let mut c = String::from("0.8 w\n30 730 m 650 730 l S\n30 560 m 650 560 l S\n");
+    for (x, head) in [(40.0, "Item"), (160.0, "A"), (260.0, "B"), (360.0, "C"), (460.0, "D"), (560.0, "E")] {
+        text_at_size(&mut c, 10.0, x, 712.0, head);
+    }
+    for (y, label, vals) in [
+        (685.0, "Alpha", ["10", "20", "30", "40", "50"]),
+        (665.0, "Beta", ["11", "21", "31", "41", "51"]),
+        (645.0, "Gamma", ["12", "22", "32", "42", "52"]),
+    ] {
+        text_at_size(&mut c, 10.0, 40.0, y, label);
+        for (k, v) in vals.iter().enumerate() {
+            text_at_size(&mut c, 10.0, 160.0 + 100.0 * k as f32, y, v);
+        }
+    }
+    // Group One spans columns A..B, Group Two columns C..D, leaving E empty so the second phrase
+    // also widens right and keeps its centre.
+    text_at_size(&mut c, 10.0, 190.0, 625.0, "Group");
+    text_at_size(&mut c, 10.0, 219.8, 625.0, "One");
+    text_at_size(&mut c, 10.0, 390.0, 625.0, "Group");
+    text_at_size(&mut c, 10.0, 419.8, 625.0, "Two");
+    text_at_size(&mut c, 10.0, 40.0, 605.0, "Delta");
+    for (k, v) in ["13", "23", "33", "43", "53"].iter().enumerate() {
+        text_at_size(&mut c, 10.0, 160.0 + 100.0 * k as f32, 605.0, v);
+    }
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let cancel = CancelToken::new();
+
+    let geoms = page_tables(&doc, 0, &cancel).unwrap();
+    assert_eq!(geoms.len(), 1, "expected one hybrid table: {geoms:?}");
+    assert_eq!(geoms[0].xs.len(), 7, "six columns expected: {:?}", geoms[0].xs);
+    assert_disjoint_spans(geoms[0].ys.len() - 1, geoms[0].xs.len() - 1, &geoms[0].spans);
+
+    let pass = Pass::sample(&doc, &cancel).unwrap();
+    let f = flow(&doc, &[0], &pass, &cancel).unwrap();
+    let tables: Vec<_> = f
+        .blocks
+        .iter()
+        .filter_map(|b| match &b.block {
+            Block::Table { rows, spans, .. } => Some((rows, spans)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tables.len(), 1, "expected one table: {tables:?}");
+    let (rows, spans) = tables[0];
+    let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
+    assert_disjoint_spans(rows.len(), cols, spans);
+    let cells: Vec<String> = table_cells(rows, spans).cells.into_iter().map(|c| c.text).collect();
+    assert!(cells.iter().any(|t| t == "Group One"), "group heading One lost: {cells:?}");
+    assert!(cells.iter().any(|t| t == "Group Two"), "group heading Two lost: {cells:?}");
+
+    for mode in [Tables::Auto, Tables::Stream] {
+        let opts = Options { format: Format::Markdown, tables: mode, ..Default::default() };
+        let mut buf = Vec::new();
+        export(&doc, &[0], &opts, None, &cancel, &mut buf).unwrap();
+        let md = String::from_utf8(buf).unwrap();
+        assert!(md.contains("Group One") && md.contains("Group Two"), "{mode:?} lost a group heading:\n{md}");
+    }
+
+    #[cfg(feature = "docx")]
+    {
+        let opts = Options { format: Format::Docx, ..Default::default() };
+        let mut bytes = Vec::new();
+        export(&doc, &[0], &opts, None, &cancel, &mut bytes).unwrap();
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let xml = std::io::read_to_string(zip.by_name("word/document.xml").unwrap()).unwrap();
+        assert!(xml.contains("Group One"), "docx lost Group One: {xml}");
+        assert!(xml.contains("Group Two"), "docx lost Group Two: {xml}");
+    }
+
+    #[cfg(feature = "xlsx")]
+    {
+        let opts = Options { format: Format::Xlsx, sheets: Sheets::Table, ..Default::default() };
+        let mut xlsx = Vec::new();
+        let report = export(&doc, &[0], &opts, None, &cancel, &mut xlsx).unwrap();
+        assert_eq!(report.tables.len(), 1, "xlsx should emit one table: {report:?}");
+        let (_, strings) = xlsx_parts(&xlsx);
+        assert!(strings.contains("Group One") && strings.contains("Group Two"), "xlsx lost a group heading: {strings}");
+    }
+}
+
+#[test]
+fn hybrid_unlabeled_subtotals_stay_separate_rows() {
+    // A header ruled off above an unruled body: an unlabeled line of numbers below a row whose
+    // same columns already hold numbers is a subtotal row, not a wrapped continuation.
+    let mut c = String::from("0.8 w\n30 725 m 530 725 l S\n30 705 m 530 705 l S\n");
+    for (x, head) in [(40.0, "Item"), (180.0, "Note"), (340.0, "2024"), (440.0, "2023")] {
+        text_at_size(&mut c, 10.0, x, 712.0, head);
+    }
+    for (y, cells) in [
+        (690.0, ["Held for sale", "", "-", "190"]),
+        (672.0, ["", "", "245.231", "239.644"]),
+        (654.0, ["Deferred tax", "19", "16.581", "14.251"]),
+        (636.0, ["", "", "387.674", "361.005"]),
+        (618.0, ["Balance total", "", "632.905", "600.649"]),
+    ] {
+        for (k, value) in cells.iter().enumerate() {
+            if !value.is_empty() {
+                let x = [40.0, 180.0, 340.0, 440.0][k];
+                text_at_size(&mut c, 10.0, x, y, value);
+            }
+        }
+    }
+    let doc = Document::from_bytes(page_pdf(&c), None).unwrap();
+    let cancel = CancelToken::new();
+
+    let pass = Pass::sample(&doc, &cancel).unwrap();
+    let f = flow(&doc, &[0], &pass, &cancel).unwrap();
+    let tables: Vec<_> = f
+        .blocks
+        .iter()
+        .filter_map(|b| match &b.block {
+            Block::Table { rows, .. } => Some(rows),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tables.len(), 1, "expected one hybrid table: {tables:?}");
+    let rows: Vec<Vec<&str>> = tables[0].iter().map(|r| r.iter().map(String::as_str).collect()).collect();
+    let expected: Vec<Vec<&str>> = vec![
+        vec!["Item", "Note", "2024", "2023"],
+        vec!["Held for sale", "", "-", "190"],
+        vec!["", "", "245.231", "239.644"],
+        vec!["Deferred tax", "19", "16.581", "14.251"],
+        vec!["", "", "387.674", "361.005"],
+        vec!["Balance total", "", "632.905", "600.649"],
+    ];
+    assert_eq!(rows, expected, "unlabeled subtotal rows were merged into the rows above them");
+
+    let opts = Options { format: Format::Markdown, ..Default::default() };
+    let mut buf = Vec::new();
+    export(&doc, &[0], &opts, None, &cancel, &mut buf).unwrap();
+    let md = String::from_utf8(buf).unwrap();
+    for want in [
+        "| Held for sale |  | - | 190 |",
+        "|  |  | 245.231 | 239.644 |",
+        "| Deferred tax | 19 | 16.581 | 14.251 |",
+        "|  |  | 387.674 | 361.005 |",
+    ] {
+        assert!(md.lines().any(|l| l.trim() == want), "missing `{want}` in markdown:\n{md}");
+    }
+
+    #[cfg(feature = "docx")]
+    {
+        let opts = Options { format: Format::Docx, ..Default::default() };
+        let mut bytes = Vec::new();
+        export(&doc, &[0], &opts, None, &cancel, &mut bytes).unwrap();
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let xml = std::io::read_to_string(zip.by_name("word/document.xml").unwrap()).unwrap();
+        assert_eq!(xml.matches("</w:tr>").count(), expected.len(), "docx row count differs: {xml}");
+        assert!(xml.contains("245.231") && xml.contains("239.644") && xml.contains("387.674") && xml.contains("361.005"), "docx lost a subtotal: {xml}");
+        assert!(!xml.contains("190 239.644") && !xml.contains("- 245.231"), "docx merged a subtotal into the row above: {xml}");
+    }
+
+    #[cfg(feature = "xlsx")]
+    {
+        let opts = Options { format: Format::Xlsx, sheets: Sheets::Table, ..Default::default() };
+        let mut xlsx = Vec::new();
+        let report = export(&doc, &[0], &opts, None, &cancel, &mut xlsx).unwrap();
+        assert_eq!(report.tables.len(), 1, "xlsx should emit one table: {report:?}");
+        let (sheet, _) = xlsx_parts(&xlsx);
+        assert!(sheet.contains("dimension ref=\"A1:D6\""), "expected A1:D6: {sheet}");
+        for num in ["<v>190</v>", "<v>245231</v>", "<v>239644</v>", "<v>16581</v>", "<v>14251</v>", "<v>387674</v>", "<v>361005</v>"] {
+            assert!(sheet.contains(num), "xlsx missing numeric cell `{num}`: {sheet}");
+        }
+        assert!(!sheet.contains("<v>-245.231</v>") && !sheet.contains("<v>190239.644</v>"), "xlsx merged a subtotal into the row above: {sheet}");
+    }
+}
+
+/// The Markdown of a recognised page whose lines are at `(x, y)`, 5 pt a character, its right side
+/// `tilt` higher a point across.
+fn scan_markdown(tag: &str, tilt: f32, lines: &[(f32, f32, &str)]) -> String {
+    let (doc, path) = open_temp(tag, &page_pdf(""));
+    let lines = lines
+        .iter()
+        .map(|&(x, y, text)| {
+            let mut at = x;
+            let words = text
+                .split(' ')
+                .map(|w| {
+                    let (x0, wide) = (at, 5.0 * w.len() as f32);
+                    at += wide + 5.0;
+                    let top = y - tilt * x0;
+                    OcrWord { text: w.into(), quad: Quad::from_rect(Rect::new(x0, top, x0 + wide, top + 10.0)), confidence: 1.0 }
+                })
+                .collect();
+            OcrLine { words, ..Default::default() }
+        })
+        .collect();
+    doc.set_ocr(0, OcrPage { lines, engine: "test".into(), ..Default::default() }).unwrap();
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &CancelToken::new(), &mut buf).unwrap();
+    let _ = std::fs::remove_file(path);
+    String::from_utf8(buf).unwrap()
+}
+
+fn scan_ocr_markdown(tag: &str, lines: Vec<OcrLine>) -> String {
+    let (doc, path) = open_temp(tag, &page_pdf(""));
+    doc.set_ocr(0, OcrPage { lines, engine: "test".into(), ..Default::default() }).unwrap();
+    let mut buf = Vec::new();
+    export(&doc, &[0], &Options::default(), None, &CancelToken::new(), &mut buf).unwrap();
+    let _ = std::fs::remove_file(path);
+    String::from_utf8(buf).unwrap()
+}
+
+/// A real bug's guard: a scan's dates, read with their jobs, were moved after the last job, more so
+/// when the scan was a little crooked: one row's two ends weren't at one height.
+#[test]
+fn a_scans_rows_stay_as_they_were_read() {
+    let did = "Taught maths to classes of thirty students for six years and wrote the reports for the board";
+    for tilt in [0.0, 0.0175] {
+        let md = scan_markdown(
+            "scan-rows",
+            tilt,
+            &[
+                (60.0, 100.0, "Northwind"),
+                (500.0, 100.0, "Tallinn"),
+                (60.0, 112.0, "Engineer"),
+                (480.0, 112.0, "2016 - 2020"),
+                (60.0, 124.0, did),
+                (60.0, 136.0, "Teacher, Greenfield"),
+                (480.0, 136.0, "2012 - 2016"),
+                (60.0, 148.0, did),
+            ],
+        );
+        assert_eq!(md.trim(), format!("Northwind Tallinn\n\nEngineer 2016 - 2020\n\n{did}\n\nTeacher, Greenfield 2012 - 2016\n\n{did}"), "tilt {tilt}");
+        // A row is a paragraph of its own, after a line as long too.
+        let md = scan_markdown(
+            "scan-paragraphs",
+            tilt,
+            &[(60.0, 100.0, did), (60.0, 112.0, "Data Volunteer, Lagos Food Bank and Kitchen"), (480.0, 112.0, "2012"), (60.0, 124.0, did), (60.0, 136.0, "and for the press.")],
+        );
+        assert_eq!(md.trim(), format!("{did}\n\nData Volunteer, Lagos Food Bank and Kitchen 2012\n\n{did} and for the press."), "tilt {tilt}");
+        // The end of one address and the top of the next are no row.
+        let md = scan_markdown(
+            "scan-addresses",
+            tilt,
+            &[(60.0, 100.0, "Northwind Ltd"), (60.0, 112.0, "Long Street 12"), (60.0, 124.0, "10115 Tallinn"), (330.0, 124.0, "Harbour Bank"), (330.0, 136.0, "Marina Road 4"), (330.0, 148.0, "Lagos")],
+        );
+        assert!(md.contains("10115 Tallinn\n") && md.contains("Harbour Bank Marina"), "tilt {tilt}: {md}");
+    }
+
+    // A raised footnote mark beside a wide line (its chars appended after the line's) leaves rows joined.
+    let md = scan_markdown(
+        "scan-footnote",
+        0.0,
+        &[
+            (55.0, 98.0, "1"),
+            (60.0, 100.0, did),
+            (60.0, 112.0, "Analyst"),
+            (480.0, 112.0, "2017 - 2021"),
+            (60.0, 124.0, "Engineer"),
+            (480.0, 124.0, "2018 - 2022"),
+        ],
+    );
+    assert!(md.contains("Analyst 2017 - 2021"), "{md}");
+    assert!(md.contains("Engineer 2018 - 2022"), "{md}");
+
+    // A steep diagonal watermark does not skew the tilt or join unrelated lines at different heights.
+    let flat = |x: f32, y: f32, text: &str| {
+        let mut at = x;
+        let words = text
+            .split(' ')
+            .map(|w| {
+                let (x0, wide) = (at, 5.0 * w.len() as f32);
+                at += wide + 5.0;
+                OcrWord { text: w.into(), quad: Quad::from_rect(Rect::new(x0, y, x0 + wide, y + 10.0)), confidence: 1.0 }
+            })
+            .collect();
+        OcrLine { words, ..Default::default() }
+    };
+    let watermark = OcrLine {
+        words: "WATERMARK"
+            .chars()
+            .enumerate()
+            .map(|(k, c)| {
+                let (x, y) = (180.0 + 20.0 * k as f32, 300.0 + 10.0 * k as f32);
+                OcrWord { text: c.to_string(), quad: Quad::from_rect(Rect::new(x, y, x + 5.0, y + 10.0)), confidence: 1.0 }
+            })
+            .collect(),
+        ..Default::default()
+    };
+    let md = scan_ocr_markdown(
+        "scan-watermark",
+        vec![
+            watermark,
+            flat(60.0, 100.0, "Engineer"),
+            flat(480.0, 100.0, "2016 - 2020"),
+            flat(60.0, 112.0, "Analyst"),
+            flat(480.0, 112.0, "2017 - 2021"),
+            flat(60.0, 500.0, "Left note here"),
+            flat(257.0, 600.0, "Right note here"),
+        ],
+    );
+    assert!(md.contains("Engineer 2016 - 2020"), "{md}");
+    assert!(md.contains("Analyst 2017 - 2021"), "{md}");
+    assert!(md.contains("Left note here") && md.contains("Right note here"), "{md}");
+    assert!(!md.contains("Left note here Right note here"), "{md}");
 }

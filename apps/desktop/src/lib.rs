@@ -274,6 +274,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         // paint its old paper over the live page while the GPU slot has already moved.
         let viewer = if library::hooks::home(s) { rune::el() } else { viewer::viewer(s, k, dark) };
         let body = rail::body(s, k, cx.window_size(), strip_w, cx.layout_with("body", |r| r[1]).unwrap_or(chrome::titlebar_h(text_scale)), viewer);
+        let body = body.children(page_color::catch_up(s));
         files::drop_target(root.child(body.transition(rune::Transition::none()))).children(windows::drag::line(s, k))
     };
     #[cfg(not(target_arch = "wasm32"))]
