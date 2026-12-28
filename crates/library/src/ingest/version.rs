@@ -86,15 +86,18 @@ impl Ingest<'_> {
         if let Some(pos) = find(self.lib).filter(|&p| is_item(&self.lib.items[p].dir)) {
             return Ok(pos);
         }
+        // Held: between its folder's one name and the next, an item being moved is nowhere.
+        let _held = guard::projects([self.lib.project.root.as_path()])?;
         self.catch_up();
         find(self.lib).ok_or_else(|| Error::new(ErrorKind::NoSuchItem, format!("no item {key} in the project")))
     }
 
-    /// `item` held to be written to, with the project its folder is in; and its place in the
-    /// library, which is in step with the disk again, the item read anew. One that moved to
+    /// `item` held to be written to, with the project its folder is in and the library's own; and its
+    /// place in the library, which is in step with the disk again, the item read anew. One that moved to
     /// another collection meanwhile is found there.
     pub(super) fn hold(&mut self, item: &Item) -> Result<(usize, (guard::Projects, guard::Guard))> {
-        let project = guard::projects([home(&self.lib.project, &item.dir).root.as_path()])?;
+        let own = &self.lib.project;
+        let project = guard::projects([own.root.as_path(), home(own, &item.dir).root.as_path()])?;
         self.catch_up();
         let same = |i: &Item| i.outside == item.outside && key::same(&i.key, &item.key) && i.added == item.added && is_item(&i.dir);
         let items = &self.lib.items;
