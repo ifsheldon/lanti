@@ -161,6 +161,11 @@ fn a_style_of_ones_own() {
     // Taken, it would be among one's own and never read.
     std::fs::write(p.join("huge.csl"), style("x").replace("example.org/mine", "example.org/huge") + &" ".repeat(8 << 20)).unwrap();
     assert!(!lib(&p, &root, &["style", "add", "huge.csl"]).status.success() && !ok(&p, &root, &["style", "list"]).contains("huge"));
+    // A numbered list said in English of what it has nothing for that there is an error in the style.
+    std::fs::write(p.join("num.csl"), style("").replace("<text variable=\"title\"/></layout></citation>", "<text variable=\"citation-number\"/></layout></citation><bibliography><layout><text variable=\"issue\"/></layout></bibliography>")).unwrap();
+    let o = lib(&p, &root, &["cite", "--bibliography", "--style", "num.csl"]);
+    let (list, said) = (String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    assert!(o.status.success() && list == "5\n" && said.contains("left out he2016"), "{list}{said}");
     // One put there by hand that can't be read was passed over without a word, and then "no style cut".
     let own = std::fs::read_dir(root.join("config")).unwrap().flatten().map(|e| e.path().join("styles")).find(|d| d.is_dir()).unwrap();
     std::fs::write(own.join("cut.csl"), style("x").get(..200).unwrap()).unwrap();

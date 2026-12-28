@@ -201,7 +201,9 @@ impl Sheet {
         }
     }
 
-    fn references(&self, b: Bibliography) -> List {
+    fn references(&self, mut b: Bibliography) -> List {
+        // In a style of numbers the engine says in English that there is nothing.
+        b.entries.retain(|e| !e.empty);
         let text = match self.format {
             Format::Html => self.html(&b),
             Format::Rtf => rtf(&b),
