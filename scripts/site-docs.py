@@ -255,7 +255,8 @@ def words_of(tag, root):
     if words.keys() != english.keys():
         sys.exit(f"scripts/site/{tag}.json and en.json don't have the same words: {sorted(words.keys() ^ english.keys())}")
     app = tomllib.loads((SITE.parent / "apps/desktop/Cargo.toml").read_text(encoding="utf-8"))
-    puts = {"version": app["package"]["metadata"]["release"]["published"], "start": f"{BASE}/{root}docs/start.md"}
+    # `wbr`: on a phone the address goes on after a slash, not within a word.
+    puts = {"version": app["package"]["metadata"]["release"]["published"], "start": f"{BASE}/<wbr>{root}docs/<wbr>start.md"}
     return {k: re.sub(r"\{(version|start)\}", lambda m: puts[m[1]], w) for k, w in words.items()} | {"version": puts["version"]}
 
 

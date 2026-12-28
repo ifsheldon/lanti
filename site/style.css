@@ -83,6 +83,8 @@ h1, h2 { color: var(--strong); font-weight: 600; letter-spacing: -.025em; text-w
 /* Korean breaks lines between words, as it is written with spaces; German where a word may part. */
 :lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
 :lang(de) body { hyphens: auto; }
+/* No hyphen that isn't in the command: on a phone `style search` read `style se-arch`. */
+code { hyphens: none; }
 /* A word longer than a phone is wide. */
 h1, h2 { overflow-wrap: break-word; }
 :lang(ru) :is(h1, h2) { hyphens: auto; hyphenate-limit-chars: 14 5 5; }
@@ -322,8 +324,7 @@ section.part { padding: 140px 0; }
 .docs article li + li { margin-top: 8px; }
 .docs article li::marker { color: var(--muted); }
 .docs article b { color: var(--strong); font-weight: 600; }
-/* No hyphen that isn't in the command: German sets them, and `style search` read `style se-arch` on a phone. */
-:is(.docs, .page) code { font: .88em/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; hyphens: none; }
+:is(.docs, .page) code { font: .88em/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
 :is(.docs, .page) :not(pre) > code span { white-space: nowrap; }
 /* The first of two columns has room for its longest word; with more columns a phone has none to give. */
 .docs td:first-child:nth-last-child(2) code { overflow-wrap: break-word; }
