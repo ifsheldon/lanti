@@ -3,7 +3,7 @@
 //! does, without the sidebar: a file has no collections.
 
 use crate::library::table::{self, Whose, columns};
-use crate::library::{drop_layer, kit, notice};
+use crate::library::{drop_layer, item_type, kit, notice};
 use super::{COLUMNS, Doc, SEARCH, TABLE, detail, doc, doc_mut};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
@@ -25,9 +25,10 @@ pub static ICON: Icon = Icon {
 const MENU: &str = "file-menu";
 const CONVERT: &str = "file-convert";
 
-/// The tick on an entry that is in the project, before its title.
-const MARK: f32 = 14.0;
-const MARK_GAP: f32 = 6.0;
+/// Before an entry's title, its type's icon; after it, the tick on one that is in the project.
+const LEAD_W: f32 = item_type::MARK + GAP;
+const TICK: f32 = 14.0;
+const GAP: f32 = 8.0;
 
 /// The records that couldn't be read, before they scroll.
 const UNREAD_H: f32 = 96.0;
@@ -211,13 +212,14 @@ fn entries(s: &App, d: &Doc, k: &Kit, dark: bool, table_w: f32) -> El {
         let (Some(r), Some(item)) = (c.now.rows.get(at), c.now.items.get(at)) else { return Cell::text("") };
         match Column::from_id(col) {
             Some(Column::Title) => {
-                // Room for the mark only where some entry has it.
-                let marks = !d.here.is_empty();
                 let here = d.here(at).is_some();
-                let mark = marks.then(|| if here { icon(&ic::CHECK_SMALL, MARK).color(muted).help(t::library_file_here()) } else { el().size(MARK, MARK) });
-                let words = table::title(&r.title, &tkit);
-                let label = if here { t::library_label_with_state(&r.title, t::library_file_here()) } else { r.title.clone() };
-                Cell::el(row().gap(MARK_GAP).center_y().w_full().min_w(0.0).children(mark).child(words)).label(label)
+                // At the cell's end, as the library's own marks are; room for it only where some
+                // entry has it.
+                let tick = (!d.here.is_empty()).then(|| if here { icon(&ic::CHECK_SMALL, TICK).color(muted).help(t::library_file_here()) } else { el().size(TICK, TICK) });
+                let words = row().grow(1.0).min_w(0.0).child(table::title(&r.title, &tkit));
+                let label = item_type::label(r);
+                let label = if here { t::library_label_with_state(&label, t::library_file_here()) } else { label };
+                Cell::el(row().gap(GAP).center_y().w_full().min_w(0.0).child(item_type::mark(r, muted)).child(words).children(tick)).label(label)
             }
             Some(Column::CitationKey) => Cell::el(text(item.key.clone()).font(key_font).color(muted).truncate().help_when_truncated(item.key.clone()).min_w(0.0)).label(item.key.clone()),
             Some(c) => Cell::text(columns::said(r, item, c, None).into_owned()).color(muted),
@@ -239,11 +241,11 @@ fn entries(s: &App, d: &Doc, k: &Kit, dark: bool, table_w: f32) -> El {
 pub fn widths(s: &App, id: u64, c: Column, k: &Kit) -> Vec<f32> {
     let Some((d, held)) = s.library.files.open.iter().find(|d| d.id == id).and_then(|d| Some((d, d.content.as_ref()?))) else { return Vec::new() };
     let look = table::style(k);
-    let mark = if d.here.is_empty() { 0.0 } else { MARK + MARK_GAP };
+    let marks = LEAD_W + if d.here.is_empty() { 0.0 } else { GAP + TICK };
     let width = |at: usize| {
         let (r, item) = (&held.now.rows[at], &held.now.items[at]);
         match c {
-            Column::Title => mark + columns::measure(&r.title, table::title_font(k)),
+            Column::Title => marks + columns::measure(&r.title, table::title_font(k)),
             Column::CitationKey => columns::measure(&item.key, look.mono),
             c => columns::measure(&columns::said(r, item, c, None), look.font),
         }

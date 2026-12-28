@@ -84,6 +84,7 @@ mod export;
 mod field_editor;
 mod first_run;
 pub mod hooks;
+mod icons;
 mod ingest;
 mod item_type;
 mod kit;

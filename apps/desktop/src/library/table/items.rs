@@ -3,17 +3,20 @@
 use super::{Whose, columns, row_drag, row_menu, rows};
 use crate::app::App;
 use crate::library::backend::remember;
-use crate::library::{State, TABLE, clip, drop_layer, ingest, links, table};
+use crate::library::{State, TABLE, clip, drop_layer, ingest, item_type, links, table};
 use crate::tokens;
 use lanti_library::columns::Column;
 use lanti_library::listing::Attached;
 use reader_i18n::t;
-use rune::{El, Tx, el, icon, row, text};
+use rune::{Color, El, Tx, el, icon, row, text};
 use rune_kit::{Cell, Kit};
 use rune_theme_opencode::icons as ic;
 
-/// What comes before a title in its cell: the unread dot, the attachment's mark and their gaps.
-const UNREAD_MARK_W: f32 = 6.0 + 4.0 + 14.0 + 8.0;
+/// What comes before a title in its cell: the unread dot, the type's icon and their gaps.
+const LEAD_W: f32 = 6.0 + 4.0 + item_type::MARK + 8.0;
+/// The attachment's mark, at the cell's end, and with the gap before it.
+const CLIP: f32 = 14.0;
+const CLIP_W: f32 = 8.0 + CLIP;
 /// A tag's chip: its text, the padding either side together, and the gap between two.
 const CHIP_FONT: rune::TextStyle = rune::TextStyle::new(12.0, 400.0).lh(16.0);
 const CHIP_PAD: f32 = 12.0;
@@ -46,19 +49,12 @@ pub fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
         };
         match col {
             "title" => {
-                // The leading mark: a PDF on disk in the muted ink, one that isn't here faint
-                // (visual.md 7.1), none for an item with no attachment.
-                let mark: El = match r.attached {
-                    Attached::OnDisk => icon(&ic::FILE_DOCUMENT, 14.0).color(muted).a11y_hidden(),
-                    Attached::Missing => icon(&ic::FILE_DOCUMENT, 14.0).color(faint).opacity(0.6).a11y_hidden(),
-                    Attached::None => el().size(14.0, 14.0),
-                };
                 let words = table::title(&r.title, &skit);
                 // Left by ingest to be completed: a faint pencil after the title, named in its
                 // tooltip and to assistive technology.
                 let todo = r.incomplete.then(|| icon(&ic::PENCIL_LINE, 12.0).color(faint).help(t::library_incomplete()));
                 // Unread (added since the project was first seen and not opened yet, or marked
-                // so): a small dot before the mark, as a mail list marks what's unread (visual.md:
+                // so): a small dot before the icon, as a mail list marks what's unread (visual.md:
                 // a quiet mark, no column). Reading and read show nothing here; the details pane
                 // says which.
                 let unread = r.attached == Attached::OnDisk
@@ -66,7 +62,10 @@ pub fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
                 let dot = row().size(6.0, 14.0).center().child(if unread { el().size(6.0, 6.0).radius(3.0).fill(muted).help(t::library_unread()) } else { el().size(6.0, 6.0) });
                 // Only a link here: the mark, saying where the item itself is.
                 let elsewhere = rows::item_at(s, i).and_then(|ix| links::where_it_is(&s.library, &d.lib.items[ix]));
-                let mut label = if r.incomplete { t::library_label_with_state(&r.title, t::library_incomplete()) } else { r.title.clone() };
+                let mut label = item_type::label(r);
+                if r.incomplete {
+                    label = t::library_label_with_state(&label, t::library_incomplete());
+                }
                 if unread {
                     label = t::library_label_with_state(&label, t::library_unread());
                 }
@@ -74,7 +73,11 @@ pub fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
                     label = t::library_label_with_state(&label, w);
                 }
                 let link = elsewhere.map(|w| links::mark(w, muted));
-                Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(row().gap(4.0).center_y().child(dot).child(mark)).children(link).child(words).children(todo)).label(label)
+                let lead = row().gap(4.0).center_y().child(dot).child(item_type::mark(r, muted));
+                let title = row().gap(8.0).center_y().grow(1.0).min_w(0.0).child(words).children(todo);
+                // Room for the mark in every row: titles too long for the column end in one line.
+                let clip = clip_mark(r.attached, muted, faint).unwrap_or_else(|| el().size(CLIP, CLIP));
+                Cell::el(row().gap(8.0).center_y().w_full().min_w(0.0).child(lead).children(link).child(title).child(clip)).label(label)
             }
             "tags" => {
                 let Some(ix) = rows::item_at(s, i) else { return Cell::text("") };
@@ -89,11 +92,7 @@ pub fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
                 Cell::el(cell).label(r.tags.clone())
             }
             // The attachment's mark again, for a list that shows or sorts by it.
-            "attachment" => match r.attached {
-                Attached::OnDisk => Cell::el(icon(&ic::FILE_DOCUMENT, 14.0).color(muted)).label(t::library_col_attachment()),
-                Attached::Missing => Cell::el(icon(&ic::FILE_DOCUMENT, 14.0).color(faint).opacity(0.6)).label(t::library_attachment_missing()),
-                Attached::None => Cell::text(""),
-            },
+            "attachment" => clip_mark(r.attached, muted, faint).map_or_else(|| Cell::text(""), |mark| Cell::el(mark).label(attached_words(r.attached))),
             col => match (Column::from_id(col), rows::item_at(s, i)) {
                 (Some(c), Some(ix)) => Cell::text(columns::cell_text(&s.library, d, ix, c).into_owned()).color(muted),
                 _ => Cell::text(""),
@@ -145,14 +144,33 @@ pub fn items(s: &App, k: &Kit, dark: bool, table_w: f32) -> El {
     table::laid(tb, s, k)
 }
 
+/// The mark of an attachment, which says on hover whether it is here: a paperclip in the muted ink,
+/// faint for one that isn't on this computer (visual.md 7.1); none for an item without.
+fn clip_mark(attached: Attached, muted: Color, faint: Color) -> Option<El> {
+    let (ink, opacity) = match attached {
+        Attached::OnDisk => (muted, 1.0),
+        Attached::Missing => (faint, 0.6),
+        Attached::None => return None,
+    };
+    Some(icon(&crate::tools::PAPERCLIP, CLIP).color(ink).opacity(opacity).help(attached_words(attached)))
+}
+
+fn attached_words(attached: Attached) -> &'static str {
+    match attached {
+        Attached::OnDisk => t::library_col_attachment(),
+        Attached::Missing => t::library_attachment_missing(),
+        Attached::None => "",
+    }
+}
+
 /// How wide each item listed is in column `c`, scrolled out of view or not.
 pub fn widths(st: &State, c: Column, k: &Kit) -> Vec<f32> {
     let Some(d) = &st.data else { return Vec::new() };
     let font = if c == Column::Title { table::title_font(k) } else { table::style(k).font };
     let width = |ix: usize| match c {
-        Column::Title => UNREAD_MARK_W + if links::where_it_is(st, &d.lib.items[ix]).is_some() { links::MARK_W } else { 0.0 } + columns::measure(&d.rows[ix].title, font) + if d.rows[ix].incomplete { 20.0 } else { 0.0 },
+        Column::Title => LEAD_W + CLIP_W + if links::where_it_is(st, &d.lib.items[ix]).is_some() { links::MARK_W } else { 0.0 } + columns::measure(&d.rows[ix].title, font) + if d.rows[ix].incomplete { 20.0 } else { 0.0 },
         Column::Tags => tag_chips_width(&d.lib.items[ix].tags),
-        Column::Attachment => 14.0,
+        Column::Attachment => CLIP,
         c => columns::measure(&columns::cell_text(st, d, ix, c), font),
     };
     st.visible.iter().map(|&ix| width(ix)).collect()

@@ -10,7 +10,7 @@ use lanti_library::listing::Attached;
 use lanti_library::reading::ReadingStatus;
 use lanti_library::search::Query;
 use reader_i18n::t;
-use rune::{El, GrowthSpec, Key, KeyEvent, ScrollSpec, TextEdit, Tx, col, el, row, text};
+use rune::{El, GrowthSpec, Icon, Key, KeyEvent, ScrollSpec, TextEdit, Tx, col, el, icon, row, text};
 use rune_kit::{Checkbox, Kit, Placement, Popover, ScrollBar, SegmentedControl};
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -265,7 +265,8 @@ pub(super) fn list_box(id: &'static str, label: &str, n: usize, here: String, ke
 
 fn row_el(i: usize, r: &Row, here: bool, k: &Kit) -> El {
     let on = r.of.picked;
-    option(&r.name, r.of.count, Checkbox::new(on), here, k).checked(on).on_press(move |s: &mut App, tx: &mut Tx| {
+    let mark = if let Value::Type(ty) = r.of.value { Some(item_type::icon(ty)) } else { None };
+    option(&r.name, mark, r.of.count, Checkbox::new(on), here, k).checked(on).on_press(move |s: &mut App, tx: &mut Tx| {
         if let Some(l) = list_mut(s) {
             l.at = l.shown.iter().position(|x| *x == i).unwrap_or(l.at);
         }
@@ -273,8 +274,8 @@ fn row_el(i: usize, r: &Row, here: bool, k: &Kit) -> El {
     })
 }
 
-/// A row to pick: its check, its name and how many items have it.
-pub(super) fn option(name: &str, count: usize, check: Checkbox, here: bool, k: &Kit) -> El {
+/// A row to pick: its check, its icon if it has one, its name and how many items have it.
+pub(super) fn option(name: &str, mark: Option<&'static Icon>, count: usize, check: Checkbox, here: bool, k: &Kit) -> El {
     let c = &k.c;
     let e = row()
         .role("option")
@@ -289,6 +290,7 @@ pub(super) fn option(name: &str, count: usize, check: Checkbox, here: bool, k: &
         .radius(k.radius.md)
         .preserve_focus_on_press(true)
         .child(check.build(k).inert().a11y_hidden())
+        .children(mark.map(|m| icon(m, 16.0).color(c.text_muted)))
         .child(text(name.to_string()).font(k.ty.ui).color(c.text_base).truncate().grow(1.0).shrink().min_w(0.0).help_when_truncated(name.to_string()))
         .child(text(count.to_string()).font(k.ty.small.features(crate::chrome::TNUM)).color(c.text_faint));
     if here { e.fill(c.hover) } else { e.hover(c.hover) }

@@ -266,7 +266,7 @@ fn row_el(s: &App, n: usize, k: &Kit) -> Option<El> {
         let r = t.rows.get(i)?;
         let on = t.on(r);
         let some = !on && r.turning.is_none() && r.of > 0;
-        return Some(picking::option(&r.name, r.count, Checkbox::new(on).indeterminate(some), here, k).checked(on).on_press(press));
+        return Some(picking::option(&r.name, None, r.count, Checkbox::new(on).indeterminate(some), here, k).checked(on).on_press(press));
     }
     let words = t::library_new_tag(t.new.as_ref()?);
     let c = &k.c;
