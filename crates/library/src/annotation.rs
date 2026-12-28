@@ -26,6 +26,7 @@
 
 use crate::look::nums;
 use crate::mark_kind::MarkKind;
+use std::collections::HashSet;
 
 pub(crate) const FORMAT_VERSION: u64 = 1;
 
@@ -709,13 +710,24 @@ impl AnnotationFile {
     /// Rename the attachment annotations point at (`lib rename`). How many lines changed.
     pub(crate) fn rename_file(&mut self, f: impl Fn(&str) -> Option<String>) -> usize {
         let mut n = 0;
+        // Two files can be one now: what isn't shown of either isn't shown of it.
+        let mut again: Vec<(String, Vec<String>)> = Vec::new();
         if let Some(Json::Obj(files)) = self.others.iter_mut().find(|m| m.key == HIDDEN).map(|m| &mut m.value) {
-            for (k, _) in files.iter_mut() {
+            let mut names = HashSet::new();
+            files.retain_mut(|(k, v)| {
                 if let Some(new) = f(k) {
                     *k = new;
                     n += 1;
                 }
-            }
+                let first = names.insert(k.clone());
+                if !first {
+                    again.push((k.clone(), v.as_array().unwrap_or_default().iter().filter_map(Json::as_str).map(str::to_string).collect()));
+                }
+                first
+            });
+        }
+        for (file, names) in again {
+            self.hide(&file, &names);
         }
         for a in &mut self.annotations {
             if let Some(new) = a.file().and_then(&f) {

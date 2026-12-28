@@ -212,3 +212,31 @@ fn a_merge_keeps_what_was_only_pointed_at() {
     }
     assert_eq!(read(dir.join("refs/paper/ref.bib")), paper.replace("proc9", "proc3"));
 }
+
+/// What a merge left unreadable: an item that has one PDF twice, merged with another that has it too.
+/// The three are one file then, and `lock.toml` and `annotation.jsonc` each named it twice.
+#[test]
+fn copies_of_one_pdf_are_one_after_a_merge() {
+    let (dir, _root) = project("merge-copies");
+    let hidden = |notes: &str, files: &str| notes.replacen("\"annotations\"", &format!("\"hidden\": {{{files}}},\n  \"annotations\""), 1);
+    let twice = lock(&[("one.pdf", "same"), ("copy.pdf", "same")]).replacen("\n\n[[file]]\nname = \"copy.pdf\"\n", "\n\n[[file]]\nname = \"copy.pdf\"\nurl = \"https://example.org/one.pdf\"\n", 1);
+    put(&dir, "refs/one", &[
+        ("ref.bib", "@misc{one,\n  title = {One},\n}\n"),
+        ("lock.toml", &twice),
+        ("annotation.jsonc", &hidden(&marks("copy.pdf", &[("aaaa", "words", "mine")]), "\"copy.pdf\": [\"b\"], \"one.pdf\": [\"a\"]")),
+        ("one.pdf", "same"),
+        ("copy.pdf", "same"),
+    ]);
+    put(&dir, "refs/two", &[("ref.bib", "@misc{two,\n  title = {One},\n}\n"), ("lock.toml", &lock(&[("two.pdf", "same")])), ("two.pdf", "same")]);
+    let p = open(&dir);
+    let sources = combine::read(&p, &[dir.join("refs/one"), dir.join("refs/two")]).unwrap();
+    let mut choice = combine::suggest(&sources);
+    (choice.base, choice.key, choice.pdf) = (0, 0, Some(1));
+    let _merged = combine::plan(&p, &sources, &choice).unwrap().apply().unwrap();
+    let one = dir.join("refs/one");
+    assert_eq!(snapshot(&one).into_keys().collect::<Vec<_>>(), ["annotation.jsonc", "lock.toml", "metadata.toml", "one.pdf", "ref.bib"]);
+    let listed = read(one.join("lock.toml"));
+    assert_eq!((listed.matches("[[file]]").count(), listed.matches("url = \"https://example.org/one.pdf\"").count()), (1, 1), "{listed}");
+    let notes = read(one.join("annotation.jsonc"));
+    assert!(notes.contains("{\"one.pdf\": [\"a\", \"b\"]}") && notes.contains("\"file\": \"one.pdf\""), "{notes}");
+}

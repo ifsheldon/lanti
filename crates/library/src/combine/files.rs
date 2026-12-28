@@ -264,18 +264,24 @@ impl<'a> Making<'a> {
                 continue;
             }
             let mut theirs = item::read_lock(&s.item.dir).map_err(Error::fix_first)?;
-            let Some(all) = &mut out else {
-                // One waited for that another item has is that one's entry.
-                for e in theirs.entries() {
-                    if e.hash.is_none() && self.named.get(i, &e.name).is_some_and(|n| self.is_anothers(i, n)) {
+            let mut entries = theirs.entries();
+            let all = out.get_or_insert_with(|| {
+                let mut names = HashSet::new();
+                entries.retain(|e| {
+                    let now = self.named.now(i, &e.name).unwrap_or_else(|| e.name.clone());
+                    // One waited for that another item has is that one's entry.
+                    let anothers = e.hash.is_none() && self.is_anothers(i, &now);
+                    let stays = !anothers && names.insert(now);
+                    if !stays {
                         theirs.remove(&e.name);
                     }
-                }
+                    // Two of its own that are one now have one entry, and what both say.
+                    !stays && !anothers
+                });
                 theirs.rename(|n| self.named.now(i, n));
-                out = Some(theirs);
-                continue;
-            };
-            for e in theirs.entries() {
+                theirs
+            });
+            for e in entries {
                 let e = LockEntry { name: self.named.now(i, &e.name).unwrap_or(e.name), ..e };
                 match all.get(&e.name) {
                     Some(had) if had.hash.is_some() => {
