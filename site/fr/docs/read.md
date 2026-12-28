@@ -20,7 +20,7 @@ Sélectionnez du texte et cliquez sur « Surligner » dans la barre d’outils
 
 Cliquez sur une annotation pour changer sa couleur, écrire un commentaire ou la supprimer. « Autre couleur… » vous permet de composer la vôtre. Faites glisser une extrémité d’un surlignage pour y inclure plus ou moins de texte, ou le coin d’une forme pour changer sa taille. ⌘Z (Ctrl+Z) annule.
 
-![Un article ouvert, avec quelques surlignages](/pics/en-read1-light.webp)
+![Un article ouvert, avec une phrase surlignée](/pics/en-read1-light.webp)
 
 « Présentation › Notes » ouvre à droite la liste de toutes les annotations, page par page, y compris celles que des agents ont ajoutées. Si elles portent plusieurs noms, vous pouvez n’en afficher qu’un.
 

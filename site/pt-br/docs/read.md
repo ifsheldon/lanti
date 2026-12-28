@@ -20,7 +20,7 @@ Selecione um trecho e clique em “Realce” na barra de ferramentas. Ou escolha
 
 Clique em uma anotação para mudar a cor, escrever um comentário ou apagá-la. “Outra cor…” permite criar a sua. Arraste uma ponta de um realce para incluir mais ou menos texto, ou o canto de uma forma para mudar o tamanho dela. ⌘Z (Ctrl+Z) desfaz.
 
-![Um artigo aberto para leitura, com alguns realces](/pics/en-read1-light.webp)
+![Um artigo aberto para leitura, com uma frase realçada](/pics/en-read1-light.webp)
 
 “Visualizar › Notas” abre à direita uma lista de todas as anotações por página, incluindo as adicionadas por agentes de IA. Quando há mais de um nome nelas, você pode mostrar só as de um.
 

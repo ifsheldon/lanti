@@ -20,7 +20,7 @@ Metin seçip araç çubuğunda “Vurgula”yı tıklayın. Ya da önce aracı s
 
 Rengini değiştirmek, yorum yazmak veya silmek için ek açıklamayı tıklayın. “Başka renk…” ile kendi renginizi oluşturabilirsiniz. Daha çok veya daha az metni kapsamak için vurgunun ucunu, boyutunu değiştirmek için bir şeklin köşesini sürükleyin. ⌘Z (Ctrl+Z) geri alır.
 
-![Okumak için açılmış, birkaç vurgusu olan bir makale](/pics/en-read1-light.webp)
+![Okumak için açılmış, bir cümlesi vurgulanmış bir makale](/pics/en-read1-light.webp)
 
 “Görüntü › Notlar”, sağda bütün ek açıklamaları sayfa sırasıyla listeler; yapay zekâ aracılarının ekledikleri de buradadır. Birden çok kişinin adı varsa yalnızca birininkileri gösterebilirsiniz.
 

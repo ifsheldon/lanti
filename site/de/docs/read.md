@@ -20,7 +20,7 @@ Wähle Text aus und klicke in der Werkzeugleiste auf „Hervorheben“. Oder nim
 
 Klicke auf eine Anmerkung, um ihre Farbe zu ändern, einen Kommentar zu schreiben oder sie zu löschen. Mit „Andere Farbe …“ mischst du dir eine eigene. Zieh an einem Ende einer Hervorhebung, um mehr oder weniger Text einzuschließen, oder an der Ecke einer Form, um ihre Größe zu ändern. ⌘Z (Ctrl+Z) widerruft.
 
-![Ein zum Lesen geöffneter Artikel mit einigen Hervorhebungen](/pics/en-read1-light.webp)
+![Ein zum Lesen geöffneter Artikel, in dem ein Satz hervorgehoben ist](/pics/en-read1-light.webp)
 
 „Darstellung › Notizen“ öffnet rechts eine Liste aller Anmerkungen nach Seiten, auch der von Agenten. Stehen mehrere Namen darauf, kannst du dir nur einen davon anzeigen lassen.
 

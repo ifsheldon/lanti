@@ -20,7 +20,7 @@ Select some text and click “Highlight” in the toolbar. Or pick the tool firs
 
 Click an annotation to change its colour, write a comment or delete it. “Other colour…” lets you mix your own. Drag an end of a highlight to take in more text or less, or a corner of a shape to resize it. ⌘Z (Ctrl+Z) undoes.
 
-![A paper open for reading, with a few highlights](/pics/en-read1-light.webp)
+![A paper open for reading, with one sentence highlighted](/pics/en-read1-light.webp)
 
 “View › Notes” opens a list on the right of every annotation by page, including those agents added. When more than one name is on them, you can show just one.
 

@@ -20,7 +20,7 @@ Seleziona del testo e fai clic su “Evidenzia” nella barra degli strumenti. O
 
 Fai clic su un’annotazione per cambiarne il colore, scrivere un commento o eliminarla. Con “Altro colore…” ne componi uno tuo. Trascina un’estremità di un’evidenziazione per includere più o meno testo, o l’angolo di una forma per ridimensionarla. ⌘Z (Ctrl+Z) annulla.
 
-![Un articolo aperto per la lettura, con alcune evidenziazioni](/pics/en-read1-light.webp)
+![Un articolo aperto per la lettura, con una frase evidenziata](/pics/en-read1-light.webp)
 
 “Vista › Note” apre a destra un elenco di tutte le annotazioni, pagina per pagina, comprese quelle aggiunte dagli agenti. Se portano più di un nome, puoi mostrare solo quelle di uno.
 

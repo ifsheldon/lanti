@@ -20,7 +20,7 @@ Pilih teks, lalu klik “Sorot” di bilah alat. Atau pilih alatnya dulu, baru t
 
 Klik sebuah anotasi untuk mengubah warnanya, menulis komentar, atau menghapusnya. Di “Warna lain…” Anda dapat meracik warna sendiri. Seret salah satu ujung sorotan untuk mencakup lebih banyak atau lebih sedikit teks, atau sudut sebuah bentuk untuk mengubah ukurannya. Tekan ⌘Z (Ctrl+Z) untuk mengurungkan.
 
-![Makalah yang sedang dibaca, dengan beberapa sorotan](/pics/en-read1-light.webp)
+![Makalah yang sedang dibaca, dengan satu kalimat disorot](/pics/en-read1-light.webp)
 
 “Tampilan › Catatan” membuka daftar semua anotasi per halaman di sebelah kanan, termasuk yang ditambahkan agen AI. Jika anotasinya berasal dari lebih dari satu nama, Anda dapat menampilkan satu nama saja.
 

@@ -20,7 +20,7 @@ Selecciona un texto y haz clic en «Resaltar» en la barra de herramientas. O el
 
 Haz clic en una anotación para cambiar su color, escribir un comentario o eliminarla. Con «Otro color…» puedes crear el tuyo. Arrastra un extremo de un resaltado para abarcar más o menos texto, o la esquina de una forma para cambiar su tamaño. ⌘Z (Ctrl+Z) deshace.
 
-![Un artículo abierto para leer, con algunos resaltados](/pics/en-read1-light.webp)
+![Un artículo abierto para leer, con una frase resaltada](/pics/en-read1-light.webp)
 
 «Visualización › Notas» abre a la derecha una lista de todas las anotaciones por página, incluidas las que han añadido los agentes. Si hay más de un nombre, puedes mostrar solo las de uno.
 
