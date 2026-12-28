@@ -96,9 +96,10 @@ fn what_zotero_gets_wrong_is_right() {
     entry("days", "article", "title = {B},\n  author = {doe, ann b.},\n  journal = {Nature},\n  date = {Dec. 2019 -- Jan. 2020},\n  pages = {1.1--1.20}");
     entry("words", "book", "title = {C},\n  edition = {Second edition},\n  volume = {3}");
     entry("short", "book", "title = {D},\n  edition = {Rev. ed},\n  volume = {3}");
+    entry("ends", "article", "title = {F},\n  journal = {Journal of Machine Learning Research}");
     entry("eprint", "misc", "title = {E},\n  eprint = {1706.03762},\n  archiveprefix = {arXiv},\n  year = {2017}");
-    let out = list("ieee", &["span", "days", "words", "short", "eprint"]);
-    for right in ["S. Davis III, “A,” Nature, pp. A1–3, May–Jun. 2020.", "] ann b. doe, “B,” Nature, pp. 1.1–1.20, Dec. 2019–Jan. 2020.", "Second edition, vol. 3", "Rev. ed., vol. 3", "2017, arXiv:1706.03762."] {
+    let out = list("ieee", &["span", "days", "words", "short", "ends", "eprint"]);
+    for right in ["S. Davis III, “A,” Nature, pp. A1–3, May–Jun. 2020.", "] ann b. doe, “B,” Nature, pp. 1.1–1.20, Dec. 2019–Jan. 2020.", "Second edition, vol. 3", "Rev. ed., vol. 3", "J. Mach. Learn. Res.\n", "2017, arXiv:1706.03762."] {
         assert!(out.contains(right), "{right}\n{out}");
     }
 

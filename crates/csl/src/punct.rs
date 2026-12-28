@@ -322,6 +322,74 @@ pub fn adjust(list: &mut [Blob], in_quote: bool) {
     }
 }
 
+/// A full stop after one, across what `adjust` leaves alone for its looks: `J. Mach. Learn. Res..`, whose
+/// name is in italics. `...` stays.
+pub fn single_stops(list: &mut [Blob]) {
+    for b in list {
+        run_on(b, &mut String::new());
+    }
+}
+
+fn stopped(end: &str) -> bool {
+    end.ends_with('.') && !end.ends_with("..")
+}
+
+/// `end`: how what was written so far ends.
+fn run_on(b: &mut Blob, end: &mut String) {
+    fn affix(s: &mut String, end: &mut String) {
+        if s.starts_with('.') && !s.starts_with("..") && stopped(end) {
+            s.remove(0);
+        }
+        said(s, end);
+    }
+    fn said(s: &str, end: &mut String) {
+        if s.len() > 1 {
+            end.clear();
+        }
+        end.push_str(s.char_indices().rev().nth(1).and_then(|(i, _)| s.get(i..)).unwrap_or(s));
+    }
+    let quoted = b.decor.iter().any(|d| d.quotes());
+    affix(&mut b.prefix, end);
+    if quoted {
+        said("“", end);
+    }
+    match &mut b.body {
+        _ if b.num.is_some() => said("0", end),
+        // `<text value="."/>`, as IEEE ends its entries.
+        Body::Text(t) if t == "." => affix(t, end),
+        Body::Text(t) => said(t, end),
+        Body::Many(k) => {
+            let delimiter = b.delimiter.clone().unwrap_or_default();
+            for i in 0..k.len() {
+                if i > 0 {
+                    if delimiter.starts_with('.') && !delimiter.starts_with("..") && stopped(end) && let Some(before) = k.get_mut(i - 1) {
+                        drop_stop(before);
+                    }
+                    said(&delimiter, end);
+                }
+                if let Some(kid) = k.get_mut(i) {
+                    run_on(kid, end);
+                }
+            }
+        }
+    }
+    if quoted {
+        said("”", end);
+    }
+    affix(&mut b.suffix, end);
+}
+
+fn drop_stop(b: &mut Blob) {
+    if !b.suffix.is_empty() {
+        b.suffix.pop();
+        return;
+    }
+    match &mut b.body {
+        Body::Text(t) => _ = t.pop(),
+        Body::Many(k) => k.last_mut().into_iter().for_each(drop_stop),
+    }
+}
+
 /// What a style's delimiters make of fields that already say it: `arXiv: arXiv:1706.03762`, where the
 /// publisher and the number both name the archive, and `Second edition., vol. 3`.
 pub fn settle(list: &mut [Blob]) {
