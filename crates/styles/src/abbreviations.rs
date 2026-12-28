@@ -1,31 +1,38 @@
 //! A journal's name in short, for an entry that doesn't have it: from MEDLINE's list, else word by
 //! word as ISO 4 has them. A port of Zotero's `Zotero.Cite.getAbbreviation` (`cite.js`), Copyright ©
 //! 2009 Center for History and New Media, George Mason University, licensed under the GNU Affero
-//! General Public License, version 3 or later. The table is Zotero's.
+//! General Public License, version 3 or later. The table is Zotero's: MEDLINE's titles, and the words of
+//! the ISSN International Centre's List of Title Word Abbreviations (`NOTICE.txt`).
 
 use crate::pack::unpack;
 use regex::Regex;
-use std::collections::HashMap;
 use std::sync::LazyLock;
 
 /// Titles, and words after a `~`, with their short forms. A word ending in `-` stands for all that
-/// begin so; one with nothing after it is left out.
-static TABLE: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| LINES.lines().filter_map(|l| l.split_once('\t')).collect());
+/// begin so; one with nothing after it is left out. 41,000 of them, in
+/// order, to be looked up by halving.
+static TABLE: LazyLock<Vec<(&'static str, &'static str)>> = LazyLock::new(|| {
+    let mut all: Vec<_> = LINES.lines().filter_map(|l| l.split_once('\t')).collect();
+    // They come sorted: this only looks.
+    all.sort_unstable();
+    all
+});
 
 static LINES: LazyLock<String> = LazyLock::new(|| {
     let bytes = unpack(include_bytes!("../journals.br")).unwrap_or_default();
     String::from_utf8(bytes).unwrap_or_default()
 });
 
-/// Whether the table has words. Without them only whole titles are found: one put together of words
-/// that have no short form would be the title without its `of`.
-static WORDS: LazyLock<bool> = LazyLock::new(|| TABLE.keys().any(|k| k.starts_with('~')));
-
 /// What says nothing in a title: small words and marks.
 static NOTHING: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"(?i)(?-u:\b)(?:(?:and|et|y|und|l[ae]|the)(?-u:\b)|[ld]'(?:(?-u:\b)|$))|[\x21-\x2C./\x3A-\x40\x5B-\x60\x7B-\x7E]").ok());
 
+fn find(long: &str) -> Option<&'static str> {
+    let at = TABLE.binary_search_by_key(&long, |(l, _)| l).ok()?;
+    TABLE.get(at).map(|(_, short)| *short)
+}
+
 fn word(w: &str) -> Option<&'static str> {
-    TABLE.get(format!("~{w}").as_str()).copied()
+    find(&format!("~{w}"))
 }
 
 fn capital(w: &str) -> String {
@@ -36,12 +43,12 @@ fn capital(w: &str) -> String {
 pub fn shorten(title: &str) -> Option<String> {
     let title = NOTHING.as_ref()?.replace_all(title, "");
     let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
-    if let Some(whole) = TABLE.get(title.to_lowercase().as_str()) {
-        return Some((*whole).to_owned());
+    if let Some(whole) = find(&title.to_lowercase()) {
+        return Some(whole.to_owned());
     }
     // Words, and what is between them.
     let mut words: Vec<(&str, &str)> = title.split_inclusive([' ', '-']).map(|w| w.strip_suffix([' ', '-']).map_or((w, ""), |b| (b, w.get(b.len()..).unwrap_or_default()))).collect();
-    if !*WORDS || words.len() < 2 {
+    if words.len() < 2 {
         return None;
     }
     let mut out = String::new();

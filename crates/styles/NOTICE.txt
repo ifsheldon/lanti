@@ -15,5 +15,13 @@ in its <info> element.
 
 Short forms of journals' names (journals.br)
 
-From the list of journals of MEDLINE, the National Library of Medicine's database, as Zotero carries
-it (https://github.com/zotero/zotero, resource/schema/abbreviations.json).
+Two lists, as Zotero carries them (https://github.com/zotero/zotero,
+resource/schema/abbreviations.json):
+
+- whole titles, from the list of journals of MEDLINE, the database of the National Library of
+  Medicine of the United States
+- single words, from the List of Title Word Abbreviations (LTWA) of the ISSN International Centre,
+  https://www.issn.org
+
+The LTWA is the work of the ISSN International Centre and the ISSN Network, who keep it up and to
+whom it belongs. We thank them for it. They have no part in this program and don't endorse it.

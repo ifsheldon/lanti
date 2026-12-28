@@ -49,7 +49,7 @@ MATERIAL = [
     ("reader-ops", "Carlito (fonts for edited text)", "crates/ops/fonts/LICENSE-Carlito.txt"),
     ("reader-ops", "Liberation (fonts for edited text)", "crates/ops/fonts/LICENSE-Liberation.txt"),
     (DESKTOP, "PP-OCR models (text recognition)", "models/ocr/NOTICE.txt"),
-    ("%s-styles" % CLI.split("-")[0], "Citation styles (CSL project, Chinese Zotero community)", "crates/styles/NOTICE.txt"),
+    ("%s-styles" % CLI.split("-")[0], "Citation styles (CSL project, Chinese Zotero community), journal abbreviations (MEDLINE, ISSN)", "crates/styles/NOTICE.txt"),
     (SETUP, "Inter (the Windows setup)", "apps/setup/assets/Inter-LICENSE.txt"),
     (DESKTOP, "dxcompiler.dll (shaders on Windows)", "apps/desktop/assets/dxcompiler-LICENSE.txt", "windows"),
     # The handwritten signature hands: pen paths drawn from these fonts, built into reader-ink

@@ -1,10 +1,9 @@
 //! Makes `styles.pack` (`src/pack.rs` says what is in it) and `journals.br` (`src/abbreviations.rs`) of checkouts of the projects the files
 //! come from. `scripts/styles.sh` gets them and runs this.
 //!
-//!     cargo run --release -p lanti-styles --example pack -- STYLES CHINESE LOCALES JOURNALS OUT FROM [words]
+//!     cargo run --release -p lanti-styles --example pack -- STYLES CHINESE LOCALES JOURNALS OUT FROM
 //!
-//! JOURNALS is Zotero's `abbreviations.json`, OUT the folder to write to. With `words` the short forms
-//! of single words go in too.
+//! JOURNALS is Zotero's `abbreviations.json`, OUT the folder to write to.
 
 #![expect(clippy::unwrap_used, clippy::panic, clippy::string_slice, clippy::print_stdout, reason = "a tool of ours, run by hand on known files: what is wrong with them stops it")]
 
@@ -120,7 +119,7 @@ impl Blocks {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [styles, chinese, locales, journals, out, from, more @ ..] = args.as_slice() else { panic!("see the first lines of this file") };
+    let [styles, chinese, locales, journals, out, from] = args.as_slice() else { panic!("see the first lines of this file") };
     let mut index = format!("V\t{from}\n");
     let mut blocks = Blocks::default();
 
@@ -136,13 +135,13 @@ fn main() {
 
     let table: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(journals).unwrap()).unwrap();
     let mut lines = String::new();
-    let lists = [("container-title", ""), ("container-title-word", "~")];
-    for (list, mark) in lists.into_iter().take(if more == ["words"] { 2 } else { 1 }) {
-        let sorted: BTreeMap<&String, &str> = table["default"][list].as_object().unwrap().iter().map(|(k, v)| (k, v.as_str().unwrap())).collect();
-        for (long, short) in sorted {
-            assert!(!long.contains(['\t', '\n']) && !short.contains(['\t', '\n']));
-            writeln!(lines, "{mark}{long}\t{short}").unwrap();
-        }
+    let mut sorted = BTreeMap::new();
+    for (list, mark) in [("container-title", ""), ("container-title-word", "~")] {
+        sorted.extend(table["default"][list].as_object().unwrap().iter().map(|(k, v)| (format!("{mark}{k}"), v.as_str().unwrap())));
+    }
+    for (long, short) in sorted {
+        assert!(!long.contains(['\t', '\n']) && !short.contains(['\t', '\n']));
+        writeln!(lines, "{long}\t{short}").unwrap();
     }
     let journals = pack(lines.as_bytes());
     println!("journals: {} bytes", journals.len());

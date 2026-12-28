@@ -21,6 +21,5 @@
 
 ## 3. 没定的和没做到的
 
-- **期刊名里单个词的缩写**（`Journal` → `J.`）没有带。Zotero 的表里有，来自 ISSN 的 LTWA；它的网站没有写明能不能转发，它的法律声明说网站上的数据库归它所有。没有这部分，MEDLINE 里没有的刊名写全名。所有者定；要带的话，`scripts/styles.sh` 里给 `pack` 加上 `words`。
 - **用哪个排版引擎**：现在用的是自己照 citeproc-js 移植的 `crates/csl`。所有者 2026-12-28：有合适的现成引擎就不自己写。候选是 citeproc-rs 的分支（github.com/ABorakati/citeproc-rs，MPL-2.0）和 citeprocx（MIT 或 Apache-2.0）。还没有在同样的条目上比过，比完再定；`crates/styles` 只经过一层窄接口用引擎，换得动。
 - **速度**：目标是 1000 条 0.1 秒以内。整条命令 2026-12-28 量的：IEEE、Nature、GB/T 7714 是 0.06–0.07 秒，APA 0.13 秒，Chicago 0.17 秒，后两种没有达到。

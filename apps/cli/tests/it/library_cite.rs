@@ -36,7 +36,7 @@ fn entries_are_laid_out_in_a_style() {
     assert_eq!(cite(&["he2016", "--locator", "chap. 3", "--prefix", "see "]), "(see He et al., 2016, Chapter 3)\n");
     assert_eq!(cite(&["he2016", "--suppress-author", "--locator", "5"]), "(2016, p. 5)\n");
     // The address isn't given beside pages.
-    let ieee = "[1] K. He, X. Zhang, S. Ren, and J. Sun, “Learning with MRI in vivo,” Journal of Applied Physics, vol. 3, pp. 770–778, 2016.\n";
+    let ieee = "[1] K. He, X. Zhang, S. Ren, and J. Sun, “Learning with MRI in vivo,” J. Appl. Phys., vol. 3, pp. 770–778, 2016.\n";
     assert_eq!(cite(&["--bibliography", "he2016", "--style", "IEEE"]), ieee);
     // Each in its own language, with no field that says which.
     let gb = cite(&["--bibliography", "--style", "GB-T-7714—2025（顺序编码，双语）"]);
