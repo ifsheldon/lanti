@@ -292,7 +292,7 @@ section.part { padding: 140px 0; }
 
 /* The documentation (scripts/site-docs.py): every page on the left, the text, this page's sections
    on the right. The two sides stay in sight as the text scrolls. */
-.docs { display: grid; grid-template-columns: 200px minmax(0, 720px) 180px; justify-content: space-between; align-items: start; padding: 48px 0 120px; font-size: 17px; line-height: 1.7; }
+.docs { display: grid; grid-template-columns: 200px minmax(0, 720px) 180px; justify-content: space-between; column-gap: 44px; align-items: start; padding: 48px 0 120px; font-size: 17px; line-height: 1.7; }
 .docs + .foot { border-top: 1px solid var(--line); }
 .docs .toc, .docs aside { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding: 24px 0; font-size: 15px; line-height: 1.5; }
 .docs nav { display: block; height: auto; font-size: inherit; }
