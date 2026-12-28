@@ -50,11 +50,15 @@ static HELD: Mutex<Option<File>> = Mutex::new(None);
 /// The last window was closed, rather than the app quit.
 static CLOSED: AtomicBool = AtomicBool::new(false);
 /// This program, as it was started: an update moves the file it runs from.
-static PROGRAM: LazyLock<Option<PathBuf>> = LazyLock::new(|| {
+static PROGRAM: LazyLock<Option<PathBuf>> = LazyLock::new(program);
+
+/// Where the system says this program is now: on Linux `… (deleted)`, once an update has put another
+/// in its place.
+fn program() -> Option<PathBuf> {
     // An AppImage runs from a folder that goes when it quits.
     let image = std::env::var_os("APPIMAGE").filter(|v| cfg!(target_os = "linux") && !v.is_empty());
     image.map(PathBuf::from).or_else(|| std::env::current_exe().ok())
-});
+}
 
 fn state_file(name: &str) -> Option<PathBuf> {
     crate::app::app_dirs().map(|d| d.state().join(name))
@@ -229,6 +233,7 @@ pub fn run() {
     };
     let Some(tray) = tray(handle) else { return };
     connector::start(|| {});
+    off_ui("login-item", register);
     app.run();
     drop((tray, watcher));
     reader_log::flush();
@@ -329,7 +334,8 @@ fn moved(asked_for: Option<PathBuf>) -> bool {
 }
 
 /// Asks the system to start it at login, or not to any more, when the setting isn't what was last
-/// asked for or the program has moved. Blocks.
+/// asked for or the program has moved. Blocks. The process that stays looks too: updated while it was
+/// open, the app has asked for a program that is gone.
 fn register() {
     let on = enabled();
     let mut state = crate::config::state();
@@ -337,7 +343,8 @@ fn register() {
         let done = login_item::set_enabled_with(on, &login_item()).map_err(|e| e.to_string());
         match &done {
             Ok(_) => {
-                if let Err(e) = state.set(ASKED_FOR, &*PROGRAM).and_then(|()| state.set(ASKED, &on)) {
+                // The one Rune wrote, where it is at this moment.
+                if let Err(e) = state.set(ASKED_FOR, &program()).and_then(|()| state.set(ASKED, &on)) {
                     tracing::warn!("couldn't keep what was asked of the system: {e}");
                 }
             }
