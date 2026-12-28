@@ -373,7 +373,7 @@ fn editable(s: &App, item: &Item, field: &str, label: &str, shown: String, font:
     // Between words where there are any; a DOI, a URL or one endless word has none.
     let value = code(field, text(shown.clone()).font(font).color(ink).wrap_anywhere());
     if !super::ON_DISK {
-        return row().w_full().min_h(28.0).py(4.0).items_start().child(value.grow(1.0).shrink().min_w(0.0).selectable(true).selection_color(k.selection()));
+        return row().w_full().min_h(28.0).py(4.0).items_start().child(value.selectable(true).selection_color(k.selection()).grow(1.0).shrink().min_w(0.0));
     }
     let (dir, name) = (item.dir.clone(), field.to_string());
     value_cell(format!("library-v-{field}"), label, shown, value, font, k).on_press(move |s: &mut App, tx: &mut Tx| start_edit(s, &dir, &name, tx))

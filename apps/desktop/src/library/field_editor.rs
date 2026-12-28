@@ -181,7 +181,7 @@ pub fn code(field: &str, words: El) -> El {
 /// pencil shows at the cell's right end. No hover fill with the outline: the two together read as a
 /// greyed-out field. The pencil's room is kept at rest too, so a long DOI or title never reflows
 /// when it shows (an overlay would cover the value's last characters instead). All of it lands at
-/// once (interaction.md: hover).
+/// once (interaction.md: hover). Dragged over, the words are selected, to be copied.
 pub fn value_cell(key: impl Into<String>, label: &str, spoken: String, value: El, font: TextStyle, k: &Kit) -> El {
     let tk = tokens::tokens(k.dark);
     let lh = if font.line_height > 0.0 { font.line_height } else { font.size * 1.25 };
@@ -204,7 +204,7 @@ pub fn value_cell(key: impl Into<String>, label: &str, spoken: String, value: El
         .border(1.0, Color::TRANSPARENT)
         .hover_border(tk.border_strong)
         .hover_group()
-        .child(value.grow(1.0).shrink().min_w(0.0))
+        .child(value.selectable(true).selection_color(k.selection()).grow(1.0).shrink().min_w(0.0))
         .child(pencil)
 }
 
