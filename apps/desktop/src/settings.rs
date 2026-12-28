@@ -208,6 +208,8 @@ fn go(s: &mut App, id: &'static str, tx: &mut Tx) {
     }
     s.settings.recording = None;
     s.settings.notice = None;
+    // All pages share the one scroll: the next would open as far down as this one was.
+    tx.scroll_to_instant("settings-scroll", 0.0, 0.0);
     tx.instant();
 }
 
