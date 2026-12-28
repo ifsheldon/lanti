@@ -5,12 +5,12 @@
 
 use crate::library::details::shown_fields::KEY;
 use crate::library::field_editor::code;
-use crate::library::ingest::by_hand;
-use crate::library::{ask, errors};
+use crate::library::{ask, errors, item_type};
 use super::detail::field_label;
 use super::{Doc, change, delete, failed, find, go_on, load, load_over, save, show, write_made};
 use crate::app::App;
 use crate::edit::Closing;
+use lanti_library::ItemType;
 use lanti_library::audit::LossKind;
 use lanti_library::bibtex_text;
 use lanti_library::export::Target;
@@ -496,7 +496,7 @@ fn twins(s: &App, id: u64, tw: &Twins, k: &Kit, layer: &mut Vec<El>) {
         row().gap(12.0).py(3.0).items_start().child(text(name).font(k.ty.small).color(c.text_muted).wrap_anywhere().w(NAME_W)).children(cells)
     };
     let keys = line(KEY, t::library_citation_key().to_string(), entries.iter().map(|(_, e)| e.key.clone()).collect(), k.ty.mono);
-    let kinds = line("", t::library_col_item_type().to_string(), entries.iter().map(|(_, e)| by_hand::name(&e.kind).into_owned()).collect(), k.ty.small);
+    let kinds = line("", t::library_col_item_type().to_string(), entries.iter().map(|(_, e)| item_type::name(ItemType::of(e)).to_string()).collect(), k.ty.small);
     let rest = names.into_iter().map(|n| line(n, field_label(n), entries.iter().map(|(_, e)| e.get(n).map(|v| bibtex_text::value_shown(n, v)).unwrap_or_default()).collect(), k.ty.small));
     let keep = entries.iter().map(|&(i, _)| {
         let go = move |s: &mut App, _: &mut Tx| keep(s, i);
