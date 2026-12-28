@@ -21,6 +21,10 @@ const TOAST_W: f32 = 320.0;
 const TOAST_RADIUS: f32 = 8.0;
 
 pub fn launch() -> releases::WhatsNew {
+    // In a browser it is there to be tried: whoever comes back to it has updated nothing (spec 13.3).
+    if cfg!(target_arch = "wasm32") {
+        return Default::default();
+    }
     let mut state = crate::config::state();
     let mut seen = state.get::<String>(LAST_SEEN);
     let first = seen.is_none();
