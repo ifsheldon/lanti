@@ -1103,7 +1103,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         Some(t) => format!("{} — {}", t.name(), crate::i18n::display_name()),
         None => crate::i18n::display_name().to_string(),
     };
-    let title = crate::edit::document::ellipsize_middle(&title, TITLE);
+    let title = crate::chrome::ellipsize_middle(&title, TITLE);
     if title != s.title {
         tx.set_title(title.clone());
         s.title = title;

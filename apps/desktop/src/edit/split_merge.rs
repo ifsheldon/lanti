@@ -1294,8 +1294,7 @@ fn split_layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
                     .build(k)
                     .key("split-replace-ok"),
             );
-        Dialog::new("split-replace", title)
-            .close_button(false)
+        crate::chrome::dialog("split-replace", title, None, k)
             .width(DIALOG_W)
             .fit()
             .open(true)
@@ -1492,8 +1491,7 @@ fn split_layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
                     .key("split-cancel"),
             )
             .child(primary);
-        Dialog::new("split", t::split_title(title_name))
-            .close_button(false)
+        crate::chrome::dialog("split", t::split_title(title_name), None, k)
             .width(DIALOG_W)
             .fit()
             .open(true)
