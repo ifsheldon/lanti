@@ -7,12 +7,18 @@ use crate::blob::Decor;
 use crate::chars::space;
 use crate::markup::Quotes;
 
+/// What texts are written as. What items and styles hold is escaped for it.
+#[non_exhaustive]
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum Format {
+    /// HTML, each entry of a bibliography in a `<div class="csl-entry">`.
     #[default]
     Html,
+    /// What goes inside an RTF document: the braces around the whole are the caller's.
     Rtf,
+    /// Plain text.
     Text,
+    /// Markdown.
     Markdown,
 }
 
@@ -125,13 +131,13 @@ const fn raised(c: char) -> Option<&'static str> {
 }
 
 impl Format {
-    pub fn escape(self, s: &str) -> String {
+    pub(crate) fn escape(self, s: &str) -> String {
         let mut out = String::with_capacity(s.len());
         self.escape_to(s, &mut out);
         out
     }
 
-    pub fn escape_to(self, s: &str, out: &mut String) {
+    pub(crate) fn escape_to(self, s: &str, out: &mut String) {
         match self {
             Self::Text => out.push_str(s),
             Self::Html => html(s, out),
@@ -147,7 +153,7 @@ impl Format {
         }
     }
 
-    pub fn decorate(self, d: Decor, s: String, q: &Quotes) -> String {
+    pub(crate) fn decorate(self, d: Decor, s: String, q: &Quotes) -> String {
         match d {
             Decor::Quotes => return self.quoted(&q.open, &s, &q.close),
             Decor::InnerQuotes => return self.quoted(&q.inner_open, &s, &q.inner_close),
@@ -215,7 +221,7 @@ impl Format {
     }
 
     /// `text`, which is `raw` as the format has it, as a link to where `raw` leads.
-    pub fn link(self, d: Decor, raw: &str, text: String) -> String {
+    pub(crate) fn link(self, d: Decor, raw: &str, text: String) -> String {
         let to = address(d, raw);
         match self {
             Self::Html => format!("<a href=\"{}\">{text}</a>", to.replace('&', "&#38;").replace('<', "&#60;").replace('>', "&#62;").replace('"', "&#34;")),

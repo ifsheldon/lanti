@@ -1,19 +1,26 @@
 //! A style read from its XML into what is run: citeproc-js' tokens, as a tree.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use roxmltree::{Document, Node as Xml};
 
 use crate::blob::{Decor, Look, Numeral};
 use crate::case::Case;
-use crate::locale::{Attrs, Locale, Spec, attrs, resolve};
+use crate::locale::{Attrs, Layer, Locale, Spec, attrs, resolve};
 
 /// Why a style can't be used.
 #[non_exhaustive]
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Error {
     /// The XML can't be read.
-    Xml(String),
+    #[non_exhaustive]
+    Xml {
+        /// Where it breaks off, counted from 1.
+        line: usize,
+        /// What is wrong there, with the line and column.
+        message: String,
+    },
     /// More attributes on an element, or namespaces, than any style has.
     TooMuch,
     /// It is no citation style.
@@ -28,10 +35,10 @@ pub enum Error {
     Loop(String),
     /// Macros or groups inside one another past any use.
     TooDeep,
-    /// No locale file, not even the American English one.
+    /// No locale for the style's language, nor the American English one.
     NoLocale,
-    /// The words of a language can't be read.
-    Words(String),
+    /// The XML of a locale can't be read.
+    Locale(String),
     /// Writing one entry takes more than any style needs: macros that call each other over and over.
     Endless,
     /// More languages of its own than any style has.
@@ -41,7 +48,7 @@ pub enum Error {
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Xml(e) => write!(f, "the style's XML can't be read: {e}"),
+            Self::Xml { message, .. } => write!(f, "the style's XML can't be read: {message}"),
             Self::TooMuch => f.write_str("an element in it has more attributes, or it more namespaces, than any style"),
             Self::NotAStyle => f.write_str("this isn't a citation style"),
             Self::Old => f.write_str("this style is written in CSL 0.8, which was replaced in 2010; look for a newer version of it"),
@@ -50,7 +57,7 @@ impl std::fmt::Display for Error {
             Self::Loop(m) => write!(f, "the style's macro {m} uses itself"),
             Self::TooDeep => f.write_str("the style is nested too deep"),
             Self::NoLocale => f.write_str("there is no locale file for the style"),
-            Self::Words(e) => write!(f, "the words of the style's language can't be read: {e}"),
+            Self::Locale(e) => write!(f, "the words of the style's language can't be read: {e}"),
             Self::Endless => f.write_str("the style takes far too long to write an entry; its macros call each other over and over"),
             Self::Languages => f.write_str("the style has layouts for too many languages"),
         }
@@ -308,11 +315,16 @@ pub enum Test {
 /// How a cite follows those before it, the nearer the greater.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Debug)]
 pub enum Position {
+    /// The item hasn't been cited before.
     #[default]
     First,
+    /// Only something else in its container has been cited before (CSL-M).
     ContainerSubsequent,
+    /// It has been cited before.
     Subsequent,
+    /// The cite right before is of the same item and the same place in it.
     Ibid,
+    /// The cite right before is of the same item, at another place.
     IbidWithLocator,
 }
 
@@ -389,6 +401,17 @@ pub enum Again {
     PartialFirst,
 }
 
+/// Where a bibliography has the first field of its entries, mostly their number (`second-field-align`): in a column of its
+/// own, and the rest beside it.
+#[non_exhaustive]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SecondField {
+    /// The first field begins at the margin, and the rest is set in.
+    Flush,
+    /// The first field stands in the margin, and the rest begins where the text does.
+    Margin,
+}
+
 /// The citations or the bibliography.
 #[derive(Debug, Default)]
 pub struct Area {
@@ -406,8 +429,7 @@ pub struct Area {
     /// What stands for the authors of the entry before.
     pub again: Option<String>,
     pub again_rule: Again,
-    /// `flush` or `margin`.
-    pub second_field: Option<String>,
+    pub second_field: Option<SecondField>,
     pub hanging: bool,
     pub line_spacing: f64,
     pub entry_spacing: f64,
@@ -452,12 +474,12 @@ pub enum Demote {
     DisplayAndSort,
 }
 
-/// A style.
+/// What a style is run by.
 #[derive(Debug, Default)]
-pub struct Style {
-    /// Its citations are notes.
-    pub note: bool,
-    pub default_locale: Option<String>,
+pub struct Rules {
+    pub info: Info,
+    /// Its own `<locale>`s, in their order.
+    pub locales: Vec<Layer>,
     pub sort_locale: Option<String>,
     pub citation: Area,
     pub bibliography: Option<Area>,
@@ -654,13 +676,12 @@ struct Compiler<'a, 'i> {
     macros: HashMap<&'a str, Xml<'a, 'i>>,
     /// The names of those called that there aren't.
     absent: HashSet<String>,
-    style: Style,
+    style: Rules,
     by_name: HashMap<(bool, &'a str), usize>,
     /// In a `<sort>`, whose macros are compiled apart: what names take over from those before them
     /// depends on what was compiled in between.
     sorting: bool,
     open: Vec<&'a str>,
-    default_locale: String,
     in_citation: bool,
     most_names: usize,
     names: NameOpts,
@@ -686,27 +707,65 @@ fn child<'a, 'i>(n: Xml<'a, 'i>, name: &str) -> Option<Xml<'a, 'i>> {
     elements(n).find(|c| c.tag_name().name() == name)
 }
 
-/// What the style's head says: its id, title, and the style it takes its format from.
+/// What a style says of itself.
+#[non_exhaustive]
 #[derive(Clone, Default, PartialEq, Eq, Debug)]
-pub struct Head {
+pub struct Info {
+    /// Its id, mostly an address; empty when it has none.
     pub id: String,
+    /// Its name; empty when it has none.
     pub title: String,
+    /// The id of the style it takes its format from: it is then only another name of that one.
     pub parent: Option<String>,
+    /// The language it is always in, as `en-US`.
     pub default_locale: Option<String>,
-    /// It cites in notes.
+    /// Its citations are notes, not in the text.
     pub notes: bool,
 }
 
-/// The macros the style calls and doesn't have: Zotero writes nothing for them.
-pub fn missing_macros(xml: &str) -> Result<Vec<String>> {
-    let doc = Style::parse(xml)?;
-    Style::read(doc.root_element(), "en-US").map(|s| s.missing)
+impl Info {
+    /// Reads what a style says of itself and nothing else of it, for a list of styles: a dependent one, which has no more
+    /// and which [`Style::parse`] refuses, is read too.
+    ///
+    /// # Errors
+    ///
+    /// It isn't XML, or no style of CSL 1.0.
+    pub fn parse(xml: &str) -> Result<Self> {
+        let doc = document(xml)?;
+        check(&doc).map(info)
+    }
 }
 
-pub fn head(xml: &str) -> Result<Head> {
-    let doc = document(xml)?;
-    let root = check(&doc)?;
-    Ok(head_of(root))
+/// A citation style, read from its XML once and good for any number of [`Engine`](crate::Engine)s, in any language and
+/// format, on any thread. A clone is the same style, not a copy.
+#[derive(Clone, Debug)]
+pub struct Style(Arc<Rules>);
+
+impl Style {
+    /// Reads a style, the whole text of a `.csl` file.
+    ///
+    /// # Errors
+    ///
+    /// It isn't XML, or no style of CSL 1.0; it is dependent ([`Error::Dependent`]): the style it names is the one to
+    /// read; or it goes past a limit no style in use comes near, such as macros 200 deep in one another.
+    pub fn parse(xml: &str) -> Result<Self> {
+        let doc = document(xml)?;
+        Rules::read(check(&doc)?).map(|r| Self(Arc::new(r)))
+    }
+
+    /// What the style says of itself.
+    pub fn info(&self) -> &Info {
+        &self.0.info
+    }
+
+    /// The macros the style calls and doesn't have. Nothing is written for them.
+    pub fn missing_macros(&self) -> &[String] {
+        &self.0.missing
+    }
+
+    pub(crate) const fn rules(&self) -> &Arc<Rules> {
+        &self.0
+    }
 }
 
 /// The most attributes an element has, and the most namespaces a file: the parser compares each with every
@@ -754,7 +813,7 @@ fn document(xml: &str) -> Result<Document<'_>> {
             }
         };
     }
-    Document::parse(xml).map_err(|e| Error::Xml(e.to_string()))
+    Document::parse(xml).map_err(|e| Error::Xml { line: usize::try_from(e.pos().row).unwrap_or(1), message: e.to_string() })
 }
 
 fn check<'a, 'i>(doc: &'a Document<'i>) -> Result<Xml<'a, 'i>> {
@@ -768,24 +827,24 @@ fn check<'a, 'i>(doc: &'a Document<'i>) -> Result<Xml<'a, 'i>> {
     Ok(root)
 }
 
-fn head_of(root: Xml<'_, '_>) -> Head {
+fn info(root: Xml<'_, '_>) -> Info {
     let info = child(root, "info");
     let text = |name| info.and_then(|i| child(i, name)).and_then(|n| n.text()).unwrap_or_default().trim().to_owned();
     let parent = info.and_then(|i| elements(i).find(|l| l.tag_name().name() == "link" && l.attribute("rel") == Some("independent-parent"))).and_then(|l| l.attribute("href")).map(str::to_owned);
-    Head { id: text("id"), title: text("title"), parent, default_locale: root.attribute("default-locale").filter(|l| !l.is_empty()).map(crate::locale::normal), notes: root.attribute("class") == Some("note") }
+    Info { id: text("id"), title: text("title"), parent, default_locale: root.attribute("default-locale").filter(|l| !l.is_empty()).map(crate::locale::normal), notes: root.attribute("class") == Some("note") }
 }
 
-impl Style {
-    /// Reads a style. `locale`: the language it is written in when the style names none.
-    pub fn read(root: Xml<'_, '_>, locale: &str) -> Result<Self> {
-        let head = head_of(root);
-        if let Some(p) = head.parent
+impl Rules {
+    fn read(root: Xml<'_, '_>) -> Result<Self> {
+        let info = info(root);
+        if let Some(p) = &info.parent
             && child(root, "citation").is_none()
         {
-            return Err(Error::Dependent(p));
+            return Err(Error::Dependent(p.clone()));
         }
         let a = attrs(root);
-        let mut style = Self { note: get(&a, "class") == Some("note"), default_locale: head.default_locale, keep_hyphen: true, ..Self::default() };
+        let locales = root.children().filter(|n| n.tag_name().name() == "locale").map(Layer::read).collect();
+        let mut style = Self { info, locales, keep_hyphen: true, ..Self::default() };
         style.sort_locale = get(&a, "default-locale-sort").map(str::to_owned);
         style.keep_hyphen = get(&a, "initialize-with-hyphen") != Some("false");
         style.page_range = get(&a, "page-range-format").map(str::to_owned);
@@ -797,7 +856,6 @@ impl Style {
         };
         let mut names = NameOpts::read(&a, false);
         names.sort_separator.get_or_insert_with(|| ", ".to_owned());
-        let default_locale = style.default_locale.clone().unwrap_or_else(|| locale.to_owned());
         let mut c = Compiler {
             // The first of a name stands: it is put in last.
             macros: root.children().rev().filter(|m| m.tag_name().name() == "macro").filter_map(|m| Some((m.attribute("name")?, m))).collect(),
@@ -806,7 +864,6 @@ impl Style {
             by_name: HashMap::new(),
             sorting: false,
             open: Vec::new(),
-            default_locale,
             in_citation: true,
             most_names: names.most(),
             names,
@@ -826,19 +883,13 @@ impl Style {
         }
         // What the bibliography does comes too late to matter here.
         let s = &mut c.style;
-        s.groups_cites = !s.note && s.citation.collapse != Collapse::None || s.mode == Mode::Plain && s.citation.group_delimiter.is_some();
+        s.groups_cites = !s.info.notes && s.citation.collapse != Collapse::None || s.mode == Mode::Plain && s.citation.group_delimiter.is_some();
         if let Some(b) = child(root, "bibliography") {
             c.in_citation = false;
             let area = c.area(b)?;
             c.style.bibliography = Some(area).filter(|a| !a.layouts.is_empty());
         }
         Ok(c.style)
-    }
-
-    pub fn parse(xml: &str) -> std::result::Result<Document<'_>, Error> {
-        let doc = document(xml)?;
-        check(&doc)?;
-        Ok(doc)
     }
 }
 
@@ -874,7 +925,11 @@ impl<'a, 'i> Compiler<'a, 'i> {
                 Some("partial-first") => Again::PartialFirst,
                 _ => Again::CompleteAll,
             },
-            second_field: text("second-field-align").filter(|v| v == "flush" || v == "margin"),
+            second_field: match get(&a, "second-field-align") {
+                Some("flush") => Some(SecondField::Flush),
+                Some("margin") => Some(SecondField::Margin),
+                _ => None,
+            },
             hanging: on("hanging-indent"),
             line_spacing: float("line-spacing"),
             entry_spacing: float("entry-spacing"),
@@ -918,15 +973,15 @@ impl<'a, 'i> Compiler<'a, 'i> {
         Ok(area)
     }
 
-    fn specs(&self, s: &str) -> (Vec<Spec>, Vec<String>) {
-        let specs: Vec<Spec> = list(s).filter(|l| !l.is_empty()).map(|l| resolve(l, &self.default_locale)).collect();
+    fn specs(s: &str) -> (Vec<Spec>, Vec<String>) {
+        let specs: Vec<Spec> = list(s).filter(|l| !l.is_empty()).map(|l| resolve(l, "")).collect();
         let bare = list(s).filter(|l| l.len() == 2).map(str::to_owned).collect();
         (specs, bare)
     }
 
     fn layout(&mut self, n: Xml<'a, 'i>) -> Result<Layout> {
         let a = attrs(n);
-        let (locales, bare) = get(&a, "locale").map(|l| self.specs(l)).unwrap_or_default();
+        let (locales, bare) = get(&a, "locale").map(Self::specs).unwrap_or_default();
         self.level = 0;
         self.substitute = 0;
         Ok(Layout { locales, bare, look: look(&a), nodes: self.kids(n)? })
@@ -1181,7 +1236,7 @@ impl<'a, 'i> Compiler<'a, 'i> {
                 "is-plural" => out.push(Test::Plural(v.to_owned())),
                 "is-multiple" => out.push(Test::Multiple(v.to_owned())),
                 "locale" => {
-                    let (which, bare) = self.specs(v);
+                    let (which, bare) = Self::specs(v);
                     out.push(Test::Language { which, bare });
                 }
                 "jurisdiction" | "country" | "court-class" | "cite-form" | "page" | "number" | "has-subunit" => out.push(Test::Never),

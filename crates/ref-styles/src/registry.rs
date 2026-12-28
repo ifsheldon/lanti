@@ -8,7 +8,7 @@ use std::rc::Rc;
 use crate::blob::Look;
 use crate::engine::{Area, Config, Engine};
 use crate::item::Item;
-use crate::style::{Error, Key, KeyOf, NAMES, Place, Style, Text, What};
+use crate::style::{Error, Key, KeyOf, NAMES, Place, Rules, Text, What};
 
 pub type Keys = Vec<Option<String>>;
 
@@ -54,12 +54,13 @@ fn padded(s: &str) -> String {
 }
 
 impl Engine {
-    /// The entries to write, all at once (`updateItems`).
+    /// The items to cite and to list, all at once, in the place of any before (`updateItems`): which are alike, and what they
+    /// are numbered as, depends on all of them. A [`Cite`](crate::Cite) names one by its place here.
     ///
     /// # Errors
     ///
     /// As [`Self::alone`].
-    pub fn set_entries(&mut self, items: Vec<Item>) -> Result<(), Error> {
+    pub fn set_items(&mut self, items: Vec<Item>) -> Result<(), Error> {
         self.registry = Registry::default();
         self.names = crate::names::NameReg::default();
         for (index, mut item) in items.into_iter().enumerate() {
@@ -67,7 +68,7 @@ impl Engine {
             if self.options.capital_subtitles {
                 crate::title::find(&mut item, self.locales[self.main].lang.starts_with("fr"));
             }
-            if let Some(short) = item.text("container-title").and_then(|t| self.shorten.as_ref()?(t)) {
+            if let Some(short) = item.text("container-title").and_then(|t| self.options.shorten.as_ref()?(t)) {
                 item.set("container-title-short", short);
             }
             let item = Rc::new(item);
@@ -253,6 +254,6 @@ impl Engine {
 }
 
 /// Whether the bibliography is sorted by its own numbers, the last first.
-fn numbered_down(style: &Style) -> bool {
+fn numbered_down(style: &Rules) -> bool {
     style.bibliography.as_ref().is_some_and(|b| b.sort.iter().any(|k| k.descending && matches!(k.of, KeyOf::CitationNumber)))
 }

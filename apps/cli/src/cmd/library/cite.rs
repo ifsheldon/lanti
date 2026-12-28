@@ -6,11 +6,11 @@ use super::{ProjectArgs, schema};
 use crate::Global;
 use crate::out::{Fail, emit, note, print_json};
 use clap::{Args, ValueEnum};
-use ref_styles::{Cite, Format};
 use lanti_library::bibliography::{LeftOut, Which};
 use lanti_library::fsio;
 use lanti_styles::Styles;
 use lanti_styles::render::{How, Sheet, page};
+use ref_styles::{Cite, Format, parse_locator};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -196,10 +196,17 @@ pub(super) fn run(a: &CiteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail
                 order.push(*i);
             }
         }
-        let (label, locator) = a.locator.as_deref().map_or(("", ""), ref_styles::locator);
+        let (label, locator) = a.locator.as_deref().map_or(("", ""), parse_locator);
         let cites: Vec<Cite> = order
             .iter()
-            .map(|&item| Cite { item, label: label.into(), locator: locator.into(), prefix: a.prefix.clone().unwrap_or_default(), suffix: a.suffix.clone().unwrap_or_default(), suppress_author: a.suppress_author, ..Cite::default() })
+            .map(|&item| {
+                let mut c = Cite::new(item);
+                (c.label, c.locator) = (label.into(), locator.into());
+                c.prefix = a.prefix.clone().unwrap_or_default();
+                c.suffix = a.suffix.clone().unwrap_or_default();
+                c.suppress_author = a.suppress_author;
+                c
+            })
             .collect();
         let (text, out) = sheet.citation_text(cites).map_err(failed)?;
         let there = order.into_iter().filter(|i| !out.contains(i)).map(key).collect();

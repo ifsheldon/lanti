@@ -247,7 +247,7 @@ impl Engine {
     }
 
     fn escape_to(&self, s: &str, out: &mut String) {
-        if self.t.sorting() { out.push_str(s) } else { self.format.escape_to(s, out) }
+        if self.t.sorting() { out.push_str(s) } else { self.options.format.escape_to(s, out) }
     }
 
     pub(crate) fn escaped(&self, s: &str) -> String {
@@ -273,7 +273,7 @@ impl Engine {
     }
 
     fn decorate(&self, d: Decor, s: String) -> String {
-        self.format.decorate(d, s, &self.locales[self.lang].quotes)
+        self.options.format.decorate(d, s, &self.locales[self.lang].quotes)
     }
 
     /// All that was written, as text and numbers still to be joined; nothing is left.
@@ -426,7 +426,7 @@ impl Engine {
                 if !self.t.plain {
                     for d in parent.decor.iter().filter(|d| !d.outer()) {
                         if d.link() {
-                            s = self.format.link(*d, &leads, s);
+                            s = self.options.format.link(*d, &leads, s);
                         } else if !self.idle(*d, &last_all) {
                             s = self.decorate(*d, s);
                         }

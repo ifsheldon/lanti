@@ -101,8 +101,9 @@ const LOCATORS: [&str; 29] = [
     "act", "appendix", "article-locator", "book", "canon", "chapter", "column", "elocation", "equation", "figure", "folio", "issue", "line", "note", "opus", "page", "paragraph", "part", "rule", "scene", "section", "sub-verbo", "supplement", "surah", "table", "timestamp", "title-locator", "verse", "volume",
 ];
 
-/// A place in a work as a person types it, `p. 5`, `chapter 3` or `5`: what it counts, and where.
-pub fn locator(typed: &str) -> (&'static str, &str) {
+/// A place in a work as a person types it, `p. 5`, `chapter 3` or `5`: what it counts, and where, for a [`Cite`](crate::Cite)'s
+/// `label` and `locator`. What isn't known is a page, whole as it was typed.
+pub fn parse_locator(typed: &str) -> (&'static str, &str) {
     let typed = typed.trim();
     // `sub verbo` has a space in it.
     if let Some(at) = typed.strip_prefix("sub verbo ").or_else(|| typed.strip_prefix("s.v. ")) {

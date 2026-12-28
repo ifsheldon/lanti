@@ -4,8 +4,11 @@ version = "0.1.2"
 edition.workspace = true
 rust-version.workspace = true
 license = "AGPL-3.0-or-later"
-publish = false
-description = "Citations and bibliographies in a CSL style: a port of citeproc-js, the formatter Zotero uses, with the parts of CSL-M that the Chinese styles need. No network, no files of its own, no UI."
+description = "Writes citations and bibliographies in CSL styles (APA, IEEE, Chicago and thousands more) as HTML, RTF, Markdown or plain text: a port of citeproc-js, the processor Zotero uses."
+repository = "https://github.com/ifsheldon/lanti"
+readme = "README.md"
+keywords = ["csl", "citation", "bibliography", "citeproc", "zotero"]
+categories = ["text-processing", "science"]
 
 [dependencies]
 # Styles and locales are XML. MIT/Apache-2.0, pure Rust, read-only; the version the workspace
@@ -31,6 +34,8 @@ unused_dependencies = "deny"
 
 [lints.rust]
 unsafe_code = "forbid"
+# It is for others to use.
+missing_docs = "warn"
 
 [lints.clippy]
 # Panics on text and data from a file or a reply.

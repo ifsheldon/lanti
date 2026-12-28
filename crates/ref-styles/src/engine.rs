@@ -1,8 +1,10 @@
 //! What a style is run with: its languages, the entries, and where it is in writing one
 //! (`CSL.Engine`).
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use icu_collator::options::{AlternateHandling, CollatorOptions, Strength};
 use icu_collator::preferences::CollationNumericOrdering;
@@ -14,12 +16,12 @@ use crate::blob::Blob;
 use crate::case::Letters;
 use crate::format::Format;
 use crate::item::{Cite, Item};
-use crate::locale::{Gender, Locale, Spec, resolve};
+use crate::locale::{Gender, Layer, Locale, Spec, resolve};
 use crate::names::{NameReg, NameState};
 use crate::numbers::Parsed;
 use crate::punct::Brackets;
 use crate::registry::Registry;
-use crate::style::{DateLook, Error, Position, Style};
+use crate::style::{DateLook, Error, Position, Rules, Style};
 
 /// What is being written.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -209,28 +211,116 @@ impl Tmp {
     }
 }
 
-/// What Zotero sets for a style beside the style itself.
-#[derive(Clone, Copy, Default, Debug)]
+/// How a style is run: what [`Engine::new`] takes beside the style. American English in HTML, unless told otherwise.
 pub struct Options {
-    /// A subtitle's first word is capitalised, where the style leaves titles as they are.
-    pub capital_subtitles: bool,
-    /// Addresses and DOIs are links.
-    pub links: bool,
+    lang: String,
+    /// `lang` wins over the style's own.
+    forced: bool,
+    pub(crate) format: Format,
+    pub(crate) links: bool,
+    pub(crate) capital_subtitles: bool,
+    pub(crate) citeproc_messages: bool,
+    pub(crate) shorten: Option<Shorten>,
 }
 
-/// The short form of a journal's name.
-pub type Shorten = Box<dyn Fn(&str) -> Option<String>>;
+type Shorten = Box<dyn Fn(&str) -> Option<String>>;
 
-/// A style with the entries it is run over.
+impl Default for Options {
+    fn default() -> Self {
+        Self { lang: "en-US".to_owned(), forced: false, format: Format::default(), links: false, capital_subtitles: false, citeproc_messages: false, shorten: None }
+    }
+}
+
+impl std::fmt::Debug for Options {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self { lang, forced, format, links, capital_subtitles, citeproc_messages, shorten } = self;
+        f.debug_struct("Options")
+            .field("lang", lang)
+            .field("forced", forced)
+            .field("format", format)
+            .field("links", links)
+            .field("capital_subtitles", capital_subtitles)
+            .field("citeproc_messages", citeproc_messages)
+            .field("shorten", &shorten.is_some())
+            .finish()
+    }
+}
+
+impl Options {
+    /// American English in HTML, without links.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The language (`de-DE`) for a style that doesn't name its own.
+    pub fn language(self, lang: impl Into<String>) -> Self {
+        Self { lang: lang.into(), forced: false, ..self }
+    }
+
+    /// The language whatever the style names: a dependent style may name another than the one it takes its format from.
+    pub fn force_language(self, lang: impl Into<String>) -> Self {
+        Self { lang: lang.into(), forced: true, ..self }
+    }
+
+    /// What the texts are written as.
+    pub fn format(self, format: Format) -> Self {
+        Self { format, ..self }
+    }
+
+    /// Whether web addresses and DOIs are links, in a format that has them.
+    pub fn links(self, links: bool) -> Self {
+        Self { links, ..self }
+    }
+
+    /// Whether a subtitle's first word gets a capital where the style leaves titles as they are. Zotero does so for APA and a
+    /// few more.
+    pub fn capital_subtitles(self, capital: bool) -> Self {
+        Self { capital_subtitles: capital, ..self }
+    }
+
+    /// How a journal's name is shortened, for a style that has it short: from the whole name (`container-title`) its short
+    /// form, or `None` to keep what the item has. This crate has no list of them.
+    pub fn shorten(self, shorten: impl Fn(&str) -> Option<String> + 'static) -> Self {
+        Self { shorten: Some(Box::new(shorten)), ..self }
+    }
+
+    /// Whether a citation the style writes nothing for says so in English (`[NO_PRINTED_FORM]`), as citeproc-js' does,
+    /// instead of being `None`: to compare the two.
+    pub fn citeproc_messages(self, said: bool) -> Self {
+        Self { citeproc_messages: said, ..self }
+    }
+}
+
+/// Where the words of languages come from: the locale files of the CSL project, or others like them. A function from a
+/// language's name to its file is one, whether it gives a `String` or lends a `&'static str`.
+pub trait Locales {
+    /// The whole text of `locales-<lang>.xml`, lent if it is at hand; `None` when there is none for this very language. `lang` is
+    /// as `en-US`, which is asked for when another isn't there.
+    fn locale(&self, lang: &str) -> Option<Cow<'_, str>>;
+}
+
+impl<F, S> Locales for F
+where
+    F: Fn(&str) -> Option<S>,
+    S: Into<Cow<'static, str>>,
+{
+    fn locale(&self, lang: &str) -> Option<Cow<'_, str>> {
+        self(lang).map(Into::into)
+    }
+}
+
+/// A style with the items it is run over.
+///
+/// It is for one thread: it counts references without locks, and is neither `Send` nor `Sync`. A [`Style`] and
+/// [`Item`]s are both, so each thread can make its own.
 pub struct Engine {
-    pub(crate) style: Rc<Style>,
+    #[expect(clippy::redundant_allocation, reason = "each macro written takes hold of it, and counting as `Arc` does costs 1% of the whole")]
+    pub(crate) style: Rc<Arc<Rules>>,
     pub(crate) locales: Vec<Locale>,
     /// The language terms are in now.
     pub(crate) lang: usize,
     pub(crate) main: usize,
-    pub(crate) format: Format,
     pub(crate) options: Options,
-    pub shorten: Option<Shorten>,
     /// How words are put in order in the style's language.
     pub(crate) collator: Collator,
     pub(crate) registry: Registry,
@@ -267,9 +357,6 @@ impl Budget {
 /// The most languages a style has layouts for: each has all of its words.
 const LANGUAGES: usize = 32;
 
-/// The words of a language as the CSL project writes them, by its name: the whole XML.
-pub type Words<'a> = &'a dyn Fn(&str) -> Option<String>;
-
 /// Puts words in order as a reader of the language would, small letters like capitals and accents
 /// like none, numbers by their size.
 fn collator(lang: &str) -> Option<Collator> {
@@ -285,25 +372,34 @@ fn collator(lang: &str) -> Option<Collator> {
     make(lang).or_else(|| make("en-US"))
 }
 
+impl std::fmt::Debug for Engine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Engine").field("style", &self.style.info).field("options", &self.options).finish_non_exhaustive()
+    }
+}
+
 impl Engine {
-    /// `lang`: the language where the style doesn't have its own; `force`: even where it does.
-    pub fn new(xml: &str, words: Words<'_>, lang: &str, force: bool, format: Format, options: Options) -> Result<Self, Error> {
-        let doc = Style::parse(xml)?;
-        let root = doc.root_element();
-        let mut style = Style::read(root, lang)?;
-        if force {
-            style.default_locale = Some(lang.to_owned());
-        }
-        let default = crate::locale::normal(style.default_locale.as_deref().unwrap_or(lang));
+    /// Makes a style ready to write in a language, whose words `locales` has. The items come after ([`Self::set_items`]).
+    ///
+    /// # Errors
+    ///
+    /// There is no locale, not even the American English one, or one can't be read; or the style has layouts for more
+    /// languages than any in use.
+    pub fn new(style: &Style, locales: &dyn Locales, options: Options) -> Result<Self, Error> {
+        let words = locales;
+        let style = Arc::clone(style.rules());
+        let own = style.info.default_locale.as_deref().unwrap_or(&options.lang);
+        let default = crate::locale::normal(if options.forced { &options.lang } else { own });
         let main = resolve(&default, "en-US");
-        let mut locales = vec![locale(root, words, &main, true)?];
+        let mut locales = vec![locale(&style.locales, words, &main, true)?];
         let areas = [Some(&style.citation), style.bibliography.as_ref()];
         for l in areas.into_iter().flatten().flat_map(|a| &a.layouts).filter_map(|l| l.locales.first()) {
             if locales.iter().all(|x| x.lang != l.best) {
                 if locales.len() >= LANGUAGES {
                     return Err(Error::Languages);
                 }
-                locales.push(locale(root, words, l, false)?);
+                let base = if l.base.is_empty() { own } else { &l.base }.to_owned();
+                locales.push(locale(&style.locales, words, &Spec { base, ..l.clone() }, false)?);
             }
         }
         let collator = collator(style.sort_locale.as_deref().unwrap_or(&default)).ok_or(Error::NoLocale)?;
@@ -312,9 +408,7 @@ impl Engine {
             locales,
             lang: 0,
             main: 0,
-            format,
             options,
-            shorten: None,
             collator,
             registry: Registry::default(),
             names: NameReg::default(),
@@ -352,8 +446,8 @@ impl Engine {
         if self.budget.spent { Err(Error::Endless) } else { Ok(made) }
     }
 
-    /// Whether the style has a layout of its own for some languages (CSL-M), and so needs each
-    /// entry's.
+    /// Whether the style has a layout of its own for some languages beside the one it is run in (CSL-M). It then goes by each
+    /// item's ([`Item::language`]).
     pub fn by_language(&self) -> bool {
         self.locales.len() > 1
     }
@@ -406,22 +500,20 @@ impl Engine {
 }
 
 /// A language's words, the style's own over them.
-fn locale(style: roxmltree::Node<'_, '_>, words: Words<'_>, spec: &Spec, main: bool) -> Result<Locale, Error> {
+fn locale(own: &[Layer], words: &dyn Locales, spec: &Spec, main: bool) -> Result<Locale, Error> {
     let mut out = Locale::default();
     out.lang.clone_from(&spec.best);
-    let base = words(&spec.base).or_else(|| words("en-US")).ok_or(Error::NoLocale)?;
-    let best = if spec.best == spec.base { None } else { words(&spec.best) };
+    let base = words.locale(&spec.base).or_else(|| words.locale("en-US")).ok_or(Error::NoLocale)?;
+    let best = if spec.best == spec.base { None } else { words.locale(&spec.best) };
     for xml in [Some(base), best].into_iter().flatten() {
-        let doc = Document::parse(&xml).map_err(|e| Error::Words(e.to_string()))?;
-        out.lay(doc.root_element());
+        let doc = Document::parse(&xml).map_err(|e| Error::Locale(e.to_string()))?;
+        out.lay(Layer::read(doc.root_element()));
     }
-    let own: Vec<_> = style.children().filter(|n| n.tag_name().name() == "locale").collect();
-    let lang = |n: &roxmltree::Node<'_, '_>| n.attributes().find(|a| a.name() == "lang").map(|a| a.value().to_owned());
     let best = (spec.best != spec.base).then_some(&spec.best);
     for want in [None, Some(&spec.bare), Some(&spec.base)].into_iter().chain(best.map(Some)) {
-        for n in own.iter().filter(|n| lang(n).as_ref() == want) {
-            out.lay(*n);
-            out.own_numeric |= n.children().any(|c| c.tag_name().name() == "date" && c.attribute("form") == Some("numeric"));
+        for l in own.iter().filter(|l| l.lang.as_ref() == want) {
+            out.lay(l.clone());
+            out.own_numeric |= l.numeric();
         }
     }
     out.settle(main);

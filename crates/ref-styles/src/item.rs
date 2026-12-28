@@ -7,6 +7,36 @@ use crate::dates::parse;
 use crate::particles;
 use crate::style::{Position, is_date, is_name};
 
+/// Why an item can't be read.
+#[non_exhaustive]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ItemError {
+    /// It is a list, a text or a number, and not an object with an item's fields.
+    NotAnObject,
+}
+
+impl std::fmt::Display for ItemError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotAnObject => f.write_str("an item of CSL JSON is an object, and this isn't one"),
+        }
+    }
+}
+
+impl std::error::Error for ItemError {}
+
+/// Where the particles of family names are, the `van` of `van Gogh`.
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub enum Particles {
+    /// In fields of their own (`non-dropping-particle`, `dropping-particle`), as CSL JSON has them. A family name is taken as
+    /// it stands.
+    #[default]
+    Apart,
+    /// Written together with the names, from which they are still to be told: words in small letters before a family name or
+    /// after a given one. A name that has them in their own fields is taken as it stands.
+    InNames,
+}
+
 /// A person's or an organisation's name.
 #[derive(Clone, PartialEq, Eq, Default, Debug)]
 pub struct Person {
@@ -21,7 +51,7 @@ pub struct Person {
 }
 
 impl Person {
-    pub fn read(v: &Value, particles: bool) -> Self {
+    fn read(v: &Value, particles: Particles) -> Self {
         let s = |k: &str| v.get(k).map(text).unwrap_or_default();
         let set = |k: &str| v.get(k).is_some_and(truthy);
         let mut p = Self {
@@ -43,7 +73,7 @@ impl Person {
         if p.family.len() > 1 && p.family.starts_with('"') && p.family.ends_with('"') {
             p.family.pop();
             p.family.remove(0);
-        } else if particles && p.non_dropping.is_empty() && !p.family.is_empty() && !p.given.is_empty() && !set("static-particles") {
+        } else if particles == Particles::InNames && p.non_dropping.is_empty() && !p.family.is_empty() && !p.given.is_empty() && !set("static-particles") {
             particles::parse(&mut p);
         }
         p
@@ -124,19 +154,20 @@ fn text(v: &Value) -> String {
     }
 }
 
-/// An entry. Its fields are few, and are looked through one after another.
+/// A work that can be cited, read from CSL JSON.
+// Its fields are few, and are looked through one after another.
 #[derive(Clone, PartialEq, Eq, Default, Debug)]
 pub struct Item {
-    /// Its place among the engine's entries.
-    pub index: usize,
-    pub id: String,
-    pub kind: String,
-    pub language: Option<String>,
+    /// Its place among the engine's items, which sets it.
+    pub(crate) index: usize,
+    pub(crate) id: String,
+    pub(crate) kind: String,
+    pub(crate) language: Option<String>,
     fields: Vec<(String, String)>,
     dates: Vec<(String, Date)>,
     names: Vec<(String, Vec<Person>)>,
-    /// The title before its subtitle, what joins them, and the subtitle.
-    pub split: Option<[String; 3]>,
+    /// The title before its subtitle, what joins them, and the subtitle; the engine finds them.
+    pub(crate) split: Option<[String; 3]>,
 }
 
 fn find<'a, T>(list: &'a [(String, T)], k: &str) -> Option<&'a T> {
@@ -151,10 +182,15 @@ fn set<T>(list: &mut Vec<(String, T)>, k: &str, v: T) {
 }
 
 impl Item {
-    /// Reads CSL-JSON; `particles`: `van` is still to be told from a family name.
-    pub fn read(v: &Value, particles: bool) -> Self {
+    /// Reads one item of CSL JSON, the format in which reference managers hand works to a citation processor. A field of a
+    /// name CSL doesn't know, or without a value that can be written, does no harm.
+    ///
+    /// # Errors
+    ///
+    /// [`ItemError::NotAnObject`]. A list of items is read one by one.
+    pub fn from_csl_json(v: &Value, particles: Particles) -> Result<Self, ItemError> {
         let mut out = Self::default();
-        let Some(o) = v.as_object() else { return out };
+        let o = v.as_object().ok_or(ItemError::NotAnObject)?;
         for (k, v) in o {
             let bare = k.strip_prefix("alt-").unwrap_or(k);
             if k == "id" {
@@ -199,7 +235,23 @@ impl Item {
         if out.text("container-title-short").is_none() && let Some(s) = out.text("journalAbbreviation").map(str::to_owned) {
             out.set("container-title-short", s);
         }
-        out
+        Ok(out)
+    }
+
+    /// Its `id`.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// The language it is in, as `en-US`: its `language`, or what [`Self::set_language`] made it.
+    pub fn language(&self) -> Option<&str> {
+        self.language.as_deref()
+    }
+
+    /// Has the item taken as one in this language, for a style with rules for several, and for how titles and names are
+    /// written. Its field `language`, which a style may write, stays as it is.
+    pub fn set_language(&mut self, lang: impl Into<String>) {
+        self.language = Some(lang.into());
     }
 
     /// Fields written in the note, as `original-date: 1990` (`parseNoteFieldHacks`).
@@ -258,29 +310,24 @@ impl Item {
         self.fields.retain(|(_, v)| !v.is_empty());
     }
 
-    pub fn text(&self, k: &str) -> Option<&str> {
+    pub(crate) fn text(&self, k: &str) -> Option<&str> {
         find(&self.fields, k).map(String::as_str)
     }
 
-    pub fn set(&mut self, k: &str, v: String) {
+    pub(crate) fn set(&mut self, k: &str, v: String) {
         set(&mut self.fields, k, v);
     }
 
-    pub fn date(&self, k: &str) -> Option<&Date> {
+    pub(crate) fn date(&self, k: &str) -> Option<&Date> {
         find(&self.dates, k)
     }
 
-    pub fn people(&self, k: &str) -> &[Person] {
+    pub(crate) fn people(&self, k: &str) -> &[Person] {
         find(&self.names, k).map_or(&[], Vec::as_slice)
     }
 
-    /// Every list of names, by what the people did.
-    pub fn kinds_of_people(&self) -> impl Iterator<Item = (&str, &[Person])> {
-        self.names.iter().map(|(k, p)| (k.as_str(), p.as_slice()))
-    }
-
     /// Whether the entry has the field, whatever is in it.
-    pub fn has(&self, k: &str) -> bool {
+    pub(crate) fn has(&self, k: &str) -> bool {
         self.text(k).is_some() || self.date(k).is_some() || !self.people(k).is_empty()
     }
 }
@@ -313,20 +360,53 @@ fn note_field(line: &str) -> Option<(&str, &str)> {
     (!k.is_empty() && (small || k.bytes().all(|b| b.is_ascii_uppercase())) && !v.is_empty() && !v.contains('}')).then_some((k, v))
 }
 
-/// An entry as a citation names it.
-#[derive(Clone, PartialEq, Eq, Default, Debug)]
+/// An item as a citation names it: `see Doe 1999, p. 5`.
+#[non_exhaustive]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Cite {
+    /// Which item, by its place in the list given to [`Engine::set_items`](crate::Engine::set_items). A place past its end is
+    /// passed over.
     pub item: usize,
+    /// How it follows the cites before it. [`Engine::citations`](crate::Engine::citations) finds this, `near` and `first_note` itself;
+    /// [`Engine::alone`](crate::Engine::alone) takes them as they are.
     pub position: Position,
-    /// Its last note isn't far back.
+    /// The last note that cites the item isn't far back, by the style's measure.
     pub near: bool,
-    /// The number of the note that cites it first.
+    /// The number of the note that cites the item first.
     pub first_note: Option<usize>,
+    /// The place in the item, without what it counts: `5` of `p. 5`; empty for none. What a person typed is taken apart by
+    /// [`parse_locator`](crate::parse_locator). A day may follow, for a source that changes: `5|2001-02-03`.
     pub locator: String,
+    /// What the locator counts, by CSL's name for it: `page`, `chapter`, `section`, `figure`, `paragraph`, `volume`,
+    /// `sub-verbo` and so on. Empty is `page`. For one CSL has no name for the locator is written alone, without a word before
+    /// it.
     pub label: String,
+    /// Text before the cite, within the citation's brackets: `see`.
     pub prefix: String,
+    /// Text after it.
     pub suffix: String,
+    /// The author is left out, for a sentence that names them.
     pub suppress_author: bool,
+    /// Only the author is written, and no cite after this one.
     pub author_only: bool,
-    pub locator_date: Option<Date>,
+    pub(crate) locator_date: Option<Date>,
+}
+
+impl Cite {
+    /// The item at this place in the engine's list, cited whole and for the first time.
+    pub const fn new(item: usize) -> Self {
+        Self {
+            item,
+            position: Position::First,
+            near: false,
+            first_note: None,
+            locator: String::new(),
+            label: String::new(),
+            prefix: String::new(),
+            suffix: String::new(),
+            suppress_author: false,
+            author_only: false,
+            locator_date: None,
+        }
+    }
 }

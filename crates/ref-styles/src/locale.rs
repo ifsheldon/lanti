@@ -137,6 +137,8 @@ fn words(s: &str, at: impl Fn(char) -> bool) -> Vec<String> {
 /// A language's name in its parts (`CSL.localeResolve`).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Spec {
+    /// The locale that stands for its whole language. A style's are read before the language it is run in is
+    /// known: empty for one that has none, till the engine puts that language here.
     pub base: String,
     pub best: String,
     pub bare: String,
@@ -145,8 +147,9 @@ pub struct Spec {
 
 const BASES: &str = "af-ZA ar bg-BG ca-AD cs-CZ da-DK de-DE el-GR en-US es-ES et-EE eu fa-IR fi-FI fr-FR he-IL hr-HR hu-HU is-IS it-IT ja-JP km-KH ko-KR lt-LT lv-LV mn-MN nb-NO nl-NL nn-NO pl-PL pt-PT ro-RO ru-RU sk-SK sl-SI sr-RS sv-SE th-TH tr-TR uk-UA vi-VN zh-CN";
 
-/// The locale that stands for the whole of `lang`'s language: `de-DE` for `de` and `de-LI`.
-pub fn primary(lang: &str) -> Option<&'static str> {
+/// The locale that stands for the whole of `lang`'s language: `de-DE` for `de` and `de-LI`. `None` for a language the
+/// CSL project has no locale for.
+pub fn primary_locale(lang: &str) -> Option<&'static str> {
     let bare = lang.split(['-', '_']).next().unwrap_or_default();
     BASES.split(' ').find(|b| b.split('-').next().is_some_and(|b| b.eq_ignore_ascii_case(bare)))
 }
@@ -181,6 +184,66 @@ pub fn normal(lang: &str) -> String {
         }
     }
     out
+}
+
+/// A `<term>`, in one of its forms.
+#[derive(Clone, Debug)]
+struct Word {
+    name: String,
+    /// The gender it is of itself.
+    gender: Option<Gender>,
+    /// Which numbers it ends, if it is an ordinal's ending.
+    which: Match,
+    form: Form,
+}
+
+/// A `<locale>` as it is written, to be laid over others: a style keeps its own between runs.
+#[derive(Clone, Default, Debug)]
+pub struct Layer {
+    /// The language it is for; none: every one.
+    pub lang: Option<String>,
+    words: Vec<Word>,
+    options: Attrs,
+    dates: Vec<(String, DateForm)>,
+}
+
+impl Layer {
+    pub fn read(locale: Node<'_, '_>) -> Self {
+        let nodes = |name: &'static str| locale.descendants().filter(move |n| n.tag_name().name() == name);
+        let word = |t: Node<'_, '_>| {
+            let name = match t.attribute("name").unwrap_or_default() {
+                "sub verbo" => "sub-verbo",
+                n => n,
+            };
+            let which = match t.attribute("match") {
+                Some("last-digit") => Match::LastDigit,
+                Some("whole-number") => Match::Whole,
+                None if name.starts_with("ordinal-0") => Match::LastDigit,
+                _ => Match::LastTwo,
+            };
+            let part = |p: &str| t.children().find(|c| c.tag_name().name() == p).map(said).unwrap_or_default();
+            let form = t.attribute("form").filter(|f| !f.is_empty()).unwrap_or("long").to_owned();
+            let plural = t.children().any(|c| c.tag_name().name() == "multiple");
+            let (one, many) = if plural { (part("single"), Some(part("multiple"))) } else { (said(t), None) };
+            let gender = t.attribute("gender-form").and_then(Gender::read);
+            Word { name: name.to_owned(), gender: t.attribute("gender").and_then(Gender::read), which, form: Form { gender, form, one, many } }
+        };
+        let date = |d: Node<'_, '_>| {
+            let parts = d.children().filter(|c| c.tag_name().name() == "date-part").map(attrs).collect();
+            (d.attribute("form").unwrap_or_default().to_owned(), DateForm { attrs: attrs(d), parts })
+        };
+        Self {
+            lang: locale.attributes().find(|a| a.name() == "lang").map(|a| a.value().to_owned()),
+            words: nodes("term").map(word).collect(),
+            options: nodes("style-options").flat_map(|o| o.attributes()).map(|a| (a.name().to_owned(), a.value().to_owned())).collect(),
+            dates: nodes("date").map(date).collect(),
+        }
+    }
+
+    /// It says how a date in numbers is written.
+    pub fn numeric(&self) -> bool {
+        self.dates.iter().any(|(form, _)| form == "numeric")
+    }
 }
 
 impl Locale {
@@ -218,9 +281,8 @@ impl Locale {
     }
 
     /// Lays a `<locale>` over it, from a locale file or a style.
-    pub fn lay(&mut self, locale: Node<'_, '_>) {
-        let nodes = |name: &'static str| locale.descendants().filter(move |n| n.tag_name().name() == name);
-        if nodes("term").any(|t| t.attribute("name") == Some("ordinal")) {
+    pub fn lay(&mut self, layer: Layer) {
+        if layer.words.iter().any(|w| w.name == "ordinal") {
             for k in std::mem::take(&mut self.ordinal_keys) {
                 self.terms.remove(&k);
             }
@@ -229,38 +291,23 @@ impl Locale {
         let mut ordinals = Ordinals::new();
         let mut new = false;
         let mut gendered: Vec<String> = Vec::new();
-        for t in nodes("term") {
-            let name = match t.attribute("name").unwrap_or_default() {
-                "sub verbo" => "sub-verbo",
-                n => n,
-            };
-            let gender = t.attribute("gender-form").and_then(Gender::read);
-            if let Some(rest) = name.strip_prefix("ordinal") {
+        for w in layer.words {
+            if let Some(rest) = w.name.strip_prefix("ordinal") {
                 if let Some(stub) = rest.strip_prefix('-') {
-                    let which = match t.attribute("match") {
-                        Some("last-digit") => Match::LastDigit,
-                        Some("whole-number") => Match::Whole,
-                        None if stub.starts_with('0') => Match::LastDigit,
-                        _ => Match::LastTwo,
-                    };
-                    ordinals.push((which, stub.trim_prefix('0').to_owned(), gender.unwrap_or(Gender::Neuter), name.to_owned()));
+                    ordinals.push((w.which, stub.trim_prefix('0').to_owned(), w.form.gender.unwrap_or(Gender::Neuter), w.name.clone()));
                 } else {
                     new = true;
                 }
-                self.ordinal_keys.push(name.to_owned());
+                self.ordinal_keys.push(w.name.clone());
             }
-            if let Some(g) = t.attribute("gender").and_then(Gender::read) {
-                self.genders.insert(name.to_owned(), g);
+            if let Some(g) = w.gender {
+                self.genders.insert(w.name.clone(), g);
             }
-            if gender.is_some() {
-                gendered.push(name.to_owned());
+            if w.form.gender.is_some() {
+                gendered.push(w.name.clone());
             }
-            let part = |p: &str| t.children().find(|c| c.tag_name().name() == p).map(said).unwrap_or_default();
-            let form = t.attribute("form").filter(|f| !f.is_empty()).unwrap_or("long").to_owned();
-            let plural = t.children().any(|c| c.tag_name().name() == "multiple");
-            let (one, many) = if plural { (part("single"), Some(part("multiple"))) } else { (said(t), None) };
-            self.holds |= one.contains("%s") || many.as_ref().is_some_and(|m| m.contains("%s"));
-            self.terms.entry(name.to_owned()).or_default().set(Form { gender, form, one, many });
+            self.holds |= w.form.one.contains("%s") || w.form.many.as_ref().is_some_and(|m| m.contains("%s"));
+            self.terms.entry(w.name).or_default().set(w.form);
         }
         let supplement = self.terms.entry("supplement".to_owned()).or_default();
         if supplement.form(None, "long").is_none() {
@@ -279,25 +326,19 @@ impl Locale {
             }
             self.ordinals = Some(ordinals);
         }
-        for o in nodes("style-options") {
-            for a in o.attributes() {
-                let v = a.value();
-                match a.name() {
-                    "punctuation-in-quote" => self.punct_in_quote = v == "true",
-                    "limit-day-ordinals-to-day-1" => self.only_day_1_ordinal = v == "true",
-                    "skip-words" => self.skip_words = Some(words(v, |c| c == ',')),
-                    "leading-noise-words" => self.noise = words(v, |c| c == ','),
-                    "name-as-sort-order" => self.static_order = words(v, char::is_whitespace),
-                    "name-as-reverse-order" => self.reverse_order = words(v, char::is_whitespace),
-                    "name-never-short" => self.never_short = words(v, char::is_whitespace),
-                    _ => {}
-                }
+        for (k, v) in &layer.options {
+            match k.as_str() {
+                "punctuation-in-quote" => self.punct_in_quote = v == "true",
+                "limit-day-ordinals-to-day-1" => self.only_day_1_ordinal = v == "true",
+                "skip-words" => self.skip_words = Some(words(v, |c| c == ',')),
+                "leading-noise-words" => self.noise = words(v, |c| c == ','),
+                "name-as-sort-order" => self.static_order = words(v, char::is_whitespace),
+                "name-as-reverse-order" => self.reverse_order = words(v, char::is_whitespace),
+                "name-never-short" => self.never_short = words(v, char::is_whitespace),
+                _ => {}
             }
         }
-        for d in nodes("date") {
-            let parts = d.children().filter(|c| c.tag_name().name() == "date-part").map(attrs).collect();
-            self.dates.insert(d.attribute("form").unwrap_or_default().to_owned(), DateForm { attrs: attrs(d), parts });
-        }
+        self.dates.extend(layer.dates);
     }
 
     /// After all has been laid.

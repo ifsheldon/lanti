@@ -15,11 +15,12 @@ use crate::names::NameState;
 use crate::punct::{Brackets, adjust, even, settle, single_stops};
 use crate::queue::{How, Piece, untagged};
 use crate::registry::Keys;
-use crate::style::{Area as Laid, Collapse, Error, Mode, Position};
+use crate::style::{Area as Laid, Collapse, Error, Mode, Position, SecondField};
 
 /// What of a citation is written.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum Part {
+    /// All of it: `(Doe 1999)`.
     #[default]
     Whole,
     /// Only the author: `Doe` of `(Doe 1999)`.
@@ -30,32 +31,62 @@ pub enum Part {
     Composite,
 }
 
-/// A citation: the entries one place in a text names.
+/// A citation: the items one place in a text names.
+#[non_exhaustive]
 #[derive(Clone, Default, Debug)]
 pub struct Citation {
+    /// The items, in the order they are named.
     pub cites: Vec<Cite>,
-    /// The number of its note; 0: it stands in the text.
+    /// The number of the note it is in; 0: it stands in the text.
     pub note: usize,
+    /// Text before all of it, within its brackets.
     pub prefix: String,
+    /// Text after all of it.
     pub suffix: String,
+    /// Text between the author and the rest, for [`Part::Composite`].
     pub infix: String,
+    /// What of it is written.
     pub part: Part,
     /// The cites stay in the order they are given.
     pub unsorted: bool,
 }
 
-/// A bibliography, and how it is laid out.
+impl Citation {
+    /// These cites, in the text and not in a note.
+    pub fn new(cites: Vec<Cite>) -> Self {
+        Self { cites, ..Self::default() }
+    }
+}
+
+/// A bibliography, and how it is to be laid out.
+#[non_exhaustive]
 #[derive(Clone, Default, Debug)]
 pub struct Bibliography {
-    pub entries: Vec<String>,
-    /// The entries' ids, in the same order.
-    pub ids: Vec<usize>,
-    /// The widest first field, in characters.
+    /// Its entries, in the style's order. An item the style writes nothing for has none.
+    pub entries: Vec<Entry>,
+    /// The widest first field, in characters: how wide a column of numbers has to be.
     pub offset: usize,
-    pub second_field: Option<String>,
+    /// Where the first field stands, for a style that has it in a column of its own.
+    pub second_field: Option<SecondField>,
+    /// An entry's lines after its first are set in.
     pub hanging: bool,
+    /// The height of a line, in lines.
     pub line_spacing: f64,
+    /// The gap between two entries, in lines.
     pub entry_spacing: f64,
+}
+
+/// An item in a bibliography.
+#[non_exhaustive]
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Entry {
+    /// Which item it is of, by its place in the list given to [`Engine::set_items`].
+    pub item: usize,
+    /// It as it is written.
+    pub text: String,
+    /// The style writes nothing for the item. One whose citations are numbers can't leave its number out, and `text` says in
+    /// English that there is nothing, as citeproc-js' does.
+    pub empty: bool,
 }
 
 /// What a cite puts back in the registry when it is done.
@@ -68,13 +99,7 @@ pub struct Restore {
 /// What stands for a whole citation the style writes nothing for, as in citeproc-js.
 const NO_FORM: &str = "[NO_PRINTED_FORM]";
 
-/// Whether the style wrote nothing for a citation's first cite, or for any: the text says so in English,
-/// as citeproc-js' does.
-pub fn nothing(citation: &str) -> bool {
-    citation == NO_FORM || citation.contains(NOTHING)
-}
-
-/// The same for one cite.
+/// The same for one cite, or an entry.
 const NOTHING: &str = "[CSL STYLE ERROR: reference with no printed form.]";
 static LABEL: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(r"^((?:vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|para|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|vol)\.)\s+(.*)").ok()
@@ -271,7 +296,7 @@ impl Engine {
     pub(crate) fn ambiguous(&mut self, item: &Rc<Item>, base: Option<&mut Config>, visual: bool) -> String {
         let groups = self.t.groups.clone();
         let was = (self.t.area, self.t.plain, self.t.just_looking);
-        let mut cite = Cite { item: item.index, position: Position::Subsequent, near: true, ..Cite::default() };
+        let mut cite = Cite { position: Position::Subsequent, near: true, ..Cite::new(item.index) };
         if visual && self.style.given_rule == crate::style::GivenRule::ByCite {
             cite.first_note = self.registry.entries.get(item.index).and_then(|e| e.first_note);
         }
@@ -308,22 +333,24 @@ impl Engine {
         if self.t.use_group_delimiter {
             return c.group_delimiter.clone().unwrap_or_default();
         }
-        if now && !self.style.note && self.style.mode != Mode::Numeric {
+        if now && !self.style.info.notes && self.style.mode != Mode::Numeric {
             return ", ".to_owned();
         }
         let before = at.checked_sub(1).and_then(|i| self.t.cite_layouts.get(i).copied().flatten());
         before.and_then(|i| c.layouts.get(i)?.look.delimiter.clone()).filter(|d| !d.is_empty()).unwrap_or_else(|| self.t.splice.clone())
     }
 
-    /// A citation as it is written (`getCitationCluster`).
-    fn cluster(&mut self, cites: &[Rc<Cite>], c: &Citation, part: Part) -> String {
+    /// A citation as it is written (`getCitationCluster`); `None` when there is nothing for it, or for its first cite.
+    fn cluster(&mut self, cites: &[Rc<Cite>], c: &Citation, part: Part) -> Option<String> {
         let style = Rc::clone(&self.style);
-        let Some(main) = style.citation.main() else { return String::new() };
+        let said = self.options.citeproc_messages;
+        let main = style.citation.main()?;
         if main.nodes.is_empty() {
-            return NO_FORM.to_owned();
+            return said.then(|| NO_FORM.to_owned());
         }
+        let mut nothing = false;
         self.t.area = Area::Citation;
-        self.t.brackets = Brackets::new(style.note);
+        self.t.brackets = Brackets::new(style.info.notes);
         self.t.last_names = None;
         self.t.last_years_used.clear();
         self.t.cite_layouts.clear();
@@ -338,7 +365,7 @@ impl Engine {
         if let Some(first) = cites.first_mut().filter(|_| part != Part::Whole) {
             let mut one = (**first).clone();
             one.author_only = part == Part::Author;
-            one.suppress_author = part == Part::NoAuthor && !style.note;
+            one.suppress_author = part == Part::NoAuthor && !style.info.notes;
             *first = Rc::new(one);
         }
         // How each cite is joined to the one before, and whether it is plain.
@@ -390,7 +417,7 @@ impl Engine {
             }
         }
         settle(&mut blobs);
-        if style.note {
+        if style.info.notes {
             even(&mut blobs, &mut Vec::new());
         }
         adjust(&mut blobs, self.locales[self.main].punct_in_quote);
@@ -405,6 +432,7 @@ impl Engine {
             let splice = self.escaped(&splice);
             if pieces.is_empty() && !silent {
                 if at == 0 {
+                    nothing = true;
                     let end = if last == 0 { main.look.suffix.as_str() } else { "" };
                     pieces.push(Piece::Text([self.escaped(&main.look.prefix).as_str(), NOTHING, &self.escaped(end)].concat()));
                 } else if at == last {
@@ -443,18 +471,18 @@ impl Engine {
             Piece::Text(s) => s,
             Piece::Num(_) => String::new(),
         };
-        if s.is_empty() {
-            return NO_FORM.to_owned();
+        if s.is_empty() || nothing && !said {
+            return said.then(|| NO_FORM.to_owned());
         }
         if !cites.first().is_some_and(|c| c.author_only) {
             for d in main.look.decor.iter().filter(|d| !d.normal()) {
-                s = self.format.decorate(*d, s, &self.locales[self.main].quotes);
+                s = self.options.format.decorate(*d, s, &self.locales[self.main].quotes);
             }
         }
-        s
+        Some(s)
     }
 
-    fn whole(&mut self, cites: &[Rc<Cite>], c: &Citation) -> String {
+    fn whole(&mut self, cites: &[Rc<Cite>], c: &Citation) -> Option<String> {
         if c.part != Part::Composite {
             return self.cluster(cites, c, c.part);
         }
@@ -465,10 +493,13 @@ impl Engine {
             infix = self.finish_text();
         }
         let rest = self.cluster(cites, c, Part::NoAuthor);
-        if infix.starts_with(['.', '!', '?', ':', ',', ';', '\u{2019}', '\'']) && !author.is_empty() {
+        if author.is_none() && rest.is_none() {
+            return None;
+        }
+        if infix.starts_with(['.', '!', '?', ':', ',', ';', '\u{2019}', '\'']) && let Some(author) = &mut author {
             author.push_str(&take(&mut infix));
         }
-        [author, infix, rest].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ")
+        Some([author.unwrap_or_default(), infix, rest.unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" "))
     }
 
     /// `p. 5` typed as the place in an entry is page 5, `ch. 2|2001-02-03` chapter 2 of that day's.
@@ -552,10 +583,13 @@ impl Engine {
     /// One citation by itself, its cites' positions as they are given (`makeCitationCluster`). Zotero writes
     /// its citations with [`Self::citations`], which has an author's cites together where the style wants it.
     ///
+    /// `None` when the style writes nothing for it, or for the first of its cites: that one is better left out of it. A later
+    /// one it writes nothing for is passed over.
+    ///
     /// # Errors
     ///
     /// [`Error::Endless`], as of all that writes: the style takes more than any needs.
-    pub fn alone(&mut self, c: &Citation) -> Result<String, Error> {
+    pub fn alone(&mut self, c: &Citation) -> Result<Option<String>, Error> {
         let cites = c.cites.iter().map(|c| self.ready(c.clone())).collect();
         let cites = if c.unsorted { cites } else { self.sorted(cites, false) };
         let cites: Vec<Rc<Cite>> = cites.into_iter().map(Rc::new).collect();
@@ -564,12 +598,12 @@ impl Engine {
     }
 
     /// The citations of a text, in its order: each knows what was cited before it
-    /// (`processCitationCluster`).
+    /// (`processCitationCluster`). As many come back as were given, each as [`Self::alone`] has it.
     ///
     /// # Errors
     ///
     /// As [`Self::alone`].
-    pub fn citations(&mut self, list: &[Citation]) -> Result<Vec<String>, Error> {
+    pub fn citations(&mut self, list: &[Citation]) -> Result<Vec<Option<String>>, Error> {
         // This text is another one.
         for i in take(&mut self.registry.noted) {
             if let Some(e) = self.registry.entries.get_mut(i) {
@@ -679,7 +713,7 @@ impl Engine {
                 before = Some(i);
             }
         }
-        if self.style.note && self.style.asks_ambiguity {
+        if self.style.info.notes && self.style.asks_ambiguity {
             touched.extend(all.iter().flatten().map(|c| c.item));
         }
         let mut groups: Vec<usize> = touched.iter().filter_map(|i| self.registry.entries.get(*i)).map(|e| e.group).collect();
@@ -690,7 +724,7 @@ impl Engine {
         }
     }
 
-    /// The bibliography of all the entries (`makeBibliography`).
+    /// The bibliography of all the items (`makeBibliography`); `None` when the style has none.
     ///
     /// # Errors
     ///
@@ -714,7 +748,7 @@ impl Engine {
         look.decor.extend_from_slice(&main.look.decor);
         let order = self.registry.order.clone();
         let mut out = Bibliography {
-            second_field: area.second_field.clone(),
+            second_field: area.second_field,
             hanging: area.hanging,
             line_spacing: area.line_spacing,
             entry_spacing: area.entry_spacing,
@@ -744,13 +778,13 @@ impl Engine {
             adjust(&mut self.t.root, inside);
             single_stops(&mut self.t.root);
             let mut s = self.finish_text();
-            if s.is_empty() && style.mode == Mode::Numeric {
+            let empty = s.is_empty();
+            if empty && style.mode == Mode::Numeric {
                 let n = out.entries.len() + 1;
-                s = self.format.decorate(Decor::Entry, format!("{n}. {NOTHING}"), &self.locales[self.main].quotes);
+                s = self.options.format.decorate(Decor::Entry, format!("{n}. {NOTHING}"), &self.locales[self.main].quotes);
             }
             if !s.is_empty() {
-                out.entries.push(s);
-                out.ids.push(i);
+                out.entries.push(Entry { item: i, text: s, empty });
             }
         }
         self.t.overridden = false;

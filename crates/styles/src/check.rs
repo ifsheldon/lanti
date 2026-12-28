@@ -2,7 +2,7 @@
 
 use crate::render::usable;
 use crate::shelf::{Style, Styles};
-use ref_styles::Error as Bad;
+use ref_styles::{Error as Bad, Info};
 use roxmltree::{Document, Node};
 use std::collections::HashMap;
 
@@ -79,24 +79,27 @@ fn distance(a: &str, b: &str) -> usize {
 /// What is wrong with the style, by line, [`MOST`] of it at most; nothing for a sound one. `styles`: where the one is that
 /// it may be another name of.
 pub fn check(xml: &str, styles: &Styles) -> Vec<Problem> {
-    let head = ref_styles::head(xml);
-    // Before it is parsed here: that is what it would take minutes over.
-    if let Err(e @ Bad::TooMuch) = &head {
-        return vec![Problem { line: 1, message: e.to_string(), fatal: true }];
+    let broken = |line: usize, message: &str| vec![Problem { line, message: format!("the XML breaks off here: {message}"), fatal: true }];
+    let info = Info::parse(xml);
+    match &info {
+        // Before it is parsed here: that is what it would take minutes over.
+        Err(e @ Bad::TooMuch) => return vec![Problem { line: 1, message: e.to_string(), fatal: true }],
+        Err(Bad::Xml { line, message, .. }) => return broken(*line, message),
+        _ => {}
     }
     let doc = match Document::parse(xml) {
         Ok(d) => d,
-        Err(e) => return vec![Problem { line: usize::try_from(e.pos().row).unwrap_or(1), message: format!("the XML breaks off here: {e}"), fatal: true }],
+        Err(e) => return broken(1, &e.to_string()),
     };
     // Where each line ends, once: the document would count them from the top for every problem.
     let ends: Vec<usize> = xml.bytes().enumerate().filter(|(_, b)| *b == b'\n').map(|(i, _)| i).collect();
     let line = |n: Node| ends.partition_point(|end| *end < n.range().start) + 1;
     let root = doc.root_element();
     let mut out = Vec::new();
-    let info = |name: &str| root.children().find(|n| n.tag_name().name() == "info").and_then(|i| i.children().find(|n| n.tag_name().name() == name)).and_then(|n| n.text()).is_some_and(|t| !t.trim().is_empty());
+    let says = |name: &str| root.children().find(|n| n.tag_name().name() == "info").and_then(|i| i.children().find(|n| n.tag_name().name() == name)).and_then(|n| n.text()).is_some_and(|t| !t.trim().is_empty());
     let macros: HashMap<&str, Node> = root.children().rev().filter(|m| m.tag_name().name() == "macro").filter_map(|m| Some((m.attribute("name")?, m))).collect();
     let style = Style { id: String::new(), title: String::new(), xml: xml.to_owned(), locale: None, parent: None };
-    match head.and_then(|h| if h.parent.is_some() { Ok(Some(h)) } else { usable(&style).map(|()| None) }) {
+    match info.and_then(|h| if h.parent.is_some() { Ok(Some(h)) } else { usable(&style).map(|()| None) }) {
         Ok(None) => {}
         Ok(Some(h)) => {
             if let Some(message) = h.parent.and_then(|p| styles.lacks_parent(&h.id, &p)) {
@@ -121,7 +124,7 @@ pub fn check(xml: &str, styles: &Styles) -> Vec<Problem> {
         }
     };
     for need in ["id", "title"] {
-        if !info(need) {
+        if !says(need) {
             say(&mut out, root, format!("the style's info has no {need}"));
         }
     }

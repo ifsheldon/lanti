@@ -425,7 +425,7 @@ impl Engine {
                 let mut s = self.term(name, form, Some(*plural), gender).unwrap_or_default();
                 if !s.is_empty() {
                     self.t.group().term_intended = true;
-                    if !self.t.term_predecessor && (self.style.note || self.t.area != Area::Citation) {
+                    if !self.t.term_predecessor && (self.style.info.notes || self.t.area != Area::Citation) {
                         s = self.cased(Case::First, &s);
                     }
                     if self.t.strip_periods > 0 {

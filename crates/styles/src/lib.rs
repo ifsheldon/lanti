@@ -14,8 +14,8 @@ mod shelf;
 
 pub use check::{MOST, Problem, check};
 pub use find::{COMMON, Filter, search};
-pub use ref_styles::Format;
 pub use pack::{Entry, Kind, Pack};
+pub use ref_styles::Format;
 pub use shelf::{Added, LARGEST, Style, Styles, Unread, id_now, is_file, read};
 
 /// What went wrong: a word for programs, and a sentence.
