@@ -22,7 +22,7 @@ Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, 
 | `lanti lib search KATA…` | Mencari judul, penulis, editor, tahun, jurnal atau konferensi, penerbit, tag, dan kunci sitasi |
 | `lanti lib show KEY` | Semua informasi tentang satu makalah |
 | `lanti lib shelf` | Rak baca: yang sedang Anda baca dan yang baru |
-| `lanti lib bib` | BibTeX seluruh proyek, atau hanya makalah yang disebutkan; untuk format lain, `--to ris`, `csl-json`, atau `endnote-xml` |
+| `lanti lib bib` | BibTeX seluruh proyek, atau hanya makalah yang disebutkan; untuk format lain, `--to ris`, `csl-json`, atau `endnote-xml`; `--without abstract` menghilangkan satu bidang |
 | `lanti lib fetch` | Mengunduh PDF yang tidak ada di komputer ini, dan memeriksanya |
 | `lanti lib complete KEY` | Mencari sekali lagi detail item yang perlu dilengkapi |
 | `lanti lib rename LAMA BARU` | Mengubah kunci sitasi |

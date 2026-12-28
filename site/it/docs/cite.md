@@ -20,6 +20,18 @@ lanti lib bib -o references.bib
 
 Fai clic destro su un articolo, su più articoli selezionati o su una raccolta, e scegli “Esporta”: BibTeX, RIS, CSL JSON o EndNote XML. L’esportazione di una raccolta comprende le raccolte al suo interno.
 
+## Omettere dei campi {#fields}
+
+Il BibTeX che copi non contiene l’abstract né il percorso del file sul tuo computer. Scegli tu i campi in “Impostazioni › Generali”, alla voce “Campi omessi”. Nella tua libreria resta tutto.
+
+Quando esporti, vedi prima quali campi hanno gli articoli. Quelli che selezioni non vengono scritti nel file; quelli delle impostazioni sono già selezionati.
+
+Dalla riga di comando, indica i campi:
+
+```sh
+lanti lib bib --without abstract,file -o references.bib
+```
+
 ## Nel tuo testo {#write}
 
 **LaTeX**

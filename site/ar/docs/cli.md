@@ -22,7 +22,7 @@ lanti lib init --gitignore
 | `lanti lib search WORDS…` | البحث في العناوين والمؤلفين والمحررين والسنوات وأماكن النشر والناشرين والوسوم ومفاتيح الاستشهاد |
 | `lanti lib show KEY` | كل شيء عن ورقة واحدة |
 | `lanti lib shelf` | رف القراءة: ما تقرؤه وما هو جديد |
-| `lanti lib bib` | ‏BibTeX للمشروع كله، أو للأوراق المذكورة فقط؛ ولصيغة أخرى استخدم `--to ris` أو `csl-json` أو `endnote-xml` |
+| `lanti lib bib` | ‏BibTeX للمشروع كله، أو للأوراق المذكورة فقط؛ ولصيغة أخرى استخدم `--to ris` أو `csl-json` أو `endnote-xml`؛ و`--without abstract` يستبعد حقلًا |
 | `lanti lib fetch` | تنزيل ملفات PDF غير الموجودة على هذا الكمبيوتر والتحقق منها |
 | `lanti lib complete KEY` | البحث مرة أخرى عن عنصر بحاجة إلى إكمال |
 | `lanti lib rename OLD NEW` | تغيير مفتاح استشهاد |

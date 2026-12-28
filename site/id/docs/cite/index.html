@@ -121,6 +121,11 @@
 <pre class="run"><code>lanti lib bib -o references.bib</code></pre>
 <h2 id="export-some"><a href="#export-some">Ekspor sebagian makalah</a></h2>
 <p>Klik kanan sebuah makalah, beberapa makalah yang dipilih, atau sebuah koleksi, lalu pilih “Ekspor”: BibTeX, RIS, CSL JSON, atau EndNote XML. Ekspor koleksi mencakup koleksi di dalamnya.</p>
+<h2 id="fields"><a href="#fields">Hilangkan bidang</a></h2>
+<p>BibTeX yang Anda salin tidak memuat abstrak maupun lokasi file di komputer Anda. Pilih bidangnya di “Pengaturan › Umum”, pada “Bidang yang dihilangkan”. Di pustaka Anda semuanya tetap ada.</p>
+<p>Saat mengekspor, Anda lebih dulu melihat bidang apa saja yang ada pada makalah. Yang Anda centang tidak ditulis ke file; bidang dari pengaturan sudah dicentang.</p>
+<p>Di baris perintah, sebutkan bidangnya:</p>
+<pre class="run"><code>lanti lib bib --without abstract,file -o references.bib</code></pre>
 <h2 id="write"><a href="#write">Di tulisan Anda</a></h2>
 <p><b>LaTeX</b></p>
 <pre><code>The Transformer relies on attention alone~\cite{vaswani2017attention}.
@@ -160,6 +165,7 @@
 <li><a href="#copy">Salin</a></li>
 <li><a href="#export">Ekspor seluruh proyek</a></li>
 <li><a href="#export-some">Ekspor sebagian makalah</a></li>
+<li><a href="#fields">Hilangkan bidang</a></li>
 <li><a href="#write">Di tulisan Anda</a></li>
 <li><a href="#styles">Daftar pustaka dan gaya sitasi</a></li>
 <li><a href="#synctex">Melompat antara TeX dan PDF</a></li>

@@ -22,7 +22,7 @@ Os comandos que você executar nessa pasta, ou em qualquer pasta dentro dela, pa
 | `lanti lib search PALAVRAS…` | Busca em títulos, autores, organizadores, anos, periódicos e eventos, editoras, etiquetas e chaves de citação |
 | `lanti lib show KEY` | Tudo sobre um artigo |
 | `lanti lib shelf` | A estante de leitura: o que você está lendo e o que há de novo |
-| `lanti lib bib` | O BibTeX do projeto inteiro, ou só dos artigos indicados; para outro formato, `--to ris`, `csl-json` ou `endnote-xml` |
+| `lanti lib bib` | O BibTeX do projeto inteiro, ou só dos artigos indicados; para outro formato, `--to ris`, `csl-json` ou `endnote-xml`; `--without abstract` omite um campo |
 | `lanti lib fetch` | Baixa os PDFs que não estão neste computador e os confere |
 | `lanti lib complete KEY` | Busca mais uma vez os dados de um item a completar |
 | `lanti lib rename ANTIGA NOVA` | Muda uma chave de citação |

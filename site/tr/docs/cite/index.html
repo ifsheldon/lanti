@@ -122,6 +122,11 @@
 <pre class="run"><code>lanti lib bib -o references.bib</code></pre>
 <h2 id="export-some"><a href="#export-some">Bazı makaleleri dışa aktarma</a></h2>
 <p>Bir makaleye, seçtiğiniz birkaç makaleye veya bir koleksiyona sağ tıklayıp “Dışa Aktar”ı seçin: BibTeX, RIS, CSL JSON veya EndNote XML. Koleksiyonla birlikte içindeki koleksiyonlar da aktarılır.</p>
+<h2 id="fields"><a href="#fields">Alanları dışarıda bırakma</a></h2>
+<p>Kopyaladığınız BibTeX’te özet ve dosyanın bilgisayarınızdaki yolu bulunmaz. Hangi alanların dışarıda kalacağını “Ayarlar › Genel” bölümündeki “Dışarıda bırakılan alanlar”dan seçin. Kitaplığınızda hepsi durur.</p>
+<p>Dışa aktarırken önce makalelerde hangi alanların bulunduğunu görürsünüz. İşaretledikleriniz dosyaya yazılmaz; ayarlardaki alanlar baştan işaretlidir.</p>
+<p>Komut satırında alanları yazın:</p>
+<pre class="run"><code>lanti lib bib --without abstract,file -o references.bib</code></pre>
 <h2 id="write"><a href="#write">Yazınızda</a></h2>
 <p><b>LaTeX</b></p>
 <pre><code>The Transformer relies on attention alone~\cite{vaswani2017attention}.
@@ -161,6 +166,7 @@
 <li><a href="#copy">Kopyalama</a></li>
 <li><a href="#export">Projenin tamamını dışa aktarma</a></li>
 <li><a href="#export-some">Bazı makaleleri dışa aktarma</a></li>
+<li><a href="#fields">Alanları dışarıda bırakma</a></li>
 <li><a href="#write">Yazınızda</a></li>
 <li><a href="#styles">Kaynakça ve atıf stilleri</a></li>
 <li><a href="#synctex">TeX ile PDF arasında geçiş</a></li>

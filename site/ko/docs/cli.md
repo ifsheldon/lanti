@@ -22,7 +22,7 @@ lanti lib init --gitignore
 | `lanti lib search 단어…` | 제목, 저자, 편집자, 연도, 게재지, 출판사, 태그, 인용 키에서 검색 |
 | `lanti lib show KEY` | 논문 한 편의 모든 정보 |
 | `lanti lib shelf` | 읽기 책장: 읽고 있는 논문과 새 논문 |
-| `lanti lib bib` | 프로젝트 전체 또는 지정한 논문의 BibTeX. 다른 형식은 `--to ris`, `csl-json`, `endnote-xml` |
+| `lanti lib bib` | 프로젝트 전체 또는 지정한 논문의 BibTeX. 다른 형식은 `--to ris`, `csl-json`, `endnote-xml`. `--without abstract`는 필드를 뺍니다 |
 | `lanti lib fetch` | 이 컴퓨터에 없는 PDF를 다운로드하고 확인 |
 | `lanti lib complete KEY` | 보완이 필요한 항목을 다시 조회 |
 | `lanti lib rename 이전키 새키` | 인용 키 변경 |

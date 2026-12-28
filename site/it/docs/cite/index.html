@@ -121,6 +121,11 @@
 <pre class="run"><code>lanti lib bib -o references.bib</code></pre>
 <h2 id="export-some"><a href="#export-some">Esportare alcuni articoli</a></h2>
 <p>Fai clic destro su un articolo, su più articoli selezionati o su una raccolta, e scegli “Esporta”: BibTeX, RIS, CSL JSON o EndNote XML. L’esportazione di una raccolta comprende le raccolte al suo interno.</p>
+<h2 id="fields"><a href="#fields">Omettere dei campi</a></h2>
+<p>Il BibTeX che copi non contiene l’abstract né il percorso del file sul tuo computer. Scegli tu i campi in “Impostazioni › Generali”, alla voce “Campi omessi”. Nella tua libreria resta tutto.</p>
+<p>Quando esporti, vedi prima quali campi hanno gli articoli. Quelli che selezioni non vengono scritti nel file; quelli delle impostazioni sono già selezionati.</p>
+<p>Dalla riga di comando, indica i campi:</p>
+<pre class="run"><code>lanti lib bib --without abstract,file -o references.bib</code></pre>
 <h2 id="write"><a href="#write">Nel tuo testo</a></h2>
 <p><b>LaTeX</b></p>
 <pre><code>Il Transformer si basa solo sull’attenzione~\cite{vaswani2017attention}.
@@ -160,6 +165,7 @@
 <li><a href="#copy">Copiare</a></li>
 <li><a href="#export">Esportare tutto il progetto</a></li>
 <li><a href="#export-some">Esportare alcuni articoli</a></li>
+<li><a href="#fields">Omettere dei campi</a></li>
 <li><a href="#write">Nel tuo testo</a></li>
 <li><a href="#styles">Bibliografie e stili di citazione</a></li>
 <li><a href="#synctex">Passare dal TeX al PDF e viceversa</a></li>

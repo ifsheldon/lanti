@@ -22,7 +22,7 @@ Da qui in poi i comandi che esegui in questa cartella, o in una qualsiasi al suo
 | `lanti lib search PAROLE…` | Cerca in titoli, autori, curatori, anni, riviste e convegni, editori, tag e chiavi di citazione |
 | `lanti lib show KEY` | Tutto su un articolo |
 | `lanti lib shelf` | Lo scaffale di lettura: che cosa stai leggendo e che cosa c’è di nuovo |
-| `lanti lib bib` | Il BibTeX di tutto il progetto, o dei soli articoli indicati; per un altro formato, `--to ris`, `csl-json` o `endnote-xml` |
+| `lanti lib bib` | Il BibTeX di tutto il progetto, o dei soli articoli indicati; per un altro formato, `--to ris`, `csl-json` o `endnote-xml`; `--without abstract` omette un campo |
 | `lanti lib fetch` | Scarica i PDF che non sono su questo computer e li controlla |
 | `lanti lib complete KEY` | Cerca di nuovo i dati di un elemento da completare |
 | `lanti lib rename VECCHIA NUOVA` | Cambia una chiave di citazione |

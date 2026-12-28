@@ -22,7 +22,7 @@ lanti lib init --gitignore
 | `lanti lib search WORDS…` | タイトル、著者、編者、年、掲載誌、出版社、タグ、引用キーを検索する |
 | `lanti lib show KEY` | 1本の論文の情報をすべて表示する |
 | `lanti lib shelf` | リーディングリストを表示する。読んでいる途中の論文と新しい論文です |
-| `lanti lib bib` | プロジェクト全体、または指定した論文のBibTeXを出力する。別の形式にするには`--to ris`、`csl-json`、`endnote-xml` |
+| `lanti lib bib` | プロジェクト全体、または指定した論文のBibTeXを出力する。別の形式にするには`--to ris`、`csl-json`、`endnote-xml`。`--without abstract`でフィールドを省く |
 | `lanti lib fetch` | このコンピュータにないPDFをダウンロードし、確認する |
 | `lanti lib complete KEY` | 情報不足の項目をもう一度調べる |
 | `lanti lib rename OLD NEW` | 引用キーを変更する |

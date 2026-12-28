@@ -121,6 +121,11 @@
 <pre class="run"><code>lanti lib bib -o references.bib</code></pre>
 <h2 id="export-some"><a href="#export-some">匯出一部分</a></h2>
 <p>在一篇論文、選取的多篇或一個集合上按右鍵，選「匯出」：BibTeX、RIS、CSL JSON 或 EndNote XML。匯出集合時，裡面的集合也包括在內。</p>
+<h2 id="fields"><a href="#fields">去掉不要的欄位</a></h2>
+<p>拷貝的 BibTeX 裡沒有摘要，也沒有檔案在你電腦上的路徑。去掉哪些欄位，在「設定 › 一般」的「忽略的欄位」裡選。文獻庫裡的資料一樣不少。</p>
+<p>匯出時會先列出這些論文有哪些欄位，勾選的不會寫進檔案。設定裡選的已經勾好了。</p>
+<p>用命令列時，寫明要去掉的欄位：</p>
+<pre class="run"><code>lanti lib bib --without abstract,file -o references.bib</code></pre>
 <h2 id="write"><a href="#write">在文章裡使用</a></h2>
 <p><b>LaTeX</b></p>
 <pre><code>Transformer 只使用注意力機制~\cite{vaswani2017attention}。
@@ -160,6 +165,7 @@
 <li><a href="#copy">拷貝</a></li>
 <li><a href="#export">匯出整個專案</a></li>
 <li><a href="#export-some">匯出一部分</a></li>
+<li><a href="#fields">去掉不要的欄位</a></li>
 <li><a href="#write">在文章裡使用</a></li>
 <li><a href="#styles">參考文獻表和引文樣式</a></li>
 <li><a href="#synctex">在 TeX 和 PDF 之間跳轉</a></li>

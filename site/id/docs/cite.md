@@ -20,6 +20,18 @@ lanti lib bib -o references.bib
 
 Klik kanan sebuah makalah, beberapa makalah yang dipilih, atau sebuah koleksi, lalu pilih “Ekspor”: BibTeX, RIS, CSL JSON, atau EndNote XML. Ekspor koleksi mencakup koleksi di dalamnya.
 
+## Hilangkan bidang {#fields}
+
+BibTeX yang Anda salin tidak memuat abstrak maupun lokasi file di komputer Anda. Pilih bidangnya di “Pengaturan › Umum”, pada “Bidang yang dihilangkan”. Di pustaka Anda semuanya tetap ada.
+
+Saat mengekspor, Anda lebih dulu melihat bidang apa saja yang ada pada makalah. Yang Anda centang tidak ditulis ke file; bidang dari pengaturan sudah dicentang.
+
+Di baris perintah, sebutkan bidangnya:
+
+```sh
+lanti lib bib --without abstract,file -o references.bib
+```
+
 ## Di tulisan Anda {#write}
 
 **LaTeX**

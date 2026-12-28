@@ -122,6 +122,11 @@
 <pre class="run"><code>lanti lib bib -o references.bib</code></pre>
 <h2 id="export-some"><a href="#export-some">Экспортировать часть статей</a></h2>
 <p>Щёлкните правой кнопкой статью, несколько выбранных или коллекцию и нажмите «Экспорт»: BibTeX, RIS, CSL JSON или EndNote XML. Вместе с коллекцией экспортируются и вложенные в неё.</p>
+<h2 id="fields"><a href="#fields">Убрать лишние поля</a></h2>
+<p>В скопированном BibTeX нет реферата и пути к файлу на вашем компьютере. Какие поля пропускать, выберите в разделе «Настройки › Основные», в пункте «Пропускаемые поля». В библиотеке всё остаётся на месте.</p>
+<p>При экспорте сначала видно, какие поля есть у статей. Отмеченные в файл не попадут; поля из настроек уже отмечены.</p>
+<p>В командной строке назовите поля сами:</p>
+<pre class="run"><code>lanti lib bib --without abstract,file -o references.bib</code></pre>
 <h2 id="write"><a href="#write">В вашем тексте</a></h2>
 <p><b>LaTeX</b></p>
 <pre><code>The Transformer relies on attention alone~\cite{vaswani2017attention}.
@@ -161,6 +166,7 @@
 <li><a href="#copy">Скопировать</a></li>
 <li><a href="#export">Экспортировать весь проект</a></li>
 <li><a href="#export-some">Экспортировать часть статей</a></li>
+<li><a href="#fields">Убрать лишние поля</a></li>
 <li><a href="#write">В вашем тексте</a></li>
 <li><a href="#styles">Список литературы и стили цитирования</a></li>
 <li><a href="#synctex">Переход между TeX и PDF</a></li>

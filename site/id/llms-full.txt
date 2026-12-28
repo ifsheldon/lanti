@@ -485,6 +485,18 @@ lanti lib bib -o references.bib
 
 Klik kanan sebuah makalah, beberapa makalah yang dipilih, atau sebuah koleksi, lalu pilih “Ekspor”: BibTeX, RIS, CSL JSON, atau EndNote XML. Ekspor koleksi mencakup koleksi di dalamnya.
 
+### Hilangkan bidang
+
+BibTeX yang Anda salin tidak memuat abstrak maupun lokasi file di komputer Anda. Pilih bidangnya di “Pengaturan › Umum”, pada “Bidang yang dihilangkan”. Di pustaka Anda semuanya tetap ada.
+
+Saat mengekspor, Anda lebih dulu melihat bidang apa saja yang ada pada makalah. Yang Anda centang tidak ditulis ke file; bidang dari pengaturan sudah dicentang.
+
+Di baris perintah, sebutkan bidangnya:
+
+```sh
+lanti lib bib --without abstract,file -o references.bib
+```
+
 ### Di tulisan Anda
 
 **LaTeX**
@@ -939,7 +951,7 @@ Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, 
 | `lanti lib search KATA…` | Mencari judul, penulis, editor, tahun, jurnal atau konferensi, penerbit, tag, dan kunci sitasi |
 | `lanti lib show KEY` | Semua informasi tentang satu makalah |
 | `lanti lib shelf` | Rak baca: yang sedang Anda baca dan yang baru |
-| `lanti lib bib` | BibTeX seluruh proyek, atau hanya makalah yang disebutkan; untuk format lain, `--to ris`, `csl-json`, atau `endnote-xml` |
+| `lanti lib bib` | BibTeX seluruh proyek, atau hanya makalah yang disebutkan; untuk format lain, `--to ris`, `csl-json`, atau `endnote-xml`; `--without abstract` menghilangkan satu bidang |
 | `lanti lib fetch` | Mengunduh PDF yang tidak ada di komputer ini, dan memeriksanya |
 | `lanti lib complete KEY` | Mencari sekali lagi detail item yang perlu dilengkapi |
 | `lanti lib rename LAMA BARU` | Mengubah kunci sitasi |

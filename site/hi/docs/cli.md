@@ -22,7 +22,7 @@ lanti lib init --gitignore
 | `lanti lib search WORDS…` | शीर्षक, लेखक, संपादक, वर्ष, प्रकाशन, प्रकाशक, टैग और उद्धरण कुंजियों में खोजता है |
 | `lanti lib show KEY` | एक पेपर के बारे में सब कुछ |
 | `lanti lib shelf` | पठन शेल्फ़: आप क्या पढ़ रहे हैं और नया क्या है |
-| `lanti lib bib` | पूरे प्रोजेक्ट का या सिर्फ़ बताए गए पेपरों का BibTeX; दूसरे फ़ॉर्मैट के लिए `--to ris`, `csl-json` या `endnote-xml` |
+| `lanti lib bib` | पूरे प्रोजेक्ट का या सिर्फ़ बताए गए पेपरों का BibTeX; दूसरे फ़ॉर्मैट के लिए `--to ris`, `csl-json` या `endnote-xml`; `--without abstract` एक फ़ील्ड छोड़ देता है |
 | `lanti lib fetch` | जो PDF इस कंप्यूटर पर नहीं हैं उन्हें डाउनलोड करता है और जाँचता है |
 | `lanti lib complete KEY` | जिस आइटम को पूरा करना बाकी है, उसे एक बार फिर खोजता है |
 | `lanti lib rename OLD NEW` | उद्धरण कुंजी बदलता है |

@@ -485,6 +485,18 @@ lanti lib bib -o references.bib
 
 Klicke mit der rechten Maustaste auf einen Artikel, mehrere ausgewählte oder eine Sammlung und wähle „Exportieren“: BibTeX, RIS, CSL JSON oder EndNote XML. Bei einer Sammlung sind die Sammlungen darin mit dabei.
 
+### Felder weglassen
+
+Im kopierten BibTeX fehlen die Zusammenfassung und der Pfad der Datei auf deinem Computer. Welche Felder wegfallen, bestimmst du unter „Einstellungen › Allgemein“ bei „Ausgelassene Felder“. In deiner Bibliothek bleibt alles erhalten.
+
+Beim Exportieren siehst du zuerst, welche Felder die Artikel haben. Was du auswählst, kommt nicht in die Datei; die Felder aus den Einstellungen sind schon ausgewählt.
+
+In der Befehlszeile nennst du die Felder selbst:
+
+```sh
+lanti lib bib --without abstract,file -o references.bib
+```
+
 ### In deinem Text
 
 **LaTeX**
@@ -939,7 +951,7 @@ Befehle, die du in diesem Ordner oder irgendwo darunter ausführst, verwenden je
 | `lanti lib search WÖRTER…` | In Titeln, Autoren, Herausgebern, Jahren, Zeitschriften und Tagungen, Verlagen, Schlagwörtern und Zitierschlüsseln suchen |
 | `lanti lib show KEY` | Alles über einen Artikel |
 | `lanti lib shelf` | Das Leseregal: was du gerade liest und was neu ist |
-| `lanti lib bib` | Das BibTeX des ganzen Projekts oder nur der genannten Artikel; für ein anderes Format `--to ris`, `csl-json` oder `endnote-xml` |
+| `lanti lib bib` | Das BibTeX des ganzen Projekts oder nur der genannten Artikel; für ein anderes Format `--to ris`, `csl-json` oder `endnote-xml`; `--without abstract` lässt ein Feld weg |
 | `lanti lib fetch` | PDFs herunterladen, die nicht auf diesem Computer sind, und sie prüfen |
 | `lanti lib complete KEY` | Einen noch zu vervollständigenden Eintrag erneut nachschlagen |
 | `lanti lib rename ALT NEU` | Einen Zitierschlüssel ändern |

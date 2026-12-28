@@ -20,6 +20,18 @@ lanti lib bib -o references.bib
 
 右键点一篇论文、选中的几篇或一个集合，选“导出”：BibTeX、RIS、CSL JSON 或 EndNote XML。导出集合时，里面的集合也包括在内。
 
+## 去掉不要的字段 {#fields}
+
+拷贝的 BibTeX 里没有摘要，也没有文件在你电脑上的路径。去掉哪些字段，在“设置 › 通用”的“忽略的字段”里选。文献库里的信息一样不少。
+
+导出时会先列出这些论文有哪些字段，勾选的不会写进文件。设置里选的已经勾上了。
+
+用命令行时，写明要去掉的字段：
+
+```sh
+lanti lib bib --without abstract,file -o references.bib
+```
+
 ## 在文章里用 {#write}
 
 **LaTeX**

@@ -20,6 +20,18 @@ lanti lib bib -o references.bib
 
 Klicke mit der rechten Maustaste auf einen Artikel, mehrere ausgewählte oder eine Sammlung und wähle „Exportieren“: BibTeX, RIS, CSL JSON oder EndNote XML. Bei einer Sammlung sind die Sammlungen darin mit dabei.
 
+## Felder weglassen {#fields}
+
+Im kopierten BibTeX fehlen die Zusammenfassung und der Pfad der Datei auf deinem Computer. Welche Felder wegfallen, bestimmst du unter „Einstellungen › Allgemein“ bei „Ausgelassene Felder“. In deiner Bibliothek bleibt alles erhalten.
+
+Beim Exportieren siehst du zuerst, welche Felder die Artikel haben. Was du auswählst, kommt nicht in die Datei; die Felder aus den Einstellungen sind schon ausgewählt.
+
+In der Befehlszeile nennst du die Felder selbst:
+
+```sh
+lanti lib bib --without abstract,file -o references.bib
+```
+
 ## In deinem Text {#write}
 
 **LaTeX**

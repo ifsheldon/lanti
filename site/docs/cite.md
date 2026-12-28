@@ -20,6 +20,18 @@ lanti lib bib -o references.bib
 
 Right-click a paper, several you’ve selected, or a collection, and choose “Export”: BibTeX, RIS, CSL JSON or EndNote XML. A collection’s export includes the collections inside it.
 
+## Leave fields out {#fields}
+
+BibTeX you copy goes without the abstract and without the path of the file on your computer. Choose the fields yourself under “Settings › General”, in “Fields left out”. Your library keeps them all.
+
+An export first shows which fields the papers have. The ones you tick aren’t written to the file; those from Settings are ticked to begin with.
+
+On the command line, name the fields:
+
+```sh
+lanti lib bib --without abstract,file -o references.bib
+```
+
 ## In your writing {#write}
 
 **LaTeX**

@@ -20,6 +20,18 @@ lanti lib bib -o references.bib
 
 Bir makaleye, seçtiğiniz birkaç makaleye veya bir koleksiyona sağ tıklayıp “Dışa Aktar”ı seçin: BibTeX, RIS, CSL JSON veya EndNote XML. Koleksiyonla birlikte içindeki koleksiyonlar da aktarılır.
 
+## Alanları dışarıda bırakma {#fields}
+
+Kopyaladığınız BibTeX’te özet ve dosyanın bilgisayarınızdaki yolu bulunmaz. Hangi alanların dışarıda kalacağını “Ayarlar › Genel” bölümündeki “Dışarıda bırakılan alanlar”dan seçin. Kitaplığınızda hepsi durur.
+
+Dışa aktarırken önce makalelerde hangi alanların bulunduğunu görürsünüz. İşaretledikleriniz dosyaya yazılmaz; ayarlardaki alanlar baştan işaretlidir.
+
+Komut satırında alanları yazın:
+
+```sh
+lanti lib bib --without abstract,file -o references.bib
+```
+
 ## Yazınızda {#write}
 
 **LaTeX**

@@ -121,6 +121,11 @@
 <pre class="run"><code>lanti lib bib -o references.bib</code></pre>
 <h2 id="export-some"><a href="#export-some">कुछ पेपर निर्यात करें</a></h2>
 <p>किसी पेपर, चुने हुए कई पेपरों या किसी संग्रह पर राइट-क्लिक करें और “निर्यात करें” चुनें: BibTeX, RIS, CSL JSON या EndNote XML। संग्रह के साथ उसके अंदर के संग्रह भी निर्यात होते हैं।</p>
+<h2 id="fields"><a href="#fields">फ़ील्ड छोड़ें</a></h2>
+<p>आपके कॉपी किए BibTeX में न सार होता है, न आपके कंप्यूटर पर फ़ाइल का पथ। कौन-से फ़ील्ड छोड़ने हैं, यह “सेटिंग्स › सामान्य” में “छोड़े जाने वाले फ़ील्ड” में चुनें। आपकी लाइब्रेरी में सब कुछ बना रहता है।</p>
+<p>निर्यात करते समय पहले दिखता है कि पेपरों में कौन-से फ़ील्ड हैं। आप जिन्हें चुनते हैं, वे फ़ाइल में नहीं लिखे जाते; सेटिंग्स वाले फ़ील्ड पहले से चुने रहते हैं।</p>
+<p>कमांड लाइन पर फ़ील्ड के नाम लिखें:</p>
+<pre class="run"><code>lanti lib bib --without abstract,file -o references.bib</code></pre>
 <h2 id="write"><a href="#write">अपने लेख में</a></h2>
 <p><b>LaTeX</b></p>
 <pre><code>The Transformer relies on attention alone~\cite{vaswani2017attention}.
@@ -160,6 +165,7 @@
 <li><a href="#copy">कॉपी करें</a></li>
 <li><a href="#export">पूरा प्रोजेक्ट निर्यात करें</a></li>
 <li><a href="#export-some">कुछ पेपर निर्यात करें</a></li>
+<li><a href="#fields">फ़ील्ड छोड़ें</a></li>
 <li><a href="#write">अपने लेख में</a></li>
 <li><a href="#styles">संदर्भ सूची और उद्धरण शैलियाँ</a></li>
 <li><a href="#synctex">TeX और PDF के बीच आना-जाना</a></li>

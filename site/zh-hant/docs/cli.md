@@ -22,7 +22,7 @@ lanti lib init --gitignore
 | `lanti lib search 詞…` | 搜尋標題、作者、編者、年份、期刊或會議、出版者、標籤和引用鍵 |
 | `lanti lib show KEY` | 一篇論文的全部資訊 |
 | `lanti lib shelf` | 閱讀架：正在讀的和新加入的 |
-| `lanti lib bib` | 整個專案的 BibTeX，給了鍵就只有那幾篇；要別的格式，加 `--to ris`、`csl-json` 或 `endnote-xml` |
+| `lanti lib bib` | 整個專案的 BibTeX，給了鍵就只有那幾篇；要別的格式，加 `--to ris`、`csl-json` 或 `endnote-xml`；`--without abstract` 去掉一個欄位 |
 | `lanti lib fetch` | 下載不在這台電腦上的 PDF，並檢查是否正確 |
 | `lanti lib complete KEY` | 再查一次待補全的條目 |
 | `lanti lib rename 舊鍵 新鍵` | 更改引用鍵 |

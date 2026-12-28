@@ -22,7 +22,7 @@ Commands you run in this folder, or anywhere below it, now use this project, muc
 | `lanti lib search WORDS…` | Search titles, authors, editors, years, venues, publishers, tags and citation keys |
 | `lanti lib show KEY` | Everything about one paper |
 | `lanti lib shelf` | The reading shelf: what you’re reading and what’s new |
-| `lanti lib bib` | The BibTeX of the whole project, or of the papers named; for another format, `--to ris`, `csl-json` or `endnote-xml` |
+| `lanti lib bib` | The BibTeX of the whole project, or of the papers named; for another format, `--to ris`, `csl-json` or `endnote-xml`; `--without abstract` leaves a field out |
 | `lanti lib fetch` | Download PDFs that aren’t on this computer, and check them |
 | `lanti lib complete KEY` | Look up an item to be completed once more |
 | `lanti lib rename OLD NEW` | Change a citation key |

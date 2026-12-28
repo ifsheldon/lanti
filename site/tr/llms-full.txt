@@ -485,6 +485,18 @@ lanti lib bib -o references.bib
 
 Bir makaleye, seçtiğiniz birkaç makaleye veya bir koleksiyona sağ tıklayıp “Dışa Aktar”ı seçin: BibTeX, RIS, CSL JSON veya EndNote XML. Koleksiyonla birlikte içindeki koleksiyonlar da aktarılır.
 
+### Alanları dışarıda bırakma
+
+Kopyaladığınız BibTeX’te özet ve dosyanın bilgisayarınızdaki yolu bulunmaz. Hangi alanların dışarıda kalacağını “Ayarlar › Genel” bölümündeki “Dışarıda bırakılan alanlar”dan seçin. Kitaplığınızda hepsi durur.
+
+Dışa aktarırken önce makalelerde hangi alanların bulunduğunu görürsünüz. İşaretledikleriniz dosyaya yazılmaz; ayarlardaki alanlar baştan işaretlidir.
+
+Komut satırında alanları yazın:
+
+```sh
+lanti lib bib --without abstract,file -o references.bib
+```
+
 ### Yazınızda
 
 **LaTeX**
@@ -939,7 +951,7 @@ Artık bu klasörde veya altındaki herhangi bir yerde çalıştırdığınız k
 | `lanti lib search SÖZCÜKLER…` | Başlıklarda, yazarlarda, editörlerde, yıllarda, yayın yerlerinde, yayıncılarda, etiketlerde ve atıf anahtarlarında arar |
 | `lanti lib show KEY` | Bir makaleyle ilgili her şeyi gösterir |
 | `lanti lib shelf` | Okuma rafı: okuduklarınız ve yeniler |
-| `lanti lib bib` | Projenin tamamının ya da yalnızca adı verilen makalelerin BibTeX’i; başka biçim için `--to ris`, `csl-json` veya `endnote-xml` |
+| `lanti lib bib` | Projenin tamamının ya da yalnızca adı verilen makalelerin BibTeX’i; başka biçim için `--to ris`, `csl-json` veya `endnote-xml`; `--without abstract` bir alanı dışarıda bırakır |
 | `lanti lib fetch` | Bu bilgisayarda olmayan PDF’leri indirir ve denetler |
 | `lanti lib complete KEY` | Tamamlanacak bir öğenin bilgilerini yeniden arar |
 | `lanti lib rename ESKİ YENİ` | Atıf anahtarını değiştirir |

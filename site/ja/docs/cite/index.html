@@ -121,6 +121,11 @@
 <pre class="run"><code>lanti lib bib -o references.bib</code></pre>
 <h2 id="export-some"><a href="#export-some">一部の論文を書き出す</a></h2>
 <p>論文、選択した複数の論文、またはコレクションを右クリックして「書き出す」を選びます。形式はBibTeX、RIS、CSL JSON、EndNote XMLです。コレクションを書き出すと、その中のコレクションも含まれます。</p>
+<h2 id="fields"><a href="#fields">不要なフィールドを省く</a></h2>
+<p>コピーしたBibTeXには、要旨と、コンピュータ上のファイルの場所は入りません。省くフィールドは「設定 › 一般」の「省くフィールド」で選べます。ライブラリの中の情報はそのままです。</p>
+<p>書き出すときは、まず論文にあるフィールドが一覧で出ます。チェックしたものはファイルに書き込まれません。設定で選んだフィールドには、はじめからチェックが付いています。</p>
+<p>コマンドラインでは、省くフィールドを指定します：</p>
+<pre class="run"><code>lanti lib bib --without abstract,file -o references.bib</code></pre>
 <h2 id="write"><a href="#write">文章で引用する</a></h2>
 <p><b>LaTeX</b></p>
 <pre><code>Transformerは注意機構だけを用いる~\cite{vaswani2017attention}。
@@ -160,6 +165,7 @@
 <li><a href="#copy">コピーする</a></li>
 <li><a href="#export">プロジェクト全体を書き出す</a></li>
 <li><a href="#export-some">一部の論文を書き出す</a></li>
+<li><a href="#fields">不要なフィールドを省く</a></li>
 <li><a href="#write">文章で引用する</a></li>
 <li><a href="#styles">参考文献リストと引用スタイル</a></li>
 <li><a href="#synctex">TeXとPDFの間をジャンプする</a></li>

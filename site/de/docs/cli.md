@@ -22,7 +22,7 @@ Befehle, die du in diesem Ordner oder irgendwo darunter ausführst, verwenden je
 | `lanti lib search WÖRTER…` | In Titeln, Autoren, Herausgebern, Jahren, Zeitschriften und Tagungen, Verlagen, Schlagwörtern und Zitierschlüsseln suchen |
 | `lanti lib show KEY` | Alles über einen Artikel |
 | `lanti lib shelf` | Das Leseregal: was du gerade liest und was neu ist |
-| `lanti lib bib` | Das BibTeX des ganzen Projekts oder nur der genannten Artikel; für ein anderes Format `--to ris`, `csl-json` oder `endnote-xml` |
+| `lanti lib bib` | Das BibTeX des ganzen Projekts oder nur der genannten Artikel; für ein anderes Format `--to ris`, `csl-json` oder `endnote-xml`; `--without abstract` lässt ein Feld weg |
 | `lanti lib fetch` | PDFs herunterladen, die nicht auf diesem Computer sind, und sie prüfen |
 | `lanti lib complete KEY` | Einen noch zu vervollständigenden Eintrag erneut nachschlagen |
 | `lanti lib rename ALT NEU` | Einen Zitierschlüssel ändern |

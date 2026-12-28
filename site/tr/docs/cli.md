@@ -22,7 +22,7 @@ Artık bu klasörde veya altındaki herhangi bir yerde çalıştırdığınız k
 | `lanti lib search SÖZCÜKLER…` | Başlıklarda, yazarlarda, editörlerde, yıllarda, yayın yerlerinde, yayıncılarda, etiketlerde ve atıf anahtarlarında arar |
 | `lanti lib show KEY` | Bir makaleyle ilgili her şeyi gösterir |
 | `lanti lib shelf` | Okuma rafı: okuduklarınız ve yeniler |
-| `lanti lib bib` | Projenin tamamının ya da yalnızca adı verilen makalelerin BibTeX’i; başka biçim için `--to ris`, `csl-json` veya `endnote-xml` |
+| `lanti lib bib` | Projenin tamamının ya da yalnızca adı verilen makalelerin BibTeX’i; başka biçim için `--to ris`, `csl-json` veya `endnote-xml`; `--without abstract` bir alanı dışarıda bırakır |
 | `lanti lib fetch` | Bu bilgisayarda olmayan PDF’leri indirir ve denetler |
 | `lanti lib complete KEY` | Tamamlanacak bir öğenin bilgilerini yeniden arar |
 | `lanti lib rename ESKİ YENİ` | Atıf anahtarını değiştirir |

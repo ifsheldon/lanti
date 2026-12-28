@@ -22,7 +22,7 @@ Les commandes que vous exécutez dans ce dossier, ou n’importe où en dessous,
 | `lanti lib search MOTS…` | Chercher dans les titres, auteurs, éditeurs scientifiques, années, revues et colloques, maisons d’édition, étiquettes et clés de citation |
 | `lanti lib show KEY` | Tout sur un article |
 | `lanti lib shelf` | L’étagère de lecture : vos lectures en cours et les nouveautés |
-| `lanti lib bib` | Le BibTeX de tout le projet, ou des seuls articles indiqués ; pour un autre format, `--to ris`, `csl-json` ou `endnote-xml` |
+| `lanti lib bib` | Le BibTeX de tout le projet, ou des seuls articles indiqués ; pour un autre format, `--to ris`, `csl-json` ou `endnote-xml` ; `--without abstract` omet un champ |
 | `lanti lib fetch` | Télécharger les PDF absents de cet ordinateur, et les vérifier |
 | `lanti lib complete KEY` | Relancer la recherche pour un élément à compléter |
 | `lanti lib rename ANCIENNE NOUVELLE` | Changer une clé de citation |

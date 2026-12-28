@@ -121,6 +121,11 @@
 <pre class="run"><code>lanti lib bib -o references.bib</code></pre>
 <h2 id="export-some"><a href="#export-some">Export some papers</a></h2>
 <p>Right-click a paper, several you’ve selected, or a collection, and choose “Export”: BibTeX, RIS, CSL JSON or EndNote XML. A collection’s export includes the collections inside it.</p>
+<h2 id="fields"><a href="#fields">Leave fields out</a></h2>
+<p>BibTeX you copy goes without the abstract and without the path of the file on your computer. Choose the fields yourself under “Settings › General”, in “Fields left out”. Your library keeps them all.</p>
+<p>An export first shows which fields the papers have. The ones you tick aren’t written to the file; those from Settings are ticked to begin with.</p>
+<p>On the command line, name the fields:</p>
+<pre class="run"><code>lanti lib bib --without abstract,file -o references.bib</code></pre>
 <h2 id="write"><a href="#write">In your writing</a></h2>
 <p><b>LaTeX</b></p>
 <pre><code>The Transformer relies on attention alone~\cite{vaswani2017attention}.
@@ -160,6 +165,7 @@
 <li><a href="#copy">Copy</a></li>
 <li><a href="#export">Export the whole project</a></li>
 <li><a href="#export-some">Export some papers</a></li>
+<li><a href="#fields">Leave fields out</a></li>
 <li><a href="#write">In your writing</a></li>
 <li><a href="#styles">Bibliographies and citation styles</a></li>
 <li><a href="#synctex">Jump between TeX and the PDF</a></li>

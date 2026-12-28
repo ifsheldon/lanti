@@ -121,6 +121,11 @@
 <pre class="run"><code>lanti lib bib -o references.bib</code></pre>
 <h2 id="export-some"><a href="#export-some">Einige Artikel exportieren</a></h2>
 <p>Klicke mit der rechten Maustaste auf einen Artikel, mehrere ausgewählte oder eine Sammlung und wähle „Exportieren“: BibTeX, RIS, CSL JSON oder EndNote XML. Bei einer Sammlung sind die Sammlungen darin mit dabei.</p>
+<h2 id="fields"><a href="#fields">Felder weglassen</a></h2>
+<p>Im kopierten BibTeX fehlen die Zusammenfassung und der Pfad der Datei auf deinem Computer. Welche Felder wegfallen, bestimmst du unter „Einstellungen › Allgemein“ bei „Ausgelassene Felder“. In deiner Bibliothek bleibt alles erhalten.</p>
+<p>Beim Exportieren siehst du zuerst, welche Felder die Artikel haben. Was du auswählst, kommt nicht in die Datei; die Felder aus den Einstellungen sind schon ausgewählt.</p>
+<p>In der Befehlszeile nennst du die Felder selbst:</p>
+<pre class="run"><code>lanti lib bib --without abstract,file -o references.bib</code></pre>
 <h2 id="write"><a href="#write">In deinem Text</a></h2>
 <p><b>LaTeX</b></p>
 <pre><code>Der Transformer kommt allein mit Attention aus~\cite{vaswani2017attention}.
@@ -160,6 +165,7 @@
 <li><a href="#copy">Kopieren</a></li>
 <li><a href="#export">Das ganze Projekt exportieren</a></li>
 <li><a href="#export-some">Einige Artikel exportieren</a></li>
+<li><a href="#fields">Felder weglassen</a></li>
 <li><a href="#write">In deinem Text</a></li>
 <li><a href="#styles">Literaturverzeichnisse und Zitierstile</a></li>
 <li><a href="#synctex">Zwischen TeX und PDF springen</a></li>

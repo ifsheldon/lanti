@@ -485,6 +485,18 @@ lanti lib bib -o references.bib
 
 Fai clic destro su un articolo, su più articoli selezionati o su una raccolta, e scegli “Esporta”: BibTeX, RIS, CSL JSON o EndNote XML. L’esportazione di una raccolta comprende le raccolte al suo interno.
 
+### Omettere dei campi
+
+Il BibTeX che copi non contiene l’abstract né il percorso del file sul tuo computer. Scegli tu i campi in “Impostazioni › Generali”, alla voce “Campi omessi”. Nella tua libreria resta tutto.
+
+Quando esporti, vedi prima quali campi hanno gli articoli. Quelli che selezioni non vengono scritti nel file; quelli delle impostazioni sono già selezionati.
+
+Dalla riga di comando, indica i campi:
+
+```sh
+lanti lib bib --without abstract,file -o references.bib
+```
+
 ### Nel tuo testo
 
 **LaTeX**
@@ -939,7 +951,7 @@ Da qui in poi i comandi che esegui in questa cartella, o in una qualsiasi al suo
 | `lanti lib search PAROLE…` | Cerca in titoli, autori, curatori, anni, riviste e convegni, editori, tag e chiavi di citazione |
 | `lanti lib show KEY` | Tutto su un articolo |
 | `lanti lib shelf` | Lo scaffale di lettura: che cosa stai leggendo e che cosa c’è di nuovo |
-| `lanti lib bib` | Il BibTeX di tutto il progetto, o dei soli articoli indicati; per un altro formato, `--to ris`, `csl-json` o `endnote-xml` |
+| `lanti lib bib` | Il BibTeX di tutto il progetto, o dei soli articoli indicati; per un altro formato, `--to ris`, `csl-json` o `endnote-xml`; `--without abstract` omette un campo |
 | `lanti lib fetch` | Scarica i PDF che non sono su questo computer e li controlla |
 | `lanti lib complete KEY` | Cerca di nuovo i dati di un elemento da completare |
 | `lanti lib rename VECCHIA NUOVA` | Cambia una chiave di citazione |

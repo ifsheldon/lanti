@@ -20,6 +20,18 @@ lanti lib bib -o references.bib
 
 在一篇論文、選取的多篇或一個集合上按右鍵，選「匯出」：BibTeX、RIS、CSL JSON 或 EndNote XML。匯出集合時，裡面的集合也包括在內。
 
+## 去掉不要的欄位 {#fields}
+
+拷貝的 BibTeX 裡沒有摘要，也沒有檔案在你電腦上的路徑。去掉哪些欄位，在「設定 › 一般」的「忽略的欄位」裡選。文獻庫裡的資料一樣不少。
+
+匯出時會先列出這些論文有哪些欄位，勾選的不會寫進檔案。設定裡選的已經勾好了。
+
+用命令列時，寫明要去掉的欄位：
+
+```sh
+lanti lib bib --without abstract,file -o references.bib
+```
+
 ## 在文章裡使用 {#write}
 
 **LaTeX**
