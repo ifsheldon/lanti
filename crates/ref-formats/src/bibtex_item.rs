@@ -545,6 +545,33 @@ fn cite_key(item: &Item) -> String {
     folded.chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "!$&*+-./:;<>?[]^_`|".contains(*c)).collect()
 }
 
+/// Take out of an item what its entry ([`write()`]) has in the fields `gone` picks, and in no other.
+pub fn take_out(item: &mut Item, gone: impl Fn(&str) -> bool) {
+    let fields: Vec<(String, String)> = item.fields().map(|(name, value)| (name.to_string(), value.to_string())).collect();
+    for (name, value) in fields {
+        let mut alone = Item::new(&item.item_type);
+        alone.set(&name, Some(value));
+        let made = write(&alone).fields;
+        // The day a page was looked at isn't among what is written.
+        if if made.is_empty() { name == "accessDate" && gone("urldate") } else { made.iter().all(|f| gone(&f.name)) } {
+            item.set(&name, None::<String>);
+        }
+    }
+    if gone("month")
+        && let Some(year) = item.get("date").and_then(|d| first_day(d).year)
+    {
+        item.set("date", Some(year));
+    }
+    for (field, list) in [("keywords", &mut item.tags), ("annote", &mut item.notes)] {
+        if gone(field) {
+            list.clear();
+        }
+    }
+    if gone("file") {
+        item.attachments.clear();
+    }
+}
+
 /// The item's entry. A field is there once, whatever the item says twice: a second value for an
 /// identifier (a DOI of its own and another in `extra`) stays a line of `note`.
 pub fn write(item: &Item) -> Entry {

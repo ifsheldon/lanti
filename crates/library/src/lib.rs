@@ -64,6 +64,7 @@ mod toml_list;
 pub mod transfer;
 pub mod tree;
 pub mod whereabouts;
+pub mod without;
 pub mod xfdf;
 
 // The reference formats' crate: BibTeX's parser and writer, its LaTeX and its names, as this
@@ -88,3 +89,4 @@ pub use project::Project;
 pub use registry::Registry;
 pub use run::Run;
 pub use scan::Library;
+pub use without::Without;

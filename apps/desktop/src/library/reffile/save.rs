@@ -9,7 +9,7 @@ use crate::app::App;
 use crate::edit::Closing;
 use lanti_library::export::Target;
 use lanti_library::reffile as files;
-use lanti_library::{ErrorKind, guard};
+use lanti_library::{ErrorKind, Without, guard};
 use reader_i18n::t;
 use rune::Tx;
 use std::path::{Path, PathBuf};
@@ -207,7 +207,7 @@ fn make(s: &mut App, id: u64, target: Target, to: Option<PathBuf>, closing: Opti
     let mut lost = d.origin.as_ref().filter(|_| to.is_some()).map(|o| o.lost.clone()).unwrap_or_default();
     d.busy += 1;
     run(lane, move || {
-        let mut made = file.convert(target, None);
+        let mut made = file.convert(target, None, &Without::default());
         lost.append(&mut made.lost);
         made.lost = lost;
         News::Converted(Box::new(Writing { id, target, file, made, to, closing }))

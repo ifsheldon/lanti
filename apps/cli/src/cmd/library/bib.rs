@@ -2,7 +2,7 @@
 
 use super::exits::Own;
 use super::common::{ProjectDoc, fail, project, project_doc, read_all, warn};
-use super::file::{LostDoc, TargetArg, note_lost};
+use super::file::{LostDoc, TargetArg, WithoutArg, note_lost};
 use super::{ProjectArgs, schema};
 use crate::Global;
 use crate::out::{BIN, Fail, emit, note, print_json};
@@ -26,6 +26,8 @@ pub struct BibArgs {
     /// The format to write; without it, what the output's extension says (.bib, .ris, .json, .xml), else BibTeX.
     #[arg(long, value_enum, value_name = "FORMAT")]
     pub to: Option<TargetArg>,
+    #[command(flatten)]
+    pub without: WithoutArg,
     /// Write it to this file (atomically) instead of stdout; `-` is stdout.
     #[arg(short, long, value_name = "PATH")]
     pub output: Option<String>,
@@ -73,7 +75,7 @@ pub(super) fn bib(a: &BibArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail>
         None if a.keys.is_empty() => Which::All,
         None => Which::Keys(&a.keys),
     };
-    let Exported { text, keys, left, lost } = lib.export(which, target).map_err(|e| {
+    let Exported { text, keys, left, lost } = lib.export(which, target, &a.without.fields()).map_err(|e| {
         let f = fail(e);
         if f.is(ErrorKind::InvalidKey) { f.hint(format!("`{BIN} lib rename OLD NEW` gives an item another key")) } else { f }
     })?;

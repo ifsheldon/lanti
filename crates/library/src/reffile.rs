@@ -12,6 +12,7 @@ use crate::bibtex::{self, Comment, Entry, Loose, Part, Value};
 use crate::ingest::dup::{self, Same};
 use crate::ingest::{self, Input, Request};
 use crate::guard::BibFile;
+use crate::without::Without;
 use crate::{Error, ErrorKind, Result, bibtex_text, fsio, key};
 use ref_formats::audit::{self, Loss, LossKind};
 use ref_formats::bibtex_edit::EditError;
@@ -202,10 +203,10 @@ impl RefFile {
         name_all(self.whole(), |e| if key::of_entry(e).is_some() { None } else { Some(e.key.as_str()).filter(|k| !k.is_empty()) })
     }
 
-    /// Records as an item each.
-    fn items(&self) -> Vec<Item> {
+    /// Records as an item each, `without` some fields those that were entries.
+    fn items(&self, without: &Without) -> Vec<Item> {
         match &self.body {
-            Body::Bib { .. } => self.whole().iter().map(from_bibtex).collect(),
+            Body::Bib { .. } => self.whole().iter().map(|e| from_bibtex(&without.of(e))).collect(),
             Body::Items { items, .. } => items.clone(),
         }
     }
@@ -217,9 +218,9 @@ impl RefFile {
         }
     }
 
-    /// The file in another format: all of its records, or those at `which`; and everything that
-    /// is lost, in reading it and in writing.
-    pub fn convert(&self, target: Target, which: Option<&[usize]>) -> Converted {
+    /// The file in another format: all of its records, or those at `which`, `without` some fields; and
+    /// everything else that is lost, in reading it and in writing.
+    pub fn convert(&self, target: Target, which: Option<&[usize]>, without: &Without) -> Converted {
         let chosen = |i: usize| which.is_none_or(|w| w.contains(&i));
         if let (Body::Bib { text, loose, .. }, Target::Bibtex) = (&self.body, target) {
             // Nothing in between: what is written is what is there.
@@ -227,12 +228,15 @@ impl RefFile {
                 None => text.clone(),
                 Some(_) => bibtex_edit::remove_entries(text, loose, &(0..self.entries.len()).filter(|i| !chosen(*i)).collect::<Vec<_>>()),
             };
+            let text = without.text(&text).into_owned();
             return Converted { text, keys: self.entries.iter().enumerate().filter(|(i, _)| chosen(*i)).map(|(_, e)| e.key.clone()).collect(), lost: Vec::new() };
         }
         let made = self.keys();
         let (mut items, mut keys, mut lost, mut places) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        for (i, mut item) in self.items().into_iter().enumerate().filter(|(i, _)| chosen(*i)) {
+        for (i, mut item) in self.items(without).into_iter().enumerate().filter(|(i, _)| chosen(*i)) {
             let mut losses = audit::read(&item);
+            // After that: what is left out on purpose isn't lost.
+            without.take_out(&mut item);
             losses.extend(export::loses(&item, target));
             // Only a `.bib` is held to what a folder can be called.
             let own = item.get("citationKey").map(str::to_string);
@@ -258,7 +262,7 @@ impl RefFile {
             lost.extend(self.comments().iter().filter(|c| c.entry >= last || chosen(c.entry)).map(|c| Lost { record: (c.entry < last).then_some(c.entry), loss: Loss { kind: LossKind::Comment, value: c.text.clone(), became: None } }));
         }
         let text = if target == Target::Bibtex {
-            let entry = |(i, k): (&usize, &String)| self.entries.get(*i).map(|e| Entry { key: k.clone(), ..e.clone() });
+            let entry = |(i, k): (&usize, &String)| self.entries.get(*i).map(|e| Entry { key: k.clone(), ..without.of(e).into_owned() });
             bibtex::write_file(&places.iter().zip(&keys).filter_map(entry).collect::<Vec<_>>(), &comments)
         } else {
             export::write(&items, &comments, target)
@@ -268,7 +272,7 @@ impl RefFile {
 
     /// The file as a `.bib` that can be changed, not on disk yet, and what isn't in it.
     pub fn as_bib(&self) -> (RefFile, Vec<Lost>) {
-        let c = self.convert(Target::Bibtex, None);
+        let c = self.convert(Target::Bibtex, None, &Without::default());
         let mut file = RefFile::from_bib_text(c.text, Coding::Utf8);
         file.unread.splice(0..0, self.unread.iter().filter(|_| !self.is_bib()).cloned());
         (file, c.lost)

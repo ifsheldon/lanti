@@ -1,11 +1,12 @@
 //! A project's bibliography as one file (spec 4.4): the whole project's, some items', or a
 //! collection's, as BibTeX or in another format reference managers read.
 
-use crate::bibtex::{self, Entry};
+use crate::bibtex::{self, Entry, same_field};
 use crate::item::{BIB_FILE, Item};
 use crate::key;
 use crate::reffile::Lost;
 use crate::scan::Library;
+use crate::without::{Without, can_go};
 use crate::{Collection, Error, ErrorKind, collection};
 use ref_formats::export::{self, Target};
 use ref_formats::{audit, from_bibtex};
@@ -55,13 +56,13 @@ fn unread(i: &Item) -> Left {
 
 impl Library {
     /// The entries of `which` as one file in `target`, by key: BibTeX in the canonical form, a blank
-    /// line between, each under its folder's name (the key's one source). Refused when two of the
-    /// folders hold one key (`DuplicateKey`: a file can't have it twice), when a folder's name isn't
-    /// a key BibTeX can take (`InvalidKey`: a space would break the file), naming the folders, and
-    /// when there is no such item or collection. All of a project or a collection is refused too when
-    /// a folder couldn't be read or isn't there (`Io`): a file written before may have the items in
-    /// it, and would lose them.
-    pub fn export(&self, which: Which, target: Target) -> crate::Result<Exported> {
+    /// line between, each under its folder's name (the key's one source), and `without` some fields.
+    /// Refused when two of the folders hold one key (`DuplicateKey`: a file can't have it twice), when
+    /// a folder's name isn't a key BibTeX can take (`InvalidKey`: a space would break the file), naming
+    /// the folders, and when there is no such item or collection. All of a project or a collection is
+    /// refused too when a folder couldn't be read or isn't there (`Io`): a file written before may have
+    /// the items in it, and would lose them.
+    pub fn export(&self, which: Which, target: Target, without: &Without) -> crate::Result<Exported> {
         let items = self.chosen(which)?;
         let mut keys = HashSet::new();
         if let Some(two) = items.iter().find(|i| !keys.insert(i.key.to_ascii_lowercase())) {
@@ -82,14 +83,14 @@ impl Library {
                 out.left.push(unread(i));
                 continue;
             };
-            let e = whole.get(&i.dir).unwrap_or(own);
+            let e = without.of(whole.get(&i.dir).unwrap_or(own));
             if target == Target::Bibtex {
                 if !out.text.is_empty() {
                     out.text.push('\n');
                 }
                 out.text.push_str(&e.to_canonical_as(&i.key));
             } else {
-                let mut item = from_bibtex(e);
+                let mut item = from_bibtex(&e);
                 let record = Some(out.keys.len());
                 item.set("citationKey", Some(i.key.as_str()));
                 out.lost.extend(audit::read(&item).into_iter().chain(export::loses(&item, target)).map(|loss| Lost { record, loss }));
@@ -101,6 +102,33 @@ impl Library {
             out.text = export::write(&written, &[], target);
         }
         out.left.extend(self.elsewhere(which));
+        Ok(out)
+    }
+
+    /// The fields an export of `which` could go without ([`can_go`]), in the order they are written in,
+    /// and how many of the items have each. One with two names is once there, by the name written.
+    pub fn fields(&self, which: Which, target: Target) -> crate::Result<Vec<(String, usize)>> {
+        let items = self.chosen(which)?;
+        let whole = self.whole(&items, target, &items.iter().map(|i| i.key.to_ascii_lowercase()).collect());
+        let entries: Vec<&Entry> = items.iter().filter_map(|i| whole.get(&i.dir).or(i.bib.as_ref())).collect();
+        let mut by_name: HashMap<&str, usize> = HashMap::new();
+        for f in entries.iter().flat_map(|e| &e.fields) {
+            *by_name.entry(&f.name).or_default() += 1;
+        }
+        if !by_name.contains_key("address")
+            && let Some(n) = by_name.remove("location")
+        {
+            by_name.insert("address", n);
+        }
+        let mut names: Vec<(&str, usize)> = by_name.into_iter().filter(|(name, _)| can_go(name)).collect();
+        names.sort_by(|a, b| bibtex::in_order(a.0, b.0));
+        let mut out: Vec<(String, usize)> = Vec::with_capacity(names.len());
+        for (name, n) in names {
+            match out.iter_mut().find(|(have, _)| same_field(have, name)) {
+                Some((have, count)) => *count += n - entries.iter().filter(|e| e.get(have).is_some() && e.get(name).is_some()).count(),
+                None => out.push((name.to_string(), n)),
+            }
+        }
         Ok(out)
     }
 

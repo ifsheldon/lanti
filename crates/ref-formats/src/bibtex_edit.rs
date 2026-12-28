@@ -220,26 +220,42 @@ fn with_kind(text: &str, entry: &Placed, kind: &str) -> Option<String> {
 /// Take a field out, its line with it.
 pub fn remove_field(text: &str, entry: &Placed, name: &str) -> Result<String, EditError> {
     let i = entry.entry.fields.iter().position(|f| f.name.eq_ignore_ascii_case(name)).ok_or_else(|| EditError::NoSuchField(name.to_string()))?;
-    entry.fields.get(i).and_then(|f| without_field(text, f.field)).ok_or(EditError::NoSuchEntry)
+    let gone = entry.fields.get(i).and_then(|f| with_its_line(text, f.field)).ok_or(EditError::NoSuchEntry)?;
+    Ok(replace(text, vec![(gone, String::new())]))
 }
 
-fn without_field(text: &str, (a, b): (usize, usize)) -> Option<String> {
+/// Take the fields whose names `which` picks out of every entry, their lines with them.
+pub fn remove_fields(text: &str, file: &Loose, which: impl Fn(&str) -> bool) -> String {
+    let mut gone = Vec::new();
+    for p in &file.entries {
+        let fields: Vec<(bool, (usize, usize))> = p.entry.fields.iter().zip(&p.fields).map(|(f, span)| (which(&f.name), span.field)).collect();
+        // Those one after another go as one: each takes a comma, and the last two would take the same.
+        for run in fields.chunk_by(|a, b| a.0 == b.0) {
+            if let [(true, (a, _)), ..] = run
+                && let Some((_, (_, b))) = run.last()
+            {
+                gone.extend(with_its_line(text, (*a, *b)).map(|at| (at, String::new())));
+            }
+        }
+    }
+    replace(text, gone)
+}
+
+/// A field, or several one after another, with the line they are on and the comma that goes with them.
+fn with_its_line(text: &str, (a, b): (usize, usize)) -> Option<(usize, usize)> {
     // From the end of what stands before it, so that its line's start goes too.
-    let before = text.get(..a)?;
-    let from = before.trim_end().len();
-    // `, name = {…}`: the comma after it goes, the one before stays; the last field without a
-    // comma after it takes the one before.
+    let before = text.get(..a)?.trim_end();
     let rest = text.get(b..)?;
     let spaces = rest.len() - rest.trim_start().len();
-    let after = rest.trim_start().starts_with(',');
-    let change = if after {
-        (from, b + spaces + 1)
-    } else if before.trim_end().ends_with(',') {
-        (from - 1, b)
+    // `, name = {…}`: the comma after it goes, the one before stays; the last field without a
+    // comma after it takes the one before.
+    Some(if rest.trim_start().starts_with(',') {
+        (before.len(), b + spaces + 1)
+    } else if let Some(before) = before.strip_suffix(',') {
+        (before.trim_end().len(), b)
     } else {
         (a, b)
-    };
-    Some(replace(text, vec![(change, String::new())]))
+    })
 }
 
 /// Take entries out, by their place in `file.entries`, each with the blank lines after it. A place that

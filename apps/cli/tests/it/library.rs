@@ -428,6 +428,13 @@ fn bib_of_some_items_and_in_other_formats() {
     assert!(alone.contains("booktitle = {Proceedings}") && alone.contains("year = {2017}") && !alone.contains("crossref"), "{alone}");
     let both = of(&["paper2017", "proc2017"])["bib"].as_str().unwrap().to_string();
     assert!(both.contains("crossref = {proc2017}"), "{both}");
+    // Without some fields, whatever the format, and the item keeps them; one it can't be without is refused.
+    let without = |to: &str| of(&["note2020", "--to", to, "--without", "Annotation,url", "--without", "note"]);
+    assert_eq!(without("bibtex")["bib"], "@article{note2020,\n  author = {Note, Nat},\n  title = {Note},\n  year = {2020},\n}\n");
+    let ris = without("ris")["text"].as_str().unwrap().to_string();
+    assert!(ris.contains("TI  - Note") && !ris.contains("mine") && !ris.contains("private"), "{ris}");
+    assert!(of(&["note2020"])["bib"].as_str().is_some_and(|b| b.contains("annote = {private}")));
+    assert_eq!(err_in(&p, &root, &["bib", "--without", "title"]).1, 2);
     // Asked for by name, one that doesn't read is left out and named, as in the whole project's.
     assert_eq!(of(&["bad2020", "note2020"])["skipped"], serde_json::json!(["bad2020"]));
     assert_eq!(err_in(&p, &root, &["bib", "nobody2020"]), ("no_such_item".into(), 2));

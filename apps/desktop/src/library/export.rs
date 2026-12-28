@@ -21,7 +21,7 @@ use lanti_library::bibliography::{Exported, LeftOut, Which};
 use lanti_library::collection::folder;
 use lanti_library::export::Target;
 use lanti_library::reffile::by_kind;
-use lanti_library::{Project, fsio, scan};
+use lanti_library::{Project, Without, fsio, scan};
 use reader_i18n::t;
 use rune::Tx;
 use std::path::PathBuf;
@@ -127,7 +127,7 @@ fn write(s: &mut App, root: PathBuf, scope: Scope, target: Target, path: PathBuf
                 Which::In(&picked)
             }
         };
-        let Exported { text, keys, left, lost } = lib.export(which, target).map_err(|e| errors::why(&e))?;
+        let Exported { text, keys, left, lost } = lib.export(which, target, &Without::default()).map_err(|e| errors::why(&e))?;
         let left = left.into_iter().map(|(key, why)| {
             let why = match why {
                 LeftOut::Unread(why) => why,

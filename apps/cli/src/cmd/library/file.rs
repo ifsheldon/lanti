@@ -11,7 +11,8 @@ use crate::out::{BIN, Fail, emit, err_line, line, note, print_json};
 use clap::{Args, Subcommand, ValueEnum};
 use lanti_library::listing::short_people;
 use lanti_library::reffile::{self, Lost, RefFile};
-use lanti_library::{Entry, Error, ErrorKind, Person, fsio, guard};
+use lanti_library::without::can_go;
+use lanti_library::{Entry, Error, ErrorKind, Person, Without, bibtex, fsio, guard};
 use ref_formats::audit::LossKind;
 use ref_formats::export::Target;
 use schemars::JsonSchema;
@@ -64,12 +65,38 @@ impl From<TargetArg> for Target {
     }
 }
 
+/// The fields the entries are written without.
+#[derive(Args, Debug)]
+pub struct WithoutArg {
+    /// Leave these BibTeX fields out of every entry (`abstract,keywords`; repeat for more). Only those named here: what the app leaves out when it copies is its own setting.
+    #[arg(long, value_name = "FIELD", value_delimiter = ',', value_parser = left_out)]
+    without: Vec<String>,
+}
+
+impl WithoutArg {
+    pub fn fields(&self) -> Without {
+        Without::new(&self.without)
+    }
+}
+
+/// A field to leave out, for clap.
+fn left_out(arg: &str) -> Result<String, String> {
+    let name = arg.trim();
+    match (bibtex::is_field_name(name), can_go(name)) {
+        (false, _) => Err("this takes a BibTeX field's name".to_string()),
+        (_, false) => Err(format!("an entry needs its {name}")),
+        _ => Ok(name.to_string()),
+    }
+}
+
 #[derive(Args, Debug)]
 pub struct FileConvertArgs {
     pub file: PathBuf,
     /// The format to write; without it, what the output's extension says (.bib, .ris, .json, .xml), else BibTeX.
     #[arg(long, value_enum, value_name = "FORMAT")]
     pub to: Option<TargetArg>,
+    #[command(flatten)]
+    pub without: WithoutArg,
     /// Write it to this new file instead of stdout; `-` is stdout.
     #[arg(short, long, value_name = "PATH")]
     pub output: Option<String>,
@@ -406,7 +433,7 @@ fn convert(a: &FileConvertArgs, g: &Global) -> Result<(), Fail> {
     };
     let _held = to.filter(|p| over_itself(&a.file, p.to_str())).map(guard::bib).transpose().map_err(fail)?;
     let f = open(&a.file)?;
-    let c = f.convert(target, None);
+    let c = f.convert(target, None, &a.without.fields());
     note_unread(&a.file, &f, if f.is_bib() && target == Target::Bibtex { "kept as it is" } else { "left out" });
     note_lost(&c.lost, &c.keys, c.keys.len());
     let written = !(a.strict && !c.lost.is_empty());

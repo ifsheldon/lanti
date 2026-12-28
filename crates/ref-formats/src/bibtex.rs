@@ -35,6 +35,25 @@ pub const ORDER: &[&str] = &[
 /// proceedings, else who published it.
 pub const VENUES: [&str; 7] = ["journal", "journaltitle", "booktitle", "howpublished", "publisher", "school", "institution"];
 
+/// The fields with a name of BibTeX's and another of BibLaTeX's (its manual, "Field Aliases").
+const ALIASES: [(&str, &str); 8] = [
+    ("address", "location"),
+    ("annote", "annotation"),
+    ("archiveprefix", "eprinttype"),
+    ("journal", "journaltitle"),
+    ("key", "sortkey"),
+    ("pdf", "file"),
+    ("primaryclass", "eprintclass"),
+    ("school", "institution"),
+];
+
+/// Whether two names are one field's: in any case, and by the name BibTeX has for it or the one
+/// BibLaTeX has (`address` is `location`).
+pub fn same_field(a: &str, b: &str) -> bool {
+    let one = |n: &str| ALIASES.iter().position(|(tex, latex)| tex.eq_ignore_ascii_case(n) || latex.eq_ignore_ascii_case(n));
+    a.eq_ignore_ascii_case(b) || one(a).is_some_and(|i| one(b) == Some(i))
+}
+
 /// Fields whose text is an identifier or a path, never LaTeX.
 const VERBATIM: &[&str] = &["url", "doi", "file", "eprint"];
 
@@ -820,8 +839,8 @@ pub(crate) fn balanced(s: &str) -> bool {
     depth == 0
 }
 
-/// How the canonical text orders two fields.
-fn in_order(a: &str, b: &str) -> std::cmp::Ordering {
+/// How the canonical text orders two fields, by their names: as [`ORDER`] has them, then alphabetically.
+pub fn in_order(a: &str, b: &str) -> std::cmp::Ordering {
     let rank = |n: &str| ORDER.iter().position(|o| *o == n).unwrap_or(ORDER.len());
     rank(a).cmp(&rank(b)).then_with(|| a.cmp(b))
 }
