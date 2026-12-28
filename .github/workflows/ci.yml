@@ -106,6 +106,8 @@ jobs:
           shared-key: test-${{ matrix.os }}
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/lanti' }}
-      - run: cargo test --locked --workspace
+      # The JPEG decoder is optimised: one of upstream's tests draws a picture of 12,000 pixels a side and gives
+      # itself 30 s, most of which the decoder took in a debug build on Windows, and once more than all.
+      - run: cargo test --locked --workspace --config 'profile.dev.package.zune-jpeg.opt-level=3'
         env:
           RUNE_DIRS_ROOT: ${{ runner.temp }}/dirs
