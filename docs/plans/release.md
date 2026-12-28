@@ -7,11 +7,7 @@
 - [ ] **给 Windows 版签名。** 向 [SignPath](https://signpath.org/terms) 申请给开源项目的免费签名。没签的时候，安装时系统会警告。应用带着的 `dxcompiler.dll` 是微软在 GitHub 上发布的那一份，用的是 LLVM 的许可。
 - [ ] **问 Zotero** 是否允许我们用它的识别服务。
 
-## 2. 还没做的
-
-- [ ] 在自己的 Linux 机器上编译（`scripts/build-on-this-linux.sh`）还没接过 GitHub 的任务，只对着一个替身试过。第一次用，要所有者同意给那台机器注册一次性的 runner。
-
-## 3. 还没试过的
+## 2. 还没试过的
 
 - [ ] x64：没有这样的机器。Windows 的安装包只在 GitHub 编译时自动装上、打开过，Linux 的窗口没有打开过。
 - [ ] Windows 上开着 UAC 时安装。
