@@ -7,7 +7,7 @@
 
 use crate::shelf::{Style, Styles, unusable};
 use crate::{Result, abbreviations};
-use lanti_csl::{Bibliography, Citation, Cite, Engine, Format, Options, nothing};
+use ref_styles::{Bibliography, Citation, Cite, Engine, Format, Options, nothing};
 use ref_formats::bibtex::Entry;
 use ref_formats::cite;
 use std::collections::HashSet;
@@ -55,7 +55,7 @@ fn capital_subtitles(id: &str) -> bool {
     ["apa", "academy-of-management"].iter().any(|s| id.strip_prefix(s).is_some_and(|r| r.is_empty() || r.starts_with('-'))) || id.starts_with("freshwater-science")
 }
 
-fn engine(style: &Style, lang: &str, format: Format) -> std::result::Result<Engine, lanti_csl::Error> {
+fn engine(style: &Style, lang: &str, format: Format) -> std::result::Result<Engine, ref_styles::Error> {
     let forced = style.parent.is_some() && style.locale.is_some();
     let lang = style.locale.as_deref().unwrap_or(lang);
     let options = Options { capital_subtitles: [Some(&style.id), style.parent.as_ref()].into_iter().flatten().any(|i| capital_subtitles(i)), links: true };
@@ -63,10 +63,10 @@ fn engine(style: &Style, lang: &str, format: Format) -> std::result::Result<Engi
 }
 
 /// Whether the engine takes the style, and gets to the end of an entry with it.
-pub(crate) fn usable(style: &Style) -> std::result::Result<(), lanti_csl::Error> {
+pub(crate) fn usable(style: &Style) -> std::result::Result<(), ref_styles::Error> {
     let mut e = engine(style, "en-US", Format::Text)?;
     let entry = serde_json::json!({ "id": "1", "type": "article-journal", "title": "A title", "container-title": "A journal", "author": [{ "family": "Doe", "given": "Jane" }], "issued": { "date-parts": [[2020, 1, 1]] }, "volume": "1", "page": "1-9" });
-    e.set_entries(vec![lanti_csl::Item::read(&entry, false)])?;
+    e.set_entries(vec![ref_styles::Item::read(&entry, false)])?;
     e.alone(&Citation { cites: vec![Cite::default()], ..Citation::default() })?;
     e.bibliography().map(|_| ())
 }
@@ -83,7 +83,7 @@ struct Read<'a> {
 
 impl Read<'_> {
     /// The entry as the engine takes it, and what a web page carries of it.
-    fn entry(&self, e: &Entry) -> (lanti_csl::Item, String) {
+    fn entry(&self, e: &Entry) -> (ref_styles::Item, String) {
         let mut v = cite::entry(e, self.how.addresses);
         if self.event && let Some(t) = v.get("event-title").cloned() {
             v.insert("event".into(), t);
@@ -99,7 +99,7 @@ impl Read<'_> {
         // language it would write 等. Elsewhere it would change how a foreign author of a Chinese title is written.
         let guess = if !self.by_language || v.contains_key("language") { None } else { v.get("title").and_then(|t| Some(cite::language_of(t.as_str()?).unwrap_or("en"))) };
         let data = if self.how.format == Format::Html { ref_formats::to_context_object(&ref_formats::from_bibtex(e)) } else { String::new() };
-        let mut item = lanti_csl::Item::read(&serde_json::Value::Object(v), false);
+        let mut item = ref_styles::Item::read(&serde_json::Value::Object(v), false);
         if let Some(l) = guess {
             item.language = Some(l.to_owned());
         }
@@ -120,7 +120,7 @@ impl Sheet {
         // Each by itself, and as long together as laying them out: on every processor.
         let threads = std::thread::available_parallelism().map_or(1, usize::from);
         let size = entries.len().div_ceil(threads).max(32);
-        let read: Vec<(lanti_csl::Item, String)> = if entries.len() <= size {
+        let read: Vec<(ref_styles::Item, String)> = if entries.len() <= size {
             entries.iter().map(|e| read.entry(e)).collect()
         } else {
             std::thread::scope(|s| {
@@ -132,7 +132,7 @@ impl Sheet {
         };
         let (items, data) = read.into_iter().unzip();
         engine.set_entries(items).map_err(|e| unusable(&e).of(&style.id))?;
-        let notes = lanti_csl::head(&style.xml).is_ok_and(|h| h.notes);
+        let notes = ref_styles::head(&style.xml).is_ok_and(|h| h.notes);
         Ok(Self { engine, id: style.id.clone(), format: how.format, notes, data, count: entries.len() })
     }
 

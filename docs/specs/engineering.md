@@ -23,7 +23,7 @@
   - 制作者还没有标志，页脚先用文字。
   - “基于……”那一句先说 Darkline，再说 hayro、vello、Rune 和其他开源库。理由：阅读器是它的代码，兰亭用得最多的就是它。
 - 文献库是兰亭自己的，名字带产品名；阅读器是上游的，保持上游的名字。
-  - 我们自己的 crate 叫 `lanti-*`（`lanti-library`、`lanti-lookup`、`lanti-files`、`lanti-library-pdf`、`lanti-library-zotero`、`lanti-state`、`lanti-connector`、`lanti-default-app`、`lanti-trash`、`lanti-skill`、`lanti-csl`、`lanti-styles`），上游的仍是 `reader-*`。只有 `ref-formats` 不带前缀：它不依赖文献库，要发布出去给别人用。文件夹不带前缀（`crates/library`）。
+  - 我们自己的 crate 叫 `lanti-*`（`lanti-library`、`lanti-lookup`、`lanti-files`、`lanti-library-pdf`、`lanti-library-zotero`、`lanti-state`、`lanti-connector`、`lanti-default-app`、`lanti-trash`、`lanti-skill`、`lanti-styles`），上游的仍是 `reader-*`。只有 `ref-formats` 和 `ref-styles` 不带前缀：它们不依赖文献库，要发布出去给别人用。文件夹不带前缀（`crates/library`）。
   - 几个程序也带产品名：桌面应用的包和程序都叫 `lanti-desktop`；命令行工具的包叫 `lanti-cli`，命令仍是 `lanti`；Windows 安装程序叫 `lanti-setup`；把扩展交给 Safari 的那个小程序叫 `lanti-safari`。
     - 理由：它们是用户直接编译和运行的东西，不是给别的代码用的库。
   - `lib` 命令自己的输出，JSON schema 叫 `lanti.<名字>/<版本>`（`lanti.lib-list/1`）。和上游共用的格式保持上游的名字：错误 `reader.error/1`、PDF 自带的批注 `reader.annotations/1`、OCR 的每一行 `reader.ocr/1`。

@@ -1,5 +1,5 @@
 [package]
-name = "lanti-csl"
+name = "ref-styles"
 version = "0.1.2"
 edition.workspace = true
 rust-version.workspace = true

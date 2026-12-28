@@ -1,7 +1,7 @@
 //! The citation styles: those that come with the program, those the person added, and entries laid
 //! out in one of them.
 //!
-//! The engine (`lanti-csl`) knows a style by its text and entries by CSL's data. Here is what is
+//! The engine (`ref-styles`) knows a style by its text and entries by CSL's data. Here is what is
 //! around it: where a style is and which one is meant ([`Styles`]), an entry of a bibliography as
 //! that data, and the text whole, as HTML, RTF, Markdown or plain ([`render`]).
 
@@ -14,7 +14,7 @@ mod shelf;
 
 pub use check::{MOST, Problem, check};
 pub use find::{COMMON, Filter, search};
-pub use lanti_csl::Format;
+pub use ref_styles::Format;
 pub use pack::{Entry, Kind, Pack};
 pub use shelf::{Added, LARGEST, Style, Styles, Unread, id_now, is_file, read};
 

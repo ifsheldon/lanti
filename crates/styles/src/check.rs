@@ -2,7 +2,7 @@
 
 use crate::render::usable;
 use crate::shelf::{Style, Styles};
-use lanti_csl::Error as Bad;
+use ref_styles::Error as Bad;
 use roxmltree::{Document, Node};
 use std::collections::HashMap;
 
@@ -79,7 +79,7 @@ fn distance(a: &str, b: &str) -> usize {
 /// What is wrong with the style, by line, [`MOST`] of it at most; nothing for a sound one. `styles`: where the one is that
 /// it may be another name of.
 pub fn check(xml: &str, styles: &Styles) -> Vec<Problem> {
-    let head = lanti_csl::head(xml);
+    let head = ref_styles::head(xml);
     // Before it is parsed here: that is what it would take minutes over.
     if let Err(e @ Bad::TooMuch) = &head {
         return vec![Problem { line: 1, message: e.to_string(), fatal: true }];

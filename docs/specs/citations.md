@@ -1,7 +1,7 @@
 # 17. 引文样式
 
 把条目排成某种样式的引用和参考文献表。结果和 Zotero 一字不差，除非这里写明了哪里不同。
-代码：`crates/csl`（`lanti-csl`，排版）、`crates/styles`（`lanti-styles`，样式和整份文字）、`apps/cli/src/cmd/library/{cite,style}.rs`。
+代码：`crates/ref-styles`（排版）、`crates/styles`（`lanti-styles`，样式和整份文字）、`apps/cli/src/cmd/library/{cite,style}.rs`。
 
 ## 17.1 样式
 

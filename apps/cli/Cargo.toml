@@ -49,11 +49,11 @@ similar = "2"
 lanti-library = { path = "../../crates/library", features = ["net"] }
 lanti-library-pdf = { path = "../../crates/library-pdf" }
 ref-formats = { path = "../../crates/ref-formats" }
+ref-styles = { path = "../../crates/ref-styles" }
 # The app's folders, as the app finds them.
 lanti-files = { path = "../../crates/files" }
 # `lib cite`, `lib style`.
 lanti-styles = { path = "../../crates/styles" }
-lanti-csl = { path = "../../crates/csl" }
 lanti-connector = { path = "../../crates/connector" }
 # `lib import zotero`.
 lanti-library-zotero = { path = "../../crates/library-zotero" }

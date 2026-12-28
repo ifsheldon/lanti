@@ -1845,7 +1845,6 @@ dependencies = [
  "glob",
  "jpeg-encoder",
  "lanti-connector",
- "lanti-csl",
  "lanti-default-app",
  "lanti-files",
  "lanti-library",
@@ -1869,6 +1868,7 @@ dependencies = [
  "reader-release",
  "reader-scan",
  "ref-formats",
+ "ref-styles",
  "regex",
  "rusqlite",
  "schemars",
@@ -1891,17 +1891,6 @@ dependencies = [
  "blake3",
  "lanti-files",
  "lanti-library",
- "serde_json",
-]
-
-[[package]]
-name = "lanti-csl"
-version = "0.1.2"
-dependencies = [
- "icu_collator",
- "icu_locale_core",
- "regex",
- "roxmltree",
  "serde_json",
 ]
 
@@ -2097,8 +2086,8 @@ version = "0.1.2"
 dependencies = [
  "brotli",
  "brotli-decompressor",
- "lanti-csl",
  "ref-formats",
+ "ref-styles",
  "regex",
  "roxmltree",
  "serde_json",
@@ -3942,6 +3931,17 @@ dependencies = [
  "roxmltree",
  "serde_json",
  "unicode-normalization",
+]
+
+[[package]]
+name = "ref-styles"
+version = "0.1.2"
+dependencies = [
+ "icu_collator",
+ "icu_locale_core",
+ "regex",
+ "roxmltree",
+ "serde_json",
 ]
 
 [[package]]

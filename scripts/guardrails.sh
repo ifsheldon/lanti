@@ -16,7 +16,7 @@ fail() { printf 'FAIL  %s\n' "$1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed '
 # prints a tree for each (blank-line separated); --no-dedupe, or a dependency an earlier tree
 # showed would hide what it pulls in from the later ones. reader-js is in the list so the engine
 # can never pull Rune, winit or wgpu in behind the core.
-ui=$(cargo tree -q --no-dedupe -p reader-core -p "$LOWER-library" -p "$LOWER-lookup" -p "$LOWER-files" -p ref-formats -p "$LOWER-library-pdf" -p "$LOWER-library-zotero" -p "$LOWER-state" -p "$LOWER-connector" -p "$LOWER-default-app" -p "$LOWER-trash" -p "$LOWER-skill" -p "$LOWER-csl" -p "$LOWER-styles" -p reader-export -p reader-ops -p reader-js -p reader-scan -p reader-ocr -p reader-ocr-wasm -p reader-3d -e normal,build --prefix none --target all 2>&1 |
+ui=$(cargo tree -q --no-dedupe -p reader-core -p "$LOWER-library" -p "$LOWER-lookup" -p "$LOWER-files" -p ref-formats -p "$LOWER-library-pdf" -p "$LOWER-library-zotero" -p "$LOWER-state" -p "$LOWER-connector" -p "$LOWER-default-app" -p "$LOWER-trash" -p "$LOWER-skill" -p ref-styles -p "$LOWER-styles" -p reader-export -p reader-ops -p reader-js -p reader-scan -p reader-ocr -p reader-ocr-wasm -p reader-3d -e normal,build --prefix none --target all 2>&1 |
   awk 'BEGIN { RS = "" } { n = split($0, l, "\n"); root = l[1]; sub(/ .*/, "", root); s = ""
     for (i = 2; i <= n; i++) { split(l[i], w, " "); if (w[1] ~ /^(rune|rune-[a-z-]+|winit|wgpu|wgpu-[a-z-]+)$/ && !seen[root SUBSEP w[1]]++) s = s " " w[1] }
     if (s != "") print root ":" s }') || fail "cargo tree" "$ui"
@@ -28,7 +28,7 @@ ui=$(cargo tree -q --no-dedupe -p reader-core -p "$LOWER-library" -p "$LOWER-loo
 # out: the website's words and page templates, which say the name as the pages in site/ do.
 # The library is ours, not upstream's: its crates, its schema names and its environment variable
 # carry the name, so its code and its tests are left out of the Rust check.
-ours=(':!crates/library' ':!crates/lookup' ':!crates/files' ':!crates/skill' ':!crates/csl' ':!crates/styles' ':!crates/ref-formats' ':!crates/library-pdf' ':!crates/library-zotero' ':!crates/state' ':!crates/connector' ':!apps/desktop/src/library' ':!apps/cli/src/cmd/library' ':!apps/cli/tests/it/library*.rs' ':!apps/cli/tests/it/state.rs')
+ours=(':!crates/library' ':!crates/lookup' ':!crates/files' ':!crates/skill' ':!crates/ref-styles' ':!crates/styles' ':!crates/ref-formats' ':!crates/library-pdf' ':!crates/library-zotero' ':!crates/state' ':!crates/connector' ':!apps/desktop/src/library' ':!apps/cli/src/cmd/library' ':!apps/cli/tests/it/library*.rs' ':!apps/cli/tests/it/state.rs')
 id_re=$(printf '%s' "$ID" | sed 's/\./\\./g')
 names="$NAME|$NAME_HANS|$NAME_HANT"
 # Compared as bytes: in a UTF-8 locale glibc's -i takes the Turkish dotless i for an i, and
@@ -284,7 +284,7 @@ lints() { # <file>: the clippy lints it turns on
     *) awk '/^#!\[warn\(/{on = 1} /^\)\]/{on = 0} on' "$1" | sed -n 's/^ *clippy::\([a-z_]*\),*$/\1/p' ;;
   esac | LC_ALL=C sort
 }
-uneven=$(for f in crates/{lookup,files,library-pdf,library-zotero,ref-formats,state,connector,default-app,trash,skill,csl,styles}/Cargo.toml apps/{cli/src/cmd,desktop/src}/library/mod.rs; do
+uneven=$(for f in crates/{lookup,files,library-pdf,library-zotero,ref-formats,state,connector,default-app,trash,skill,ref-styles,styles}/Cargo.toml apps/{cli/src/cmd,desktop/src}/library/mod.rs; do
   # What may differ: the CLI prints, and the app's module also keeps stderr quiet.
   # The patterns' opening brackets: macOS's bash 3.2 takes a `)` alone here for the end of `$(`.
   case "$f" in (apps/cli/*) but='^. *print_stdout$' ;; (apps/desktop/*) but='^. *print_stderr$' ;; (*) but='^$' ;; esac

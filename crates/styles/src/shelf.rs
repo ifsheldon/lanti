@@ -3,7 +3,7 @@
 use crate::find::{Filter, fold, search};
 use crate::pack::{Entry, Kind, Pack};
 use crate::{Error, Result};
-use lanti_csl::Error as Bad;
+use ref_styles::Error as Bad;
 use std::collections::HashSet;
 use std::io::Read as _;
 use std::path::{Component, Path, PathBuf};
@@ -137,7 +137,7 @@ pub(crate) fn unusable(e: &Bad) -> Error {
 
 /// What the file says of itself. Its id is its address's end, or its file's name when it has none.
 fn describe(xml: &str, path: &Path) -> Result<Entry> {
-    let head = lanti_csl::head(xml).map_err(|e| unusable(&e))?;
+    let head = ref_styles::head(xml).map_err(|e| unusable(&e))?;
     let doc = roxmltree::Document::parse(xml).map_err(|e| Error::new("invalid_style", e.to_string()))?;
     let info = doc.root_element().children().find(|n| n.tag_name().name() == "info");
     let named = |name: &'static str| info.into_iter().flat_map(|i| i.children()).filter(move |n| n.tag_name().name() == name);
@@ -340,7 +340,7 @@ impl Styles {
         let all = Pack::get().ok()?.languages();
         let bare = |l: &str| l.split('-').next().unwrap_or_default().to_ascii_lowercase();
         let there = |lang: &str| all.iter().find(|l| l.eq_ignore_ascii_case(lang));
-        there(lang).or_else(|| there(lanti_csl::primary(lang)?)).or_else(|| all.iter().find(|l| bare(l) == bare(lang))).copied()
+        there(lang).or_else(|| there(ref_styles::primary(lang)?)).or_else(|| all.iter().find(|l| bare(l) == bare(lang))).copied()
     }
 
     /// The words of a language, for the engine: its own locale, else one of the same language.

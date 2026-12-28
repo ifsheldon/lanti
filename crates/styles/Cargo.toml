@@ -7,8 +7,8 @@ license = "AGPL-3.0-or-later"
 description = "The citation styles that come with the program and the person's own: finding one, laying entries out in it, and the text as HTML, RTF, Markdown or plain. No network, no UI."
 
 [dependencies]
-lanti-csl = { path = "../csl" }
 ref-formats = { path = "../ref-formats" }
+ref-styles = { path = "../ref-styles" }
 # The styles are packed with Brotli: 1.8 MB for the 62 MB of them, against 2.6 with what flate2
 # reads. Pure Rust, and in the program already (hayro-cmap).
 brotli-decompressor = "5"

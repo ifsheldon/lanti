@@ -11,7 +11,7 @@ Each crate's Cargo.toml names its licence:
 
 - AGPL-3.0-or-later: the reference library (crates/library, crates/lookup, crates/files,
   crates/library-pdf, crates/library-zotero, crates/ref-formats, crates/state, crates/connector,
-  crates/default-app, crates/trash, crates/skill, crates/csl, crates/styles), the two apps that include it (apps/desktop,
+  crates/default-app, crates/trash, crates/skill, crates/ref-styles, crates/styles), the two apps that include it (apps/desktop,
   apps/cli), the Windows setup that installs them (apps/setup) and what hands the browser extension
   to Safari (apps/safari).
 - MIT OR Apache-2.0: the crates that come from upstream (the workspace's default).
@@ -22,7 +22,7 @@ The bibliographic lookup (crates/lookup/src/lookup) and the reference formats
 Public License, version 3 or later; each file there names the translator it follows and its
 copyright notice.
 
-The citation formatter (crates/csl) is a Rust port of citeproc-js
+The citation formatter (crates/ref-styles) is a Rust port of citeproc-js
 (https://github.com/Juris-M/citeproc-js), Copyright (c) 2009-2019 Frank Bennett, licensed under the
 Common Public Attribution License or the GNU Affero General Public License, version 3 or later.
 
