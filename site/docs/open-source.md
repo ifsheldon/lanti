@@ -39,7 +39,7 @@ Thank you to the Zotero team and to every author of a translator. Lanti is a pro
 
 ## And hundreds more {#everyone}
 
-Lanti is written in [Rust](https://github.com/rust-lang/rust) and uses hundreds of other open source libraries, many of them looked after by one or two people in their spare time. We can’t name them all here, but the app does: open “About Lanti” and choose “Acknowledgements”. Every download also carries their licences in full.
+Lanti is written in [Rust](https://github.com/rust-lang/rust) and uses hundreds of other open source libraries, many of them looked after by one or two people in their spare time. We can’t name them all here, but the app does: open “About Lanti” and choose “Acknowledgements”. Every release also carries their licences in full.
 
 ## Passing it on {#licence}
 

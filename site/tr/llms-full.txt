@@ -1123,7 +1123,7 @@ Zotero ekibine ve her translator yazarına teşekkür ederiz. Lanti ayrı bir pr
 
 ### Ve yüzlercesi daha
 
-Lanti [Rust](https://github.com/rust-lang/rust) ile yazıldı ve yüzlerce başka açık kaynak kitaplığı kullanıyor. Birçoğunu bir iki kişi boş zamanında ayakta tutuyor. Hepsini burada sayamayız ama uygulama sayıyor: “Lanti Hakkında”yı açıp “Teşekkürler”i seçin. Her indirmede lisanslarının tam metni de bulunur.
+Lanti [Rust](https://github.com/rust-lang/rust) ile yazıldı ve yüzlerce başka açık kaynak kitaplığı kullanıyor. Birçoğunu bir iki kişi boş zamanında ayakta tutuyor. Hepsini burada sayamayız ama uygulama sayıyor: “Lanti Hakkında”yı açıp “Teşekkürler”i seçin. Her sürümde lisanslarının tam metni de bulunur.
 
 ### Sıra bizde
 

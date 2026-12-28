@@ -149,4 +149,4 @@ Lanti is made possible by many open source projects, whose authors share their w
 - [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) and [RTen](https://github.com/robertknight/rten), which recognise text in scans.
 - [Rust](https://github.com/rust-lang/rust) and the authors of the hundreds of other libraries Lanti uses.
 
-[Built on open source](https://lanti.reify.ing/docs/open-source/) says more about what each does here. The app lists every library under "Acknowledgements" in "About Lanti", and every package carries their licences in full. If Lanti is useful to you, please consider giving something back to these projects too.
+[Built on open source](https://lanti.reify.ing/docs/open-source/) says more about what each does here. The app lists every library under "Acknowledgements" in "About Lanti", and every release carries their licences in full. If Lanti is useful to you, please consider giving something back to these projects too.

@@ -149,4 +149,4 @@ lanti lib cite --bibliography -o references.html
 - [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 和 [RTen](https://github.com/robertknight/rten)：识别扫描件里的文字。
 - [Rust](https://github.com/rust-lang/rust)，以及兰亭用到的其他几百个库的作者。
 
-[致谢开源项目](https://lanti.reify.ing/zh/docs/open-source/)这一页更详细地写了它们各自在兰亭里做什么。应用的“关于兰亭”里，“致谢”列出了每一个库；每个安装包里都带着它们的许可证全文。如果兰亭对你有用，也请考虑回馈这些项目。
+[致谢开源项目](https://lanti.reify.ing/zh/docs/open-source/)这一页更详细地写了它们各自在兰亭里做什么。应用的“关于兰亭”里，“致谢”列出了每一个库；每次发布都带着它们的许可证全文。如果兰亭对你有用，也请考虑回馈这些项目。

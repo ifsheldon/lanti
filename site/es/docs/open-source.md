@@ -39,7 +39,7 @@ Gracias al equipo de Zotero y a cada autor de un translator. Lanti es un proyect
 
 ## Y cientos más {#everyone}
 
-Lanti está escrito en [Rust](https://github.com/rust-lang/rust) y usa cientos de otras bibliotecas de código abierto, muchas de ellas mantenidas por una o dos personas en su tiempo libre. Aquí no podemos nombrarlas todas, pero la aplicación sí: abre “Acerca de Lanti” y elige “Agradecimientos”. Cada descarga incluye además sus licencias completas.
+Lanti está escrito en [Rust](https://github.com/rust-lang/rust) y usa cientos de otras bibliotecas de código abierto, muchas de ellas mantenidas por una o dos personas en su tiempo libre. Aquí no podemos nombrarlas todas, pero la aplicación sí: abre “Acerca de Lanti” y elige “Agradecimientos”. Cada versión incluye además sus licencias completas.
 
 ## Compartirlo a nuestra vez {#licence}
 

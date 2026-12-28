@@ -39,7 +39,7 @@ Terima kasih kepada tim Zotero dan setiap penulis translator. Lanti adalah proye
 
 ## Dan ratusan lainnya {#everyone}
 
-Lanti ditulis dengan [Rust](https://github.com/rust-lang/rust) dan memakai ratusan pustaka kode open source lain, banyak di antaranya dirawat oleh satu atau dua orang di waktu luang mereka. Kami tidak dapat menyebut semuanya di sini, tetapi aplikasinya bisa: buka “Tentang Lanti” lalu pilih “Ucapan terima kasih”. Setiap unduhan juga memuat teks lengkap lisensinya.
+Lanti ditulis dengan [Rust](https://github.com/rust-lang/rust) dan memakai ratusan pustaka kode open source lain, banyak di antaranya dirawat oleh satu atau dua orang di waktu luang mereka. Kami tidak dapat menyebut semuanya di sini, tetapi aplikasinya bisa: buka “Tentang Lanti” lalu pilih “Ucapan terima kasih”. Setiap rilis juga memuat teks lengkap lisensinya.
 
 ## Meneruskannya {#licence}
 

@@ -39,7 +39,7 @@ O [Rune](https://github.com/anomalyco/rune) desenha tudo o que você vê no apli
 
 ## E centenas de outros {#everyone}
 
-O Lanti é escrito em [Rust](https://github.com/rust-lang/rust) e usa centenas de outras bibliotecas de código aberto, muitas delas mantidas por uma ou duas pessoas no tempo livre. Não dá para citar todas aqui, mas o aplicativo cita: abra “Sobre o Lanti” e escolha “Agradecimentos”. Cada download também traz as licenças completas.
+O Lanti é escrito em [Rust](https://github.com/rust-lang/rust) e usa centenas de outras bibliotecas de código aberto, muitas delas mantidas por uma ou duas pessoas no tempo livre. Não dá para citar todas aqui, mas o aplicativo cita: abra “Sobre o Lanti” e escolha “Agradecimentos”. Cada versão também traz as licenças completas.
 
 ## Passando adiante {#licence}
 

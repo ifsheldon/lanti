@@ -1123,7 +1123,7 @@ Grazie al team di Zotero e a ogni autore di un translator. Lanti è un progetto 
 
 ### E centinaia di altri
 
-Lanti è scritto in [Rust](https://github.com/rust-lang/rust) e usa centinaia di altre librerie open source, molte delle quali curate da una o due persone nel tempo libero. Qui non possiamo nominarle tutte, ma l’app lo fa: apri “Informazioni su Lanti” e scegli “Ringraziamenti”. Ogni download contiene anche le loro licenze complete.
+Lanti è scritto in [Rust](https://github.com/rust-lang/rust) e usa centinaia di altre librerie open source, molte delle quali curate da una o due persone nel tempo libero. Qui non possiamo nominarle tutte, ma l’app lo fa: apri “Informazioni su Lanti” e scegli “Ringraziamenti”. Ogni versione contiene anche le loro licenze complete.
 
 ### Passare il testimone
 
