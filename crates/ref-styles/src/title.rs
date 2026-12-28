@@ -10,8 +10,19 @@ use crate::item::Item;
 
 static SPLIT: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\.\s+|!\s+|\?\s+|\s*::*\s+|\s*—\s*|\s+-\s+|\s*---*\s*").ok());
 
+/// Words that are written with a full stop and hardly ever end a sentence.
+const SHORT: &[&str] = &[
+    "al", "approx", "ca", "cf", "ch", "dr", "ed", "eds", "esp", "etc", "fig", "figs", "incl", "mr", "mrs", "ms", "prof", "resp", "sp", "spp", "ssp", "st", "subsp", "var", "viz", "vol", "vols", "vs",
+];
+
+/// It ends in a word cut short, whose full stop isn't an end: `vs.`
+fn cut_short(s: &str) -> bool {
+    let word = s.rsplit(|c: char| !c.is_alphabetic()).next().unwrap_or_default().to_lowercase();
+    SHORT.contains(&word.as_str())
+}
+
 /// The title in pieces, what joins them between; a capital before a joint, as in `J. Doe`, isn't an end,
-/// nor is a letter by itself before a small one: `e. coli`.
+/// nor is a letter by itself or a word cut short before a small one: `e. coli`, `vs. placebo`.
 pub fn split(title: &str) -> Vec<String> {
     let Some(p) = SPLIT.as_ref() else { return vec![title.to_owned()] };
     let mut parts: Vec<&str> = Vec::new();
@@ -29,7 +40,7 @@ pub fn split(title: &str) -> Vec<String> {
         let capital = |s: &str| s.chars().next_back().is_some_and(|c| c.to_lowercase().ne([c]));
         // What went before ended in a capital: it goes on.
         if let Some(j) = i.checked_sub(1).and_then(|i| joints.get(i)) {
-            let short = |p: &str| j.starts_with('.') && ends_in_letter(p) && part.starts_with(char::is_lowercase);
+            let short = |p: &str| j.starts_with('.') && (ends_in_letter(p) || cut_short(p)) && part.starts_with(char::is_lowercase);
             if parts.get(i - 1).is_some_and(|p| capital(p.trim()) || short(p.trim())) {
                 if let Some(l) = out.last_mut() {
                     l.push_str(j);

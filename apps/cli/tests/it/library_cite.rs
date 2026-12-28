@@ -107,6 +107,10 @@ fn what_zotero_gets_wrong_is_right() {
     entry("a", "book", "title = {Alpha},\n  author = {Doe, Ann},\n  edition = {2nd, revised},\n  year = {2020}");
     entry("b", "book", "title = {Beta},\n  author = {Doe, Ann},\n  year = {2020}");
     assert!(list("apa", &["a"]).contains("(2nd, revised ed.)"));
+    entry("rev", "book", "title = {Gamma},\n  author = {Doe, Eve},\n  edition = {2nd, rev. ed.},\n  year = {2019}");
+    entry("vs", "article", "title = {Aspirin vs. placebo in adults: a trial},\n  author = {Roe, Eve},\n  year = {2018}");
+    let out = list("apa", &["rev", "vs"]);
+    assert!(out.contains("(2nd, rev. ed.)") && out.contains("Aspirin vs. placebo in adults: A trial"), "{out}");
     for style in ["apa", "chicago-author-date"] {
         assert!(ok(&p, &root, &["cite", "b", "a", "--style", style]).contains("2020a, 2020b"), "{style}");
     }

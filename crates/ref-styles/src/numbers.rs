@@ -190,6 +190,11 @@ fn in_section(s: &str) -> bool {
     s.contains('.') && s.split('.').all(digits)
 }
 
+/// It says that it is an edition: `rev. ed.`, `überarbeitete Auflage`.
+fn says_edition(s: &str) -> bool {
+    s.split(|c: char| !c.is_alphabetic()).any(|w| matches!(w.to_lowercase().as_str(), "ed" | "eds" | "edn" | "edition" | "editions" | "aufl" | "auflage" | "éd" | "édition" | "edición" | "edizione" | "edição"))
+}
+
 /// A number with nothing but letters after it.
 fn numbered(s: &str) -> bool {
     let rest = s.trim_start_matches(|c: char| c.is_ascii_digit());
@@ -401,13 +406,15 @@ impl Engine {
     /// Which are numbers, which join their neighbours, and where a label is shown
     /// (`setPluralsAndNumerics`).
     fn mark_labels(&self, values: &mut [Value], variable: &str) {
+        // `2nd, rev. ed.` is written as it is, without another `ed.`
+        let said = variable == "edition" && values.iter().any(|v| says_edition(&v.value) || says_edition(&v.label) && !v.label.starts_with("var:"));
         let many = matches!(variable, "locator" | "number" | "locator-extra" | "page");
         let mut start = 0;
         while let Some(first) = values.get(start) {
             let label = first.label.clone();
             let n = values.iter().skip(start).take_while(|v| v.label == label).count();
             let joins = parse_int(&first.value).is_some() || roman(&first.value);
-            let numeric = !first.value.is_empty() && (is(&COUNTED, &first.value) || variable == "page" && n > 1 && in_section(&first.value));
+            let numeric = !said && !first.value.is_empty() && (is(&COUNTED, &first.value) || variable == "page" && n > 1 && in_section(&first.value));
             // `2nd, revised` is one edition.
             let counted = if variable == "edition" { values.iter().skip(start).take(n).filter(|v| is(&COUNTED, &v.value)).count() } else { n };
             for v in values.iter_mut().skip(start).take(n) {
