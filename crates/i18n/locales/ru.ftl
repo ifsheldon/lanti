@@ -3629,6 +3629,7 @@ library-project-file-line = Строка { $line }: { $what }
 library-fault-conflict = Там остались метки конфликта Git, и читаются обе стороны. Оставьте нужное и удалите строки с <<<<<<<, ======= и >>>>>>>.
 library-fault-syntax = Отсюда файл не читается: часто не хватает кавычки, запятой или скобки. Используется то, что удалось разобрать.
 library-fault-name = Название должно быть текстом в кавычках: name = "My research". Оно не используется.
+library-fault-text = { $field }: здесь должен быть текст в кавычках. Сейчас не используется.
 library-fault-refs = Папки с литературой должны быть списком: refs = ["refs"]. Всё, что в нём не текст, не используется.
 library-fault-outside = «{ $folder }» должна быть папкой внутри проекта. Она не используется.
 library-fault-related = Связанные записи должны быть списками ключей цитирования: related = [["one", "other"]]. Остальное не используется.
@@ -3859,6 +3860,132 @@ library-copied-bibtex = { $count ->
     [few] Скопирован BibTeX { $count } записей.
    *[other] Скопирован BibTeX { $count } записей.
 }
+library-style-choose = Выберите стиль цитирования
+library-style-search = Поиск среди более чем 11 000 стилей
+library-style-all-formats = Все форматы
+library-style-all-subjects = Все дисциплины
+library-style-kind-author-date = Автор и год
+library-style-kind-numeric = Номера
+library-style-kind-note = Сноски
+library-style-kind-author = Только автор
+library-style-kind-label = Метки
+library-style-count = { $count ->
+    [one] { $count } стиль
+    [few] { $count } стиля
+    [many] { $count } стилей
+   *[other] { $count } стиля
+}
+library-style-used = Недавние
+library-style-own = Добавленные вами
+library-style-common = Популярные
+library-style-same-as = Как { $style }
+library-style-unusable = Этот стиль нельзя использовать. Выберите другой.
+library-style-missing = Стиля «{ $style }» нет. Если его добавил кто-то другой, попросите файл и добавьте его.
+library-style-in-text = В тексте
+library-style-sample-two = Этот вопрос уже изучался{ $first }, в том числе в других работах{ $second }.
+library-style-sample-one = Этот вопрос уже изучался{ $citation }.
+library-style-language = Язык
+library-style-language-set = Язык: { $language }, задан стилем
+library-style-language-each = Язык: свой у каждой работы
+library-style-use = Использовать этот стиль
+library-style-add = Добавить свой стиль…
+library-style-added = Добавлен стиль { $style }
+library-style-added-many = { $count ->
+    [one] Добавлен { $count } стиль
+    [few] Добавлено { $count } стиля
+   *[other] Добавлено { $count } стилей
+}
+library-style-doubts = { $count ->
+    [one] { $count } неизвестный элемент пропускается:
+    [few] { $count } неизвестных элемента пропускаются:
+    [many] { $count } неизвестных элементов пропускаются:
+   *[other] { $count } неизвестного элемента пропускаются:
+}
+library-style-line = Строка { $line }: { $problem }.
+library-style-fix = Исправьте и добавьте файл снова.
+library-style-too-large = Файл слишком велик для стиля цитирования
+library-style-couldnt-add = Не удалось добавить { $file }
+library-style-replace-ask = Заменить ваш стиль { $style }?
+library-style-replace-about = У этого файла тот же id. Добавленный раньше будет перезаписан.
+library-style-replace = Заменить
+library-style-replaced = Стиль { $style } заменён
+library-style-replaced-many = { $count ->
+    [one] Заменён { $count } стиль
+    [few] Заменено { $count } стиля
+   *[other] Заменено { $count } стилей
+}
+library-style-remove = Удалить этот стиль
+library-style-removed = Стиль { $style } удалён. Его файл в системной корзине.
+library-style-removed-recycle = Стиль { $style } удалён. Его файл в корзине.
+library-style-couldnt-remove = Не удалось удалить { $style }
+library-style-change = Сменить стиль…
+library-create-bibliography = Создать список литературы…
+library-bib-create = Создание списка литературы
+library-bib-list = Список литературы
+library-bib-citations = Ссылки
+library-cite-without-year = { $count ->
+    [one] { $count } без года
+    [few] { $count } без года
+    [many] { $count } без года
+   *[other] { $count } без года
+}
+library-cite-no-year = Нет года
+library-cite-add-year = Добавить
+library-cite-save = Сохранить
+library-cite-saved = Список литературы сохранён в { $file }.
+library-cite-copied = Скопировано
+library-cite-nothing = Эти работы нельзя процитировать: их данные не читаются.
+library-cite-skipped = { $count ->
+    [one] Этот стиль пропускает { $count } запись ({ $keys }). Возможно, не хватает нужных ему данных, например года.
+    [few] Этот стиль пропускает { $count } записи ({ $keys }). Возможно, не хватает нужных ему данных, например года.
+   *[other] Этот стиль пропускает { $count } записей ({ $keys }). Возможно, не хватает нужных ему данных, например года.
+}
+library-cite-unread = { $count ->
+    [one] Пропущена { $count } запись ({ $keys }): её не удаётся прочитать.
+    [few] Пропущены { $count } записи ({ $keys }): их не удаётся прочитать.
+   *[other] Пропущено { $count } записей ({ $keys }): их не удаётся прочитать.
+}
+library-couldnt-cite = Не удалось создать список литературы
+library-copy-as = Скопировать как
+library-copy-bibliography = Скопировать список литературы
+library-copy-citation = Скопировать ссылку на источник
+library-copy-reference = Скопировать это описание
+library-copied-references = { $count ->
+    [one] Скопирована { $count } запись: { $style }
+    [few] Скопированы { $count } записи: { $style }
+    [many] Скопировано { $count } записей: { $style }
+   *[other] Скопировано { $count } записи: { $style }
+}
+library-copied-citation = Ссылка на источник скопирована: { $style }
+library-cite-settings = Цитирование
+library-cite-default = Стиль по умолчанию
+library-cite-default-about = Выглядит так: { $sample }
+library-subject-anthropology = Антропология
+library-subject-astronomy = Астрономия
+library-subject-biology = Биология
+library-subject-botany = Ботаника
+library-subject-chemistry = Химия
+library-subject-communications = Коммуникации
+library-subject-engineering = Инженерия
+library-subject-geography = География
+library-subject-geology = Геология
+library-subject-history = История
+library-subject-humanities = Гуманитарные науки
+library-subject-law = Право
+library-subject-linguistics = Лингвистика
+library-subject-literature = Литература
+library-subject-math = Математика
+library-subject-medicine = Медицина
+library-subject-philosophy = Философия
+library-subject-physics = Физика
+library-subject-political-science = Политология
+library-subject-psychology = Психология
+library-subject-science = Естественные науки
+library-subject-social-science = Общественные науки
+library-subject-sociology = Социология
+library-subject-theology = Теология
+library-subject-zoology = Зоология
+library-subject-general = Общее
 library-selected-count = { $count ->
     [one] Выбрана { $count } запись
     [few] Выбрано { $count } записи

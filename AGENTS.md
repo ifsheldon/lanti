@@ -3,7 +3,7 @@
 This repository is a reference manager built on top of a native PDF reader. The reader's workspace
 (`reader-*` crates, the desktop app, the CLI) is upstream's and is merged in regularly; the
 reference library (`crates/library`, `crates/lookup`, `crates/files`, `crates/library-pdf`, `crates/library-zotero`, `crates/ref-formats`, `crates/state`, `crates/connector`,
-`crates/default-app`, `crates/trash`, `crates/skill`, the `library` folders in both apps), the browser extension (`extension/`, and `apps/safari`, its shell in the macOS app) and the website (`site/`) are ours. `zotero-pins/` holds submodules
+`crates/default-app`, `crates/trash`, `crates/skill`, `crates/csl`, `crates/styles`, the `library` folders in both apps), the browser extension (`extension/`, and `apps/safari`, its shell in the macOS app) and the website (`site/`) are ours. `zotero-pins/` holds submodules
 of Zotero's repositories at the commits our browser connector is measured against
 (`docs/plans/connector.md`): never edited. Only the extension's build needs them (`extension/build.sh`); the app's and the CLI's don't, but
 a macOS release does, for it carries the extension.
@@ -37,7 +37,7 @@ and the work a release waits for are GitHub issues. Each thing is written down i
 
 ## Rules
 
-- **Core stays portable.** `crates/core`, `crates/ocr`, `crates/export`, the library crate and `crates/ref-formats` must
+- **Core stays portable.** `crates/core`, `crates/ocr`, `crates/export`, the library crate, `crates/ref-formats`, `crates/csl` and `crates/styles` must
   not depend on Rune, winit, wgpu or any UI crate. Platform code goes behind `cfg` and a backend
   trait.
 - **UI work follows `docs/design/interaction.md`** for motion, words, errors and how controls
@@ -149,7 +149,7 @@ types say what they are (`Document`, `PageRenderer`, `TextPage`), JSON schemas a
 
 The library is ours and carries the name:
 
-- its crates are `lanti-*` (`lanti-library`, `lanti-lookup`, `lanti-files`, `lanti-library-pdf`, `lanti-library-zotero`, `lanti-state`, `lanti-connector`, `lanti-default-app`, `lanti-trash`, `lanti-skill`); their folders
+- its crates are `lanti-*` (`lanti-library`, `lanti-lookup`, `lanti-files`, `lanti-library-pdf`, `lanti-library-zotero`, `lanti-state`, `lanti-connector`, `lanti-default-app`, `lanti-trash`, `lanti-skill`, `lanti-csl`, `lanti-styles`); their folders
   stay unprefixed (`crates/library`), as upstream's are. `ref-formats` alone has no prefix: it knows
   nothing of the library, and is for others to use;
 - the JSON schemas of its own documents are `lanti.<name>/<n>` (`lanti.lib-list/1`);

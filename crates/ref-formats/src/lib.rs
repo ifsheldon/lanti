@@ -21,6 +21,7 @@ pub mod bibtex_edit;
 pub mod bibtex_item;
 mod bookmarks;
 mod citavi;
+pub mod cite;
 mod context_object;
 #[doc(hidden)]
 pub mod crossref;
@@ -450,4 +451,10 @@ pub fn to_bibtex(item: &Item) -> bibtex::Entry {
     let mut item = item.clone();
     item.base_done();
     bibtex_item::write(&item.to_saved())
+}
+
+/// An item as the string a web page carries it in (COinS: the `title` of a `<span class="Z3988">`),
+/// for a browser's extension to find there.
+pub fn to_context_object(item: &Item) -> String {
+    context_object::write(&item.to_write())
 }

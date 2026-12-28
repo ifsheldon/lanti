@@ -3488,6 +3488,7 @@ library-project-file-line = Linha { $line }: { $what }
 library-fault-conflict = Os marcadores de conflito do Git ainda estão lá, e os dois lados são lidos. Mantenha o que deve ficar e apague as linhas com <<<<<<<, ======= e >>>>>>>.
 library-fault-syntax = Não dá para ler a partir daqui: costuma faltar uma aspa, uma vírgula ou um colchete. O que dá para entender é usado.
 library-fault-name = O nome deve ser um texto entre aspas: name = "My research". Ele não é usado.
+library-fault-text = { $field } deve ser um texto entre aspas. Não é usado.
 library-fault-refs = As pastas de referências devem ser uma lista: refs = ["refs"]. O que não for texto nela não é usado.
 library-fault-outside = “{ $folder }” deve ser uma pasta dentro do projeto. Ela não é usada.
 library-fault-related = Os itens relacionados devem ser listas de chaves de citação: related = [["one", "other"]]. O resto não é usado.
@@ -3708,6 +3709,124 @@ library-copied-bibtex = { $count ->
     [one] BibTeX copiado.
    *[other] BibTeX de { $count } itens copiado.
 }
+library-style-choose = Escolher um estilo de citação
+library-style-search = Buscar em mais de 11.000 estilos
+library-style-all-formats = Todos os formatos
+library-style-all-subjects = Todas as áreas
+library-style-kind-author-date = Autor e data
+library-style-kind-numeric = Números
+library-style-kind-note = Notas de rodapé
+library-style-kind-author = Só autor
+library-style-kind-label = Rótulos
+library-style-count = { $count ->
+    [one] { $count } estilo
+    [many] { $count } estilos
+   *[other] { $count } estilos
+}
+library-style-used = Já usados
+library-style-own = Adicionados por você
+library-style-common = Comuns
+library-style-same-as = Igual a { $style }
+library-style-unusable = Este estilo não pode ser usado. Escolha outro.
+library-style-missing = Não existe o estilo “{ $style }”. Se foi outra pessoa que o adicionou, peça o arquivo e adicione-o.
+library-style-in-text = No texto
+library-style-sample-two = Esta questão já foi estudada{ $first }, também em outros trabalhos{ $second }.
+library-style-sample-one = Esta questão já foi estudada{ $citation }.
+library-style-language = Idioma
+library-style-language-set = Idioma: { $language }, definido pelo estilo
+library-style-language-each = Idioma: o de cada item
+library-style-use = Usar este estilo
+library-style-add = Adicionar seu próprio estilo…
+library-style-added = { $style } adicionado
+library-style-added-many = { $count ->
+    [one] { $count } estilo adicionado
+   *[other] { $count } estilos adicionados
+}
+library-style-doubts = { $count ->
+    [one] { $count } item desconhecido é ignorado:
+    [many] { $count } itens desconhecidos são ignorados:
+   *[other] { $count } itens desconhecidos são ignorados:
+}
+library-style-line = Linha { $line }: { $problem }.
+library-style-fix = Corrija e adicione o arquivo de novo.
+library-style-too-large = O arquivo é grande demais para ser um estilo de citação
+library-style-couldnt-add = Não foi possível adicionar { $file }
+library-style-replace-ask = Substituir seu estilo { $style }?
+library-style-replace-about = Este arquivo tem o mesmo id. O que você adicionou antes será sobrescrito.
+library-style-replace = Substituir
+library-style-replaced = { $style } substituído
+library-style-replaced-many = { $count ->
+    [one] { $count } estilo substituído
+   *[other] { $count } estilos substituídos
+}
+library-style-remove = Remover este estilo
+library-style-removed = { $style } removido. O arquivo está na lixeira do sistema.
+library-style-removed-recycle = { $style } removido. O arquivo está na Lixeira.
+library-style-couldnt-remove = Não foi possível remover { $style }
+library-style-change = Mudar de estilo…
+library-create-bibliography = Criar bibliografia…
+library-bib-create = Criar uma bibliografia
+library-bib-list = Bibliografia
+library-bib-citations = Citações
+library-cite-without-year = { $count ->
+    [one] { $count } sem ano
+    [many] { $count } sem ano
+   *[other] { $count } sem ano
+}
+library-cite-no-year = Sem ano
+library-cite-add-year = Adicionar
+library-cite-save = Salvar
+library-cite-saved = Bibliografia salva em { $file }.
+library-cite-copied = Copiado
+library-cite-nothing = Nenhum destes itens pode ser citado: seus dados não podem ser lidos.
+library-cite-skipped = { $count ->
+    [one] Este estilo deixa { $keys } de fora. Talvez falte algum dado de que o estilo precisa, como o ano.
+   *[other] Este estilo deixa { $count } itens de fora ({ $keys }). Talvez falte algum dado de que o estilo precisa, como o ano.
+}
+library-cite-unread = { $count ->
+    [one] { $keys } ficou de fora: não pode ser lido.
+   *[other] { $count } itens ficaram de fora ({ $keys }): não podem ser lidos.
+}
+library-couldnt-cite = Não foi possível criar a bibliografia
+library-copy-as = Copiar como
+library-copy-bibliography = Copiar bibliografia
+library-copy-citation = Copiar citação
+library-copy-reference = Copiar esta referência
+library-copied-references = { $count ->
+    [one] { $count } referência copiada: { $style }
+    [many] { $count } referências copiadas: { $style }
+   *[other] { $count } referências copiadas: { $style }
+}
+library-copied-citation = Citação copiada: { $style }
+library-cite-settings = Citações
+library-cite-default = Estilo padrão
+library-cite-default-about = Fica assim: { $sample }
+library-subject-anthropology = Antropologia
+library-subject-astronomy = Astronomia
+library-subject-biology = Biologia
+library-subject-botany = Botânica
+library-subject-chemistry = Química
+library-subject-communications = Comunicação
+library-subject-engineering = Engenharia
+library-subject-geography = Geografia
+library-subject-geology = Geologia
+library-subject-history = História
+library-subject-humanities = Humanidades
+library-subject-law = Direito
+library-subject-linguistics = Linguística
+library-subject-literature = Literatura
+library-subject-math = Matemática
+library-subject-medicine = Medicina
+library-subject-philosophy = Filosofia
+library-subject-physics = Física
+library-subject-political-science = Ciência política
+library-subject-psychology = Psicologia
+library-subject-science = Ciências
+library-subject-social-science = Ciências sociais
+library-subject-sociology = Sociologia
+library-subject-theology = Teologia
+library-subject-zoology = Zoologia
+library-subject-general = Geral
 library-selected-count = { $count ->
     [one] { $count } item selecionado
    *[other] { $count } itens selecionados

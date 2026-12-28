@@ -225,6 +225,27 @@ pub(crate) fn is_creator_type(name: &str) -> bool {
     ITEM_TYPES.iter().any(|t| t.creators.split(' ').any(|c| c == name))
 }
 
+/// The type's field that is `name` in lower case, as an entry holds what BibTeX has no field for
+/// (`archivelocation`): its own, or the base field one of its own stands for.
+pub(crate) fn field_in_lower(name: &str, ty: &str) -> Option<&'static str> {
+    type_fields(ty).flat_map(|(f, base)| [Some(f), base]).flatten().find(|f| f.eq_ignore_ascii_case(name))
+}
+
+/// The role that is `name` in lower case, of those the type has.
+pub(crate) fn creator_in_lower(name: &str, ty: &str) -> Option<&'static str> {
+    item_type(ty)?.creators.split(' ').find(|c| c.eq_ignore_ascii_case(name))
+}
+
+/// The CSL variable a field is, by Zotero's name for it.
+pub(crate) fn csl_variable(field: &str) -> Option<&'static str> {
+    CSL_DATES.iter().find(|(_, z)| *z == field).or_else(|| CSL_TEXT.iter().rfind(|(_, z)| z.split(' ').any(|z| z == field))).map(|(v, _)| *v)
+}
+
+/// The item type that is `name` in lower case.
+pub(crate) fn type_in_lower(name: &str) -> Option<&'static str> {
+    ITEM_TYPES.iter().map(|t| t.name).find(|t| t.eq_ignore_ascii_case(name))
+}
+
 /// The type's primary creator type (`author`, `programmer`...).
 pub fn primary_creator(ty: &str) -> &'static str {
     item_type(ty).and_then(|t| t.creators.split(' ').next()).unwrap_or("author")

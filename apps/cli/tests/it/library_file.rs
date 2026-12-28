@@ -151,6 +151,14 @@ fn crossref_finds_one_entry_everywhere() {
     assert_eq!((&items[0]["container-title"], &items[0]["issued"]["date-parts"][0][0]), (&json!("P"), &json!(2001)), "{v}");
 }
 
+/// The `and` between two short names is most of their letters, and is no name that got lost.
+#[test]
+fn short_names_are_kept() {
+    let (d, ..) = folder("short-names", &[("a.bib", "@article{a, title = {T}, author = {张, 三 and 李, 四}}\n")]);
+    let (v, code) = json(&d, &["convert", "a.bib", "--to", "ris", "--strict"]);
+    assert!(code == 0 && v["text"].as_str().is_some_and(|t| t.contains("AU  - 李, 四")), "{v}");
+}
+
 /// A macro made of another is their text, and a name's accent isn't a particle.
 #[test]
 fn macros_and_accents_read() {
@@ -237,11 +245,13 @@ fn convert_says_what_it_loses() {
     let (d, p, root) = folder("convert", &[("a.bib", BIB), ("b.ris", ris)]);
     let (v, code) = json(&d, &["convert", "a.bib", "-o", "a.ris", "--strict"]);
     let lost: Vec<(&str, &str)> = v["lost"].as_array().unwrap().iter().map(|l| (l["field"].as_str().unwrap(), l["value"].as_str().unwrap())).collect();
-    assert_eq!((lost, code), (vec![("callnumber", "QA76.87"), ("comment", "My bibliography"), ("comment", "the one everyone cites"), ("comment", "See nips17 in the proceedings.")], 1), "{v}");
+    assert_eq!((lost, code), (vec![("comment", "My bibliography"), ("comment", "the one everyone cites"), ("comment", "See nips17 in the proceedings.")], 1), "{v}");
     assert!(!d.join("a.ris").exists());
     // `crossref` isn't lost: the paper has its volume's editor written into it.
     let (v, _) = json(&d, &["convert", "a.bib", "--to", "ris"]);
-    assert_eq!(v["text"].as_str().unwrap().matches("Guyon, Isabelle").count(), 2, "{v}");
+    let text = v["text"].as_str().unwrap();
+    // Nor is a field BibTeX itself has no name for, which an entry from Zotero keeps.
+    assert!(text.matches("Guyon, Isabelle").count() == 2 && text.contains("QA76.87"), "{v}");
     // Both halves of a loss: a field that isn't read (AD), and one BibTeX has no place for (CN).
     let (v, code) = json(&d, &["convert", "b.ris"]);
     let lost: Vec<&str> = v["lost"].as_array().unwrap().iter().map(|l| l["field"].as_str().unwrap()).collect();

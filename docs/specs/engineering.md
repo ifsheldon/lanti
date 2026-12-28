@@ -23,7 +23,7 @@
   - 制作者还没有标志，页脚先用文字。
   - “基于……”那一句先说 Darkline，再说 hayro、vello、Rune 和其他开源库。理由：阅读器是它的代码，兰亭用得最多的就是它。
 - 文献库是兰亭自己的，名字带产品名；阅读器是上游的，保持上游的名字。
-  - 我们自己的 crate 叫 `lanti-*`（`lanti-library`、`lanti-lookup`、`lanti-files`、`lanti-library-pdf`、`lanti-library-zotero`、`lanti-state`、`lanti-connector`、`lanti-default-app`、`lanti-trash`、`lanti-skill`），上游的仍是 `reader-*`。只有 `ref-formats` 不带前缀：它不依赖文献库，要发布出去给别人用。文件夹不带前缀（`crates/library`）。
+  - 我们自己的 crate 叫 `lanti-*`（`lanti-library`、`lanti-lookup`、`lanti-files`、`lanti-library-pdf`、`lanti-library-zotero`、`lanti-state`、`lanti-connector`、`lanti-default-app`、`lanti-trash`、`lanti-skill`、`lanti-csl`、`lanti-styles`），上游的仍是 `reader-*`。只有 `ref-formats` 不带前缀：它不依赖文献库，要发布出去给别人用。文件夹不带前缀（`crates/library`）。
   - 几个程序也带产品名：桌面应用的包和程序都叫 `lanti-desktop`；命令行工具的包叫 `lanti-cli`，命令仍是 `lanti`；Windows 安装程序叫 `lanti-setup`；把扩展交给 Safari 的那个小程序叫 `lanti-safari`。
     - 理由：它们是用户直接编译和运行的东西，不是给别的代码用的库。
   - `lib` 命令自己的输出，JSON schema 叫 `lanti.<名字>/<版本>`（`lanti.lib-list/1`）。和上游共用的格式保持上游的名字：错误 `reader.error/1`、PDF 自带的批注 `reader.annotations/1`、OCR 的每一行 `reader.ocr/1`。
@@ -127,6 +127,7 @@ Linux（glibc）下应用和命令行启动时把 malloc 的 mmap 阈值固定�
 - `lib fetch`：缺的附件取回并校验；哈希不符时报错。
 - `lib check`：它要查的每种问题各造一个。
 - `lib bib`：拼接、键不重复、写法稳定；只写点名的条目或一个集合（子集合和链接都在），`crossref` 指向的不在文件里时把字段写进来；换成别的格式时列出放不下的，`--strict` 时不写。
+- `lib cite`、`lib style`：引用、定位、文献表，中英文各用自己的语言；HTML 和 RTF；没有文献表的样式；自己的样式从文件和网址加进来、换掉、写进项目；查错的行号；按名字找。
 - `annotate @键 --quote`：唯一匹配时写入；不唯一时报错并列出每一处。
 - 往返：`ref.bib`、`metadata.toml`、`lock.toml`、`annotation.jsonc` 读进来再写出去，字节不变，包括注释和不认识的字段。
 - 引用键的生成：英文、中文（拼音）、缺作者、缺年份、撞名。

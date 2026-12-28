@@ -725,6 +725,9 @@ fn an_address_in_latex_is_that_address() {
     for (i, (written, plain)) in cases.iter().enumerate() {
         let v = json_in(&p, &root, &["show", &format!("k{i}")]);
         assert_eq!((v["fields"]["url"].as_str(), v["web_page"].as_str()), (Some(*plain), Some(*plain)), "{written}");
+        // The citation styles read an entry another way, and have the same address.
+        let cited = json_in(&p, &root, &["cite", &format!("k{i}"), "--bibliography", "--style", "apa"]).to_string();
+        assert!(cited.contains(plain), "{written}: {cited}");
     }
 }
 

@@ -138,6 +138,8 @@ pub struct Backend {
     pub(super) adding: RefCell<Asked<projects::Added>>,
     /// Projects' `.bib` files being written.
     pub(super) exporting: RefCell<Asked<export::Outcome>>,
+    /// Lists of references being written to files.
+    pub(super) citing: RefCell<Asked<Result<PathBuf, String>>>,
     /// Annotations being written to files, or brought in.
     pub(super) exchanging: RefCell<Asked<exchange::Done>>,
     /// The import from Zotero, or its dialog.
@@ -169,6 +171,7 @@ impl Backend {
             shelf: RefCell::default(),
             adding: RefCell::default(),
             exporting: RefCell::default(),
+            citing: RefCell::default(),
             exchanging: RefCell::default(),
             import: RefCell::default(),
         };

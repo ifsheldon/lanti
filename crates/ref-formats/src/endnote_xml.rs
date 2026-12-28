@@ -672,8 +672,16 @@ pub fn write(item: &Item) -> String {
         element(&mut periodical, t, &value(t).map_or_default(|v| styled(&v)));
     }
     element(&mut out, "periodical", &periodical);
+    let mut numbered = false;
     for f in ["pages", "volume", "number", "issue", "num-vols", "edition", "section"] {
-        element(&mut out, f, &value(f).map_or_default(|v| styled(&v)));
+        let v = value(f);
+        numbered |= v.is_some() && matches!(f, "number" | "issue");
+        element(&mut out, f, &v.map_or_default(|v| styled(&v)));
+    }
+    // A standard's, a thesis's or a paper's series': EndNote's own types say nothing of it.
+    let placed = |z: &str| [ty, read_as].iter().any(|t| ["volume", "number", "issue", "num-vols", "edition", "section", "isbn", "custom1", "custom2", "custom3", "custom5", "custom6", "misc1", "misc2"].iter().any(|f| get_field(f, t) == Some(z)));
+    if !numbered && let Some(n) = ["number", "seriesNumber"].into_iter().filter(|z| !placed(z)).find_map(|z| item.get(z)) {
+        element(&mut out, "number", &styled(n));
     }
     element(&mut out, "keywords", &item.tags.iter().fold(String::new(), |mut s, t| {
         element(&mut s, "keyword", &escaped(t));
@@ -681,8 +689,9 @@ pub fn write(item: &Item) -> String {
     }));
     if let Some(d) = value("pub-dates") {
         let mut dates = String::new();
-        element(&mut dates, "year", &escaped(&crate::date::str_to_date(&d).year.unwrap_or_default()));
-        let d = crate::date::str_to_iso(&d).unwrap_or(d);
+        let day = crate::date::first_day(&d);
+        element(&mut dates, "year", &escaped(day.year.as_deref().unwrap_or_default()));
+        let d = crate::date::iso(day).unwrap_or(d);
         element(&mut dates, "pub-dates", &format!("<date>{}</date>", escaped(&d)));
         element(&mut out, "dates", &dates);
     }

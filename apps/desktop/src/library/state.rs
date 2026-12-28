@@ -8,7 +8,7 @@ use super::first_run::{self, tour};
 use super::ingest::{self, by_hand, folder};
 use super::sidebar::{collections, tags};
 use super::table::{column_drag, columns, filters, relating, row_drag, tagging};
-use super::{Data, TABLE, drop_layer, links, merging, notice, prefs, reffile, related, shelf, tabs, trace};
+use super::{Data, TABLE, citing, drop_layer, links, merging, notice, prefs, reffile, related, shelf, tabs, trace};
 use crate::windows;
 use lanti_library::{Collection, Item};
 use lanti_library::columns::Column;
@@ -156,6 +156,8 @@ pub struct State {
     pub(super) relating: Option<relating::Relating>,
     /// Items beside each other, to be merged (`merging`).
     pub(super) merging: Option<merging::Merging>,
+    /// Citing in a style: its windows, and what is laid out.
+    pub(super) citing: citing::State,
     pub(super) related: related::Found,
     pub(super) missing: related::Missing,
     /// Rows of the table being dragged, and what they are over (`row_drag`).
@@ -242,6 +244,7 @@ impl State {
             tagging: None,
             relating: None,
             merging: None,
+            citing: citing::State::default(),
             related: related::Found::default(),
             missing: related::Missing::default(),
             row_drag: None,
@@ -275,6 +278,7 @@ impl State {
         self.collections.naming = None;
         self.relating = None;
         self.merging = None;
+        self.citing.close();
         self.table.reset_selection();
         self.backend.look(self.me, &path);
     }

@@ -8,7 +8,7 @@
 use crate::library::annotations::exchange;
 use super::tagging;
 use crate::library::backend::{remember, trash};
-use crate::library::{clip, details, export, ingest, links, merging, related};
+use crate::library::{citing, clip, details, export, ingest, links, merging, related};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use reader_i18n::t;
@@ -99,7 +99,16 @@ pub fn open(s: &mut App, id: &str, at: At) {
         .item_if(incomplete && crate::library::ON_DISK, MenuItem::new("complete", t::library_look_up_again()).icon(&ic::REFRESH))
         .group()
         .item(MenuItem::new("key", if many { t::library_copy_keys() } else { t::library_copy_key() }).icon(&ic::COPY))
-        .item(MenuItem::new("bib", t::library_copy_bibtex()))
+        // Four in a group at most (spec 10): the other copies are in a menu of their own.
+        .item_if(!crate::library::ON_DISK, MenuItem::new("bib", t::library_copy_bibtex()))
+        .item_if(crate::library::ON_DISK, MenuItem::new("copy-as", t::library_copy_as()).submenu(
+            Rows::new()
+                .item(MenuItem::new("references", t::library_bib_list()).shortcut_of("library-copy-bibliography"))
+                .item(MenuItem::new("citation", t::library_bib_citations()).shortcut_of("library-copy-citation"))
+                .item(MenuItem::new("bib", "BibTeX"))
+                .done(),
+        ))
+        .item_if(crate::library::ON_DISK, citing::scope_row())
         .item(export::menu())
         .group()
         .item_if(relate, relate_row)
@@ -141,6 +150,8 @@ pub fn open(s: &mut App, id: &str, at: At) {
             "copy" => clip::copy_selection(s, tx),
             "key" => crate::library::copy_key(s, tx),
             "bib" => crate::library::copy_bibtex(s, tx),
+            "references" => citing::copy_bibliography(s, tx),
+            "citation" => citing::copy_citation(s, tx),
             "reveal" => crate::library::reveal(s, tx),
             "marked" => exchange::marked(s, tx),
             "xfdf" => exchange::export(s, tx),
@@ -155,7 +166,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
             _ => {
                 if let Some(path) = picked.strip_prefix("link:") {
                     links::link_to(s, path);
-                } else {
+                } else if !citing::picked(s, picked, export::selection) {
                     export::pick(s, picked, export::selection, tx);
                 }
             }

@@ -19,6 +19,7 @@ fn says(f: &Fault) -> String {
         Wrong::Conflict => t::library_fault_conflict().to_string(),
         Wrong::Syntax(_) => t::library_fault_syntax().to_string(),
         Wrong::Name => t::library_fault_name().to_string(),
+        Wrong::Text(field) => t::library_fault_text(field),
         Wrong::Refs => t::library_fault_refs().to_string(),
         Wrong::RefsOutside(r) => t::library_fault_outside(r),
         Wrong::Related => t::library_fault_related().to_string(),

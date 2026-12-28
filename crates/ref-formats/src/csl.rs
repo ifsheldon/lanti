@@ -8,7 +8,7 @@
 //! Public License, version 3 or later.
 
 use crate::bibtex::Comment;
-use crate::date::{MONTHS, str_to_date};
+use crate::date::MONTHS;
 use crate::export::Writer;
 use crate::html::unescape_html;
 use crate::item::{Creator, Item};
@@ -112,6 +112,25 @@ fn from_file(c: &Value) -> Item {
     item
 }
 
+/// A name's two parts with what CSL has apart from them: the particles (`van der`, `de`) and the suffix
+/// (`Jr.`), which Zotero's reader drops. `part`: the name's text of that kind.
+fn whole_name(part: impl Fn(&str) -> Option<String>) -> (Option<String>, Option<String>) {
+    let family = part("family").map(|f| match part("non-dropping-particle") {
+        Some(p) if p.ends_with(['\'', '\u{2019}', '-', ' ']) => format!("{p}{f}"),
+        Some(p) => format!("{p} {f}"),
+        None => f,
+    });
+    let mut given = part("given");
+    if let Some(p) = part("dropping-particle") {
+        let between = if part("comma-dropping-particle").is_some() { ", " } else { " " };
+        given = Some(given.map_or_else(|| p.clone(), |g| format!("{g}{between}{p}")));
+    }
+    if let Some(s) = part("suffix") {
+        given = Some(format!("{}, {s}", given.unwrap_or_default()));
+    }
+    (family, given)
+}
+
 /// `itemFromCSLJSON`: one CSL item as a Zotero item.
 pub(crate) fn from_csl(c: &Value) -> Item {
     let ty = zotero_type(c);
@@ -134,6 +153,12 @@ pub(crate) fn from_csl(c: &Value) -> Item {
                 break;
             }
         }
+        if var.starts_with("original-")
+            && fields.split(' ').all(|f| !field_or_base_valid(f, ty))
+            && let Some(v) = json_text(v)
+        {
+            item.add_extra_named(var, &v);
+        }
     }
     let mut done: Vec<&str> = Vec::new();
     for (zotero, csl) in CSL_NAMES {
@@ -144,8 +169,8 @@ pub(crate) fn from_csl(c: &Value) -> Item {
         let Some(names) = c.get(*csl).and_then(Value::as_array) else { continue };
         let kind = if creator_valid_for(zotero, ty) { *zotero } else { primary_creator(ty) };
         for n in names {
-            let family = n.get("family").and_then(json_text).filter(|s| !s.is_empty());
-            let given = n.get("given").and_then(json_text).filter(|s| !s.is_empty());
+            let part = |k: &str| n.get(k).and_then(json_text).filter(|s| !s.trim().is_empty());
+            let (family, given) = whole_name(part);
             if family.is_some() || given.is_some() {
                 item.creators.push(Creator::person(Some(given.unwrap_or_default()), Some(family.unwrap_or_default()), kind));
             } else if let Some(lit) = n.get("literal").and_then(json_text).filter(|s| !s.is_empty()) {
@@ -157,6 +182,9 @@ pub(crate) fn from_csl(c: &Value) -> Item {
         let Some(d) = c.get(*var) else { continue };
         if field_or_base_valid(field, ty) && *var != "accessed" {
             item.set(field, date(d));
+        } else if var.starts_with("original-") && let Some(d) = date(d) {
+            // The type has no field for it (a film's), so as Zotero's `Extra` has it.
+            item.add_extra_named(var, &d);
         }
     }
     item
@@ -226,51 +254,23 @@ fn read(v: &Value) -> Vec<Result<Item, String>> {
     one_or_many(v).iter().map(|v| if has_csl_type(v) { Ok(from_file(v)) } else { Err("it isn't an object with a CSL type".to_string()) }).collect()
 }
 
-/// A date as CSL has it: its parts, or its text when it has no year.
-fn write_date(s: &str) -> Value {
-    let d = str_to_date(s);
-    let Some(year) = d.year.and_then(|y| y.parse::<i64>().ok()) else { return serde_json::json!({ "literal": s }) };
-    let mut parts = vec![year];
-    if let Some(m) = d.month {
-        parts.push(i64::from(m) + 1);
-        parts.extend(d.day.map(i64::from));
-    }
-    serde_json::json!({ "date-parts": [parts] })
-}
-
 /// `itemToCSLJSON` for one item ([`Item::to_write`]), its citation key both `id` and
 /// `citation-key`. Unlike Zotero's, every ISBN is kept and the keywords are written; notes, which
 /// CSL has no place of their own for, follow `extra` in `note`.
 fn write(item: &Item) -> Value {
-    let ty = item.item_type.as_str();
     let mut out = serde_json::Map::new();
     out.insert("id".into(), item.get("citationKey").unwrap_or_default().into());
-    out.insert("type".into(), CSL_TYPES.iter().find(|(_, z)| z.split(' ').any(|z| z == ty)).map_or("document", |(c, _)| c).into());
-    for (var, fields) in CSL_TEXT.iter().filter(|(v, _)| *v != "shortTitle") {
-        if let Some(v) = fields.split(' ').find_map(|f| item.legacy(f)) {
-            out.insert((*var).to_string(), v.into());
-        }
-    }
-    let primary = primary_creator(ty);
-    for c in &item.creators {
-        let name = |v: &Option<String>| v.clone().unwrap_or_default();
-        let who = if c.first.as_deref().is_none_or(str::is_empty) { serde_json::json!({ "literal": name(&c.last) }) } else { serde_json::json!({ "family": name(&c.last), "given": name(&c.first) }) };
-        let Some(role) = CSL_NAMES.iter().find(|(z, _)| *z == c.kind).map(|(_, r)| *r).or_else(|| (c.kind == primary).then_some("author")) else { continue };
-        if let Value::Array(list) = out.entry(role).or_insert_with(|| Value::Array(Vec::new())) {
-            list.push(who);
-        }
-    }
-    for (var, field) in CSL_DATES {
-        if let Some(d) = item.legacy(field) {
-            out.insert((*var).to_string(), write_date(d));
-        }
+    out.extend(crate::cite::to_csl(item));
+    if let Some(all) = item.get("ISBN") {
+        out.insert("ISBN".into(), all.into());
     }
     if !item.tags.is_empty() {
         let by = if item.tags.iter().any(|t| t.contains(',')) { "; " } else { ", " };
         out.insert("keyword".into(), item.tags.join(by).into());
     }
     if !item.notes.is_empty() {
-        let notes = item.get("extra").map(str::to_string).into_iter().chain(item.notes.iter().map(|n| unescape_html(n))).collect::<Vec<_>>();
+        let extra = out.get("note").and_then(Value::as_str).map(str::to_string);
+        let notes = extra.into_iter().chain(item.notes.iter().map(|n| unescape_html(n))).collect::<Vec<_>>();
         out.insert("note".into(), notes.join("\n\n").into());
     }
     Value::Object(out)

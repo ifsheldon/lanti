@@ -1,0 +1,27 @@
+Citation styles and languages (styles.pack)
+
+The styles and the language files in styles.pack come from:
+
+- the Citation Style Language project, https://citationstyles.org
+  https://github.com/citation-style-language/styles
+  https://github.com/citation-style-language/locales
+- the Chinese Zotero community
+  https://github.com/zotero-chinese/styles
+
+They are licensed under the Creative Commons Attribution-ShareAlike 3.0 Unported licence:
+https://creativecommons.org/licenses/by-sa/3.0/
+The files are carried unchanged, compressed together. The authors and contributors of each are named
+in its <info> element.
+
+Short forms of journals' names (journals.br)
+
+Two lists, as Zotero carries them (https://github.com/zotero/zotero,
+resource/schema/abbreviations.json):
+
+- whole titles, from the list of journals of MEDLINE, the database of the National Library of
+  Medicine of the United States
+- single words, from the List of Title Word Abbreviations (LTWA) of the ISSN International Centre,
+  https://www.issn.org
+
+The LTWA is the work of the ISSN International Centre and the ISSN Network, who keep it up and to
+whom it belongs. We thank them for it. They have no part in this program and don't endorse it.

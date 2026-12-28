@@ -20,13 +20,15 @@ my-research/                      项目；这里同时是一个研究代码仓�
       vaswani2017attention/       条目
 ```
 
-`lanti.toml` 里只有三样：文献目录的列表（默认 `["refs"]`），可选的项目显示名，和哪些条目互相关联（3.3）。
+`lanti.toml` 里有：文献目录的列表（默认 `["refs"]`），可选的项目显示名，可选的引文样式和它的语言（17.1），和哪些条目互相关联（3.3）。
 
 项目文件 `lanti.toml` 的写法：
 
 ```toml
 name = "我的文献"   # 可以没有
 refs = ["refs"]    # 可以没有，没有就是 ["refs"]
+style = "apa"      # 可以没有：引文样式，见 17.1
+locale = "en-GB"   # 可以没有：样式没有规定语言时用的
 related = [        # 可以没有；一行是一组，见 3.3
   ["he2016deep", "vaswani2017attention"],
 ]

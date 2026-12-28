@@ -32,6 +32,9 @@ use rune::Tx;
 /// no shelf, as nothing remembers what was read.
 pub const ON_DISK: bool = !cfg!(target_arch = "wasm32");
 
+/// Whose the citation styles are, for the acknowledgements: the CSL project asks for its address there.
+pub const STYLES_ARE_BY: &str = "Citation styles: the Citation Style Language project (https://citationstyles.org) and the Chinese Zotero community (https://github.com/zotero-chinese/styles), CC BY-SA 3.0";
+
 // ---- What the reader's state has of ours ----
 
 /// A window's library.
@@ -193,6 +196,7 @@ pub fn composing(s: &App) -> bool {
         || l.tagging.as_ref().is_some_and(tagging::Tagging::composing)
         || l.relating.as_ref().is_some_and(relating::Relating::composing)
         || l.merging.as_ref().is_some_and(merging::Merging::composing)
+        || l.citing.composing()
         || l.ingest.field.as_ref().is_some_and(|f| f.edit.is_composing())
         || [&l.first.folder, &l.first.name, &l.first.settings_name].iter().any(|e| e.is_composing())
         || l.files.composing()
@@ -292,6 +296,7 @@ pub mod edit_mode {
 pub mod commands {
     pub use crate::library::actions::{add_command as add, can_add, can_delete, can_undo, copy_bibtex, copy_key, delete_selected as delete, export_bib, has_selection, import_folder, import_zotero, undo_latest as undo};
     pub use crate::library::annotations::active as can_edit_pdf;
+    pub use crate::library::citing::{can_create as can_create_bibliography, copy_bibliography, copy_citation, create as create_bibliography};
     pub use crate::library::ingest::by_hand::{add as new_item, name as item_kind};
     pub use crate::library::clip::{can_paste, can_paste_link, can_take, copy, cut, paste_command as paste, paste_link_command as paste_link};
     pub use crate::library::sidebar::collections::{can_create as can_add_collection, new_command as new_collection};

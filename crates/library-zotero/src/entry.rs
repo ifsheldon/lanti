@@ -4,7 +4,7 @@
 //! Zotero is lost. BibTeX styles pass over fields they don't know.
 
 use crate::source::{Creator, Item};
-use lanti_library::bibtex::Entry;
+use lanti_library::bibtex::{Entry, Part};
 use lanti_library::ids;
 use ref_formats::bibtex_item::{FIELDS, NUMBERS};
 use ref_formats::date::str_to_date;
@@ -33,7 +33,7 @@ fn person(c: &Creator) -> String {
     let (last, first) = (escape(c.last.trim()), escape(c.first.trim()));
     match (last.is_empty(), first.is_empty()) {
         _ if c.single => format!("{{{last}}}"),
-        (false, false) => format!("{last}, {first}"),
+        (false, false) => ref_formats::bibtex_item::person(&ref_formats::Creator { first: Some(c.first.trim().to_string()), last: Some(c.last.trim().to_string()), kind: c.kind.clone() }),
         (true, _) => format!("{{{first}}}"),
         // One word is one name; more would be read as a first name and a last one.
         (_, true) if last.contains(' ') => format!("{{{last}}}"),
@@ -41,9 +41,13 @@ fn person(c: &Creator) -> String {
     }
 }
 
+/// Where braces go that the export mustn't escape: no text has these characters.
+const KEPT: [char; 2] = ['\u{FDD5}', '\u{FDD6}'];
+
 /// Zotero's rich text as its BibTeX export reads it: the export writes small capitals only for a
 /// tag the editor doesn't make, and puts every `<span>` it doesn't know into the title as text.
-/// `nocase` can go: the export braces what must keep its capitals.
+/// `nocase` can go from what has capitals only: the export braces that. Around small letters it is
+/// braces ([`KEPT`]). A `<span>` that is never closed says nothing.
 fn plain_spans(v: &str) -> String {
     let (mut out, mut rest, mut open) = (String::with_capacity(v.len()), v, Vec::new());
     while let Some((before, tag)) = rest.split_once('<') {
@@ -55,11 +59,21 @@ fn plain_spans(v: &str) -> String {
             continue;
         };
         if tag.starts_with("span ") && (tag.contains("nocase") || tag.contains("small-caps")) {
-            let caps = tag.contains("small-caps");
-            out.push_str(if caps { "<sc>" } else { "" });
-            open.push(caps);
-        } else if tag == "/span" && !open.is_empty() {
-            out.push_str(if open.pop() == Some(true) { "</sc>" } else { "" });
+            let small = |w: &str| w.chars().any(char::is_lowercase) && !w.chars().any(char::is_uppercase);
+            let inside = after.split_once("</span>").map(|(t, _)| t.split('<').enumerate().map(|(i, p)| if i == 0 { p } else { p.split_once('>').map_or("", |p| p.1) }).collect::<String>());
+            let (start, end) = if inside.is_none() {
+                ("", "")
+            } else if tag.contains("small-caps") {
+                ("<sc>", "</sc>")
+            } else if inside.is_some_and(|t| t.split_whitespace().any(small)) {
+                ("\u{FDD5}", "\u{FDD6}")
+            } else {
+                ("", "")
+            };
+            out.push_str(start);
+            open.push(end);
+        } else if tag == "/span" && let Some(end) = open.pop() {
+            out.push_str(end);
         } else {
             // Someone else's tag, or no tag at all.
             out.push('<');
@@ -69,6 +83,8 @@ fn plain_spans(v: &str) -> String {
         rest = after;
     }
     out.push_str(rest);
+    // One closing tag for two of them.
+    out.extend(open.into_iter().rev());
     out
 }
 
@@ -92,6 +108,13 @@ pub fn of(item: &Item, keywords: Vec<String>) -> (Entry, Option<String>) {
     let mut e = ref_formats::to_bibtex(&z);
     e.key = String::new();
     complete(&mut e, item);
+    for part in e.fields.iter_mut().flat_map(|f| &mut f.value.parts) {
+        if let Part::Braced(t) = part
+            && t.contains(KEPT)
+        {
+            *t = t.replace(KEPT[0], "{").replace(KEPT[1], "}");
+        }
+    }
     (e, key)
 }
 
@@ -148,6 +171,17 @@ fn complete(e: &mut Entry, item: &Item) {
         if e.get(&to).is_none() {
             e.set(&to, escape(&plain_spans(value)));
         }
+    }
+    // The export has the series' editors among the book's, who are others to a citation style.
+    let of_series: Vec<String> = item.creators.iter().filter(|c| c.kind == "seriesEditor").map(person).collect();
+    if !of_series.is_empty() {
+        let editors: Vec<String> = item.creators.iter().filter(|c| c.kind == "editor").map(person).collect();
+        if editors.is_empty() {
+            e.remove("editor");
+        } else {
+            e.set("editor", editors.join(" and "));
+        }
+        e.set("serieseditor", of_series.join(" and "));
     }
     // Zotero's export puts every other role in one `collaborator` field: a director and a
     // producer can't be told apart there. Each role has a field here.

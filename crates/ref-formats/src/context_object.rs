@@ -224,3 +224,100 @@ pub fn read(doc: &roxmltree::Document) -> Vec<Result<Item, String>> {
         })
         .collect()
 }
+
+/// `createContextObject`: the item as the string a web page carries it in (COinS), for a browser's
+/// extension to find there. `sid`, which names the program that wrote it, is left out.
+pub(crate) fn write(item: &Item) -> String {
+    let mut out = String::new();
+    let mut put = |key: &str, value: &str| {
+        if value.is_empty() {
+            return;
+        }
+        if !out.is_empty() {
+            out.push('&');
+        }
+        out.push_str(key);
+        out.push('=');
+        for b in value.bytes() {
+            if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
+                out.push(char::from(b));
+            } else {
+                out.push('%');
+                out.extend([b >> 4, b & 15].iter().filter_map(|n| char::from_digit(u32::from(*n), 16)).map(|c| c.to_ascii_uppercase()));
+            }
+        }
+    };
+    let ty = item.item_type.as_str();
+    let get = |f: &str| item.legacy(f).unwrap_or_default();
+    let ids = [("info:doi/", get("DOI")), ("urn:isbn:", get("ISBN")), ("info:pmid/", item.get("PMID").or_else(|| item.in_extra("PMID")).unwrap_or_default())];
+    put("url_ver", "Z39.88-2004");
+    put("ctx_ver", "Z39.88-2004");
+    for (scheme, id) in ids.iter().filter(|(_, id)| !id.is_empty()) {
+        put("rft_id", &format!("{scheme}{id}"));
+    }
+    let (format, genre, title, within) = match ty {
+        "journalArticle" => ("journal", "article", "rft.atitle", "rft.jtitle"),
+        "book" => ("book", "book", "rft.btitle", ""),
+        "conferencePaper" => ("book", "proceeding", "rft.atitle", "rft.btitle"),
+        "report" => ("book", "report", "rft.btitle", ""),
+        "bookSection" => ("book", "bookitem", "rft.atitle", "rft.btitle"),
+        "thesis" => ("dissertation", "", "rft.title", ""),
+        "patent" => ("patent", "", "rft.title", ""),
+        _ => ("dc", "", "rft.title", "rft.source"),
+    };
+    put("rft_val_fmt", &format!("info:ofi/fmt:kev:mtx:{format}"));
+    put("rft.genre", genre);
+    if format == "dc" {
+        put("rft.type", ty);
+    }
+    put(title, get("title"));
+    if !within.is_empty() {
+        put(within, get("publicationTitle"));
+    }
+    let more: &[(&str, &str)] = match format {
+        "journal" => &[("rft.stitle", "journalAbbreviation"), ("rft.volume", "volume"), ("rft.issue", "issue")],
+        "book" => &[("rft.place", "place"), ("rft.publisher", "publisher"), ("rft.edition", "edition"), ("rft.series", "series")],
+        "dissertation" => &[("rft.inst", "publisher"), ("rft.degree", "type")],
+        "patent" => &[("rft.assignee", "assignee"), ("rft.number", "patentNumber")],
+        _ => &[("rft.rights", "rights"), ("rft.publisher", "publisher"), ("rft.description", "abstractNote")],
+    };
+    for (key, field) in more {
+        put(key, get(field));
+    }
+    if format == "dc" {
+        if let Some(doi) = item.legacy("DOI") {
+            put("rft.identifier", &format!("urn:doi:{doi}"));
+        } else {
+            put("rft.identifier", get("url"));
+        }
+    }
+    let patent = format == "patent";
+    let primary = crate::schema::primary_creator(ty);
+    let of = |kinds: [&str; 2]| item.creators.iter().find(|c| kinds.contains(&c.kind.as_str()));
+    if let Some(c) = of([primary, "author"]).or_else(|| of(["editor", "editor"])) {
+        let (first, last) = (c.first.as_deref().unwrap_or_default(), c.last.as_deref().unwrap_or_default());
+        if c.first.is_none() && !patent {
+            put("rft.aucorp", last);
+        } else {
+            put(if patent { "rft.invfirst" } else { "rft.aufirst" }, first);
+            put(if patent { "rft.invlast" } else { "rft.aulast" }, last);
+        }
+    }
+    for c in &item.creators {
+        let name = [c.first.as_deref(), c.last.as_deref()].into_iter().flatten().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" ");
+        put(if patent { "rft.inventor" } else { "rft.au" }, &name);
+    }
+    if let Some(d) = item.legacy("date").and_then(crate::date::str_to_iso) {
+        put(if patent { "rft.appldate" } else { "rft.date" }, &d);
+    }
+    let pages = get("pages");
+    put("rft.pages", pages);
+    if let Some((from, to)) = pages.split_once(['-', '–']) {
+        put("rft.spage", from);
+        put("rft.epage", to.split(['-', '–']).next().unwrap_or_default());
+    }
+    for (key, field) in [("rft.tpages", "numPages"), ("rft.isbn", "ISBN"), ("rft.issn", "ISSN"), ("rft.language", "language")] {
+        put(key, get(field));
+    }
+    out
+}

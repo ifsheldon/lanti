@@ -160,6 +160,8 @@ pub fn plain(s: &str) -> String {
 enum Kind {
     /// `~` is a space, `--` a dash, and `$` is no text.
     Prose,
+    /// The same, with what is set differently marked, for [`rich`].
+    Marked,
     /// Every character is itself, and one escaped is that character. Only commands are read.
     Address,
 }
@@ -170,6 +172,159 @@ fn read(s: &str, kind: Kind) -> String {
     let mut i = 0;
     clean_group(&c, &mut i, &mut out, kind, false, 0);
     nfc(collapse_ws(&out))
+}
+
+/// The marks [`rich`] puts around what is set differently, before they are tags. No text has them:
+/// they are Unicode's noncharacters.
+mod mark {
+    pub const ITALIC: char = '\u{FDD0}';
+    pub const BOLD: char = '\u{FDD1}';
+    pub const SMALL_CAPS: char = '\u{FDD2}';
+    pub const SUPER: char = '\u{FDD3}';
+    pub const SUB: char = '\u{FDD4}';
+    /// In braces: its capitals and small letters stay.
+    pub const KEPT: char = '\u{FDD5}';
+    pub const END: char = '\u{FDD6}';
+
+    pub fn is(c: char) -> bool {
+        (ITALIC..=END).contains(&c)
+    }
+
+    /// The tags Zotero's titles have for it.
+    pub fn tags(c: char) -> (&'static str, &'static str) {
+        match c {
+            ITALIC => ("<i>", "</i>"),
+            BOLD => ("<b>", "</b>"),
+            SMALL_CAPS => ("<span style=\"font-variant:small-caps;\">", "</span>"),
+            SUPER => ("<sup>", "</sup>"),
+            SUB => ("<sub>", "</sub>"),
+            KEPT => ("<span class=\"nocase\">", "</span>"),
+            _ => ("", ""),
+        }
+    }
+
+    /// What a command sets: its argument, or all after it in its group.
+    pub fn of(command: &str) -> Option<char> {
+        Some(match command {
+            "textit" | "emph" | "textsl" | "mkbibemph" | "mkbibitalic" | "mathit" | "it" | "itshape" | "em" | "sl" | "slshape" => ITALIC,
+            "textbf" | "mkbibbold" | "mathbf" | "bf" | "bfseries" => BOLD,
+            "textsc" | "sc" | "scshape" => SMALL_CAPS,
+            "textsuperscript" | "mkbibsuperscript" => SUPER,
+            "textsubscript" | "mkbibsubscript" => SUB,
+            "mbox" | "NoCaseChange" => KEPT,
+            _ => return None,
+        })
+    }
+}
+
+/// Text with the tags Zotero's titles have for what is set differently (`<i>`, `<sup>`), as
+/// [`clean`] reads it otherwise. `keep`: words in braces are marked to keep their capitals and small
+/// letters, those a style could change (`{mRNA}`, `{de novo}`; not `{London}`), and only when the
+/// braces aren't around the whole text, as many exports put them.
+pub fn rich(s: &str, keep: bool) -> String {
+    if !s.contains(['{', '\\', '$']) {
+        return clean(s);
+    }
+    let c: Vec<char> = s.chars().filter(|c| !mark::is(*c)).collect();
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    clean_group(&c, &mut i, &mut out, Kind::Marked, false, 0);
+    end_marks(&mut out, 0);
+    if out.contains(mark::is) { tagged(&nfc(out), keep) } else { nfc(collapse_ws(&out)) }
+}
+
+/// Ends the marks open since `from`.
+fn end_marks(out: &mut String, from: usize) {
+    let open = out.get(from..).unwrap_or_default().chars().filter(|c| mark::is(*c)).fold(0usize, |n, c| if c == mark::END { n.saturating_sub(1) } else { n + 1 });
+    out.extend(std::iter::repeat_n(mark::END, open));
+}
+
+/// Whether braces around `word` say anything: not when it is only a capital and small letters.
+fn could_change(word: &[(char, bool)]) -> bool {
+    word.iter().any(|(_, kept)| *kept) && (word.first().is_some_and(|(c, _)| c.is_lowercase()) || word.iter().skip(1).any(|(c, _)| c.is_uppercase()))
+}
+
+/// The marks of `s` as tags, its white space run together.
+fn tagged(s: &str, keep: bool) -> String {
+    // Each character and whether it is in braces; the marks but `KEPT` stand for themselves.
+    let mut all: Vec<(char, bool)> = Vec::new();
+    let mut open: Vec<(char, usize)> = Vec::new();
+    let mut kept = 0usize;
+    for c in s.chars() {
+        if c == mark::END {
+            let Some((which, at)) = open.pop() else { continue };
+            if which == mark::KEPT {
+                kept -= 1;
+            } else if at + 1 == all.len() {
+                all.pop();
+            } else {
+                all.push((mark::END, false));
+            }
+        } else if mark::is(c) {
+            open.push((c, all.len()));
+            if c == mark::KEPT {
+                kept += 1;
+            } else {
+                all.push((c, false));
+            }
+        } else if !c.is_whitespace() {
+            all.push((c, kept > 0));
+        } else if all.iter().rev().find(|(c, _)| !mark::is(*c)).is_some_and(|(c, _)| *c != ' ') {
+            all.push((' ', kept > 0));
+        }
+    }
+    let text = |(c, _): &&(char, bool)| !mark::is(*c) && *c != ' ';
+    let keep = keep && !all.iter().filter(text).all(|(_, kept)| *kept);
+    let last = all.iter().rposition(|x| text(&x)).map_or(0, |i| i + 1);
+    let mut out = String::with_capacity(s.len() + 16);
+    let mut tags: Vec<char> = Vec::new();
+    let mut i = 0;
+    while let Some(&(c, _)) = all.get(i) {
+        if c.is_alphanumeric() {
+            let word = all[i..].split(|(c, _)| !(c.is_alphanumeric() || unicode_normalization::char::is_combining_mark(*c))).next().unwrap_or_default();
+            let (before, after) = if keep && could_change(word) { mark::tags(mark::KEPT) } else { ("", "") };
+            out.push_str(before);
+            out.extend(word.iter().map(|(c, _)| *c));
+            out.push_str(after);
+            i += word.len();
+            continue;
+        }
+        if c == mark::END {
+            out.push_str(tags.pop().map_or("", |c| mark::tags(c).1));
+        } else if mark::is(c) {
+            tags.push(c);
+            out.push_str(mark::tags(c).0);
+        } else if c != ' ' || i < last {
+            out.push(c);
+        }
+        i += 1;
+    }
+    out
+}
+
+/// What is between two `$`, its raised and lowered parts marked: `^{2}`, `_2`.
+fn math(c: &[char], i: &mut usize, out: &mut String, end: usize, depth: usize) {
+    while *i < end {
+        let ch = c[*i];
+        match ch {
+            '^' | '_' => {
+                *i += 1;
+                skip_spaces(c, i);
+                out.push(if ch == '^' { mark::SUPER } else { mark::SUB });
+                out.push_str(&clean_arg(c, i, Kind::Marked, depth + 1));
+                out.push(mark::END);
+            }
+            '\\' => {
+                *i += 1;
+                command(c, i, out, Kind::Marked, depth + 1);
+            }
+            '{' | '}' | '$' => *i += 1,
+            _ => {
+                out.push(if ch == '~' { ' ' } else { ch });
+                *i += 1;
+            }
+        }
+    }
 }
 
 /// `s` in NFC: itself when it already is, as nearly all text is (the check is a table lookup a
@@ -215,17 +370,24 @@ fn clean_group(c: &[char], i: &mut usize, out: &mut String, kind: Kind, nested: 
         raw_rest(c, i, out);
         return;
     }
+    let start = out.len();
     while *i < c.len() {
         let ch = c[*i];
         match ch {
             '{' => {
                 *i += 1;
+                let (at, escape) = (out.len(), c.get(*i) == Some(&'\\'));
                 clean_group(c, i, out, kind, true, depth + 1);
+                // `{\"o}` is only how the letter is written.
+                if kind == Kind::Marked && !(escape && out.get(at..).is_some_and(|t| t.chars().filter(|c| !unicode_normalization::char::is_combining_mark(*c)).count() < 2)) {
+                    out.insert(at, mark::KEPT);
+                    out.push(mark::END);
+                }
             }
             '}' => {
                 *i += 1;
                 if nested {
-                    return;
+                    break;
                 }
             }
             '\\' => {
@@ -241,6 +403,10 @@ fn clean_group(c: &[char], i: &mut usize, out: &mut String, kind: Kind, nested: 
                     out.push(ch);
                 }
                 *i += 1;
+                if kind == Kind::Marked && let Some(end) = math_end(c, *i) {
+                    math(c, i, out, end, depth + 1);
+                    *i = (*i).max(end + 1);
+                }
             }
             '~' => {
                 out.push(' ');
@@ -276,6 +442,14 @@ fn clean_group(c: &[char], i: &mut usize, out: &mut String, kind: Kind, nested: 
             }
         }
     }
+    if kind == Kind::Marked {
+        end_marks(out, start);
+    }
+}
+
+/// Where the `$` is that ends what `c[from]` is in.
+fn math_end(c: &[char], from: usize) -> Option<usize> {
+    (from..c.len()).find(|&k| c[k] == '$' && (k == 0 || c[k - 1] != '\\'))
 }
 
 fn skip_spaces(c: &[char], i: &mut usize) {
@@ -405,7 +579,8 @@ fn command(c: &[char], i: &mut usize, out: &mut String, kind: Kind, depth: usize
         if word {
             skip_spaces(c, i);
         }
-        let arg = clean_arg(c, i, kind, depth);
+        // A letter: nothing in it is set differently.
+        let arg = clean_arg(c, i, if kind == Kind::Marked { Kind::Prose } else { kind }, depth);
         out.push_str(&accented(&arg, mark));
         return;
     }
@@ -438,6 +613,11 @@ fn command(c: &[char], i: &mut usize, out: &mut String, kind: Kind, depth: usize
         }
         "url" | "path" | "nolinkurl" if kind == Kind::Address => out.push_str(&address_arg(c, i, depth)),
         "url" | "path" => out.push_str(&raw_arg(c, i)),
+        "enquote" | "mkbibquote" => {
+            out.push('“');
+            out.push_str(&clean_arg(c, i, kind, depth));
+            out.push('”');
+        }
         _ => {
             if let Some(s) = symbol(&name).or_else(|| (kind == Kind::Address && name == "sim").then_some("~")) {
                 if c.get(*i) == Some(&'{') {
@@ -449,7 +629,14 @@ fn command(c: &[char], i: &mut usize, out: &mut String, kind: Kind, depth: usize
             } else if c.get(*i) == Some(&'{') {
                 // \emph{x}, \textbf{x}, \mbox{x} and any other command: its text.
                 *i += 1;
+                let set = if kind == Kind::Marked { mark::of(&name) } else { None };
+                out.extend(set);
                 clean_group(c, i, out, kind, true, depth + 1);
+                out.extend(set.map(|_| mark::END));
+            } else if kind == Kind::Marked && let Some(m) = mark::of(&name) {
+                // `{\it x}`: the rest of the group, whose end ends it.
+                skip_spaces(c, i);
+                out.push(m);
             } else if kind == Kind::Address {
                 // \allowbreak: the space after it is its end, not the address's.
                 skip_spaces(c, i);

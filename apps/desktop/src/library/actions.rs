@@ -64,7 +64,7 @@ pub fn open_selected(s: &mut App, tx: &mut Tx) {
 /// what can't be seen.
 pub(super) fn usable(s: &App) -> bool {
     let st = &s.library;
-    shown(s) && st.data.is_some() && !st.stale() && st.explaining.is_none() && st.merging.is_none() && !s.settings.open
+    shown(s) && st.data.is_some() && !st.stale() && st.explaining.is_none() && st.merging.is_none() && !st.citing.open() && !s.settings.open
 }
 
 /// Something is being typed in it, but for the search.

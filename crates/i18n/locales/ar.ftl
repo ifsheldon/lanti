@@ -3797,6 +3797,7 @@ library-project-file-line = السطر { $line }: { $what }
 library-fault-conflict = ما زالت علامات تعارض Git موجودة، ويُقرأ الطرفان معًا. أبقِ ما يجب أن يبقى واحذف الأسطر التي فيها <<<<<<< و======= و>>>>>>>.
 library-fault-syntax = تتعذّر القراءة من هنا: غالبًا ما تنقص علامة اقتباس أو فاصلة أو قوس. ويُستخدم ما أمكن فهمه.
 library-fault-name = يجب أن يكون الاسم نصًا بين علامتي اقتباس: name = "My research". ولذلك لا يُستخدم.
+library-fault-text = يجب أن تكون قيمة { $field } نصًا بين علامتي اقتباس. ولذلك لا تُستخدم.
 library-fault-refs = يجب أن تكون مجلدات المراجع قائمة: refs = ["refs"]. وما ليس نصًا فيها لا يُستخدم.
 library-fault-outside = يجب أن يكون «{ $folder }» مجلدًا داخل المشروع. ولذلك لا يُستخدم.
 library-fault-related = يجب أن تكون العناصر ذات الصلة قوائم من مفاتيح الاستشهاد: related = [["one", "other"]]. وما عدا ذلك لا يُستخدم.
@@ -4046,6 +4047,148 @@ library-copied-bibtex = { $count ->
     [many] نُسخ BibTeX لـ { $count } عنصرًا.
    *[other] نُسخ BibTeX لـ { $count } عنصر.
 }
+library-style-choose = اختيار نمط استشهاد
+library-style-search = البحث في أكثر من 11,000 نمط
+library-style-all-formats = كل الصيغ
+library-style-all-subjects = كل التخصصات
+library-style-kind-author-date = المؤلف والسنة
+library-style-kind-numeric = أرقام
+library-style-kind-note = حواشٍ سفلية
+library-style-kind-author = المؤلف فقط
+library-style-kind-label = رموز
+library-style-count = { $count ->
+    [zero] { $count } نمط
+    [one] نمط واحد ({ $count })
+    [two] نمطان ({ $count })
+    [few] { $count } أنماط
+    [many] { $count } نمطًا
+   *[other] { $count } نمط
+}
+library-style-used = مستخدمة من قبل
+library-style-own = أضفتها أنت
+library-style-common = شائعة
+library-style-same-as = مطابق لـ { $style }
+library-style-unusable = لا يمكن استخدام هذا النمط. اختر نمطًا آخر.
+library-style-missing = لا يوجد نمط باسم «{ $style }». إن كان شخص آخر قد أضافه، فاطلب منه الملف وأضفه.
+library-style-in-text = في النص
+library-style-sample-two = سبقت دراسة هذه المسألة{ $first }، وتناولتها أعمال أخرى أيضًا{ $second }.
+library-style-sample-one = سبقت دراسة هذه المسألة{ $citation }.
+library-style-language = اللغة
+library-style-language-set = اللغة: { $language }، يحددها النمط
+library-style-language-each = اللغة: لغة كل عنصر
+library-style-use = استخدام هذا النمط
+library-style-add = إضافة نمط خاص بك…
+library-style-added = أُضيف { $style }
+library-style-added-many = { $count ->
+    [one] أُضيف نمط واحد
+    [two] أُضيف نمطان
+    [few] أُضيفت { $count } أنماط
+    [many] أُضيف { $count } نمطًا
+   *[other] أُضيف { $count } نمط
+}
+library-style-doubts = { $count ->
+    [zero] فيه { $count } أمر غير معروف يُتجاهل:
+    [one] فيه أمر واحد ({ $count }) غير معروف يُتجاهل:
+    [two] فيه أمران ({ $count }) غير معروفين يُتجاهلان:
+    [few] فيه { $count } أمور غير معروفة تُتجاهل:
+    [many] فيه { $count } أمرًا غير معروف يُتجاهل:
+   *[other] فيه { $count } أمر غير معروف يُتجاهل:
+}
+library-style-line = السطر { $line }: { $problem }.
+library-style-fix = صحّحه ثم أضف الملف مرة أخرى.
+library-style-too-large = الملف أكبر من أن يكون نمط استشهاد
+library-style-couldnt-add = تعذّرت إضافة { $file }
+library-style-replace-ask = هل تريد استبدال نمطك { $style }؟
+library-style-replace-about = لهذا الملف المعرّف نفسه. سيُكتب فوق الملف الذي أضفته من قبل.
+library-style-replace = استبدال
+library-style-replaced = استُبدل { $style }
+library-style-replaced-many = { $count ->
+    [one] استُبدل نمط واحد
+    [two] استُبدل نمطان
+    [few] استُبدلت { $count } أنماط
+    [many] استُبدل { $count } نمطًا
+   *[other] استُبدل { $count } نمط
+}
+library-style-remove = إزالة هذا النمط
+library-style-removed = أُزيل { $style }. ملفه في سلة مهملات النظام.
+library-style-removed-recycle = أُزيل { $style }. ملفه في سلة المحذوفات.
+library-style-couldnt-remove = تعذّرت إزالة { $style }
+library-style-change = تغيير النمط…
+library-create-bibliography = إنشاء قائمة مراجع…
+library-bib-create = إنشاء قائمة مراجع
+library-bib-list = قائمة المراجع
+library-bib-citations = استشهادات
+library-cite-without-year = { $count ->
+    [zero] { $count } بلا سنة
+    [one] { $count } بلا سنة
+    [two] { $count } بلا سنة
+    [few] { $count } بلا سنة
+    [many] { $count } بلا سنة
+   *[other] { $count } بلا سنة
+}
+library-cite-no-year = لا توجد سنة
+library-cite-add-year = إضافتها
+library-cite-save = حفظ
+library-cite-saved = حُفظت قائمة المراجع في { $file }.
+library-cite-copied = نُسخت
+library-cite-nothing = لا يمكن الاستشهاد بأي من هذه العناصر: تعذّرت قراءة بياناتها.
+library-cite-skipped = { $count ->
+    [one] يستبعد هذا النمط { $keys }. ربما تنقصه معلومة يحتاج إليها النمط، كالسنة.
+    [two] يستبعد هذا النمط عنصرين ({ $keys }). ربما تنقصهما معلومة يحتاج إليها النمط، كالسنة.
+    [few] يستبعد هذا النمط { $count } عناصر ({ $keys }). ربما تنقصها معلومة يحتاج إليها النمط، كالسنة.
+    [many] يستبعد هذا النمط { $count } عنصرًا ({ $keys }). ربما تنقصها معلومة يحتاج إليها النمط، كالسنة.
+   *[other] يستبعد هذا النمط { $count } عنصر ({ $keys }). ربما تنقصها معلومة يحتاج إليها النمط، كالسنة.
+}
+library-cite-unread = { $count ->
+    [one] استُبعد { $keys }: تعذّرت قراءته.
+    [two] استُبعد عنصران ({ $keys }): تعذّرت قراءتهما.
+    [few] استُبعدت { $count } عناصر ({ $keys }): تعذّرت قراءتها.
+    [many] استُبعد { $count } عنصرًا ({ $keys }): تعذّرت قراءتها.
+   *[other] استُبعد { $count } عنصر ({ $keys }): تعذّرت قراءتها.
+}
+library-couldnt-cite = تعذّر إنشاء قائمة المراجع
+library-copy-as = نسخ كـ
+library-copy-bibliography = نسخ المراجع
+library-copy-citation = نسخ الاستشهاد
+library-copy-reference = نسخ هذا المرجع
+library-copied-references = { $count ->
+    [zero] نُسخ { $count } مرجع: { $style }
+    [one] نُسخ مرجع واحد ({ $count }): { $style }
+    [two] نُسخ مرجعان ({ $count }): { $style }
+    [few] نُسخت { $count } مراجع: { $style }
+    [many] نُسخ { $count } مرجعًا: { $style }
+   *[other] نُسخ { $count } مرجع: { $style }
+}
+library-copied-citation = نُسخ الاستشهاد: { $style }
+library-cite-settings = الاستشهادات
+library-cite-default = النمط الافتراضي
+library-cite-default-about = يبدو هكذا: { $sample }
+library-subject-anthropology = الأنثروبولوجيا
+library-subject-astronomy = علم الفلك
+library-subject-biology = علم الأحياء
+library-subject-botany = علم النبات
+library-subject-chemistry = الكيمياء
+library-subject-communications = الاتصال
+library-subject-engineering = الهندسة
+library-subject-geography = الجغرافيا
+library-subject-geology = الجيولوجيا
+library-subject-history = التاريخ
+library-subject-humanities = العلوم الإنسانية
+library-subject-law = القانون
+library-subject-linguistics = اللسانيات
+library-subject-literature = الأدب
+library-subject-math = الرياضيات
+library-subject-medicine = الطب
+library-subject-philosophy = الفلسفة
+library-subject-physics = الفيزياء
+library-subject-political-science = العلوم السياسية
+library-subject-psychology = علم النفس
+library-subject-science = العلوم
+library-subject-social-science = العلوم الاجتماعية
+library-subject-sociology = علم الاجتماع
+library-subject-theology = اللاهوت
+library-subject-zoology = علم الحيوان
+library-subject-general = عام
 library-selected-count = { $count ->
     [one] حُدّد عنصر واحد
     [two] حُدّد عنصران

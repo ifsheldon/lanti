@@ -6,7 +6,7 @@
 
 use super::annotations::exchange;
 use super::backend::moved::Moved;
-use super::{ingest, merging};
+use super::{citing, ingest, merging};
 use crate::app::App;
 use crate::chrome::{self, Countdown};
 use reader_i18n::t;
@@ -31,6 +31,9 @@ pub enum Action {
     /// Two items of the project at this path that may be the same work, by their keys: beside each
     /// other, to be merged (`merging`).
     Compare(PathBuf, [String; 2]),
+    /// References were copied: again, in another style (`citing`).
+    #[cfg_attr(target_arch = "wasm32", expect(dead_code, reason = "nothing is cited in the browser"))]
+    ChangeStyle,
 }
 
 pub struct Notice {
@@ -48,7 +51,7 @@ impl Action {
             Action::Show(show) => show.follow(moved),
             Action::BringIn(papers) => papers.iter_mut().for_each(|p| p.follow(moved)),
             Action::Compare(root, keys) => keys.iter_mut().for_each(|key| moved.follow_key(root, key)),
-            Action::Settings => {}
+            Action::Settings | Action::ChangeStyle => {}
         }
     }
 }
@@ -114,6 +117,7 @@ fn act(s: &mut App, tx: &mut Tx) {
         Some(Action::BringIn(papers)) => exchange::bring_all(s, papers),
         Some(Action::Compare(root, keys)) => merging::open_keys(s, &root, &keys),
         Some(Action::Settings) => crate::settings::open(s, tx),
+        Some(Action::ChangeStyle) => citing::change_style(s, tx),
         None => {}
     }
 }
@@ -126,6 +130,7 @@ pub fn pill(s: &App, k: &Kit) -> Option<El> {
         Action::BringIn(_) => reader_i18n::t::library_bring_in(),
         Action::Compare(..) => reader_i18n::t::library_compare_merge(),
         Action::Settings => reader_i18n::t::settings(),
+        Action::ChangeStyle => reader_i18n::t::library_style_change(),
     });
     let hover = |s: &mut App, over: bool, tx: &mut Tx| {
         if let Some(n) = &mut s.library.notice {
@@ -172,9 +177,22 @@ pub(super) fn counted(kinds: &[(String, usize)]) -> Vec<String> {
 
 /// How many names a line of words has before "and n more".
 const NAMED: usize = 3;
+/// How many characters of a title, when it has more than a few over.
+const LONG: usize = 60;
+const OVER: usize = 10;
 
 /// `names`, the first few of them and how many more.
 pub(super) fn some_of(names: &[String]) -> String {
-    let first = names.iter().take(NAMED).cloned().collect::<Vec<_>>().join(", ");
+    some_by(names, ", ")
+}
+
+/// The same for papers' titles: commas are in many, and some fill a line by themselves.
+pub(super) fn some_titles(titles: &[String]) -> String {
+    let short: Vec<String> = titles.iter().map(|t| if t.chars().count() > LONG + OVER { format!("{}…", t.chars().take(LONG).collect::<String>().trim_end()) } else { t.clone() }).collect();
+    some_by(&short, "; ")
+}
+
+fn some_by(names: &[String], between: &str) -> String {
+    let first = names.iter().take(NAMED).cloned().collect::<Vec<_>>().join(between);
     if names.len() > NAMED { t::library_keys_and_more(first, names.len() - NAMED) } else { first }
 }

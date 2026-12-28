@@ -11,7 +11,7 @@ use super::backend::{remember, trash};
 use super::field_editor::{self, AUTHORS, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
 use super::ingest::{by_hand, complete};
 use super::table::tagging;
-use super::{errors, export, links, merging, related};
+use super::{citing, errors, export, links, merging, related};
 use editing::{Editor, What};
 use crate::app::App;
 use crate::tokens;
@@ -106,7 +106,7 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         let keep = IconButton::new(&ic::XMARK_SMALL).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::library_keep_key()).on_press(complete::dismiss).build(k).key("library-keep-key");
         out = out.child(row().w_full().gap(4.0).center_y().child(rename).child(keep));
     }
-    out = out.child(actions(s, item, k));
+    out = out.child(actions(s, item, k)).children(citing::entry(s, item, k, dark));
     // Files that don't read: what and why, so the item's state is never a mystery.
     for e in &item.errors {
         out = out.child(crate::chrome::inline_error("library-item-error", format!("{}: {}", e.file, errors::why(&lanti_library::Error { os_error: e.os_error, ..lanti_library::Error::new("io", e.message.clone()).at(item.dir.join(&e.file)) })), k));
@@ -240,6 +240,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
     let small = |b: Button| b.variant(ButtonVariant::Neutral).control_size(ControlSize::Small);
     let bib = small(Button::new(t::library_copy_bibtex())).on_press(super::copy_bibtex).build(k).key("library-copy-bib");
     let keys = small(Button::new(t::library_copy_keys())).on_press(super::copy_key).build(k).key("library-copy-keys");
+    let cite = super::ON_DISK.then(|| small(Button::new(t::library_copy_bibliography())).on_press(citing::copy_bibliography).build(k).key("library-copy-references"));
     let export = Button::new(t::export())
         .label_with(|font, ink| row().gap(2.0).center_y().child(text(t::export()).font(font).color(ink)).child(icon(&ic::CHEVRON_DOWN, 12.0).color(ink)))
         .variant(ButtonVariant::Neutral)
@@ -267,7 +268,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
         .py(16.0)
         .gap(12.0)
         .child(text(t::library_selected_count(n as u64)).font(rune::TextStyle::new(17.0, 600.0).lh(24.0)).color(c.text_strong))
-        .child(row().w_full().gap(8.0).flex_wrap().child(bib).child(keys).child(export).children(tags).children(status).children(again).children(relate).children(merge))
+        .child(row().w_full().gap(8.0).flex_wrap().child(bib).child(keys).children(cite).child(export).children(tags).children(status).children(again).children(relate).children(merge))
         .children(trash.map(|t| row().w_full().child(t)))
 }
 

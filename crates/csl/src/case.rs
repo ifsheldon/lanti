@@ -1,0 +1,417 @@
+//! Upper and lower case (`CSL.Output.Formatters`): of a title in English, of a sentence, of a first
+//! word, with what is marked `nocase` and what is quoted left as it is.
+
+use std::collections::HashSet;
+
+use crate::chars::{len, space, trim};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Case {
+    Lower,
+    Upper,
+    Sentence,
+    Title,
+    First,
+    All,
+    /// As it is, even where the title's own rule would change it.
+    Keep,
+}
+
+impl Case {
+    pub fn read(s: &str) -> Option<Self> {
+        Some(match s {
+            "lowercase" => Self::Lower,
+            "uppercase" => Self::Upper,
+            "sentence" => Self::Sentence,
+            "title" => Self::Title,
+            "capitalize-first" => Self::First,
+            "capitalize-all" => Self::All,
+            _ => return None,
+        })
+    }
+}
+
+/// The languages whose letters change case in a way of their own.
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub enum Letters {
+    #[default]
+    Usual,
+    /// `i` and `İ`, `ı` and `I`.
+    Turkish,
+    /// Capitals have no accents.
+    Greek,
+}
+
+impl Letters {
+    pub fn of(lang: &str) -> Self {
+        match lang.split(['-', '_']).next().unwrap_or_default() {
+            l if l.eq_ignore_ascii_case("tr") || l.eq_ignore_ascii_case("az") => Self::Turkish,
+            l if l.eq_ignore_ascii_case("el") => Self::Greek,
+            _ => Self::Usual,
+        }
+    }
+
+    pub fn lower(self, s: &str) -> String {
+        match self {
+            Self::Turkish => s.replace('İ', "i").replace('I', "ı").to_lowercase(),
+            _ => s.to_lowercase(),
+        }
+    }
+
+    pub fn upper(self, s: &str) -> String {
+        match self {
+            Self::Turkish => s.replace('i', "İ").to_uppercase(),
+            Self::Greek => s.to_uppercase().chars().map(unaccented).collect(),
+            Self::Usual => s.to_uppercase(),
+        }
+    }
+}
+
+const fn unaccented(c: char) -> char {
+    match c {
+        'Ά' => 'Α',
+        'Έ' => 'Ε',
+        'Ή' => 'Η',
+        'Ί' => 'Ι',
+        'Ό' => 'Ο',
+        'Ύ' => 'Υ',
+        'Ώ' => 'Ω',
+        c => c,
+    }
+}
+
+/// The words a title keeps small. `.` in one stands for any character, for citeproc-js makes a
+/// pattern of them as they are: `v.` is also `vi`.
+#[derive(Clone, Default, Debug)]
+pub struct Small {
+    words: HashSet<String>,
+    patterns: Vec<String>,
+}
+
+const SMALL: &str = "about above across afore after against al along alongside amid amidst among amongst anenst apropos apud around as aside astride at athwart atop barring before behind below beneath beside besides between beyond but by circa despite down during et except for forenenst from given in inside into lest like modulo near next notwithstanding of off on onto out over per plus pro qua sans since than through throughout thruout till to toward towards under underneath until unto up upon versus vs. v. vs v via vis-à-vis with within without or yet so nor a an the de d' von van c ca and";
+
+impl Small {
+    pub fn english() -> Self {
+        Self::of(SMALL.split(' '))
+    }
+
+    pub fn of<'a>(words: impl Iterator<Item = &'a str>) -> Self {
+        let (patterns, words): (Vec<String>, Vec<String>) = words.map(str::to_owned).partition(|w| w.contains('.'));
+        Self { words: words.into_iter().collect(), patterns }
+    }
+
+    pub fn has(&self, word: &str) -> bool {
+        let one = |w: &str| {
+            self.words.contains(w)
+                || self.patterns.iter().any(|p| {
+                    let mut c = w.chars();
+                    p.chars().all(|x| c.next().is_some_and(|y| x == '.' || x == y)) && c.next().is_none()
+                })
+        };
+        one(word) || word.contains(space) && word.split(space).any(one)
+    }
+}
+
+/// What a tag is written like once its attributes are set in order.
+pub const CAPS_SPACED: &str = "<span style=\"font-variant: small-caps;\">";
+pub const CAPS: &str = "<span style=\"font-variant:small-caps;\">";
+pub const NOCASE: &str = "<span class=\"nocase\">";
+pub const NODECOR: &str = "<span class=\"nodecor\">";
+
+/// The `<span>`s that mean something, each written one way.
+pub fn plain_spans(s: &str, caps: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut left = s;
+    while let Some((before, after)) = left.split_once("<span") {
+        out.push_str(before);
+        let inside = after.trim_start_matches(space);
+        let known = [("class=\"nocase\"", NOCASE), ("class=\"nodecor\"", NODECOR)]
+            .into_iter()
+            .find_map(|(a, tag)| Some((inside.strip_prefix(a)?, tag)))
+            .or_else(|| {
+                let v = inside.strip_prefix("style=\"font-variant:")?.trim_start_matches(space).strip_prefix("small-caps")?;
+                Some((v.trim_prefix(";").strip_prefix('"')?, caps))
+            })
+            .filter(|_| inside.len() < after.len())
+            .and_then(|(rest, tag)| Some((rest.split_once('>')?.1, tag)));
+        if let Some((rest, tag)) = known {
+            out.push_str(tag);
+            left = rest;
+        } else {
+            out.push_str("<span");
+            left = after;
+        }
+    }
+    out.push_str(left);
+    out
+}
+
+const TAGS: [&str; 14] = [CAPS_SPACED, NOCASE, NODECOR, "</span>", "<i>", "</i>", "<sc>", "</sc>", "<b>", "</b>", "<sub>", "</sub>", "<sup>", "</sup>"];
+
+/// The length of the mark that `s` begins with.
+fn mark(s: &str) -> Option<usize> {
+    let mut chars = s.chars();
+    match chars.next()? {
+        c @ ('‘' | '’' | '“' | '”' | '"' | '\'' | '-' | '–' | '—' | '/' | '.' | ',' | ';' | '?' | '!' | ':' | '[' | ']' | '(' | ')') => Some(c.len_utf8()),
+        ' ' if matches!(chars.next(), Some('"' | '\'')) => Some(2),
+        '<' => TAGS.iter().find(|t| s.starts_with(**t)).map(|t| t.len()),
+        _ => None,
+    }
+}
+
+struct Pieces {
+    tags: Vec<String>,
+    texts: Vec<String>,
+    /// The texts as they were.
+    was: Vec<String>,
+}
+
+fn split(s: &str) -> Pieces {
+    let s = if s.contains("<span") { plain_spans(s, CAPS_SPACED) } else { s.to_owned() };
+    let (mut tags, mut texts) = (Vec::new(), Vec::new());
+    let (mut from, mut at) = (0, 0);
+    while let Some(left) = s.get(at..).filter(|l| !l.is_empty()) {
+        if let Some(n) = mark(left) {
+            texts.push(s.get(from..at).unwrap_or_default().to_owned());
+            tags.push(left.get(..n).unwrap_or_default().to_owned());
+            at += n;
+            from = at;
+        } else {
+            at += left.chars().next().map_or(1, char::len_utf8);
+        }
+    }
+    texts.push(s.get(from..).unwrap_or_default().to_owned());
+    for (tag, text) in tags.iter_mut().zip(texts.iter_mut().skip(1)) {
+        // An apostrophe belongs to what follows it.
+        if tag == "'" && !text.is_empty() && !text.starts_with(' ') {
+            text.insert(0, '\'');
+            tag.clear();
+        }
+    }
+    Pieces { was: texts.clone(), tags, texts }
+}
+
+/// Between two words.
+const fn gap(c: char) -> bool {
+    matches!(c, ' ' | '\u{a0}' | '\u{2000}'..='\u{200b}' | '\u{205f}' | '\u{3000}')
+}
+
+/// The words of a text, each with where it is.
+fn words(s: &str) -> Vec<(usize, &str)> {
+    let mut out = Vec::new();
+    let mut from = 0;
+    let mut in_gap = false;
+    for (i, c) in s.char_indices() {
+        if gap(c) != in_gap {
+            if in_gap {
+                from = i;
+            } else {
+                out.push((from, s.get(from..i).unwrap_or_default()));
+            }
+            in_gap = !in_gap;
+        }
+    }
+    out.push(if in_gap { (s.len(), "") } else { (from, s.get(from..).unwrap_or_default()) });
+    out
+}
+
+struct Quote {
+    opener: &'static str,
+    closer: &'static str,
+    at: Option<usize>,
+}
+
+struct Run<'a> {
+    case: Case,
+    letters: Letters,
+    small: Option<&'a Small>,
+    first: bool,
+    after_punct: bool,
+    /// The last word: the text it is in, and where.
+    last: Option<(usize, usize)>,
+}
+
+impl Run<'_> {
+    /// Its first letter a capital, but for a Greek letter by itself, which is a sign.
+    fn capital(&self, w: &str) -> String {
+        let start = w.len() - w.trim_start_matches(space).len();
+        let (before, word) = w.split_at_checked(start).unwrap_or(("", w));
+        let Some(c) = word.chars().next() else { return w.to_owned() };
+        let rest = word.trim_prefix(c);
+        if rest.is_empty() && ('\u{370}'..='\u{3ff}').contains(&c) {
+            return w.to_owned();
+        }
+        format!("{before}{}{rest}", self.letters.upper(c.encode_utf8(&mut [0; 4])))
+    }
+
+    fn is_small(&self, lower: &str) -> bool {
+        self.small.is_none_or(|s| s.has(lower))
+    }
+
+    fn text(&mut self, s: &str, at: usize, next_tag: Option<&str>) -> String {
+        match self.case {
+            Case::Lower => self.letters.lower(s),
+            Case::Upper => self.letters.upper(s),
+            Case::Sentence => {
+                let mut out = String::with_capacity(s.len());
+                for (i, w) in s.split(' ').enumerate() {
+                    if i > 0 {
+                        out.push(' ');
+                    }
+                    if w.is_empty() {
+                    } else if self.first {
+                        out.push_str(&self.capital(w));
+                        self.first = false;
+                    } else {
+                        out.push_str(&self.letters.lower(w));
+                    }
+                }
+                out
+            }
+            Case::Title if trim(s).is_empty() => s.to_owned(),
+            Case::Title | Case::First | Case::All => self.by_word(s, at, next_tag),
+            Case::Keep => s.to_owned(),
+        }
+    }
+
+    fn by_word(&mut self, s: &str, at: usize, next_tag: Option<&str>) -> String {
+        let mut out = String::with_capacity(s.len() + 2);
+        let words = words(s);
+        let n = words.len();
+        let mut from = 0;
+        for (j, (start, w)) in words.into_iter().enumerate() {
+            if w.is_empty() {
+                continue;
+            }
+            let lower = self.letters.lower(w);
+            let change = match self.case {
+                Case::Title => {
+                    let big = len(w) > 1 && !self.is_small(&lower) || j + 1 == n && next_tag == Some("-") || self.first || self.after_punct;
+                    self.after_punct = false;
+                    self.last = Some((at, out.len() + start - from));
+                    big
+                }
+                Case::First => self.first,
+                _ => true,
+            };
+            if self.case != Case::All {
+                self.first = false;
+            }
+            if change && w == lower {
+                out.push_str(s.get(from..start).unwrap_or_default());
+                out.push_str(&self.capital(w));
+                from = start + w.len();
+            }
+            if self.case == Case::First {
+                break;
+            }
+        }
+        out.push_str(s.get(from..).unwrap_or_default());
+        out
+    }
+}
+
+/// The text's first character as it was.
+fn restore(p: &mut Pieces, at: usize) {
+    if let (Some(text), Some(c)) = (p.texts.get_mut(at + 1), p.was.get(at + 1).and_then(|w| w.chars().next()))
+        && !text.is_empty()
+    {
+        let rest = crate::chars::rest(text);
+        *text = format!("{c}{rest}");
+    }
+}
+
+/// `s` in the case.
+pub fn apply(case: Case, s: &str, letters: Letters, small: Option<&Small>) -> String {
+    if s.is_empty() || matches!(case, Case::Keep) {
+        return s.to_owned();
+    }
+    let quoting = !matches!(case, Case::Lower | Case::Upper);
+    let mut run = Run { case, letters, small, first: matches!(case, Case::Sentence | Case::Title | Case::First), after_punct: false, last: None };
+    let mut p = split(s);
+    if let Some(t) = p.texts.first_mut().filter(|t| !trim(t).is_empty()) {
+        *t = run.text(t, 0, p.tags.first().map(String::as_str));
+    }
+    let mut open: Vec<&str> = Vec::new();
+    let mut quotes: Vec<Quote> = Vec::new();
+    for i in 0..p.tags.len() {
+        let (Some(tag), Some(text)) = (p.tags.get(i), p.texts.get(i + 1)) else { break };
+        let blank = trim(text).is_empty();
+        match tag.as_str() {
+            CAPS_SPACED | NOCASE | NODECOR => open.push("</span>"),
+            "<sc>" => open.push("</sc>"),
+            "<sub>" => open.push("</sub>"),
+            "<sup>" => open.push("</sup>"),
+            t if open.last() == Some(&t) => {
+                open.pop();
+            }
+            _ => {}
+        }
+        if case == Case::Title && tag.ends_with(['!', '?', ':']) {
+            run.after_punct = true;
+        }
+        if open.is_empty() {
+            let text = run.text(text, i + 1, None);
+            if let Some(t) = p.texts.get_mut(i + 1) {
+                *t = text;
+            }
+        } else if !blank {
+            run.last = None;
+        }
+        let opens = match p.tags.get(i).map(String::as_str) {
+            Some(" \"") => Some((" '", "\"")),
+            Some(" '") => Some((" \"", "'")),
+            Some("‘") => Some(("‘", "’")),
+            Some("“") => Some(("“", "”")),
+            Some("’" | "”" | "\"" | "'") if quoting => None,
+            _ => Some(("", "")),
+        };
+        if quoting {
+            let wrong = match opens {
+                Some(("", _)) => None,
+                Some((opener, closer)) => {
+                    let matches = quotes.last().is_none_or(|q| p.tags.get(i).is_some_and(|t| t == q.opener));
+                    let before = if matches { None } else { quotes.pop() };
+                    quotes.push(Quote { opener, closer, at: matches.then_some(i) });
+                    before.and_then(|q| q.at)
+                }
+                None if quotes.last().is_some_and(|q| p.tags.get(i).is_some_and(|t| t == q.closer)) => {
+                    quotes.pop();
+                    None
+                }
+                None => Some(i),
+            };
+            if let Some(at) = wrong {
+                restore(&mut p, at);
+                run.last = None;
+            }
+        }
+        if !blank {
+            run.first = false;
+            run.after_punct = false;
+        }
+    }
+    for q in quotes {
+        if let Some(at) = q.at {
+            restore(&mut p, at);
+        }
+    }
+    if let Some((at, from)) = run.last
+        && let Some(text) = p.texts.get_mut(at)
+        && let Some((before, word)) = text.split_at_checked(from)
+    {
+        let end = word.find(gap).unwrap_or(word.len());
+        let (word, after) = word.split_at_checked(end).unwrap_or((word, ""));
+        if len(word) > 1 && run.is_small(&letters.lower(word)) {
+            *text = format!("{before}{}{after}", run.capital(word));
+        }
+    }
+    let mut out = String::with_capacity(s.len() + 4);
+    for (i, t) in p.texts.iter().enumerate() {
+        out.push_str(t);
+        if let Some(tag) = p.tags.get(i) {
+            out.push_str(tag);
+        }
+    }
+    out
+}

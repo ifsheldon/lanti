@@ -3411,6 +3411,7 @@ library-project-file-line = पंक्ति { $line }: { $what }
 library-fault-conflict = Git के टकराव के निशान अब भी मौजूद हैं और दोनों पक्ष पढ़े जा रहे हैं। जो रहना चाहिए उसे रखें और <<<<<<<, ======= और >>>>>>> वाली पंक्तियाँ हटा दें।
 library-fault-syntax = यहाँ से आगे पढ़ा नहीं जा सकता: अक्सर कोई उद्धरण चिह्न, अल्पविराम या कोष्ठक छूट जाता है। जो समझ आता है, उसका उपयोग होता है।
 library-fault-name = नाम उद्धरण चिह्नों में लिखा पाठ होना चाहिए: name = "My research". इसका उपयोग नहीं हो रहा।
+library-fault-text = { $field } उद्धरण चिह्नों में लिखा पाठ होना चाहिए। इसका उपयोग नहीं हो रहा।
 library-fault-refs = संदर्भ फ़ोल्डर एक सूची होने चाहिए: refs = ["refs"]. उसमें जो पाठ नहीं है, उसका उपयोग नहीं होता।
 library-fault-outside = “{ $folder }” प्रोजेक्ट के अंदर का फ़ोल्डर होना चाहिए। इसका उपयोग नहीं हो रहा।
 library-fault-related = संबंधित आइटम उद्धरण कुंजियों की सूचियाँ होने चाहिए: related = [["one", "other"]]. बाकी का उपयोग नहीं होता।
@@ -3619,6 +3620,120 @@ library-copied-bibtex = { $count ->
     [one] BibTeX कॉपी हो गया।
    *[other] { $count } आइटम का BibTeX कॉपी हो गया।
 }
+library-style-choose = उद्धरण शैली चुनें
+library-style-search = 11,000 से ज़्यादा शैलियों में खोजें
+library-style-all-formats = सभी फ़ॉर्मैट
+library-style-all-subjects = सभी विषय
+library-style-kind-author-date = लेखक और वर्ष
+library-style-kind-numeric = संख्या
+library-style-kind-note = फ़ुटनोट
+library-style-kind-author = केवल लेखक
+library-style-kind-label = लेबल
+library-style-count = { $count ->
+    [one] { $count } शैली
+   *[other] { $count } शैलियाँ
+}
+library-style-used = पहले इस्तेमाल की गईं
+library-style-own = आपकी जोड़ी हुई
+library-style-common = आम
+library-style-same-as = { $style } जैसी ही
+library-style-unusable = यह शैली काम नहीं कर सकती। कोई दूसरी चुनें।
+library-style-missing = “{ $style }” नाम की कोई शैली नहीं है। अगर इसे किसी और ने जोड़ा है, तो उनसे फ़ाइल लेकर जोड़ें।
+library-style-in-text = पाठ में
+library-style-sample-two = इस प्रश्न पर पहले भी अध्ययन हुआ है{ $first }, और दूसरे कामों में भी{ $second }।
+library-style-sample-one = इस प्रश्न पर पहले भी अध्ययन हुआ है{ $citation }।
+library-style-language = भाषा
+library-style-language-set = भाषा: { $language }, शैली से तय
+library-style-language-each = भाषा: हर आइटम की अपनी
+library-style-use = यह शैली इस्तेमाल करें
+library-style-add = अपनी शैली जोड़ें…
+library-style-added = { $style } जोड़ी गई
+library-style-added-many = { $count ->
+    [one] { $count } शैली जोड़ी गई
+   *[other] { $count } शैलियाँ जोड़ी गईं
+}
+library-style-doubts = { $count ->
+    [one] इसमें { $count } चीज़ अनजान है और छोड़ दी जाएगी:
+   *[other] इसमें { $count } चीज़ें अनजान हैं और छोड़ दी जाएँगी:
+}
+library-style-line = पंक्ति { $line }: { $problem }।
+library-style-fix = इसे ठीक करके फ़ाइल फिर से जोड़ें।
+library-style-too-large = फ़ाइल उद्धरण शैली होने के लिए बहुत बड़ी है
+library-style-couldnt-add = { $file } नहीं जोड़ी जा सकी
+library-style-replace-ask = आपकी शैली { $style } बदलें?
+library-style-replace-about = इस फ़ाइल की id वही है। पहले जोड़ी गई फ़ाइल की जगह यह ले लेगी।
+library-style-replace = बदलें
+library-style-replaced = { $style } बदली गई
+library-style-replaced-many = { $count ->
+    [one] { $count } शैली बदली गई
+   *[other] { $count } शैलियाँ बदली गईं
+}
+library-style-remove = यह शैली हटाएँ
+library-style-removed = { $style } हटाई गई। उसकी फ़ाइल सिस्टम के ट्रैश में है।
+library-style-removed-recycle = { $style } हटाई गई। उसकी फ़ाइल रीसाइकल बिन में है।
+library-style-couldnt-remove = { $style } नहीं हटाई जा सकी
+library-style-change = शैली बदलें…
+library-create-bibliography = संदर्भ सूची बनाएँ…
+library-bib-create = संदर्भ सूची बनाएँ
+library-bib-list = संदर्भ सूची
+library-bib-citations = उद्धरण
+library-cite-without-year = { $count ->
+    [one] { $count } में वर्ष नहीं
+   *[other] { $count } में वर्ष नहीं
+}
+library-cite-no-year = वर्ष नहीं है
+library-cite-add-year = जोड़ें
+library-cite-save = सहेजें
+library-cite-saved = संदर्भ सूची { $file } में सहेजी गई।
+library-cite-copied = कॉपी हो गया
+library-cite-nothing = इनमें से किसी आइटम का उद्धरण नहीं हो सकता: इनका विवरण पढ़ा नहीं जा सका।
+library-cite-skipped = { $count ->
+    [one] यह शैली { $keys } को छोड़ देती है। शायद शैली के लिए ज़रूरी कोई जानकारी, जैसे वर्ष, नहीं है।
+   *[other] यह शैली { $count } आइटम छोड़ देती है ({ $keys })। शायद शैली के लिए ज़रूरी कोई जानकारी, जैसे वर्ष, नहीं है।
+}
+library-cite-unread = { $count ->
+    [one] { $keys } छोड़ दिया गया: इसे पढ़ा नहीं जा सकता।
+   *[other] { $count } आइटम छोड़ दिए गए ({ $keys }): इन्हें पढ़ा नहीं जा सकता।
+}
+library-couldnt-cite = संदर्भ सूची नहीं बनाई जा सकी
+library-copy-as = इस रूप में कॉपी करें
+library-copy-bibliography = संदर्भ सूची कॉपी करें
+library-copy-citation = उद्धरण कॉपी करें
+library-copy-reference = यह संदर्भ कॉपी करें
+library-copied-references = { $count ->
+    [one] { $count } संदर्भ कॉपी हुआ: { $style }
+   *[other] { $count } संदर्भ कॉपी हुए: { $style }
+}
+library-copied-citation = उद्धरण कॉपी हुआ: { $style }
+library-cite-settings = उद्धरण
+library-cite-default = डिफ़ॉल्ट शैली
+library-cite-default-about = यह ऐसी दिखती है: { $sample }
+library-subject-anthropology = मानवविज्ञान
+library-subject-astronomy = खगोल विज्ञान
+library-subject-biology = जीव विज्ञान
+library-subject-botany = वनस्पति विज्ञान
+library-subject-chemistry = रसायन विज्ञान
+library-subject-communications = संचार
+library-subject-engineering = इंजीनियरिंग
+library-subject-geography = भूगोल
+library-subject-geology = भूविज्ञान
+library-subject-history = इतिहास
+library-subject-humanities = मानविकी
+library-subject-law = क़ानून
+library-subject-linguistics = भाषाविज्ञान
+library-subject-literature = साहित्य
+library-subject-math = गणित
+library-subject-medicine = चिकित्सा
+library-subject-philosophy = दर्शनशास्त्र
+library-subject-physics = भौतिकी
+library-subject-political-science = राजनीति विज्ञान
+library-subject-psychology = मनोविज्ञान
+library-subject-science = विज्ञान
+library-subject-social-science = सामाजिक विज्ञान
+library-subject-sociology = समाजशास्त्र
+library-subject-theology = धर्मशास्त्र
+library-subject-zoology = प्राणी विज्ञान
+library-subject-general = सामान्य
 library-selected-count = { $count } आइटम चुने गए
 library-export-bib = BibTeX निर्यात करें…
 library-export-as = { $format } के रूप में निर्यात करें
