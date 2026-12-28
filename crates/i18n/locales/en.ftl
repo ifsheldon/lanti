@@ -5527,8 +5527,8 @@ tour-mark-library = In an open paper, select a sentence and highlight it. Annota
 tour-back = Back to the library: one more thing.
 # The last tip, beside the Copy BibTeX button.
 tour-cite = When you write, cite from here: this copies the paper’s BibTeX.
-# The last tip where that button doesn't show, beside the paper's row. Name the menu as library-copy-as does.
-tour-cite-menu = When you write, cite from here: right-click the paper, then Copy as.
+# The last tip where that button doesn't show, beside the paper's row. Name the row as library-copy-bibtex does.
+tour-cite-menu = When you write, cite from here: right-click the paper, then Copy BibTeX.
 # The last tip's button: closes it.
 tour-ok = Got it
 # A tip's button: goes to the next one, whether or not what this one says was done.
@@ -5893,7 +5893,7 @@ library-cite-unread = { $count ->
 }
 # Library view: error title when copying, saving or printing references failed; why is under Details.
 library-couldnt-cite = Couldn’t create the bibliography
-# Library view: in an item’s menu, opens a menu of what to copy the item as: a bibliography, a citation, BibTeX.
+# Library view: in an item’s menu, opens a menu of what to copy the item as: a bibliography or a citation.
 library-copy-as = Copy as
 # Library view: command and menu item: copies the selected items’ references, laid out in the citation style.
 library-copy-bibliography = Copy bibliography
