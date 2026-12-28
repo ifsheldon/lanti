@@ -2,7 +2,8 @@
 # /// script
 # dependencies = ["pillow"]
 # ///
-"""The home page's screenshots: site/pics/<language>-<view>-<theme>.webp, of the real app on a sample project.
+"""The screenshots of the home page (site/pics/<language>-<view>-<theme>.webp), of the two READMEs and of the
+newest release's page (docs/images): the real app on a sample project.
 
   scripts/site-pics.py <the desktop app's program> <the command> [<a folder for the papers' PDFs>]
 
@@ -33,8 +34,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 BIB = ROOT / "scripts/site/pics.bib"
 NAME = re.search(r'pub const NAME: &str = "([^"]+)"', (ROOT / "apps/desktop/src/brand.rs").read_text(encoding="utf-8"))[1]
 NAMES = {
-    "en": {"language": "en", "project": "Thesis", "models": "Language models", "vision": "Vision", "classics": "Classics", "physics": "Geometry & physics", "must": "must read", "method": "method", "cite": "to cite"},
-    "zh": {"language": "zh-Hans", "project": "毕业论文", "models": "语言模型", "vision": "图像", "classics": "经典", "physics": "物理与几何", "must": "必读", "method": "方法", "cite": "待引用"},
+    "en": {"language": "en", "project": "Thesis", "models": "Language models", "vision": "Vision", "classics": "Classics", "physics": "Geometry & physics", "must": "must read", "method": "method", "cite": "to cite",
+           "note": "Reading notes", "comment": "Does this hold for texts longer than those it was trained on?"},
+    "zh": {"language": "zh-Hans", "project": "毕业论文", "models": "语言模型", "vision": "图像", "classics": "经典", "physics": "物理与几何", "must": "必读", "method": "方法", "cite": "待引用",
+           "note": "阅读笔记", "comment": "比训练时更长的文本，也是这样吗？"},
 }
 # The last added first: key, collection, tags, the PDF on arXiv, and the page it was left at (0: not opened).
 PAPERS = [
@@ -54,7 +57,8 @@ PAPERS = [
     ("knuth1984literate", "classics", [], None, 0),
     ("bush1945as", "classics", [], None, 0),
 ]
-# Always the same day, so that a picture changes only when the app does.
+# Always the same day, so that a picture changes only when the app does. The rows of an item's files alone show
+# the day the pictures are taken, for a file's birth can't be set.
 LAST_ADDED = datetime.date(2026, 12, 20)
 # The papers opened, the last first; those read to the end aren't on the shelf.
 OPENED = ["vaswani2017attention", "chevalier2023adapting", "perelman2002entropy", "hu2022lora", "kingma2014auto", "maldacena1998large"]
@@ -62,7 +66,18 @@ FINISHED = {"kingma2014auto", "maldacena1998large"}
 # The paper that is dropped in, and the one an agent marks.
 DROPPED, MARKED = "shao2024deepseekmath", "vaswani2017attention"
 QUOTE = "The Transformer allows for significantly more parallelization and can reach a new state of the art in translation quality after being trained for as little as twelve hours on eight P100 GPUs."
+# What else that paper has where its row is unfolded: the text marked and its colour, the last with a comment; and
+# a note. The release's page shows them all, the home page and the READMEs all but the last.
+MARKS = [
+    ("We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.", "green"),
+    ("Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions.", "blue"),
+    ("We chose this function because we hypothesized it would allow the model to easily learn to attend by relative positions", "purple"),
+]
+NOTE = "# {note}\n\n> We propose a new simple network architecture, the Transformer, based solely on attention mechanisms.\n"
 AWAY = {"t": 1.0, "type": "move", "x": 700, "y": 780}
+KEY = lambda t, name, **held: {"t": t, "type": "key", "name": name, **held}
+# Unfolds the row that is selected, and the one of its PDF, which is selected then.
+UNFOLD = [KEY(0.9, "ArrowRight"), KEY(1.1, "ArrowDown"), KEY(1.3, "ArrowRight")]
 
 
 def fetch(folder):
@@ -103,11 +118,11 @@ class Sample:
             file = self.item(key) / "metadata.toml"
             text = re.sub(r"(?m)^tags = .*$", lambda _: "tags = " + json.dumps([self.names[t] for t in tags], ensure_ascii=False), file.read_text(encoding="utf-8"))
             file.write_text(re.sub(r"(?m)^added = .*$", f"added = {LAST_ADDED - datetime.timedelta(days=i)}T09:30:00Z", text), encoding="utf-8")
-        self.run(self.cli, "annotate", f"@{MARKED}", "--quote", QUOTE, "--by", "Claude", "--project", self.project)
+        self.mark(QUOTE, "--by", "Claude")
         # The app's folder has the name the command gave it.
         self.state = self.dirs / "state" / next(self.dirs.glob("config/*/projects.toml")).parent.name
         self.state.mkdir(parents=True)
-        panes = {"side": 220.0, "detail": 300.0, "side_open": True, "detail_open": True}
+        panes = {"side": 220.0, "detail": 320.0, "side_open": True, "detail_open": True}
         library = {"sort": "added", "descending": True, "widths": [], "project": str(self.project), "panes": panes}
         (self.state / "state.json").write_text(json.dumps({"last_seen_version": "9.9.9", "library": library}), encoding="utf-8")
 
@@ -118,6 +133,9 @@ class Sample:
 
     def lib(self, what, *args):
         self.run(self.cli, "lib", what, *args, *([] if what == "init" else ["--project", self.project]))
+
+    def mark(self, quote, *how):
+        self.run(self.cli, "annotate", f"@{MARKED}", "--quote", quote, *how, "--project", self.project)
 
     def item(self, key):
         return next(self.project.glob(f"refs/**/{key}/ref.bib")).parent
@@ -141,30 +159,51 @@ class Sample:
             self.png.unlink(missing_ok=True)
             self.run(self.app, "--snap", self.png, "--size", size, "--scale", "2", "--settle", "--theme", theme, "--script", file, *([paper] if paper else []))
             if view:
-                out = ROOT / "site/pics" / f"{self.tag}-{view}-{theme}.webp"
+                out = ROOT / f"{view}-{theme}.webp"
                 Image.open(self.png).convert("RGB").save(out, quality=84)
                 print(f"{out.relative_to(ROOT)}: {out.stat().st_size:,} bytes", flush=True)
 
     def take(self):
+        site = f"site/pics/{self.tag}"
         self.snap(None, "1280x800")  # The first run makes the app's own files.
         pages = {key: page for key, _, _, _, page in PAPERS}
         self.left_at(pages)
-        shelf, row = {"t": 0.6, "type": "tap", "x": 132, "y": 22}, lambda y: {"t": 0.6, "type": "tap", "x": 420, "y": y}
-        self.snap("shelf", "1280x760", shelf, AWAY)
-        self.snap("shelf-s", "520x860", shelf, AWAY)
-        self.snap("lib", "1280x800", row(168), AWAY)
-        self.snap("after", "1280x800", row(136), AWAY)
+        at = lambda t, what, **more: {"t": t, "type": what, **more}
+        shelf, row = at(0.6, "tap", x=132, y=22), lambda y: at(0.6, "tap", x=420, y=y)
+        self.snap(f"{site}-shelf", "1280x760", shelf, AWAY)
+        self.snap(f"{site}-shelf-s", "520x860", shelf, AWAY)
+        self.snap(f"{site}-after", "1280x800", row(136), AWAY)
         item = self.item(DROPPED)
         away = item.rename(self.project.with_name(DROPPED))
-        self.snap("before", "1280x800")
+        self.snap(f"{site}-before", "1280x800")
         drag = lambda t, x, y: {"t": t, "drag_files": {"paths": [str(self.pdfs[DROPPED])], "at": [x, y]}}
-        self.snap("drag", "1280x800", drag(0.8, 640, 650), drag(1.3, 660, 660))
+        self.snap(f"{site}-drag", "1280x800", drag(0.8, 640, 650), drag(1.3, 660, 660))
         away.rename(item)
+        # The paper that is marked, its row unfolded.
+        paper = self.item(MARKED)
+        marks = paper / "annotation.jsonc"
+        one = marks.read_bytes()
+        for quote, colour in MARKS[:-1]:
+            self.mark(quote, "--color", colour)
+        note = paper / "assets" / f"{self.names['note']}.md"
+        note.parent.mkdir()
+        note.write_text(NOTE.format(**self.names), encoding="utf-8")
+        whole = [row(168), *UNFOLD, KEY(1.5, "ArrowUp"), AWAY | {"t": 1.8}]
+        self.snap(f"{site}-lib", "1280x800", *whole)
+        self.snap("docs/images/library" + ("" if self.tag == "en" else f"-{self.tag}"), "1400x680", *whole)
+        if self.tag == "en":
+            quote, colour = MARKS[-1]
+            self.mark(quote, "--color", colour, "--comment", self.names["comment"])
+            self.snap("docs/images/rows", "1400x680", row(168), *UNFOLD, AWAY | {"t": 2.0})
+            command = [KEY(0.9, "p", cmd=True, shift=True), at(1.3, "type", text="Export BibTeX"), KEY(2.2, "Enter")]
+            self.snap("docs/images/export", "1400x680", row(168), *command, AWAY | {"t": 2.6})
+        note.unlink()
+        note.parent.rmdir()
+        marks.write_bytes(one)
         self.left_at(pages | {MARKED: 2})
-        paper = self.item(MARKED) / f"{MARKED}.pdf"
-        self.snap("read1", "1040x820", paper=paper)
-        paper.with_name("annotation.jsonc").unlink()
-        self.snap("read0", "1040x820", paper=paper)
+        self.snap(f"{site}-read1", "1040x820", paper=paper / f"{MARKED}.pdf")
+        marks.unlink()
+        self.snap(f"{site}-read0", "1040x820", paper=paper / f"{MARKED}.pdf")
 
 
 if len(sys.argv) not in (3, 4):
