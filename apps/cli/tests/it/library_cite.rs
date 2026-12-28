@@ -41,6 +41,10 @@ fn entries_are_laid_out_in_a_style() {
     // What a title begins with is inside its quotation marks, once.
     put(&p, "refs/net", &[("ref.bib", "@article{net,\n  author = {Doe, Ann},\n  title = {...And .NET for all},\n  journal = {Nature},\n  year = {2020},\n}\n")]);
     assert_eq!(cite(&["--bibliography", "net", "--style", "modern-language-association"]), "Doe, Ann. “...And .NET for All.” Nature, 2020.\n");
+    // A bracket opened before one element and closed after another is round at both ends.
+    put(&p, "refs/net", &[("ref.bib", "@online{net,\n  author = {Doe, Ann},\n  title = {A page},\n  url = {https://example.org/x},\n  urldate = {2024-03-09},\n  year = {2020},\n}\n")]);
+    let page = cite(&["--bibliography", "net", "--style", "zeitschrift-fur-kunstgeschichte"]);
+    assert!(page.contains("(accessed 9.3.2024)"), "{page}");
     std::fs::remove_dir_all(p.join("refs/net")).unwrap();
     // Each in its own language, with no field that says which.
     let gb = cite(&["--bibliography", "--style", "GB-T-7714—2025（顺序编码，双语）"]);

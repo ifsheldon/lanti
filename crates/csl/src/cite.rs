@@ -693,12 +693,13 @@ impl Engine {
             entry_spacing: area.entry_spacing,
             ..Bibliography::default()
         };
+        // Brackets in brackets are square in a note alone. Many styles open one before one element and
+        // close it after another, which the counting would close with a square one: `(accessed 2024]`.
+        self.t.brackets = Brackets::default();
         for i in order {
             let Some(item) = self.registry.entries.get(i).map(|e| Rc::clone(&e.item)) else { continue };
             self.open(&look);
             self.t.term_predecessor = false;
-            // What one entry leaves open has nothing to do with the next.
-            self.t.brackets = Brackets::new(style.note);
             self.entry(&item, None, None);
             self.close();
             if let Some(kids) = self.t.root.first_mut().and_then(|b| b.kids_mut()) {
