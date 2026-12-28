@@ -413,8 +413,7 @@ fn search_changed(s: &mut App, tx: &mut Tx) {
 pub(super) fn sort_by(s: &mut App, column: &str, dir: SortDir, tx: &mut Tx) {
     let Some(c) = Column::from_id(column) else { return };
     let Some(d) = doc_mut(s) else { return };
-    // The other way is up for a column of dates, which starts with the latest.
-    if d.sort == Some(Sort { column: c, descending: !c.is_date() }) {
+    if d.sort == Some(Sort { column: c, descending: !c.starts_descending() }) {
         d.sort = None;
         d.table.clear_sort();
     } else {

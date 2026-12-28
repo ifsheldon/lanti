@@ -263,10 +263,10 @@ fn picker(rows: Rows, table: &TableState, whose: Whose) -> Rows {
     add(rows, false).item(MenuItem::new("more", t::library_more_columns()).submenu(add(Rows::new(), true).done())).group().item(MenuItem::new(RESET, t::library_reset_columns()))
 }
 
-/// Which way a header click sorts: a date column the latest first when it wasn't the one sorted
-/// by (`was`), as Zotero does (the kit starts every column ascending).
+/// Which way a header click sorts: one that starts descending does when it wasn't the one sorted
+/// by (`was`), as Zotero's dates do (the kit starts every column ascending).
 pub fn sort_dir(table: &mut TableState, was: Option<Column>, c: Column, dir: SortDir) -> SortDir {
-    if c.is_date() && was != Some(c) && dir == SortDir::Ascending {
+    if c.starts_descending() && was != Some(c) && dir == SortDir::Ascending {
         table.set_sort(c.id(), SortDir::Descending);
         return SortDir::Descending;
     }

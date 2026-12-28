@@ -149,9 +149,14 @@ impl Column {
         )
     }
 
-    /// Holds dates: it can be filtered by a range, and sorts the latest first to start with.
+    /// Holds dates: it can be filtered by a range.
     pub fn is_date(self) -> bool {
         matches!(self, Column::Date | Column::Year | Column::Accessed | Column::Added | Column::Modified | Column::LastRead)
+    }
+
+    /// Whether it is sorted downwards to start with: the latest date first, the most annotations.
+    pub fn starts_descending(self) -> bool {
+        self.is_date() || self == Column::Annotations
     }
 
     /// The BibTeX fields it shows, the first the entry has.
