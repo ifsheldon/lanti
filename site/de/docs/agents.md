@@ -58,7 +58,7 @@ lanti annotate delete @vaswani2017attention --id ID
 
 ## Dateien lesen und schreiben {#files}
 
-Um Schlagwörter oder Angaben zu ändern oder Notizen zu schreiben, gibt es keine Befehle. Agenten bearbeiten die Dateien im [Projektordner](/de/docs/files/) direkt und führen dann `lanti lib check` aus, um sicherzugehen, dass alles stimmt.
+`lanti lib tag` vergibt Schlagwörter, entfernt sie und benennt sie um. Um Angaben zu ändern oder Notizen zu schreiben, gibt es keine Befehle: Agenten bearbeiten die Dateien im [Projektordner](/de/docs/files/) direkt und führen dann `lanti lib check` aus, um sicherzugehen, dass alles stimmt.
 
 ## Was Agenten nicht kaputt machen können {#safety}
 

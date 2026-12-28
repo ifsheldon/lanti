@@ -31,6 +31,7 @@ Merci à l’équipe de Zotero et à chaque auteur de translator. Lanti est un p
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) et [RTen](https://github.com/robertknight/rten) | Les modèles qui reconnaissent le texte des documents numérisés, et ce qui les exécute |
 | [Oxc](https://github.com/oxc-project/oxc) et [PsychoScript](https://github.com/anomalyco/psychoscript) | Exécutent les scripts des formulaires PDF |
 | [RustCrypto](https://github.com/RustCrypto) et [rustls](https://github.com/rustls/rustls) | Signatures numériques et connexions sécurisées |
+| [Citation Style Language](https://citationstyles.org), la [communauté chinoise de Zotero](https://github.com/zotero-chinese/styles) et [citeproc-js](https://github.com/Juris-M/citeproc-js) | Les styles de citation, et le code qui les applique, porté depuis citeproc-js |
 | [SQLite](https://sqlite.org) | Lit votre bibliothèque Zotero lors de l’importation, et retient où vous en étiez dans votre lecture |
 | [rust-pinyin](https://github.com/mozillazg/rust-pinyin) | Convertit le chinois en pinyin, pour la recherche et les clés de citation |
 | [Fluent](https://projectfluent.org) | Gère les textes de l’application en 15 langues |

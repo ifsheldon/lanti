@@ -58,7 +58,7 @@ lanti annotate delete @vaswani2017attention --id ID
 
 ## Dosyaları okuma ve yazma {#files}
 
-Etiketleri veya künye bilgilerini değiştirmek ya da not yazmak için ayrı komutlar yoktur. Aracılar [proje klasöründeki](/tr/docs/files/) dosyaları doğrudan düzenler, sonra her şeyin yolunda olduğundan emin olmak için `lanti lib check` komutunu çalıştırır.
+`lanti lib tag` makalelere etiket verir, etiketleri kaldırır ve yeniden adlandırır. Künye bilgilerini değiştirmek ya da not yazmak için ayrı komutlar yoktur. Aracılar [proje klasöründeki](/tr/docs/files/) dosyaları doğrudan düzenler, sonra her şeyin yolunda olduğundan emin olmak için `lanti lib check` komutunu çalıştırır.
 
 ## Aracıların bozamayacağı şeyler {#safety}
 

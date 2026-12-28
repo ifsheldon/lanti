@@ -58,7 +58,7 @@ lanti annotate delete @vaswani2017attention --id ID
 
 ## Membaca dan menulis file {#files}
 
-Tidak ada perintah untuk mengubah tag atau detail, atau untuk menulis catatan. Agen AI langsung mengedit file di [folder proyek](/id/docs/files/), lalu menjalankan `lanti lib check` untuk memastikan semuanya beres.
+`lanti lib tag` memberi tag pada makalah, melepasnya, dan mengganti namanya. Tidak ada perintah untuk mengubah detail atau menulis catatan. Agen AI langsung mengedit file di [folder proyek](/id/docs/files/), lalu menjalankan `lanti lib check` untuk memastikan semuanya beres.
 
 ## Yang tidak dapat dirusak agen AI {#safety}
 

@@ -31,6 +31,7 @@ Zotero की टीम और हर translator के लेखक को ध�
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) और [RTen](https://github.com/robertknight/rten) | स्कैन में टेक्स्ट पहचानने वाले मॉडल, और उन्हें चलाने वाला प्रोग्राम |
 | [Oxc](https://github.com/oxc-project/oxc) और [PsychoScript](https://github.com/anomalyco/psychoscript) | PDF फ़ॉर्म के अंदर की स्क्रिप्ट चलाते हैं |
 | [RustCrypto](https://github.com/RustCrypto) और [rustls](https://github.com/rustls/rustls) | डिजिटल हस्ताक्षर और सुरक्षित कनेक्शन |
+| [Citation Style Language](https://citationstyles.org), [चीनी Zotero समुदाय](https://github.com/zotero-chinese/styles) और [citeproc-js](https://github.com/Juris-M/citeproc-js) | उद्धरण शैलियाँ, और उन्हें लागू करने वाला कोड, जो citeproc-js के कोड से लिया गया है |
 | [SQLite](https://sqlite.org) | आयात करते समय आपकी Zotero लाइब्रेरी पढ़ता है, और याद रखता है कि आपने पढ़ना कहाँ छोड़ा था |
 | [rust-pinyin](https://github.com/mozillazg/rust-pinyin) | खोज और उद्धरण कुंजियों के लिए चीनी को पिनयिन में बदलता है |
 | [Fluent](https://projectfluent.org) | ऐप के शब्द 15 भाषाओं में सँभालता है |

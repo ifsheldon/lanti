@@ -58,7 +58,7 @@ lanti annotate delete @vaswani2017attention --id ID
 
 ## 直接读写文件 {#files}
 
-改标签、改书目信息、写笔记，不需要专门的命令，智能体直接改[项目文件夹](/zh/docs/files/)里的文件就行。改完用 `lanti lib check` 检查一遍。
+加标签、去掉标签、给标签改名，用 `lanti lib tag`。改书目信息、写笔记，不需要专门的命令，智能体直接改[项目文件夹](/zh/docs/files/)里的文件就行。改完用 `lanti lib check` 检查一遍。
 
 ## 不会弄坏的 {#safety}
 

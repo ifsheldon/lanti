@@ -144,7 +144,7 @@
 <pre class="run"><code>lanti annotate edit @vaswani2017attention --id ID --text "appuie la section 3"
 lanti annotate delete @vaswani2017attention --id ID</code></pre>
 <h2 id="files"><a href="#files">Lire et écrire les fichiers</a></h2>
-<p>Il n’y a pas de commande pour modifier les étiquettes ou les informations, ni pour écrire des notes. Les agents modifient directement les fichiers du <a href="/fr/docs/files/">dossier du projet</a>, puis exécutent <code>lanti lib check</code> pour s’assurer que tout va bien.</p>
+<p><code>lanti lib tag</code> étiquette des articles, retire des étiquettes et les renomme. Il n’y a pas de commande pour modifier les informations ni pour écrire des notes. Les agents modifient directement les fichiers du <a href="/fr/docs/files/">dossier du projet</a>, puis exécutent <code>lanti lib check</code> pour s’assurer que tout va bien.</p>
 <h2 id="safety"><a href="#safety">Ce que les agents ne peuvent pas abîmer</a></h2>
 <ul>
 <li>Les commandes <code>lanti</code> ne modifient jamais le PDF d’un article. Les modifications vont dans une copie, et un fichier de sortie ne peut pas remplacer ceux que Lanti garde avec un article.</li>

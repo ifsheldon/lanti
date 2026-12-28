@@ -31,6 +31,7 @@ Lanti появился благодаря множеству открытых п
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) и [RTen](https://github.com/robertknight/rten) | Модели, которые распознают текст в сканах, и то, что их запускает |
 | [Oxc](https://github.com/oxc-project/oxc) и [PsychoScript](https://github.com/anomalyco/psychoscript) | Выполняют скрипты внутри форм PDF |
 | [RustCrypto](https://github.com/RustCrypto) и [rustls](https://github.com/rustls/rustls) | Цифровые подписи и защищённые соединения |
+| [Citation Style Language](https://citationstyles.org), [китайское сообщество Zotero](https://github.com/zotero-chinese/styles) и [citeproc-js](https://github.com/Juris-M/citeproc-js) | Стили цитирования и код, который их применяет, перенесённый из citeproc-js |
 | [SQLite](https://sqlite.org) | Читает вашу библиотеку Zotero при импорте и помнит, где вы остановились в чтении |
 | [rust-pinyin](https://github.com/mozillazg/rust-pinyin) | Переводит китайский текст в пиньинь для поиска и ключей цитирования |
 | [Fluent](https://projectfluent.org) | Хранит тексты приложения на 15 языках |

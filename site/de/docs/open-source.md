@@ -31,6 +31,7 @@ Danke an das Zotero-Team und an alle, die einen Translator geschrieben haben. La
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) und [RTen](https://github.com/robertknight/rten) | Die Modelle, die Text in Scans erkennen, und das Programm, das sie ausführt |
 | [Oxc](https://github.com/oxc-project/oxc) und [PsychoScript](https://github.com/anomalyco/psychoscript) | Führen die Skripte in PDF-Formularen aus |
 | [RustCrypto](https://github.com/RustCrypto) und [rustls](https://github.com/rustls/rustls) | Digitale Signaturen und sichere Verbindungen |
+| [Citation Style Language](https://citationstyles.org), die [chinesische Zotero-Community](https://github.com/zotero-chinese/styles) und [citeproc-js](https://github.com/Juris-M/citeproc-js) | Die Zitierstile und der Code, der danach formatiert, portiert von citeproc-js |
 | [SQLite](https://sqlite.org) | Liest beim Import deine Zotero-Bibliothek und merkt sich, wo du aufgehört hast zu lesen |
 | [rust-pinyin](https://github.com/mozillazg/rust-pinyin) | Wandelt Chinesisch in Pinyin um, für Suche und Zitierschlüssel |
 | [Fluent](https://projectfluent.org) | Verwaltet die Texte der App in 15 Sprachen |

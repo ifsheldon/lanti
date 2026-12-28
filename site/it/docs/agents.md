@@ -58,7 +58,7 @@ lanti annotate delete @vaswani2017attention --id ID
 
 ## Leggere e scrivere i file {#files}
 
-Non ci sono comandi per modificare tag o dati, né per scrivere note. Gli agenti modificano direttamente i file nella [cartella del progetto](/it/docs/files/), poi eseguono `lanti lib check` per verificare che sia tutto a posto.
+`lanti lib tag` dà tag agli articoli, li toglie e li rinomina. Non ci sono comandi per modificare i dati né per scrivere note: gli agenti modificano direttamente i file nella [cartella del progetto](/it/docs/files/), poi eseguono `lanti lib check` per verificare che sia tutto a posto.
 
 ## Che cosa gli agenti non possono rovinare {#safety}
 

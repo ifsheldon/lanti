@@ -31,6 +31,7 @@ Thank you to the Zotero team and to every author of a translator. Lanti is a pro
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) and [RTen](https://github.com/robertknight/rten) | The models that recognise text in scans, and what runs them |
 | [Oxc](https://github.com/oxc-project/oxc) and [PsychoScript](https://github.com/anomalyco/psychoscript) | Run the scripts inside PDF forms |
 | [RustCrypto](https://github.com/RustCrypto) and [rustls](https://github.com/rustls/rustls) | Digital signatures and secure connections |
+| [Citation Style Language](https://citationstyles.org), the [Chinese Zotero community](https://github.com/zotero-chinese/styles) and [citeproc-js](https://github.com/Juris-M/citeproc-js) | The citation styles, and the code that writes in them, which is ported from citeproc-js |
 | [SQLite](https://sqlite.org) | Reads your Zotero library when you import it, and remembers where you stopped reading |
 | [rust-pinyin](https://github.com/mozillazg/rust-pinyin) | Turns Chinese into pinyin, for search and citation keys |
 | [Fluent](https://projectfluent.org) | Keeps the app’s words in 15 languages |

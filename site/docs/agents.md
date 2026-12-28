@@ -58,7 +58,7 @@ lanti annotate delete @vaswani2017attention --id ID
 
 ## Read and write the files {#files}
 
-There are no commands for changing tags or details or for writing notes. Agents edit the files in the [project folder](/docs/files/) directly, then run `lanti lib check` to make sure all is well.
+`lanti lib tag` tags papers, takes tags off and renames them. There are no commands for changing details or writing notes: agents edit the files in the [project folder](/docs/files/) directly, then run `lanti lib check` to make sure all is well.
 
 ## What agents can’t break {#safety}
 

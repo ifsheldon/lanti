@@ -749,7 +749,7 @@ lanti annotate delete @vaswani2017attention --id ID
 
 ### Dosyaları okuma ve yazma
 
-Etiketleri veya künye bilgilerini değiştirmek ya da not yazmak için ayrı komutlar yoktur. Aracılar [proje klasöründeki](https://lanti.reify.ing/tr/docs/files/) dosyaları doğrudan düzenler, sonra her şeyin yolunda olduğundan emin olmak için `lanti lib check` komutunu çalıştırır.
+`lanti lib tag` makalelere etiket verir, etiketleri kaldırır ve yeniden adlandırır. Künye bilgilerini değiştirmek ya da not yazmak için ayrı komutlar yoktur. Aracılar [proje klasöründeki](https://lanti.reify.ing/tr/docs/files/) dosyaları doğrudan düzenler, sonra her şeyin yolunda olduğundan emin olmak için `lanti lib check` komutunu çalıştırır.
 
 ### Aracıların bozamayacağı şeyler
 
@@ -1115,6 +1115,7 @@ Zotero ekibine ve her translator yazarına teşekkür ederiz. Lanti ayrı bir pr
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) ve [RTen](https://github.com/robertknight/rten) | Taranmış belgelerdeki metni tanıyan modeller ve onları çalıştıran program |
 | [Oxc](https://github.com/oxc-project/oxc) ve [PsychoScript](https://github.com/anomalyco/psychoscript) | PDF formlarının içindeki betikleri çalıştırır |
 | [RustCrypto](https://github.com/RustCrypto) ve [rustls](https://github.com/rustls/rustls) | Dijital imzalar ve güvenli bağlantılar |
+| [Citation Style Language](https://citationstyles.org), [Çinli Zotero topluluğu](https://github.com/zotero-chinese/styles) ve [citeproc-js](https://github.com/Juris-M/citeproc-js) | Atıf stilleri ve bunları uygulayan, citeproc-js’ten uyarlanan kod |
 | [SQLite](https://sqlite.org) | İçe aktarırken Zotero kitaplığınızı okur ve okumayı nerede bıraktığınızı hatırlar |
 | [rust-pinyin](https://github.com/mozillazg/rust-pinyin) | Çinceyi arama ve atıf anahtarları için pinyine çevirir |
 | [Fluent](https://projectfluent.org) | Uygulamanın metinlerini 15 dilde yönetir |

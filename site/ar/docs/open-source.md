@@ -31,6 +31,7 @@
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) و[RTen](https://github.com/robertknight/rten) | النماذج التي تتعرّف على النص في المستندات الممسوحة ضوئيًا، وما يشغّلها |
 | [Oxc](https://github.com/oxc-project/oxc) و[PsychoScript](https://github.com/anomalyco/psychoscript) | يشغّلان البرامج النصية داخل نماذج PDF |
 | [RustCrypto](https://github.com/RustCrypto) و[rustls](https://github.com/rustls/rustls) | التوقيعات الرقمية والاتصالات الآمنة |
+| [Citation Style Language](https://citationstyles.org) و[مجتمع Zotero الصيني](https://github.com/zotero-chinese/styles) و[citeproc-js](https://github.com/Juris-M/citeproc-js) | أنماط الاستشهاد، والشيفرة التي تطبّقها، وهي منقولة عن citeproc-js |
 | [SQLite](https://sqlite.org) | يقرأ مكتبة Zotero عند استيرادها، ويتذكر أين توقفت عن القراءة |
 | [rust-pinyin](https://github.com/mozillazg/rust-pinyin) | يحوّل الصينية إلى بينيين للبحث ومفاتيح الاستشهاد |
 | [Fluent](https://projectfluent.org) | يدير نصوص التطبيق بـ 15 لغة |

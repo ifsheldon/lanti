@@ -31,6 +31,7 @@ Terima kasih kepada tim Zotero dan setiap penulis translator. Lanti adalah proye
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) dan [RTen](https://github.com/robertknight/rten) | Model yang mengenali teks pada hasil pindaian, dan yang menjalankannya |
 | [Oxc](https://github.com/oxc-project/oxc) dan [PsychoScript](https://github.com/anomalyco/psychoscript) | Menjalankan skrip di dalam formulir PDF |
 | [RustCrypto](https://github.com/RustCrypto) dan [rustls](https://github.com/rustls/rustls) | Tanda tangan digital dan koneksi aman |
+| [Citation Style Language](https://citationstyles.org), [komunitas Zotero Tiongkok](https://github.com/zotero-chinese/styles), dan [citeproc-js](https://github.com/Juris-M/citeproc-js) | Gaya sitasi, dan kode yang menerapkannya, diadaptasi dari citeproc-js |
 | [SQLite](https://sqlite.org) | Membaca pustaka Zotero Anda saat diimpor, dan mengingat di mana Anda berhenti membaca |
 | [rust-pinyin](https://github.com/mozillazg/rust-pinyin) | Mengubah tulisan Tionghoa menjadi pinyin, untuk pencarian dan kunci sitasi |
 | [Fluent](https://projectfluent.org) | Mengelola teks aplikasi dalam 15 bahasa |

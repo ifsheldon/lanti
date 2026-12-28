@@ -58,7 +58,7 @@ lanti annotate delete @vaswani2017attention --id ID
 
 ## Ler e gravar os arquivos {#files}
 
-Não há comandos para mudar etiquetas ou dados nem para escrever notas. Os agentes editam diretamente os arquivos da [pasta do projeto](/pt-br/docs/files/) e depois executam `lanti lib check` para conferir se está tudo certo.
+`lanti lib tag` etiqueta artigos, tira etiquetas e as renomeia. Não há comandos para mudar dados nem para escrever notas: os agentes editam diretamente os arquivos da [pasta do projeto](/pt-br/docs/files/) e depois executam `lanti lib check` para conferir se está tudo certo.
 
 ## O que os agentes não conseguem estragar {#safety}
 

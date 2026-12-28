@@ -31,6 +31,7 @@ Zotero 팀과 모든 translator 작성자께 감사드립니다. Lanti는 독립
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR), [RTen](https://github.com/robertknight/rten) | 스캔 문서의 텍스트를 인식하는 모델과 이를 실행하는 프로그램 |
 | [Oxc](https://github.com/oxc-project/oxc), [PsychoScript](https://github.com/anomalyco/psychoscript) | PDF 양식 안의 스크립트를 실행합니다 |
 | [RustCrypto](https://github.com/RustCrypto), [rustls](https://github.com/rustls/rustls) | 디지털 서명과 보안 연결 |
+| [Citation Style Language](https://citationstyles.org), [Zotero 중국어 커뮤니티](https://github.com/zotero-chinese/styles), [citeproc-js](https://github.com/Juris-M/citeproc-js) | 인용 스타일과 그 스타일대로 서식을 만드는 코드(citeproc-js의 코드를 옮긴 것) |
 | [SQLite](https://sqlite.org) | 가져올 때 Zotero 라이브러리를 읽고, 어디까지 읽었는지 기억합니다 |
 | [rust-pinyin](https://github.com/mozillazg/rust-pinyin) | 검색과 인용 키를 위해 중국어를 병음으로 바꿉니다 |
 | [Fluent](https://projectfluent.org) | 15개 언어로 된 앱의 문구를 관리합니다 |

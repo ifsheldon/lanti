@@ -31,6 +31,7 @@ Zoteroのチームと、translatorの作者の皆さんに感謝します。Lant
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)、[RTen](https://github.com/robertknight/rten) | スキャンの文字を認識するモデルと、それを動かすプログラム |
 | [Oxc](https://github.com/oxc-project/oxc)、[PsychoScript](https://github.com/anomalyco/psychoscript) | PDFフォームの中のスクリプトを実行する |
 | [RustCrypto](https://github.com/RustCrypto)、[rustls](https://github.com/rustls/rustls) | 電子署名と安全な通信 |
+| [Citation Style Language](https://citationstyles.org)、[Zotero中国語コミュニティ](https://github.com/zotero-chinese/styles)、[citeproc-js](https://github.com/Juris-M/citeproc-js) | 引用スタイルと、それに従って整形するコード（citeproc-jsから移植） |
 | [SQLite](https://sqlite.org) | 読み込み時にZoteroのライブラリを読み、どこまで読んだかを覚えておく |
 | [rust-pinyin](https://github.com/mozillazg/rust-pinyin) | 中国語をピンインに変換し、検索と引用キーに使う |
 | [Fluent](https://projectfluent.org) | 15言語のアプリの文言を管理する |

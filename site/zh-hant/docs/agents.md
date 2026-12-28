@@ -58,7 +58,7 @@ lanti annotate delete @vaswani2017attention --id ID
 
 ## 直接讀寫檔案 {#files}
 
-修改標籤、書目資訊或寫筆記，都沒有專用的指令。AI agent 會直接編輯[專案資料夾](/zh-hant/docs/files/)裡的檔案，再執行 `lanti lib check`，確認一切正常。
+加標籤、移除標籤、替標籤改名，用 `lanti lib tag`。修改書目資訊或寫筆記，沒有專用的指令。AI agent 會直接編輯[專案資料夾](/zh-hant/docs/files/)裡的檔案，再執行 `lanti lib check`，確認一切正常。
 
 ## AI agent 弄不壞的 {#safety}
 

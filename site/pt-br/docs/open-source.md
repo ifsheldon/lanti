@@ -31,6 +31,7 @@ O [Rune](https://github.com/anomalyco/rune) desenha tudo o que você vê no apli
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) e [RTen](https://github.com/robertknight/rten) | Os modelos que reconhecem o texto de digitalizações, e o que os executa |
 | [Oxc](https://github.com/oxc-project/oxc) e [PsychoScript](https://github.com/anomalyco/psychoscript) | Executam os scripts dos formulários PDF |
 | [RustCrypto](https://github.com/RustCrypto) e [rustls](https://github.com/rustls/rustls) | Assinaturas digitais e conexões seguras |
+| [Citation Style Language](https://citationstyles.org), a [comunidade chinesa do Zotero](https://github.com/zotero-chinese/styles) e [citeproc-js](https://github.com/Juris-M/citeproc-js) | Os estilos de citação, e o código que os aplica, adaptado do citeproc-js |
 | [SQLite](https://sqlite.org) | Lê sua biblioteca do Zotero na importação e lembra onde você parou de ler |
 | [rust-pinyin](https://github.com/mozillazg/rust-pinyin) | Converte chinês em pinyin, para a busca e as chaves de citação |
 | [Fluent](https://projectfluent.org) | Cuida dos textos do aplicativo em 15 idiomas |

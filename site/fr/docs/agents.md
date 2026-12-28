@@ -58,7 +58,7 @@ lanti annotate delete @vaswani2017attention --id ID
 
 ## Lire et écrire les fichiers {#files}
 
-Il n’y a pas de commande pour modifier les étiquettes ou les informations, ni pour écrire des notes. Les agents modifient directement les fichiers du [dossier du projet](/fr/docs/files/), puis exécutent `lanti lib check` pour s’assurer que tout va bien.
+`lanti lib tag` étiquette des articles, retire des étiquettes et les renomme. Il n’y a pas de commande pour modifier les informations ni pour écrire des notes. Les agents modifient directement les fichiers du [dossier du projet](/fr/docs/files/), puis exécutent `lanti lib check` pour s’assurer que tout va bien.
 
 ## Ce que les agents ne peuvent pas abîmer {#safety}
 

@@ -31,6 +31,7 @@
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 和 [RTen](https://github.com/robertknight/rten) | 识别扫描件文字的模型，以及运行模型的程序 |
 | [Oxc](https://github.com/oxc-project/oxc) 和 [PsychoScript](https://github.com/anomalyco/psychoscript) | 运行 PDF 表单里的脚本 |
 | [RustCrypto](https://github.com/RustCrypto) 和 [rustls](https://github.com/rustls/rustls) | 数字签名和安全连接 |
+| [Citation Style Language](https://citationstyles.org)、[Zotero 中文社区](https://github.com/zotero-chinese/styles)和 [citeproc-js](https://github.com/Juris-M/citeproc-js) | 引文样式，以及按样式排版的代码（移植自 citeproc-js） |
 | [SQLite](https://sqlite.org) | 导入时读取你的 Zotero 文献库，平时记住你读到了哪里 |
 | [rust-pinyin](https://github.com/mozillazg/rust-pinyin) | 把中文转成拼音，用于搜索和引用键 |
 | [Fluent](https://projectfluent.org) | 管理应用里 15 种语言的文字 |
