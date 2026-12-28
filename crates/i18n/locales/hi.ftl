@@ -3327,6 +3327,7 @@ library-annotations = { $count ->
    *[other] { $count } एनोटेशन
 }
 library-add-tag = टैग जोड़ें
+library-add-abstract = सार जोड़ें
 library-remove-tag = टैग “{ $tag }” हटाएँ
 library-edit-tags = टैग…
 library-find-tag = टैग खोजें या जोड़ें

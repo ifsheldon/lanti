@@ -3404,6 +3404,7 @@ library-annotations = { $count ->
    *[other] { $count } annotazioni
 }
 library-add-tag = Aggiungi tag
+library-add-abstract = Aggiungi abstract
 library-remove-tag = Rimuovi il tag “{ $tag }”
 library-edit-tags = Tag…
 library-find-tag = Cerca o aggiungi un tag

@@ -3687,6 +3687,7 @@ library-annotations = { $count ->
    *[other] { $count } تعليق توضيحي
 }
 library-add-tag = إضافة وسم
+library-add-abstract = إضافة ملخص
 library-remove-tag = إزالة الوسم «{ $tag }»
 library-edit-tags = الوسوم…
 library-find-tag = ابحث عن وسم أو أضف وسمًا

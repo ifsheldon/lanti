@@ -3127,6 +3127,7 @@ library-no-files = ファイルなし
 library-not-on-disk = ディスクにありません
 library-annotations = 注釈 { $count } 件
 library-add-tag = タグを追加
+library-add-abstract = 要旨を追加
 library-remove-tag = タグ「{ $tag }」を削除
 library-edit-tags = タグ…
 library-find-tag = タグを検索または追加

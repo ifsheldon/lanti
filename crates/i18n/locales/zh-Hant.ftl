@@ -3116,6 +3116,7 @@ library-no-files = 沒有檔案
 library-not-on-disk = 不在磁碟上
 library-annotations = { $count } 則標注
 library-add-tag = 加入標籤
+library-add-abstract = 加入摘要
 library-remove-tag = 移除標籤「{ $tag }」
 library-edit-tags = 標籤…
 library-find-tag = 搜尋或新增標籤

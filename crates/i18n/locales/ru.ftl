@@ -3532,6 +3532,7 @@ library-annotations = { $count ->
    *[other] { $count } аннотаций
 }
 library-add-tag = Добавить метку
+library-add-abstract = Добавить реферат
 library-remove-tag = Убрать метку «{ $tag }»
 library-edit-tags = Метки…
 library-find-tag = Найти или добавить метку

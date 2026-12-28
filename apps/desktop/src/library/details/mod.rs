@@ -173,10 +173,9 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
             }
         }
         out = out.child(grid);
-        if f.shows(ABSTRACT, true)
-            && let Some(a) = e.clean(ABSTRACT).filter(|a| !a.trim().is_empty())
-        {
-            out = out.child(section(ABSTRACT, text(a).font(k.ty.ui).color(tk.text_muted).wrap_anywhere().w_full().selectable(true).selection_color(k.selection()), k));
+        let words = bibtex_text::shown(e, ABSTRACT);
+        if f.shows(ABSTRACT, true) && (super::ON_DISK || !words.is_empty()) {
+            out = out.child(section(ABSTRACT, abstract_of(s, item, words, tk.text_muted, k), k));
         }
     }
     let f = &s.library.fields;
@@ -363,7 +362,7 @@ fn editable(s: &App, item: &Item, field: &str, label: &str, shown: String, font:
     if let Some(f) = s.library.edits.get(&item.dir, &what) {
         // Long fields wrap as they read (Return still writes them); short ones are one line.
         let input = text_input(&f.edit, font).key(field_key(field)).label(label.to_string());
-        let input = if matches!(field, "title" | "author" | "editor" | "journal" | "booktitle" | "keywords" | "note") { input } else { input.single_line() };
+        let input = if matches!(field, "title" | "author" | "editor" | "journal" | "booktitle" | "keywords" | "note" | ABSTRACT) { input } else { input.single_line() };
         // Without a title the item goes by its key, which the empty field still says.
         let input = if field == "title" { input.placeholder(shown, c.text_faint) } else { input };
         return in_place(editor(input, f, Editor { item: item.dir.clone(), what }, k), &format!("library-field-error-{field}"), f, k);
@@ -398,6 +397,9 @@ pub(super) fn beside(s: &App, item: &Path, now: &str, back: bool) -> Option<Stri
     let mut all = vec!["title"];
     all.extend(usual(item.bib.as_ref()?).into_iter().filter(|(at, _)| f.shows(at, true)).map(|(_, field)| field));
     all.extend(f.others(item, by_hand::unfinished(s, item)));
+    if f.shows(ABSTRACT, true) {
+        all.push(ABSTRACT);
+    }
     field_editor::beside(&all, now, back).map(str::to_string)
 }
 
@@ -411,6 +413,35 @@ fn kind_field(kind: &str, k: &Kit, dark: bool) -> El {
     }
     let value = text(words.clone()).font(k.ty.ui).color(tk.text).wrap();
     value_cell(KIND, t::library_col_item_type(), words, value, k.ty.ui, k).on_press(|s: &mut App| by_hand::kind_menu(s, KIND))
+}
+
+/// The button that adds to a part of the pane.
+pub(super) fn adder(key: &'static str, words: &str, k: &Kit) -> El {
+    let c = &k.c;
+    row()
+        .key(key)
+        .role("button")
+        .label(words)
+        .focusable(true)
+        .h(24.0)
+        .px(6.0)
+        .gap(4.0)
+        .center_y()
+        .radius(4.0)
+        .hover(c.hover)
+        .child(icon(&ic::PLUS_SMALL, 12.0).color(c.icon_muted))
+        .child(text(words).font(rune::TextStyle::new(12.0, 400.0).lh(16.0)).color(c.text_muted))
+}
+
+/// The abstract: its words, which a press edits as a field's; none yet, the button that adds them.
+fn abstract_of(s: &App, item: &Item, words: String, ink: rune::Color, k: &Kit) -> El {
+    if words.is_empty() && super::ON_DISK && s.library.edits.get(&item.dir, &What::Field(ABSTRACT.to_string())).is_none() {
+        let dir = item.dir.clone();
+        let add = adder("library-add-abstract", t::library_add_abstract(), k).ml(-6.0).on_press(move |s: &mut App, tx: &mut Tx| start_edit(s, &dir, ABSTRACT, tx));
+        return row().child(add);
+    }
+    // Its text where the heading's gap leaves it, the cell's own inset aside.
+    editable(s, item, ABSTRACT, t::library_abstract(), words, k.ty.ui, ink, k).mt(-4.0)
 }
 
 /// The tags as chips, each with its ×, and Add tag.
@@ -446,23 +477,11 @@ fn tags(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
             with_error(wrap.child(input), "library-tag-error", e, k)
         }
         None => {
-            let add = row()
-                .key("library-add-tag")
-                .role("button")
-                .label(t::library_add_tag())
-                .focusable(true)
-                .h(24.0)
-                .px(6.0)
-                .gap(4.0)
-                .center_y()
-                .radius(4.0)
-                .hover(tk.hover())
-                .child(icon(&ic::PLUS_SMALL, 12.0).color(c.icon_muted))
-                .child(text(t::library_add_tag().to_string()).font(chip_font).color(tk.text_muted))
-                .on_press(move |s: &mut App, tx: &mut Tx| {
-                    s.library.edits.open(&dir, What::Tag, Typed::default());
-                    tx.focus_when_shown(TAG_FIELD, false);
-                });
+            // After the tags; by itself, where they would begin.
+            let add = adder("library-add-tag", t::library_add_tag(), k).ml(if item.tags.is_empty() { -6.0 } else { 0.0 }).on_press(move |s: &mut App, tx: &mut Tx| {
+                s.library.edits.open(&dir, What::Tag, Typed::default());
+                tx.focus_when_shown(TAG_FIELD, false);
+            });
             wrap.child(add)
         }
     }

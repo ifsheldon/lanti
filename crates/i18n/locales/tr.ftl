@@ -3318,6 +3318,7 @@ library-no-files = Dosya yok
 library-not-on-disk = Diskte yok
 library-annotations = { $count } ek açıklama
 library-add-tag = Etiket ekle
+library-add-abstract = Özet ekle
 library-remove-tag = “{ $tag }” etiketini kaldır
 library-edit-tags = Etiketler…
 library-find-tag = Etiket ara veya ekle

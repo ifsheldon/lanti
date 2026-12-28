@@ -5212,6 +5212,8 @@ library-annotations = { $count ->
 }
 # Library view: the chip after an item's tags that adds one, and the field it opens.
 library-add-tag = Add tag
+# Library view: button in the details pane, under Abstract, for an item without one.
+library-add-abstract = Add abstract
 # Library view: accessible name of the × on a tag chip.
 library-remove-tag = Remove tag “{ $tag }”
 # Library view: row menu item, and button with several items selected: opens a list of the project's tags to give to the items or take off them.

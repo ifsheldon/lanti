@@ -3353,6 +3353,7 @@ library-annotations = { $count ->
    *[other] { $count } Anmerkungen
 }
 library-add-tag = Schlagwort hinzufügen
+library-add-abstract = Zusammenfassung hinzufügen
 library-remove-tag = Schlagwort „{ $tag }“ entfernen
 library-edit-tags = Schlagwörter …
 library-find-tag = Schlagwort suchen oder hinzufügen

@@ -3450,6 +3450,7 @@ library-annotations = { $count ->
    *[other] { $count } annotations
 }
 library-add-tag = Ajouter une étiquette
+library-add-abstract = Ajouter un résumé
 library-remove-tag = Retirer l’étiquette « { $tag } »
 library-edit-tags = Étiquettes…
 library-find-tag = Rechercher ou ajouter une étiquette

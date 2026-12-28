@@ -3118,6 +3118,7 @@ library-no-files = 파일 없음
 library-not-on-disk = 디스크에 없음
 library-annotations = 주석 { $count }개
 library-add-tag = 태그 추가
+library-add-abstract = 초록 추가
 library-remove-tag = “{ $tag }” 태그 제거
 library-edit-tags = 태그…
 library-find-tag = 태그 검색 또는 추가

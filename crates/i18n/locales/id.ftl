@@ -3127,6 +3127,7 @@ library-no-files = Tidak ada file
 library-not-on-disk = Tidak ada di disk
 library-annotations = { $count } anotasi
 library-add-tag = Tambahkan tag
+library-add-abstract = Tambahkan abstrak
 library-remove-tag = Hapus tag “{ $tag }”
 library-edit-tags = Tag…
 library-find-tag = Cari atau tambahkan tag

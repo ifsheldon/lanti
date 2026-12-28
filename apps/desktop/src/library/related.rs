@@ -2,6 +2,7 @@
 //! one, and making them so or not (`moves`, with Undo). `table::relating` is the list to add from.
 
 use super::backend::moves::{self, Between, Relate, Todo};
+use super::details::adder;
 use super::table::relating;
 use super::{notice, targets};
 use crate::app::App;
@@ -10,7 +11,7 @@ use lanti_library::Item;
 use lanti_library::listing::Listing;
 use lanti_library::related::{Among, MOST};
 use reader_i18n::t;
-use rune::{El, Tx, col, icon, row, text};
+use rune::{El, Tx, col, row, text};
 use rune_kit::{ControlSize, IconButton, IconButtonVariant, Kit};
 use rune_theme_opencode::icons as ic;
 use std::collections::HashSet;
@@ -161,24 +162,7 @@ pub fn section(s: &App, item: &Item, k: &Kit) -> El {
         });
         list = list.child(row().w_full().gap(4.0).center_y().child(k.interactive(name).key(format!("library-related-{}", other.key))).children(part));
     }
-    let add = super::ON_DISK.then(|| {
-        row()
-            .key(relating::BUTTON)
-            .role("button")
-            .label(t::library_add_related())
-            .focusable(true)
-            .h(24.0)
-            .px(6.0)
-            .ml(-6.0)
-            .gap(4.0)
-            .center_y()
-            // As Add tag, above.
-            .radius(4.0)
-            .hover(c.hover)
-            .child(icon(&ic::PLUS_SMALL, 12.0).color(c.icon_muted))
-            .child(text(t::library_add_related()).font(rune::TextStyle::new(12.0, 400.0).lh(16.0)).color(c.text_muted))
-            .on_press(relating::open)
-    });
+    let add = super::ON_DISK.then(|| adder(relating::BUTTON, t::library_add_related(), k).ml(-6.0).on_press(relating::open));
     list.children(add.map(|a| row().child(a)))
 }
 
