@@ -5,7 +5,7 @@ use super::{ProjectArgs, schema};
 use crate::Global;
 use crate::out::{Fail, line, print_json};
 use clap::Args;
-use lanti_library::{Entry, Person};
+use lanti_library::{Entry, Person, bibtex_item};
 use lanti_library::item::{ANNOTATION_FILE, ASSETS_DIR, BIB_FILE, LOCK_FILE, METADATA_FILE};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -84,6 +84,8 @@ pub struct LibShowDoc {
     outside: Option<String>,
     #[serde(rename = "type")]
     kind: Option<String>,
+    /// What it is by Zotero's item types, which tell apart what BibTeX calls `misc`: `preprint`, `webpage`...
+    item_type: Option<&'static str>,
     title: Option<String>,
     authors: Vec<PersonDoc>,
     editors: Vec<PersonDoc>,
@@ -132,6 +134,7 @@ pub(super) fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
         linked_in: linked_in(i),
         outside: outside(i),
         kind: e.map(|e| e.kind.clone()),
+        item_type: e.map(bibtex_item::type_of),
         title: e.and_then(Entry::title),
         authors: e.map_or_default(|e| people(&e.authors())),
         editors: e.map_or_default(|e| people(&e.editors())),
@@ -160,7 +163,9 @@ pub(super) fn show(a: &ShowArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
             out.push(format!("{k:<12}{v}"));
         }
     };
-    field("type", doc.kind.clone());
+    // Zotero's name too, where BibTeX's leaves it open.
+    let more = |kind: &str| doc.item_type.filter(|t| bibtex_item::zotero_type(kind) != Some(t)).map_or_default(|t| format!(" ({t})"));
+    field("type", doc.kind.as_ref().map(|k| format!("{k}{}", more(k))));
     field("title", doc.title.clone());
     field("authors", e.map(|e| names(e.authors())));
     field("editors", e.map(|e| names(e.editors())));

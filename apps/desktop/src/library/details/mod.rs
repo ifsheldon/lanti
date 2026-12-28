@@ -11,7 +11,7 @@ use super::backend::{remember, trash};
 use super::field_editor::{self, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
 use super::ingest::{by_hand, complete};
 use super::table::tagging;
-use super::{citing, errors, export, links, merging, related};
+use super::{citing, errors, export, item_type, links, merging, related};
 use editing::{Editor, What};
 use crate::app::App;
 use crate::tokens;
@@ -118,7 +118,7 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         let mut grid = col().key("library-fields").w_full().gap(4.0);
         // An item being filled in says first what it is, which decides the fields below.
         if by_hand && f.shows(TYPE, true) {
-            grid = grid.child(pair(TYPE, &shown_fields::name(TYPE), kind_field(&e.kind, k, dark), k));
+            grid = grid.child(pair(TYPE, &shown_fields::name(TYPE), kind_field(e, k, dark), k));
         }
         for (at, field) in usual(e).into_iter().filter(|(at, _)| f.shows(at, true)) {
             let mut more = None;
@@ -165,7 +165,7 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         // What the app knows of the item, to read.
         for (at, column) in shown_fields::KNOWN {
             if at == TYPE && !by_hand && f.shows(at, false) {
-                grid = grid.child(pair(at, &shown_fields::name(at), kind_field(&e.kind, k, dark), k));
+                grid = grid.child(pair(at, &shown_fields::name(at), kind_field(e, k, dark), k));
             } else if at != TYPE && f.shows(at, false) {
                 let value = column.text(item, remember::store(s).last_read(item));
                 // Inset as an editable value is, border and all (`editable`), so its first line meets the label's.
@@ -404,11 +404,11 @@ pub(super) fn beside(s: &App, item: &Path, now: &str, back: bool) -> Option<Stri
     field_editor::beside(&all, now, back).map(str::to_string)
 }
 
-/// The kind of work, which a press changes from a menu.
-fn kind_field(kind: &str, k: &Kit, dark: bool) -> El {
+/// The type, which a press changes from a menu.
+fn kind_field(e: &lanti_library::Entry, k: &Kit, dark: bool) -> El {
     const KIND: &str = "library-v-type";
     let tk = tokens::tokens(dark);
-    let words = by_hand::name(kind).into_owned();
+    let words = item_type::name(lanti_library::ItemType::of(e)).to_string();
     if !super::ON_DISK {
         return row().w_full().min_h(28.0).py(4.0).child(text(words).font(k.ty.ui).color(tk.text).wrap());
     }

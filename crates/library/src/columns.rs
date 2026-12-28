@@ -7,6 +7,7 @@
 
 use crate::bibtex::Entry;
 use crate::item::Item;
+use crate::item_type::ItemType;
 use crate::time;
 use std::borrow::Cow;
 
@@ -202,7 +203,7 @@ impl Column {
         // a series' number, which are two columns.
         let numbered = |article: bool| bib.filter(|e| matches!(e.kind.as_str(), "article" | "periodical") == article).and_then(|e| e.clean("number"));
         match self {
-            Column::ItemType => bib.map_or_default(|e| e.kind.clone()),
+            Column::ItemType => bib.map_or_default(|e| ItemType::of(e).id().to_string()),
             Column::CitationKey => item.key.clone(),
             Column::Annotations => if item.annotation_count == 0 { String::new() } else { item.annotation_count.to_string() },
             Column::Issue => bib.and_then(|e| e.clean("issue")).or_else(|| numbered(true)).unwrap_or_default(),

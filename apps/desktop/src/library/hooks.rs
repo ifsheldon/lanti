@@ -298,7 +298,8 @@ pub mod commands {
     pub use crate::library::actions::{add_command as add, can_add, can_delete, can_undo, copy_bibtex, copy_key, delete_selected as delete, export_bib, has_selection, import_folder, import_zotero, undo_latest as undo};
     pub use crate::library::annotations::active as can_edit_pdf;
     pub use crate::library::citing::{can_create as can_create_bibliography, copy_bibliography, copy_citation, create as create_bibliography};
-    pub use crate::library::ingest::by_hand::{add as new_item, name as item_kind};
+    pub use crate::library::ingest::by_hand::add_command as new_item;
+    pub use crate::library::item_type::{command as item_type, name as item_type_name};
     pub use crate::library::clip::{can_paste, can_paste_link, can_take, copy, cut, paste_command as paste, paste_link_command as paste_link};
     pub use crate::library::sidebar::collections::{can_create as can_add_collection, new_command as new_collection};
     pub use crate::library::annotations::edit_mode::toggle as edit_pdf;

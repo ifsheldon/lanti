@@ -236,7 +236,11 @@ vaswani2017attention/
 - 整个项目的 `.bib` 是导出物，把各条目的 `ref.bib` 拼起来。
 - 写法只有一种，这样同样的内容总是写出同样的字节：
   - 用传统 BibTeX 的字段名（`year`、`journal`）：BibLaTeX 的 `journaltitle`、`location` 和只有年份的 `date` 写成 `journal`、`address`、`year`。带月份或日子的 `date` 照原样留着。
-  - 网页、软件、数据集写成 `@online`、`@software`、`@dataset`，版本写在 `version`（所有者 2026-12-25）。这些是 BibLaTeX 的：BibTeX 的样式不认识，给一条警告，照 `@misc` 排；写成 `@misc` 就看不出它是什么了。手工新建时的菜单里没有这三种，都归在“预印本、网页及其他”（`misc`）里。
+  - 网页、软件、数据集写成 `@online`、`@software`、`@dataset`，版本写在 `version`（所有者 2026-12-25）。这些是 BibLaTeX 的：BibTeX 的样式不认识，给一条警告，照 `@misc` 排；写成 `@misc` 就看不出它是什么了。
+  - 一个条目是什么，分得和 Zotero 的 37 种类型一样细，学位论文再分博士和硕士（所有者 2026-12-29）。
+    - 先看条目类型，BibTeX 和 BibLaTeX 的都认得，读的时候不改写。
+    - BibTeX 没有对应的（预印本、演示文稿、电影……）写成 `@misc`，具体是什么写在 `entrysubtype`，用 Zotero 的名字的小写（`preprint`、`presentation`）。杂志和报纸的文章是 `@article`，`entrysubtype` 写 `magazine`、`newspaper`。
+    - 没写 `entrysubtype` 的 `@misc`：`archiveprefix` 或 `eprinttype` 是 arXiv 的算预印本，所以 arXiv 的论文不用写；别的算“其他”。
   - 中文和带重音的字母直接写 UTF-8，不写成 LaTeX 转义。
   - 摘要放在 `abstract` 字段里。
   - 出版方给的关键词留在 `keywords` 字段，和用户的标签分开。

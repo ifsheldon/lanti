@@ -11,7 +11,7 @@ use lanti_library::item::{BIB_FILE, is_own_file};
 use lanti_library::link::Unlinked;
 use lanti_library::listing::short_people;
 use lanti_library::transfer::{self, What};
-use lanti_library::{Collection, Entry, Error, ErrorKind, Item, Library, Person, Project, Registry, scan};
+use lanti_library::{Collection, Entry, Error, ErrorKind, Item, Library, Person, Project, Registry, bibtex_item, scan};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -210,6 +210,8 @@ pub struct ItemSummary {
     /// The BibTeX entry type.
     #[serde(rename = "type")]
     pub(super) kind: Option<String>,
+    /// What it is by Zotero's item types, which tell apart what BibTeX calls `misc`: `preprint`, `webpage`...
+    pub(super) item_type: Option<&'static str>,
     pub(super) title: Option<String>,
     pub(super) authors: Vec<PersonDoc>,
     pub(super) year: Option<String>,
@@ -260,6 +262,7 @@ pub(super) fn summary(i: &Item) -> ItemSummary {
         linked_in: linked_in(i),
         outside: outside(i),
         kind: e.map(|e| e.kind.clone()),
+        item_type: e.map(bibtex_item::type_of),
         title: e.and_then(Entry::title),
         authors: e.map_or_default(|e| people(&e.authors())),
         year: e.and_then(Entry::year),

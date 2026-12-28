@@ -83,7 +83,7 @@
 - 试运行的选项是 `--dry-run`，和上游的命令一致。
 - `--quiet` 只去掉提示，不去掉错误和警告（上游的命令里警告也去掉）：没做成的、改不对的链接、读不了的文件夹、漏掉的条目照样说。
 - `lib init`：`--name` 给显示名；`--set-global` 把它设成全局项目；`--gitignore` 往 `.gitignore` 里加一条 `/refs/**/*.pdf`。在已有的项目里、或者在别的项目的文献目录里运行，报错并且什么都不改。两个命令同时在一个文件夹里建，后一个报 `project_exists`，不盖掉前一个的。
-- `lib add --new article`：建一个空条目，类型可以是任何 BibTeX 的条目类型，内容自己在 `ref.bib` 里填。
+- `lib add --new article`：建一个空条目，内容自己在 `ref.bib` 里填。类型可以是任何 BibTeX 的条目类型；BibTeX 没有的，用 Zotero 的名字（`--new preprint`，4.4）。
 - `lib add <文献文件> --only <键或序号>`：只加文件里的这几条。
 - `lib add --tag 标签`：给新加的条目加上标签，可以给多个。
 - `lib add --as-is`：认不出来的也加进去，规则和界面上的“仍然添加”一样。不给这个选项时照旧报错或拒绝。
@@ -93,6 +93,7 @@
 - `lib list` 可以按集合、标签、作者、刊物、类型、语言、出版方、附件、标注、阅读状态、日期筛选，按引用键排序。没有这个集合时报 `no_such_collection`，退出码 2。
   - 规则和界面上的筛选（第 10 节）是同一套代码：同一个选项给几次，有一个符合就算；不同的选项都要符合。只有 `--tag` 给几次要全部符合，要任一个用 `--any-tag`。
   - `--author`、`--venue`、`--publisher` 写一部分就行，和 `lib search` 的匹配一样；`--type`、`--language`、`--any-tag` 写整个值，不分大小写。
+  - `--type` 认 BibTeX 的名字（`article`、`misc`），也认 Zotero 的（`preprint`、`webpage`；`thesis` 是所有的学位论文）。输出里 `type` 是前一种，`item_type` 是后一种；`lib show`、`lib file show` 也有这两项。
   - `--pdf yes|no|missing`，`--annotations yes|no`，`--status unread|reading|read`。`--unread` 就是 `--status unread`。
   - `--without <字段>`：没有这一项的，可以是 `author`（作者一列是空的）、`venue`、`tags`，或任何 BibTeX 字段（`--without doi`）。
   - 打印的人名：中文名写全名，别的只写姓，带 von、de 这类前缀；两位写成 `A and B`，再多写成 `A et al.`；没有作者时写编者，再没有写导演、参与者（和 4.1 起键时一样）。`lib shelf`、`lib search`、`lib file show` 也这样写。

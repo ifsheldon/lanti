@@ -24,7 +24,7 @@ enum Title {
     Appearance(u8),
     /// Page colour n (`page_color`).
     PageColour(u8),
-    /// A new library item of the nth kind (`lanti_library::kind::OFFERED`).
+    /// A new library item of the nth type (`library/item_type.rs`).
     NewItem(u8),
     /// Switch the tab strip between the top and the side.
     Vertical,
@@ -136,19 +136,18 @@ fn item(menu: &'static str, title: Msg, keys: Keys, action: fn(&mut App, &mut Tx
     Command { keys, ..plain(menu, title, action) }
 }
 
-/// The nth kind an item is made as by hand: BibTeX's name and ours.
-fn new_item_kind(n: u8) -> (&'static str, &'static str) {
-    let kind = lanti_library::kind::OFFERED.get(usize::from(n)).copied().unwrap_or("misc");
-    match crate::library::hooks::commands::item_kind(kind) {
-        std::borrow::Cow::Borrowed(words) => (kind, words),
-        std::borrow::Cow::Owned(_) => (kind, kind),
-    }
+/// The nth type an item is made as by hand: its name in the command's id, and in words.
+fn new_item_type(n: u8) -> (&'static str, &'static str) {
+    let (ty, id) = crate::library::hooks::commands::item_type(n);
+    (id, crate::library::hooks::commands::item_type_name(ty))
 }
 
 /// File ▸ New item's nth.
-fn new_item(n: u8, action: fn(&mut App, &mut Tx)) -> Command {
-    dynamic("File", Title::NewItem(n), action).sub_only(msg::LIBRARY_NEW_ITEM).when(crate::library::hooks::commands::can_add)
+fn new_item<const N: u8>() -> Command {
+    dynamic("File", Title::NewItem(N), |s, _| crate::library::hooks::commands::new_item(s, N)).sub_only(msg::LIBRARY_NEW_ITEM).when(crate::library::hooks::commands::can_add)
 }
+
+const _: () = assert!(lanti_library::ItemType::COMMON == 15, "a `new_item::<n>()` in the table for each");
 
 const _: () = assert!(crate::page_color::COMMANDS == 18, "a `page_colour::<n>()` in the table for each");
 
@@ -373,7 +372,7 @@ impl Command {
             Title::TabGroup => msg::COLLAPSE_TAB_GROUP.text(),
             Title::Tab(_) | Title::Colour(_) | Title::Appearance(_) => "",
             Title::PageColour(n) => crate::page_color::name(n.into()),
-            Title::NewItem(n) => new_item_kind(n).1,
+            Title::NewItem(n) => new_item_type(n).1,
         }
     }
     /// Its title in `s`: the tabs, rail and group commands say what picking them does now.
@@ -394,7 +393,7 @@ impl Command {
             (Some(l), _) => l.text().to_string(),
             (None, Title::Tab(n)) => t::show_tab_n(n),
             (None, Title::Colour(n)) => t::theme_colour_named(crate::theme_color::name(n.into())),
-            (None, Title::NewItem(n)) => t::library_new_item_named(new_item_kind(n).1),
+            (None, Title::NewItem(n)) => t::library_new_item_named(new_item_type(n).1),
             (None, Title::PageColour(n)) => t::page_colour_named(crate::page_color::name(n.into())),
             (None, Title::Appearance(n)) => t::app_appearance_named(crate::appearance::words()[usize::from(n)]),
             (None, Title::Vertical | Title::TabRail | Title::TabGroup) => self.title().trim_end_matches('…').trim_end().to_string(),
@@ -555,7 +554,7 @@ pub fn all() -> &'static [Command] {
                 (None, Some(sub), Title::Msg(m)) => Box::leak(slug(&format!("{} {}", sub.english(), m.english())).into_boxed_str()),
                 (None, None, Title::Msg(m)) => Box::leak(slug(m.english()).into_boxed_str()),
                 (_, _, Title::Vertical | Title::TabRail | Title::TabGroup) => unreachable!("dynamic commands name their ids"),
-                (_, _, Title::NewItem(n)) => Box::leak(format!("library-new-{}", new_item_kind(n).0).into_boxed_str()),
+                (_, _, Title::NewItem(n)) => Box::leak(format!("library-new-{}", new_item_type(n).0).into_boxed_str()),
                 (_, _, Title::Appearance(n)) => Box::leak(format!("app-appearance-{}", crate::appearance::id(n.into())).into_boxed_str()),
                 (_, _, Title::PageColour(n)) => Box::leak(format!("page-colour-{}", crate::page_color::id(n.into())).into_boxed_str()),
                 (_, _, Title::Tab(n)) => Box::leak(format!("show-tab-{n}").into_boxed_str()),
@@ -876,15 +875,21 @@ fn table() -> Vec<Command> {
         plain("File", msg::OPEN_RECENT, crate::chrome::open_recent).when(|s| !s.recent.is_empty()),
         plain("File", msg::LIBRARY_SWITCH_PROJECT, crate::library::hooks::commands::switch_project).when(crate::library::hooks::commands::can_switch_project),
         plain("File", msg::LIBRARY_ADD_COMMAND, crate::library::hooks::commands::add).id_("library-add").when(crate::library::hooks::commands::can_add),
-        new_item(0, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(0).0)),
-        new_item(1, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(1).0)),
-        new_item(2, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(2).0)),
-        new_item(3, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(3).0)),
-        new_item(4, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(4).0)),
-        new_item(5, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(5).0)),
-        new_item(6, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(6).0)),
-        new_item(7, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(7).0)),
-        new_item(8, |s, _| crate::library::hooks::commands::new_item(s, new_item_kind(8).0)),
+        new_item::<0>(),
+        new_item::<1>(),
+        new_item::<2>(),
+        new_item::<3>(),
+        new_item::<4>(),
+        new_item::<5>(),
+        new_item::<6>(),
+        new_item::<7>(),
+        new_item::<8>(),
+        new_item::<9>(),
+        new_item::<10>(),
+        new_item::<11>(),
+        new_item::<12>(),
+        new_item::<13>(),
+        new_item::<14>(),
         plain("File", msg::LIBRARY_NEW_COLLECTION, crate::library::hooks::commands::new_collection).id_("library-new-collection").when(crate::library::hooks::commands::can_add_collection),
         plain("File", msg::LIBRARY_IMPORT_FOLDER, crate::library::hooks::commands::import_folder).id_("library-import-folder").when(|s| crate::library::hooks::ON_DISK && crate::library::hooks::commands::can_add(s)),
         plain("File", msg::LIBRARY_IMPORT_ZOTERO, crate::library::hooks::commands::import_zotero).id_("library-import-zotero").when(crate::library::hooks::commands::can_add),

@@ -7,6 +7,7 @@
 
 use crate::columns::Column;
 use crate::item::{Item, is_pdf_name};
+use crate::item_type::ItemType;
 use crate::key::fold_search;
 use crate::listing::{Attached, Listing};
 use crate::names::{self, is_han};
@@ -24,7 +25,7 @@ pub enum Facet {
     /// told from the list.
     Authors,
     Venue,
-    /// The BibTeX entry type.
+    /// What the items are ([`ItemType`]); a text picked of it is a BibTeX entry type.
     ItemType,
     Status,
     Pdf,
@@ -91,6 +92,7 @@ pub enum Value {
     Empty,
     /// What the item says; the same in any case (`NLP` and `nlp`).
     Text(String),
+    Type(ItemType),
     /// Whether it has a PDF ([`Attached::Missing`]: `lock.toml` lists one that isn't there).
     Pdf(Attached),
     /// Whether it has annotations.
@@ -167,10 +169,11 @@ impl Picked {
         if self.values.is_empty() {
             return true;
         }
-        let said: Vec<&str> = self.facet.texts(item, row).collect();
+        let said: Vec<&str> = self.facet.texts(item, &row).collect();
         let has = |v: &Value| match v {
             Value::Empty => said.is_empty(),
             Value::Text(t) => said.iter().any(|s| same_text(s, t)),
+            Value::Type(t) => row().item_type == Some(*t),
             Value::Pdf(p) => pdf(item) == *p,
             Value::Annotated(yes) => (item.annotation_count > 0) == *yes,
             Value::Status(s) => status(item) == Some(*s),
@@ -194,7 +197,9 @@ pub struct Counted {
 /// own order.
 pub(crate) fn values(facet: Facet, items: &[Item], rows: &[Listing], picked: &[Value], counted: impl Fn(usize) -> bool, status: impl Fn(&Item) -> Option<ReadingStatus>) -> Vec<Counted> {
     let is_picked = |v: &Value| picked.iter().any(|p| p.same(v));
-    let mut out: Vec<Counted> = if facet.fixed().is_empty() {
+    let mut out: Vec<Counted> = if facet == Facet::ItemType {
+        types(rows, counted)
+    } else if facet.fixed().is_empty() {
         texts(facet, items, rows, picked, counted)
     } else {
         let items: Vec<&Item> = items.iter().enumerate().filter(|(i, _)| counted(*i)).map(|(_, item)| item).collect();
@@ -202,7 +207,7 @@ pub(crate) fn values(facet: Facet, items: &[Item], rows: &[Listing], picked: &[V
             Value::Pdf(p) => items.iter().filter(|i| pdf(i) == *p).count(),
             Value::Annotated(yes) => items.iter().filter(|i| (i.annotation_count > 0) == *yes).count(),
             Value::Status(s) => items.iter().filter(|i| status(i) == Some(*s)).count(),
-            Value::Empty | Value::Text(_) => 0,
+            Value::Empty | Value::Text(_) | Value::Type(_) => 0,
         };
         facet.fixed().iter().map(|v| Counted { value: v.clone(), count: count(v), picked: false }).collect()
     };
@@ -212,11 +217,22 @@ pub(crate) fn values(facet: Facet, items: &[Item], rows: &[Listing], picked: &[V
     out.retain(|v| v.count > 0 || v.picked);
     if facet.fixed().is_empty() {
         out.sort_by_cached_key(|v| {
-            let text = if let Value::Text(t) = &v.value { fold_search(t) } else { String::new() };
+            let text = match &v.value {
+                Value::Text(t) => fold_search(t),
+                Value::Type(t) => fold_search(t.id()),
+                _ => String::new(),
+            };
             (v.value != Value::Empty, !v.picked, Reverse(v.count), text)
         });
     }
     out
+}
+
+/// [`values`] of the item type.
+fn types(rows: &[Listing], counted: impl Fn(usize) -> bool) -> Vec<Counted> {
+    let counted: Vec<Option<ItemType>> = rows.iter().enumerate().filter(|(i, _)| counted(*i)).map(|(_, r)| r.item_type).collect();
+    let all = ItemType::ALL.into_iter().map(Some).chain([None]);
+    all.map(|t| Counted { value: t.map_or(Value::Empty, Value::Type), count: counted.iter().filter(|c| **c == t).count(), picked: false }).collect()
 }
 
 /// [`values`] of a facet whose values are what the items say, in no order.

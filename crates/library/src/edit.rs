@@ -4,11 +4,11 @@
 //! scan) and writes it back atomically, in the canonical form (spec 4.4, 4.5); an edit that changes
 //! nothing writes nothing.
 
-use crate::bibtex::{Entry, VENUES, Value, is_entry_type, is_field_name, parse_loose};
+use crate::bibtex::{Entry, VENUES, Value, is_field_name, parse_loose};
 use crate::item::{BIB_FILE, read_bib, read_metadata, write_bib, write_metadata};
 use crate::metadata::Metadata;
 use crate::tags::Change;
-use crate::{Error, ErrorKind, Result, bibtex_text, fsio, guard, key, kind, latex};
+use crate::{Error, ErrorKind, ItemType, Result, bibtex_text, fsio, guard, item_type, key, latex};
 use ref_formats::bibtex_edit;
 use std::path::Path;
 
@@ -64,30 +64,14 @@ pub fn set_provisional_key(dir: &Path, on: bool) -> Result<()> {
 }
 
 /// The field the venue is kept in for this entry: the one [`Entry::venue`] reads it from, else
-/// its kind's ([`kind::venue`]).
+/// its entry type's ([`item_type::venue`]).
 pub fn venue_field(e: &Entry) -> &'static str {
-    VENUES.into_iter().find(|f| e.clean(f).is_some()).unwrap_or_else(|| kind::venue(&e.kind))
+    VENUES.into_iter().find(|f| e.clean(f).is_some()).unwrap_or_else(|| item_type::venue(&e.kind))
 }
 
-/// Make the item in `dir` a work of another kind (`article`, `book`…). Its fields stay, but for
-/// the venue where the new kind keeps the same thing under another name: a paper's journal and
-/// its proceedings, a book's publisher and a thesis's school.
-pub fn set_kind(dir: &Path, kind: &str) -> Result<()> {
-    if !is_entry_type(kind) {
-        return Err(Error::new(ErrorKind::InvalidArgument, format!("{kind:?} isn't a BibTeX entry type")));
-    }
-    entry(dir, |e| {
-        if e.kind == kind {
-            return Ok(false);
-        }
-        let (from, to) = (kind::venue(&e.kind), kind::venue(kind));
-        let alike = [&["journal", "booktitle"][..], &["publisher", "school", "institution"]].iter().any(|g| g.contains(&from) && g.contains(&to));
-        if alike && e.get(to).is_none() && let Some(f) = e.fields.iter_mut().find(|f| f.name == from) {
-            f.name = to.to_string();
-        }
-        e.kind = kind.to_string();
-        Ok(true)
-    })
+/// Make the item in `dir` a work of another type ([`ItemType::put`]).
+pub fn set_type(dir: &Path, to: ItemType) -> Result<()> {
+    entry(dir, |e| Ok(to.put(e)))
 }
 
 /// The fields that name another entry by its key.

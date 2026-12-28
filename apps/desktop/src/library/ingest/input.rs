@@ -8,7 +8,7 @@ use super::{FIELD, Unsure, What, folder};
 use crate::app::App;
 use crate::windows::Id;
 use reader_i18n::t;
-use lanti_library::Collection;
+use lanti_library::{Collection, ItemType};
 use lanti_library::ingest::folder::Found;
 use lanti_library::ingest::{self, AddOptions, Input, Request};
 use lanti_library::transfer;
@@ -66,9 +66,9 @@ pub(in crate::library) fn add_from_file(s: &mut App, reqs: Vec<Request>) {
     enqueue_picked(s, reqs);
 }
 
-/// An empty item of `kind`, into the collection picked.
-pub(in crate::library) fn add_blank(s: &mut App, kind: &str) {
-    enqueue_picked(s, vec![ingest::blank(kind)]);
+/// An empty item of type `ty`, into the collection picked.
+pub(in crate::library) fn add_blank(s: &mut App, ty: ItemType) {
+    enqueue_picked(s, vec![ingest::blank(ty.entry())]);
 }
 
 /// The welcome's paper to try the library with, the one the site's own try-out has: an item like

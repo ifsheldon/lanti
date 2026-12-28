@@ -8,7 +8,7 @@ use super::field_label;
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::columns::Column;
-use lanti_library::{Item, edit, kind};
+use lanti_library::{Item, ItemType, edit, item_type};
 use reader_i18n::t;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -61,13 +61,13 @@ impl Fields {
 
     /// The BibTeX fields beside the usual ones to show for `item`: the entry's own in its order,
     /// then those picked that it hasn't got; for one being filled in by hand, after those, the
-    /// ones its kind of work usually has.
+    /// ones a work of its type usually has.
     pub fn others<'a>(&'a self, item: &'a Item, by_hand: bool) -> Vec<&'a str> {
         let has = extras(item);
         let mut out: Vec<&str> = has.iter().copied().filter(|n| self.shows(n, true)).collect();
         out.extend(self.shown.iter().map(String::as_str).filter(|id| !id.starts_with('.') && !USUAL.contains(id) && *id != ABSTRACT && !has.contains(id)));
         if let Some(e) = item.bib.as_ref().filter(|_| by_hand) {
-            for f in kind::fields(&e.kind) {
+            for f in ItemType::of(e).fields() {
                 if !out.contains(f) && *f != edit::venue_field(e) && self.shows(f, true) {
                     out.push(f);
                 }
@@ -77,12 +77,14 @@ impl Fields {
     }
 }
 
-/// The entry's fields that have no place of their own in the pane. `date` shows as the year.
+/// The entry's fields that have no place of their own in the pane. `date` shows as the year, and
+/// a subtype as the type.
 fn extras(item: &Item) -> Vec<&str> {
     const PLACED: [&str; 9] = ["title", "author", "year", "journal", "booktitle", "doi", "url", ABSTRACT, "date"];
     let Some(e) = &item.bib else { return Vec::new() };
     let venue = edit::venue_field(e);
-    e.fields.iter().map(|f| f.name.as_str()).filter(|n| !PLACED.contains(n) && *n != venue).collect()
+    let sub = item_type::subtype_says(e).then_some("entrysubtype");
+    e.fields.iter().map(|f| f.name.as_str()).filter(|n| !PLACED.contains(n) && *n != venue && Some(*n) != sub).collect()
 }
 
 /// A field's name in the pane and the menu. BibTeX's own stay as `ref.bib` has them.

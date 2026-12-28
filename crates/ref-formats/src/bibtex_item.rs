@@ -75,6 +75,17 @@ const READ_TYPES: &[(&str, &str)] = &[
     ("mvbook", "book"),
     ("mvcollection", "book"),
     ("mvproceedings", "book"),
+    // BibLaTeX's that the translator has no line for.
+    ("mvreference", "book"),
+    ("bookinbook", "bookSection"),
+    ("suppbook", "bookSection"),
+    ("suppcollection", "bookSection"),
+    ("suppperiodical", "journalArticle"),
+    ("review", "journalArticle"),
+    ("legal", "statute"),
+    ("image", "artwork"),
+    ("music", "audioRecording"),
+    ("website", "webpage"),
 ];
 
 /// The entry type an item type is written as: `zotero2bibtexTypeMap`. The others are a `misc`.
@@ -252,19 +263,34 @@ pub fn zotero_type(kind: &str) -> Option<&'static str> {
     READ_TYPES.iter().find(|(b, _)| *b == kind).map(|(_, z)| *z)
 }
 
-/// The type of what an entry is: its own, unless that says little (`misc`, `article`) and
-/// `entrysubtype` says it.
-fn type_of(e: &Entry, arxiv: bool) -> &'static str {
-    let sub = e.get("entrysubtype").map(|v| latex::clean(&v.latex())).unwrap_or_default();
-    let own = zotero_type(&e.kind);
-    let of_sub = if own == Some("journalArticle") {
-        ARTICLES.iter().find(|(b, _)| b.eq_ignore_ascii_case(&sub)).map(|(_, z)| *z)
-    } else if own.is_none() {
-        type_in_lower(&sub)
-    } else {
-        None
+/// The Zotero item type of the work `e` is: its entry type's, unless that says little (`misc`,
+/// `article`) and `entrysubtype` says it. One that is neither BibTeX's nor BibLaTeX's may be
+/// Zotero's name (`@preprint`); what is on arXiv and says no more is a preprint.
+pub fn type_of(e: &Entry) -> &'static str {
+    let says = |name: &str| e.get(name).map_or_default(|v| latex::clean(&v.latex()));
+    let own = zotero_type(&e.kind).or_else(|| type_in_lower(&e.kind));
+    let of_sub = match own {
+        Some("journalArticle") => {
+            let sub = says("entrysubtype");
+            ARTICLES.iter().find(|(b, _)| b.eq_ignore_ascii_case(&sub)).map(|(_, z)| *z)
+        }
+        Some(_) => None,
+        None => type_in_lower(&says("entrysubtype")),
     };
-    of_sub.or(own).unwrap_or(if arxiv { "preprint" } else { "document" })
+    let arxiv = || ["archiveprefix", "eprinttype", "publisher"].iter().any(|f| says(f).eq_ignore_ascii_case("arxiv"));
+    of_sub.or(own).unwrap_or_else(|| if arxiv() { "preprint" } else { "document" })
+}
+
+/// How a work of the Zotero type `ty` is written: its entry type, and the `entrysubtype` that says
+/// what it is where the entry type doesn't.
+pub fn entry_type(ty: &str) -> (&'static str, Option<String>) {
+    let kind = WRITE_TYPES.iter().find(|(z, _)| *z == ty).map_or("misc", |(_, b)| b);
+    let sub = match kind {
+        "article" => ARTICLES.iter().find(|(_, z)| *z == ty).map(|(b, _)| (*b).to_string()),
+        "misc" if ty != "document" => Some(ty.to_lowercase()),
+        _ => None,
+    };
+    (kind, sub)
 }
 
 /// A note's text, its lines that name a field (`Original Date: 1920`) lines still.
@@ -281,8 +307,7 @@ pub(crate) fn read(e: &Entry) -> Item {
 pub(crate) fn read_as(e: &Entry, rich: impl Fn(&str, &str) -> String) -> Item {
     let field = |name: &str| e.get(name).map(|v| v.latex().into_owned());
     let text = |name: &str| field(name).map(|t| latex::clean(&t)).filter(|t| !t.is_empty());
-    let arxiv = ["archiveprefix", "eprinttype"].iter().any(|f| text(f).is_some_and(|t| t.eq_ignore_ascii_case("arxiv")));
-    let ty = type_of(e, arxiv);
+    let ty = type_of(e);
     let mut item = Item::new(ty);
     match e.kind.as_str() {
         "mastersthesis" => item.set("type", Some("Master's Thesis")),
@@ -575,7 +600,8 @@ pub fn take_out(item: &mut Item, gone: impl Fn(&str) -> bool) {
 /// The item's entry. A field is there once, whatever the item says twice: a second value for an
 /// identifier (a DOI of its own and another in `extra`) stays a line of `note`.
 pub fn write(item: &Item) -> Entry {
-    let mut ty = WRITE_TYPES.iter().find(|(z, _)| *z == item.item_type).map_or("misc", |(_, b)| b).to_string();
+    let (ty, sub) = entry_type(&item.item_type);
+    let mut ty = ty.to_string();
     let mut thesis_type_cleared = false;
     if ty == "phdthesis" {
         static T: OnceLock<Regex> = OnceLock::new();
@@ -586,7 +612,7 @@ pub fn write(item: &Item) -> Entry {
         }
     }
     let mut out = Entry::new(&ty, &cite_key(item));
-    if let Some((sub, _)) = ARTICLES.iter().find(|(_, z)| *z == item.item_type) {
+    if let Some(sub) = sub.as_deref().filter(|_| out.kind == "article") {
         field(&mut out, "entrysubtype", sub, How::Raw);
     }
     for (bib, zotero) in FIELDS {
@@ -681,6 +707,11 @@ pub fn write(item: &Item) -> Entry {
     if let Some(p) = item.legacy("pages") {
         static DASH: OnceLock<Regex> = OnceLock::new();
         field(&mut out, "pages", &re(&DASH, r"[-\u{2012}-\u{2015}\u{2053}]+").replace_all(p, "--"), How::Text);
+    }
+    // Not in the translator's export: what a `misc` is, unless the entry says it already (a paper
+    // on arXiv).
+    if let Some(sub) = sub.filter(|_| type_of(&out) != item.item_type) {
+        field(&mut out, "entrysubtype", &sub, How::Raw);
     }
     out
 }

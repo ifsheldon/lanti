@@ -4,8 +4,7 @@
 
 use super::filters::By;
 use crate::app::App;
-use crate::library::ingest::by_hand;
-use crate::library::{TABLE, narrowed, shown, table};
+use crate::library::{TABLE, item_type, narrowed, shown, table};
 use lanti_library::facet::{self, Counted, Facet, Value};
 use lanti_library::listing::Attached;
 use lanti_library::reading::ReadingStatus;
@@ -14,7 +13,6 @@ use reader_i18n::t;
 use rune::{El, GrowthSpec, Key, KeyEvent, ScrollSpec, TextEdit, Tx, col, el, row, text};
 use rune_kit::{Checkbox, Kit, Placement, Popover, ScrollBar, SegmentedControl};
 use std::borrow::Cow;
-use std::cmp::Reverse;
 use std::collections::HashMap;
 
 /// How wide it is, how tall it gets, and a row of it (visual.md 7).
@@ -39,25 +37,9 @@ pub struct List {
     at: usize,
 }
 
-/// The values that go by one name: two BibTeX types can (`inproceedings`, `conference`).
 struct Row {
     name: String,
-    values: Vec<Counted>,
-}
-
-impl Row {
-    /// It is of the items that have none.
-    fn empty(&self) -> bool {
-        self.values.iter().any(|v| v.value == Value::Empty)
-    }
-
-    fn count(&self) -> usize {
-        self.values.iter().map(|v| v.count).sum()
-    }
-
-    fn picked(&self) -> bool {
-        self.values.iter().any(|v| v.picked)
-    }
+    of: Counted,
 }
 
 impl List {
@@ -68,31 +50,20 @@ impl List {
     /// The facet's values as they are now. One that wasn't there yet goes to the end.
     pub fn take(&mut self, values: Vec<Counted>) {
         let before = self.rows.len();
-        for v in self.rows.iter_mut().flat_map(|r| &mut r.values) {
-            (v.count, v.picked) = (0, false);
+        for r in &mut self.rows {
+            (r.of.count, r.of.picked) = (0, false);
         }
         for v in values {
             let name = name(self.facet, &v.value);
             // No text is empty: an item without tags is not one tagged "No tags".
             let key = if v.value == Value::Empty { "" } else { &*name };
             match self.by_name.get(key) {
-                Some(&at) => {
-                    let r = &mut self.rows[at];
-                    match r.values.iter_mut().find(|was| was.value == v.value) {
-                        Some(was) => *was = v,
-                        None => r.values.push(v),
-                    }
-                }
+                Some(&at) => self.rows[at].of = v,
                 None => {
                     self.by_name.insert(key.to_string(), self.rows.len());
-                    self.rows.push(Row { name: name.into_owned(), values: vec![v] });
+                    self.rows.push(Row { name: name.into_owned(), of: v });
                 }
             }
-        }
-        if before == 0 && self.facet == Facet::ItemType {
-            // The library has them in this order, before the types of one name are together.
-            self.rows.sort_by_key(|r| (!r.empty(), !r.picked(), Reverse(r.count())));
-            self.by_name = self.rows.iter().enumerate().map(|(i, r)| (if r.empty() { String::new() } else { r.name.clone() }, i)).collect();
         }
         if self.rows.len() != before {
             self.look();
@@ -116,8 +87,8 @@ pub fn name(facet: Facet, value: &Value) -> Cow<'_, str> {
     Cow::Borrowed(match value {
         Value::Empty if facet == Facet::Tags => t::library_no_tags(),
         Value::Empty => t::library_no_value(),
-        Value::Text(kind) if facet == Facet::ItemType => return by_hand::name(kind),
         Value::Text(words) => words,
+        Value::Type(ty) => item_type::name(*ty),
         Value::Pdf(Attached::OnDisk) => t::library_has_pdf(),
         Value::Pdf(Attached::None) => t::library_no_pdf(),
         Value::Pdf(Attached::Missing) => t::library_pdf_missing(),
@@ -171,10 +142,9 @@ fn step(s: &mut App, by: isize, tx: &mut Tx) {
 fn toggle(s: &mut App, i: usize, tx: &mut Tx) {
     let f = &mut s.library.filters;
     let Some((facet, r)) = f.list.as_ref().and_then(|l| Some((l.facet, l.rows.get(i)?))) else { return };
-    let was = r.picked();
-    let turned: Vec<Value> = r.values.iter().filter(|v| v.picked == was).map(|v| v.value.clone()).collect();
+    let value = r.of.value.clone();
     if let Some(p) = f.picked_mut(facet) {
-        turned.iter().for_each(|v| p.toggle(v));
+        p.toggle(&value);
     }
     narrowed(s, tx);
 }
@@ -294,8 +264,8 @@ pub(super) fn list_box(id: &'static str, label: &str, n: usize, here: String, ke
 }
 
 fn row_el(i: usize, r: &Row, here: bool, k: &Kit) -> El {
-    let on = r.picked();
-    option(&r.name, r.count(), Checkbox::new(on), here, k).checked(on).on_press(move |s: &mut App, tx: &mut Tx| {
+    let on = r.of.picked;
+    option(&r.name, r.of.count, Checkbox::new(on), here, k).checked(on).on_press(move |s: &mut App, tx: &mut Tx| {
         if let Some(l) = list_mut(s) {
             l.at = l.shown.iter().position(|x| *x == i).unwrap_or(l.at);
         }

@@ -6,13 +6,13 @@
 use crate::library::details::shown_fields::{self, KEY};
 use crate::library::errors;
 use crate::library::field_editor::{self, Field, Typed, all_authors, code, editor, in_place, value_cell, with_error, with_more};
-use crate::library::ingest::by_hand;
+use crate::library::item_type;
 use super::doc::Editing;
 use super::{Doc, TABLE, change, commit, doc, doc_mut, find};
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use crate::tokens;
-use lanti_library::{Entry, bibtex_text};
+use lanti_library::{Entry, ItemType, bibtex_text};
 use reader_i18n::t;
 use rune::{El, ScrollSpec, Tx, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, ScrollBar};
@@ -87,17 +87,17 @@ fn fields(d: &Doc, at: usize, e: &Entry, k: &Kit) -> El {
 }
 
 fn kind(e: &Entry, k: &Kit) -> El {
-    let words = by_hand::name(&e.kind).into_owned();
-    let now = e.kind.clone();
+    let now = ItemType::of(e);
+    let words = item_type::name(now).to_string();
     let value = text(words.clone()).font(k.ty.ui).color(k.c.text_base).wrap();
     value_cell(KIND, t::library_col_item_type(), words, value, k.ty.ui, k)
         .on_press(move |s: &mut App| {
             if !commit(s) {
                 return;
             }
-            crate::own_menu::open(s, t::library_col_item_type(), by_hand::kinds(Some(&now)).done(), At::Under(KIND.into()), |s, picked, _| {
-                let Some((id, at)) = doc(s).and_then(|d| Some((d.id, d.selected()?))) else { return };
-                if let Err(why) = change(s, id, |f| f.with_kind(at, picked)) {
+            crate::own_menu::open(s, t::library_col_item_type(), item_type::rows(Some(now)).done(), At::Under(KIND.into()), |s, picked, _| {
+                let Some((ty, (id, at))) = ItemType::from_id(picked).zip(doc(s).and_then(|d| Some((d.id, d.selected()?)))) else { return };
+                if let Err(why) = change(s, id, |f| f.with_type(at, ty)) {
                     super::failed(s, t::library_couldnt_save().to_string(), why);
                 }
             });

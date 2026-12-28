@@ -9,6 +9,7 @@ use crate::http::{Body, Head, Reply};
 use crate::received::{self, Chosen, Inbox};
 use crate::session::{Saved, Session, Sessions, Status, Takes, lock};
 use crate::{API_VERSION, About, Event, Host, Place, What};
+use lanti_library::bibtex_item::type_of;
 use lanti_library::ingest::dup::Index;
 use lanti_library::ingest::{Added, AddError, AddOptions, Ingest, Slot, web};
 use lanti_library::transfer::{self, Mode};
@@ -59,11 +60,6 @@ fn text<'a>(v: &'a Value, k: &str) -> Result<&'a str, Reply> {
 
 fn today() -> String {
     time::now_utc().chars().take(10).collect()
-}
-
-/// The Zotero type an entry is shown as in the popup (its icon).
-fn icon(kind: &str) -> &'static str {
-    lanti_library::bibtex_item::zotero_type(kind).unwrap_or("preprint")
 }
 
 impl Service {
@@ -131,7 +127,7 @@ impl Service {
                     saved.title = t;
                 }
                 saved.status = Status::Created(a.incomplete);
-                saved.kind = icon(&a.entry.kind);
+                saved.kind = type_of(&a.entry);
                 saved.key.clone_from(&a.key);
                 saved.added = a.item.as_ref().and_then(|i| i.added.clone());
                 saved.has_pdf = a.attachment.is_some();
@@ -160,7 +156,7 @@ impl Service {
             // On disk now: it may have come since the scan.
             saved.has_pdf = i.main_attachment().is_some_and(|n| i.dir.join(n).is_file());
             if let Some(b) = &i.bib {
-                saved.kind = icon(&b.kind);
+                saved.kind = type_of(b);
                 if let Some(t) = b.title() {
                     saved.title = t;
                 }

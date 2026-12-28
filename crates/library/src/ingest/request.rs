@@ -106,15 +106,15 @@ pub fn as_is(arg: &str) -> Request {
     Request { label: arg.to_string(), input, lost: Vec::new() }
 }
 
-/// An item with nothing in it yet, to be filled in by hand: a work of `kind`
-/// (`crate::kind::OFFERED`, or any other entry type).
-pub fn blank(kind: &str) -> Request {
-    Request { label: kind.to_string(), input: Input::Bib(Entry::new(kind, "")), lost: Vec::new() }
+/// An item with nothing in it yet, to be filled in by hand: `entry` says only what it is
+/// ([`ItemType::entry`](crate::ItemType::entry), or an entry of any other type).
+pub fn blank(entry: Entry) -> Request {
+    Request { label: entry.kind.clone(), input: Input::Bib(entry), lost: Vec::new() }
 }
 
 /// Whether [`blank`] made it.
 pub fn is_blank(r: &Request) -> bool {
-    matches!(&r.input, Input::Bib(e) if e.key.is_empty() && e.fields.is_empty())
+    matches!(&r.input, Input::Bib(e) if e.key.is_empty() && e.fields.iter().all(|f| f.name == "entrysubtype"))
 }
 
 /// Whether [`classify`] took a file for a PDF only because nothing says what it is: adding it

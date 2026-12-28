@@ -11,7 +11,7 @@ use lanti_library::listing::{Attached, listing};
 use lanti_library::reading::ReadingStatus;
 use lanti_library::registry::KnownProject;
 use lanti_library::search::{Filter, Query, Without};
-use lanti_library::{Item, Library, Project, search};
+use lanti_library::{Item, ItemType, Library, Project, search};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::cell::OnceCell;
@@ -36,7 +36,7 @@ pub struct ListArgs {
     /// Only items whose publisher (or school, or institution) contains this (compared as --author; repeat: any of them).
     #[arg(long, value_name = "TEXT")]
     pub publisher: Vec<String>,
-    /// Only items of this BibTeX type (`article`), case ignored (repeat: any of them).
+    /// Only items of this type, by BibTeX's name (`article`) or Zotero's (`preprint`, `webpage`), case ignored (repeat: any of them).
     #[arg(long = "type", value_name = "TYPE")]
     pub kind: Vec<String>,
     /// Only items in this language, as ref.bib writes it, case ignored (repeat: any of them).
@@ -116,7 +116,7 @@ impl ListArgs {
         let unread = self.unread.then_some(ReadingStatus::Unread);
         vec![
             texts(Facet::Tags, &self.any_tag),
-            texts(Facet::ItemType, &self.kind),
+            Picked::any(Facet::ItemType, self.kind.iter().flat_map(|w| ItemType::named(w).map(Value::Type).chain([Value::Text(w.clone())])).collect()),
             texts(Facet::Language, &self.language),
             Picked::any(Facet::Pdf, pdf.map(Value::Pdf).collect()),
             Picked::any(Facet::Annotations, self.annotations.iter().map(|w| Value::Annotated(w == "yes")).collect()),

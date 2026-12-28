@@ -13,7 +13,7 @@ use crate::ingest::dup::{self, Same};
 use crate::ingest::{self, Input, Request};
 use crate::guard::BibFile;
 use crate::without::Without;
-use crate::{Error, ErrorKind, Result, bibtex_text, fsio, key};
+use crate::{Error, ErrorKind, ItemType, Result, bibtex_text, fsio, key};
 use ref_formats::audit::{self, Loss, LossKind};
 use ref_formats::bibtex_edit::EditError;
 use ref_formats::export::{self, Target};
@@ -364,10 +364,25 @@ impl RefFile {
         Ok(new)
     }
 
-    /// Its text with one entry another kind of work.
-    pub fn with_kind(&self, record: usize, kind: &str) -> Result<String> {
+    /// Its text with one entry a work of another type: its entry type, and the fields that say it.
+    pub fn with_type(&self, record: usize, to: ItemType) -> Result<String> {
         let (text, e) = self.entry(record)?;
-        bibtex_edit::set_kind(text, e, kind).map_err(refused)
+        let mut new = e.entry.clone();
+        if !to.put(&mut new) {
+            return Ok(text.to_string());
+        }
+        let mut text = bibtex_edit::set_kind(text, e, &new.kind).map_err(refused)?;
+        for name in ["type", "entrysubtype"].into_iter().filter(|n| e.entry.get(n) != new.get(n)) {
+            // What stands after an edit has moved: read again.
+            let now = bibtex::parse_loose(&text);
+            let e = now.entries.get(record).ok_or_else(|| refused(EditError::NoSuchEntry))?;
+            text = match new.get(name) {
+                Some(v) => bibtex_edit::set_field(&text, e, name, &v.latex()),
+                None => bibtex_edit::remove_field(&text, e, name),
+            }
+            .map_err(refused)?;
+        }
+        Ok(text)
     }
 
     pub fn without_field(&self, record: usize, name: &str) -> Result<String> {

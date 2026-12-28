@@ -231,6 +231,21 @@ fn list_filters_and_fields() {
     assert_eq!(list(&["--date", "..2018"]), ["vaswani2017attention"]);
     assert_eq!(list(&["--added", "2026-12-20"]), ["vaswani2017attention"]);
     assert_eq!(err_in(&p, &root, &["list", "--date", "soon"]).1, 2);
+    // By its type as Zotero has it too, which tells apart what BibTeX calls `misc`.
+    let (typed, typed_root) = project("list-types");
+    for (key, bib) in [
+        ("arxiv", "@misc{arxiv,\n  title = {A},\n  eprint = {1706.03762},\n  archiveprefix = {arXiv},\n}\n"),
+        ("site", "@online{site,\n  title = {B},\n}\n"),
+        ("talk", "@misc{talk,\n  title = {C},\n  entrysubtype = {presentation},\n}\n"),
+        ("thesis", "@mastersthesis{thesis,\n  title = {D},\n}\n"),
+    ] {
+        put(&typed, &format!("refs/{key}"), &[("ref.bib", bib)]);
+    }
+    json_in(&typed, &typed_root, &["add", "--new", "preprint"]);
+    let of = |args: &[&str]| json_in(&typed, &typed_root, &[&["list"], args].concat())["items"].as_array().unwrap().iter().map(|i| [i["type"].as_str().unwrap().to_string(), i["item_type"].as_str().unwrap().to_string()]).collect::<Vec<_>>();
+    assert_eq!(of(&["--type", "Preprint"]), [["misc", "preprint"], ["misc", "preprint"]]);
+    assert_eq!(of(&["--type", "misc", "--without", "tags"]).len(), 3);
+    assert_eq!(of(&["--type", "webpage", "--type", "thesis"]), [["online", "webpage"], ["mastersthesis", "thesis"]]);
     // Found from a folder inside the project, as git finds a repository.
     assert_eq!(keys(&json_in(&p.join("refs/nlp"), &root, &["list"])).len(), 3);
     assert_eq!(keys(&json_in(p.parent().unwrap(), &root, &["list", "--project", p.to_str().unwrap()])).len(), 3);

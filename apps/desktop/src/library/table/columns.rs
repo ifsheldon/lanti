@@ -2,8 +2,7 @@
 //! what each one says), a header's menu to change them (Zotero's column picker: the usual ones,
 //! the rest under More columns), and fitting a column to every row.
 
-use crate::library::ingest::by_hand;
-use crate::library::{Data, State, reffile};
+use crate::library::{Data, State, item_type, reffile};
 use super::filters::{self, By};
 use super::{CELL_PAD, Whose, items};
 use crate::app::App;
@@ -160,7 +159,7 @@ pub fn said<'a>(r: &'a Listing, item: &'a Item, c: Column, read: Option<i64>) ->
         Column::Venue => Cow::Borrowed(&r.venue),
         Column::Tags => Cow::Borrowed(&r.tags),
         Column::Added => Cow::Borrowed(&r.added),
-        Column::ItemType => item.bib.as_ref().map_or(Cow::Borrowed(""), |e| by_hand::name(&e.kind)),
+        Column::ItemType => Cow::Borrowed(r.item_type.map_or("", item_type::name)),
         c => Cow::Owned(c.text(item, read)),
     }
 }

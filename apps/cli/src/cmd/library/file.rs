@@ -12,7 +12,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use lanti_library::listing::short_people;
 use lanti_library::reffile::{self, Lost, RefFile};
 use lanti_library::without::can_go;
-use lanti_library::{Entry, Error, ErrorKind, Person, Without, bibtex, fsio, guard};
+use lanti_library::{Entry, Error, ErrorKind, Person, Without, bibtex, bibtex_item, fsio, guard};
 use ref_formats::audit::LossKind;
 use ref_formats::export::Target;
 use schemars::JsonSchema;
@@ -184,6 +184,8 @@ pub struct FileRecordDoc {
     suggested_key: String,
     /// Its BibTeX type.
     kind: String,
+    /// What it is by Zotero's item types, which tell apart what BibTeX calls `misc`.
+    item_type: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     line: Option<usize>,
     title: Option<String>,
@@ -376,6 +378,7 @@ fn show(a: &FileShowArgs, g: &Global) -> Result<(), Fail> {
             key: Some(e.key.clone()).filter(|k| !k.is_empty()),
             suggested_key,
             kind: e.kind.clone(),
+            item_type: bibtex_item::type_of(e),
             line: f.line(i),
             title: e.title(),
             authors: e.authors().iter().map(Person::family_first).collect(),

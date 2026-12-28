@@ -15,7 +15,7 @@ use lanti_library::ingest::{self, Action, AddError, AddOptions, Ingest, NewVersi
 use lanti_library::item::LOCK_FILE;
 use lanti_library::net::Net;
 use lanti_library::reffile::RefFile;
-use lanti_library::{Error, ErrorKind, Item, Library, Project, Run};
+use lanti_library::{Entry, Error, ErrorKind, Item, ItemType, Library, Project, Run, bibtex, bibtex_item};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::{BTreeSet, VecDeque};
@@ -41,9 +41,9 @@ pub struct AddArgs {
     /// Add what isn't recognised all the same, as an item left to be completed: a file as its attachment, any other text as its title.
     #[arg(long)]
     pub as_is: bool,
-    /// Make an empty item of this BibTeX type (`article`, `book`, `misc`…), to be filled in by hand in its `ref.bib`.
-    #[arg(long, value_name = "TYPE", value_parser = entry_type, conflicts_with_all = ["what", "new_version", "as_is", "to"])]
-    pub new: Option<String>,
+    /// Make an empty item of this type, to be filled in by hand in its `ref.bib`: by BibTeX's name (`article`, `book`), or Zotero's for what BibTeX has none for (`preprint`).
+    #[arg(long, value_name = "TYPE", value_parser = new_entry, conflicts_with_all = ["what", "new_version", "as_is", "to"])]
+    pub new: Option<Entry>,
     /// Of a reference file, add only this record, by its key or its number in the file (from 1; repeat for more).
     #[arg(long, value_name = "KEY|N", conflicts_with_all = ["new", "as_is", "to"])]
     pub only: Vec<String>,
@@ -186,9 +186,16 @@ fn result_doc(label: &str, status: &str) -> AddResultDoc {
     AddResultDoc { input: label.to_string(), status: status.into(), key: None, path: None, incomplete: None, resolved: None, attachment: None, download_failed: None, possible_duplicates: Vec::new(), lost: Vec::new(), existing: None, error: None, relocated: None, relocate_failed: None }
 }
 
-fn entry_type(s: &str) -> Result<String, String> {
+/// `--new`'s value.
+fn new_entry(s: &str) -> Result<Entry, String> {
     let kind = s.trim_start_matches('@').to_ascii_lowercase();
-    if lanti_library::bibtex::is_entry_type(&kind) { Ok(kind) } else { Err(format!("a BibTeX entry type: {}…", lanti_library::kind::OFFERED.join(", "))) }
+    if kind != "misc"
+        && bibtex_item::zotero_type(&kind).is_none()
+        && let Some(t) = ItemType::named(&kind).next()
+    {
+        return Ok(t.entry());
+    }
+    if bibtex::is_entry_type(&kind) { Ok(Entry::new(&kind, "")) } else { Err("a BibTeX entry type (article, inproceedings, book, misc…) or one of Zotero's item types (preprint, webpage…)".into()) }
 }
 
 /// What ingest works through, for the commands that add.
@@ -212,7 +219,7 @@ pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     // Each argument read first: one that isn't anything is its own failure, the rest go ahead.
     let mut requests: Vec<Asked> = Vec::new();
     let with = |r: Request| Ok((r, opts.clone()));
-    requests.extend(a.new.as_deref().map(|kind| with(ingest::blank(kind))));
+    requests.extend(a.new.clone().map(|e| with(ingest::blank(e))));
     let mut stdin_read = false;
     for w in &a.what {
         let read = if w == "-" {

@@ -10,6 +10,7 @@ use crate::bibtex::{Entry, VENUES};
 use crate::columns::Date;
 pub use crate::columns::Column;
 use crate::item::Item;
+use crate::item_type::ItemType;
 use crate::key::fold_search;
 use crate::names::{Person, is_han};
 use crate::search;
@@ -39,6 +40,8 @@ pub struct Listing {
     pub tags: String,
     /// The day it came in on this computer's clock (`2026-12-20`), from `metadata.toml`'s `added`.
     pub added: String,
+    /// What it is; `None` without a `ref.bib` that reads.
+    pub item_type: Option<ItemType>,
     pub attached: Attached,
     /// Ingest left it to be completed (`Item::incomplete`).
     pub incomplete: bool,
@@ -132,6 +135,7 @@ pub fn listing(item: &Item) -> Listing {
         venue,
         tags,
         added,
+        item_type: e.map(ItemType::of),
         attached,
         incomplete: item.incomplete,
     }

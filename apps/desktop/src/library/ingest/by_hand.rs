@@ -1,15 +1,15 @@
-//! An item made by hand: empty, of a kind the person picks, its title to type at once. The last
+//! An item made by hand: empty, of a type the person picks, its title to type at once. The last
 //! resort, for what has no PDF, identifier or record to add it from.
 //!
 //! While it is being filled in (until the app quits) its details also show its type, to change,
-//! and the fields a work of its kind usually has.
+//! and the fields a work of its type usually has.
 
 use crate::library::backend::moved;
 use crate::library::details::{self, editing};
-use crate::library::{ingest, kit};
+use crate::library::{ingest, item_type, kit};
 use crate::app::App;
-use crate::own_menu::{At, Item as MenuItem, Rows};
-use lanti_library::{Item, kind};
+use crate::own_menu::At;
+use lanti_library::{Entry, Item, ItemType, bibtex_item};
 use reader_i18n::t;
 use rune::{Icon, Tx};
 use std::borrow::Cow;
@@ -49,42 +49,32 @@ pub fn unfinished(s: &App, item: &Item) -> bool {
     s.library.by_hand.made.contains(&item.dir)
 }
 
-/// A kind of work in words; BibTeX's own name for one that isn't offered.
+/// What a BibTeX entry type is called where that is all there is to go by; its own name for one
+/// that is neither BibTeX's nor BibLaTeX's.
 pub fn name(kind: &str) -> Cow<'_, str> {
-    Cow::Borrowed(match kind {
-        "article" => t::library_kind_article(),
-        "inproceedings" | "conference" => t::library_kind_inproceedings(),
-        "book" => t::library_kind_book(),
-        "incollection" | "inbook" => t::library_kind_incollection(),
-        "phdthesis" => t::library_kind_phdthesis(),
-        "mastersthesis" => t::library_kind_mastersthesis(),
-        "techreport" | "report" => t::library_kind_techreport(),
-        "unpublished" => t::library_kind_unpublished(),
-        "misc" => t::library_kind_misc(),
-        other => other,
-    })
-}
-
-pub fn kinds(now: Option<&str>) -> Rows {
-    kind::OFFERED.iter().fold(Rows::new(), |rows, k| {
-        let item = MenuItem::new(*k, name(k));
-        rows.item(match now {
-            Some(now) => item.checked(now == *k),
-            None => item,
-        })
-    })
+    let known = kind == "misc" || bibtex_item::zotero_type(kind).is_some();
+    Cow::Borrowed(if known { item_type::name(ItemType::of(&Entry::new(kind, ""))) } else { kind })
 }
 
 /// The toolbar button's menu.
 pub fn menu(s: &mut App) {
-    crate::own_menu::open(s, t::library_new_item(), kinds(None).done(), At::Under(BUTTON.into()), |s, picked, _| add(s, picked));
+    crate::own_menu::open(s, t::library_new_item(), item_type::rows(None).done(), At::Under(BUTTON.into()), |s, picked, _| {
+        if let Some(ty) = ItemType::from_id(picked) {
+            add(s, ty);
+        }
+    });
 }
 
-/// A new item of `kind` in the collection picked.
-pub fn add(s: &mut App, kind: &str) {
+/// A new item of type `ty` in the collection picked.
+fn add(s: &mut App, ty: ItemType) {
     if crate::library::can_add(s) {
-        ingest::add_blank(s, kind);
+        ingest::add_blank(s, ty);
     }
+}
+
+/// The command for the `n`th type ([`item_type::command`]).
+pub fn add_command(s: &mut App, n: u8) {
+    add(s, item_type::command(n).0);
 }
 
 /// The item just made is in: selected, its details shown and its title ready to type. Not when
@@ -102,10 +92,11 @@ pub fn begin(s: &mut App, free: bool, tx: &mut Tx) {
 /// The type's menu in the details pane, under the element with this key.
 pub fn kind_menu(s: &mut App, under: &str) {
     let Some(item) = s.library.selected_item() else { return };
-    let Some(now) = item.bib.as_ref().map(|e| e.kind.clone()) else { return };
+    let Some(now) = item.bib.as_ref().map(ItemType::of) else { return };
     let dir = item.dir.clone();
-    crate::own_menu::open(s, t::library_col_item_type(), kinds(Some(&now)).done(), At::Under(under.into()), move |s, picked, _| {
-        let done = lanti_library::edit::set_kind(&dir, picked);
+    crate::own_menu::open(s, t::library_col_item_type(), item_type::rows(Some(now)).done(), At::Under(under.into()), move |s, picked, _| {
+        let Some(ty) = ItemType::from_id(picked) else { return };
+        let done = lanti_library::edit::set_type(&dir, ty);
         editing::edited(s, &dir, done);
     });
 }

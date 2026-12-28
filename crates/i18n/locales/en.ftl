@@ -5641,7 +5641,7 @@ library-add-command = Add to library…
 library-new-item = New item
 # The command palette's command that makes one ($kind: a kind of work, below).
 library-new-item-named = New item: { $kind }
-# Kinds of work, in the New item menu and the details' Item type: BibTeX's entry types, in words.
+# Kinds of work (Zotero's item types), in the New item menu, the Item type column, its filter and the details.
 library-kind-article = Journal article
 library-kind-inproceedings = Conference paper
 library-kind-book = Book
@@ -5650,8 +5650,40 @@ library-kind-phdthesis = PhD thesis
 library-kind-mastersthesis = Master’s thesis
 library-kind-techreport = Report
 library-kind-unpublished = Unpublished work
-# Anything BibTeX has no type for.
-library-kind-misc = Preprint, web page or other
+library-kind-preprint = Preprint
+library-kind-webpage = Web page
+library-kind-software = Software
+library-kind-dataset = Dataset
+library-kind-presentation = Presentation
+library-kind-patent = Patent
+library-kind-thesis = Thesis
+library-kind-standard = Standard
+library-kind-magazine = Magazine article
+library-kind-newspaper = Newspaper article
+library-kind-encyclopedia = Encyclopedia article
+library-kind-dictionary = Dictionary entry
+library-kind-blog = Blog post
+library-kind-forum = Forum post
+library-kind-letter = Letter
+library-kind-email = Email
+library-kind-message = Instant message
+library-kind-interview = Interview
+library-kind-video = Video
+library-kind-film = Film
+library-kind-tv = TV broadcast
+library-kind-audio = Audio recording
+library-kind-radio = Radio broadcast
+library-kind-podcast = Podcast
+library-kind-artwork = Artwork
+library-kind-map = Map
+library-kind-case = Court case
+library-kind-statute = Statute
+library-kind-bill = Bill
+library-kind-hearing = Hearing
+# What nothing says more of.
+library-kind-misc = Other
+# The rest of the kinds, in a submenu of a menu that has the commonest.
+library-more-types = More types
 # Library view: the field's button that adds what was typed.
 library-add-button = Add
 # Library view: placeholder in that field.
