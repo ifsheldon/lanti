@@ -115,10 +115,11 @@ fn is_organisation(name: &str) -> bool {
 /// One name typed, as BibTeX has it. `old`: the names that were there and aren't any more, one of
 /// which this may be, corrected.
 fn name(typed: &str, old: &[(&str, String)]) -> String {
-    let typed = typed.split_whitespace().collect::<Vec<_>>().join(" ");
+    // A comma in front of all of it says nothing.
+    let typed = typed.trim_start_matches(|c: char| c.is_whitespace() || c == ',').split_whitespace().collect::<Vec<_>>().join(" ");
     // LaTeX typed on purpose: `{World Health Organization}`.
     if typed.contains(['{', '\\']) && balanced(&typed) {
-        return typed;
+        return latex::retyped("", &typed, false);
     }
     let one = |name: &str| written(&Creator::institution(Some(name.to_string()), ""));
     if typed.chars().all(is_han) {
