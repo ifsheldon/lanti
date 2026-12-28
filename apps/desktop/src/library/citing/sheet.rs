@@ -66,6 +66,8 @@ pub struct Known {
     pub languages: Vec<String>,
     /// Where the project's own `.csl` file is among them, by the path it is named by.
     pub project: Option<usize>,
+    /// Files among the person's styles that can't be read, by name, and why.
+    pub unread: Vec<(String, String)>,
 }
 
 impl Known {
@@ -87,7 +89,8 @@ pub fn known(of: &In) -> Result<Known, String> {
         all.len() - 1
     });
     let by_id = all.iter().enumerate().map(|(i, e)| (e.id.clone(), i)).collect();
-    Ok(Known { all, by_id, languages, project })
+    let unread = styles().unread().into_iter().map(|u| (u.name(), u.why.message)).collect();
+    Ok(Known { all, by_id, languages, project, unread })
 }
 
 /// Numbers and brackets alone: many styles cite so, and it tells none of them from another.

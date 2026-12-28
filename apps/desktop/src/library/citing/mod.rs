@@ -386,7 +386,12 @@ pub(super) fn poll(s: &mut App, tx: &mut Tx) -> bool {
         // By its name: the places are others in the new list.
         let stand = picker::standing(s);
         match r.unwrap_or_else(|e| Err(errors::why(&e))) {
-            Ok(k) => s.library.citing.known = Some(k),
+            Ok(k) => {
+                if s.library.citing.picker.is_some() {
+                    s.library.citing.adding.unread(&k.unread);
+                }
+                s.library.citing.known = Some(k);
+            }
             Err(why) => failed(s, why),
         }
         picker::refresh(s, stand);

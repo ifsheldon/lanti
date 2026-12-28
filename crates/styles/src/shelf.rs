@@ -36,6 +36,27 @@ pub enum Added {
     Same,
 }
 
+/// A file among the person's styles that is none, or can't be read, and why.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unread {
+    pub file: PathBuf,
+    pub why: Error,
+}
+
+impl Unread {
+    /// Its name, without the folder.
+    pub fn name(&self) -> String {
+        self.file.file_name().unwrap_or(self.file.as_os_str()).to_string_lossy().into_owned()
+    }
+
+    fn error(self) -> Error {
+        let name = self.name();
+        self.why.of(&name)
+    }
+}
+
+type Files = Vec<(Entry, String, PathBuf)>;
+
 /// The styles that come with the program and those in the person's folder.
 #[derive(Clone, Debug, Default)]
 pub struct Styles {
@@ -171,18 +192,55 @@ impl Styles {
         Self { own }
     }
 
-    /// The person's own, with their files, by title. A file that isn't a style isn't among them.
-    fn files(&self) -> Vec<(Entry, String, PathBuf)> {
-        let Some(dir) = self.own.as_ref().and_then(|d| std::fs::read_dir(d).ok()) else { return Vec::new() };
-        let paths = dir.filter_map(|e| Some(e.ok()?.path())).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("csl")));
-        let mut all: Vec<(Entry, String, PathBuf)> = paths
-            .filter_map(|p| {
-                let xml = read(&p).ok()?;
-                Some((describe(&xml, &p).ok()?, xml, p))
-            })
-            .collect();
+    /// The person's own, with their files, by title, and the files that couldn't be read, by name.
+    fn look(&self) -> (Files, Vec<Unread>) {
+        let (mut all, mut unread) = (Vec::new(), Vec::new());
+        let Some(folder) = &self.own else { return (all, unread) };
+        let io = |e: &std::io::Error| Error::new("io", self::unread(e));
+        let dir = match std::fs::read_dir(folder) {
+            Ok(d) => d,
+            Err(e) => {
+                // Not there until the first is added.
+                if e.kind() != std::io::ErrorKind::NotFound {
+                    unread.push(Unread { file: folder.clone(), why: io(&e) });
+                }
+                return (all, unread);
+            }
+        };
+        for e in dir {
+            let file = match e {
+                Ok(e) => e.path(),
+                Err(e) => {
+                    unread.push(Unread { file: folder.clone(), why: io(&e) });
+                    continue;
+                }
+            };
+            if !file.extension().is_some_and(|e| e.eq_ignore_ascii_case("csl")) {
+                continue;
+            }
+            match read(&file).map_err(|e| io(&e)).and_then(|xml| Ok((describe(&xml, &file)?, xml))) {
+                Ok((e, xml)) => all.push((e, xml, file)),
+                Err(why) => unread.push(Unread { file, why }),
+            }
+        }
         all.sort_by_key(|(e, ..)| fold(&e.title));
-        all
+        unread.sort_by(|a, b| a.file.cmp(&b.file));
+        (all, unread)
+    }
+
+    fn files(&self) -> Files {
+        self.look().0
+    }
+
+    /// The files among the person's styles that can't be read, for whoever lists the styles to say.
+    pub fn unread(&self) -> Vec<Unread> {
+        self.look().1
+    }
+
+    /// The file that is called `name`, when it is one of those.
+    fn unread_as(&self, name: &str) -> Option<Error> {
+        let called = |u: &Unread| u.file.file_stem().is_some_and(|s| same(&s.to_string_lossy(), name) || format!("{}.csl", s.to_string_lossy()) == file_name(name));
+        self.unread().into_iter().find(called).map(Unread::error)
     }
 
     /// The person's own styles.
@@ -223,6 +281,9 @@ impl Styles {
         if let Some(e) = found.iter().find(|e| fold(&e.title) == folded || e.short.as_deref().is_some_and(|s| fold(s) == folded)) {
             let xml = own.into_iter().find(|(o, ..)| e.own && o.id == e.id).map(|(_, xml, _)| xml);
             return self.ready((*e).clone(), xml);
+        }
+        if let Some(why) = self.unread_as(name) {
+            return Err(why);
         }
         let near: Vec<&str> = found.iter().take(5).map(|e| e.id.as_str()).collect();
         Err(Error::new("no_such_style", if near.is_empty() { format!("there is no style {name}") } else { format!("there is no style {name}; did you mean {}?", near.join(", ")) }))
@@ -328,7 +389,11 @@ impl Styles {
         let found = self.files().into_iter().find(|(e, ..)| same(&e.id, id));
         found.map(|(e, _, p)| (e, p)).ok_or_else(|| {
             let packed = Pack::get().is_ok_and(|p| p.entry(id).is_some());
-            if packed { Error::new("style_comes_with", format!("{id} comes with the program and stays")) } else { Error::new("no_such_style", format!("you have no style {id}")) }
+            if packed {
+                Error::new("style_comes_with", format!("{id} comes with the program and stays"))
+            } else {
+                self.unread_as(id).unwrap_or_else(|| Error::new("no_such_style", format!("you have no style {id}")))
+            }
         })
     }
 }

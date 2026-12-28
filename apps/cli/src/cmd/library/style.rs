@@ -133,6 +133,15 @@ pub struct LibStyleSearchDoc {
     /// How many there are, those past --limit too.
     total: usize,
     styles: Vec<StyleDoc>,
+    /// Of `list`: files among your styles that can't be read as one.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    unread: Vec<UnreadDoc>,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct UnreadDoc {
+    file: String,
+    why: String,
 }
 
 /// `lanti.lib-style-add/1`
@@ -198,9 +207,14 @@ pub fn run(a: &StyleArgs, g: &Global) -> Result<(), Fail> {
     match &a.command {
         StyleCommand::Search(x) => find(x, g),
         StyleCommand::List => {
-            let own = own_styles().own();
-            say(&own.iter().collect::<Vec<_>>(), own.len(), g)?;
-            if own.is_empty() && !g.json {
+            let (own, unread) = (own_styles().own(), own_styles().unread());
+            for u in &unread {
+                warn(format!("{}: {}", u.file.display(), u.why));
+            }
+            let none = own.is_empty() && unread.is_empty();
+            let unread = unread.into_iter().map(|u| UnreadDoc { file: u.file.to_string_lossy().into_owned(), why: u.why.message }).collect();
+            say(&own.iter().collect::<Vec<_>>(), own.len(), unread, g)?;
+            if none && !g.json {
                 note(format!("no styles of your own; `{BIN} lib style search` finds those that come with the program"));
             }
             Ok(())
@@ -211,9 +225,9 @@ pub fn run(a: &StyleArgs, g: &Global) -> Result<(), Fail> {
     }
 }
 
-fn say(styles: &[&Entry], total: usize, g: &Global) -> Result<(), Fail> {
+fn say(styles: &[&Entry], total: usize, unread: Vec<UnreadDoc>, g: &Global) -> Result<(), Fail> {
     if g.json {
-        return print_json(&LibStyleSearchDoc { schema: schema("lib-style-search"), total, styles: styles.iter().map(|e| StyleDoc::from(*e)).collect() });
+        return print_json(&LibStyleSearchDoc { schema: schema("lib-style-search"), total, styles: styles.iter().map(|e| StyleDoc::from(*e)).collect(), unread });
     }
     for e in styles {
         let same = e.parent.as_ref().map(|p| format!("  (same as {p})")).unwrap_or_default();
@@ -229,7 +243,7 @@ fn find(a: &StyleSearchArgs, g: &Global) -> Result<(), Fail> {
     let all = own_styles().all().map_err(failed)?;
     let found = lanti_styles::search(&all, &a.words.join(" "), Filter { kind: a.kind.map(Kind::from), field: a.field.as_deref() });
     let shown = if a.limit == 0 { found.len() } else { a.limit.min(found.len()) };
-    say(found.get(..shown).unwrap_or_default(), found.len(), g)?;
+    say(found.get(..shown).unwrap_or_default(), found.len(), Vec::new(), g)?;
     if found.is_empty() { Err(Fail { reported: g.json, ..Fail::of("no_match", "no style has that name") }) } else { Ok(()) }
 }
 

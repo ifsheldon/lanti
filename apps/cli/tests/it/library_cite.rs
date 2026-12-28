@@ -161,6 +161,14 @@ fn a_style_of_ones_own() {
     // Taken, it would be among one's own and never read.
     std::fs::write(p.join("huge.csl"), style("x").replace("example.org/mine", "example.org/huge") + &" ".repeat(8 << 20)).unwrap();
     assert!(!lib(&p, &root, &["style", "add", "huge.csl"]).status.success() && !ok(&p, &root, &["style", "list"]).contains("huge"));
+    // One put there by hand that can't be read was passed over without a word, and then "no style cut".
+    let own = std::fs::read_dir(root.join("config")).unwrap().flatten().map(|e| e.path().join("styles")).find(|d| d.is_dir()).unwrap();
+    std::fs::write(own.join("cut.csl"), style("x").get(..200).unwrap()).unwrap();
+    let o = lib(&p, &root, &["style", "list"]);
+    assert!(o.status.success() && String::from_utf8_lossy(&o.stderr).contains("cut.csl: "), "{}", String::from_utf8_lossy(&o.stderr));
+    let o = lib(&p, &root, &["cite", "he2016", "--style", "cut"]);
+    let said = String::from_utf8_lossy(&o.stderr).into_owned();
+    assert!(!o.status.success() && said.contains("cut.csl: ") && !said.contains("did you mean"), "{said}");
     assert_eq!(lib(&p, &root, &["style", "remove", "apa"]).status.code(), Some(2), "it comes with the program");
 }
 

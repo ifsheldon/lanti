@@ -33,6 +33,8 @@ enum Came {
     /// `gone`: its id, when no style that comes with the app has it.
     Removed { title: String, gone: Option<String> },
     NotRemoved { title: String, why: String },
+    /// A file that was there already and can't be read.
+    Unread { file: String, why: String },
 }
 
 /// Something to be done with a style of the person's own.
@@ -50,6 +52,8 @@ pub struct Adding {
     said: Vec<Came>,
     /// A style is being dragged over the picker.
     pub over: bool,
+    /// Files said to be unreadable since the picker opened: once is enough.
+    told: Vec<(String, String)>,
 }
 
 impl Adding {
@@ -69,6 +73,14 @@ impl Adding {
             self.said.remove(i);
         }
         self.said.retain(|c| !c.plain());
+    }
+
+    /// The styles were read, and these files couldn't be.
+    pub fn unread(&mut self, files: &[(String, String)]) {
+        self.said.retain(|c| !matches!(c, Came::Unread { .. }));
+        for (file, why) in files.iter().filter(|f| !self.told.contains(f)) {
+            self.said.push(Came::Unread { file: file.clone(), why: why.clone() });
+        }
     }
 
     fn want(&mut self, all: impl IntoIterator<Item = Todo>) {
@@ -91,7 +103,8 @@ impl Adding {
         let order = |c: &Came| match c {
             Came::Asks { .. } => 0,
             Came::Refused { .. } | Came::NotRemoved { .. } => 1,
-            c if c.plain() => 3,
+            Came::Unread { .. } => 3,
+            c if c.plain() => 4,
             _ => 2,
         };
         self.said.iter().enumerate().min_by_key(|(_, c)| order(c)).map(|(i, _)| i)
@@ -100,6 +113,9 @@ impl Adding {
     /// The one that shows is done with; what went well is, all at once.
     fn settle(&mut self) -> Option<Came> {
         let shown = self.first().map(|i| self.said.remove(i))?;
+        if let Came::Unread { file, why } = &shown {
+            self.told.push((file.clone(), why.clone()));
+        }
         if shown.plain() {
             self.said.clear();
         }
@@ -225,6 +241,9 @@ pub fn poll(s: &mut App) -> bool {
 pub fn closed(s: &mut App) {
     let a = &mut s.library.citing.adding;
     a.over = false;
+    a.told.clear();
+    // It is said again when the styles are looked at again.
+    a.said.retain(|c| !matches!(c, Came::Unread { .. }));
     if let Some(shown) = a.first() {
         a.said.remove(shown);
     }
@@ -250,6 +269,7 @@ fn tell(s: &mut App) {
                 Came::Asks { file, .. } => (name_of(&file), t::library_style_couldnt_add(name_of(&file)), format!("{words} {}", t::library_style_replace_about())),
                 Came::Refused { file, why } => (file, words, why),
                 Came::NotRemoved { title, why } => (title, words, why),
+                Came::Unread { file, why } => (file, words, why),
                 Came::Added { .. } | Came::Removed { .. } => return None,
             })
         })
@@ -295,7 +315,7 @@ impl Came {
         match self {
             Came::Added { doubts, .. } => doubts.is_empty(),
             Came::Removed { .. } => true,
-            Came::Asks { .. } | Came::Refused { .. } | Came::NotRemoved { .. } => false,
+            Came::Asks { .. } | Came::Refused { .. } | Came::NotRemoved { .. } | Came::Unread { .. } => false,
         }
     }
 
@@ -309,6 +329,7 @@ impl Came {
             Came::Removed { title, .. } if cfg!(windows) => t::library_style_removed_recycle(title),
             Came::Removed { title, .. } => t::library_style_removed(title),
             Came::NotRemoved { title, .. } => t::library_style_couldnt_remove(title),
+            Came::Unread { file, why } => t::cant_read(file, why),
         }
     }
 
@@ -321,7 +342,7 @@ impl Came {
             }),
             Came::Asks { .. } => Some(t::library_style_replace_about().to_owned()),
             Came::Refused { why, .. } | Came::NotRemoved { why, .. } => Some(why.clone()),
-            Came::Removed { .. } => None,
+            Came::Removed { .. } | Came::Unread { .. } => None,
         }
     }
 }
@@ -333,7 +354,7 @@ pub fn card(a: &Adding, k: &Kit) -> Option<El> {
     let asks = matches!(came, Came::Asks { .. });
     let (sign, sign_ink, ink) = match came {
         Came::Added { .. } | Came::Removed { .. } => (&ic::CHECK, tk.success, tk.text_strong),
-        Came::Asks { .. } => (&ic::WARNING, tk.warning, tk.text_strong),
+        Came::Asks { .. } | Came::Unread { .. } => (&ic::WARNING, tk.warning, tk.text_strong),
         Came::Refused { .. } | Came::NotRemoved { .. } => (&ic::WARNING, tk.danger, tk.danger),
     };
     // Only once nothing else is left to be said of any.
