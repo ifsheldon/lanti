@@ -29,9 +29,11 @@
 - 装 Tart：`brew install openai/tools/softnet openai/tools/tart`（两个都要写，Homebrew 只信任点名的），再给 Softnet 它要的权限（以 root 启动，才能过滤网络）。升级 Softnet 之后要重新给，脚本会说命令。
 - 下载镜像：约 70 GB，在磁盘上最多占 140 GB。命令由脚本给出。
 
-**Linux，现在是 DGX Spark：** 编译 Windows 的两份和试用版，不碰密钥；打包、试装、签名和部署仍在 GitHub。它的脚本还没有合进来（[发布计划](../plans/release.md)）。
+**Linux，现在是 DGX Spark**（`scripts/build-on-this-linux.sh`）：编译 Windows 的两份和试用版，不碰密钥；打包、试装、签名和部署仍在 GitHub。
 
-- 理由：2026-12-28 量过，Windows x64 在 GitHub 上编译要 31 到 49 分钟，在 Spark 上约 8 分钟；试用版在 GitHub 上 22 到 40 分钟，在 Spark 上 8.7 分钟。Windows 是整个发布里最慢的，决定要等多久。
+- `release --draft` 开始一次发布并留草稿，其中 Windows 在这台机器上编译。Mac 也用自己的时候，它这边运行 `windows`，把它给出的标签交给 Mac 的脚本（`--windows`）。`trial` 编译试用版。
+- 第一次用之前先运行 `prepare`，以后每 80 天一次：它装一份 Windows，约 30 分钟，占 17.5 GB，每台机器都从这一份复制。那是微软的评估版，90 天后不能用。
+- 理由：2026-12-28 量过，从克隆代码到编完，Windows 的两份一起编要 16 分钟，GitHub 上 x64 一份就要 31 到 49 分钟；试用版要 12 分 40 秒，GitHub 上 22 到 40 分钟。Windows 是整个发布里最慢的，决定要等多久。
 - Linux 的包不搬：应用、命令行、静态的命令行在 GitHub 上同时编，最慢的约 20 分钟，和其余的差不多。
 
 ## 3. 演练更新

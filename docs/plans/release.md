@@ -9,7 +9,7 @@
 
 ## 2. 还没做的
 
-- [ ] 在自己的 Linux 机器上编译 Windows 版和试用版的脚本（`scripts/build-on-this-linux.sh`）合进来。它写好了，在 Spark 的本地分支上；工作流和 Mac 的脚本已经会用它给出的标签。先要所有者同意给那台机器注册一次性的 runner。
+- [ ] 在自己的 Linux 机器上编译（`scripts/build-on-this-linux.sh`）还没接过 GitHub 的任务，只对着一个替身试过。第一次用，要所有者同意给那台机器注册一次性的 runner。
 
 ## 3. 还没试过的
 
