@@ -83,7 +83,7 @@ fn what_zotero_gets_wrong_is_right() {
         ("\"What is it?\" and other questions", "‘What Is It?’ and Other Questions."),
         ("DEEP LEARNING IN THE UK: A REVIEW OF DNA", "Deep Learning in the UK: A Review of DNA."),
         ("HIV AIDS", "HIV AIDS."),
-        ("Using the t-test and an on-demand, state-of-the-art k-means", "Using the t-Test and an On-Demand, State-of-the-Art k-Means."),
+        ("Using the t-test, an à-la-carte menu and on-demand, state-of-the-art k-means", "Using the t-Test, an À-La-Carte Menu and On-Demand, State-of-the-Art k-Means."),
     ];
     for (i, (title, _)) in titles.iter().enumerate() {
         entry(&format!("t{i}"), "article", &format!("title = {{{title}}},\n  journal = {{Nature}}"));
@@ -316,14 +316,14 @@ fn names_and_dates_survive() {
         ("b", "author = {Smith, J.}, year = {2020}"),
         ("c", "author = {van der Maaten, Laurens and King, Jr., Martin Luther}, year = {-44}"),
         ("d", "author = {Doe, J. and others}, number = {TR-12}, year = {2020}, month = jun, datetext = {May 2020}"),
-        ("e", "author = {Martin Luther King Jr. and Davis III, Sammy}, date = {20050315}"),
+        ("e", "author = {Martin Luther King Jr. and Davis III, Sammy and Robert Downey, Jr.}, date = {20050315}"),
     ] {
         put(&p, &format!("refs/{key}"), &[("ref.bib", &format!("@phdthesis{{{key}, title = {{T}}, {fields}}}\n"))]);
     }
     assert!(ok(&p, &root, &["cite", "a", "b", "--style", "modern-language-association"]).contains("J. Smith"));
     assert!(ok(&p, &root, &["cite", "--bibliography", "d", "--style", "apa"]).contains("Doe, J. et al. (2020)"));
-    assert!(ok(&p, &root, &["cite", "--bibliography", "e", "--style", "apa"]).contains("King, M. L., Jr., & Davis, S., III. (2005)"));
-    assert!(ok(&p, &root, &["list"]).contains("2005  King and Davis"));
+    assert!(ok(&p, &root, &["cite", "--bibliography", "e", "--style", "apa"]).contains("King, M. L., Jr., Davis, S., III, & Downey, R., Jr. (2005)"));
+    assert!(ok(&p, &root, &["list"]).contains("2005  King et al."));
     let json = ok(&p, &root, &["bib", "c", "--to", "csl-json", "--strict"]);
     std::fs::write(p.join("c.json"), json).unwrap();
     let back = ok(&p, &root, &["file", "convert", "c.json", "--to", "bibtex"]);

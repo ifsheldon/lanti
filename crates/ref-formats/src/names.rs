@@ -218,6 +218,11 @@ fn person(name: &str) -> Person {
             }
         }
         2 => {
+            // `Robert Downey, Jr.`, whose first name BibTeX takes to be `Jr.`. `II` and `IV` may be
+            // initials here.
+            if is_suffix(sections[1]) && !matches!(sections[1], "II" | "IV") {
+                return Person { suffix: sections[1].to_string(), ..person(sections[0]) };
+            }
             // `King Jr., Martin Luther`.
             let mut ws = words(sections[0]);
             let suffix = pop_suffix(&mut ws, 1).unwrap_or_default();

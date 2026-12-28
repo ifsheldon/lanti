@@ -414,7 +414,7 @@ fn leads(p: &Pieces, i: usize) -> bool {
 
 /// Words that begin with a letter by itself; so does any with an `e` (`e-learning`). Another letter before
 /// a hyphen is a sign and stays: `t-test`, `p-value`, `k-means`.
-const LETTERED: [(&str, &str); 5] = [("a", "priori"), ("a", "posteriori"), ("t", "shirt"), ("u", "turn"), ("x", "ray")];
+const LETTERED: [(&str, &str); 6] = [("a", "priori"), ("a", "posteriori"), ("t", "shirt"), ("u", "turn"), ("x", "ray"), ("à", "la")];
 
 /// The text at `i`, the letter that a word such as `x-ray` begins with a capital.
 fn lettered(p: &Pieces, i: usize) -> String {
