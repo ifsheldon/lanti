@@ -34,6 +34,8 @@ const KEY: &str = "library.stay-in-background";
 /// In `state.json`: whether the system was last asked to start it at login. It's asked again only
 /// when the setting changes: what the person then does in the system's own settings stands.
 const ASKED: &str = "stays-at-login";
+/// And the program it was to start, which may have moved since: an AppImage's name has its version.
+const ASKED_FOR: &str = "stays-at-login-program";
 /// Files in the app's state folder.
 const LOCK: &str = "running.lock";
 const MARK: &str = "staying";
@@ -319,15 +321,23 @@ fn login_item() -> LoginItemOptions {
     LoginItemOptions::new().app_id(crate::brand::BUNDLE_ID).display_name(crate::brand::NAME).arg(ARG).macos_agent_plist(format!("{}.stay.plist", crate::brand::BUNDLE_ID))
 }
 
+/// Whether the system starts another file than this one, which has moved since it was `asked_for`. An entry
+/// that the person has switched off there stays as it is: writing it again would switch it on. macOS finds
+/// the program in the bundle (`scripts/bundle-macos.sh`).
+fn moved(asked_for: Option<PathBuf>) -> bool {
+    cfg!(not(target_os = "macos")) && asked_for != *PROGRAM && login_item::status_with(&login_item()) == LoginItemStatus::Enabled
+}
+
 /// Asks the system to start it at login, or not to any more, when the setting isn't what was last
-/// asked for. Blocks.
+/// asked for or the program has moved. Blocks.
 fn register() {
     let on = enabled();
-    if crate::config::state().get::<bool>(ASKED).unwrap_or(false) != on {
+    let mut state = crate::config::state();
+    if state.get::<bool>(ASKED).unwrap_or(false) != on || (on && moved(state.get(ASKED_FOR))) {
         let done = login_item::set_enabled_with(on, &login_item()).map_err(|e| e.to_string());
         match &done {
             Ok(_) => {
-                if let Err(e) = crate::config::state().set(ASKED, &on) {
+                if let Err(e) = state.set(ASKED_FOR, &*PROGRAM).and_then(|()| state.set(ASKED, &on)) {
                     tracing::warn!("couldn't keep what was asked of the system: {e}");
                 }
             }
