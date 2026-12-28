@@ -142,7 +142,7 @@ pub enum LibCommand {
     Shelf(list::ShelfArgs),
     /// Everything about one item: clean bibliographic fields, tags, attachments and whether each is on disk, annotations, the paths of its files.
     Show(show::ShowArgs),
-    /// Search titles, authors, year, venue, tags and keys (every word must match; case and accents ignored).
+    /// Search titles, authors, editors, year, venue, publisher, tags and keys (every word must match; case and accents ignored).
     Search(list::SearchArgs),
     /// Report every problem in the project, each with a stable code; exits 1 when there are errors.
     Check(check::CheckArgs),
@@ -154,7 +154,7 @@ pub enum LibCommand {
     Style(style::StyleArgs),
     /// Rename an item's citation key: its folder, the files named after it, the BibTeX key, lock.toml and the annotations' file names, together.
     Rename(rename::RenameArgs),
-    /// Add papers: PDFs (recognised and resolved online), DOIs, arXiv ids, ISBNs, URLs of PDFs, BibTeX. A paper the project has already is reported, not added again.
+    /// Add papers: PDFs (recognised and resolved online), DOIs, arXiv ids, ISBNs, URLs of PDFs, reference files (BibTeX, RIS and the rest). A paper the project has already is reported, not added again.
     Add(ingest::AddArgs),
     /// Download the files lock.toml lists that aren't on disk, and check their hashes.
     Fetch(ingest::FetchArgs),
