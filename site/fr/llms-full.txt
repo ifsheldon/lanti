@@ -300,7 +300,7 @@ La bibliothèque a trois parties : les collections et les étiquettes à gauche
 
 Les collections sont des dossiers, et peuvent en contenir d’autres.
 
-- **En créer une :** faites un clic droit à gauche et choisissez « Nouvelle collection ».
+- **En créer une :** cliquez sur + à côté de « Collections », à gauche. Pour en créer une dans une autre, faites un clic droit sur celle-ci et choisissez « Nouvelle collection ».
 - **Y mettre des articles :** glissez-les de la liste sur la collection, ou coupez-les et collez-les.
 - **En retirer des articles :** faites un clic droit sur un article et choisissez « Retirer de “…” ». Il reste dans la bibliothèque, mais plus dans cette collection.
 
@@ -356,7 +356,7 @@ Cliquez sur un en-tête pour trier, et glissez-le pour déplacer la colonne.
 
 ### Détails
 
-Cliquez sur un champ pour le modifier. Il est enregistré dès que vous avez fini. Faites un clic droit sur le nom d’un champ pour choisir ceux qui s’affichent.
+Cliquez sur un champ pour le modifier, y compris sur le résumé. Vous écrivez du texte ordinaire, et Lanti se charge du BibTeX. Le champ est enregistré dès que vous avez fini. Faites un clic droit sur le nom d’un champ pour choisir ceux qui s’affichent. La référence, tout en haut, peut aussi être masquée.
 
 Quand plusieurs articles sont sélectionnés (clic avec Shift, ou avec ⌘/Ctrl), vous pouvez copier d’un coup leur BibTeX, leurs clés de citation ou leur bibliographie, les exporter, les étiqueter ou les marquer comme lus.
 
@@ -546,7 +546,7 @@ Une clé peut contenir des lettres, des chiffres, `_`, `-` et `.`, et commence p
 
 Modifiez-les dans les détails, ou ouvrez `ref.bib` dans le dossier de l’élément avec n’importe quel éditeur. Lanti ne remplace pas vos modifications par ce qu’il trouve en ligne.
 
-Dans un titre, mettez entre accolades les mots qui doivent garder leurs majuscules, comme `{BERT}`. C’est la règle de BibTeX.
+Dans les détails, vous écrivez du texte ordinaire, tel qu’il s’affiche. Lanti ajoute ce qu’il faut à BibTeX : des accolades autour des mots qui doivent garder leurs majuscules, comme `{BERT}`, et une barre oblique inverse devant des signes tels que `&` et `%`. Ce que vous ne modifiez pas reste écrit comme avant.
 
 ## Styles de citation
 

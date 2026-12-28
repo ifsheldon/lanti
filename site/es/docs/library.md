@@ -6,7 +6,7 @@ La biblioteca tiene tres partes: las colecciones y etiquetas a la izquierda, la 
 
 Las colecciones son carpetas y pueden ir unas dentro de otras.
 
-- **Crear una:** haz clic derecho a la izquierda y elige «Nueva colección».
+- **Crear una:** pulsa + junto a «Colecciones», a la izquierda. Para crearla dentro de otra, haz clic derecho en esa otra y elige «Nueva colección».
 - **Poner artículos en ella:** arrástralos desde la lista hasta la colección, o córtalos y pégalos.
 - **Sacar artículos:** haz clic derecho en un artículo y elige «Quitar de “…”». Sigue en la biblioteca, solo que ya no en esa colección.
 
@@ -62,7 +62,7 @@ Haz clic en un encabezado para ordenar, y arrástralo para mover la columna.
 
 ## Detalles {#details}
 
-Haz clic en cualquier campo para cambiarlo. Se guarda en cuanto terminas. Haz clic derecho en el nombre de un campo para elegir cuáles se muestran.
+Haz clic en cualquier campo para cambiarlo, también en el resumen. Escribes texto normal, y Lanti se encarga del BibTeX. Se guarda en cuanto terminas. Haz clic derecho en el nombre de un campo para elegir cuáles se muestran. La referencia de arriba también se puede ocultar.
 
 Con varios artículos seleccionados (clic con Shift, o con ⌘/Ctrl), puedes copiar a la vez su BibTeX, sus claves de cita o su bibliografía, exportarlos, etiquetarlos o marcarlos como leídos.
 

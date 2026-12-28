@@ -82,4 +82,4 @@ A key can have letters, digits, `_`, `-` and `.`, and starts with a letter or di
 
 Edit them in the details, or open `ref.bib` in the item’s folder with any editor. Lanti doesn’t overwrite your changes with what it finds online.
 
-Put words in a title that must keep their capitals in braces, as in `{BERT}`. That’s how BibTeX does it.
+In the details you type plain text, just as it shows. Lanti adds what BibTeX needs: braces around words that must keep their capitals, such as `{BERT}`, and a backslash before signs like `&` and `%`. What you don’t change stays as it was written.

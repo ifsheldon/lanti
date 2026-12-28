@@ -82,4 +82,4 @@ Ein Schlüssel kann Buchstaben, Ziffern, `_`, `-` und `.` enthalten und beginnt 
 
 Ändere sie in den Details, oder öffne `ref.bib` im Ordner des Eintrags mit einem beliebigen Editor. Was Lanti online findet, überschreibt deine Änderungen nicht.
 
-Wörter im Titel, deren Großbuchstaben erhalten bleiben müssen, setzt du in geschweifte Klammern, zum Beispiel `{BERT}`. So ist es in BibTeX üblich.
+In den Details schreibst du ganz normalen Text, so wie er zu sehen ist. Was BibTeX braucht, ergänzt Lanti: geschweifte Klammern um Wörter, deren Großbuchstaben erhalten bleiben müssen, zum Beispiel `{BERT}`, und einen Backslash vor Zeichen wie `&` und `%`. Was du nicht änderst, bleibt so geschrieben, wie es war.

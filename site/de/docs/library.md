@@ -6,7 +6,7 @@ Die Bibliothek hat drei Teile: links Sammlungen und Schlagwörter, in der Mitte 
 
 Sammlungen sind Ordner und können ineinander liegen.
 
-- **Anlegen:** Klicke links mit der rechten Maustaste und wähle „Neue Sammlung“.
+- **Anlegen:** Klicke links neben „Sammlungen“ auf +. Soll sie in einer anderen liegen, klicke mit der rechten Maustaste auf diese und wähle „Neue Sammlung“.
 - **Artikel hineinlegen:** Zieh sie aus der Liste auf die Sammlung, oder schneide sie aus und füge sie dort ein.
 - **Artikel herausnehmen:** Klicke mit der rechten Maustaste auf einen Artikel und wähle „Aus ‚…‘ entfernen“. Er bleibt in der Bibliothek, nur nicht in dieser Sammlung.
 
@@ -62,7 +62,7 @@ Ein Klick auf den Spaltenkopf sortiert, durch Ziehen verschiebst du die Spalte.
 
 ## Details {#details}
 
-Klicke auf ein Feld, um es zu ändern. Gespeichert wird, sobald du fertig bist. Klicke mit der rechten Maustaste auf einen Feldnamen, um zu wählen, welche Felder zu sehen sind.
+Klicke auf ein Feld, um es zu ändern, auch auf die Zusammenfassung. Du schreibst ganz normalen Text, und Lanti macht BibTeX daraus. Gespeichert wird, sobald du fertig bist. Klicke mit der rechten Maustaste auf einen Feldnamen, um zu wählen, welche Felder zu sehen sind. Auch die Literaturangabe ganz oben lässt sich ausblenden.
 
 Sind mehrere Artikel ausgewählt (Klick mit gedrückter Umschalttaste oder mit ⌘/Ctrl), kannst du ihr BibTeX, ihre Zitierschlüssel oder ihre Literaturangaben zusammen kopieren, sie exportieren, mit Schlagwörtern versehen oder als gelesen markieren.
 

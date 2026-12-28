@@ -82,4 +82,4 @@ Uma chave pode ter letras, dígitos, `_`, `-` e `.`, e começa com uma letra ou 
 
 Altere-os nos detalhes, ou abra o `ref.bib` da pasta do item em qualquer editor. O Lanti não substitui suas alterações pelo que encontra na internet.
 
-No título, ponha entre chaves as palavras que precisam manter as maiúsculas, como em `{BERT}`. É assim que o BibTeX funciona.
+Nos detalhes, você digita texto comum, do jeito que aparece. O Lanti acrescenta o que o BibTeX exige: chaves nas palavras que precisam manter as maiúsculas, como `{BERT}`, e uma barra invertida antes de sinais como `&` e `%`. O que você não altera continua escrito como estava.

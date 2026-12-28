@@ -82,4 +82,4 @@ Kunci boleh berisi huruf, angka, `_`, `-`, dan `.`, serta harus diawali huruf at
 
 Edit di bagian detail, atau buka `ref.bib` di folder item dengan editor apa pun. Lanti tidak menimpa perubahan Anda dengan data yang ditemukannya di internet.
 
-Kata dalam judul yang huruf besarnya harus dipertahankan perlu diapit kurung kurawal, seperti `{BERT}`. Begitulah aturan di BibTeX.
+Di bagian detail, Anda mengetik teks biasa, persis seperti yang terlihat. Lanti menambahkan yang diperlukan BibTeX: kurung kurawal pada kata yang huruf besarnya harus dipertahankan, seperti `{BERT}`, dan garis miring terbalik sebelum tanda seperti `&` dan `%`. Yang tidak Anda ubah tetap tertulis seperti semula.

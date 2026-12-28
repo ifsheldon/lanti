@@ -82,4 +82,4 @@ Une clé peut contenir des lettres, des chiffres, `_`, `-` et `.`, et commence p
 
 Modifiez-les dans les détails, ou ouvrez `ref.bib` dans le dossier de l’élément avec n’importe quel éditeur. Lanti ne remplace pas vos modifications par ce qu’il trouve en ligne.
 
-Dans un titre, mettez entre accolades les mots qui doivent garder leurs majuscules, comme `{BERT}`. C’est la règle de BibTeX.
+Dans les détails, vous écrivez du texte ordinaire, tel qu’il s’affiche. Lanti ajoute ce qu’il faut à BibTeX : des accolades autour des mots qui doivent garder leurs majuscules, comme `{BERT}`, et une barre oblique inverse devant des signes tels que `&` et `%`. Ce que vous ne modifiez pas reste écrit comme avant.

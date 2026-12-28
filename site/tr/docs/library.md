@@ -6,7 +6,7 @@ Kitaplık üç bölümden oluşur: solda koleksiyonlar ve etiketler, ortada maka
 
 Koleksiyonlar birer klasördür ve iç içe olabilir.
 
-- **Oluşturmak için:** Sol tarafta sağ tıklayıp “Yeni koleksiyon”u seçin.
+- **Oluşturmak için:** Soldaki “Koleksiyonlar”ın yanındaki + düğmesine basın. Başka bir koleksiyonun içinde oluşturmak için ona sağ tıklayıp “Yeni koleksiyon”u seçin.
 - **Makale koymak için:** Makaleleri listeden koleksiyonun üzerine sürükleyin ya da kesip yapıştırın.
 - **Makale çıkarmak için:** Makaleye sağ tıklayıp “‘…’ koleksiyonundan çıkar”ı seçin. Makale kitaplıkta kalır, yalnızca bu koleksiyondan çıkar.
 
@@ -62,7 +62,7 @@ Sıralamak için başlığı tıklayın, sütunu taşımak için sürükleyin.
 
 ## Ayrıntılar {#details}
 
-Değiştirmek istediğiniz alanı tıklayın. İşiniz biter bitmez kaydedilir. Hangi alanların görüneceğini seçmek için bir alanın adına sağ tıklayın.
+Değiştirmek istediğiniz alanı tıklayın; özet de değiştirilebilir. Siz düz metin yazarsınız, BibTeX’i Lanti hazırlar. İşiniz biter bitmez kaydedilir. Hangi alanların görüneceğini seçmek için bir alanın adına sağ tıklayın. En üstteki kaynak da gizlenebilir.
 
 Birkaç makale seçiliyken (Shift ile veya ⌘/Ctrl ile tıklayarak) BibTeX’lerini, atıf anahtarlarını veya kaynakçalarını birlikte kopyalayabilir, makaleleri dışa aktarabilir, etiketleyebilir ya da okundu olarak işaretleyebilirsiniz.
 

@@ -300,7 +300,7 @@ Die Bibliothek hat drei Teile: links Sammlungen und Schlagwörter, in der Mitte 
 
 Sammlungen sind Ordner und können ineinander liegen.
 
-- **Anlegen:** Klicke links mit der rechten Maustaste und wähle „Neue Sammlung“.
+- **Anlegen:** Klicke links neben „Sammlungen“ auf +. Soll sie in einer anderen liegen, klicke mit der rechten Maustaste auf diese und wähle „Neue Sammlung“.
 - **Artikel hineinlegen:** Zieh sie aus der Liste auf die Sammlung, oder schneide sie aus und füge sie dort ein.
 - **Artikel herausnehmen:** Klicke mit der rechten Maustaste auf einen Artikel und wähle „Aus ‚…‘ entfernen“. Er bleibt in der Bibliothek, nur nicht in dieser Sammlung.
 
@@ -356,7 +356,7 @@ Ein Klick auf den Spaltenkopf sortiert, durch Ziehen verschiebst du die Spalte.
 
 ### Details
 
-Klicke auf ein Feld, um es zu ändern. Gespeichert wird, sobald du fertig bist. Klicke mit der rechten Maustaste auf einen Feldnamen, um zu wählen, welche Felder zu sehen sind.
+Klicke auf ein Feld, um es zu ändern, auch auf die Zusammenfassung. Du schreibst ganz normalen Text, und Lanti macht BibTeX daraus. Gespeichert wird, sobald du fertig bist. Klicke mit der rechten Maustaste auf einen Feldnamen, um zu wählen, welche Felder zu sehen sind. Auch die Literaturangabe ganz oben lässt sich ausblenden.
 
 Sind mehrere Artikel ausgewählt (Klick mit gedrückter Umschalttaste oder mit ⌘/Ctrl), kannst du ihr BibTeX, ihre Zitierschlüssel oder ihre Literaturangaben zusammen kopieren, sie exportieren, mit Schlagwörtern versehen oder als gelesen markieren.
 
@@ -546,7 +546,7 @@ Ein Schlüssel kann Buchstaben, Ziffern, `_`, `-` und `.` enthalten und beginnt 
 
 Ändere sie in den Details, oder öffne `ref.bib` im Ordner des Eintrags mit einem beliebigen Editor. Was Lanti online findet, überschreibt deine Änderungen nicht.
 
-Wörter im Titel, deren Großbuchstaben erhalten bleiben müssen, setzt du in geschweifte Klammern, zum Beispiel `{BERT}`. So ist es in BibTeX üblich.
+In den Details schreibst du ganz normalen Text, so wie er zu sehen ist. Was BibTeX braucht, ergänzt Lanti: geschweifte Klammern um Wörter, deren Großbuchstaben erhalten bleiben müssen, zum Beispiel `{BERT}`, und einen Backslash vor Zeichen wie `&` und `%`. Was du nicht änderst, bleibt so geschrieben, wie es war.
 
 ## Zitierstile
 

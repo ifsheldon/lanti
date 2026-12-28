@@ -6,7 +6,7 @@ La libreria ha tre parti: raccolte e tag a sinistra, l’elenco degli articoli a
 
 Le raccolte sono cartelle e possono stare una dentro l’altra.
 
-- **Crearne una:** fai clic destro a sinistra e scegli “Nuova raccolta”.
+- **Crearne una:** fai clic su + accanto a “Raccolte”, a sinistra. Per crearne una dentro un’altra, fai clic destro su quest’ultima e scegli “Nuova raccolta”.
 - **Metterci articoli:** trascinali dall’elenco sulla raccolta, oppure tagliali e incollali.
 - **Togliere articoli:** fai clic destro su un articolo e scegli “Rimuovi da ‘…’”. L’articolo resta nella libreria, ma non più in questa raccolta.
 
@@ -62,7 +62,7 @@ Fai clic su un’intestazione per ordinare, trascinala per spostare la colonna.
 
 ## Dettagli {#details}
 
-Fai clic su un campo qualsiasi per modificarlo. Viene salvato appena hai finito. Fai clic destro sul nome di un campo per scegliere quali mostrare.
+Fai clic su un campo qualsiasi per modificarlo, anche sull’abstract. Scrivi testo normale: al BibTeX pensa Lanti. Viene salvato appena hai finito. Fai clic destro sul nome di un campo per scegliere quali mostrare. Anche il riferimento in alto si può nascondere.
 
 Se selezioni più articoli (con Shift e clic, o ⌘/Ctrl e clic), puoi copiarne insieme il BibTeX, le chiavi di citazione o la bibliografia, esportarli, assegnare loro dei tag oppure segnarli come letti.
 

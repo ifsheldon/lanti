@@ -300,7 +300,7 @@ Kitaplık üç bölümden oluşur: solda koleksiyonlar ve etiketler, ortada maka
 
 Koleksiyonlar birer klasördür ve iç içe olabilir.
 
-- **Oluşturmak için:** Sol tarafta sağ tıklayıp “Yeni koleksiyon”u seçin.
+- **Oluşturmak için:** Soldaki “Koleksiyonlar”ın yanındaki + düğmesine basın. Başka bir koleksiyonun içinde oluşturmak için ona sağ tıklayıp “Yeni koleksiyon”u seçin.
 - **Makale koymak için:** Makaleleri listeden koleksiyonun üzerine sürükleyin ya da kesip yapıştırın.
 - **Makale çıkarmak için:** Makaleye sağ tıklayıp “‘…’ koleksiyonundan çıkar”ı seçin. Makale kitaplıkta kalır, yalnızca bu koleksiyondan çıkar.
 
@@ -356,7 +356,7 @@ Sıralamak için başlığı tıklayın, sütunu taşımak için sürükleyin.
 
 ### Ayrıntılar
 
-Değiştirmek istediğiniz alanı tıklayın. İşiniz biter bitmez kaydedilir. Hangi alanların görüneceğini seçmek için bir alanın adına sağ tıklayın.
+Değiştirmek istediğiniz alanı tıklayın; özet de değiştirilebilir. Siz düz metin yazarsınız, BibTeX’i Lanti hazırlar. İşiniz biter bitmez kaydedilir. Hangi alanların görüneceğini seçmek için bir alanın adına sağ tıklayın. En üstteki kaynak da gizlenebilir.
 
 Birkaç makale seçiliyken (Shift ile veya ⌘/Ctrl ile tıklayarak) BibTeX’lerini, atıf anahtarlarını veya kaynakçalarını birlikte kopyalayabilir, makaleleri dışa aktarabilir, etiketleyebilir ya da okundu olarak işaretleyebilirsiniz.
 
@@ -546,7 +546,7 @@ Anahtarda harf, rakam, `_`, `-` ve `.` bulunabilir; anahtar harf veya rakamla ba
 
 Bilgileri ayrıntılar bölümünde düzenleyin ya da öğenin klasöründeki `ref.bib` dosyasını istediğiniz düzenleyiciyle açın. Lanti, internette bulduklarını değişikliklerinizin üzerine yazmaz.
 
-Başlıkta büyük harfleri korunması gereken sözcükleri `{BERT}` örneğindeki gibi süslü ayraç içine alın. BibTeX’in kuralı budur.
+Ayrıntılar bölümünde, göründüğü gibi düz metin yazarsınız. BibTeX’in gerektirdiklerini Lanti ekler: büyük harfleri korunması gereken sözcükleri `{BERT}` örneğindeki gibi süslü ayraç içine alır, `&` ve `%` gibi işaretlerin önüne ters eğik çizgi koyar. Değiştirmedikleriniz eskiden yazıldığı gibi kalır.
 
 ## Atıf stilleri
 

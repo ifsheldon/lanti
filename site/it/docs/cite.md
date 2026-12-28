@@ -82,4 +82,4 @@ Una chiave può contenere lettere, cifre, `_`, `-` e `.`, e inizia con una lette
 
 Modificali nei dettagli, oppure apri `ref.bib` nella cartella dell’elemento con un editor qualsiasi. Lanti non sovrascrive le tue modifiche con quello che trova online.
 
-Nei titoli, metti tra parentesi graffe le parole che devono mantenere le maiuscole, come in `{BERT}`. È la regola di BibTeX.
+Nei dettagli scrivi testo normale, così come lo vedi. Lanti aggiunge quello che serve a BibTeX: parentesi graffe attorno alle parole che devono mantenere le maiuscole, come `{BERT}`, e una barra rovesciata davanti a segni come `&` e `%`. Quello che non modifichi resta scritto com’era.

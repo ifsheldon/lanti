@@ -82,4 +82,4 @@ Anahtarda harf, rakam, `_`, `-` ve `.` bulunabilir; anahtar harf veya rakamla ba
 
 Bilgileri ayrıntılar bölümünde düzenleyin ya da öğenin klasöründeki `ref.bib` dosyasını istediğiniz düzenleyiciyle açın. Lanti, internette bulduklarını değişikliklerinizin üzerine yazmaz.
 
-Başlıkta büyük harfleri korunması gereken sözcükleri `{BERT}` örneğindeki gibi süslü ayraç içine alın. BibTeX’in kuralı budur.
+Ayrıntılar bölümünde, göründüğü gibi düz metin yazarsınız. BibTeX’in gerektirdiklerini Lanti ekler: büyük harfleri korunması gereken sözcükleri `{BERT}` örneğindeki gibi süslü ayraç içine alır, `&` ve `%` gibi işaretlerin önüne ters eğik çizgi koyar. Değiştirmedikleriniz eskiden yazıldığı gibi kalır.

@@ -6,7 +6,7 @@ The library has three parts: collections and tags on the left, the list of paper
 
 Collections are folders, and can be inside one another.
 
-- **Make one:** right-click on the left and choose “New collection”.
+- **Make one:** press + beside “Collections” on the left. To make one inside another, right-click that one and choose “New collection”.
 - **Put papers in it:** drag them from the list onto the collection, or cut and paste them.
 - **Take papers out:** right-click a paper and choose “Remove from ‘…’”. It stays in the library, just not in this collection.
 
@@ -62,7 +62,7 @@ Click a heading to sort, and drag it to move the column.
 
 ## Details {#details}
 
-Click any field to change it. It’s saved as soon as you’re done. Right-click a field’s name to choose which ones show.
+Click any field to change it, the abstract too. You type plain text, and Lanti writes the BibTeX. It’s saved as soon as you’re done. Right-click a field’s name to choose which ones show. The reference at the top can be hidden too.
 
 With several papers selected (Shift-click, or ⌘/Ctrl-click), you can copy their BibTeX, citation keys or bibliography together, export or tag them, or mark them as read.
 

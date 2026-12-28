@@ -82,4 +82,4 @@ Una clave puede tener letras, dígitos, `_`, `-` y `.`, y empieza por una letra 
 
 Edítalos en los detalles, o abre `ref.bib` en la carpeta del elemento con cualquier editor. Lanti no sustituye tus cambios por lo que encuentra en internet.
 
-Pon entre llaves las palabras del título que deban conservar las mayúsculas, como en `{BERT}`. Así lo hace BibTeX.
+En los detalles escribes texto normal, tal como se ve. Lanti añade lo que necesita BibTeX: llaves en las palabras que deben conservar las mayúsculas, como `{BERT}`, y una barra invertida delante de signos como `&` y `%`. Lo que no cambias se queda como estaba escrito.

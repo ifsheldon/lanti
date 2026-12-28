@@ -6,7 +6,7 @@ Pustaka terdiri atas tiga bagian: koleksi dan tag di kiri, daftar makalah di ten
 
 Koleksi adalah folder, dan dapat berisi koleksi lain.
 
-- **Membuat koleksi:** klik kanan di bagian kiri, lalu pilih “Koleksi baru”.
+- **Membuat koleksi:** klik + di samping “Koleksi” di bagian kiri. Untuk membuatnya di dalam koleksi lain, klik kanan koleksi itu, lalu pilih “Koleksi baru”.
 - **Memasukkan makalah:** seret makalah dari daftar ke koleksinya, atau potong lalu tempel.
 - **Mengeluarkan makalah:** klik kanan makalahnya, lalu pilih “Keluarkan dari ‘…’”. Makalah tetap ada di pustaka, hanya tidak lagi di koleksi ini.
 
@@ -62,7 +62,7 @@ Klik judul kolom untuk mengurutkan, dan seret untuk memindahkan kolomnya.
 
 ## Detail {#details}
 
-Klik bidang mana pun untuk mengubahnya. Perubahan tersimpan begitu Anda selesai. Klik kanan nama bidang untuk memilih mana yang ditampilkan.
+Klik bidang mana pun untuk mengubahnya, termasuk abstrak. Anda mengetik teks biasa, dan Lanti yang menuliskan BibTeX-nya. Perubahan tersimpan begitu Anda selesai. Klik kanan nama bidang untuk memilih mana yang ditampilkan. Referensi di bagian atas juga bisa disembunyikan.
 
 Jika beberapa makalah dipilih (Shift-klik, atau ⌘/Ctrl-klik), Anda dapat menyalin BibTeX, kunci sitasi, atau daftar pustakanya sekaligus, mengekspornya, memberinya tag, atau menandai semuanya sudah dibaca.
 
