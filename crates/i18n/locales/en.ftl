@@ -5790,6 +5790,16 @@ library-style-language-set = Language: { $language }, set by the style
 library-style-language-each = Language: each item’s own
 # Citation styles: the picker’s main button.
 library-style-use = Use this style
+# Citation styles: checkbox under the preview: the chosen style becomes the project’s own, for everyone who has the project. “It” is the style.
+library-style-for-all = Always use it for this project
+# Citation styles: under that checkbox. { $file } is the project’s settings file (“lanti.toml”).
+library-style-for-all-about = Kept in { $file }, for everyone who has the project
+# Citation styles: a second checkbox below, for a style that comes with the app: its file is copied into the project’s folder.
+library-style-copy = Put the style’s file in the project too
+# Citation styles: under that second checkbox: what it is good for.
+library-style-copy-about = It then stays as it is now, even when the app brings a newer one
+# Citation styles: in place of the second checkbox, for a style the person added: { $file } is its file (“my-lab.csl”), which is copied into the project’s folder.
+library-style-goes-in = { $file } goes into the project too: others don’t have this style
 # Citation styles: button under the list, which chooses a .csl file.
 library-style-add = Add your own style…
 # Citation styles: under the list, after adding a style from a file; { $style } is its name.
@@ -5832,6 +5842,14 @@ library-style-removed = Removed { $style }. Its file is in the Trash.
 library-style-removed-recycle = Removed { $style }. Its file is in the Recycle Bin.
 # Citation styles: error title; { $style } is the style’s name.
 library-style-couldnt-remove = Couldn’t remove { $style }
+# Library view: notice with Undo: the project’s settings file names this citation style from now on; { $style } is its name.
+library-project-style = This project now uses { $style }.
+# Library view: after library-project-style, when the style’s file was copied into the project’s folder; { $file } is its name (“ieee.csl”).
+library-project-style-file = { $file } is in its folder.
+# Library view: notice with Undo: the project’s settings file names no citation style any more.
+library-project-style-none = This project no longer has a style of its own.
+# Library view: error title; why is under Details.
+library-couldnt-restyle = Couldn’t change the project’s style
 # Library view: button in the pill after copying a reference: chooses another style and copies again in it.
 library-style-change = Change style…
 # Library view: command and menu item that opens the window with the list of references of the selected items, a collection or the project.

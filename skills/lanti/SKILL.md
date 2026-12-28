@@ -73,6 +73,7 @@ A command given several keys does the others when one fails: that one's `error` 
 For a bibliography, use `lanti lib bib` to read the project's BibTeX, `lanti lib bib KEY…` or `--collection PATH` for some of it. `--to ris|csl-json|endnote-xml` writes another format and says what it can't hold.
 For references as a reader sees them, in APA, IEEE, GB/T 7714 or any of some 11,000 other styles, use `lanti lib cite` and never write them yourself. `lanti lib cite KEY KEY` is one citation for the text, with `--locator "p. 5"` for a single key; `--bibliography` with keys is the list of references, and `--collection PATH` a collection's.
 Without `--style` it is the project's own style, else APA; `lanti lib style search nature` finds the ID of another. `--format markdown`, `html` or `rtf` keeps the italics. A paper without a year or an author comes out bare: say which.
+`lanti lib style set ID` makes a style the project's, for the app and everyone who has the project: it writes `style` in `lanti.toml`, and puts a style that doesn't come with the program into the project as a file (`--copy` does so for any). `lanti lib style unset` takes it out. Only if asked.
 For a user's own `.bib` or RIS file, use `lanti lib file show|convert|rekey|edit|duplicates FILE`: it changes only what it names in a `.bib`, and says what a conversion loses. Try `rekey --dry-run` first; `\cite` in the paper doesn't follow.
 Write to an output path only if requested.
 After edits, run `lanti lib check --json` and distinguish pre-existing problems from new ones.

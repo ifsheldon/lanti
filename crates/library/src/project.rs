@@ -3,6 +3,7 @@
 //! ```toml
 //! name = "My research"   # optional: how the app shows the project
 //! refs = ["refs"]        # the reference directories, relative to the root
+//! style = "apa"          # optional: how it is cited (`crate::cited`)
 //! related = [            # optional: groups of items that are related (`crate::related`)
 //!   ["bohm2022", "bohm2024"],
 //! ]

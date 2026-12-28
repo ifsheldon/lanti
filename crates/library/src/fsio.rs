@@ -148,7 +148,18 @@ fn beside(path: &Path, ending: &str, permissions: Option<Permissions>, bytes: &[
     static N: AtomicU64 = AtomicU64::new(0);
     let name = path.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
     let new = path.with_file_name(format!(".{name}.{}-{}.{ending}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
-    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&new).map_err(|e| Error::io(&new, e))?;
+    create(&new, permissions, bytes)?;
+    Ok(new)
+}
+
+/// Write a new file, whole or not at all. An error where something has its name, if only a link that
+/// leads nowhere: a project can be someone else's, and it would be made where that leads.
+pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
+    create(path, None, bytes)
+}
+
+fn create(new: &Path, permissions: Option<Permissions>, bytes: &[u8]) -> Result<()> {
+    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(new).map_err(|e| Error::io(new, e))?;
     let written = (|| {
         // Before the bytes: a file only its owner may read is never there for others.
         if let Some(p) = permissions {
@@ -158,8 +169,7 @@ fn beside(path: &Path, ending: &str, permissions: Option<Permissions>, bytes: &[
         sync_file(&f)
     })();
     drop(f);
-    written.map_err(|e| drop_beside(&new, Error::io(&new, e)))?;
-    Ok(new)
+    written.map_err(|e| drop_beside(new, Error::io(new, e)))
 }
 
 /// `e`, which made `new` of no use, with the file gone; one left behind is hidden (a dot name) and

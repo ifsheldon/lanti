@@ -6,6 +6,7 @@ use crate::{Error, Result};
 use ref_styles::{Error as Bad, Info, primary_locale};
 use std::collections::HashSet;
 use std::io::Read as _;
+use std::ops::Range;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -24,6 +25,27 @@ pub struct Style {
     pub locale: Option<String>,
     /// What it is laid out as, when it is only another's name.
     pub parent: Option<String>,
+}
+
+impl Style {
+    /// What it lays out is what `other` does.
+    fn lays_out_as(&self, other: &Self) -> bool {
+        self.xml == other.xml && self.locale == other.locale
+    }
+}
+
+/// A style as a project's file is to name it, for all who have the project to have the style.
+#[derive(Clone, Debug)]
+pub struct Shared {
+    pub id: String,
+    pub title: String,
+    /// What the project's file is to say: the id of one that comes with the program, else the name of
+    /// a file in the project's folder.
+    pub name: String,
+    /// What that file is to hold, when it isn't there already.
+    pub text: Option<String>,
+    /// The language the style is always in; without one the project's file is to say which.
+    pub locale: Option<String>,
 }
 
 /// What adding a style did.
@@ -104,7 +126,7 @@ pub fn is_file(name: &str) -> bool {
 }
 
 /// The id as a file's name: no system takes these characters.
-fn file_name(id: &str) -> String {
+pub fn file_name(id: &str) -> String {
     let safe: String = id.chars().map(|c| if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '-' } else { c }).collect();
     let safe = safe.trim_matches(['.', ' ']);
     // Windows' names for its devices, with an extension too.
@@ -157,6 +179,48 @@ fn describe(xml: &str, path: &Path) -> Result<Entry> {
     })
 }
 
+/// The style `e`, which is only another's name, as a file that needs no other: `xml`, what it is laid
+/// out by, under its own name and in its own language.
+fn by_itself(xml: &str, e: &Entry) -> Result<String> {
+    let escaped = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('"', "&quot;");
+    let doc = roxmltree::Document::parse(xml).map_err(|e| Error::new("invalid_style", e.to_string()))?;
+    let root = doc.root_element();
+    let mut changes: Vec<(Range<usize>, String)> = Vec::new();
+    if let Some(lang) = e.locale.as_deref().map(escaped) {
+        match root.attribute_node("default-locale") {
+            Some(a) => changes.push((a.range_value(), lang)),
+            None => changes.extend(root.attributes().next().map(|a| (a.range().start..a.range().start, format!("default-locale=\"{lang}\" ")))),
+        }
+    }
+    let info = root.children().find(|n| n.tag_name().name() == "info");
+    for n in info.into_iter().flat_map(|i| i.children()) {
+        let inner = n.first_child().zip(n.last_child()).map(|(a, b)| a.range().start..b.range().end);
+        match n.tag_name().name() {
+            "title" => changes.extend(inner.map(|r| (r, escaped(&e.title)))),
+            "id" => {
+                let text = n.text().unwrap_or_default().trim();
+                let place = text.rsplit_once('/').map_or_else(String::new, |(place, _)| format!("{place}/"));
+                changes.extend(inner.map(|r| (r, escaped(&format!("{place}{}", e.id)))));
+            }
+            // Where that other one is.
+            "link" => changes.extend(n.attribute_node("rel").filter(|a| a.value() == "self").map(|a| (a.range_value(), "template".to_owned()))),
+            // Said of that other one alone. With the line it is on.
+            "title-short" | "issn" | "eissn" | "issnl" => {
+                let r = n.range();
+                let line = xml.get(..r.start).map_or(r.start, |before| before.trim_end().len());
+                changes.push((line..r.end, String::new()));
+            }
+            _ => {}
+        }
+    }
+    changes.sort_by_key(|(r, _)| std::cmp::Reverse(r.start));
+    let mut out = xml.to_owned();
+    for (at, text) in changes {
+        out.replace_range(at, &text);
+    }
+    Ok(out)
+}
+
 /// A project's own `.csl` file.
 fn project_file(root: &Path, name: &str) -> Result<(Entry, String)> {
     let outside = || Error::new("style_outside", format!("{name} isn't in the project's folder"));
@@ -171,6 +235,13 @@ fn project_file(root: &Path, name: &str) -> Result<(Entry, String)> {
     }
     let xml = read(&file).map_err(io)?;
     Ok((describe(&xml, &file)?, xml))
+}
+
+/// The path of `file` in the folder `root`, as a project's file names it (with `/` on every system),
+/// when it is in there.
+fn inside(root: &Path, file: &Path) -> Option<String> {
+    let (root, file) = (root.canonicalize().ok()?, file.canonicalize().ok()?);
+    Some(file.strip_prefix(&root).ok()?.to_str()?.replace(std::path::MAIN_SEPARATOR, "/"))
 }
 
 /// A style's name as it was typed or written: an address is cut to its end, and only an address, for
@@ -257,30 +328,46 @@ impl Styles {
         Ok(all)
     }
 
+    /// The ids among `all` that mean another style to somebody else, or none: the person's own, but for
+    /// what is just as it comes with the program, and those that are laid out by one of them.
+    pub fn private(&self, all: &[Entry]) -> HashSet<String> {
+        let packed = |id: &str| Self::default().ready(Pack::get().ok()?.entry(id)?, None).ok();
+        let anyones = |e: &Entry, xml: &str| packed(&e.id).is_some_and(|p| self.ready(e.clone(), Some(xml.to_owned())).is_ok_and(|s| s.lays_out_as(&p)));
+        let theirs: HashSet<String> = self.files().into_iter().filter(|(e, xml, _)| !anyones(e, xml)).map(|(e, ..)| e.id).collect();
+        let by_theirs = |e: &&Entry| theirs.contains(&e.id) || e.parent.as_ref().is_some_and(|p| theirs.contains(p));
+        all.iter().filter(by_theirs).map(|e| e.id.clone()).collect()
+    }
+
     /// The style `name` means: a `.csl` file's path, an id (`apa`), or a title or short title in
     /// full (`MLA`).
     pub fn find(&self, name: &str) -> Result<Style> {
+        let (e, xml) = self.meant(name)?;
+        self.ready(e, xml)
+    }
+
+    /// The style `name` means, with its text where it doesn't come with the program.
+    fn meant(&self, name: &str) -> Result<(Entry, Option<String>)> {
         let path = Path::new(name);
         if is_file(name) {
             let xml = read(path).map_err(|e| Error::new("io", format!("{name}: {}", unread(&e))))?;
-            return self.ready(describe(&xml, path)?, Some(xml));
+            return Ok((describe(&xml, path)?, Some(xml)));
         }
         let name = asked(name);
         let own = self.files();
         if let Some((e, xml, _)) = own.iter().find(|(e, ..)| same(&e.id, name)) {
-            return self.ready(e.clone(), Some(xml.clone()));
+            return Ok((e.clone(), Some(xml.clone())));
         }
         let pack = Pack::get()?;
         let now = pack.renamed(name).unwrap_or(name);
         if let Some(e) = pack.entry(now) {
-            return self.ready(e, None);
+            return Ok((e, None));
         }
         let all = self.all()?;
         let found = search(&all, name, Filter::default());
         let folded = fold(name);
         if let Some(e) = found.iter().find(|e| fold(&e.title) == folded || e.short.as_deref().is_some_and(|s| fold(s) == folded)) {
             let xml = own.into_iter().find(|(o, ..)| e.own && o.id == e.id).map(|(_, xml, _)| xml);
-            return self.ready((*e).clone(), xml);
+            return Ok(((*e).clone(), xml));
         }
         if let Some(why) = self.unread_as(name) {
             return Err(why);
@@ -298,6 +385,26 @@ impl Styles {
         }
         let (e, xml) = project_file(root, name)?;
         self.ready(e, Some(xml))
+    }
+
+    /// The style `name` means ([`Self::find`]; a `.csl` file's path is from `root`), as the file of the
+    /// project in `root` is to name it. All who have the project have the styles that come with the
+    /// program, and what is in the project. Where they'd have another by the name, or none, the style
+    /// goes into it as a file; `copy`: where they'd have the same too.
+    pub fn shared(&self, root: &Path, name: &str, copy: bool) -> Result<Shared> {
+        let path = is_file(name).then(|| root.join(name));
+        let there = path.as_deref().and_then(|p| inside(root, p));
+        let (e, own) = match (&there, &path) {
+            (Some(file), _) => project_file(root, file).map(|(e, xml)| (e, Some(xml)))?,
+            (None, Some(p)) => self.meant(&p.to_string_lossy())?,
+            (None, None) => self.meant(name)?,
+        };
+        let style = self.ready(e.clone(), own)?;
+        crate::render::usable(&style).map_err(|e| unusable(&e).of(&style.id))?;
+        let same = |name: &String| Self::default().of_project(root, name).is_ok_and(|s| s.lays_out_as(&style));
+        let known = there.or_else(|| (!copy).then(|| e.id.clone())).filter(same);
+        let text = known.is_none().then(|| if e.parent.is_some() { by_itself(&style.xml, &e) } else { Ok(style.xml.clone()) }).transpose()?;
+        Ok(Shared { name: known.unwrap_or_else(|| file_name(&e.id)), text, id: e.id, title: e.title, locale: style.locale })
     }
 
     /// What the `.csl` file of a project says of itself, its id the path it is named by.

@@ -1,15 +1,19 @@
-//! `lib style`: the citation styles there are, and the person's own.
+//! `lib style`: the citation styles there are, the person's own, and the project's.
 
 use super::exits::{Own, exit_of};
-use super::common::{fail, warn};
-use super::schema;
+use super::common::{ProjectDoc, fail, project, project_doc, warn};
+use super::{ProjectArgs, schema};
 use crate::Global;
 use crate::brand;
 use crate::out::{BIN, Fail, line, note, print_json};
 use clap::{Args, Subcommand, ValueEnum};
-use lanti_library::delete::Trash as _;
 use lanti_files::dirs;
+use lanti_library::check::StyleFault;
+use lanti_library::cited::{self, Change, Cited};
+use lanti_library::delete::Trash as _;
 use lanti_library::net::{Address, DownloadOptions, Net};
+use lanti_library::project::rel;
+use lanti_library::{Project, Run};
 use lanti_styles::{Added, Entry, Error, Filter, Kind, LARGEST, MOST, Problem, Styles};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -33,6 +37,10 @@ pub enum StyleCommand {
     Remove(StyleRemoveArgs),
     /// Say what is wrong in a .csl file, with its lines; exits 1 when there is something.
     Check(StyleCheckArgs),
+    /// Make a style the project's: `lib cite` and the app go by it, for everyone who has the project. The project file says which (`style`). One that doesn't come with the program goes into the project as a file.
+    Set(StyleSetArgs),
+    /// Take the style out of the project file: everyone uses their own again.
+    Unset(StyleUnsetArgs),
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -93,6 +101,29 @@ pub struct StyleRemoveArgs {
 pub struct StyleCheckArgs {
     #[arg(value_name = "FILE")]
     pub file: PathBuf,
+}
+
+#[derive(Args, Debug)]
+pub struct StyleSetArgs {
+    /// The style: its id (`ieee`), its name, or a .csl file. `lib style search` finds one.
+    #[arg(value_name = "STYLE")]
+    pub style: String,
+    /// The language (`en-GB`, `zh-CN`), for a style that doesn't have its own. Without it the project's (`locale` in its file), else American English.
+    #[arg(long, value_name = "LANG")]
+    pub locale: Option<String>,
+    /// Put the style's file into the project's folder in any case (`ieee.csl`), and go by that: it stays as it is now, whatever a newer version of the program has, and other programs can use it.
+    #[arg(long)]
+    pub copy: bool,
+    /// Report what would change, but change nothing.
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct StyleUnsetArgs {
+    /// Report what would change, but change nothing.
+    #[arg(long)]
+    pub dry_run: bool,
 }
 
 /// A citation style.
@@ -187,6 +218,35 @@ pub struct LibStyleCheckDoc {
     problems: Vec<ProblemDoc>,
 }
 
+/// `lanti.lib-style-set/1`: of `set` and `unset`.
+#[derive(Serialize, JsonSchema)]
+pub struct LibStyleSetDoc {
+    schema: String,
+    project: ProjectDoc,
+    dry_run: bool,
+    /// What the project file says of it now.
+    now: ProjectStyleDoc,
+    /// What it said before; the same when nothing changed.
+    before: ProjectStyleDoc,
+    /// The style's file, when it was put into the project now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file: Option<String>,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct ProjectStyleDoc {
+    /// A style's id, or the path of a `.csl` file in the project; null: everyone uses their own.
+    style: Option<String>,
+    /// The language, for a style that doesn't have its own.
+    locale: Option<String>,
+}
+
+impl From<Cited> for ProjectStyleDoc {
+    fn from(c: Cited) -> Self {
+        Self { style: c.style, locale: c.locale }
+    }
+}
+
 pub(super) fn own_styles() -> Styles {
     Styles::new(dirs::app_config_dir(brand::BUNDLE_ID).map(|d| d.join("styles")))
 }
@@ -204,7 +264,31 @@ pub(super) fn failed(e: Error) -> Fail {
     }
 }
 
-pub fn run(a: &StyleArgs, g: &Global) -> Result<(), Fail> {
+/// `--locale`, as styles call the language.
+pub(super) fn language(asked: &str) -> Result<&'static str, Fail> {
+    Styles::language(asked).ok_or_else(|| Fail::usage(format!("--locale {asked}: styles aren't written in that language here; en-GB, zh-CN and fr-FR are some they are")))
+}
+
+/// Said when `--locale` changes nothing.
+pub(super) fn always_in(id: &str, own: Option<&str>, asked: Option<&str>) {
+    if let (Some(own), Some(asked)) = (own, asked)
+        && own != asked
+    {
+        warn(format!("{id} is always in {own}"));
+    }
+}
+
+/// What is wrong with the style the project's file names, for `lib check`.
+pub(super) fn fault(p: &Project) -> Option<StyleFault> {
+    let (name, styles) = (p.config.cited.style.as_deref()?, own_styles());
+    // As the project's first: no path of a file that may be anyone's is followed out of it.
+    match styles.of_project(&p.root, name).and_then(|_| styles.shared(&p.root, name, false)) {
+        Err(e) => Some(StyleFault::Unusable(e.message)),
+        Ok(s) => s.text.is_some().then_some(StyleFault::NotShared),
+    }
+}
+
+pub fn run(a: &StyleArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     match &a.command {
         StyleCommand::Search(x) => find(x, g),
         StyleCommand::List => {
@@ -223,6 +307,8 @@ pub fn run(a: &StyleArgs, g: &Global) -> Result<(), Fail> {
         StyleCommand::Add(x) => add(x, g),
         StyleCommand::Remove(x) => remove(x, g),
         StyleCommand::Check(x) => check(x, g),
+        StyleCommand::Set(x) => set(x, at, g),
+        StyleCommand::Unset(x) => unset(x, at, g),
     }
 }
 
@@ -320,4 +406,69 @@ fn check(a: &StyleCheckArgs, g: &Global) -> Result<(), Fail> {
         MOST.. => format!("{n} problems, and maybe more"),
         _ => format!("{n} problems"),
     }) })
+}
+
+fn set(a: &StyleSetArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    let p = project(at)?;
+    let asked = a.locale.as_deref().map(language).transpose()?;
+    let name = if lanti_styles::is_file(&a.style) {
+        crate::confine::read(&a.style)?;
+        // From here, as everywhere on the command line; the project's file has it from the project.
+        let path = std::path::absolute(&a.style).map_err(|e| Fail::io(e.to_string()).file(&a.style))?;
+        path.to_string_lossy().into_owned()
+    } else {
+        a.style.clone()
+    };
+    let style = own_styles().shared(&p.root, &name, a.copy).map_err(failed)?;
+    always_in(&style.id, style.locale.as_deref(), asked);
+    let lang = asked.or_else(|| Styles::language(p.config.cited.locale.as_deref()?)).unwrap_or("en-US");
+    let to = Cited { locale: style.locale.is_none().then(|| lang.to_owned()), style: Some(style.name) };
+    let done = cited::set(&p, to, style.text.as_deref(), Run::dry_if(a.dry_run)).map_err(fail)?;
+    let (same, doc) = (done.is_empty(), set_doc(&p, done, a.dry_run));
+    if g.json {
+        return print_json(&doc);
+    }
+    line(format!("{}  {}", style.id, style.title))?;
+    let lang = style.locale.as_deref().unwrap_or(lang);
+    note(match (same, a.dry_run) {
+        (true, _) => format!("it is the project's style already, in {lang}"),
+        (_, true) => format!("it would be the project's style, in {lang}"),
+        _ => format!("it is the project's style now, in {lang}"),
+    });
+    if let Some(f) = &doc.file {
+        note(format!("{f} {} in the project's folder: all who have the project have the style", if a.dry_run { "would be" } else { "is" }));
+    }
+    said_left(&doc);
+    Ok(())
+}
+
+fn unset(a: &StyleUnsetArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
+    let p = project(at)?;
+    let done = cited::set(&p, Cited::default(), None, Run::dry_if(a.dry_run)).map_err(fail)?;
+    let (same, doc) = (done.is_empty(), set_doc(&p, done, a.dry_run));
+    if g.json {
+        return print_json(&doc);
+    }
+    if let Some(was) = &doc.before.style {
+        line(was)?;
+    }
+    note(match (same, a.dry_run) {
+        (true, _) => "the project file names no style",
+        (_, true) => "it would no longer be the project's style",
+        _ => "it is no longer the project's style",
+    });
+    said_left(&doc);
+    Ok(())
+}
+
+/// The file of the style before stays: it may be somebody's, and used elsewhere.
+fn said_left(doc: &LibStyleSetDoc) {
+    if let Some(f) = doc.before.style.as_ref().filter(|s| lanti_styles::is_file(s) && doc.now.style.as_ref() != Some(*s)) {
+        note(format!("{f} stays in the project's folder"));
+    }
+}
+
+fn set_doc(p: &Project, done: Change, dry_run: bool) -> LibStyleSetDoc {
+    let file = done.file.map(|f| rel(&p.root, &f.path));
+    LibStyleSetDoc { schema: schema("lib-style-set"), project: project_doc(p), dry_run, now: done.now.into(), before: done.before.into(), file }
 }

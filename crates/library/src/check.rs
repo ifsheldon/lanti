@@ -76,6 +76,10 @@ pub enum ProblemKind {
     LinkOutside,
     /// A link gives one key and leads to an item with another.
     LinkKeyMismatch,
+    /// The style the project file names isn't there, or can't be used.
+    StyleUnusable,
+    /// It is one of this person's own.
+    StyleNotShared,
     /// The project file relates an item the project hasn't got.
     RelatedMissing,
 }
@@ -104,6 +108,8 @@ impl ProblemKind {
             ProblemKind::LinkBroken => "link_broken",
             ProblemKind::LinkOutside => "link_outside",
             ProblemKind::LinkKeyMismatch => "link_key_mismatch",
+            ProblemKind::StyleUnusable => "style_unusable",
+            ProblemKind::StyleNotShared => "style_not_shared",
             ProblemKind::RelatedMissing => "related_missing",
         }
     }
@@ -111,8 +117,8 @@ impl ProblemKind {
     pub fn severity(self) -> Severity {
         use ProblemKind::*;
         match self {
-            Unparseable | KeyMismatch | InvalidKey | DuplicateKey | HashMismatch | AnnotationInvalid | AnnotationUnknownFile | Unreadable | LeftHalfWay | InvalidProject => Severity::Error,
-            FileMissing | AnnotationUnlocated | AssetNotLocked | AttachmentNotLocked | RefsMissing | RefsNested | ReservedKey | LinkBroken | LinkOutside | LinkKeyMismatch | RelatedMissing => Severity::Warning,
+            Unparseable | KeyMismatch | InvalidKey | DuplicateKey | HashMismatch | AnnotationInvalid | AnnotationUnknownFile | Unreadable | LeftHalfWay | InvalidProject | StyleUnusable => Severity::Error,
+            FileMissing | AnnotationUnlocated | AssetNotLocked | AttachmentNotLocked | RefsMissing | RefsNested | ReservedKey | LinkBroken | LinkOutside | LinkKeyMismatch | StyleNotShared | RelatedMissing => Severity::Warning,
         }
     }
 }
@@ -137,10 +143,20 @@ pub struct Problem {
     pub message: String,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct CheckOptions {
     /// Hash every locked file on disk (reads every attachment: the slow part).
     pub hashes: bool,
+    /// What is wrong with the style the project file names: the caller knows the styles ([`crate::cited`]).
+    pub style: Option<StyleFault>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StyleFault {
+    /// Nobody can use it, and why.
+    Unusable(String),
+    /// Only this person has it, among their own.
+    NotShared,
 }
 
 fn problem(kind: ProblemKind, item: &Item, file: Option<&str>, message: String) -> Problem {
@@ -151,7 +167,7 @@ fn problem(kind: ProblemKind, item: &Item, file: Option<&str>, message: String) 
     Problem { kind, key: Some(item.key.clone()), path, message }
 }
 
-fn check_item(item: &Item, opts: CheckOptions) -> Vec<Problem> {
+fn check_item(item: &Item, hashes: bool) -> Vec<Problem> {
     use ProblemKind::*;
     let mut out = Vec::new();
     for e in &item.errors {
@@ -172,7 +188,7 @@ fn check_item(item: &Item, opts: CheckOptions) -> Vec<Problem> {
         let path = item.dir.join(&e.name);
         if !path.is_file() {
             out.push(problem(FileMissing, item, Some(&e.name), format!("{LOCK_FILE} lists {} but it isn't on disk", e.name)));
-        } else if opts.hashes
+        } else if hashes
             && let Some(want) = &e.hash
         {
             match hash_file(&path) {
@@ -244,7 +260,7 @@ fn check_link(l: &Link, project: &crate::Project) -> Option<Problem> {
 
 /// Every problem, by path then its word.
 pub fn check(lib: &Library, opts: CheckOptions) -> Vec<Problem> {
-    let mut out: Vec<Problem> = par_map(&lib.items, |i| if i.outside { Vec::new() } else { check_item(i, opts) }).into_iter().flatten().collect();
+    let mut out: Vec<Problem> = par_map(&lib.items, |i| if i.outside { Vec::new() } else { check_item(i, opts.hashes) }).into_iter().flatten().collect();
     let rel = |p: &std::path::Path| crate::project::rel(&lib.project.root, p);
     out.extend(lib.links.iter().filter_map(|l| check_link(l, &lib.project)));
     out.extend(lib.left_half_way().iter().map(|p| Problem { kind: ProblemKind::LeftHalfWay, key: None, path: rel(p), message: "a move or a rename stopped half way left this, hidden: look at what is in it, and give it its name back unless the project has it elsewhere".into() }));
@@ -252,6 +268,14 @@ pub fn check(lib: &Library, opts: CheckOptions) -> Vec<Problem> {
         out.push(Problem { kind: p.why.into(), key: None, path: rel(&p.path), message: p.message.clone() });
     }
     out.extend(lib.project.config.faults.iter().map(|f| Problem { kind: ProblemKind::InvalidProject, key: None, path: lib.project.marker.clone(), message: f.to_string() }));
+    out.extend(opts.style.map(|f| {
+        let name = lib.project.config.cited.style.as_deref().unwrap_or_default();
+        let (kind, message) = match f {
+            StyleFault::Unusable(why) => (ProblemKind::StyleUnusable, format!("its style can't be used: {why}")),
+            StyleFault::NotShared => (ProblemKind::StyleNotShared, format!("the style {name} is one of your own, and nobody else who has the project has it")),
+        };
+        Problem { kind, key: None, path: lib.project.marker.clone(), message }
+    }));
     out.extend(crate::related::missing(lib).into_iter().map(|k| Problem { kind: ProblemKind::RelatedMissing, path: lib.project.marker.clone(), message: format!("{k} is related to others there, but the project has no such item"), key: Some(k) }));
     for group in lib.duplicates() {
         let dirs: Vec<String> = group.iter().map(|i| i.rel_dir()).collect();

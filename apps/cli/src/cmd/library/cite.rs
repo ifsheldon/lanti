@@ -2,7 +2,7 @@
 
 use super::exits::Own;
 use super::common::{ProjectDoc, fail, project, project_doc, read_all, warn};
-use super::style::{failed, own_styles};
+use super::style::{always_in, failed, language, own_styles};
 use super::{ProjectArgs, schema};
 use crate::Global;
 use crate::out::{Fail, emit, note, print_json};
@@ -74,7 +74,7 @@ pub struct CiteArgs {
     /// The list of references of what is in this collection and those under it.
     #[arg(long, value_name = "PATH", conflicts_with = "keys")]
     pub collection: Option<String>,
-    /// The style: its id (`ieee`), its name, or a .csl file. Without it the project's (`style` in its file), else APA. `lib style search` finds one.
+    /// The style: its id (`ieee`), its name, or a .csl file. Without it the project's (`lib style set`), else APA. `lib style search` finds one.
     #[arg(long, value_name = "STYLE")]
     pub style: Option<String>,
     /// The language (`en-GB`, `zh-CN`), for a style that doesn't have its own. Without it the project's (`locale` in its file), else American English.
@@ -143,27 +143,23 @@ pub(super) fn run(a: &CiteArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail
     let to_file = a.output.as_deref().filter(|o| *o != "-");
     let format = a.format.or_else(|| FormatArg::from_path(to_file?)).unwrap_or(FormatArg::Text);
     let p = project(at)?;
-    let asked = a.style.as_deref().or(p.config.style.as_deref()).unwrap_or(STYLE);
+    let asked = a.style.as_deref().or(p.config.cited.style.as_deref()).unwrap_or(STYLE);
     // The project's own `.csl` is found from the project, wherever the command is run.
     let own = a.style.is_none();
     if lanti_styles::is_file(asked) {
         crate::confine::read(&if own { p.root.join(asked).to_string_lossy().into_owned() } else { asked.to_owned() })?;
     }
     let style = if own { own_styles().of_project(&p.root, asked) } else { own_styles().find(asked) }.map_err(failed)?;
-    if let Some(l) = a.locale.as_deref().filter(|l| Styles::language(l).is_none()) {
-        return Err(Fail::usage(format!("--locale {l}: styles aren't written in that language here; en-GB, zh-CN and fr-FR are some they are")));
-    }
-    let lang = a.locale.as_deref().or(p.config.locale.as_deref()).map_or("en-US", |l| {
-        Styles::language(l).unwrap_or_else(|| {
-            warn(format!("styles aren't written in the project's language, {l}; this is in American English"));
-            "en-US"
+    let asked = a.locale.as_deref().map(language).transpose()?;
+    let lang = asked.unwrap_or_else(|| {
+        p.config.cited.locale.as_deref().map_or("en-US", |l| {
+            Styles::language(l).unwrap_or_else(|| {
+                warn(format!("styles aren't written in the project's language, {l}; this is in American English"));
+                "en-US"
+            })
         })
     });
-    if let (Some(own), Some(asked)) = (&style.locale, &a.locale)
-        && own != asked
-    {
-        warn(format!("{} is always in {own}", style.id));
-    }
+    always_in(&style.id, style.locale.as_deref(), asked);
     let lib = read_all(&p);
     let within = a.collection.as_deref().map(|c| lib.collection(c)).transpose().map_err(fail)?;
     let which = match &within {

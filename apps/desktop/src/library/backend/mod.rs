@@ -35,6 +35,7 @@ use super::ingest::{self, complete, zotero};
 use super::sidebar::projects;
 use super::{Failed, KnownProject, Load, clip, errors, export, notice, shelf, trace};
 use crate::windows::{Id, Windows};
+use lanti_library::cited::Cited;
 use lanti_library::combine::Source;
 use lanti_library::index::{Index, ReadItem, read_items};
 use lanti_library::listing::Listing;
@@ -407,6 +408,18 @@ impl Backend {
             }
             let Some(d) = &mut o.data else { return };
             Rc::make_mut(d).apply(read);
+            o.rev = rev;
+        }
+        self.redraw();
+    }
+
+    /// The file of the project at `root` says `cited` of its style now.
+    fn cite_as(&self, root: &Path, cited: Cited) {
+        let rev = self.next_rev();
+        if let Some(o) = self.open.borrow_mut().get_mut(root)
+            && let Some(d) = &mut o.data
+        {
+            Rc::make_mut(d).lib.project.config.cited = cited;
             o.rev = rev;
         }
         self.redraw();

@@ -25,9 +25,12 @@ use super::export::Scope;
 use super::notice::{self, Action};
 use super::{Failed, errors};
 use super::backend::jobs::Job;
+use super::backend::moves::{self, Restyle, Restyled, Styled, Todo};
 use crate::app::App;
-use lanti_library::Entry;
+use crate::brand;
 use lanti_library::bibliography::Which;
+use lanti_library::cited::{self, Cited};
+use lanti_library::{Entry, Project, Run};
 use reader_i18n::t;
 use rune::{ClipboardOffer, El, Tx};
 use rune_kit::Kit;
@@ -78,11 +81,13 @@ struct Copying {
     asker: Asker,
 }
 
-/// A style and a language picked in place of those that the file of the project in `root` names.
+/// A style and a language picked in place of those that the file of the project in `root` names, while it
+/// says what it `said` then.
 struct Here {
     root: PathBuf,
     style: Option<String>,
     lang: Option<String>,
+    said: Cited,
 }
 
 /// A window's citing.
@@ -91,7 +96,8 @@ pub struct State {
     /// The styles there are, once the picker was opened.
     known: Option<Known>,
     reading: Option<Job<Result<Known, String>>>,
-    /// What was picked in projects whose files name another: until the app quits.
+    /// What was picked in projects whose files name another, until the app quits; and what is being
+    /// written there.
     here: Vec<Here>,
     entry: entry::Laying,
     rest: entry::Rest,
@@ -152,11 +158,12 @@ fn usual() -> In {
 fn now(s: &App) -> In {
     let usual = usual();
     let Some(p) = s.library.data.as_ref().map(|d| &d.lib.project) else { return usual };
+    let cited = &p.config.cited;
     let here = s.library.citing.here.iter().find(|h| h.root == p.root);
     let first = |picked: Option<&String>, named: &Option<String>, usual: String| picked.or(named.as_ref()).cloned().unwrap_or(usual);
     In {
-        style: first(here.and_then(|h| h.style.as_ref()), &p.config.style, usual.style),
-        lang: first(here.and_then(|h| h.lang.as_ref()), &p.config.locale, usual.lang),
+        style: first(here.and_then(|h| h.style.as_ref()), &cited.style, usual.style),
+        lang: first(here.and_then(|h| h.lang.as_ref()), &cited.locale, usual.lang),
         root: Some(p.root.clone()),
         ..usual
     }
@@ -164,7 +171,7 @@ fn now(s: &App) -> In {
 
 /// The style that the project's file names, whatever was picked in its place.
 fn in_file(s: &App) -> In {
-    let named = s.library.data.as_ref().and_then(|d| d.lib.project.config.style.clone());
+    let named = s.library.data.as_ref().and_then(|d| d.lib.project.config.cited.style.clone());
     let now = now(s);
     In { style: named.unwrap_or_else(|| now.style.clone()), ..now }
 }
@@ -178,25 +185,55 @@ fn used() -> Vec<String> {
 /// now: the file is the project's authors', and a copy in another style isn't a change of it.
 fn choose(s: &mut App, id: &str, lang: Option<&str>, why: picker::Why) {
     let project = s.library.data.as_ref().map(|d| &d.lib.project).filter(|_| why != picker::Why::Default);
-    let (style_named, lang_named) = project.map_or((false, false), |p| (p.config.style.is_some(), p.config.locale.is_some()));
-    if let Some(root) = project.map(|p| p.root.clone()).filter(|_| style_named || lang_named) {
+    let said = project.map(|p| p.config.cited.clone()).unwrap_or_default();
+    if let Some(root) = project.map(|p| p.root.clone()).filter(|_| said != Cited::default()) {
         let all = &mut s.library.citing.here;
-        let mut here = all.iter().position(|h| h.root == root).map_or(Here { root, style: None, lang: None }, |i| all.swap_remove(i));
-        if style_named {
+        let before = all.iter().position(|h| h.root == root).map(|i| all.swap_remove(i));
+        let mut here = before.unwrap_or_else(|| Here { root, style: None, lang: None, said: said.clone() });
+        if said.style.is_some() {
             here.style = Some(id.to_owned());
         }
-        if lang_named && let Some(l) = lang {
+        if said.locale.is_some() && let Some(l) = lang {
             here.lang = Some(l.to_owned());
         }
         all.push(here);
     }
-    if !style_named {
+    if said.style.is_none() {
         crate::config::set(STYLE, Some(id));
     }
-    if !lang_named && let Some(l) = lang {
+    if said.locale.is_none() && let Some(l) = lang {
         crate::config::set(LANGUAGE, Some(l));
     }
-    // A project's own file is there without having been used.
+    remember(id);
+}
+
+/// `id` and `lang` are the project's from now on, for all who have it. Until its file says so, and if it can't be
+/// written, they are used here. `copy`: the style's file goes into the project though it comes with the app.
+fn choose_for_all(s: &mut App, id: &str, lang: &str, copy: bool) {
+    let Some(p) = s.library.data.as_ref().map(|d| &d.lib.project) else { return };
+    let (root, said) = (p.root.clone(), p.config.cited.clone());
+    let here = Here { root: root.clone(), style: Some(id.to_owned()), lang: Some(lang.to_owned()), said };
+    let all = &mut s.library.citing.here;
+    all.retain(|h| h.root != root);
+    all.push(here);
+    remember(id);
+    moves::start(s, Todo::Restyle(Restyle { root, how: Styled::In { style: id.to_owned(), lang: lang.to_owned(), copy } }));
+}
+
+/// The project's file names no style any more. `id`, which it named, is this person's then; a file of the
+/// project's can't be.
+fn choose_for_none(s: &mut App, id: &str, lang: &str) {
+    let Some(root) = s.library.data.as_ref().map(|d| d.lib.project.root.clone()) else { return };
+    if !lanti_styles::is_file(id) {
+        crate::config::set(STYLE, Some(id));
+        crate::config::set(LANGUAGE, Some(lang));
+    }
+    s.library.citing.here.retain(|h| h.root != root);
+    moves::start(s, Todo::Restyle(Restyle { root, how: Styled::Free }));
+}
+
+/// `id` heads the styles used. A project's own file is there without having been used.
+fn remember(id: &str) {
     if lanti_styles::is_file(id) {
         return;
     }
@@ -207,6 +244,23 @@ fn choose(s: &mut App, id: &str, lang: Option<&str>, why: picker::Why) {
     if let Err(e) = crate::config::state().set(USED, &all) {
         tracing::warn!("couldn't remember the style used: {e}");
     }
+}
+
+/// The project's file says another style, or none. On a thread (`backend::moves`).
+pub(super) fn restyle(r: &Restyle) -> Result<Restyled, String> {
+    let project = Project::open(&r.root, brand::PROJECT_FILE).map_err(|e| errors::why(&e))?;
+    let set = |to: Cited, text: Option<&str>| cited::set(&project, to, text, Run::Real).map_err(|e| errors::why(&e));
+    let (change, words) = match &r.how {
+        Styled::In { style, lang, copy } => {
+            let style = sheet::styles().shared(&r.root, style, *copy).map_err(|e| e.message)?;
+            let change = set(Cited { locale: style.locale.is_none().then(|| lang.clone()), style: Some(style.name) }, style.text.as_deref())?;
+            let file = change.file.as_ref().map(|f| t::library_project_style_file(super::name_of(&f.path)));
+            (change, notice::sentences(&[t::library_project_style(&style.title)].into_iter().chain(file).collect::<Vec<_>>()))
+        }
+        Styled::Free => (set(Cited::default(), None)?, t::library_project_style_none().to_owned()),
+        Styled::Back(change) => return Ok(Restyled { now: cited::undo(&project, change).map_err(|e| errors::why(&e))?, done: None }),
+    };
+    Ok(Restyled { now: change.now.clone(), done: (!change.is_empty()).then_some((words, change)) })
 }
 
 /// One's own style `id` is gone, and there is no other of that name: whoever used it goes on with
@@ -381,6 +435,10 @@ fn create_of(s: &mut App, scope: Scope) {
 
 pub(super) fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = false;
+    // Its file says another now: what was picked instead of the one before is over.
+    if let Some(p) = s.library.data.as_ref().map(|d| &d.lib.project) {
+        s.library.citing.here.retain(|h| h.root != p.root || h.said == p.config.cited);
+    }
     if let Some(r) = s.library.citing.reading.as_ref().and_then(Job::poll) {
         s.library.citing.reading = None;
         // By its name: the places are others in the new list.

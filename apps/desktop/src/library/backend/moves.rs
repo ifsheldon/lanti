@@ -3,8 +3,8 @@
 //! added, items taken out of a collection and put back (`links`), broken links removed, a citation
 //! key or a collection renamed (`editing`, `collections`: what is typed stays until it's done), and
 //! tags given to several items or taken off them (`tagging`, `sidebar::tags`), items related to
-//! each other or no longer (`related`), and items merged (`merges`). One
-//! asked for while another runs waits for it. What came of it is said in the window that asked,
+//! each other or no longer (`related`), items merged (`merges`), and the project's citation style
+//! (`citing`). One asked for while another runs waits for it. What came of it is said in the window that asked,
 //! tabs follow the items that moved, and the projects are read again: links tie an item to
 //! folders all over the project, which no single folder read again shows.
 //!
@@ -12,7 +12,7 @@
 //! it is, before anything is done (`links::explain`).
 
 use crate::library::errors::why;
-use crate::library::{Failed, links, notice};
+use crate::library::{Failed, citing, links, notice};
 use super::jobs::Job;
 use super::merges::{Merge, One};
 use super::moved::Moved;
@@ -20,6 +20,7 @@ use super::undo::Done;
 use super::{Backend, News, remember};
 use crate::app::App;
 use crate::windows::Id;
+use lanti_library::cited::{self, Cited};
 use lanti_library::index::{ReadItem, read_items};
 use lanti_library::link::Unlinked;
 use lanti_library::related;
@@ -88,6 +89,7 @@ pub enum Todo {
     Name(NewName),
     Tags(Retag),
     Relate(Relate),
+    Restyle(Restyle),
     Merge(Box<Merge>),
     Unmerge(Box<One>),
 }
@@ -110,6 +112,33 @@ pub enum Between {
     /// Relations to items that aren't there, taken out.
     Forgot,
     Back(related::Change),
+}
+
+/// The style that the file of the project at `root` names, for all who have the project (`citing::restyle`).
+#[derive(Clone)]
+#[cfg_attr(target_arch = "wasm32", expect(dead_code, reason = "nothing is cited in the browser"))]
+pub struct Restyle {
+    pub root: PathBuf,
+    pub how: Styled,
+}
+
+#[derive(Clone)]
+#[cfg_attr(target_arch = "wasm32", expect(dead_code, reason = "nothing is cited in the browser"))]
+pub enum Styled {
+    /// This one, by its id or its file's path in the project, and in `lang` where it has no language of
+    /// its own. `copy`: its file goes into the project though it comes with the app.
+    In { style: String, lang: String, copy: bool },
+    /// None: each in their own.
+    Free,
+    Back(cited::Change),
+}
+
+/// What came of it.
+pub struct Restyled {
+    /// What the file says now.
+    pub now: Cited,
+    /// In words, and what it takes to undo it: none when nothing changed, and after an Undo.
+    pub done: Option<(String, cited::Change)>,
 }
 
 /// Items' tags, changed.
@@ -176,6 +205,7 @@ enum Outcome {
     /// With the items changed, read again.
     Tagged(Changed, Vec<ReadItem>),
     Related(Result<related::Change, Error>),
+    Restyled(Result<Restyled, String>),
     Merged(Result<Box<One>, Error>),
     Unmerged(Result<Vec<Unlinked>, Error>),
 }
@@ -246,7 +276,7 @@ impl Todo {
             Todo::PutBack(p) => p.follow(moved),
             Todo::Clear(_, links) => links.iter_mut().for_each(|l| moved.follow(l)),
             // One elsewhere isn't as it was chosen from: that is said, and chosen again.
-            Todo::Merge(_) => {}
+            Todo::Merge(_) | Todo::Restyle(_) => {}
             Todo::Unmerge(one) => one.merged.follow(&moved.folders),
             Todo::Key(k) => {
                 if let Some((there, _)) = moved.what(&k.root, &What::Item(k.old.clone())) {
@@ -304,8 +334,8 @@ impl Todo {
             Todo::Clear(root, _) => vec![root],
             Todo::Name(n) => vec![&n.root],
             Todo::Relate(r) => vec![&r.root],
-            // The items alone are read again (`Backend::keyed`, `tagged`, `merged`).
-            Todo::Key(_) | Todo::Tags(_) | Todo::Merge(_) | Todo::Unmerge(_) => Vec::new(),
+            // The items alone are read again (`Backend::keyed`, `tagged`, `merged`), or none (`restyled`).
+            Todo::Key(_) | Todo::Tags(_) | Todo::Restyle(_) | Todo::Merge(_) | Todo::Unmerge(_) => Vec::new(),
         }
     }
 }
@@ -447,6 +477,7 @@ impl Todo {
                 Between::Forgot => related::forget_missing(&mut lib),
                 Between::Back(change) => related::apply(&mut lib, change),
             })),
+            Todo::Restyle(r) => Outcome::Restyled(citing::restyle(r)),
             Todo::Merge(m) => Outcome::Merged(m.run()),
             Todo::Unmerge(one) => Outcome::Unmerged(one.merged.clone().undo(&lanti_trash::Trash)),
         }
@@ -469,6 +500,7 @@ impl Todo {
             Todo::Name(_) => Outcome::Named(Err(e.clone())),
             Todo::Tags(r) => Outcome::Tagged(Changed { done: Vec::new(), failed: r.items.iter().map(|(dir, _)| (dir.clone(), e.clone())).collect() }, Vec::new()),
             Todo::Relate(_) => Outcome::Related(Err(e.clone())),
+            Todo::Restyle(_) => Outcome::Restyled(Err(why(e))),
             Todo::Merge(_) => Outcome::Merged(Err(e.clone())),
             Todo::Unmerge(_) => Outcome::Unmerged(Err(e.clone())),
         }
@@ -541,6 +573,7 @@ impl Backend {
             (Todo::Name(n), Outcome::Named(r)) => self.named(g.window, n, r),
             (Todo::Tags(r), Outcome::Tagged(changed, read)) => self.tagged(g.window, r, changed, read),
             (Todo::Relate(r), Outcome::Related(changed)) => self.related(g.window, r, changed),
+            (Todo::Restyle(r), Outcome::Restyled(done)) => self.restyled(g.window, r, done),
             (Todo::Merge(m), Outcome::Merged(r)) => self.merged(g.window, m, r),
             (Todo::Unmerge(one), Outcome::Unmerged(r)) => self.unmerged(g.window, one, r),
             _ => {}
@@ -637,6 +670,20 @@ impl Backend {
         let words = notice::sentences(&[words].into_iter().chain(left).collect::<Vec<_>>());
         let back = Todo::Relate(Relate { root: r.root.clone(), how: Between::Back(change.back()), outside: 0 });
         self.undo.borrow_mut().push(to, Done::Back(Box::new(back)), words);
+    }
+
+    /// The project's style is another: known at once, for the watcher takes a moment, and said with Undo.
+    fn restyled(&self, to: Id, r: &Restyle, done: Result<Restyled, String>) {
+        match done {
+            Ok(Restyled { now, done }) => {
+                self.cite_as(&r.root, now);
+                if let Some((words, change)) = done {
+                    let back = Todo::Restyle(Restyle { root: r.root.clone(), how: Styled::Back(change) });
+                    self.undo.borrow_mut().push(to, Done::Back(Box::new(back)), words);
+                }
+            }
+            Err(why) => self.fail(to, t::library_couldnt_restyle().to_string(), why),
+        }
     }
 
     pub(super) fn fail(&self, to: Id, title: String, details: String) {

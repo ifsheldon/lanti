@@ -19,6 +19,7 @@ pub mod annotate;
 pub mod annotation;
 pub mod bibliography;
 pub mod check;
+pub mod cited;
 pub mod collection;
 pub mod combine;
 pub mod color;

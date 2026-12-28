@@ -239,6 +239,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
         "lib-style-add" => schema_for!(cmd::library::style::LibStyleAddDoc),
         "lib-style-remove" => schema_for!(cmd::library::style::LibStyleRemoveDoc),
         "lib-style-check" => schema_for!(cmd::library::style::LibStyleCheckDoc),
+        "lib-style-set" => schema_for!(cmd::library::style::LibStyleSetDoc),
         "lib-rename" => schema_for!(cmd::library::rename::LibRenameDoc),
         "lib-add" => schema_for!(cmd::library::ingest::LibAddDoc),
         "lib-fetch" => schema_for!(cmd::library::ingest::LibFetchDoc),

@@ -110,9 +110,10 @@ exits! { Zotero:
 
 /// Words `lanti-styles` has for its errors, and those of the reader's commands that their own table
 /// leaves out.
-const WORDS: [(u8, &[&str]); 3] = [
+const WORDS: [(u8, &[&str]); 4] = [
     (2, &["no_such_style", "style_comes_with", "style_outside", "password_file", "plugin_package", "no_session", "session_exists"]),
-    (4, &["invalid_style", "style_too_old"]),
+    (3, &["no_config_dir"]),
+    (4, &["invalid_style", "no_parent_style", "style_too_old"]),
     (6, &["redaction_incomplete", "plugin_denied", "plugin_limit", "plugin_script", "plugin_shader", "plugin_protocol", "plugin_unavailable", "plugin_proposal", "no_proposal", "no_texture"]),
 ];
 

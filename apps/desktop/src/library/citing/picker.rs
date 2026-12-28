@@ -15,10 +15,11 @@ use crate::own_menu::{self, At, Item as MenuItem, Rows};
 use crate::tokens::{self, Tokens};
 use crate::windows::wake;
 use lanti_library::Entry;
+use lanti_library::cited::Cited;
 use lanti_styles::{COMMON, Entry as Named, Filter, Kind, search};
 use reader_i18n::t;
 use rune::{El, GrowthSpec, ScrollSpec, Span, TextEdit, TextStyle, Tx, col, el, icon, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Dialog, IconButton, IconButtonVariant, Kit, ScrollBar};
+use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Dialog, IconButton, IconButtonVariant, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -37,6 +38,8 @@ const BESIDE: f32 = 720.0;
 const LEFT: f32 = 352.0;
 const ROW_H: f32 = 48.0;
 const HEAD_H: f32 = 28.0;
+/// Where a checkbox's words begin, after its box.
+const BOX: f32 = 28.0;
 /// The most papers the preview has: it is to be looked at, not read through.
 const SHOWN: usize = 30;
 /// The most rows laid out in one go: about two screens of them.
@@ -89,6 +92,11 @@ pub struct Picker {
     lang: String,
     /// The language was chosen here: it is remembered with the style.
     lang_chosen: bool,
+    /// Whether the style is to be the project's, for all who have it, once that was said here; before,
+    /// it is asked of the style the keys are at ([`Self::is_projects`]).
+    for_all: Option<bool>,
+    /// Its file goes into the project though it comes with the app.
+    copy: bool,
     root: Option<PathBuf>,
     /// The style in use, which heads the list wherever else it would be.
     now: String,
@@ -119,6 +127,14 @@ impl Picker {
             Row::Style(i) => known.all.get(*i),
             Row::Head(_) => None,
         }
+    }
+
+    /// The style the keys are at is the one the project's file names, for all who have it, and in the
+    /// language it has there.
+    fn is_projects(&self, known: &sheet::Known, said: &Cited) -> bool {
+        let named = said.style.as_deref().and_then(|n| known.all.get(known.place(n)?));
+        let here = self.style(known).is_some_and(|e| named.is_some_and(|n| n.id == e.id) && !known.private.contains(&e.id));
+        here && (!self.lang_chosen || said.locale.as_deref() == Some(self.lang.as_str()))
     }
 
     fn of(&self, id: &str) -> In {
@@ -200,6 +216,8 @@ pub fn open(s: &mut App, why: Why, tx: &mut Tx) {
         count: None,
         lang: of.lang,
         lang_chosen: false,
+        for_all: None,
+        copy: false,
         root: of.root,
         now: of.style.clone(),
         first: of.style,
@@ -314,15 +332,28 @@ fn step(s: &mut App, by: isize, tx: &mut Tx) {
     tx.scroll_into_view_in(LIST, row_key(shown));
 }
 
+/// What the file of the project that shows says of its style: none in Settings, where it isn't asked for.
+fn said(s: &App) -> Option<&Cited> {
+    s.library.citing.picker.as_ref().filter(|p| p.why != Why::Default)?;
+    s.library.data.as_ref().map(|d| &d.lib.project.config.cited)
+}
+
 fn accept(s: &mut App, _tx: &mut Tx) {
+    let said = said(s).cloned();
     let Some((p, known)) = both(s) else { return };
     // One that can't be laid out isn't taken: why is in the preview.
     if matches!(p.preview.now(), Some(Err(_))) {
         return;
     }
     let Some(id) = p.style(known).map(|e| e.id.clone()) else { return };
-    let (why, lang) = (p.why, p.lang_chosen.then(|| p.lang.clone()));
-    super::choose(s, &id, lang.as_deref(), why);
+    let (why, lang, chosen, copy) = (p.why, p.lang.clone(), p.lang_chosen, p.copy);
+    let projects = said.is_some_and(|said| p.is_projects(known, &said));
+    match (p.for_all.unwrap_or(projects), projects) {
+        (true, false) => super::choose_for_all(s, &id, &lang, copy),
+        (true, true) if copy => super::choose_for_all(s, &id, &lang, copy),
+        (false, true) => super::choose_for_none(s, &id, &lang),
+        _ => super::choose(s, &id, chosen.then_some(lang.as_str()), why),
+    }
     close(s);
     super::chosen(s, why);
 }
@@ -580,6 +611,46 @@ fn language(s: &App, p: &Picker, k: &Kit) -> El {
     }
 }
 
+/// Under the preview: whether the style is the project's, for all who have it, with the line that says so in
+/// its file, and whether the style's own file goes in too. One that others don't have always does.
+fn for_all(s: &App, p: &Picker, k: &Kit) -> Option<El> {
+    let (said, known) = (said(s)?, s.library.citing.known.as_ref()?);
+    let e = p.style(known)?;
+    let tk = tokens::tokens(k.dark);
+    let projects = p.is_projects(known, said);
+    let on = p.for_all.unwrap_or(projects);
+    // The project's own file is there.
+    let (there, private) = (lanti_styles::is_file(&e.id), known.private.contains(&e.id));
+    let file = lanti_styles::file_name(&e.id);
+    let goes = !there && (private || on && p.copy);
+
+    let small = TextStyle::new(12.0, 400.0).lh(16.0);
+    let about = |words: String| text(words).font(small).color(tk.text_muted).wrap().w_full().pl(BOX);
+    let tick = |check: Checkbox, key: &'static str, code: String| {
+        let code = text(code.clone()).font(k.ty.mono.lh(20.0)).color(tk.text_muted).dir(rune::Direction::Ltr).truncate().help_when_truncated(code);
+        // The arrows go on moving through the list.
+        let check = check.build(k).key(key).preserve_focus_on_press(true);
+        row().w_full().gap(16.0).center_y().child(check).child(el().grow(1.0)).child(row().shrink().min_w(0.0).child(code))
+    };
+    let whole = Checkbox::new(on).label(t::library_style_for_all()).on_toggle(move |s: &mut App| {
+        if let Some(p) = picker_mut(s) {
+            // As it was: the next style is asked again.
+            p.for_all = Some(!on).filter(|now| *now != projects);
+        }
+    });
+    let whole = tick(whole, "library-style-for-all", format!("style = \"{}\"", if goes { &file } else { &e.id }));
+    let copy = (on && !there && !private).then(|| {
+        let copy = Checkbox::new(p.copy).label(t::library_style_copy()).on_toggle(|s: &mut App| {
+            if let Some(p) = picker_mut(s) {
+                p.copy = !p.copy;
+            }
+        });
+        col().w_full().child(tick(copy, "library-style-copy", file.clone())).child(about(t::library_style_copy_about().to_owned()))
+    });
+    let has_to = (on && !there && private).then(|| about(t::library_style_goes_in(&file)));
+    Some(col().key("library-style-project").w_full().gap(8.0).child(col().w_full().child(whole).child(about(t::library_style_for_all_about(crate::brand::PROJECT_FILE))).children(has_to)).children(copy))
+}
+
 pub fn dialog(s: &App, p: &Picker, k: &Kit, layer: &mut Vec<El>, window_w: f32) {
     let tk = tokens::tokens(k.dark);
     let read = s.library.citing.known.is_some();
@@ -604,14 +675,17 @@ pub fn dialog(s: &App, p: &Picker, k: &Kit, layer: &mut Vec<El>, window_w: f32) 
     let ground = |e: El| e.fill(tk.bg_surface).min_h(0.0).scroll(ScrollSpec::default());
     let body = if beside {
         let left = col().w(LEFT).h_full().min_h(0.0).pl(16.0).child(head.pr(16.0)).child(list(p, read, None, k)).children(card.map(|c| c.mr(8.0).mb(8.0)));
-        let right = ground(col().key("library-style-right").grow(1.0).h_full().min_w(0.0).corners([8.0, 0.0, 0.0, 0.0]).border_sides([1.0, 0.0, 0.0, 1.0], tk.border_weak)).child(col().w_full().px(24.0).py(20.0).child(preview(p, k)));
+        let right = ground(col().key("library-style-right").w_full().grow(1.0).corners([8.0, 0.0, 0.0, 0.0]).border_sides([1.0, 0.0, 0.0, 1.0], tk.border_weak)).child(col().w_full().px(24.0).py(20.0).child(preview(p, k)));
+        let project = for_all(s, p, k).map(|e| e.px(24.0).py(12.0).border_sides([1.0, 0.0, 0.0, 1.0], tk.border_weak));
+        let right = col().grow(1.0).h_full().min_w(0.0).min_h(0.0).child(right.scroll_bar(k)).children(project);
         let foot = row().w_full().gap(8.0).center_y().pt(12.0).pb(12.0).pl(16.0).pr(24.0).border_sides([1.0, 0.0, 0.0, 0.0], tk.border_weak);
         let foot = foot.child(row().w(LEFT - 16.0).center_y().child(add.ml(-8.0))).child(row().grow(1.0).shrink().min_w(0.0).pl(16.0).child(language(s, p, k))).child(cancel).child(go);
-        col().w_full().grow(1.0).min_h(0.0).child(row().w_full().pt(20.0).pb(16.0).pl(24.0).pr(24.0).child(title)).child(row().w_full().grow(1.0).min_h(0.0).child(left).child(right.scroll_bar(k))).child(foot)
+        col().w_full().grow(1.0).min_h(0.0).child(row().w_full().pt(20.0).pb(16.0).pl(24.0).pr(24.0).child(title)).child(row().w_full().grow(1.0).min_h(0.0).child(left).child(right)).child(foot)
     } else {
-        let left = col().w_full().pl(8.0).child(head.pr(16.0)).child(list(p, read, Some(236.0), k)).children(card.map(|c| c.mr(16.0).mb(8.0)));
-        let right = ground(col().key("library-style-right").w_full().grow(1.0).border_sides([1.0, 0.0, 0.0, 0.0], tk.border_weak)).child(col().w_full().padding(16.0).child(preview(p, k)));
-        let foot = col().w_full().gap(12.0).padding(16.0).border_sides([1.0, 0.0, 0.0, 0.0], tk.border_weak).child(language(s, p, k)).child(row().w_full().gap(8.0).center_y().child(add.ml(-8.0)).child(el().grow(1.0)).child(cancel).child(go));
+        // In a low window the list gives way, for a style is chosen by what it makes of one's papers.
+        let left = col().w_full().shrink().min_h(0.0).pl(8.0).child(head.pr(16.0)).child(list(p, read, Some(236.0), k)).children(card.map(|c| c.mr(16.0).mb(8.0)));
+        let right = ground(col().key("library-style-right").w_full().grow(1.0).border_sides([1.0, 0.0, 0.0, 0.0], tk.border_weak)).min_h(104.0).child(col().w_full().padding(16.0).child(preview(p, k)));
+        let foot = col().w_full().gap(12.0).padding(16.0).border_sides([1.0, 0.0, 0.0, 0.0], tk.border_weak).children(for_all(s, p, k)).child(language(s, p, k)).child(row().w_full().gap(8.0).center_y().child(add.ml(-8.0)).child(el().grow(1.0)).child(cancel).child(go));
         col().w_full().grow(1.0).min_h(0.0).child(row().w_full().px(16.0).pt(16.0).pb(12.0).child(title)).child(left).child(right.scroll_bar(k)).child(foot)
     };
     let body = body.key("library-style-body").on_drop_files(add::dropped).on_drop_hover(add::hovered).accepts_drag(|_: &App, paths: &[PathBuf]| add::takes(paths));

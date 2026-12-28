@@ -181,6 +181,49 @@ fn a_style_of_ones_own() {
     assert_eq!(lib(&p, &root, &["style", "remove", "apa"]).status.code(), Some(2), "it comes with the program");
 }
 
+/// A project given its style: what people wrote in its file stays, a file goes in only where somebody else would
+/// lack the style or when asked, and then whoever has the project gets the same.
+#[test]
+fn a_project_is_given_its_style() {
+    let (p, root) = project("cite-set");
+    papers(&p);
+    let others = root.join("others");
+    let file = marker(&p);
+    let written = "# Ours\nname = \"Thesis\" # for now\n\nrelated = [\n  # Both of them\n  [\"he2016\", \"zhang2020\"],\n]\n";
+    let with = |lines: &str| written.replace("# for now\n", &format!("# for now\n{lines}"));
+    let now = || std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, written).unwrap();
+    let set = |args: &[&str]| -> serde_json::Value { serde_json::from_str(&ok(&p, &root, &[&["style"], args, &["--json"]].concat())).unwrap() };
+
+    // By its name, the id is written; a dry run says so and writes nothing.
+    assert_eq!((set(&["set", "IEEE", "--dry-run"])["now"]["style"].as_str(), now().as_str()), (Some("ieee"), written));
+    set(&["set", "IEEE", "--locale", "de-DE"]);
+    assert_eq!(now(), with("style = \"ieee\"\nlocale = \"de-DE\"\n"));
+    let ieee = ok(&p, &others, &["cite", "--bibliography"]);
+    assert!(ieee.contains("S. 770–778"), "{ieee}");
+    // Its file as well, whole; and what it wrote is the same.
+    assert_eq!(set(&["set", "ieee", "--copy"])["file"], "ieee.csl");
+    assert_eq!((now(), ok(&p, &others, &["cite", "--bibliography"])), (with("style = \"ieee.csl\"\nlocale = \"de-DE\"\n"), ieee));
+    // Taken out again, the file is as it was; the style's stays, for it may be used.
+    set(&["unset"]);
+    assert!(now() == written && p.join("ieee.csl").is_file(), "{}", now());
+
+    // One's own, which nobody else has.
+    let mine = "<style xmlns=\"http://purl.org/net/xbiblio/csl\" version=\"1.0\" class=\"in-text\">\n<info><id>http://example.org/mine</id><title>Mine</title></info>\n<citation><layout prefix=\"mine: \"><text variable=\"title\"/></layout></citation>\n</style>\n";
+    std::fs::write(root.join("mine.csl"), mine).unwrap();
+    ok(&p, &root, &["style", "add", root.join("mine.csl").to_str().unwrap()]);
+    set(&["set", "mine"]);
+    assert_eq!((now(), std::fs::read_to_string(p.join("mine.csl")).unwrap()), (with("style = \"mine.csl\"\nlocale = \"en-US\"\n"), mine.to_string()));
+    assert_eq!(ok(&p, &others, &["cite", "zhang2020"]), "mine: 图像识别研究\n");
+
+    // Nothing goes into a project whose file can't be written without losing something.
+    let half = "<<<<<<< ours\nname = \"A\"\n=======\nname = \"B\"\n>>>>>>> theirs\n";
+    std::fs::write(&file, half).unwrap();
+    assert_eq!(lib(&p, &root, &["style", "set", "apa", "--copy"]).status.code(), Some(4));
+    assert!(now() == half && !p.join("apa.csl").exists());
+    assert_eq!(lib(&p, &root, &["style", "set", "nope"]).status.code(), Some(2));
+}
+
 /// A project's style may be anyone's, and what it writes is opened in a browser: the marks it quotes
 /// with went into the page as they were, and a script in them ran.
 #[test]

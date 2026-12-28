@@ -12,7 +12,7 @@ use lanti_library::{Entry, Project, scan};
 use lanti_styles::render::{How, Sheet};
 use lanti_styles::{Entry as Named, Format, Pack, Style, Styles};
 use reader_i18n::t;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -66,6 +66,8 @@ pub struct Known {
     pub languages: Vec<String>,
     /// Where the project's own `.csl` file is among them, by the path it is named by.
     pub project: Option<usize>,
+    /// The ids that mean another style to somebody else, or none ([`Styles::private`]).
+    pub private: HashSet<String>,
     /// Files among the person's styles that can't be read, by name, and why.
     pub unread: Vec<(String, String)>,
 }
@@ -82,6 +84,7 @@ impl Known {
 /// `of`: the style in use, which may be a file of the project's.
 pub fn known(of: &In) -> Result<Known, String> {
     let mut all = styles().all().map_err(|e| e.message)?;
+    let private = styles().private(&all);
     let languages = Pack::get().map_err(|e| e.message)?.languages().into_iter().map(str::to_owned).collect();
     let project = of.root.as_ref().filter(|_| lanti_styles::is_file(&of.style)).and_then(|r| styles().file_of_project(r, &of.style).ok());
     let project = project.map(|e| {
@@ -90,7 +93,7 @@ pub fn known(of: &In) -> Result<Known, String> {
     });
     let by_id = all.iter().enumerate().map(|(i, e)| (e.id.clone(), i)).collect();
     let unread = styles().unread().into_iter().map(|u| (u.name(), u.why.message)).collect();
-    Ok(Known { all, by_id, languages, project, unread })
+    Ok(Known { all, by_id, languages, project, private, unread })
 }
 
 /// Numbers and brackets alone: many styles cite so, and it tells none of them from another.

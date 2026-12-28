@@ -19,7 +19,7 @@ pub struct CheckArgs {
 
 #[derive(Serialize, JsonSchema)]
 pub struct ProblemDoc {
-    /// Errors: `unparseable`, `key_mismatch`, `invalid_key`, `duplicate_key`, `hash_mismatch`, `annotation_invalid`, `annotation_unknown_file`, `left_half_way`, `unreadable`, `invalid_project`. Warnings: `file_missing`, `annotation_unlocated`, `asset_not_locked`, `attachment_not_locked`, `refs_missing`, `refs_nested`, `reserved_key`, `link_broken`, `link_outside`, `link_key_mismatch`, `related_missing`.
+    /// Errors: `unparseable`, `key_mismatch`, `invalid_key`, `duplicate_key`, `hash_mismatch`, `annotation_invalid`, `annotation_unknown_file`, `left_half_way`, `unreadable`, `invalid_project`, `style_unusable`. Warnings: `file_missing`, `annotation_unlocated`, `asset_not_locked`, `attachment_not_locked`, `refs_missing`, `refs_nested`, `reserved_key`, `link_broken`, `link_outside`, `link_key_mismatch`, `style_not_shared`, `related_missing`.
     code: String,
     /// `error` or `warning`.
     severity: String,
@@ -47,11 +47,14 @@ pub struct LibCheckDoc {
     problems: Vec<ProblemDoc>,
 }
 
-fn hint(p: &check::Problem) -> Option<String> {
-    let key = p.key.as_ref()?;
+/// `style`: the one the project file names.
+fn hint(p: &check::Problem, style: Option<&str>) -> Option<String> {
+    let key = p.key.as_deref();
     match p.kind {
-        ProblemKind::ReservedKey => Some(format!("`{BIN} lib rename {key} NEW` gives it another")),
-        ProblemKind::RelatedMissing => Some(format!("`{BIN} lib unrelate {key}` takes it out")),
+        ProblemKind::ReservedKey => Some(format!("`{BIN} lib rename {} NEW` gives it another", key?)),
+        ProblemKind::RelatedMissing => Some(format!("`{BIN} lib unrelate {}` takes it out", key?)),
+        ProblemKind::StyleUnusable => Some(format!("`{BIN} lib style set STYLE` names another")),
+        ProblemKind::StyleNotShared => Some(format!("`{BIN} lib style set {}` puts its file in the project", style?)),
         _ => None,
     }
 }
@@ -59,7 +62,7 @@ fn hint(p: &check::Problem) -> Option<String> {
 pub(super) fn check_cmd(a: &CheckArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let p = find_project(at)?;
     let lib = scan::scan(&p);
-    let problems = check::check(&lib, CheckOptions { hashes: !a.no_hash });
+    let problems = check::check(&lib, CheckOptions { hashes: !a.no_hash, style: super::style::fault(&p) });
     let errors = problems.iter().filter(|p| p.kind.severity() == Severity::Error).count();
     let doc = LibCheckDoc {
         schema: schema("lib-check"),
@@ -68,7 +71,7 @@ pub(super) fn check_cmd(a: &CheckArgs, at: &ProjectArgs, g: &Global) -> Result<(
         errors,
         warnings: problems.len() - errors,
         hashes: !a.no_hash,
-        problems: problems.iter().map(|p| ProblemDoc { code: p.kind.code().to_string(), severity: p.kind.severity().as_str().to_string(), key: p.key.clone(), path: p.path.clone(), message: p.message.clone(), hint: hint(p) }).collect(),
+        problems: problems.iter().map(|p| ProblemDoc { code: p.kind.code().to_string(), severity: p.kind.severity().as_str().to_string(), key: p.key.clone(), path: p.path.clone(), message: p.message.clone(), hint: hint(p, lib.project.config.cited.style.as_deref()) }).collect(),
     };
     if g.json {
         print_json(&doc)?;

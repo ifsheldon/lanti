@@ -16,7 +16,7 @@
 //! Whatever changes a key or takes an item away tells this ([`renamed`], [`gone`], [`brought`]).
 
 use crate::link::Unlinked;
-use crate::marker::{ProjectConfig, Wrong};
+use crate::marker::{Marker, ProjectConfig, Wrong};
 use crate::project::Project;
 use crate::scan::Library;
 use crate::{Error, ErrorKind, Item, Result, Run, fsio, guard, key, toml_list};
@@ -259,27 +259,16 @@ impl Change {
 /// The relations of the project as they are on disk changed by `f`, and written when it changes
 /// them; what changed. `InvalidProject` when the marker file has to be put right by hand first.
 fn change(project: &Project, run: Run, f: impl FnOnce(&mut Pairs)) -> Result<Change> {
-    let _held = run.is_real().then(|| guard::projects([project.root.as_path()])).transpose()?;
-    let path = project.marker_path();
-    let text = fsio::read_opt(&path)?.unwrap_or_default();
-    let config = ProjectConfig::parse(&text);
-    let unsound = |why: String| Error::new(ErrorKind::InvalidProject, why).at(&path);
-    let now = Pairs::of(&config.related).ok_or_else(|| unsound("it relates more items to each other than can be changed here".to_string()))?;
+    let marker = Marker::hold(project, run)?;
+    let now = Pairs::of(&marker.config.related).ok_or_else(|| marker.unsound("it relates more items to each other than can be changed here".to_string()))?;
     let mut after = now.clone();
     f(&mut after);
     if after == now {
         return Ok(Change::default());
     }
-    // What isn't understood would be lost.
-    let first = |why: String| unsound(format!("{why}. Put it right first, then relate them"));
-    if let Some(f) = config.faults.iter().find(|f| f.is_syntax() || f.wrong == Wrong::Related) {
-        return Err(first(f.to_string()));
-    }
-    let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| first(e.message().to_string()))?;
-    if run.is_real() {
-        write(&mut doc, &after.groups());
-        fsio::write_atomic(&path, doc.to_string().as_bytes())?;
-    }
+    let mut doc = marker.edit(|w| *w == Wrong::Related, "relate them")?;
+    write(&mut doc, &after.groups());
+    marker.save(&doc.to_string())?;
     Ok(now.to(&after))
 }
 

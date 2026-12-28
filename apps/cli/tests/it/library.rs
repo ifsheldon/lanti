@@ -314,7 +314,8 @@ fn check_reports_each_problem() {
     assert_eq!((clean["errors"].as_u64(), clean["warnings"].as_u64()), (Some(0), Some(0)), "{clean}");
 
     // A second reference directory: keys are unique across the whole project.
-    std::fs::write(p.join(marker()), "refs = [\"refs\", \"more\", \"gone\"]\n").unwrap();
+    let refs = "refs = [\"refs\", \"more\", \"gone\"]\n";
+    std::fs::write(p.join(marker()), format!("{refs}style = \"nonesuch\"\n")).unwrap();
     put(&p, "refs/broken", &[("ref.bib", "@article{broken, title = {never closed}\n")]);
     put(&p, "refs/mismatch2020", &[("ref.bib", &bib("other2020", "  title = {M},\n"))]);
     put(&p, "refs/bad!key", &[("ref.bib", &bib("bad!key", "  title = {B},\n"))]);
@@ -352,6 +353,7 @@ fn check_reports_each_problem() {
     let got: Vec<(String, String, String)> = doc["problems"].as_array().unwrap().iter().map(|p| (p["code"].as_str().unwrap().into(), p["severity"].as_str().unwrap().into(), p["path"].as_str().unwrap().into())).collect();
     let want = [
         ("refs_missing", "warning", "gone"),
+        ("style_unusable", "error", &marker()),
         ("left_half_way", "error", "more/coll/.moving-out2020-7-0.tmp"),
         ("left_half_way", "error", "refs/.Coll.renaming"),
         ("annotation_invalid", "error", "refs/ann2020/annotation.jsonc"),
@@ -372,11 +374,18 @@ fn check_reports_each_problem() {
     ];
     let want: Vec<(String, String, String)> = want.iter().map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string())).collect();
     assert_eq!(got, want, "{doc:#}");
-    assert_eq!((doc["errors"].as_u64(), doc["warnings"].as_u64()), (Some(13), Some(5)));
+    assert_eq!((doc["errors"].as_u64(), doc["warnings"].as_u64()), (Some(14), Some(5)));
     // --no-hash leaves the bytes unread.
     let quick = lib_in(&p, &root, &["check", "--no-hash", "--json"]);
     let quick: serde_json::Value = serde_json::from_slice(&quick.stdout).unwrap();
     assert!(!quick["problems"].as_array().unwrap().iter().any(|p| p["code"] == "hash_mismatch"));
+    // A style that is only this person's: whoever has the project gets another.
+    std::fs::write(root.join("mine.csl"), "<style xmlns=\"http://purl.org/net/xbiblio/csl\" version=\"1.0\" class=\"in-text\"><info><id>mine</id><title>Mine</title></info><citation><layout><text variable=\"title\"/></layout></citation></style>").unwrap();
+    ok_in(&p, &root, &["style", "add", root.join("mine.csl").to_str().unwrap()]);
+    std::fs::write(p.join(marker()), format!("{refs}style = \"mine\"\n")).unwrap();
+    let mine: serde_json::Value = serde_json::from_slice(&lib_in(&p, &root, &["check", "--no-hash", "--json"]).stdout).unwrap();
+    let of_style: Vec<_> = mine["problems"].as_array().unwrap().iter().filter(|p| p["path"] == marker()).map(|p| (p["code"].as_str(), p["severity"].as_str())).collect();
+    assert_eq!(of_style, [(Some("style_not_shared"), Some("warning"))]);
 }
 
 #[test]

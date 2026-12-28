@@ -1,16 +1,21 @@
 //! The marker file read (spec 2): what the project says of itself. A person edits it by hand, and Git
 //! leaves its conflict markers in it, so it is read as far as it goes: an entry that is wrong isn't
 //! used, the others are, and what is wrong is said with its line ([`Fault`]). The project opens
-//! either way. Written, though, it is only when all of its syntax was understood ([`crate::related`]).
+//! either way. Written, though, it is only when all of its syntax was understood ([`Marker`]).
 //!
 //! `related` is kept last in the file: it changes most, so a conflict is mostly at the end, where
 //! what comes before it is read all the same.
 
-use crate::fsio::is_safe_relative;
+use crate::cited::Cited;
+use crate::fsio::{self, is_safe_relative};
+use crate::project::Project;
 use crate::related::Related;
+use crate::{Error, ErrorKind, Result, Run, guard};
 use std::fmt;
+use std::path::PathBuf;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
+use toml_edit::DocumentMut;
 
 pub const DEFAULT_REFS: &str = "refs";
 
@@ -21,9 +26,7 @@ pub struct ProjectConfig {
     /// Relative to the root, `/`-separated.
     pub refs: Vec<String>,
     pub related: Related,
-    /// The citation style the project is written in, and its language (`apa`, `en-GB`).
-    pub style: Option<String>,
-    pub locale: Option<String>,
+    pub cited: Cited,
     /// What in the file is wrong; empty for a sound one.
     pub faults: Vec<Fault>,
 }
@@ -57,9 +60,7 @@ pub enum Wrong {
 }
 
 impl Fault {
-    /// Nothing can be written to the file before a person has put this right: a program changing
-    /// what it didn't understand would lose what they wrote.
-    pub(crate) fn is_syntax(&self) -> bool {
+    fn is_syntax(&self) -> bool {
         matches!(self.wrong, Wrong::Conflict | Wrong::Syntax(_))
     }
 }
@@ -76,6 +77,45 @@ impl fmt::Display for Fault {
             Wrong::RefsOutside(r) => write!(f, "refs: {r:?} must be a folder inside the project; it isn't used"),
             Wrong::Related => write!(f, "related must be a list of lists of citation keys (related = [[\"one\", \"other\"]]); what isn't one isn't used"),
         }
+    }
+}
+
+/// The marker file as it is on disk, held, for whoever changes a part of it (`related`, `cited`).
+pub(crate) struct Marker {
+    path: PathBuf,
+    pub text: String,
+    pub config: ProjectConfig,
+    run: Run,
+    _project: Option<guard::Projects>,
+}
+
+impl Marker {
+    /// A dry run holds nothing, and [`Self::save`] does nothing in it.
+    pub(crate) fn hold(project: &Project, run: Run) -> Result<Marker> {
+        let held = run.is_real().then(|| guard::projects([project.root.as_path()])).transpose()?;
+        let path = project.marker_path();
+        let text = fsio::read_opt(&path)?.unwrap_or_default();
+        Ok(Marker { config: ProjectConfig::parse(&text), path, text, run, _project: held })
+    }
+
+    /// `InvalidProject`, for `why`.
+    pub(crate) fn unsound(&self, why: String) -> Error {
+        Error::new(ErrorKind::InvalidProject, why).at(&self.path)
+    }
+
+    /// The file to be changed. Not before a person has put right what is wrong in its syntax, or in
+    /// the part that is changed (`part`): a program changing what it didn't understand would lose what
+    /// they wrote. `then`: what they can do after that, for the message.
+    pub(crate) fn edit(&self, part: impl Fn(&Wrong) -> bool, then: &str) -> Result<DocumentMut> {
+        let first = |why: String| self.unsound(format!("{why}. Put it right first, then {then}"));
+        if let Some(f) = self.config.faults.iter().find(|f| f.is_syntax() || part(&f.wrong)) {
+            return Err(first(f.to_string()));
+        }
+        self.text.parse().map_err(|e: toml_edit::TomlError| first(e.message().to_string()))
+    }
+
+    pub(crate) fn save(&self, text: &str) -> Result<()> {
+        if self.run.is_real() { fsio::write_atomic(&self.path, text.as_bytes()) } else { Ok(()) }
     }
 }
 
@@ -137,7 +177,7 @@ fn sides(src: &str) -> Option<(usize, [String; 2])> {
 impl ProjectConfig {
     /// A new project's.
     pub fn new(name: Option<String>, refs: Vec<String>) -> ProjectConfig {
-        ProjectConfig { name, refs, related: Related::default(), style: None, locale: None, faults: Vec::new() }
+        ProjectConfig { name, refs, related: Related::default(), cited: Cited::default(), faults: Vec::new() }
     }
 
     /// The marker file, as much of it as can be read.
@@ -149,8 +189,8 @@ impl ProjectConfig {
         let Some((line, [ours, theirs])) = sides(src) else { return read };
         let (mut read, other) = (Self::one(&ours), Self::one(&theirs));
         read.name = read.name.or(other.name);
-        read.style = read.style.or(other.style);
-        read.locale = read.locale.or(other.locale);
+        read.cited.style = read.cited.style.or(other.cited.style);
+        read.cited.locale = read.cited.locale.or(other.cited.locale);
         for r in other.refs {
             if !read.refs.contains(&r) {
                 read.refs.push(r);
@@ -189,8 +229,7 @@ impl ProjectConfig {
             text.map(str::to_string)
         };
         let name = text("name", Wrong::Name);
-        let style = text("style", Wrong::Text("style"));
-        let locale = text("locale", Wrong::Text("locale"));
+        let cited = Cited { style: text("style", Wrong::Text("style")), locale: text("locale", Wrong::Text("locale")) };
         let refs = table.get("refs").and_then(|v| {
             let Some(list) = v.get_ref().as_array() else {
                 wrong(v.span().start, Wrong::Refs);
@@ -223,6 +262,6 @@ impl ProjectConfig {
                 None => wrong(v.span().start, Wrong::Related),
             }
         }
-        ProjectConfig { name, refs: refs.unwrap_or_else(|| vec![DEFAULT_REFS.to_string()]), related: Related::new(groups), style, locale, faults }
+        ProjectConfig { name, refs: refs.unwrap_or_else(|| vec![DEFAULT_REFS.to_string()]), related: Related::new(groups), cited, faults }
     }
 }

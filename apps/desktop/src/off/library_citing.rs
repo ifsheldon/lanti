@@ -3,6 +3,7 @@
 //! src/library/citing.
 
 use crate::app::App;
+use crate::library::backend::moves::{Restyle, Restyled};
 use crate::library::export::Scope;
 use crate::own_menu::Item as MenuItem;
 use lanti_library::Item;
@@ -51,4 +52,9 @@ pub fn scope_row() -> MenuItem {
 }
 pub fn picked(_s: &mut App, _picked: &str, _scope: impl FnOnce(&App) -> Scope) -> bool {
     false
+}
+
+/// Nothing here asks for it.
+pub fn restyle(_r: &Restyle) -> Result<Restyled, String> {
+    Err(String::new())
 }

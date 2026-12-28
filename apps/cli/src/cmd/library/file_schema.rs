@@ -273,6 +273,14 @@ struct ProjectFormat {
     /// link to one; other folders are collections. Folders starting with `.` and symbolic links to folders are skipped.
     #[serde(default)]
     refs: Option<Vec<String>>,
+    /// The citation style of `lib cite` and the app, for everyone who has the project: its id
+    /// (`ieee`; `lib style search` finds one), its name, or the path of a `.csl` file in the
+    /// project, relative to the root. Without it everyone uses their own. `lib style set` writes it.
+    #[serde(default)]
+    style: Option<String>,
+    /// The language (`en-GB`), for a style that doesn't have its own.
+    #[serde(default)]
+    locale: Option<String>,
     /// Groups of the project's own items, by their citation keys: every two in a group are
     /// related. Last in the file. `lib relate` and `lib unrelate` write it.
     #[serde(default)]
