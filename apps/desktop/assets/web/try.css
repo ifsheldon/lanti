@@ -1,9 +1,11 @@
 /* The page to try the reader on (scripts/try.sh): the site's colours, and a card with the way to
    the full app. */
 :root { --bg: #f6f4f1; --ink: #211c17; --dim: #67625e; --accent: #3a5fd0; --card: #fefefc; --line: #ceccc7; --on: #fff }
+/* As index.html has them, whose own colours these replace: the system's dark, and Settings' choice over it. */
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #22201d; --ink: #ebe7e0; --dim: #a7a49e; --accent: #7b9af0; --card: #32302c; --line: #494642; --on: #1b2a5c }
+  :root:not([data-appearance="light"]) { --bg: #22201d; --ink: #ebe7e0; --dim: #a7a49e; --accent: #7b9af0; --card: #32302c; --line: #494642; --on: #1b2a5c }
 }
+:root[data-appearance="dark"] { --bg: #22201d; --ink: #ebe7e0; --dim: #a7a49e; --accent: #7b9af0; --card: #32302c; --line: #494642; --on: #1b2a5c }
 #name { position: absolute; left: 0; right: 0; top: 50%; margin-top: -32px }
 #name span { display: none }
 #name svg { display: block; height: 56px; fill: currentColor; stroke: currentColor; stroke-linejoin: round }
