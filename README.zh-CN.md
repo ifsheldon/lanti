@@ -143,6 +143,7 @@ lanti lib cite --bibliography -o references.html
 
 - [Darkline](https://github.com/anomalyco/darkline)：兰亭就建立在这个 PDF 阅读器之上。
 - [Zotero](https://www.zotero.org) 和它的 [translator](https://github.com/zotero/translators) 的众多作者：查询书目信息、读写文献格式的代码移植自 Zotero，浏览器扩展由 [Zotero Connector](https://github.com/zotero/zotero-connectors) 修改而来。兰亭不是 Zotero 项目的产品，也未经其认可。
+- [Citation Style Language 项目](https://citationstyles.org)和 [Zotero 中文社区](https://github.com/zotero-chinese/styles)：引文样式都是两边的志愿者写的。按样式排版的代码移植自 Frank Bennett 的 [citeproc-js](https://github.com/Juris-M/citeproc-js)。
 - [Rune](https://github.com/anomalyco/rune)：在每个系统上绘制整个界面。
 - [Hayro](https://github.com/LaurenzV/hayro) 和 [Vello](https://github.com/linebender/vello)：前者读取 PDF，后者把页面画出来。
 - [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 和 [RTen](https://github.com/robertknight/rten)：识别扫描件里的文字。

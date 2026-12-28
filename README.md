@@ -143,6 +143,7 @@ Lanti is made possible by many open source projects, whose authors share their w
 
 - [Darkline](https://github.com/anomalyco/darkline), the PDF reader Lanti is built on.
 - [Zotero](https://www.zotero.org) and the many authors of its [translators](https://github.com/zotero/translators). Bibliographic lookup and the reference formats are ported from Zotero's code, and the browser extension is a modified [Zotero Connector](https://github.com/zotero/zotero-connectors). Lanti isn't made or endorsed by the Zotero project.
+- The [Citation Style Language project](https://citationstyles.org) and the [Chinese Zotero community](https://github.com/zotero-chinese/styles), whose volunteers wrote the citation styles, and Frank Bennett's [citeproc-js](https://github.com/Juris-M/citeproc-js), from which the code that follows them is ported.
 - [Rune](https://github.com/anomalyco/rune), which draws the whole interface on every system.
 - [Hayro](https://github.com/LaurenzV/hayro), which reads PDFs, and [Vello](https://github.com/linebender/vello), which draws their pages.
 - [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) and [RTen](https://github.com/robertknight/rten), which recognise text in scans.
