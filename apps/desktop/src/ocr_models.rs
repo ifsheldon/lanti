@@ -89,7 +89,8 @@ pub fn status() -> Status {
 /// A scanned page needs recognising: fetch the models if they're missing (not again after a
 /// failure: Settings tries again).
 pub fn needed() {
-    if status() == Status::Missing {
+    // Not for a test, whose pages without words would fetch 31 MB from the network.
+    if !cfg!(test) && status() == Status::Missing {
         start();
     }
 }
