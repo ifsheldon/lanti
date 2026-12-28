@@ -323,7 +323,8 @@ impl Run<'_> {
         self.small.is_none_or(|s| s.has(lower))
     }
 
-    fn text(&mut self, s: &str, at: usize, next_tag: Option<&str>) -> String {
+    /// `leads`: its last word is the first of a compound.
+    fn text(&mut self, s: &str, at: usize, leads: bool) -> String {
         match self.case {
             Case::Lower => self.letters.lower(s),
             Case::Upper => self.letters.upper(s),
@@ -344,12 +345,12 @@ impl Run<'_> {
                 out
             }
             Case::Title if trim(s).is_empty() => s.to_owned(),
-            Case::Title | Case::First | Case::All => self.by_word(s, at, next_tag),
+            Case::Title | Case::First | Case::All => self.by_word(s, at, leads),
             Case::Keep => s.to_owned(),
         }
     }
 
-    fn by_word(&mut self, s: &str, at: usize, next_tag: Option<&str>) -> String {
+    fn by_word(&mut self, s: &str, at: usize, leads: bool) -> String {
         let mut out = String::with_capacity(s.len() + 2);
         let words = words(s);
         let n = words.len();
@@ -365,7 +366,7 @@ impl Run<'_> {
             before.clone_from(&lower);
             let change = match self.case {
                 Case::Title => {
-                    let big = len(w) > 1 && !kept && !self.is_small(&lower) || j + 1 == n && next_tag == Some("-") || self.first || self.after_punct;
+                    let big = len(w) > 1 && !kept && (!self.is_small(&lower) || leads && j + 1 == n) || self.first || self.after_punct;
                     self.after_punct = false;
                     self.last = (!kept).then_some((at, out.len() + start - from));
                     big
@@ -405,12 +406,29 @@ fn before(i: usize, p: &Pieces) -> Option<&String> {
     p.tags.get(i.checked_sub(1)?)
 }
 
-/// A text that ends in the first letter of `x-ray` or `e-learning`, that letter a capital.
-fn prefixed(text: &str, after: Option<&String>) -> Option<String> {
-    let after = after?;
-    let start = text.strip_suffix(['x', 'e']).filter(|t| t.is_empty() || t.ends_with(gap))?;
-    let word = if text.ends_with('x') { after.get(..3).is_some_and(|r| r.eq_ignore_ascii_case("ray")) } else { after.starts_with(char::is_alphabetic) };
-    word.then(|| format!("{start}{}", if text.ends_with('x') { 'X' } else { 'E' }))
+/// Whether the text at `i` ends in the first word of a compound, which has a capital even if it is a small
+/// word: `on` in `The on-demand economy`, not `of` in `state-of-the-art`.
+fn leads(p: &Pieces, i: usize) -> bool {
+    p.tags.get(i).is_some_and(|t| t == "-") && (before(i, p).is_none_or(|t| t != "-") || p.texts.get(i).is_some_and(|t| t.contains(gap)))
+}
+
+/// Words that begin with a letter by itself; so does any with an `e` (`e-learning`). Another letter before
+/// a hyphen is a sign and stays: `t-test`, `p-value`, `k-means`.
+const LETTERED: [(&str, &str); 5] = [("a", "priori"), ("a", "posteriori"), ("t", "shirt"), ("u", "turn"), ("x", "ray")];
+
+/// The text at `i`, the letter that a word such as `x-ray` begins with a capital.
+fn lettered(p: &Pieces, i: usize) -> String {
+    let Some(text) = p.texts.get(i) else { return String::new() };
+    let at = text.char_indices().next_back().map_or(0, |(at, _)| at);
+    let (start, letter) = text.split_at_checked(at).unwrap_or((text, ""));
+    let begins = |after: &String| match letter {
+        "e" => after.starts_with(char::is_alphabetic),
+        _ => LETTERED.iter().any(|(l, rest)| *l == letter && after.get(..rest.len()).is_some_and(|a| a.eq_ignore_ascii_case(rest))),
+    };
+    if p.tags.get(i).is_some_and(|t| t == "-") && (start.is_empty() || start.ends_with(gap)) && p.was.get(i + 1).is_some_and(begins) {
+        return format!("{start}{}", letter.to_uppercase());
+    }
+    text.clone()
 }
 
 /// `s` in the case.
@@ -421,8 +439,10 @@ pub fn apply(case: Case, s: &str, letters: Letters, small: Option<&Small>) -> St
     let quoting = !matches!(case, Case::Lower | Case::Upper);
     let mut run = Run { case, letters, small, first: matches!(case, Case::Sentence | Case::Title | Case::First), after_punct: false, kept: false, last: None };
     let mut p = split(s);
+    let word = |p: &Pieces, i: usize| if case == Case::Title { lettered(p, i) } else { p.texts.get(i).cloned().unwrap_or_default() };
+    let (first, leading) = (word(&p, 0), leads(&p, 0));
     if let Some(t) = p.texts.first_mut().filter(|t| !trim(t).is_empty()) {
-        *t = run.text(t, 0, p.tags.first().map(String::as_str));
+        *t = run.text(&first, 0, leading);
     }
     let mut open: Vec<&str> = Vec::new();
     let mut quotes: Vec<Quote> = Vec::new();
@@ -458,8 +478,7 @@ pub fn apply(case: Case, s: &str, letters: Letters, small: Option<&Small>) -> St
         };
         run.kept |= inside && text.starts_with(char::is_alphabetic);
         if open.is_empty() {
-            let text = if case == Case::Title && p.tags.get(i + 1).is_some_and(|t| t == "-") { prefixed(text, p.was.get(i + 2)) } else { None }.unwrap_or_else(|| text.clone());
-            let text = run.text(&text, i + 1, None);
+            let text = run.text(&word(&p, i + 1), i + 1, leads(&p, i + 1));
             if let Some(t) = p.texts.get_mut(i + 1) {
                 *t = text;
             }

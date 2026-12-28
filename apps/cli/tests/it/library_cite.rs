@@ -83,11 +83,12 @@ fn what_zotero_gets_wrong_is_right() {
         ("\"What is it?\" and other questions", "‘What Is It?’ and Other Questions."),
         ("DEEP LEARNING IN THE UK: A REVIEW OF DNA", "Deep Learning in the UK: A Review of DNA."),
         ("HIV AIDS", "HIV AIDS."),
+        ("Using the t-test and an on-demand, state-of-the-art k-means", "Using the t-Test and an On-Demand, State-of-the-Art k-Means."),
     ];
     for (i, (title, _)) in titles.iter().enumerate() {
         entry(&format!("t{i}"), "article", &format!("title = {{{title}}},\n  journal = {{Nature}}"));
     }
-    let out = list("modern-language-association", &["t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7"]);
+    let out = list("modern-language-association", &["t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8"]);
     for (_, right) in titles {
         assert!(out.contains(&format!("“{right}” Nature")), "{right}\n{out}");
     }
