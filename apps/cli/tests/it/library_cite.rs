@@ -65,6 +65,57 @@ fn entries_are_laid_out_in_a_style() {
     assert_eq!(lib(&p, &root, &["cite", "he2016", "--locale", "xx"]).status.code(), Some(2), "a language there are no words for");
 }
 
+/// What Zotero's formatter gets wrong and this one doesn't, each as it was found.
+#[test]
+fn what_zotero_gets_wrong_is_right() {
+    let (p, root) = project("cite-right");
+    let entry = |key: &str, kind: &str, fields: &str| {
+        put(&p, &format!("refs/{key}"), &[("ref.bib", &format!("@{kind}{{{key},\n  {fields},\n}}\n"))]);
+    };
+    let list = |style: &str, keys: &[&str]| ok(&p, &root, &[&["cite", "--bibliography", "--style", style], keys].concat());
+
+    let titles = [
+        ("Growth of e. coli in vivo", "Growth of e. coli in Vivo."),
+        ("Rock 'n' roll", "Rock ’n’ Roll."),
+        ("The van der Waals force", "The van der Waals Force."),
+        ("The work of Smith et al.", "The Work of Smith et al."),
+        ("(Re)thinking x-ray imaging", "(Re)thinking X-Ray Imaging."),
+        ("\"What is it?\" and other questions", "‘What Is It?’ and Other Questions."),
+        ("DEEP LEARNING IN THE UK: A REVIEW OF DNA", "Deep Learning in the UK: A Review of DNA."),
+        ("HIV AIDS", "HIV AIDS."),
+    ];
+    for (i, (title, _)) in titles.iter().enumerate() {
+        entry(&format!("t{i}"), "article", &format!("title = {{{title}}},\n  journal = {{Nature}}"));
+    }
+    let out = list("modern-language-association", &["t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7"]);
+    for (_, right) in titles {
+        assert!(out.contains(&format!("“{right}” Nature")), "{right}\n{out}");
+    }
+
+    entry("span", "article", "title = {A},\n  author = {Davis, Sammy III},\n  journal = {Nature},\n  month = {May-June},\n  year = {2020},\n  pages = {A1-3}");
+    entry("days", "article", "title = {B},\n  author = {doe, ann b.},\n  journal = {Nature},\n  date = {Dec. 2019 -- Jan. 2020},\n  pages = {1.1--1.20}");
+    entry("words", "book", "title = {C},\n  edition = {Second edition},\n  volume = {3}");
+    entry("short", "book", "title = {D},\n  edition = {Rev. ed},\n  volume = {3}");
+    entry("eprint", "misc", "title = {E},\n  eprint = {1706.03762},\n  archiveprefix = {arXiv},\n  year = {2017}");
+    let out = list("ieee", &["span", "days", "words", "short", "eprint"]);
+    for right in ["S. Davis III, “A,” Nature, pp. A1–3, May–Jun. 2020.", "] ann b. doe, “B,” Nature, pp. 1.1–1.20, Dec. 2019–Jan. 2020.", "Second edition, vol. 3", "Rev. ed., vol. 3", "2017, arXiv:1706.03762."] {
+        assert!(out.contains(right), "{right}\n{out}");
+    }
+
+    // Whichever is cited first; and an edition that is revised is still one.
+    entry("a", "book", "title = {Alpha},\n  author = {Doe, Ann},\n  edition = {2nd, revised},\n  year = {2020}");
+    entry("b", "book", "title = {Beta},\n  author = {Doe, Ann},\n  year = {2020}");
+    assert!(list("apa", &["a"]).contains("(2nd, revised ed.)"));
+    for style in ["apa", "chicago-author-date"] {
+        assert!(ok(&p, &root, &["cite", "b", "a", "--style", style]).contains("2020a, 2020b"), "{style}");
+    }
+
+    entry("page", "online", "title = {A page},\n  author = {Doe, Ann},\n  url = {https://example.org/x},\n  urldate = {2024-03-09}");
+    assert!(list("公共管理评论", &["page"]).contains("[2024-03-09]"));
+    // In a note, whose brackets inside brackets are square.
+    assert!(ok(&p, &root, &["cite", "page", "--style", "zeitschrift-fur-kunstgeschichte"]).contains("(accessed 9.3.2024)"));
+}
+
 #[test]
 fn a_style_of_ones_own() {
     let (p, root) = project("cite-own");
