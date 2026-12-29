@@ -8,7 +8,7 @@ N,RUNS,OUT=sys.argv[1],int(sys.argv[2]),sys.argv[3]
 ORDER='lz'*(RUNS-RUNS//2)+'zl'*(RUNS//2)
 TERM={'500':'0459','5000':'4597'}[N]
 # title of the first row, its number alone, the search box
-R={'l':((596,266,860,290),(636,266,676,290),(760,213)),'z':((560,290,800,314),(598,290,638,314),(1715,232))}
+R={'l':((618,266,882,290),(658,266,698,290),(760,213)),'z':((560,290,800,314),(598,290,638,314),(1715,232))}
 def ink(im,box):
     """The glyphs, whatever they are drawn on: a selected row is white on blue."""
     g=im.crop(box).convert('L'); h=g.histogram(); bg=max(range(256),key=h.__getitem__)
