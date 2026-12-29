@@ -42,10 +42,10 @@ pub fn listed(s: &App, query: &str) -> Vec<Found> {
     if query.is_empty() {
         return all.collect();
     }
-    let (q, words) = (query.to_lowercase(), search::Query::new(query));
+    let (q, words) = (palette::folded(query), search::Query::new(query));
     let best = |f: &Found| {
-        let name = palette::score(&q, &f.name.to_lowercase());
-        let file = palette::score(&q, &f.file.to_lowercase()).map(|n| n - 150);
+        let name = palette::score(&q, &palette::folded(&f.name));
+        let file = palette::score(&q, &palette::folded(&f.file)).map(|n| n - 150);
         // Under every tab that says it: a paper whose author or key it is.
         let paper = || f.paper.as_ref().is_some_and(|dir| s.shared.library.paper(dir, |_, row| row.hay.matches(&words)) == Some(true)).then_some(i32::MIN);
         name.max(file).or_else(paper)

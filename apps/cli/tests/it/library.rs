@@ -309,6 +309,11 @@ fn search_matches_every_word_without_case_or_accents() {
     assert_eq!(s(&["attention"]), ["vaswani2017attention"]);
     assert_eq!(s(&["nlp"]), ["muller2019uber", "vaswani2017attention"]);
     assert_eq!(s(&["neurips"]), ["vaswani2017attention"]);
+    // A publisher's quotes and dashes are the keyboard's, whichever of the two has them.
+    put(&p, "refs/signs", &[("ref.bib", &bib("signs", "  author = {O’Brien, Tim and O'Neill, Eve},\n  title = {Pre‐training on “tiny” sets},\n"))]);
+    for typed in ["o'brien", "o’neill", "pre-training", "\"tiny\""] {
+        assert_eq!(s(&[typed]), ["signs"], "{typed}");
+    }
     // Every project the registry knows: both `project()`s share one root.
     let q = tmp("lib-search-2").join("proj");
     std::fs::create_dir_all(&q).unwrap();

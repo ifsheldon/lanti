@@ -143,7 +143,20 @@ fn fold_ascii(s: &str) -> String {
     out
 }
 
-/// Lowercase, without diacritics, other scripts kept: what search compares.
+/// The sign on the keyboard for one that is set otherwise in print: publishers' titles and names have ’
+/// and ‐ where a person types ' and -. The same ones that finding text in a PDF takes for each other
+/// (`reader-core`'s search).
+fn as_typed(c: char) -> char {
+    match c {
+        '\u{2018}'..='\u{201B}' | '\u{2032}' | '\u{02BC}' => '\'',
+        '\u{201C}'..='\u{201F}' | '\u{2033}' => '"',
+        '\u{2010}'..='\u{2015}' | '\u{2212}' => '-',
+        _ => c,
+    }
+}
+
+/// Lowercase, without diacritics, quotes and dashes as they are typed, other scripts kept: what search
+/// compares.
 pub(crate) fn fold_search(s: &str) -> String {
     // ASCII has no mark to drop and no letter of the table below: lowercasing is all of it.
     if s.is_ascii() {
@@ -156,7 +169,7 @@ pub(crate) fn fold_search(s: &str) -> String {
         }
         match fold_special(c) {
             Some(s) => out.push_str(s),
-            None => out.extend(c.to_lowercase()),
+            None => out.extend(as_typed(c).to_lowercase()),
         }
     }
     out

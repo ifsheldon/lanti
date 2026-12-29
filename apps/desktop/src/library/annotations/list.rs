@@ -11,6 +11,7 @@ use crate::library::field_editor::{self, Typed};
 use super::Own;
 use crate::app::App;
 use crate::edit::notes;
+use crate::palette::folded;
 use reader_i18n::t;
 use lanti_library::color::Shade;
 use lanti_library::{Annotation, Json, MarkKind, look};
@@ -130,8 +131,8 @@ impl Line {
 /// The lines the list shows: by page, the file's annotations first (in its order), then the PDF's
 /// own; the search and the name filter applied.
 fn lines(s: &App, list: &[Annotation], own: &[Own], filter: Option<&str>) -> Vec<Line> {
-    let query = s.edit.nt.query.text.trim().to_lowercase();
-    let shows = |r: &Row| filter.is_none_or(|f| r.by() == Some(f)) && (query.is_empty() || [r.quote(), r.comment(), r.by()].into_iter().flatten().any(|w| w.to_lowercase().contains(&query)));
+    let query = folded(s.edit.nt.query.text.trim());
+    let shows = |r: &Row| filter.is_none_or(|f| r.by() == Some(f)) && (query.is_empty() || [r.quote(), r.comment(), r.by()].into_iter().flatten().any(|w| folded(w).contains(&query)));
     let all = (0..list.len()).map(Line::File).chain((0..own.len()).map(Line::Pdf));
     let mut rows: Vec<(usize, Line)> = all.filter_map(|l| l.row(list, own).filter(shows).map(|r| (r.page(), l))).collect();
     rows.sort_by_key(|(page, l)| (*page, matches!(l, Line::Pdf(_))));

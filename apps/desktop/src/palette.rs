@@ -46,7 +46,19 @@ pub fn close(s: &mut App) {
     s.palette.open = false;
 }
 
-/// How well `query` matches `name` (both lowercase), if at all: a substring best (at a word's
+/// As names, words and what is typed are compared: in small letters, with the quotes and dashes that
+/// keyboards have (our names have ’).
+pub(crate) fn folded(s: &str) -> String {
+    let typed = |c| match c {
+        '‘' | '’' => '\'',
+        '“' | '”' => '"',
+        '\u{2010}'..='\u{2015}' => '-',
+        _ => c,
+    };
+    s.to_lowercase().chars().map(typed).collect()
+}
+
+/// How well `query` matches `name` (both [`folded`]), if at all: a substring best (at a word's
 /// start better still), else the query's letters in order where each starts a word or follows the
 /// last one ("ap" for Apply redactions, "rlf" for Rotate left), so a scatter of letters across
 /// unrelated words doesn't match.
@@ -73,10 +85,10 @@ pub(crate) fn score(query: &str, name: &str) -> Option<i32> {
 /// How well `q` matches `e`'s `name` and menu `title`: its name or menu title, else its
 /// comma-separated keywords at a -150 penalty so title matches always outrank keyword hits.
 fn best_in(e: &Command, q: &str, name: &str, title: &str) -> Option<i32> {
-    let names = [name, title.trim_end_matches('…')].map(str::to_lowercase);
+    let names = [name, title.trim_end_matches('…')].map(folded);
     let titles = names.iter().filter_map(|n| score(q, n));
     let keywords = e.keywords().into_iter().flat_map(|k| k.split(',')).filter_map(|k| {
-        let k = k.trim().to_lowercase();
+        let k = folded(k.trim());
         (!k.is_empty()).then(|| score(q, &k).map(|s| s - 150)).flatten()
     });
     titles.chain(keywords).max()
@@ -125,10 +137,10 @@ fn listed(s: &App) -> Vec<Item> {
         list.extend(plugins::actions(s, Hook::Command).into_iter().map(Item::Plugin));
         return list;
     }
-    let q = query.to_lowercase();
+    let q = folded(query);
     let mut hits: Vec<(i32, Item)> = all().filter_map(|e| best_for(s, e, &q).map(|n| (n, Item::Builtin(e)))).collect();
     for action in plugins::actions(s, Hook::Command) {
-        if let Some(n) = score(&q, &action.label.to_lowercase()) {
+        if let Some(n) = score(&q, &folded(&action.label)) {
             hits.push((n, Item::Plugin(action)));
         }
     }
