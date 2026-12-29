@@ -10,7 +10,7 @@
 4. **试装。** 三个系统上，新装一遍，再装在上一版上面一遍。
 5. **演练更新**（第 3 节）。上一版的应用和单独装的命令行，都用草稿更新一次。
 6. **公开。** 勾“Set as the latest release”，不勾“Set as a pre-release”。标签在公开时由 GitHub 建。公开以后，让上一版的应用和单独装的命令行各从 GitHub 更新一次，再看一眼发布页的图和下载链接。
-7. **官网和 README 跟上。** 把桌面应用 `Cargo.toml` 里的 `published` 改成新版本，运行 `scripts/site-docs.py`，改 README 两种语言的“现状”一行，推送以后手动运行 Site。应用的样子变了，先在 Linux 上重拍首页、README 和发布公告的截图（`scripts/site-pics.py`，公告要哪几张写在脚本里）。试用版也要更新的话，运行 Trial。`scripts/deploy-site.sh --check-pages` 向 GitHub 问一遍页面上的每个下载链接。
+7. **官网和 README 跟上。** 把桌面应用 `Cargo.toml` 里的 `published` 改成新版本，运行 `scripts/site-docs.py`，改 README 两种语言的“现状”一行，推送以后手动运行 Site。应用的样子变了，先在 Linux 上重拍首页、README 和发布公告的截图（`scripts/site-pics.py`，公告要哪几张写在脚本里）。试用版也要更新的话，运行 Trial；`lanti` 上已经是下一个版本时，把 `of` 填成这个版本的标签（`v<版本>`），编出来的才和大家下载到的一样。`scripts/deploy-site.sh --check-pages` 向 GitHub 问一遍页面上的每个下载链接。
 8. **升到下一版的版本号。** 要改的文件照上一次的提交（“Version 0.1.4”），`ref-formats` 和 `ref-styles` 的版本是它们自己的，不跟着升。
 
 要知道的几件事：
@@ -31,7 +31,7 @@
 
 **Linux，现在是 DGX Spark**（`scripts/build-on-this-linux.sh`）：编译 Windows 的两份和试用版，不碰密钥；打包、试装、签名和部署仍在 GitHub。
 
-- `release --draft` 开始一次发布并留草稿，其中 Windows 在这台机器上编译。Mac 也用自己的时候，它这边运行 `windows`，把它给出的标签交给 Mac 的脚本（`--windows`）。`trial` 编译试用版。
+- `release --draft` 开始一次发布并留草稿，其中 Windows 在这台机器上编译。Mac 也用自己的时候，它这边运行 `windows`，把它给出的标签交给 Mac 的脚本（`--windows`）。`trial` 编译试用版，要编哪个标签用 `--of` 说。
 - 第一次用之前先运行 `prepare`，以后每 80 天一次：它装一份 Windows，约 30 分钟，占 17.5 GB，每台机器都从这一份复制。那是微软的评估版，90 天后不能用。
 - 理由：2026-12-28 量过，从克隆代码到编完，Windows 的两份一起编要 16 分钟，GitHub 上 x64 一份就要 31 到 49 分钟；试用版要 12 分 40 秒，GitHub 上 22 到 40 分钟。Windows 是整个发布里最慢的，决定要等多久。
 - Linux 的包不搬：应用、命令行、静态的命令行在 GitHub 上同时编，最慢的约 20 分钟，和其余的差不多。

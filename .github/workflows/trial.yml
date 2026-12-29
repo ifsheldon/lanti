@@ -15,6 +15,10 @@ on:
       - .github/workflows/trial.yml
   workflow_dispatch:
     inputs:
+      of:
+        description: A tag or a whole commit to compile, when it isn't the branch's newest
+        type: string
+        default: ""
       runner:
         description: Leave empty (scripts/build-on-this-linux.sh fills it in)
         type: string
@@ -44,6 +48,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # What people download, say, when the branch is on the next version already.
+          ref: ${{ inputs.of }}
           persist-credentials: false
       # Its page alone can change, and the compiling takes about half an hour.
       - id: web
@@ -57,7 +63,9 @@ jobs:
           rustup toolchain install
           rustup target add wasm32-unknown-unknown
           version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"/\1/p')
-          (cd "$RUNNER_TEMP" && cargo install --locked wasm-bindgen-cli --version "$version")
+          # Out there nothing says which toolchain, and only GitHub's machines have a default one.
+          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+          (cd "$RUNNER_TEMP" && cargo "+$channel" install --locked wasm-bindgen-cli --version "$version")
           bash scripts/web.sh --opt --out target/web
       - name: The trial
         run: |

@@ -80,7 +80,7 @@
   | 工作流 | 上线的 | 多久 |
   |---|---|---|
   | [Site](https://github.com/ifsheldon/lanti/actions/workflows/site.yml) | 这次提交里的页面，试用版沿用线上那份 | 几分钟 |
-  | [Trial](https://github.com/ifsheldon/lanti/actions/workflows/trial.yml) | 用这次提交新编的试用版，和当时 `lanti` 上最新的页面 | 应用改过要重编：约半小时，在自己的机器上约十分钟（[怎么做](../dev/release.md)） |
+  | [Trial](https://github.com/ifsheldon/lanti/actions/workflows/trial.yml) | 用这次提交（或者指定的标签）新编的试用版，和当时 `lanti` 上最新的页面 | 应用改过要重编：约半小时，在自己的机器上约十分钟（[怎么做](../dev/release.md)） |
 
   - 理由：编译试用版要半小时，改一句页面上的字不该等它；应用代码改了，也不该因为部署页面就跟着上线。
   - Vercel 每次都要收下整个网站，所以 Site 先从线上把试用版原样取回来，再一起传。试用版里的 `files.json` 列着每个文件的校验和，以及是哪次提交编的；取回来的对不上就停下。

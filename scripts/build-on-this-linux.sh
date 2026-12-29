@@ -3,7 +3,8 @@
 # (.github/workflows/trial.yml) and the two Windows builds (release.yml). Everything else, the
 # signing and the deployment too, stays on GitHub's machines.
 #
-#   scripts/build-on-this-linux.sh trial               the Trial workflow, compiled here
+#   scripts/build-on-this-linux.sh trial [--of <tag>]  the Trial workflow, compiled here: of what is
+#                                                      checked out, or of a version's tag
 #   scripts/build-on-this-linux.sh release [--draft]   the Release workflow, its Windows builds here
 #   scripts/build-on-this-linux.sh windows             only the two Windows machines, for a Release
 #                                                      workflow that scripts/release-on-this-mac.sh
@@ -61,7 +62,7 @@ die() {
   exit 1
 }
 usage() {
-  sed -n '6,16s/^# \{0,1\}//p' "$0" >&2
+  sed -n '6,17s/^# \{0,1\}//p' "$0" >&2
   exit 2
 }
 
@@ -69,7 +70,7 @@ command=${1:-}
 shift || true
 # Ours has the product's name, as the machines have (AGENTS.md, "Naming").
 LOWER=$(. "$ROOT/scripts/brand.sh" && echo "$LOWER")
-ref=$LOWER draft=false kind=
+ref=$LOWER draft=false kind= of=
 case "$command" in
   trial | release | windows | prepare) ;;
   shell)
@@ -82,6 +83,10 @@ esac
 while (($#)); do
   case "$command:$1" in
     release:--draft) draft=true ;;
+    trial:--of)
+      of=${2:?--of needs a tag}
+      shift
+      ;;
     trial:--ref | release:--ref | windows:--ref)
       ref=${2:?--ref needs a branch}
       shift
@@ -101,7 +106,7 @@ docker info > /dev/null 2>&1 || die "Docker isn't running, or this account may n
 [ "$command:$kind" = shell:trial ] || [ "$command" = trial ] || [ -e /dev/kvm ] ||
   die "There is no /dev/kvm, which a virtual machine needs."
 
-repo='' commit='' me=''
+repo='' commit='' built='' me=''
 case "$command" in
   trial | release | windows)
     command -v gh > /dev/null || die "gh is missing."
@@ -112,6 +117,8 @@ case "$command" in
     me=$(gh api user --jq .login)
     commit=$(gh api "repos/$repo/git/ref/heads/$ref" --jq .object.sha) || die "GitHub has no branch $ref."
     [ "$(git rev-parse HEAD)" = "$commit" ] || die "$ref on GitHub is at ${commit:0:8}, and this checkout at $(git rev-parse --short=8 HEAD): the workflow builds what is on GitHub."
+    built=$commit
+    [ -z "$of" ] || built=$(gh api "repos/$repo/commits/$of" --jq .sha) || die "GitHub has no $of."
     ;;
 esac
 
@@ -546,7 +553,7 @@ fi
 
 runs=repos/$repo/actions/runs
 case "$command" in
-  trial) workflow=trial.yml inputs=(-f "inputs[runner]=${machines[0]}") ;;
+  trial) workflow=trial.yml inputs=(-f "inputs[runner]=${machines[0]}" -f "inputs[of]=$built") ;;
   *)
     workflow=release.yml
     inputs=(-f "inputs[draft]=$draft" -f "inputs[windows_x64_runner]=${machines[0]}" -f "inputs[windows_arm64_runner]=${machines[1]}")
@@ -560,7 +567,7 @@ else
     -F return_run_details=true --jq .workflow_run_id)
   [[ "$run" =~ ^[0-9]+$ ]] || { run='' && die "GitHub didn't say which run it started. If there is one, cancel it: https://github.com/$repo/actions"; }
   [ "$(gh api "$runs/$run" --jq .head_sha)" = "$commit" ] || die "$ref has moved on GitHub since this began."
-  say "Building ${commit:0:8}: https://github.com/$repo/actions/runs/$run"
+  say "Building ${built:0:8}: https://github.com/$repo/actions/runs/$run"
 fi
 
 # For `windows`: the run that names our machine, started by this account from the same commit.
