@@ -5230,6 +5230,34 @@ library-doi = DOI
 library-url = URL
 # Library view: what a screen reader says for a details field that has no value (DOI, URL and the like), shown as blank space.
 library-field-empty = Empty
+# Library view: in the details, the name of a field: who edited the book or the proceedings.
+library-field-editor = Editors
+# Library view: in the details, the name of a field: who translated it.
+library-field-translator = Translators
+# Library view: in the details, the name of a field: the month it was published in.
+library-field-month = Month
+# Library view: in the details, the name of a field: the chapter of a book.
+library-field-chapter = Chapter
+# Library view: in the details, the name of a field: the university a thesis was written at.
+library-field-school = School
+# Library view: in the details, the name of a field: the institution that published a report.
+library-field-institution = Institution
+# Library view: in the details, the name of a field: the organization behind a conference or a manual.
+library-field-organization = Organization
+# Library view: in the details, the name of a field: how something without a publisher came out, such as "Blog post" or "arXiv preprint".
+library-field-how-published = How published
+# Library view: in the details, the name of a field: a remark in the entry, such as "To appear".
+library-field-note = Note
+# Library view: in the details, the name of a field: a preprint's number at its server, such as 2001.06598.
+library-field-eprint = Preprint ID
+# Library view: in the details, the name of a field: the server a preprint is on, such as arXiv.
+library-field-eprint-server = Preprint server
+# Library view: in the details, the name of a field: a preprint's subject at its server, such as quant-ph.
+library-field-eprint-class = Preprint category
+# Library view: in the details, the name of a field: the journal, where an entry may have several fields that say where it appeared.
+library-field-journal = Journal
+# Library view: in the details, the name of a field: the book or the proceedings it is in, beside "Journal".
+library-field-book = Book or proceedings
 # Library view: in the details, under the first authors of an item with very many: a button that shows them all. $count is how many there are, always more than 20.
 library-all-authors = Show all { $count } authors
 # Library view: details field: the key a LaTeX document cites the item by.

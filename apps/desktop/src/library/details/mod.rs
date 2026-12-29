@@ -113,9 +113,9 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
             });
             grid = grid.child(pair(at, &label, with_more(value, more), k));
         }
-        // The rest of the entry, edited in place too: data, so the names are BibTeX's own.
+        // The rest of the entry, edited in place too.
         for field in f.others(item, by_hand) {
-            let label = shown_fields::name(field);
+            let label = shown_fields::name_in(e, field);
             grid = grid.child(pair(field, &label, editable(s, item, field, &label, bibtex_text::shown(e, field), k.ty.ui, tk.text, k), k));
         }
         // The citation key: monospace, with its copy button.
@@ -167,8 +167,8 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
     out
 }
 
-/// An entry's own field name as a label: `pages` → `Pages`; an initialism in capitals (`ISSN`).
-/// BibTeX's names, as `ref.bib` has them, in every language: they're what a person edits there.
+/// The name of a field we have no word for (`shown_fields::name`), as `ref.bib` has it: `eid` →
+/// `Eid`; an initialism in capitals (`ISSN`).
 pub(super) fn field_label(name: &str) -> String {
     if matches!(name, "issn" | "isbn" | "pmid" | "pmcid" | "lccn" | "mrnumber") {
         return name.to_uppercase();

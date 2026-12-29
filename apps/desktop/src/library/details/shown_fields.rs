@@ -8,7 +8,7 @@ use super::field_label;
 use crate::app::App;
 use crate::own_menu::{At, Item as MenuItem, Rows};
 use lanti_library::columns::Column;
-use lanti_library::{Item, ItemType, edit, item_type};
+use lanti_library::{Entry, Item, ItemType, edit, item_type};
 use reader_i18n::t;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -87,7 +87,13 @@ fn extras(item: &Item) -> Vec<&str> {
     e.fields.iter().map(|f| f.name.as_str()).filter(|n| !PLACED.contains(n) && *n != venue && Some(*n) != sub).collect()
 }
 
-/// A field's name in the pane and the menu. BibTeX's own stay as `ref.bib` has them.
+/// A field's name in the entry of a work: an article's `number` is its issue, a report's its own.
+pub fn name_in(e: &Entry, id: &str) -> Cow<'static, str> {
+    if id == "number" && e.kind == "article" { Cow::Borrowed(t::library_col_issue()) } else { name(id) }
+}
+
+/// A field's name in the pane and the menu, in the interface's language: who doesn't know BibTeX
+/// can't tell what `howpublished` is. One we have no word for stays as `ref.bib` has it.
 pub fn name(id: &str) -> Cow<'static, str> {
     let ours = match id {
         REFERENCE => t::library_reference(),
@@ -103,6 +109,34 @@ pub fn name(id: &str) -> Cow<'static, str> {
         FILES => t::library_files(),
         ANNOTATIONS => t::library_col_annotations(),
         RELATED => t::library_related(),
+        "journal" | "journaltitle" => t::library_field_journal(),
+        "booktitle" => t::library_field_book(),
+        "editor" => t::library_field_editor(),
+        "translator" => t::library_field_translator(),
+        "month" => t::library_field_month(),
+        "volume" => t::library_col_volume(),
+        "number" => t::library_col_number(),
+        "issue" => t::library_col_issue(),
+        "pages" => t::library_col_pages(),
+        "numpages" | "pagetotal" => t::library_page_count(),
+        "chapter" => t::library_field_chapter(),
+        "publisher" => t::library_col_publisher(),
+        "address" | "location" => t::library_col_place(),
+        "edition" => t::library_col_edition(),
+        "series" => t::library_col_series(),
+        "school" => t::library_field_school(),
+        "institution" => t::library_field_institution(),
+        "organization" => t::library_field_organization(),
+        "type" => t::library_col_type(),
+        "howpublished" => t::library_field_how_published(),
+        "language" | "langid" => t::library_col_language(),
+        "keywords" => t::meta_keywords(),
+        "note" => t::library_field_note(),
+        "eprint" => t::library_field_eprint(),
+        "archiveprefix" | "eprinttype" => t::library_field_eprint_server(),
+        "primaryclass" | "eprintclass" => t::library_field_eprint_class(),
+        "urldate" => t::library_col_accessed(),
+        "shorttitle" => t::library_col_short_title(),
         _ => match KNOWN.iter().find(|(k, _)| *k == id) {
             Some((_, c)) => columns::name(*c),
             None => return Cow::Owned(field_label(id)),
