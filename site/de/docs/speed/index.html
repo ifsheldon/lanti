@@ -116,18 +116,18 @@
 <div class="table"><table>
 <thead><tr><th></th><th class="n">Lanti</th><th class="n">Zotero 11.0</th></tr></thead>
 <tbody>
-<tr><td>Start, 500 Einträge</td><td class="n">115 ms</td><td class="n">864 ms</td></tr>
-<tr><td>Start, 5000 Einträge</td><td class="n">199 ms</td><td class="n">1039 ms</td></tr>
-<tr><td>Suche, 500 Einträge</td><td class="n">33 ms</td><td class="n">78 ms</td></tr>
-<tr><td>Suche, 5000 Einträge</td><td class="n">36 ms</td><td class="n">110 ms</td></tr>
-<tr><td>Arbeitsspeicher, nur Bibliothek, 500 Einträge</td><td class="n">171 MB</td><td class="n">385 MB</td></tr>
-<tr><td>Arbeitsspeicher, nur Bibliothek, 5000 Einträge</td><td class="n">188 MB</td><td class="n">432 MB</td></tr>
-<tr><td>Arbeitsspeicher, zehn PDFs geöffnet</td><td class="n">365 MB</td><td class="n">1548 MB</td></tr>
-<tr><td>Davon der Grafiktreiber</td><td class="n">81 MB</td><td class="n">112 MB</td></tr>
+<tr><td>Start, 500 Einträge</td><td class="n">113 ms</td><td class="n">866 ms</td></tr>
+<tr><td>Start, 5000 Einträge</td><td class="n">167 ms</td><td class="n">1036 ms</td></tr>
+<tr><td>Suche, 500 Einträge</td><td class="n">39 ms</td><td class="n">80 ms</td></tr>
+<tr><td>Suche, 5000 Einträge</td><td class="n">42 ms</td><td class="n">123 ms</td></tr>
+<tr><td>Arbeitsspeicher, nur Bibliothek, 500 Einträge</td><td class="n">179 MB</td><td class="n">399 MB</td></tr>
+<tr><td>Arbeitsspeicher, nur Bibliothek, 5000 Einträge</td><td class="n">197 MB</td><td class="n">441 MB</td></tr>
+<tr><td>Arbeitsspeicher, zehn PDFs geöffnet</td><td class="n">389 MB</td><td class="n">1619 MB</td></tr>
+<tr><td>Davon der Grafiktreiber</td><td class="n">84 MB</td><td class="n">116 MB</td></tr>
 </tbody></table></div>
-<p>Gemessen am 25. Dezember 2026. Jede Zahl ist ein Median: bei Start und Suche aus zehn Durchläufen, beim Arbeitsspeicher aus fünf.</p>
+<p>Gemessen am 29. Dezember 2026. Jede Zahl ist ein Median: bei Start und Suche aus zehn Durchläufen, beim Arbeitsspeicher aus fünf.</p>
 <h2 id="method"><a href="#method">So haben wir gemessen</a></h2>
-<p>Eine Entwicklungsversion von Lanti und Zotero 11.0 liefen auf demselben Linux-Computer mit einer NVIDIA-Grafikkarte, in Fenstern von 1920×1080, mit denselben Einträgen und PDFs. Beide zeichneten mit der Grafikkarte.</p>
+<p>Lanti 0.1.3 und Zotero 11.0 liefen auf demselben Linux-Computer mit einer NVIDIA-Grafikkarte, in Fenstern von 1920×1080, mit denselben Einträgen und PDFs. Beide zeichneten mit der Grafikkarte.</p>
 <ul>
 <li><b>Start:</b> vom Öffnen der App bis zum ersten Eintrag auf dem Bildschirm.</li>
 <li><b>Suche:</b> die Suche selbst, bis die Ergebnisse auf dem Bildschirm sind. Zotero wartet erst eine halbe Sekunde, nachdem du aufgehört hast zu tippen. Wir haben die Eingabetaste gedrückt, dann sucht es sofort; diese Wartezeit ist also nicht mitgezählt.</li>

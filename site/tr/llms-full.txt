@@ -1213,20 +1213,20 @@ Lanti, Zotero’dan 7 kat hızlı açılır, 2 kattan da hızlı arar ve on maka
 
 | | Lanti | Zotero 11.0 |
 |---|---:|---:|
-| Açılış, 500 kaynak | 115 ms | 864 ms |
-| Açılış, 5000 kaynak | 199 ms | 1039 ms |
-| Arama, 500 kaynak | 33 ms | 78 ms |
-| Arama, 5000 kaynak | 36 ms | 110 ms |
-| Bellek, yalnızca kitaplık, 500 kaynak | 171 MB | 385 MB |
-| Bellek, yalnızca kitaplık, 5000 kaynak | 188 MB | 432 MB |
-| Bellek, on PDF açıkken | 365 MB | 1548 MB |
-| Bunun grafik sürücüsüne düşen kısmı | 81 MB | 112 MB |
+| Açılış, 500 kaynak | 113 ms | 866 ms |
+| Açılış, 5000 kaynak | 167 ms | 1036 ms |
+| Arama, 500 kaynak | 39 ms | 80 ms |
+| Arama, 5000 kaynak | 42 ms | 123 ms |
+| Bellek, yalnızca kitaplık, 500 kaynak | 179 MB | 399 MB |
+| Bellek, yalnızca kitaplık, 5000 kaynak | 197 MB | 441 MB |
+| Bellek, on PDF açıkken | 389 MB | 1619 MB |
+| Bunun grafik sürücüsüne düşen kısmı | 84 MB | 116 MB |
 
-25 Aralık 2026’da ölçüldü. Her sayı bir ortancadır: açılış ve aramada on, bellekte beş ölçümün ortancası.
+29 Aralık 2026’da ölçüldü. Her sayı bir ortancadır: açılış ve aramada on, bellekte beş ölçümün ortancası.
 
 ### Nasıl ölçtük
 
-Lanti’nin geliştirme sürümü ile Zotero 11.0; NVIDIA ekran kartı olan aynı Linux bilgisayarda, 1920×1080 pencerelerde, aynı kaynaklar ve PDF’lerle çalıştı. İkisi de çizim için ekran kartını kullandı.
+Lanti 0.1.3 ile Zotero 11.0; NVIDIA ekran kartı olan aynı Linux bilgisayarda, 1920×1080 pencerelerde, aynı kaynaklar ve PDF’lerle çalıştı. İkisi de çizim için ekran kartını kullandı.
 
 - **Açılış:** Uygulamanın açılmasından ilk kaynağın ekranda görünmesine kadar.
 - **Arama:** Aramanın kendisi, sonuçların ekranda görünmesine kadar. Zotero, siz yazmayı bıraktıktan sonra önce yarım saniye bekler. Biz Return tuşuna bastık; bu, Zotero’nun hemen aramasını sağlar, dolayısıyla o bekleme sayılmadı.

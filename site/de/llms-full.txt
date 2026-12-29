@@ -1213,20 +1213,20 @@ Lanti startet 7-mal so schnell wie Zotero, sucht mehr als doppelt so schnell und
 
 | | Lanti | Zotero 11.0 |
 |---|---:|---:|
-| Start, 500 Einträge | 115 ms | 864 ms |
-| Start, 5000 Einträge | 199 ms | 1039 ms |
-| Suche, 500 Einträge | 33 ms | 78 ms |
-| Suche, 5000 Einträge | 36 ms | 110 ms |
-| Arbeitsspeicher, nur Bibliothek, 500 Einträge | 171 MB | 385 MB |
-| Arbeitsspeicher, nur Bibliothek, 5000 Einträge | 188 MB | 432 MB |
-| Arbeitsspeicher, zehn PDFs geöffnet | 365 MB | 1548 MB |
-| Davon der Grafiktreiber | 81 MB | 112 MB |
+| Start, 500 Einträge | 113 ms | 866 ms |
+| Start, 5000 Einträge | 167 ms | 1036 ms |
+| Suche, 500 Einträge | 39 ms | 80 ms |
+| Suche, 5000 Einträge | 42 ms | 123 ms |
+| Arbeitsspeicher, nur Bibliothek, 500 Einträge | 179 MB | 399 MB |
+| Arbeitsspeicher, nur Bibliothek, 5000 Einträge | 197 MB | 441 MB |
+| Arbeitsspeicher, zehn PDFs geöffnet | 389 MB | 1619 MB |
+| Davon der Grafiktreiber | 84 MB | 116 MB |
 
-Gemessen am 25. Dezember 2026. Jede Zahl ist ein Median: bei Start und Suche aus zehn Durchläufen, beim Arbeitsspeicher aus fünf.
+Gemessen am 29. Dezember 2026. Jede Zahl ist ein Median: bei Start und Suche aus zehn Durchläufen, beim Arbeitsspeicher aus fünf.
 
 ### So haben wir gemessen
 
-Eine Entwicklungsversion von Lanti und Zotero 11.0 liefen auf demselben Linux-Computer mit einer NVIDIA-Grafikkarte, in Fenstern von 1920×1080, mit denselben Einträgen und PDFs. Beide zeichneten mit der Grafikkarte.
+Lanti 0.1.3 und Zotero 11.0 liefen auf demselben Linux-Computer mit einer NVIDIA-Grafikkarte, in Fenstern von 1920×1080, mit denselben Einträgen und PDFs. Beide zeichneten mit der Grafikkarte.
 
 - **Start:** vom Öffnen der App bis zum ersten Eintrag auf dem Bildschirm.
 - **Suche:** die Suche selbst, bis die Ergebnisse auf dem Bildschirm sind. Zotero wartet erst eine halbe Sekunde, nachdem du aufgehört hast zu tippen. Wir haben die Eingabetaste gedrückt, dann sucht es sofort; diese Wartezeit ist also nicht mitgezählt.

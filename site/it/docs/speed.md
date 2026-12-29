@@ -6,20 +6,20 @@ Lanti si avvia 7 volte più velocemente di Zotero, trova i risultati in meno del
 
 | | Lanti | Zotero 11.0 |
 |---|---:|---:|
-| Avvio, 500 riferimenti | 115 ms | 864 ms |
-| Avvio, 5000 riferimenti | 199 ms | 1039 ms |
-| Ricerca, 500 riferimenti | 33 ms | 78 ms |
-| Ricerca, 5000 riferimenti | 36 ms | 110 ms |
-| Memoria, solo la libreria, 500 riferimenti | 171 MB | 385 MB |
-| Memoria, solo la libreria, 5000 riferimenti | 188 MB | 432 MB |
-| Memoria, con dieci PDF aperti | 365 MB | 1548 MB |
-| Di cui driver grafico | 81 MB | 112 MB |
+| Avvio, 500 riferimenti | 113 ms | 866 ms |
+| Avvio, 5000 riferimenti | 167 ms | 1036 ms |
+| Ricerca, 500 riferimenti | 39 ms | 80 ms |
+| Ricerca, 5000 riferimenti | 42 ms | 123 ms |
+| Memoria, solo la libreria, 500 riferimenti | 179 MB | 399 MB |
+| Memoria, solo la libreria, 5000 riferimenti | 197 MB | 441 MB |
+| Memoria, con dieci PDF aperti | 389 MB | 1619 MB |
+| Di cui driver grafico | 84 MB | 116 MB |
 
-Misurato il 25 dicembre 2026. Ogni numero è una mediana: di dieci esecuzioni per avvio e ricerca, di cinque per la memoria.
+Misurato il 29 dicembre 2026. Ogni numero è una mediana: di dieci esecuzioni per avvio e ricerca, di cinque per la memoria.
 
 ## Come abbiamo misurato {#method}
 
-Una versione di sviluppo di Lanti e Zotero 11.0 sono stati eseguiti sullo stesso computer Linux con una scheda grafica NVIDIA, in finestre di 1920×1080, con gli stessi riferimenti e gli stessi PDF. Entrambi disegnavano con la scheda grafica.
+Lanti 0.1.3 e Zotero 11.0 sono stati eseguiti sullo stesso computer Linux con una scheda grafica NVIDIA, in finestre di 1920×1080, con gli stessi riferimenti e gli stessi PDF. Entrambi disegnavano con la scheda grafica.
 
 - **Avvio:** dall’apertura dell’app al primo riferimento sullo schermo.
 - **Ricerca:** la ricerca vera e propria, fino ai risultati sullo schermo. Zotero aspetta mezzo secondo dopo che hai smesso di scrivere. Noi abbiamo premuto Invio, che lo fa cercare subito, quindi quell’attesa non è contata.

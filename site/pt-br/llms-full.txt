@@ -1213,20 +1213,20 @@ O Lanti abre 7 vezes mais rápido que o Zotero, busca em menos da metade do temp
 
 | | Lanti | Zotero 11.0 |
 |---|---:|---:|
-| Abertura, 500 referências | 115 ms | 864 ms |
-| Abertura, 5000 referências | 199 ms | 1039 ms |
-| Busca, 500 referências | 33 ms | 78 ms |
-| Busca, 5000 referências | 36 ms | 110 ms |
-| Memória, só a biblioteca, 500 referências | 171 MB | 385 MB |
-| Memória, só a biblioteca, 5000 referências | 188 MB | 432 MB |
-| Memória, com dez PDFs abertos | 365 MB | 1548 MB |
-| Desse total, o driver de vídeo | 81 MB | 112 MB |
+| Abertura, 500 referências | 113 ms | 866 ms |
+| Abertura, 5000 referências | 167 ms | 1036 ms |
+| Busca, 500 referências | 39 ms | 80 ms |
+| Busca, 5000 referências | 42 ms | 123 ms |
+| Memória, só a biblioteca, 500 referências | 179 MB | 399 MB |
+| Memória, só a biblioteca, 5000 referências | 197 MB | 441 MB |
+| Memória, com dez PDFs abertos | 389 MB | 1619 MB |
+| Desse total, o driver de vídeo | 84 MB | 116 MB |
 
-Medições de 25 de dezembro de 2026. Cada número é uma mediana: de dez execuções para a abertura e a busca, de cinco para a memória.
+Medições de 29 de dezembro de 2026. Cada número é uma mediana: de dez execuções para a abertura e a busca, de cinco para a memória.
 
 ### Como medimos
 
-Uma versão de desenvolvimento do Lanti e o Zotero 11.0 rodaram no mesmo computador Linux com uma placa de vídeo NVIDIA, em janelas de 1920×1080, com as mesmas referências e os mesmos PDFs, ambos desenhando com a placa de vídeo.
+O Lanti 0.1.3 e o Zotero 11.0 rodaram no mesmo computador Linux com uma placa de vídeo NVIDIA, em janelas de 1920×1080, com as mesmas referências e os mesmos PDFs, ambos desenhando com a placa de vídeo.
 
 - **Abertura:** do momento em que o app é aberto até a primeira referência aparecer na tela.
 - **Busca:** a busca em si, até os resultados aparecerem na tela. O Zotero espera meio segundo depois que você para de digitar. Nós apertamos Return, que o faz buscar na hora, então essa espera não é contada.

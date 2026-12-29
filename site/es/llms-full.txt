@@ -1213,20 +1213,20 @@ Lanti arranca 7 veces más rápido que Zotero, busca más del doble de rápido y
 
 | | Lanti | Zotero 11.0 |
 |---|---:|---:|
-| Arranque, 500 referencias | 115 ms | 864 ms |
-| Arranque, 5000 referencias | 199 ms | 1039 ms |
-| Búsqueda, 500 referencias | 33 ms | 78 ms |
-| Búsqueda, 5000 referencias | 36 ms | 110 ms |
-| Memoria, solo la biblioteca, 500 referencias | 171 MB | 385 MB |
-| Memoria, solo la biblioteca, 5000 referencias | 188 MB | 432 MB |
-| Memoria, con diez PDF abiertos | 365 MB | 1548 MB |
-| De ella, el controlador gráfico | 81 MB | 112 MB |
+| Arranque, 500 referencias | 113 ms | 866 ms |
+| Arranque, 5000 referencias | 167 ms | 1036 ms |
+| Búsqueda, 500 referencias | 39 ms | 80 ms |
+| Búsqueda, 5000 referencias | 42 ms | 123 ms |
+| Memoria, solo la biblioteca, 500 referencias | 179 MB | 399 MB |
+| Memoria, solo la biblioteca, 5000 referencias | 197 MB | 441 MB |
+| Memoria, con diez PDF abiertos | 389 MB | 1619 MB |
+| De ella, el controlador gráfico | 84 MB | 116 MB |
 
-Medido el 25 de diciembre de 2026. Cada número es una mediana: de diez ejecuciones en el arranque y la búsqueda, y de cinco en la memoria.
+Medido el 29 de diciembre de 2026. Cada número es una mediana: de diez ejecuciones en el arranque y la búsqueda, y de cinco en la memoria.
 
 ### Cómo lo medimos
 
-Ejecutamos una versión de desarrollo de Lanti y Zotero 11.0 en el mismo ordenador con Linux y una tarjeta gráfica NVIDIA, en ventanas de 1920×1080, con las mismas referencias y los mismos PDF, y los dos dibujando con la tarjeta gráfica.
+Ejecutamos Lanti 0.1.3 y Zotero 11.0 en el mismo ordenador con Linux y una tarjeta gráfica NVIDIA, en ventanas de 1920×1080, con las mismas referencias y los mismos PDF, y los dos dibujando con la tarjeta gráfica.
 
 - **Arranque:** desde que se abre la app hasta que aparece la primera referencia en pantalla.
 - **Búsqueda:** la búsqueda en sí, hasta que los resultados están en pantalla. Zotero espera primero medio segundo después de que dejas de escribir. Pulsamos Intro, con lo que busca de inmediato, así que esa espera no se cuenta.

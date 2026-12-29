@@ -6,20 +6,20 @@ Lanti terbuka 7 kali lebih cepat daripada Zotero, mencari lebih dari dua kali le
 
 | | Lanti | Zotero 11.0 |
 |---|---:|---:|
-| Waktu buka, 500 referensi | 115 ms | 864 ms |
-| Waktu buka, 5000 referensi | 199 ms | 1039 ms |
-| Pencarian, 500 referensi | 33 ms | 78 ms |
-| Pencarian, 5000 referensi | 36 ms | 110 ms |
-| Memori, pustaka saja, 500 referensi | 171 MB | 385 MB |
-| Memori, pustaka saja, 5000 referensi | 188 MB | 432 MB |
-| Memori, dengan sepuluh PDF terbuka | 365 MB | 1548 MB |
-| Dari jumlah itu, driver grafis | 81 MB | 112 MB |
+| Waktu buka, 500 referensi | 113 ms | 866 ms |
+| Waktu buka, 5000 referensi | 167 ms | 1036 ms |
+| Pencarian, 500 referensi | 39 ms | 80 ms |
+| Pencarian, 5000 referensi | 42 ms | 123 ms |
+| Memori, pustaka saja, 500 referensi | 179 MB | 399 MB |
+| Memori, pustaka saja, 5000 referensi | 197 MB | 441 MB |
+| Memori, dengan sepuluh PDF terbuka | 389 MB | 1619 MB |
+| Dari jumlah itu, driver grafis | 84 MB | 116 MB |
 
-Diukur pada 25 Desember 2026. Setiap angka adalah median: dari sepuluh kali percobaan untuk waktu buka dan pencarian, dan dari lima kali untuk memori.
+Diukur pada 29 Desember 2026. Setiap angka adalah median: dari sepuluh kali percobaan untuk waktu buka dan pencarian, dan dari lima kali untuk memori.
 
 ## Cara kami mengukurnya {#method}
 
-Versi pengembangan Lanti dan Zotero 11.0 dijalankan di komputer Linux yang sama dengan kartu grafis NVIDIA, dalam jendela 1920×1080, dengan referensi dan PDF yang sama, dan keduanya menggambar dengan kartu grafis.
+Lanti 0.1.3 dan Zotero 11.0 dijalankan di komputer Linux yang sama dengan kartu grafis NVIDIA, dalam jendela 1920×1080, dengan referensi dan PDF yang sama, dan keduanya menggambar dengan kartu grafis.
 
 - **Waktu buka:** dari membuka aplikasi sampai referensi pertama muncul di layar.
 - **Pencarian:** pencariannya saja, sampai hasilnya muncul di layar. Zotero menunggu dulu setengah detik setelah Anda berhenti mengetik. Kami menekan Return, yang membuatnya langsung mencari, jadi waktu tunggu itu tidak dihitung.

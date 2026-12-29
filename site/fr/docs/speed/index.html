@@ -116,18 +116,18 @@
 <div class="table"><table>
 <thead><tr><th></th><th class="n">Lanti</th><th class="n">Zotero 11.0</th></tr></thead>
 <tbody>
-<tr><td>Démarrage, 500 références</td><td class="n">115 ms</td><td class="n">864 ms</td></tr>
-<tr><td>Démarrage, 5000 références</td><td class="n">199 ms</td><td class="n">1039 ms</td></tr>
-<tr><td>Recherche, 500 références</td><td class="n">33 ms</td><td class="n">78 ms</td></tr>
-<tr><td>Recherche, 5000 références</td><td class="n">36 ms</td><td class="n">110 ms</td></tr>
-<tr><td>Mémoire, bibliothèque seule, 500 références</td><td class="n">171 Mo</td><td class="n">385 Mo</td></tr>
-<tr><td>Mémoire, bibliothèque seule, 5000 références</td><td class="n">188 Mo</td><td class="n">432 Mo</td></tr>
-<tr><td>Mémoire, avec dix PDF ouverts</td><td class="n">365 Mo</td><td class="n">1548 Mo</td></tr>
-<tr><td>Dont le pilote graphique</td><td class="n">81 Mo</td><td class="n">112 Mo</td></tr>
+<tr><td>Démarrage, 500 références</td><td class="n">113 ms</td><td class="n">866 ms</td></tr>
+<tr><td>Démarrage, 5000 références</td><td class="n">167 ms</td><td class="n">1036 ms</td></tr>
+<tr><td>Recherche, 500 références</td><td class="n">39 ms</td><td class="n">80 ms</td></tr>
+<tr><td>Recherche, 5000 références</td><td class="n">42 ms</td><td class="n">123 ms</td></tr>
+<tr><td>Mémoire, bibliothèque seule, 500 références</td><td class="n">179 Mo</td><td class="n">399 Mo</td></tr>
+<tr><td>Mémoire, bibliothèque seule, 5000 références</td><td class="n">197 Mo</td><td class="n">441 Mo</td></tr>
+<tr><td>Mémoire, avec dix PDF ouverts</td><td class="n">389 Mo</td><td class="n">1619 Mo</td></tr>
+<tr><td>Dont le pilote graphique</td><td class="n">84 Mo</td><td class="n">116 Mo</td></tr>
 </tbody></table></div>
-<p>Mesures du 25 décembre 2026. Chaque nombre est une médiane : de dix essais pour le démarrage et la recherche, de cinq pour la mémoire.</p>
+<p>Mesures du 29 décembre 2026. Chaque nombre est une médiane : de dix essais pour le démarrage et la recherche, de cinq pour la mémoire.</p>
 <h2 id="method"><a href="#method">Comment nous avons mesuré</a></h2>
-<p>Une version de développement de Lanti et Zotero 11.0 ont tourné sur le même ordinateur Linux équipé d’une carte graphique NVIDIA, dans des fenêtres de 1920×1080, avec les mêmes références et les mêmes PDF, les deux utilisant la carte graphique pour l’affichage.</p>
+<p>Lanti 0.1.3 et Zotero 11.0 ont tourné sur le même ordinateur Linux équipé d’une carte graphique NVIDIA, dans des fenêtres de 1920×1080, avec les mêmes références et les mêmes PDF, les deux utilisant la carte graphique pour l’affichage.</p>
 <ul>
 <li><b>Démarrage :</b> de l’ouverture de l’app à la première référence à l’écran.</li>
 <li><b>Recherche :</b> la recherche elle-même, jusqu’aux résultats à l’écran. Zotero attend d’abord une demi-seconde après la dernière frappe. Nous avons appuyé sur Entrée, ce qui lance la recherche aussitôt : cette attente n’est donc pas comptée.</li>

@@ -116,18 +116,18 @@
 <div class="table"><table>
 <thead><tr><th></th><th class="n">蘭亭</th><th class="n">Zotero 11.0</th></tr></thead>
 <tbody>
-<tr><td>啟動，500 筆文獻</td><td class="n">115 毫秒</td><td class="n">864 毫秒</td></tr>
-<tr><td>啟動，5000 筆文獻</td><td class="n">199 毫秒</td><td class="n">1039 毫秒</td></tr>
-<tr><td>搜尋，500 筆文獻</td><td class="n">33 毫秒</td><td class="n">78 毫秒</td></tr>
-<tr><td>搜尋，5000 筆文獻</td><td class="n">36 毫秒</td><td class="n">110 毫秒</td></tr>
-<tr><td>記憶體，只開文獻庫，500 筆文獻</td><td class="n">171 MB</td><td class="n">385 MB</td></tr>
-<tr><td>記憶體，只開文獻庫，5000 筆文獻</td><td class="n">188 MB</td><td class="n">432 MB</td></tr>
-<tr><td>記憶體，打開 10 個 PDF</td><td class="n">365 MB</td><td class="n">1548 MB</td></tr>
-<tr><td>其中顯示卡驅動程式</td><td class="n">81 MB</td><td class="n">112 MB</td></tr>
+<tr><td>啟動，500 筆文獻</td><td class="n">113 毫秒</td><td class="n">866 毫秒</td></tr>
+<tr><td>啟動，5000 筆文獻</td><td class="n">167 毫秒</td><td class="n">1036 毫秒</td></tr>
+<tr><td>搜尋，500 筆文獻</td><td class="n">39 毫秒</td><td class="n">80 毫秒</td></tr>
+<tr><td>搜尋，5000 筆文獻</td><td class="n">42 毫秒</td><td class="n">123 毫秒</td></tr>
+<tr><td>記憶體，只開文獻庫，500 筆文獻</td><td class="n">179 MB</td><td class="n">399 MB</td></tr>
+<tr><td>記憶體，只開文獻庫，5000 筆文獻</td><td class="n">197 MB</td><td class="n">441 MB</td></tr>
+<tr><td>記憶體，打開 10 個 PDF</td><td class="n">389 MB</td><td class="n">1619 MB</td></tr>
+<tr><td>其中顯示卡驅動程式</td><td class="n">84 MB</td><td class="n">116 MB</td></tr>
 </tbody></table></div>
-<p>測試日期是 2026 年 12 月 25 日。每個數字都是中位數：啟動和搜尋各測十次，記憶體測五次。</p>
+<p>測試日期是 2026 年 12 月 29 日。每個數字都是中位數：啟動和搜尋各測十次，記憶體測五次。</p>
 <h2 id="method"><a href="#method">怎麼測的</a></h2>
-<p>蘭亭的開發版和 Zotero 11.0 在同一台配備 NVIDIA 顯示卡的 Linux 電腦上執行，視窗都是 1920×1080，使用相同的文獻和 PDF，畫面都由顯示卡繪製。</p>
+<p>蘭亭 0.1.3 和 Zotero 11.0 在同一台配備 NVIDIA 顯示卡的 Linux 電腦上執行，視窗都是 1920×1080，使用相同的文獻和 PDF，畫面都由顯示卡繪製。</p>
 <ul>
 <li><b>啟動：</b>從打開 App，到畫面上出現第一筆文獻。</li>
 <li><b>搜尋：</b>只算搜尋本身，到結果出現在畫面上為止。Zotero 會在你停止輸入後先等半秒。我們按下 Return 讓它立刻搜尋，所以這段等待沒有算進去。</li>

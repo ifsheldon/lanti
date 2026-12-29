@@ -116,18 +116,18 @@
 <div class="table"><table>
 <thead><tr><th></th><th class="n">Lanti</th><th class="n">Zotero 11.0</th></tr></thead>
 <tbody>
-<tr><td>Abertura, 500 referências</td><td class="n">115 ms</td><td class="n">864 ms</td></tr>
-<tr><td>Abertura, 5000 referências</td><td class="n">199 ms</td><td class="n">1039 ms</td></tr>
-<tr><td>Busca, 500 referências</td><td class="n">33 ms</td><td class="n">78 ms</td></tr>
-<tr><td>Busca, 5000 referências</td><td class="n">36 ms</td><td class="n">110 ms</td></tr>
-<tr><td>Memória, só a biblioteca, 500 referências</td><td class="n">171 MB</td><td class="n">385 MB</td></tr>
-<tr><td>Memória, só a biblioteca, 5000 referências</td><td class="n">188 MB</td><td class="n">432 MB</td></tr>
-<tr><td>Memória, com dez PDFs abertos</td><td class="n">365 MB</td><td class="n">1548 MB</td></tr>
-<tr><td>Desse total, o driver de vídeo</td><td class="n">81 MB</td><td class="n">112 MB</td></tr>
+<tr><td>Abertura, 500 referências</td><td class="n">113 ms</td><td class="n">866 ms</td></tr>
+<tr><td>Abertura, 5000 referências</td><td class="n">167 ms</td><td class="n">1036 ms</td></tr>
+<tr><td>Busca, 500 referências</td><td class="n">39 ms</td><td class="n">80 ms</td></tr>
+<tr><td>Busca, 5000 referências</td><td class="n">42 ms</td><td class="n">123 ms</td></tr>
+<tr><td>Memória, só a biblioteca, 500 referências</td><td class="n">179 MB</td><td class="n">399 MB</td></tr>
+<tr><td>Memória, só a biblioteca, 5000 referências</td><td class="n">197 MB</td><td class="n">441 MB</td></tr>
+<tr><td>Memória, com dez PDFs abertos</td><td class="n">389 MB</td><td class="n">1619 MB</td></tr>
+<tr><td>Desse total, o driver de vídeo</td><td class="n">84 MB</td><td class="n">116 MB</td></tr>
 </tbody></table></div>
-<p>Medições de 25 de dezembro de 2026. Cada número é uma mediana: de dez execuções para a abertura e a busca, de cinco para a memória.</p>
+<p>Medições de 29 de dezembro de 2026. Cada número é uma mediana: de dez execuções para a abertura e a busca, de cinco para a memória.</p>
 <h2 id="method"><a href="#method">Como medimos</a></h2>
-<p>Uma versão de desenvolvimento do Lanti e o Zotero 11.0 rodaram no mesmo computador Linux com uma placa de vídeo NVIDIA, em janelas de 1920×1080, com as mesmas referências e os mesmos PDFs, ambos desenhando com a placa de vídeo.</p>
+<p>O Lanti 0.1.3 e o Zotero 11.0 rodaram no mesmo computador Linux com uma placa de vídeo NVIDIA, em janelas de 1920×1080, com as mesmas referências e os mesmos PDFs, ambos desenhando com a placa de vídeo.</p>
 <ul>
 <li><b>Abertura:</b> do momento em que o app é aberto até a primeira referência aparecer na tela.</li>
 <li><b>Busca:</b> a busca em si, até os resultados aparecerem na tela. O Zotero espera meio segundo depois que você para de digitar. Nós apertamos Return, que o faz buscar na hora, então essa espera não é contada.</li>

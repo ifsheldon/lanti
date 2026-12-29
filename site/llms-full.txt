@@ -1213,20 +1213,20 @@ Lanti starts 7 times as fast as Zotero, searches more than twice as fast, and us
 
 | | Lanti | Zotero 11.0 |
 |---|---:|---:|
-| Start, 500 references | 115 ms | 864 ms |
-| Start, 5000 references | 199 ms | 1039 ms |
-| Search, 500 references | 33 ms | 78 ms |
-| Search, 5000 references | 36 ms | 110 ms |
-| Memory, library only, 500 references | 171 MB | 385 MB |
-| Memory, library only, 5000 references | 188 MB | 432 MB |
-| Memory, with ten PDFs open | 365 MB | 1548 MB |
-| Of that, the graphics driver | 81 MB | 112 MB |
+| Start, 500 references | 113 ms | 866 ms |
+| Start, 5000 references | 167 ms | 1036 ms |
+| Search, 500 references | 39 ms | 80 ms |
+| Search, 5000 references | 42 ms | 123 ms |
+| Memory, library only, 500 references | 179 MB | 399 MB |
+| Memory, library only, 5000 references | 197 MB | 441 MB |
+| Memory, with ten PDFs open | 389 MB | 1619 MB |
+| Of that, the graphics driver | 84 MB | 116 MB |
 
-Measured on 25 December 2026. Each number is a median: of ten runs for startup and search, of five for memory.
+Measured on 29 December 2026. Each number is a median: of ten runs for startup and search, of five for memory.
 
 ### How we measured
 
-A development version of Lanti and Zotero 11.0 ran on the same Linux computer with an NVIDIA graphics card, in windows of 1920×1080, with the same references and PDFs, both drawing with the graphics card.
+Lanti 0.1.3 and Zotero 11.0 ran on the same Linux computer with an NVIDIA graphics card, in windows of 1920×1080, with the same references and PDFs, both drawing with the graphics card.
 
 - **Start:** from opening the app to the first reference on screen.
 - **Search:** the search itself, to the results on screen. Zotero first waits half a second after you stop typing. We pressed Return, which makes it search at once, so that wait isn’t counted.

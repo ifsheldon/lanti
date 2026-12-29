@@ -116,18 +116,18 @@
 <div class="table"><table>
 <thead><tr><th></th><th class="n">Lanti</th><th class="n">Zotero 11.0</th></tr></thead>
 <tbody>
-<tr><td>起動、文献500件</td><td class="n">115 ms</td><td class="n">864 ms</td></tr>
-<tr><td>起動、文献5000件</td><td class="n">199 ms</td><td class="n">1039 ms</td></tr>
-<tr><td>検索、文献500件</td><td class="n">33 ms</td><td class="n">78 ms</td></tr>
-<tr><td>検索、文献5000件</td><td class="n">36 ms</td><td class="n">110 ms</td></tr>
-<tr><td>メモリ、ライブラリのみ、文献500件</td><td class="n">171 MB</td><td class="n">385 MB</td></tr>
-<tr><td>メモリ、ライブラリのみ、文献5000件</td><td class="n">188 MB</td><td class="n">432 MB</td></tr>
-<tr><td>メモリ、PDFを10本開いた状態</td><td class="n">365 MB</td><td class="n">1548 MB</td></tr>
-<tr><td>うちGPUドライバー</td><td class="n">81 MB</td><td class="n">112 MB</td></tr>
+<tr><td>起動、文献500件</td><td class="n">113 ms</td><td class="n">866 ms</td></tr>
+<tr><td>起動、文献5000件</td><td class="n">167 ms</td><td class="n">1036 ms</td></tr>
+<tr><td>検索、文献500件</td><td class="n">39 ms</td><td class="n">80 ms</td></tr>
+<tr><td>検索、文献5000件</td><td class="n">42 ms</td><td class="n">123 ms</td></tr>
+<tr><td>メモリ、ライブラリのみ、文献500件</td><td class="n">179 MB</td><td class="n">399 MB</td></tr>
+<tr><td>メモリ、ライブラリのみ、文献5000件</td><td class="n">197 MB</td><td class="n">441 MB</td></tr>
+<tr><td>メモリ、PDFを10本開いた状態</td><td class="n">389 MB</td><td class="n">1619 MB</td></tr>
+<tr><td>うちGPUドライバー</td><td class="n">84 MB</td><td class="n">116 MB</td></tr>
 </tbody></table></div>
-<p>2026年12月25日に測定しました。数値はすべて中央値です。起動と検索は10回、メモリは5回測定しました。</p>
+<p>2026年12月29日に測定しました。数値はすべて中央値です。起動と検索は10回、メモリは5回測定しました。</p>
 <h2 id="method"><a href="#method">測定方法</a></h2>
-<p>NVIDIAのGPUを搭載した同じLinuxコンピュータで、開発版のLantiとZotero 11.0を動かしました。ウインドウの大きさは1920×1080、文献とPDFも同じもので、どちらもGPUで描画しています。</p>
+<p>NVIDIAのGPUを搭載した同じLinuxコンピュータで、Lanti 0.1.3とZotero 11.0を動かしました。ウインドウの大きさは1920×1080、文献とPDFも同じもので、どちらもGPUで描画しています。</p>
 <ul>
 <li><b>起動：</b>アプリを開いてから、最初の文献が画面に表示されるまで。</li>
 <li><b>検索：</b>検索そのものの時間で、結果が画面に表示されるまで。Zoteroは入力が止まってから0.5秒待って検索を始めます。測定ではReturnキーを押してすぐに検索させたので、この待ち時間は含まれていません。</li>
