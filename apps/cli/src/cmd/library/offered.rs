@@ -40,6 +40,9 @@ const OFFERED: &[&str] = &[
 const NOT_OFFERED: &[&str] = &[
     // Lanti ships no MCP: agents use the command line.
     "mcp",
+    // Makes a PDF of other formats, and none is built in yet: it could only rewrite PDFs, which
+    // `optimize` does. Offered with the first format that comes.
+    "convert",
 ];
 
 /// Commands whose arguments point at a place or at content in one particular document (a page

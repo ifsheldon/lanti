@@ -185,6 +185,10 @@ pub fn forget_doc(s: &mut App, doc: u64) {
     s.link_preview.forget_doc(doc);
 }
 
+/// The window rests. Nothing to give back: no pixels outlive their card, and the document's places
+/// are kept on purpose, for finding them again would hold back the next card.
+pub fn trim_cache(_: &mut App) {}
+
 pub fn on_pane_leave(s: &mut App, _side: Option<usize>) -> bool {
     leave(s)
 }

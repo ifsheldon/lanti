@@ -61,6 +61,7 @@ pub const META: &[CmdMeta] = &[
     m("render", "render", true, false, &["render"]),
     m("diff", "render", true, false, &["diff"]),
     m("textdiff", "text", false, false, &["textdiff"]),
+    m("convert", "transform", true, false, &["convert"]),
     m("split", "transform", true, false, &["write"]),
     m("merge", "transform", true, false, &["write"]),
     m("pages", "transform", true, false, &["write"]),
@@ -190,6 +191,7 @@ pub fn schema_of(name: &str) -> Option<Schema> {
         "text" => schema_for!(cmd::text::PageText),
         "words" => schema_for!(cmd::text::PageWords),
         "export" => schema_for!(cmd::export::ExportDoc),
+        "convert" => schema_for!(cmd::convert::ConvertDoc),
         "chars" => schema_for!(cmd::text::PageChars),
         "hidden" => schema_for!(cmd::text::PageHidden),
         "search" => schema_for!(cmd::search::SearchResult),
@@ -274,7 +276,7 @@ fn extra_schema(short: &str, version: Option<&str>) -> Option<Schema> {
 
 /// Every schema name the CLI emits.
 pub const SCHEMAS: &[&str] = &[
-    "info", "standards", "synctex", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "words", "chars", "hidden", "search", "find", "grep", "ocr", "render", "diff",
+    "info", "standards", "synctex", "outline", "links", "annotations", "forms", "scripts", "attachments", "media", "fonts", "runs", "blocks", "layers", "destinations", "labels", "images", "models", "text", "export", "convert", "words", "chars", "hidden", "search", "find", "grep", "ocr", "render", "diff",
     "textdiff", "write", "certificate", "certificates", "pkcs11-tokens", "signatures", "repair", "metadata", "bookmarks", "watermarks", "pdfa", "scan-event", "scan-devices", "scan-status", "print-job", "printers", "takeoff", "scale", "overlay", "replace-pages", "plugin", "lib-init", "lib-list", "lib-shelf", "lib-show", "lib-search", "lib-check", "lib-bib", "lib-cite", "lib-style-search", "lib-style-add", "lib-style-remove", "lib-style-check", "lib-style-set", "lib-rename", "lib-add", "lib-fetch", "lib-complete", "lib-copy", "lib-move", "lib-link", "lib-unlink", "lib-delete", "lib-collection-rename", "lib-tag", "lib-relate", "lib-merge", "lib-import", "lib-connector", "lib-file-show", "lib-file-convert", "lib-file-rekey", "lib-file-edit", "lib-file-duplicates", "lib-annotate", "lib-annotate-export", "lib-annotate-import", "lib-annotations", "lib-relocate", "lib-export", "lib-skill", "lib-default-app", "lib-paths", "lib-file-annotation", "lib-file-ref", "lib-file-metadata", "lib-file-lock", "lib-file-link", "lib-file-project", "lib-file-registry", "batch", "commands", "update", "error",
 ];
 
@@ -435,9 +437,9 @@ pub fn commands_doc() -> CommandsDoc {
             ExitDoc { exit: 1, codes: vec!["no_match", "different", "validation_failed", "verification_failed"], meaning: "no grep match, differences found, a form value rejected, or signature verification failed or unsupported" },
             ExitDoc { exit: 2, codes: vec!["invalid_argument", "page_out_of_range", "would_overwrite_input", "outside_root", "certificate"], meaning: "bad arguments or signing identity" },
             ExitDoc { exit: 3, codes: vec!["io"], meaning: "reading or writing a file failed" },
-            ExitDoc { exit: 4, codes: vec!["invalid_pdf", "truncated"], meaning: "not a PDF the engine can read, or one cut short before any of its pages" },
+            ExitDoc { exit: 4, codes: vec!["invalid_pdf", "truncated", "invalid_document"], meaning: "not a PDF the engine can read, or one cut short before any of its pages" },
             ExitDoc { exit: 5, codes: vec!["encrypted"], meaning: "PDF password missing or wrong, or signing an encrypted PDF" },
-            ExitDoc { exit: 6, codes: vec!["render_failed", "unsupported", "cancelled", "write_failed", "output_too_large", "busy", "internal", "network", "untrusted_release", "not_replaceable", "update_failed", "printer_not_found", "no_default_printer", "print_unavailable", "print_failed"], meaning: "the operation failed" },
+            ExitDoc { exit: 6, codes: vec!["render_failed", "unsupported", "cancelled", "write_failed", "output_too_large", "busy", "internal", "network", "untrusted_release", "not_replaceable", "update_failed", "printer_not_found", "no_default_printer", "print_unavailable", "print_failed", "drm_protected", "format_disabled"], meaning: "the operation failed" },
             ExitDoc { exit: 7, codes: vec!["scanner_not_found", "scanner_busy", "scanner_offline", "no_paper", "paper_jam", "double_feed", "cover_open", "scanner_error", "no_pages"], meaning: "the scanner isn't there, is in use, or needs the person at it" },
         ]),
     }

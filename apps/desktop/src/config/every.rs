@@ -75,8 +75,9 @@ const EVERY: &[Setting] = &[
     Setting("logs.keep-days", "3", "How many days the log keeps what it says. Older entries are taken out."),
 ];
 
-/// Settings the file isn't given: only stable is published, so the channel isn't read (`updater`).
-const UNLISTED: &[&str] = &["updates.channel"];
+/// Settings the file isn't given: only stable is published, so the channel isn't read (`updater`);
+/// and no format but PDF is built in yet, so there is none to turn off (`FormatRegistry`).
+const UNLISTED: &[&str] = &["updates.channel", "formats.epub", "formats.djvu", "formats.ofd"];
 
 const SHORTCUTS: &str = "Keyboard shortcuts on this platform: keys such as \"mod+shift+k\", or \"none\". \"mod\" is Cmd on macOS and\nCtrl elsewhere, and \"a, b\" gives two. For the same keys on every platform, move the line to a\n[shortcuts] table.";
 
