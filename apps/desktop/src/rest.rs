@@ -100,7 +100,7 @@ fn trim_idle_to(s: &mut App, render_target: usize, list_target: usize) -> (usize
         s.edit.pi.clear_caches();
     }
     let freed_editors = crate::edit::release_clean_editors(s);
-    let _ = s.ocr.release_idle_engine(s.tabs.is_empty());
+    let _ = s.ocr.release_idle_engine(s.tabs.is_empty() && s.shared.windows.count() < 2);
     reader_core::trim_thread_caches();
     if known_visible {
         reader_core::trim_idle_render_caches(&keep_doc_refs);

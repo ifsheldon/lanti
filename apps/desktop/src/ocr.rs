@@ -522,9 +522,13 @@ impl Ocr {
 
     /// Drop the loaded recognition engine while idle so its model weights and thread pool are
     /// returned to the system; the next page read loads it again on demand. `force` ignores the
-    /// idle delay (closing all tabs has nothing left that can need it).
+    /// idle delay (with every tab closed, and no other window, nothing is left that can need it).
     pub fn release_idle_engine(&self, force: bool) -> bool {
         if self.busy() || self.external.load(Ordering::Acquire) > 0 {
+            return false;
+        }
+        // It reads the pages of every window, not only this one's.
+        if self.shared.0.lock().is_ok_and(|sh| !sh.queue.is_empty() || !sh.running.is_empty()) {
             return false;
         }
         if !force && !last_used_expired(&self.last_used) {
