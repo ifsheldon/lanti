@@ -152,7 +152,7 @@ fn content(s: &App, item: &Item, k: &Kit, dark: bool) -> El {
         }
     }
     let f = &s.library.fields;
-    if f.shows(shown_fields::TAGS, true) {
+    if f.shows(shown_fields::TAGS, true) && (super::ON_DISK || !item.tags.is_empty()) {
         out = out.child(section(shown_fields::TAGS, tags(s, item, k, dark), k));
     }
     if f.shows(shown_fields::FILES, true) {
