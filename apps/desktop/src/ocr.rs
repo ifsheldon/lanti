@@ -1071,7 +1071,8 @@ fn worker(
                     continue;
                 }
                 // Idle long enough with no queued or running work and no external user: drop the
-                // loaded engine (off the UI thread) and return its memory.
+                // loaded engine (off the UI thread) and return its memory. Then on to what every idle
+                // worker does: it stays idle this long for good, once the engine is gone.
                 if s.queue.is_empty()
                     && s.running.is_empty()
                     && external.load(Ordering::Acquire) == 0
@@ -1090,8 +1091,6 @@ fn worker(
                     if !s.queue.is_empty() {
                         continue;
                     }
-                    s = cv.wait_timeout(s, std::time::Duration::from_secs(1)).unwrap().0;
-                    continue;
                 }
                 // Idle: let go of closed documents' render caches, now and every second. Each
                 // worker has its own (thread-local, each holding the parsed documents).
