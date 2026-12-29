@@ -14,6 +14,8 @@ use reader_core::{CancelToken, Document, FindEvent, FindRequest, Query, SearchOp
 use lanti_library::annotate::CONTEXT_CHARS;
 use lanti_library::look::Passage;
 use lanti_library::{Error, ErrorKind, Result};
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
 
 /// One place a quote matched.
 #[derive(Clone, Debug, PartialEq)]
@@ -50,7 +52,30 @@ pub fn find(doc: &Document, quote: &str, pages: Option<Vec<usize>>) -> Result<Ve
 /// Every place a quote stored from another version of the document may be: the lines break elsewhere
 /// there, so spaces and hyphens don't count. `None`: it has nothing the search can look for.
 pub(crate) fn find_again(doc: &Document, quote: &str) -> Result<Option<Vec<QuoteMatch>>> {
-    Query::across_layouts(quote, EXACT).ok().map(|q| run(doc, q, None)).transpose()
+    let look = |q: &str, opts| Query::across_layouts(q, opts).ok().map(|q| run(doc, q, None)).transpose();
+    let found = look(quote, EXACT)?;
+    if found.as_ref().is_some_and(Vec::is_empty) && quote.contains(accent) {
+        // Up to 0.1.4 a page's text had TeX's accents apart from their letters, and so have the quotes
+        // stored then: before the letter ("K¨ahler") or after it ("Go´mez"), which can't be told from the
+        // quote. So the letters are looked for, whatever is on them.
+        let bare: String = quote.nfd().filter(|c| !accent(*c) && !is_combining_mark(*c)).map(dotted).collect();
+        return Ok(look(&bare, SearchOptions { ignore_diacritics: true, ..EXACT })?.or(found));
+    }
+    Ok(found)
+}
+
+/// An accent as a character of its own.
+pub(crate) fn accent(c: char) -> bool {
+    matches!(c, '`' | '´' | 'ˆ' | '˜' | '¯' | '˘' | '˙' | '¨' | '˚' | '˝' | 'ˇ' | '¸' | '˛')
+}
+
+/// The letter TeX puts an accent on in place of `i` and `j`, as those.
+pub(crate) fn dotted(c: char) -> char {
+    match c {
+        'ı' => 'i',
+        'ȷ' => 'j',
+        c => c,
+    }
 }
 
 fn run(doc: &Document, query: Query, pages: Option<Vec<usize>>) -> Result<Vec<QuoteMatch>> {

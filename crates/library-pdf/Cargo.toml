@@ -22,6 +22,8 @@ schemars = "1"
 # (`preview`).
 reader-export = { path = "../export", default-features = false }
 regex = "1"
+# A quote's letters without their accents (`quote::find_again`).
+unicode-normalization = "0.1"
 
 # Non-default lints for our own code (docs/dev/rust.md says what each guards against and why
 # the popular ones left out are). `warn`, not `deny`: CI's clippy runs with `-D warnings`, and a
