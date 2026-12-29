@@ -34,7 +34,7 @@ class Session:
         s.bus.signal_subscribe(None,'org.gnome.Mutter.ScreenCast.Stream','PipeWireStreamAdded',s.stream,None,0,lambda *a:(node.append(a[5][0]),loop.quit()))
         GLib.timeout_add(8000,loop.quit)
         s.call('RemoteDesktop',rd,'org.gnome.Mutter.RemoteDesktop.Session','Start'); loop.run()
-        s.frames=collections.deque(maxlen=400); s.cv=threading.Condition()
+        s.frames=collections.deque(maxlen=400); s.spare=[]; s.cv=threading.Condition()
         Gst.init(None)
         s.pipe=Gst.parse_launch(f'pipewiresrc path={node[0]} always-copy=true ! video/x-raw,format=BGRx ! appsink name=a emit-signals=true sync=false max-buffers=64 drop=false')
         s.pipe.get_by_name('a').connect('new-sample',s.on); s.pipe.set_state(Gst.State.PLAYING)
@@ -45,7 +45,8 @@ class Session:
     def on(s,a):
         t=now(); b=a.emit('pull-sample').get_buffer(); ok,m=b.map(Gst.MapFlags.READ)
         if m.size>=W*H*4:
-            with s.cv: s.frames.append((t,bytes(m.data))); s.cv.notify_all()
+            f=s.spare.pop() if s.spare else bytearray(W*H*4); f[:]=memoryview(m.data)[:W*H*4]
+            with s.cv: s.frames.append((t,f)); s.cv.notify_all()
         b.unmap(m); return Gst.FlowReturn.OK
     def rds(s,m,sig,*v): s.call('RemoteDesktop',s.rd,'org.gnome.Mutter.RemoteDesktop.Session',m,GLib.Variant(sig,v))
     def key(s,sym,down): s.rds('NotifyKeyboardKeysym','(ub)',sym,down)
@@ -60,7 +61,8 @@ class Session:
         with s.cv: f=s.frames[-1]
         return Image.frombuffer('RGB',(W,H),f[1],'raw','BGRX',0,1)
     def clear(s):
-        with s.cv: s.frames.clear()
+        """Keeps their memory for the next ones: given back, it holds up the next frame for about 1 ms for each of these (README, pitfall 18)."""
+        with s.cv: s.spare.extend(f for _,f in s.frames); s.frames.clear()
     def until(s,ok,t0,limit):
         """ms from t0 to the first frame that shows it."""
         seen=t0
