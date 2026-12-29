@@ -451,8 +451,7 @@ impl Renderer {
     /// starts from the smallest buffers, which `presize` raises for a heavy page.
     pub fn rest(&mut self) {
         self.sizes = FLOOR;
-        self.vello.free_pooled_buffers();
-        self.vello.free_image_atlas();
+        self.trim_caches(true);
         self.discard_pending();
     }
 

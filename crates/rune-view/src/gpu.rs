@@ -1224,6 +1224,8 @@ mod imp {
         /// images: after ten papers opened and closed, 80 MB held for nothing.
         fn rest(&mut self) {
             self.target = None;
+            // It holds the texture too.
+            self.presenter.clear_bind();
             self.drawn.clear();
             self.renderer.rest();
         }
