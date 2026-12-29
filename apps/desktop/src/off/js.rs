@@ -17,6 +17,12 @@ pub struct Scripts {
     said: Option<&'static str>,
 }
 
+impl Scripts {
+    pub(crate) fn holds_editor(&self) -> bool {
+        false
+    }
+}
+
 pub struct FieldError {
     pub field: String,
     pub words: String,

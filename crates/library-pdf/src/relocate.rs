@@ -57,13 +57,13 @@ pub struct Relocation {
     pub changed: bool,
 }
 
-/// For comparing with another version's text, whose lines break elsewhere: without spaces and hyphens
+/// For comparing with another version's text, whose lines break elsewhere: without spaces and hyphens,
+/// or accents, which quotes stored by older versions have apart from their letters
 /// (`quote::find_again`).
 fn folded(s: &str) -> String {
     let (mut out, mut from) = (String::new(), Vec::new());
     fold_text(s, &mut out, &mut from);
-    out.retain(|c| !matches!(c, ' ' | '-'));
-    out
+    out.chars().filter(|c| !matches!(c, ' ' | '-') && !quote::accent(*c)).map(quote::dotted).collect()
 }
 
 fn corners([x0, y0, x1, y1]: [f64; 4]) -> [f64; 8] {

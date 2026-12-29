@@ -164,6 +164,12 @@ pub fn in_another_window(s: &App, i: usize) -> bool {
     link(s, i).is_some_and(|l| s.shared.docs.all.borrow().get(&l.id).is_some_and(|e| e.views.iter().any(|v| v.0 != s.id)))
 }
 
+/// The documents that other windows show. What the app keeps of a page, it keeps for all windows: one
+/// that rests lets go of none of theirs (`rest::trim_idle`).
+pub fn elsewhere(s: &App) -> Vec<Document> {
+    s.shared.docs.all.borrow().values().filter(|e| e.views.iter().any(|v| v.0 != s.id)).map(|e| e.now.shown.clone()).collect()
+}
+
 /// Tabs `i` and `j` of this window show one document.
 pub fn same(s: &App, i: usize, j: usize) -> bool {
     i == j || link(s, i).is_some_and(|a| link(s, j).is_some_and(|b| a.id == b.id))

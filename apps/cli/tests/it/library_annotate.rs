@@ -350,6 +350,19 @@ fn a_quote_over_a_line_end_is_found_where_the_lines_break_elsewhere() {
     assert_eq!((v["results"][0]["outcome"].as_str(), v["results"][0]["new_page"].as_u64()), (Some("moved"), Some(2)), "{v}");
 }
 
+/// Up to 0.1.4 a page's text had TeX's accents apart from their letters, before or after them, and so has
+/// a quote stored then. The text has them on their letters now, and such a mark was lost.
+#[test]
+fn a_quote_with_its_accents_apart_is_found_on_their_letters() {
+    let (p, root, dir) = item("accents");
+    pdf(&dir.join("k.pdf"), &[&["by Go´mez, on K¨ahler metrics"]], false);
+    let v = json_in(&p, &root, &["annotate", "@k", "--quote", "Go´mez, on K¨ahler"]);
+    assert!(v["annotation"]["quote"].as_str().is_some_and(|q| q.contains('´')), "{v}");
+    pdf(&dir.join("k.pdf"), &[&["A new page"], &["by Gómez, on Kähler metrics"]], false);
+    let v = json_in(&p, &root, &["lib", "relocate", "k"]);
+    assert_eq!((v["results"][0]["outcome"].as_str(), v["results"][0]["new_page"].as_u64()), (Some("moved"), Some(2)), "{v}");
+}
+
 /// Hindi as Typst writes it: the glyphs' own text is another cluster's, and an /ActualText says what
 /// they are. Search missed the words, and a mark's quote was stored wrong. A word drawn with the space
 /// after it in one piece keeps that space: "the fox" was read "thefox".

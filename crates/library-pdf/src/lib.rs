@@ -30,14 +30,15 @@ fn of_engine(e: reader_core::Error) -> Error {
     use reader_core::ErrorKind as Engine;
     let kind = match e.kind {
         Engine::Io => ErrorKind::Io,
-        Engine::InvalidPdf => ErrorKind::InvalidPdf,
+        // The errors of formats other than PDF go to the nearest word, here and below: none is built in, so none comes yet.
+        Engine::InvalidPdf | Engine::InvalidDocument => ErrorKind::InvalidPdf,
         Engine::Truncated => ErrorKind::Truncated,
         Engine::Encrypted => ErrorKind::Encrypted,
         Engine::PageOutOfRange => ErrorKind::PageOutOfRange,
         Engine::InvalidArgument => ErrorKind::InvalidArgument,
         Engine::Cancelled => ErrorKind::Cancelled,
         Engine::Render | Engine::IncompleteRender => ErrorKind::RenderFailed,
-        Engine::Unsupported => ErrorKind::Unsupported,
+        Engine::Unsupported | Engine::DrmProtected | Engine::FormatDisabled => ErrorKind::Unsupported,
         Engine::Limit => ErrorKind::Limit,
         Engine::Changed => ErrorKind::Changed,
     };
