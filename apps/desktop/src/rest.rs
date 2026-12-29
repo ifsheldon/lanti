@@ -61,6 +61,9 @@ fn trim_idle_to(s: &mut App, render_target: usize, list_target: usize) -> (usize
     {
         add_pane(&mut keep_pages, &mut keep_scenes, &mut keep_docs_owned, &mut known_visible, doc, v, s.viewport[1]);
     }
+    // Kept for every window at once: another's pages stay, whatever this one shows.
+    let elsewhere = crate::documents::elsewhere(s);
+    keep_docs_owned.extend(elsewhere.iter().map(|d| (d.clone(), 0..d.page_count())));
     let keep_list_docs: Vec<(&Document, Range<usize>)> = keep_docs_owned.iter().map(|(d, r)| (d, r.clone())).collect();
     let keep_doc_refs: Vec<&Document> = keep_docs_owned.iter().map(|(d, _)| d).collect();
     let (freed_scenes, freed_lists, freed_tiles) = if known_visible {
@@ -79,7 +82,7 @@ fn trim_idle_to(s: &mut App, render_target: usize, list_target: usize) -> (usize
                 .or_insert_with(|| r.clone());
         }
         for tab in &s.tabs {
-            let Some(doc) = &tab.doc else { continue };
+            let Some(doc) = tab.doc.as_ref().filter(|d| elsewhere.iter().all(|e| e.id() != d.id())) else { continue };
             let keep = match keep_by_doc.get(&doc.id()) {
                 Some(r) => {
                     let n = doc.page_count();
