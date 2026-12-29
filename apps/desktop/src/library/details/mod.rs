@@ -18,7 +18,7 @@ use crate::app::App;
 use crate::tokens;
 use reader_i18n::t;
 use lanti_library::{ErrorKind, Item, bibtex_text};
-use rune::{El, ScrollSpec, Tx, col, el, icon, row, text, text_input};
+use rune::{El, ScrollSpec, Tx, col, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, ScrollBar};
 use rune_theme_opencode::icons as ic;
 use std::path::Path;
@@ -257,7 +257,9 @@ fn actions(s: &App, item: &Item, k: &Kit) -> El {
         .on_press(|s: &mut App| shown_fields::menu(s, None, crate::own_menu::At::Under("library-choose-fields".into())))
         .build(k)
         .key("library-choose-fields");
-    row().w_full().gap(8.0).center_y().children(open).children(add).child(bib).child(el().grow(1.0)).child(row().gap(4.0).children(status).children(super::ON_DISK.then_some(reveal)).child(choose))
+    // Keep the icons together at the end, even when longer button labels send them to the next line.
+    let icons = row().grow(1.0).justify_end().gap(4.0).children(status).children(super::ON_DISK.then_some(reveal)).child(choose);
+    row().w_full().gap(8.0).center_y().flex_wrap().children(open).children(add).child(bib).child(icons)
 }
 
 /// The reading status as a mark, a different shape for each so a press visibly changes it: an
