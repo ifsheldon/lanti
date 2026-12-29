@@ -51,6 +51,7 @@
 - **语言。** 有按语言分开的规则时，条目没有写语言，就看标题的文字；拉丁字母当英文。所以双语的 GB/T 7714 里，英文文献写“et al.”，中文文献写“等”，不用逐条去填。别的样式不猜。
 - **不改大小写的字**直接用 BibTeX 的花括号（`{mRNA}`、`{de novo}`），斜体和上下标用 `\emph{}`、`\textsuperscript{}`，不用手写标签。
 - **期刊缩写。** 样式要缩写、条目又没有时，先查 MEDLINE 的刊名表；没有就照 ISSN 的 LTWA 逐词缩写（`Journal` → `J.`），和 Zotero 的 Word 插件一样。只有一个词的刊名不缩写。只查期刊和会议，网站和节目的名字不缩写。条目自己写了缩写的，总是用它的。
+  - 解析样式时看引文和文献表的排版、条件、排序以及它们调用的宏。只有用到 `container-title-short`，或在写 `container-title` 的同一个 `<text>` 上指定 `form="short"`，才需要补刊名缩写。APA 等样式只在别的地方用缩写，预览时不用加载刊名表。
   - 两张表都在 `crates/styles/journals.br`，269 KB，取自 Zotero 的 `abbreviations.json`。LTWA 归 ISSN 国际中心所有，它没有写明能不能转发；所有者决定带上并致谢（2026-12-28），写在 `crates/styles/NOTICE.txt` 和网站的样式那一页。
 - **日期**认得更多写法（`20050315`）；姓名里的 `Jr.` 不当成姓的一部分，没写逗号也认得（`Martin Luther King Jr.`、`King Jr., Martin Luther`）。
 - **`and others`** 就是“et al.”，算一个人：作者、编者、机构后面都一样。Zotero 把它当成一个姓 others 的人。

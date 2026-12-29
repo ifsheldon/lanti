@@ -124,7 +124,7 @@ impl Sheet {
         let read = Read {
             // `event` is CSL 1.0's name for `event-title`: a style that doesn't know the new one means it.
             event: !style.xml.contains("event-title"),
-            short: style.xml.contains("container-title-short") || style.xml.contains("container-title") && style.xml.contains("form=\"short\""),
+            short: parsed.uses_short_container_title(),
             by_language: engine.by_language(),
             how,
         };

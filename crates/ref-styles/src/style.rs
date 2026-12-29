@@ -499,6 +499,7 @@ pub struct Rules {
     pub asks_ambiguity: bool,
     /// Writes the letter after the year itself.
     pub writes_year_suffix: bool,
+    uses_short_container_title: bool,
     pub displays: bool,
     /// Macros the style uses and doesn't have: they write nothing.
     pub missing: Vec<String>,
@@ -763,6 +764,12 @@ impl Style {
         &self.0.missing
     }
 
+    /// Whether a layout, condition or sort key can use `container-title-short`, directly or
+    /// through `<text variable="container-title" form="short"/>`.
+    pub fn uses_short_container_title(&self) -> bool {
+        self.0.uses_short_container_title
+    }
+
     pub(crate) const fn rules(&self) -> &Arc<Rules> {
         &self.0
     }
@@ -987,6 +994,13 @@ impl<'a, 'i> Compiler<'a, 'i> {
         Ok(Layout { locales, bare, look: look(&a), nodes: self.kids(n)? })
     }
 
+    // Record the need for abbreviations as we compile the variables, including those in
+    // macros the style calls. A short form on a name or a label says nothing about journals.
+    fn text_variable(&mut self, name: &str, short: bool) -> String {
+        self.style.uses_short_container_title |= name == "container-title-short" || short && name == "container-title";
+        name.to_owned()
+    }
+
     fn key(&mut self, n: Xml<'a, 'i>) -> Result<Key> {
         let a = attrs(n);
         let num = |k| get(&a, k).and_then(crate::chars::parse_int).and_then(|n| usize::try_from(n).ok());
@@ -1019,7 +1033,7 @@ impl<'a, 'i> Compiler<'a, 'i> {
                 "title" => KeyOf::Title,
                 v if is_numeric(v) => KeyOf::Number(v.to_owned()),
                 v if is_date(v) => KeyOf::Date(self.new_date(Place::default(), Look::default(), v, None, Vec::new(), Vec::new())),
-                v => KeyOf::Variable(v.to_owned()),
+                v => KeyOf::Variable(self.text_variable(v, false)),
             }
         } else {
             self.sorting = true;
@@ -1118,13 +1132,14 @@ impl<'a, 'i> Compiler<'a, 'i> {
                     let index = self.call(m)?;
                     return Ok(Some(Node::Call(Call { place, look: look(&a), index })));
                 }
+                let short = get(&a, "form") == Some("short");
                 let what = if let Some(v) = get(&a, "variable") {
                     match v {
                         "citation-number" if self.in_citation => self.style.mode = Mode::Numeric,
                         "year-suffix" | "citation-label" => self.style.writes_year_suffix = true,
                         _ => {}
                     }
-                    What::Variable(v.split(' ').next().unwrap_or_default().to_owned())
+                    What::Variable(self.text_variable(v.split(' ').next().unwrap_or_default(), short))
                 } else if let Some(t) = get(&a, "term") {
                     let t = if t == "sub verbo" { "sub-verbo" } else { t };
                     What::Term { name: t.to_owned(), form: get(&a, "form").unwrap_or("long").to_owned(), plural: plural(&a).unwrap_or(0) }
@@ -1133,7 +1148,7 @@ impl<'a, 'i> Compiler<'a, 'i> {
                 } else {
                     What::Nothing
                 };
-                Node::Text(Text { place, look: look(&a), what, short: get(&a, "form") == Some("short"), noise: get(&a, "leading-noise-words").map(str::to_owned) })
+                Node::Text(Text { place, look: look(&a), what, short, noise: get(&a, "leading-noise-words").map(str::to_owned) })
             }
             "number" => Node::Number(Number {
                 place,
@@ -1224,7 +1239,7 @@ impl<'a, 'i> Compiler<'a, 'i> {
                     }));
                 }
                 "type" => out.push(Test::Type(list(v).map(str::to_owned).collect())),
-                "variable" => out.extend(each(Test::Variable)),
+                "variable" => out.extend(list(v).map(|x| Test::Variable(self.text_variable(x, false)))),
                 "context" => out.push(match v {
                     "bibliography" => Test::Bibliography(true),
                     "citation" => Test::Bibliography(false),
@@ -1234,7 +1249,7 @@ impl<'a, 'i> Compiler<'a, 'i> {
                 "has-to-month-or-season" => out.extend(each(Test::ToMonth)),
                 "has-day" => out.extend(each(Test::Day)),
                 "is-plural" => out.push(Test::Plural(v.to_owned())),
-                "is-multiple" => out.push(Test::Multiple(v.to_owned())),
+                "is-multiple" => out.push(Test::Multiple(self.text_variable(v, false))),
                 "locale" => {
                     let (which, bare) = Self::specs(v);
                     out.push(Test::Language { which, bare });
