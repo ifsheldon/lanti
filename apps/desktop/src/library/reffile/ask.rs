@@ -3,10 +3,9 @@
 //! duplicates, side by side; and unsaved changes, when the tab, the window or the app closes or
 //! another app wrote the file.
 
-use crate::library::details::shown_fields::KEY;
+use crate::library::details::shown_fields::{self, KEY};
 use crate::library::field_editor::code;
 use crate::library::{ask, errors, item_type};
-use super::detail::field_label;
 use super::{Doc, change, delete, failed, find, go_on, load, load_over, save, show, write_made};
 use crate::app::App;
 use crate::edit::Closing;
@@ -289,7 +288,7 @@ pub(in crate::library) fn lost_name(kind: &LossKind) -> String {
         LossKind::Creator => t::library_file_lost_people().to_string(),
         // Its own name, as the file spells it: `AD`, `callNumber`.
         k if k.as_str().chars().any(char::is_uppercase) => k.to_string(),
-        k => field_label(k.as_str()),
+        k => shown_fields::name(k.as_str()).into_owned(),
     }
 }
 
@@ -497,7 +496,9 @@ fn twins(s: &App, id: u64, tw: &Twins, k: &Kit, layer: &mut Vec<El>) {
     };
     let keys = line(KEY, t::library_citation_key().to_string(), entries.iter().map(|(_, e)| e.key.clone()).collect(), k.ty.mono);
     let kinds = line("", t::library_col_item_type().to_string(), entries.iter().map(|(_, e)| item_type::name(ItemType::of(e)).to_string()).collect(), k.ty.small);
-    let rest = names.into_iter().map(|n| line(n, field_label(n), entries.iter().map(|(_, e)| e.get(n).map(|v| bibtex_text::value_shown(n, v)).unwrap_or_default()).collect(), k.ty.small));
+    let common = entries.first().map(|&(_, e)| e).filter(|e| entries.iter().all(|(_, other)| e.kind == other.kind));
+    let label = |n: &str| common.map_or_else(|| shown_fields::name(n), |e| shown_fields::name_in(e, n)).into_owned();
+    let rest = names.into_iter().map(|n| line(n, label(n), entries.iter().map(|(_, e)| e.get(n).map(|v| bibtex_text::value_shown(n, v)).unwrap_or_default()).collect(), k.ty.small));
     let keep = entries.iter().map(|&(i, _)| {
         let go = move |s: &mut App, _: &mut Tx| keep(s, i);
         row().w(COL_W).child(Button::new(t::library_file_keep()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(go).build(k).key(format!("file-keep-{i}")))

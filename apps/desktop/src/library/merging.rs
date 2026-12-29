@@ -18,7 +18,7 @@ use super::{Failed, ask, errors, ingest, item_type, targets};
 use crate::app::App;
 use crate::tokens;
 use lanti_library::combine::{self, Choice, How, MOST, Row, Source, Unsound, What};
-use lanti_library::{Error, ErrorKind, Item, ItemType, Project};
+use lanti_library::{Entry, Error, ErrorKind, Item, ItemType, Project};
 use reader_i18n::t;
 use rune::time::Instant;
 use rune::{El, TextEdit, TextStyle, Tx, col, el, icon, row, text, text_input};
@@ -359,18 +359,13 @@ fn field_key(name: &str) -> String {
     format!("library-merge-field-{name}")
 }
 
-fn label(what: &What) -> String {
+fn label(entry: &Entry, what: &What) -> String {
     match what {
         What::Key => t::library_citation_key().to_string(),
         What::Kind => t::library_col_item_type().to_string(),
         What::Pdf => "PDF".to_string(),
-        What::Field(name) => field_name(name),
+        What::Field(name) => shown_fields::name_in(entry, name).into_owned(),
     }
-}
-
-/// As the details pane has it.
-fn field_name(name: &str) -> String {
-    if name == "title" { t::library_col_title().to_string() } else { shown_fields::name(name).into_owned() }
 }
 
 /// The table's words, which wrap in their columns.
@@ -395,7 +390,9 @@ pub fn dialog(s: &App, k: &Kit, layer: &mut Vec<El>, window_w: f32) -> bool {
     let beside = NAME_W + RESULT_W + GAP * (n + 2.0) + INSET * 2.0;
     let width = (beside + COL_W * n).min(window_w - 32.0);
     let column = ((width - beside) / n).floor().max(COL_MIN);
-    let said = tb.wrong().map(|w| w.field.as_ref().map_or_else(|| w.why.clone(), |(n, _)| format!("{}: {}", field_name(n), w.why)));
+    // The row names follow the type chosen for the result, even when the sources disagree.
+    let entry = tb.chosen().work();
+    let said = tb.wrong().map(|w| w.field.as_ref().map_or_else(|| w.why.clone(), |(n, _)| format!("{}: {}", shown_fields::name_in(&entry, n), w.why)));
     let note = match said {
         Some(why) => Some(crate::chrome::inline_error("library-merge-error", why, k)),
         None if tb.changed => Some(text(t::library_merge_changed()).font(k.ty.small).color(k.c.text_muted).wrap().role("status")),
@@ -410,14 +407,14 @@ pub fn dialog(s: &App, k: &Kit, layer: &mut Vec<El>, window_w: f32) -> bool {
         .fit()
         .open(true)
         .on_close(close)
-        .child(list(tb, column, beside + column * n, k))
+        .child(list(tb, &entry, column, beside + column * n, k))
         .child(foot)
         .build(k, layer);
     true
 }
 
 /// The items beside each other.
-fn list(tb: &Table, column: f32, width: f32, k: &Kit) -> El {
+fn list(tb: &Table, entry: &Entry, column: f32, width: f32, k: &Kit) -> El {
     let c = &k.c;
     let ground = tokens::tokens(k.dark).bg_raised;
     let line = || row().w(width).gap(GAP);
@@ -452,15 +449,17 @@ fn list(tb: &Table, column: f32, width: f32, k: &Kit) -> El {
         .child(result(row().h(24.0).center_y().child(text(t::library_merge_result()).font(k.ty.small_medium).color(c.text_strong).role("heading")), ground));
 
     // By what is typed too: a thesis's degree, an archive.
-    let ty = tb.chosen().item_type();
+    let ty = ItemType::of(entry);
     let one = |r: &Row| {
         let differ = r.how == How::Differ;
         // Those that differ stand out: they are what there is to decide.
         let (ink, fill) = if differ { (c.text_strong, c.surface_raised_hover) } else { (c.text_muted, ground) };
-        let words = text(label(&r.what)).font(if differ { k.ty.small_medium.lh(16.0) } else { small(k) }).color(ink).wrap_anywhere();
+        let title = label(entry, &r.what);
+        let words = text(title.clone()).font(if differ { k.ty.small_medium.lh(16.0) } else { small(k) }).color(ink).wrap_anywhere();
         let cells = (0..tb.sources.len()).map(|i| cell(tb, r, i, ty, k).w(column).my(half));
-        let line = line().fill(fill).key(row_key(&r.what)).role("group").label(label(&r.what));
-        line.child(name(col().px(4.0).py(half + 4.0).child(words), fill)).children(cells).child(result(col().py(half).child(outcome(tb, r, ty, k)), fill))
+        let value = outcome(tb, r, ty, &title, k);
+        let line = line().fill(fill).key(row_key(&r.what)).role("group").label(title);
+        line.child(name(col().px(4.0).py(half + 4.0).child(words), fill)).children(cells).child(result(col().py(half).child(value), fill))
     };
     let (same, differ): (Vec<&Row>, Vec<&Row>) = tb.rows.iter().partition(|r| r.how == How::Same);
     let mut rows: Vec<El> = differ.into_iter().map(one).collect();
@@ -575,7 +574,7 @@ fn value_text(what: &What, value: &str, k: &Kit) -> El {
 }
 
 /// What the one is to have: a field to type in, or what was taken where typing makes no sense.
-fn outcome(tb: &Table, r: &Row, ty: ItemType, k: &Kit) -> El {
+fn outcome(tb: &Table, r: &Row, ty: ItemType, label: &str, k: &Kit) -> El {
     let c = &k.c;
     let fixed = |value: Option<&str>, about: Option<&str>| {
         let words = value.map(|v| value_text(&r.what, v, k).color(c.text_strong));
@@ -594,7 +593,7 @@ fn outcome(tb: &Table, r: &Row, ty: ItemType, k: &Kit) -> El {
     let of = name.clone();
     let input = text_input(edit, small(k))
         .key(field_key(name))
-        .label(format!("{}: {}", t::library_merge_result(), field_name(name)))
+        .label(format!("{}: {label}", t::library_merge_result()))
         .wrap_anywhere()
         .max_len(100_000)
         .w_full()

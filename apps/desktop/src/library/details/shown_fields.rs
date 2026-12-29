@@ -89,7 +89,7 @@ fn extras(item: &Item) -> Vec<&str> {
 
 /// A field's name in the entry of a work: an article's `number` is its issue, a report's its own.
 pub fn name_in(e: &Entry, id: &str) -> Cow<'static, str> {
-    if id == "number" && e.kind == "article" { Cow::Borrowed(t::library_col_issue()) } else { name(id) }
+    if id == "number" && matches!(e.kind.as_str(), "article" | "periodical") { Cow::Borrowed(t::library_col_issue()) } else { name(id) }
 }
 
 /// A field's name in the pane and the menu, in the interface's language: who doesn't know BibTeX
@@ -97,6 +97,7 @@ pub fn name_in(e: &Entry, id: &str) -> Cow<'static, str> {
 pub fn name(id: &str) -> Cow<'static, str> {
     let ours = match id {
         REFERENCE => t::library_reference(),
+        "title" => t::library_col_title(),
         "author" => t::library_col_authors(),
         "year" => t::library_col_year(),
         VENUE => t::library_col_venue(),
@@ -151,10 +152,11 @@ pub fn menu(s: &mut App, on: Option<&str>, at: At) {
     let Some(item) = st.selected_item() else { return };
     let f = &st.fields;
     let own = extras(item);
-    let pick = |id: &str, has: bool| MenuItem::new(id, name(id)).checked(f.shows(id, has));
+    let label = |id: &str| item.bib.as_ref().map_or_else(|| name(id), |e| name_in(e, id));
+    let pick = |id: &str, has: bool| MenuItem::new(id, label(id)).checked(f.shows(id, has));
     let mut rows = Rows::new();
     if let Some(id) = on {
-        rows = rows.item(MenuItem::new("hide", t::library_hide_field(name(id)))).group();
+        rows = rows.item(MenuItem::new("hide", t::library_hide_field(label(id)))).group();
     }
     for id in USUAL {
         rows = rows.item(pick(id, true));

@@ -1,5 +1,5 @@
 //! The entry selected in a reference file: its key, its kind and every field the file has for it,
-//! by the file's own names. Each is changed in place: Return or leaving it changes the entry in
+//! named as in the library. Each is changed in place: Return or leaving it changes the entry in
 //! the file as it is in memory, Esc puts it back; Save writes the file. A blank value takes the
 //! field out.
 
@@ -27,11 +27,6 @@ const USUAL: [&str; 16] = ["author", "title", "year", "journal", "booktitle", "p
 /// written: an accent spelled `{\"u}` stays so.
 fn source(e: &Entry, field: &str) -> String {
     if field == KEY { e.key.clone() } else { e.get(field).map(|v| bibtex_text::value_shown(field, v)).unwrap_or_default() }
-}
-
-/// A field's name, as the library's details have it.
-pub fn field_label(name: &str) -> String {
-    if name == "title" { t::library_col_title().to_string() } else { shown_fields::name(name).into_owned() }
 }
 
 fn field_key(field: &str) -> String {
@@ -62,14 +57,14 @@ fn here(d: &Doc, at: usize, k: &Kit) -> Option<El> {
 fn pair(field: Option<&str>, label: String, value: El, k: &Kit) -> El {
     let line = field_editor::pair(field_editor::label(&label, k), value);
     let Some(name) = field.map(str::to_string) else { return line };
-    line.key(format!("file-row-{name}")).on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| field_menu(s, name.clone(), p.into()))
+    line.key(format!("file-row-{name}")).on_secondary_press(move |s: &mut App, p: rune::PointerPress, _tx: &mut Tx| field_menu(s, name.clone(), &label, p.into()))
 }
 
 fn fields(d: &Doc, at: usize, e: &Entry, k: &Kit) -> El {
     let kind = pair(None, t::library_col_item_type().to_string(), kind(e, k), k);
     let key = pair(None, t::library_citation_key().to_string(), value(d, KEY, t::library_citation_key().to_string(), source(e, KEY), k), k);
     let rest = e.fields.iter().map(|f| {
-        let (label, mut shown, mut more) = (field_label(&f.name), source(e, &f.name), None);
+        let (label, mut shown, mut more) = (shown_fields::name_in(e, &f.name).into_owned(), source(e, &f.name), None);
         let editing = d.field.as_ref().is_some_and(|open| open.field == f.name);
         if f.name == "author" && !editing && d.all_authors != d.id_at(at)
             && let (names, Some(n)) = field_editor::first_authors(e)
@@ -208,12 +203,12 @@ pub fn settled(s: &mut App, id: u64) -> bool {
     commit_in(s, id) || find(s, id).and_then(|d| d.field.as_mut()).is_none_or(|f| f.typed.may_go())
 }
 
-fn field_menu(s: &mut App, field: String, at: At) {
+fn field_menu(s: &mut App, field: String, label: &str, at: At) {
     if !commit(s) {
         return;
     }
-    let rows = Rows::new().item(MenuItem::new("remove", t::library_file_remove_field(field_label(&field))).icon(&ic::TRASH)).done();
-    crate::own_menu::open(s, field_label(&field), rows, at, move |s, _, _| {
+    let rows = Rows::new().item(MenuItem::new("remove", t::library_file_remove_field(label)).icon(&ic::TRASH)).done();
+    crate::own_menu::open(s, label, rows, at, move |s, _, _| {
         let Some((id, at)) = doc(s).and_then(|d| Some((d.id, d.selected()?))) else { return };
         if let Err(why) = change(s, id, |f| f.without_field(at, &field)) {
             super::failed(s, t::library_couldnt_save().to_string(), why);
@@ -265,7 +260,10 @@ impl Field for Naming {
 fn pending(d: &Doc, k: &Kit) -> Option<El> {
     let (f, e) = (d.field.as_ref()?, d.selected().and_then(|i| d.file()?.entries().get(i))?);
     let new = f.field != KEY && e.get(&f.field).is_none();
-    new.then(|| pair(None, field_label(&f.field), value(d, &f.field, field_label(&f.field), String::new(), k), k))
+    new.then(|| {
+        let label = shown_fields::name_in(e, &f.field).into_owned();
+        pair(None, label.clone(), value(d, &f.field, label, String::new(), k), k)
+    })
 }
 
 fn add_menu(s: &mut App) {
@@ -274,7 +272,7 @@ fn add_menu(s: &mut App) {
     }
     let Some(d) = doc(s) else { return };
     let Some(e) = d.selected().and_then(|i| d.file()?.entries().get(i)) else { return };
-    let rows = USUAL.into_iter().filter(|n| e.get(n).is_none()).fold(Rows::new(), |r, n| r.item(MenuItem::new(n, field_label(n))));
+    let rows = USUAL.into_iter().filter(|n| e.get(n).is_none()).fold(Rows::new(), |r, n| r.item(MenuItem::new(n, shown_fields::name_in(e, n))));
     let rows = rows.group().item(MenuItem::new(".other", t::library_file_other_field())).done();
     crate::own_menu::open(s, t::library_file_add_field(), rows, At::Under(ADD.into()), |s, picked, tx| {
         if picked != ".other" {
