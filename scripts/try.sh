@@ -86,8 +86,9 @@ if out.exists() and not (out / "try.js").exists():
     sys.exit(f"{out} is there and isn't a page this script made")
 if out.exists():
     shutil.rmtree(out)
+# Of the icons only icon-512.png, which the About window fetches.
 shutil.copytree(src, out, ignore=shutil.ignore_patterns(
-    "ocr", ".*", "*.d.ts", "*.br", "notice.js", "pwa.js", "sw.js", "drive.js", "manifest.webmanifest", "icon-*.png", "apple-touch-icon.png", "favicon.svg"))
+    "ocr", ".*", "*.d.ts", "*.br", "notice.js", "pwa.js", "sw.js", "drive.js", "manifest.webmanifest", "icon-[!5]*.png", "apple-touch-icon.png", "favicon.svg"))
 # The page's words, those the site's own pages have among them (scripts/site-docs.py).
 site = pathlib.Path("scripts/site")
 folder = lambda tag: {"en": "/", "zh-Hans": "/zh/"}.get(tag, f"/{tag.lower()}/")

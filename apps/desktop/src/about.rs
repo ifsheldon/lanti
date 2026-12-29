@@ -75,9 +75,8 @@ fn others() -> usize {
     CRATES.lines().filter(|l| !family(l.split('\t').next().unwrap_or(""))).count()
 }
 
-/// A PNG as its RGBA pixels (nothing set when it doesn't decode).
-fn decode_icon(bytes: &[u8]) -> Pixels {
-    let px = Pixels::new();
+/// A PNG's RGBA pixels into `px` (nothing set when it doesn't decode).
+fn decode_icon(px: &Pixels, bytes: &[u8]) {
     let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
     dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     if let Ok(mut r) = dec.read_info()
@@ -91,24 +90,25 @@ fn decode_icon(bytes: &[u8]) -> Pixels {
             px.set(info.width, info.height, buf);
         }
     }
-    px
 }
 
 /// Native: the icon's pixels, decoded the first time About shows.
 #[cfg(not(target_arch = "wasm32"))]
 fn icon_pixels() -> &'static Pixels {
     static PIXELS: OnceLock<Pixels> = OnceLock::new();
-    PIXELS.get_or_init(|| decode_icon(ICON_512))
+    PIXELS.get_or_init(|| {
+        let px = Pixels::new();
+        decode_icon(&px, ICON_512);
+        px
+    })
 }
 
-/// The browser: the icon's pixels once its fetch lands; empty (nothing drawn) until then.
-#[cfg(target_arch = "wasm32")]
-static ICON_PIXELS: OnceLock<Pixels> = OnceLock::new();
-
+/// The browser: the icon's pixels once its fetch lands; empty (nothing drawn) until then. The same
+/// ones all along: setting them draws the window that already shows them again.
 #[cfg(target_arch = "wasm32")]
 fn icon_pixels() -> &'static Pixels {
-    static EMPTY: OnceLock<Pixels> = OnceLock::new();
-    ICON_PIXELS.get().unwrap_or_else(|| EMPTY.get_or_init(Pixels::new))
+    static PIXELS: OnceLock<Pixels> = OnceLock::new();
+    PIXELS.get_or_init(Pixels::new)
 }
 
 /// The browser: `scripts/web.sh` puts `icon-512.png` beside the page (the service worker caches
@@ -122,8 +122,7 @@ fn load_icon() {
     }
     wasm_bindgen_futures::spawn_local(async {
         if let Some(bytes) = crate::web_assets::fetch_bytes("icon-512.png").await {
-            let _ = ICON_PIXELS.set(decode_icon(&bytes));
-            crate::boot::wake();
+            decode_icon(icon_pixels(), &bytes);
         }
     });
 }
