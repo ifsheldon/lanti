@@ -22,9 +22,9 @@ Klicke auf eine Anmerkung, um ihre Farbe zu ändern, einen Kommentar zu schreibe
 
 ![Ein zum Lesen geöffneter Artikel, in dem ein Satz hervorgehoben ist](/pics/en-read1-light.webp)
 
-„Darstellung › Notizen“ öffnet rechts eine Liste aller Anmerkungen nach Seiten, auch der von Agenten. Stehen mehrere Namen darauf, kannst du dir nur einen davon anzeigen lassen.
+„Darstellung › Seitenleiste › Notizen“ öffnet rechts eine Liste aller Anmerkungen nach Seiten, auch der von Agenten. Stehen mehrere Namen darauf, kannst du dir nur einen davon anzeigen lassen.
 
-„Darstellung › Markierungen“ zeigt sie als Tabelle unter der Seite, bei Messungen mit den Werten. Du kannst sie sortieren und filtern, jede als akzeptiert oder abgelehnt kennzeichnen und alles als CSV oder PDF exportieren.
+„Darstellung › Seitenleiste › Markierungen“ zeigt sie als Tabelle unter der Seite, bei Messungen mit den Werten. Du kannst sie sortieren und filtern, jede als akzeptiert oder abgelehnt kennzeichnen und alles als CSV oder PDF exportieren.
 
 Die Anmerkungen liegen neben dem Artikel in `annotation.jsonc`. Wie die Datei aufgebaut ist, steht unter [Der Projektordner](/de/docs/files/#annotations).
 
@@ -68,7 +68,7 @@ Fotos behalten auf dunklen Seiten ihre Farben. Sollen auch sie dunkel werden, sc
 
 Bei einem Artikel aus deiner Bibliothek wird der Text im Ordner des Artikels abgelegt und deshalb nicht noch einmal erkannt, weder auf diesem Computer noch auf einem anderen, mit dem du synchronisierst.
 
-Willst du selbst bestimmen, wann Text erkannt wird, schalte in den Einstellungen „Automatische Texterkennung“ aus und nimm „Datei › Text auf allen Seiten erkennen“. „Datei › Durchsuchbares PDF speichern …“ legt eine Kopie an, die den Text enthält und sich auch in anderen Programmen durchsuchen lässt.
+Willst du selbst bestimmen, wann Text erkannt wird, schalte in den Einstellungen „Automatische Texterkennung“ aus und nimm „Werkzeuge › Text auf allen Seiten erkennen“. „Datei › Durchsuchbares PDF speichern …“ legt eine Kopie an, die den Text enthält und sich auch in anderen Programmen durchsuchen lässt.
 
 ## PDFs bearbeiten {#edit}
 
@@ -76,6 +76,6 @@ Lanti ist auch ein vollwertiger PDF-Editor: Text und Tabellen ändern, Bilder hi
 
 - **Artikel in deiner Bibliothek:** Klicke in der Werkzeugleiste auf „Bearbeiten“. Deine Änderungen werden als Kopie gespeichert, im Ordner `assets/` des Artikels, wenn du keinen anderen Ort wählst. Das Original-PDF ändert sich nicht.
 - **Andere PDFs:** Bearbeite und speichere sie direkt.
-- **Eine neuere Fassung eines PDFs:** „Bearbeiten › Seiten ersetzen …“ setzt ihre Seiten an die Stelle der alten. Was du darauf angemerkt hast, bleibt erhalten.
-- **Zwei Fassungen vergleichen:** „Darstellung › Split View › Überlagern mit …“ legt sie übereinander. Rot ist, was nur in der alten steht, blau, was nur in der neuen steht.
-- **Text, den man nicht sieht:** „Werkzeuge › Ausgeblendeten Text anzeigen“ listet auf, was in der Datei steht, aber auf ihren Seiten nicht zu sehen ist.
+- **Eine neuere Fassung eines PDFs:** „Seiten › Seiten ersetzen …“ setzt ihre Seiten an die Stelle der alten. Was du darauf angemerkt hast, bleibt erhalten.
+- **Zwei Fassungen vergleichen:** „Darstellung › Vergleichen › Überlagern mit …“ legt sie übereinander. Rot ist, was nur in der alten steht, blau, was nur in der neuen steht.
+- **Text, den man nicht sieht:** „Werkzeuge › Prüfen › Ausgeblendeten Text anzeigen“ listet auf, was in der Datei steht, aber auf ihren Seiten nicht zu sehen ist.

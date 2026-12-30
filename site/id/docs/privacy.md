@@ -12,6 +12,8 @@ Makalah, anotasi, dan catatan Anda tetap di komputer Anda sendiri. Tidak ada aku
 | Anda menambahkan gaya sitasi dari sebuah alamat | Permintaan untuk mengambil gayanya | Situs yang menyimpannya |
 | Sekali sehari, untuk memeriksa versi baru | Versi yang Anda pakai | GitHub |
 | Pertama kali Anda mengenali teks di hasil pindaian (Windows dan Linux) | Permintaan untuk mengambil model pengenalan, tanpa apa pun dari file Anda | Server Darkline |
+| Anda menandatangani PDF lewat penyedia di cloud atau dengan stempel waktu | Hash untuk ditandatangani dan, untuk cloud, data masuk Anda; tanpa isi PDF | Penyedia yang Anda pilih |
+| Anda mengaktifkan “Periksa Daftar Tepercaya UE” di Pengaturan atau memperbarui daftarnya | Permintaan untuk mengambil daftar | Komisi Eropa dan negara anggota UE |
 
 PDF dari arXiv memuat nomornya di halaman pertama. Nomor itu sudah cukup, jadi isinya sama sekali tidak dikirim. Pengenalan teks di hasil pindaian sepenuhnya berlangsung di komputer Anda.
 

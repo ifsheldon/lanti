@@ -22,9 +22,9 @@ Rengini değiştirmek, yorum yazmak veya silmek için ek açıklamayı tıklayı
 
 ![Okumak için açılmış, bir cümlesi vurgulanmış bir makale](/pics/en-read1-light.webp)
 
-“Görüntü › Notlar”, sağda bütün ek açıklamaları sayfa sırasıyla listeler; yapay zekâ aracılarının ekledikleri de buradadır. Birden çok kişinin adı varsa yalnızca birininkileri gösterebilirsiniz.
+“Görüntü › Kenar Çubuğu › Notlar”, sağda bütün ek açıklamaları sayfa sırasıyla listeler; yapay zekâ aracılarının ekledikleri de buradadır. Birden çok kişinin adı varsa yalnızca birininkileri gösterebilirsiniz.
 
-“Görüntü › İşaretlemeler” bunları sayfanın altında, ölçümlerin değerleriyle birlikte bir tabloda gösterir. Tabloyu sıralayıp filtreleyebilir, her birini kabul edildi ya da reddedildi olarak işaretleyebilir ve tümünü CSV veya PDF olarak dışa aktarabilirsiniz.
+“Görüntü › Kenar Çubuğu › İşaretlemeler” bunları sayfanın altında, ölçümlerin değerleriyle birlikte bir tabloda gösterir. Tabloyu sıralayıp filtreleyebilir, her birini kabul edildi ya da reddedildi olarak işaretleyebilir ve tümünü CSV veya PDF olarak dışa aktarabilirsiniz.
 
 Ek açıklamalar makalenin yanındaki `annotation.jsonc` dosyasında tutulur. Biçimi [Proje klasörü](/tr/docs/files/#annotations) sayfasında anlatılır.
 
@@ -68,7 +68,7 @@ Taranmış bir belge açtığınızda Lanti metnini kendiliğinden tanır; böyl
 
 Makale kitaplığınızdaysa tanınan metin makalenin klasöründe saklanır; ne bu bilgisayarda ne de eşitlediğiniz başka bir bilgisayarda yeniden tanınması gerekir.
 
-Metnin ne zaman tanınacağına kendiniz karar vermek isterseniz Ayarlar’da “Otomatik metin tanıma”yı kapatın ve “Dosya › Tüm Sayfaları Tanı”yı kullanın. “Dosya › Aranabilir PDF Olarak Kaydet…”, metni de içeren bir kopya kaydeder; böylece başka uygulamalar da içinde arama yapabilir.
+Metnin ne zaman tanınacağına kendiniz karar vermek isterseniz Ayarlar’da “Otomatik metin tanıma”yı kapatın ve “Araçlar › Tüm Sayfaları Tanı”yı kullanın. “Dosya › Aranabilir PDF Olarak Kaydet…”, metni de içeren bir kopya kaydeder; böylece başka uygulamalar da içinde arama yapabilir.
 
 ## PDF düzenleme {#edit}
 
@@ -76,6 +76,6 @@ Lanti aynı zamanda eksiksiz bir PDF düzenleyicisidir: metni ve tabloları değ
 
 - **Kitaplığınızdaki makaleler:** Araç çubuğunda “Düzenle”yi tıklayın. Değişiklikleriniz ayrı bir kopyaya kaydedilir; başka bir yer seçmezseniz kopya makalenin `assets/` klasörüne girer. Özgün PDF değişmez.
 - **Diğer PDF’ler:** Doğrudan düzenleyip kaydedin.
-- **Bir PDF’nin yeni sürümü:** “Düzen › Sayfaları değiştir…”, yeni sürümün sayfalarını eskilerinin yerine koyar ve üzerlerindeki ek açıklamalarınızı korur.
-- **İki sürümü karşılaştırma:** “Görüntü › Bölünmüş Görünüm › Üst üste bindir…”, birini ötekinin üzerine koyar. Yalnızca eskide olanlar kırmızı, yalnızca yenide olanlar mavi görünür.
-- **Görünmeyen metin:** “Araçlar › Gizli metni göster”, dosyada olan ama sayfalarında görünmeyen sözcükleri listeler.
+- **Bir PDF’nin yeni sürümü:** “Sayfalar › Sayfaları değiştir…”, yeni sürümün sayfalarını eskilerinin yerine koyar ve üzerlerindeki ek açıklamalarınızı korur.
+- **İki sürümü karşılaştırma:** “Görüntü › Karşılaştır › Üst üste bindir…”, birini ötekinin üzerine koyar. Yalnızca eskide olanlar kırmızı, yalnızca yenide olanlar mavi görünür.
+- **Görünmeyen metin:** “Araçlar › İncele › Gizli metni göster”, dosyada olan ama sayfalarında görünmeyen sözcükleri listeler.

@@ -22,9 +22,9 @@ Haz clic en una anotación para cambiar su color, escribir un comentario o elimi
 
 ![Un artículo abierto para leer, con una frase resaltada](/pics/en-read1-light.webp)
 
-«Visualización › Notas» abre a la derecha una lista de todas las anotaciones por página, incluidas las que han añadido los agentes. Si hay más de un nombre, puedes mostrar solo las de uno.
+«Visualización › Barra lateral › Notas» abre a la derecha una lista de todas las anotaciones por página, incluidas las que han añadido los agentes. Si hay más de un nombre, puedes mostrar solo las de uno.
 
-«Visualización › Marcas» las muestra en una tabla debajo de la página, con los valores de las medidas. Puedes ordenarla, filtrarla, marcar cada una como aceptada o rechazada, y exportarlo todo como CSV o PDF.
+«Visualización › Barra lateral › Marcas» las muestra en una tabla debajo de la página, con los valores de las medidas. Puedes ordenarla, filtrarla, marcar cada una como aceptada o rechazada, y exportarlo todo como CSV o PDF.
 
 Las anotaciones se guardan junto al artículo, en `annotation.jsonc`. Su formato se describe en [La carpeta del proyecto](/es/docs/files/#annotations).
 
@@ -68,7 +68,7 @@ Cuando abres un documento escaneado, Lanti reconoce su texto por sí solo para q
 
 Si el artículo está en tu biblioteca, el texto se guarda en su carpeta, así que no hay que volver a reconocerlo, ni en este ordenador ni en otro con el que sincronices.
 
-Si prefieres decidir cuándo se reconoce el texto, desactiva «Reconocimiento automático de texto» en Ajustes y usa «Archivo › Reconocer todas las páginas». «Archivo › Guardar PDF con búsqueda…» guarda una copia que lleva el texto, para que otras apps también puedan buscar en ella.
+Si prefieres decidir cuándo se reconoce el texto, desactiva «Reconocimiento automático de texto» en Ajustes y usa «Herramientas › Reconocer todas las páginas». «Archivo › Guardar PDF con búsqueda…» guarda una copia que lleva el texto, para que otras apps también puedan buscar en ella.
 
 ## Editar PDF {#edit}
 
@@ -76,6 +76,6 @@ Lanti es también un editor de PDF completo: cambia texto y tablas, añade imág
 
 - **Artículos de tu biblioteca:** haz clic en «Editar» en la barra de herramientas. Tus cambios se guardan en una copia, en la carpeta `assets/` del artículo si no eliges otro lugar. El PDF original no cambia.
 - **Otros PDF:** edítalos y guárdalos directamente.
-- **Una versión más reciente de un PDF:** «Edición › Reemplazar páginas…» pone sus páginas en lugar de las antiguas y conserva lo que anotaste en ellas.
-- **Comparar dos versiones:** «Visualización › Vista dividida › Superponer con…» pone una sobre otra. En rojo, lo que solo está en la antigua; en azul, lo que solo está en la nueva.
-- **Texto que no se ve:** «Herramientas › Mostrar texto oculto» enumera las palabras que están en el archivo pero no se ven en sus páginas.
+- **Una versión más reciente de un PDF:** «Páginas › Reemplazar páginas…» pone sus páginas en lugar de las antiguas y conserva lo que anotaste en ellas.
+- **Comparar dos versiones:** «Visualización › Comparar › Superponer con…» pone una sobre otra. En rojo, lo que solo está en la antigua; en azul, lo que solo está en la nueva.
+- **Texto que no se ve:** «Herramientas › Inspeccionar › Mostrar texto oculto» enumera las palabras que están en el archivo pero no se ven en sus páginas.

@@ -12,6 +12,8 @@ Articoli, annotazioni e note restano sul tuo computer. Non serve un account, e L
 | Aggiungi uno stile di citazione da un indirizzo | La richiesta dello stile | Il sito che lo ospita |
 | Una volta al giorno, per vedere se c’è una nuova versione | La versione che hai | GitHub |
 | Riconosci per la prima volta il testo di una scansione (Windows e Linux) | La richiesta del modello di riconoscimento, nulla del tuo file | Il server di Darkline |
+| Firmi un PDF con un fornitore nel cloud o con una marca temporale | Un hash da firmare e, per il cloud, i dati di accesso; nulla del contenuto del PDF | Il fornitore che hai scelto |
+| Attivi “Verifica Elenco attendibile UE” nelle Impostazioni o aggiorni l’elenco | La richiesta degli elenchi | La Commissione europea e gli Stati membri dell’UE |
 
 I PDF di arXiv hanno il loro numero stampato sulla prima pagina. Quel numero basta, quindi del loro contenuto non viene inviato nulla. Il riconoscimento del testo nelle scansioni avviene interamente sul tuo computer.
 

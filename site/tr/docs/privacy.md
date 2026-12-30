@@ -12,6 +12,8 @@ Makaleleriniz, ek açıklamalarınız ve notlarınız kendi bilgisayarınızda k
 | Bir adresten atıf stili eklediğinizde | Stil için bir istek | Stilin bulunduğu site |
 | Günde bir kez, yeni sürüm var mı diye bakmak için | Sizdeki sürüm | GitHub |
 | Taranmış bir belgede ilk kez metin tanıdığınızda (Windows ve Linux) | Tanıma modeli için bir istek; dosyanızdan hiçbir şey gönderilmez | Darkline’ın sunucusu |
+| Bir PDF’yi buluttaki bir sağlayıcıyla veya zaman damgasıyla imzaladığınızda | İmzalanacak bir özet, bulutta ayrıca oturum bilgileriniz; PDF’nin içeriğinden hiçbir şey gönderilmez | Seçtiğiniz sağlayıcı |
+| Ayarlarda “AB Güvenilir Listesi’ni denetle” seçeneğini açtığınızda veya listeyi güncellediğinizde | Listeler için bir istek | Avrupa Komisyonu ve AB üyesi ülkeler |
 
 arXiv PDF’lerinin ilk sayfasında arXiv numarası basılıdır. Bu numara yeter, içeriklerinden hiçbir şey gönderilmez. Taranmış belgelerdeki metin tamamen sizin bilgisayarınızda tanınır.
 

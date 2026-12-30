@@ -12,6 +12,8 @@ Deine Artikel, Anmerkungen und Notizen bleiben auf deinem eigenen Computer. Es g
 | Du fügst einen Zitierstil über eine Adresse hinzu | Eine Anfrage nach dem Stil | Die Website, auf der er liegt |
 | Einmal am Tag, um nach einer neuen Version zu suchen | Die Version, die du hast | GitHub |
 | Du lässt zum ersten Mal Text in einem Scan erkennen (Windows und Linux) | Eine Anfrage nach dem Erkennungsmodell, nichts aus deiner Datei | Den Server von Darkline |
+| Du signierst ein PDF über einen Anbieter in der Cloud oder mit einem Zeitstempel | Ein Hash zum Signieren und bei der Cloud deine Anmeldung, nichts vom Inhalt des PDFs | Den Anbieter, den du gewählt hast |
+| Du schaltest in den Einstellungen „EU-Vertrauensliste prüfen“ ein oder aktualisierst die Liste | Eine Anfrage nach den Listen | Die Europäische Kommission und die EU-Mitgliedstaaten |
 
 Bei PDFs von arXiv steht die Nummer auf der ersten Seite. Diese Nummer genügt, deshalb wird nichts von ihrem Inhalt gesendet. Text in Scans wird ausschließlich auf deinem Computer erkannt.
 

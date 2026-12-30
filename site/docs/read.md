@@ -22,9 +22,9 @@ Click an annotation to change its colour, write a comment or delete it. “Other
 
 ![A paper open for reading, with one sentence highlighted](/pics/en-read1-light.webp)
 
-“View › Notes” opens a list on the right of every annotation by page, including those agents added. When more than one name is on them, you can show just one.
+“View › Sidebar › Notes” opens a list on the right of every annotation by page, including those agents added. When more than one name is on them, you can show just one.
 
-“View › Markups” shows them as a table below the page, with the values of measurements. You can sort and filter it, mark each one as accepted or rejected, and export it all as CSV or PDF.
+“View › Sidebar › Markups” shows them as a table below the page, with the values of measurements. You can sort and filter it, mark each one as accepted or rejected, and export it all as CSV or PDF.
 
 Annotations are kept beside the paper in `annotation.jsonc`. Its format is described in [The project folder](/docs/files/#annotations).
 
@@ -68,7 +68,7 @@ When you open a scan, Lanti recognises its text by itself, so that you can selec
 
 For a paper in your library, the text is kept in the paper’s folder, so it isn’t recognised again, on this computer or on another you sync with.
 
-To choose for yourself when text is recognised, turn off “Automatic text recognition” in Settings and use “File › Recognise all pages”. “File › Save searchable PDF…” saves a copy with the text in it, so that other apps can search it too.
+To choose for yourself when text is recognised, turn off “Automatic text recognition” in Settings and use “Tools › Recognise all pages”. “File › Save searchable PDF…” saves a copy with the text in it, so that other apps can search it too.
 
 ## Edit PDFs {#edit}
 
@@ -76,6 +76,6 @@ Lanti is a full PDF editor as well: change text and tables, add pictures, sign, 
 
 - **Papers in your library:** click “Edit” in the toolbar. Your changes are saved as a copy, in the paper’s `assets/` folder unless you choose another place. The original PDF doesn’t change.
 - **Other PDFs:** edit and save them directly.
-- **A newer version of a PDF:** “Edit › Replace pages…” puts its pages in place of the old ones and keeps what you marked on them.
-- **Two versions to compare:** “View › Split view › Overlay with…” lays one over the other. What only the old one has is red, and what only the new one has is blue.
-- **Text you can’t see:** “Tools › Show hidden text” lists words that are in the file but don’t show on its pages.
+- **A newer version of a PDF:** “Pages › Replace pages…” puts its pages in place of the old ones and keeps what you marked on them.
+- **Two versions to compare:** “View › Compare › Overlay with…” lays one over the other. What only the old one has is red, and what only the new one has is blue.
+- **Text you can’t see:** “Tools › Inspect › Show hidden text” lists words that are in the file but don’t show on its pages.

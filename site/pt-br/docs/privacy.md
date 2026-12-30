@@ -12,6 +12,8 @@ Seus artigos, anotações e notas ficam no seu próprio computador. Não há con
 | Você adiciona um estilo de citação a partir de um endereço | Um pedido do estilo | O site que o tem |
 | Uma vez por dia, para procurar uma nova versão | A versão que você tem | GitHub |
 | Você reconhece pela primeira vez o texto de um PDF digitalizado (Windows e Linux) | Um pedido do modelo de reconhecimento, nada do seu arquivo | O servidor do Darkline |
+| Você assina um PDF com um provedor na nuvem ou com um carimbo de tempo | Um hash para assinar e, na nuvem, seus dados de acesso; nada do conteúdo do PDF | O provedor que você escolheu |
+| Você ativa “Verificar a Lista Confiável da UE” em Ajustes ou atualiza a lista | Um pedido das listas | A Comissão Europeia e os Estados-membros da UE |
 
 Os PDFs do arXiv trazem o número impresso na primeira página. Esse número basta, então nada do conteúdo deles é enviado. O reconhecimento de texto em PDFs digitalizados acontece inteiramente no seu computador.
 

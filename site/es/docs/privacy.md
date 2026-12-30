@@ -12,6 +12,8 @@ Tus artículos, anotaciones y notas se quedan en tu propio ordenador. No hay cue
 | Añades un estilo de cita desde una dirección | Una petición del estilo | El sitio que lo tiene |
 | Una vez al día, para ver si hay una versión nueva | La versión que tienes | GitHub |
 | Reconoces por primera vez el texto de un documento escaneado (Windows y Linux) | Una petición del modelo de reconocimiento, nada de tu archivo | El servidor de Darkline |
+| Firmas un PDF con un proveedor en la nube o con un sello de tiempo | Un hash para firmar y, en la nube, tu inicio de sesión; nada del contenido del PDF | El proveedor que elegiste |
+| Activas «Comprobar la Lista de Confianza de la UE» en Ajustes o actualizas la lista | Una petición de las listas | La Comisión Europea y los Estados miembros de la UE |
 
 Los PDF de arXiv llevan su número impreso en la primera página. Con ese número basta, así que no se envía nada de su contenido. El texto de los documentos escaneados se reconoce por completo en tu ordenador.
 

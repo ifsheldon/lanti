@@ -12,6 +12,8 @@ Your papers, annotations and notes stay on your own computer. There’s no accou
 | You add a citation style from an address | A request for the style | The site that has it |
 | Once a day, to look for a new version | The version you have | GitHub |
 | You first recognise text in a scan (Windows and Linux) | A request for the recognition model, nothing of your file | Darkline’s server |
+| You sign a PDF through a provider in the cloud, or with a timestamp | A hash to sign and, for the cloud, your sign-in; nothing of what the PDF says | The provider you chose |
+| You turn on “Check EU Trusted List” in Settings, or update the list | A request for the lists | The European Commission and EU member states |
 
 PDFs from arXiv have their number printed on the first page. That number is enough, so nothing of their contents is sent. Recognising text in scans happens entirely on your computer.
 

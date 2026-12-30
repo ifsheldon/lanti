@@ -415,9 +415,9 @@ Select some text and click “Highlight” in the toolbar. Or pick the tool firs
 
 Click an annotation to change its colour, write a comment or delete it. “Other colour…” lets you mix your own. Drag an end of a highlight to take in more text or less, or a corner of a shape to resize it. ⌘Z (Ctrl+Z) undoes.
 
-“View › Notes” opens a list on the right of every annotation by page, including those agents added. When more than one name is on them, you can show just one.
+“View › Sidebar › Notes” opens a list on the right of every annotation by page, including those agents added. When more than one name is on them, you can show just one.
 
-“View › Markups” shows them as a table below the page, with the values of measurements. You can sort and filter it, mark each one as accepted or rejected, and export it all as CSV or PDF.
+“View › Sidebar › Markups” shows them as a table below the page, with the values of measurements. You can sort and filter it, mark each one as accepted or rejected, and export it all as CSV or PDF.
 
 Annotations are kept beside the paper in `annotation.jsonc`. Its format is described in [The project folder](https://lanti.reify.ing/docs/files/#annotations).
 
@@ -461,7 +461,7 @@ When you open a scan, Lanti recognises its text by itself, so that you can selec
 
 For a paper in your library, the text is kept in the paper’s folder, so it isn’t recognised again, on this computer or on another you sync with.
 
-To choose for yourself when text is recognised, turn off “Automatic text recognition” in Settings and use “File › Recognise all pages”. “File › Save searchable PDF…” saves a copy with the text in it, so that other apps can search it too.
+To choose for yourself when text is recognised, turn off “Automatic text recognition” in Settings and use “Tools › Recognise all pages”. “File › Save searchable PDF…” saves a copy with the text in it, so that other apps can search it too.
 
 ### Edit PDFs
 
@@ -469,9 +469,9 @@ Lanti is a full PDF editor as well: change text and tables, add pictures, sign, 
 
 - **Papers in your library:** click “Edit” in the toolbar. Your changes are saved as a copy, in the paper’s `assets/` folder unless you choose another place. The original PDF doesn’t change.
 - **Other PDFs:** edit and save them directly.
-- **A newer version of a PDF:** “Edit › Replace pages…” puts its pages in place of the old ones and keeps what you marked on them.
-- **Two versions to compare:** “View › Split view › Overlay with…” lays one over the other. What only the old one has is red, and what only the new one has is blue.
-- **Text you can’t see:** “Tools › Show hidden text” lists words that are in the file but don’t show on its pages.
+- **A newer version of a PDF:** “Pages › Replace pages…” puts its pages in place of the old ones and keeps what you marked on them.
+- **Two versions to compare:** “View › Compare › Overlay with…” lays one over the other. What only the old one has is red, and what only the new one has is blue.
+- **Text you can’t see:** “Tools › Inspect › Show hidden text” lists words that are in the file but don’t show on its pages.
 
 ## Citing
 
@@ -1163,6 +1163,8 @@ Your papers, annotations and notes stay on your own computer. There’s no accou
 | You add a citation style from an address | A request for the style | The site that has it |
 | Once a day, to look for a new version | The version you have | GitHub |
 | You first recognise text in a scan (Windows and Linux) | A request for the recognition model, nothing of your file | Darkline’s server |
+| You sign a PDF through a provider in the cloud, or with a timestamp | A hash to sign and, for the cloud, your sign-in; nothing of what the PDF says | The provider you chose |
+| You turn on “Check EU Trusted List” in Settings, or update the list | A request for the lists | The European Commission and EU member states |
 
 PDFs from arXiv have their number printed on the first page. That number is enough, so nothing of their contents is sent. Recognising text in scans happens entirely on your computer.
 

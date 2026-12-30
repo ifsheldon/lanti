@@ -12,6 +12,8 @@ Vos articles, vos annotations et vos notes restent sur votre ordinateur. Il n’
 | Vous ajoutez un style de citation depuis une adresse | Une demande pour obtenir le style | Le site qui l’héberge |
 | Une fois par jour, pour chercher une nouvelle version | La version que vous avez | GitHub |
 | Vous reconnaissez pour la première fois le texte d’un document numérisé (Windows et Linux) | Une demande pour obtenir le modèle de reconnaissance, rien de votre fichier | Le serveur de Darkline |
+| Vous signez un PDF par un prestataire en ligne, ou avec un horodatage | Une empreinte à signer et, en ligne, vos identifiants de connexion ; rien du contenu du PDF | Le prestataire que vous avez choisi |
+| Vous activez « Vérifier la Liste de confiance de l’UE » dans les Réglages, ou mettez la liste à jour | Une demande pour obtenir les listes | La Commission européenne et les États membres de l’UE |
 
 Les PDF d’arXiv portent leur numéro sur la première page. Ce numéro suffit, et rien de leur contenu n’est envoyé. La reconnaissance du texte des documents numérisés se fait entièrement sur votre ordinateur.
 

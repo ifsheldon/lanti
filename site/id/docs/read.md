@@ -22,9 +22,9 @@ Klik sebuah anotasi untuk mengubah warnanya, menulis komentar, atau menghapusnya
 
 ![Makalah yang sedang dibaca, dengan satu kalimat disorot](/pics/en-read1-light.webp)
 
-“Tampilan › Catatan” membuka daftar semua anotasi per halaman di sebelah kanan, termasuk yang ditambahkan agen AI. Jika anotasinya berasal dari lebih dari satu nama, Anda dapat menampilkan satu nama saja.
+“Tampilan › Bilah samping › Catatan” membuka daftar semua anotasi per halaman di sebelah kanan, termasuk yang ditambahkan agen AI. Jika anotasinya berasal dari lebih dari satu nama, Anda dapat menampilkan satu nama saja.
 
-“Tampilan › Markup” menampilkannya dalam tabel di bawah halaman, lengkap dengan nilai pengukurannya. Anda dapat mengurutkan dan memfilternya, menandai masing-masing sebagai diterima atau ditolak, dan mengekspor semuanya sebagai CSV atau PDF.
+“Tampilan › Bilah samping › Markup” menampilkannya dalam tabel di bawah halaman, lengkap dengan nilai pengukurannya. Anda dapat mengurutkan dan memfilternya, menandai masing-masing sebagai diterima atau ditolak, dan mengekspor semuanya sebagai CSV atau PDF.
 
 Anotasi disimpan di samping makalahnya, di `annotation.jsonc`. Formatnya dijelaskan di [Folder proyek](/id/docs/files/#annotations).
 
@@ -68,7 +68,7 @@ Saat Anda membuka hasil pindaian, Lanti mengenali teksnya secara otomatis, sehin
 
 Untuk makalah di pustaka, teksnya disimpan di folder makalah itu, jadi tidak perlu dikenali lagi, baik di komputer ini maupun di komputer lain yang disinkronkan.
 
-Jika ingin menentukan sendiri kapan teks dikenali, matikan “Pengenalan teks otomatis” di Pengaturan dan gunakan “File › Kenali semua halaman”. “File › Simpan PDF yang dapat dicari…” menyimpan salinan yang memuat teksnya, sehingga aplikasi lain juga dapat mencari di dalamnya.
+Jika ingin menentukan sendiri kapan teks dikenali, matikan “Pengenalan teks otomatis” di Pengaturan dan gunakan “Alat › Kenali semua halaman”. “File › Simpan PDF yang dapat dicari…” menyimpan salinan yang memuat teksnya, sehingga aplikasi lain juga dapat mencari di dalamnya.
 
 ## Mengedit PDF {#edit}
 
@@ -76,6 +76,6 @@ Lanti juga merupakan editor PDF lengkap: ubah teks dan tabel, tambahkan gambar, 
 
 - **Makalah di pustaka:** klik “Edit” di bilah alat. Perubahan Anda disimpan sebagai salinan, di folder `assets/` milik makalah itu kecuali Anda memilih tempat lain. PDF aslinya tidak berubah.
 - **PDF lain:** edit dan simpan langsung.
-- **Versi PDF yang lebih baru:** “Edit › Ganti halaman…” menempatkan halamannya di posisi halaman lama dan mempertahankan anotasi Anda di sana.
-- **Membandingkan dua versi:** “Tampilan › Split view › Tumpang tindih dengan…” menumpuk keduanya. Yang hanya ada di versi lama berwarna merah, yang hanya ada di versi baru berwarna biru.
-- **Teks yang tidak terlihat:** “Alat › Tampilkan teks tersembunyi” mendaftar kata-kata yang ada di file tetapi tidak tampak di halamannya.
+- **Versi PDF yang lebih baru:** “Halaman › Ganti halaman…” menempatkan halamannya di posisi halaman lama dan mempertahankan anotasi Anda di sana.
+- **Membandingkan dua versi:** “Tampilan › Bandingkan › Tumpang tindih dengan…” menumpuk keduanya. Yang hanya ada di versi lama berwarna merah, yang hanya ada di versi baru berwarna biru.
+- **Teks yang tidak terlihat:** “Alat › Periksa › Tampilkan teks tersembunyi” mendaftar kata-kata yang ada di file tetapi tidak tampak di halamannya.

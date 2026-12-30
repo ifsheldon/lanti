@@ -415,9 +415,9 @@ Sélectionnez du texte et cliquez sur « Surligner » dans la barre d’outils
 
 Cliquez sur une annotation pour changer sa couleur, écrire un commentaire ou la supprimer. « Autre couleur… » vous permet de composer la vôtre. Faites glisser une extrémité d’un surlignage pour y inclure plus ou moins de texte, ou le coin d’une forme pour changer sa taille. ⌘Z (Ctrl+Z) annule.
 
-« Présentation › Notes » ouvre à droite la liste de toutes les annotations, page par page, y compris celles que des agents ont ajoutées. Si elles portent plusieurs noms, vous pouvez n’en afficher qu’un.
+« Présentation › Barre latérale › Notes » ouvre à droite la liste de toutes les annotations, page par page, y compris celles que des agents ont ajoutées. Si elles portent plusieurs noms, vous pouvez n’en afficher qu’un.
 
-« Présentation › Balisages » les montre dans un tableau sous la page, avec la valeur des mesures. Vous pouvez le trier, le filtrer, marquer chacune comme acceptée ou rejetée, et exporter le tout en CSV ou en PDF.
+« Présentation › Barre latérale › Balisages » les montre dans un tableau sous la page, avec la valeur des mesures. Vous pouvez le trier, le filtrer, marquer chacune comme acceptée ou rejetée, et exporter le tout en CSV ou en PDF.
 
 Les annotations sont enregistrées à côté de l’article, dans `annotation.jsonc`. Le format est décrit dans [Le dossier du projet](https://lanti.reify.ing/fr/docs/files/#annotations).
 
@@ -461,7 +461,7 @@ Quand vous ouvrez un document numérisé, Lanti reconnaît son texte tout seul, 
 
 Pour un article de votre bibliothèque, le texte est gardé dans le dossier de l’article : il n’est pas reconnu une seconde fois, ni sur cet ordinateur ni sur un autre avec lequel vous synchronisez.
 
-Pour décider vous-même quand le texte est reconnu, désactivez « Reconnaissance automatique de texte » dans les réglages et utilisez « Fichier › Reconnaître toutes les pages ». « Fichier › Enregistrer un PDF consultable… » enregistre une copie qui contient le texte, pour que d’autres apps puissent aussi y chercher.
+Pour décider vous-même quand le texte est reconnu, désactivez « Reconnaissance automatique de texte » dans les réglages et utilisez « Outils › Reconnaître toutes les pages ». « Fichier › Enregistrer un PDF consultable… » enregistre une copie qui contient le texte, pour que d’autres apps puissent aussi y chercher.
 
 ### Modifier des PDF
 
@@ -469,9 +469,9 @@ Lanti est aussi un éditeur PDF complet : modifier du texte et des tableaux, aj
 
 - **Articles de votre bibliothèque :** cliquez sur « Modifier » dans la barre d’outils. Vos modifications sont enregistrées dans une copie, placée dans le dossier `assets/` de l’article sauf si vous choisissez un autre endroit. Le PDF d’origine ne change pas.
 - **Autres PDF :** modifiez-les et enregistrez-les directement.
-- **Une version plus récente d’un PDF :** « Édition › Remplacer des pages… » met ses pages à la place des anciennes et garde ce que vous y avez annoté.
-- **Comparer deux versions :** « Présentation › Vue partagée › Superposer avec… » les place l’une sur l’autre. En rouge, ce qui n’est que dans l’ancienne ; en bleu, ce qui n’est que dans la nouvelle.
-- **Le texte invisible :** « Outils › Afficher le texte masqué » liste les mots qui sont dans le fichier mais ne se voient pas sur ses pages.
+- **Une version plus récente d’un PDF :** « Pages › Remplacer des pages… » met ses pages à la place des anciennes et garde ce que vous y avez annoté.
+- **Comparer deux versions :** « Présentation › Comparer › Superposer avec… » les place l’une sur l’autre. En rouge, ce qui n’est que dans l’ancienne ; en bleu, ce qui n’est que dans la nouvelle.
+- **Le texte invisible :** « Outils › Inspecter › Afficher le texte masqué » liste les mots qui sont dans le fichier mais ne se voient pas sur ses pages.
 
 ## Citer
 
@@ -1163,6 +1163,8 @@ Vos articles, vos annotations et vos notes restent sur votre ordinateur. Il n’
 | Vous ajoutez un style de citation depuis une adresse | Une demande pour obtenir le style | Le site qui l’héberge |
 | Une fois par jour, pour chercher une nouvelle version | La version que vous avez | GitHub |
 | Vous reconnaissez pour la première fois le texte d’un document numérisé (Windows et Linux) | Une demande pour obtenir le modèle de reconnaissance, rien de votre fichier | Le serveur de Darkline |
+| Vous signez un PDF par un prestataire en ligne, ou avec un horodatage | Une empreinte à signer et, en ligne, vos identifiants de connexion ; rien du contenu du PDF | Le prestataire que vous avez choisi |
+| Vous activez « Vérifier la Liste de confiance de l’UE » dans les Réglages, ou mettez la liste à jour | Une demande pour obtenir les listes | La Commission européenne et les États membres de l’UE |
 
 Les PDF d’arXiv portent leur numéro sur la première page. Ce numéro suffit, et rien de leur contenu n’est envoyé. La reconnaissance du texte des documents numérisés se fait entièrement sur votre ordinateur.
 
