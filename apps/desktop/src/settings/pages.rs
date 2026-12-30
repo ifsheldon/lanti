@@ -5,7 +5,7 @@
 use super::{Page, section, setting};
 use crate::app::App;
 use reader_i18n::t;
-use rune::{El, Tx, col, row, text};
+use rune::{El, Tx, col, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, SegmentedControl, Switch};
 use rune_theme_opencode::icons as ic;
 
@@ -120,7 +120,7 @@ fn signatures(s: &App, k: &Kit) -> El {
     let mut rows = vec![super::setting_with(k, "settings-eutl", t::sig_eutl_toggle(), Some(about), Some(switch))];
     if status.busy {
         rows.push(
-            row().py(12.0)
+            rune::row().py(12.0)
                 .key("settings-eutl-busy")
                 .w_full()
                 .gap(8.0)
@@ -157,7 +157,7 @@ fn signatures(s: &App, k: &Kit) -> El {
             info = info.child(text(t::sig_eutl_not_downloaded()).font(k.ty.small).color(k.c.text_muted).w_full().wrap());
         }
         rows.push(
-            row().py(12.0)
+            rune::row().py(12.0)
                 .key("settings-eutl-status")
                 .w_full()
                 .gap(8.0)
