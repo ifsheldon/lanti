@@ -973,7 +973,7 @@ fn details_action(s: &mut App, tx: &mut Tx) {
         ..Default::default()
     }
     .filter("PDF", &["pdf"]);
-    crate::files::ask_save(tx, options, move |s, path, tx| {
+    crate::library::hooks::asking_where_copied(s, s.active, tx, options, move |s, path, tx| {
         let Some(tab) = s.tab().filter(|tab| tab.id == id) else {
             return;
         };
