@@ -55,6 +55,12 @@ const KNOWN: &[(&str, Kind)] = &[
     // Marks' and drawings' colours after the six (src/mark_color.rs).
     ("mark-colors", Kind::List),
     ("show-notes", Kind::Switch),
+    // Off by default: checks EU qualified signatures and seals against the downloaded EU Trusted
+    // List (signatures.rs).
+    ("signatures.eutl", Kind::Switch),
+    // Off by default: allows signing with certificates that permit digital signatures without a
+    // document-signing purpose, such as smart-card sign-in and email certificates (signatures.rs).
+    ("signatures.allow-non-document-certs", Kind::Switch),
     ("print.auto-orientation", Kind::Switch),
     ("scripts", Kind::Switch),
     ("media", Kind::Switch),

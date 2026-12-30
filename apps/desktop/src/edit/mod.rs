@@ -721,7 +721,7 @@ impl Editor {
 
 /// Apply an operation to tab `i`'s editor without showing it yet (a scanned page waits for its
 /// journal, `scan`). The tab's editor must be open.
-#[cfg(any(feature = "scanner", feature = "agents"))]
+#[cfg(any(feature = "scanner", all(feature = "agents", not(feature = "mas"))))]
 pub(crate) fn apply_to(s: &mut App, i: usize, op: Op) -> Result<reader_ops::edit::OpResult, String> {
     crate::documents::adopt(s, i);
     let Some(ed) = s.tabs.get_mut(i).and_then(|t| t.edit.editor.as_mut()) else { return Err("no editor".into()) };
@@ -1166,6 +1166,7 @@ pub fn insert_files(s: &mut App, files: &[PathBuf], at: usize) {
         let index = ed.doc.source_count();
         match open_bytes(f).and_then(|b| edit::source(b, None, Some(f), index as u16)) {
             Ok(src) => {
+                crate::files::remember_scope(f);
                 let n = src.page_refs().len();
                 let k = ed.doc.add_source(Arc::new(src));
                 new.extend((0..n).map(|page| Pick { source: k, page, rotate: 0 }));
@@ -1273,7 +1274,7 @@ pub fn signed_notice(s: &App, k: &Kit) -> Option<El> {
                 if let Some(tab) = s.tab_mut() {
                     tab.edit.signed_dismissed = true;
                 }
-            }).build(k).key("signed-close"));
+            }).build(crate::chrome::capsule_kit(k.dark)).key("signed-close"));
     Some(crate::chrome::top_notice(s, pill, k))
 }
 
@@ -1299,10 +1300,10 @@ fn redactions(doc: &EditDoc) -> Vec<(usize, Vec<[f64; 4]>)> {
 /// Save with redactions: always a full rewrite, to a file beside the target, whose text is
 /// extracted again (nothing may be left under a redaction) before it replaces the target.
 fn write_redacted(doc: &EditDoc, path: &Path, in_place: bool, areas: &[(usize, Vec<[f64; 4]>)]) -> Result<reader_ops::edit::SaveReport, String> {
-    // A random name beside the target (the save renames over it): nothing can be planted there ahead.
-    let tmp = crate::files::temp_beside(path, "redacted");
     let mut o = SaveOptions { mode: reader_ops::edit::SaveMode::Rewrite, new_file: !in_place, ..Default::default() };
     document::keep_encrypted(doc, doc.source(0).path.as_deref().unwrap_or(path), &mut o).map_err(|e| t::cant_save(path.display(), e))?;
+    // A random name beside the target (the save renames over it): nothing can be planted there ahead.
+    let tmp = crate::files::temp_beside(path, "redacted");
     let res = (|| {
         let report = crate::files::save_doc(doc, &tmp, false, &o).map_err(|e| t::cant_save(path.display(), e))?;
         if report.mode != "rewrite" {
@@ -1359,7 +1360,7 @@ enum Unsaved {
 }
 
 /// Whether an inline edit or a signature in progress must hold off an automatic restart.
-#[cfg(any(test, feature = "updates"))]
+#[cfg(any(test, all(feature = "updates", not(feature = "mas"))))]
 pub(crate) fn has_uncommitted(s: &App) -> bool {
     sign::dialog_open(s) || forms::has_uncommitted(s) || text_edit::has_uncommitted(s) || text_box::has_uncommitted(s) || elements::has_uncommitted(s) || markup::has_uncommitted(s) || crate::library::hooks::has_uncommitted(s)
 }
@@ -1516,6 +1517,11 @@ fn save_to(s: &mut App, i: usize, to: Option<PathBuf>, over: bool) -> bool {
     if !s.tabs.get(i).and_then(|t| t.doc.as_ref()).is_some_and(|d| d.is_editable()) {
         return false;
     }
+    let target_scope = to
+        .as_deref()
+        .or_else(|| s.tabs.get(i).map(|t| t.path.as_path()))
+        .map(crate::files::acquire_scope)
+        .unwrap_or_default();
     if i == s.active && !commit_typing(s) || to.is_some() && !crate::library::hooks::tab_may_close(s, i) {
         return false;
     }
@@ -1587,6 +1593,7 @@ fn save_to(s: &mut App, i: usize, to: Option<PathBuf>, over: bool) -> bool {
             if s.trace {
                 eprintln!("trace: {:>7.1} ms saved {} ({}: {}) in {:.1} ms", crate::app::process_ms(), path.display(), r.mode, r.reason, t0.elapsed().as_secs_f32() * 1000.0);
             }
+            crate::files::remember_scope(&path);
             r.mode
         }
         Err(Unsaved::Changed) => {
@@ -1643,9 +1650,13 @@ fn save_to(s: &mut App, i: usize, to: Option<PathBuf>, over: bool) -> bool {
             forms::refresh_targets(ed, &path, &mut tab.edit.fields);
         }
     }
-    if tab.path != path {
+    let path_changed = tab.path != path;
+    if path_changed {
         tab.title = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
         tab.path = path;
+    }
+    if path_changed || target_scope.is_active() {
+        tab._scope = target_scope;
     }
     #[cfg(feature = "fs")]
     s.watcher.follow(tab, crate::files::watch::Stamp::read(&tab.path));
@@ -1694,6 +1705,7 @@ pub(crate) fn not_saved(s: &mut App, path: &Path) {
 /// edits' history no longer describes): same pages, so everything rendered stays; the history
 /// starts again. A save keeps the editor instead (`save`).
 pub(crate) fn reopen(s: &mut App, i: usize, path: PathBuf) {
+    let scope = crate::files::acquire_scope(&path);
     #[cfg(feature = "fs")]
     let stamp = crate::files::watch::Stamp::read(&path);
     let Ok(doc) = crate::files::open_tab(&path, document::password(&path).as_deref()) else { return };
@@ -1707,6 +1719,7 @@ pub(crate) fn reopen(s: &mut App, i: usize, path: PathBuf) {
         tab.title = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
         tab.path = path;
     }
+    tab._scope = scope;
     #[cfg(feature = "fs")]
     s.watcher.follow(tab, stamp);
     let n = doc.page_count();

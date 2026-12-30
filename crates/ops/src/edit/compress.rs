@@ -158,7 +158,7 @@ pub fn reduce_with_options(doc: &EditDoc, level: Level, linearize: bool, to: &Pa
     let r = copy.save(to, false, &o).map_err(Failed::Write)?;
     let checked = cancelled(cancel).and_then(|_| check(doc, Document::open_with_password(to, doc.source(0).password())));
     if checked.is_err() {
-        let _ = std::fs::remove_file(to);
+        crate::pdf::durable::remove_temp(to);
     }
     checked.map(|_| Reduced { before: before(doc), after: r.bytes, images })
 }
@@ -290,7 +290,7 @@ impl Trial {
     fn persist(mut self, to: &Path) -> std::result::Result<(), Failed> {
         let from = self.0.take().expect("a trial put in place once");
         crate::pdf::durable::replace(&from, to).map_err(|e| {
-            let _ = std::fs::remove_file(&from);
+            crate::pdf::durable::remove_temp(&from);
             Failed::Write(Error::new(ErrorKind::Io, format!("{}: {e}", to.display())))
         })
     }
@@ -299,7 +299,7 @@ impl Trial {
 impl Drop for Trial {
     fn drop(&mut self) {
         if let Some(p) = &self.0 {
-            let _ = std::fs::remove_file(p);
+            crate::pdf::durable::remove_temp(p);
         }
     }
 }
@@ -476,8 +476,16 @@ pub fn recompress_images(insp: &Inspector, bytes: &Bytes, doc: &mut EditDoc, max
         for (&page, r) in chunk.iter().zip(par_map(chunk, threads, |&p| insp.page_images(p, None, &none))) {
             let r = r?;
             for pl in r.placements {
-                let d = dpi.entry(pl.image.clone()).or_insert(0.0);
-                *d = d.max(pl.dpi[0].max(pl.dpi[1]));
+                // One replacement serves every drawing of the image, and downsampling scales both
+                // axes uniformly. Keep the lowest positive finite axis DPI across all
+                // non-degenerate placements so neither a thumbnail nor a squashed axis discards
+                // pixels needed by a larger or wider drawing.
+                let [p0, p1, _, p3] = pl.quad;
+                let area = ((p1[0] - p0[0]) as f64 * (p3[1] - p0[1]) as f64 - (p1[1] - p0[1]) as f64 * (p3[0] - p0[0]) as f64).abs();
+                if area > 0.0 && pl.dpi[0] > 0.0 && pl.dpi[0].is_finite() && pl.dpi[1] > 0.0 && pl.dpi[1].is_finite() {
+                    let drawn = pl.dpi[0].min(pl.dpi[1]);
+                    dpi.entry(pl.image.clone()).and_modify(|d| *d = d.min(drawn)).or_insert(drawn);
+                }
                 first.entry(pl.image).or_insert(page);
             }
             for i in r.images {

@@ -170,6 +170,7 @@ fn worker(rx: Receiver<Job>, heard: Arc<Mutex<Vec<Sender<Written>>>>) {
                 #[cfg(feature = "scanner")]
                 ack,
             } => {
+                let _scope = (!path.as_os_str().is_empty()).then(|| crate::files::acquire_scope(&path));
                 let base_data = doc.source(0).data();
                 let base_len = base_data.len();
                 let base_hash = journal::Identity::from_bytes(&path, base_data, 0).hash;

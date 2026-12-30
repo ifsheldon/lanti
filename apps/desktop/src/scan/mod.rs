@@ -1,5 +1,5 @@
-//! Scanning into a document: the scan row. File ▸ New from Scanner… and Insert from Scanner…
-//! (Edit, the thumbnails' menu, a tool) open it in the slot Crop and Markup use; pages land in the
+//! Scanning into a document: the scan row. File ▸ New ▸ From scanner… and Insert from Scanner…
+//! (Pages ▸ Insert, the thumbnails' menu, a tool) open it in the slot Crop and Markup use; pages land in the
 //! document as they come off the scanner, each journaled before it shows (recovery.rs), and a
 //! run is one undo step. The scanner side is `work`'s (reader-scan); nothing here runs until the
 //! row first opens.
@@ -227,7 +227,7 @@ pub struct Scan {
 
 // ---- Opening and closing ----
 
-/// File ▸ New from Scanner…: the row, its pages into a new untitled document.
+/// File ▸ New ▸ From scanner…: the row, its pages into a new untitled document.
 pub fn new_document(s: &mut App, _tx: &mut Tx) {
     open(s, None);
 }
@@ -944,7 +944,7 @@ pub fn tab_closed(s: &mut App, id: u64) {
 }
 
 /// A save of tab `tab` waits for its scan (its pages still coming, or their text being read).
-#[cfg(feature = "agents")]
+#[cfg(all(feature = "agents", not(feature = "mas")))]
 pub(crate) fn save_waits(s: &App, tab: u64) -> bool {
     s.scan.save_after.as_ref().is_some_and(|(t, ..)| *t == tab)
 }
@@ -1424,7 +1424,7 @@ fn problem_words(s: &App, p: &Problem) -> String {
 
 // ---- An agent's scan (agents::live's scan tool) ----
 
-#[cfg(feature = "agents")]
+#[cfg(all(feature = "agents", not(feature = "mas")))]
 /// What an agent's scan asks for beyond the scanner's remembered settings (for this run only).
 pub(crate) struct AgentScan {
     /// A scanner the app knows (found, or added by the person), by id or name.
@@ -1435,13 +1435,13 @@ pub(crate) struct AgentScan {
     pub dpi: Option<u32>,
 }
 
-#[cfg(feature = "agents")]
+#[cfg(all(feature = "agents", not(feature = "mas")))]
 /// The row opened for an agent: its pages into tab `into` before page `at`, or a new document.
 pub(crate) fn agent_open(s: &mut App, into: Option<(u64, usize)>) {
     open(s, into);
 }
 
-#[cfg(feature = "agents")]
+#[cfg(all(feature = "agents", not(feature = "mas")))]
 /// Stop: the agent's run stops, its pages kept (the row's own Stop).
 pub(crate) fn agent_stop(s: &mut App) {
     s.scan.start_when_ready = false;
@@ -1450,7 +1450,7 @@ pub(crate) fn agent_stop(s: &mut App) {
     }
 }
 
-#[cfg(feature = "agents")]
+#[cfg(all(feature = "agents", not(feature = "mas")))]
 /// The row as an agent's call follows it: the scanners, the run, what stopped it.
 pub(crate) fn agent_state(s: &App) -> serde_json::Value {
     serde_json::json!({
@@ -1467,7 +1467,7 @@ pub(crate) fn agent_state(s: &App) -> serde_json::Value {
     })
 }
 
-#[cfg(feature = "agents")]
+#[cfg(all(feature = "agents", not(feature = "mas")))]
 /// Start an agent's run: on a scanner the app knows, with its settings for this run; once the
 /// scanner has connected, if it hasn't yet.
 pub(crate) fn agent_start(s: &mut App, a: AgentScan) -> Result<(), String> {
@@ -1760,6 +1760,7 @@ pub fn notice(s: &App, k: &Kit) -> Option<El> {
     if n == 0 || s.scan.run.is_some() {
         return None;
     }
+    let ck = crate::chrome::capsule_kit(k.dark);
     let p = row()
         .key("scan-blanks")
         .h(28.0)
@@ -1770,12 +1771,12 @@ pub fn notice(s: &App, k: &Kit) -> Option<El> {
         .center()
         .fill(k.c.bg_base)
         .child(text(t::scan_blanks(n as u64)).font(k.ty.small_medium).color(k.c.text_muted))
-        .child(Button::new(t::scan_restore()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).on_press(restore_blanks).build(k).key("scan-restore"))
+        .child(Button::new(t::scan_restore()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).on_press(restore_blanks).build(ck).key("scan-restore"))
         .child(IconButton::new(&ic::XMARK_SMALL).variant(IconButtonVariant::GhostMuted).help(t::close()).on_press(|s: &mut App| {
             if let Some(id) = s.tab().map(|t| t.id) {
                 s.scan.blanks.retain(|b| b.tab != id);
             }
-        }).build(k).key("scan-blanks-close"));
+        }).build(ck).key("scan-blanks-close"));
     Some(row().justify_center().child(k.elevate(p, &k.elevation.floating)))
 }
 

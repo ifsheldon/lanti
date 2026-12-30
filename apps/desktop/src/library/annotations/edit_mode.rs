@@ -91,7 +91,7 @@ pub fn button(s: &App, k: &Kit, labels: bool) -> Option<El> {
     annotations::active(s).then(|| {
         let k = if on { crate::chrome::toolbar_on_kit(k.dark, s.large_icons) } else { k };
         let b = if labels {
-            Button::new(t::library_edit()).variant(ButtonVariant::GhostMuted).control_size(ControlSize::Large).icon(&ic::EDIT).pressed(on).help(t::library_edit_pdf()).on_press(toggle).build(k)
+            Button::new(t::library_edit()).variant(ButtonVariant::GhostMuted).control_size(ControlSize::Large).icon(&ic::EDIT).pressed(on).help(t::library_edit_pdf()).on_press(toggle).build(k).px(tools::TOOL_PAD)
         } else {
             IconButton::new(&ic::EDIT).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large).pressed(on).help(t::library_edit_pdf()).on_press(toggle).build(k)
         };
@@ -104,7 +104,8 @@ pub fn button_w(s: &App, k: &Kit, labels: bool) -> f32 {
     if !annotations::active(s) {
         return 0.0;
     }
-    17.0 + if labels { tools::button_w(k, t::library_edit(), true) } else { tools::icon_side(k) }
+    // The group's gap, then the rule with its margins and its own gap.
+    tools::TOOL_GAP + 15.0 + if labels { tools::button_content_w(k, t::library_edit()) + 2.0 * tools::TOOL_PAD } else { tools::icon_side(k) }
 }
 
 /// The row's tools in order: the person's list, or [`default_tools`].
@@ -183,9 +184,10 @@ pub fn with_hidden(s: &App, whole: &[&'static str], shown: Vec<&'static str>) ->
 
 /// Whether the row has room for its tools' words, and for the note that says where changes go.
 fn fit(s: &App, k: &Kit, tools: &[&'static Command]) -> (bool, bool) {
-    let room = s.canvas[0] - 20.0 - tools::button_w(k, t::done(), false);
+    let done = rune::text::measure(t::done(), &[], k.ty.ui, None).0 + 2.0 * tools::btn_metrics(k).padding_x;
+    let room = s.canvas[0] - 20.0 - done;
     let note = rune::text::measure(t::library_edit_note(), &[], k.ty.small, None).0 + 40.0;
-    let used = |labels: bool| tools.iter().map(|c| tools::tool_w(k, c, labels)).sum::<f32>();
+    let used = |labels: bool| tools.iter().map(|c| tools::tool_w(k, c, labels) + tools::TOOL_GAP).sum::<f32>();
     let labels = !s.hide_labels && (s.canvas[0] <= 0.0 || used(true) <= room);
     (labels, used(labels) + note <= room)
 }
@@ -211,7 +213,7 @@ pub fn row_el(s: &App, k: &Kit) -> Option<El> {
     }
     let tools = tools_of(s);
     let (labels, note) = fit(s, k, &tools);
-    let lead = row().gaps(2.0, 2.0).center_y().flex_wrap().shrink().min_w(0.0).children(tools.iter().map(|e| tools::tool_button(s, k, e, labels)));
+    let lead = row().gaps(tools::TOOL_GAP, 2.0).center_y().flex_wrap().shrink().min_w(0.0).children(tools.iter().map(|e| tools::tool_button(s, k, e, labels)));
     let note = note.then(|| {
         row().gap(6.0).center_y().child(icon(&ic::INFO, 16.0).color(c.icon_muted)).child(text(t::library_edit_note()).font(k.ty.small).color(c.text_muted))
     });

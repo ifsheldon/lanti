@@ -18,18 +18,22 @@ pub const SUPPORTS_FOLDERS: bool = true;
 
 /// The file at `path`, whole.
 pub fn read(path: &Path) -> std::io::Result<Vec<u8>> {
+    let _scope = super::acquire_scope(path);
     std::fs::read(path)
 }
 
 pub fn read_text(path: &Path) -> std::io::Result<String> {
+    let _scope = super::acquire_scope(path);
     std::fs::read_to_string(path)
 }
 
 pub fn bytes(path: &Path) -> Result<Bytes> {
+    let _scope = super::acquire_scope(path);
     Bytes::open(path)
 }
 
 pub fn open_document(path: &Path, password: Option<&str>) -> Result<Document> {
+    let _scope = super::acquire_scope(path);
     Document::open_with_password(path, password)
 }
 
@@ -72,6 +76,7 @@ pub(crate) fn open_tab_complete(path: &Path, password: Option<&str>) -> Result<D
 
 pub(crate) fn open_tab_with_limit(path: &Path, password: Option<&str>, require_eof: bool, copy_max: u64) -> Result<Document> {
     use std::io::{ErrorKind, Read, Seek, SeekFrom};
+    let _scope = super::acquire_scope(path);
     let io = |e: std::io::Error| reader_core::Error::new(reader_core::ErrorKind::Io, format!("{}: {e}", path.display()));
     let mut file = reader_ops::pdf::durable::open_nofollow(path).map_err(io)?;
     let len = file.metadata().map_err(io)?.len();
@@ -116,6 +121,7 @@ pub(crate) fn open_tab_with_limit(path: &Path, password: Option<&str>, require_e
 /// Quick inspection of `path`'s leading bytes to classify an open failure.
 pub fn probe(path: &Path) -> super::Probe {
     use std::io::{ErrorKind, Read};
+    let _scope = super::acquire_scope(path);
     match std::fs::metadata(path) {
         Err(e) if e.kind() == ErrorKind::NotFound => return super::Probe::Missing,
         Err(e) if e.kind() == ErrorKind::PermissionDenied => return super::Probe::Denied,
@@ -139,40 +145,65 @@ pub fn probe(path: &Path) -> super::Probe {
 /// `EditDoc::save`: written beside `path`, read back, renamed over it.
 pub fn save_doc(doc: &EditDoc, path: &Path, in_place: bool, o: &SaveOptions) -> Result<SaveReport> {
     crate::library::hooks::writing(path).map_err(|e| reader_core::Error::new(reader_core::ErrorKind::Io, e.to_string()))?;
-    doc.save(path, in_place, o)
+    let _scope = super::acquire_scope(path);
+    let result = doc.save(path, in_place, o);
+    if result.is_ok() {
+        super::remember_scope(path);
+    }
+    result
 }
 
 /// `compress::reduce`: `doc` reduced at `level`, written to `to` and checked.
 pub fn reduce(doc: &EditDoc, level: Level, to: &Path, cancel: &reader_core::CancelToken) -> std::result::Result<Reduced, Failed> {
-    reader_ops::edit::compress::reduce(doc, level, to, cancel)
+    let _scope = super::acquire_scope(to);
+    let r = reader_ops::edit::compress::reduce(doc, level, to, cancel);
+    if r.is_ok() { super::remember_scope(to); }
+    r
 }
 
 /// `compress::reduce_to_target`: `doc` reduced as finely as fits in `max_bytes`, written to `to` and checked.
 pub fn reduce_to_target(doc: &EditDoc, max_bytes: u64, to: &Path, cancel: &reader_core::CancelToken) -> std::result::Result<Targeted, Failed> {
-    reader_ops::edit::compress::reduce_to_target(doc, max_bytes, to, cancel)
+    let _scope = super::acquire_scope(to);
+    let r = reader_ops::edit::compress::reduce_to_target(doc, max_bytes, to, cancel);
+    if r.is_ok() { super::remember_scope(to); }
+    r
 }
 
 /// `compress::reduce_with_options`: `doc` reduced at `level` (optionally linearized), written to `to` and checked.
 pub fn reduce_with_options(doc: &EditDoc, level: Level, linearize: bool, to: &Path, cancel: &reader_core::CancelToken) -> std::result::Result<Reduced, Failed> {
-    reader_ops::edit::compress::reduce_with_options(doc, level, linearize, to, cancel)
+    let _scope = super::acquire_scope(to);
+    let r = reader_ops::edit::compress::reduce_with_options(doc, level, linearize, to, cancel);
+    if r.is_ok() { super::remember_scope(to); }
+    r
 }
 
 /// `compress::reduce_to_target_with_options`: `doc` reduced as finely as fits in `max_bytes` (optionally linearized), written to `to` and checked.
 pub fn reduce_to_target_with_options(doc: &EditDoc, max_bytes: u64, linearize: bool, to: &Path, cancel: &reader_core::CancelToken) -> std::result::Result<Targeted, Failed> {
-    reader_ops::edit::compress::reduce_to_target_with_options(doc, max_bytes, linearize, to, cancel)
+    let _scope = super::acquire_scope(to);
+    let r = reader_ops::edit::compress::reduce_to_target_with_options(doc, max_bytes, linearize, to, cancel);
+    if r.is_ok() { super::remember_scope(to); }
+    r
 }
 
 pub fn temp_beside(path: &Path, tag: &str) -> PathBuf {
+    let _scope = super::acquire_scope(path);
     reader_ops::pdf::durable::temp_beside(path, tag)
 }
 
 pub fn replace(from: &Path, to: &Path) -> std::io::Result<()> {
     crate::library::hooks::writing(to)?;
-    reader_ops::pdf::durable::replace(from, to)
+    let _scope_from = super::acquire_scope(from);
+    let _scope_to = super::acquire_scope(to);
+    let r = reader_ops::pdf::durable::replace(from, to);
+    if r.is_ok() {
+        super::remember_scope(to);
+    }
+    r
 }
 
 pub fn remove(path: &Path) {
-    let _ = std::fs::remove_file(path);
+    let _scope = super::acquire_scope(path);
+    reader_ops::pdf::durable::remove_temp(path);
 }
 
 /// A file picked only to be read, once read: the person's file, left as it is.
@@ -182,17 +213,22 @@ pub fn release(_path: &Path) {}
 /// there), renamed over it.
 pub fn write(target: &Target, bytes: &[u8]) -> std::result::Result<(), String> {
     crate::library::hooks::writing(target).map_err(|e| e.to_string())?;
+    let _scope = super::acquire_scope(target);
     let (temp, mut f) = reader_ops::pdf::durable::create_beside(target, "export").map_err(|e| e.to_string())?;
-    std::io::Write::write_all(&mut f, bytes)
+    let result = std::io::Write::write_all(&mut f, bytes)
         .and_then(|_| reader_ops::pdf::durable::sync_file(&f))
         .and_then(|_| {
             drop(f);
             reader_ops::pdf::durable::replace(&temp, target)
         })
         .map_err(|e| {
-            let _ = std::fs::remove_file(&temp);
+            reader_ops::pdf::durable::remove_temp(&temp);
             e.to_string()
-        })
+        });
+    if result.is_ok() {
+        super::remember_scope(target);
+    }
+    result
 }
 
 /// `bytes` written to `target`, reporting the result at the next `poll` of the window that asked.
@@ -219,6 +255,8 @@ thread_local! {
 /// that stands for it.
 pub fn put(from: &Path, target: &Target) -> std::io::Result<PathBuf> {
     crate::library::hooks::writing(target)?;
+    let _scope_from = super::acquire_scope(from);
+    let _scope_to = super::acquire_scope(target);
     reader_ops::pdf::durable::replace(from, target).or_else(|_| {
         let (near, mut f) = reader_ops::pdf::durable::create_beside(target, "copy")?;
         let r = std::fs::File::open(from).and_then(|mut from| std::io::copy(&mut from, &mut f)).and_then(|_| reader_ops::pdf::durable::sync_file(&f)).and_then(|_| {
@@ -226,16 +264,22 @@ pub fn put(from: &Path, target: &Target) -> std::io::Result<PathBuf> {
             reader_ops::pdf::durable::replace(&near, target)
         });
         if r.is_err() {
-            let _ = std::fs::remove_file(&near);
+            reader_ops::pdf::durable::remove_temp(&near);
         }
         r
     })?;
+    super::remember_scope(target);
     Ok(target.clone())
 }
 
 /// A repaired document's copy (`reader_ops::edit::repair::write`).
 pub fn write_repaired(doc: &EditDoc, path: &Path, in_place: bool) -> Result<SaveReport> {
-    reader_ops::edit::repair::write(doc, path, in_place)
+    let _scope = super::acquire_scope(path);
+    let result = reader_ops::edit::repair::write(doc, path, in_place);
+    if result.is_ok() {
+        super::remember_scope(path);
+    }
+    result
 }
 
 /// How the target is named in messages.
@@ -256,11 +300,13 @@ pub fn has_place(path: &Path) -> bool {
 
 /// How many of `names` already exist in `dir`.
 pub fn existing_in_folder(dir: &Path, names: &[String]) -> usize {
+    let _scope = super::acquire_scope(dir);
     names.iter().filter(|name| dir.join(name.as_str()).exists()).count()
 }
 
 /// `bytes` written durably to `name` inside `dir`. `name` must be a single normal file name.
 pub fn write_in_folder(dir: &Path, name: &str, bytes: &[u8]) -> std::result::Result<(), String> {
+    let _scope = super::acquire_scope(dir);
     let mut parts = Path::new(name).components();
     let valid = !name.is_empty()
         && !name.contains('/')
@@ -276,14 +322,27 @@ pub fn write_in_folder(dir: &Path, name: &str, bytes: &[u8]) -> std::result::Res
 
 /// Reveal `dir` in the system's file manager, without blocking.
 pub fn open_folder_in_shell(dir: &Path) {
-    #[cfg(target_os = "macos")]
-    let mut cmd = std::process::Command::new("open");
-    #[cfg(windows)]
-    let mut cmd = std::process::Command::new("explorer");
-    #[cfg(not(any(target_os = "macos", windows)))]
-    let mut cmd = std::process::Command::new("xdg-open");
-    if let Err(e) = cmd.arg(dir).spawn() {
-        tracing::warn!("can't open folder {}: {e}", dir.display());
+    #[cfg(all(target_os = "macos", feature = "mas"))]
+    {
+        let _scope = super::acquire_scope(dir);
+        if let Some(s) = dir.to_str() {
+            let url = objc2_foundation::NSURL::fileURLWithPath_isDirectory(&objc2_foundation::NSString::from_str(s), true);
+            if !objc2_app_kit::NSWorkspace::sharedWorkspace().openURL(&url) {
+                tracing::warn!("can't open folder {}", dir.display());
+            }
+        }
+    }
+    #[cfg(not(all(target_os = "macos", feature = "mas")))]
+    {
+        #[cfg(target_os = "macos")]
+        let mut cmd = std::process::Command::new("open");
+        #[cfg(windows)]
+        let mut cmd = std::process::Command::new("explorer");
+        #[cfg(not(any(target_os = "macos", windows)))]
+        let mut cmd = std::process::Command::new("xdg-open");
+        if let Err(e) = cmd.arg(dir).spawn() {
+            tracing::warn!("can't open folder {}: {e}", dir.display());
+        }
     }
 }
 
@@ -341,7 +400,10 @@ pub fn ask_save_or(tx: &mut Tx, options: FileDialogOptions, then: impl FnOnce(&m
 /// The system's folder picker; `then` when a folder was chosen.
 pub fn ask_folder(tx: &mut Tx, options: FileDialogOptions, then: impl FnOnce(&mut App, PathBuf, &mut Tx) + 'static) {
     tx.open_folder(recents(options), move |s: &mut App, result, tx| match result {
-        Ok(Some(path)) => then(s, path, tx),
+        Ok(Some(path)) => {
+            super::remember_scope(&path);
+            then(s, path, tx);
+        }
         Ok(None) => {}
         Err(e) => unshown(s, &e),
     });
@@ -356,6 +418,7 @@ pub fn is_pdf_file(path: &Path) -> bool {
 /// Whether `path` is a document this reader may open: a PDF by name or header, a registered
 /// format's extension, or bytes a plugin recognises.
 pub fn is_document_file(path: &Path) -> bool {
+    let _scope = super::acquire_scope(path);
     let name = path.to_string_lossy();
     super::has_pdf_extension(&name)
         || path.extension().and_then(|e| e.to_str()).is_some_and(|ext| reader_core::FormatRegistry::global().has_extension(ext, false))
@@ -369,7 +432,11 @@ pub fn ask_open(tx: &mut Tx, options: FileDialogOptions, then: impl FnOnce(&mut 
             unshown(s, &e);
             None
         });
-        then(s, files.unwrap_or_default(), tx);
+        let files = files.unwrap_or_default();
+        for p in &files {
+            super::remember_scope(p);
+        }
+        then(s, files, tx);
     });
 }
 

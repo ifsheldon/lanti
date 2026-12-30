@@ -50,6 +50,11 @@ crates/core/tests/it/page_theme.rs
 .github/release/with-secrets.sh
 scripts/release-gate-check.sh
 
+# Its build for the Mac App Store: we don't make one (its script is left out of bundle-macos.sh, and
+# the icon it takes is the phone app's).
+scripts/mas-entitlements.plist
+apps/desktop/assets/PrivacyInfo.xcprivacy
+
 # Its Flathub entry.
 :(glob)packaging/ly.anoma.*
 

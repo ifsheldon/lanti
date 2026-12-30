@@ -85,8 +85,8 @@ pub(crate) fn score(query: &str, name: &str) -> Option<i32> {
 /// How well `q` matches `e`'s `name` and menu `title`: its name or menu title, else its
 /// comma-separated keywords at a -150 penalty so title matches always outrank keyword hits.
 fn best_in(e: &Command, q: &str, name: &str, title: &str) -> Option<i32> {
-    let names = [name, title.trim_end_matches('…')].map(folded);
-    let titles = names.iter().filter_map(|n| score(q, n));
+    let titles = [name, title].into_iter().chain(e.submenu_title())
+        .filter_map(|n| score(q, &folded(n.trim_end_matches('…'))));
     let keywords = e.keywords().into_iter().flat_map(|k| k.split(',')).filter_map(|k| {
         let k = folded(k.trim());
         (!k.is_empty()).then(|| score(q, &k).map(|s| s - 150)).flatten()
@@ -257,6 +257,7 @@ pub fn layer(s: &App, k: &Kit, window: Option<[f32; 2]>, layer: &mut Vec<El>) {
                         text(keys)
                             .font(k.ty.small.features(crate::chrome::TNUM))
                             .color(c.text_muted)
+                            .dir(rune::Direction::Ltr)
                             .w(keys_w)
                             .align(rune::Align::End),
                     )
@@ -438,8 +439,12 @@ mod tests {
             app.palette.open = true;
             app.palette.query.text = "OCR".into();
             let ids: Vec<String> = listed(&app).into_iter().map(|i| i.key()).collect();
-            assert!(ids.iter().any(|k| k == "cmd-save-searchable-pdf"), "listed: {ids:?}");
+            assert!(!ids.iter().any(|k| k == "cmd-save-searchable-pdf"), "should stay hidden before any OCR layer exists: {ids:?}");
             assert!(ids.iter().any(|k| k == "cmd-recognise-all-pages"), "listed: {ids:?}");
+            // Once an OCR layer exists on the document, Save searchable PDF becomes available.
+            doc.set_ocr(0, reader_core::OcrPage { engine: "test".into(), ms: 1.0, regions: Vec::new(), lines: Vec::new() }).unwrap();
+            let ids_after: Vec<String> = listed(&app).into_iter().map(|i| i.key()).collect();
+            assert!(ids_after.iter().any(|k| k == "cmd-save-searchable-pdf"), "listed after OCR: {ids_after:?}");
             if cfg!(feature = "ocr-native") {
                 assert!(ids.iter().any(|k| k == "cmd-recognise-text-on-this-page"), "listed: {ids:?}");
             }

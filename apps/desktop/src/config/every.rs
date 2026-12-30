@@ -52,6 +52,8 @@ const EVERY: &[Setting] = &[
     Setting("toolbar.large-icons", "false", "Larger icons."),
     Setting(TOOLS, "", "The tools in order, by name. Customize toolbar shows them all."),
     Setting(EDIT_TOOLS, "", "The same for the row of editing tools. A tool that changes the PDF shows only here on a paper of the\nlibrary, so one added to the list above goes here too."),
+    Setting("signatures.eutl", "false", "Check EU qualified signatures against the EU Trusted List: downloads it from the European Commission\nand the member states."),
+    Setting("signatures.allow-non-document-certs", "false", "Let certificates sign that aren't marked for signing documents, such as those for signing in or email."),
     Setting("library.recognize-pdfs", "true", "Recognize PDFs you add: sends the text of the first pages to Zotero's service."),
     Setting("library.look-up", "true", "Look up a paper's details online."),
     Setting("library.download-pdfs", "true", "Download the free PDF of a paper you add."),

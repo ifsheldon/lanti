@@ -155,13 +155,23 @@ fn current_crl(raw: &[u8], at: UnixTime) -> Option<webpki::CertRevocationList<'_
 /// Only a complete issuer path with fresh, signed status evidence can be
 /// archived. A local self-signed test identity cannot supply that evidence.
 pub fn validation_certs(cms: &[u8], crls: &[Vec<u8>], ocsps: &[Vec<u8>], server: &TimestampServer) -> Result<Vec<Vec<u8>>> {
+    validation_certs_with_policy(cms, crls, ocsps, server, super::UsagePolicy::Strict)
+}
+
+pub fn validation_certs_with_policy(
+    cms: &[u8],
+    crls: &[Vec<u8>],
+    ocsps: &[Vec<u8>],
+    server: &TimestampServer,
+    policy: super::UsagePolicy,
+) -> Result<Vec<Vec<u8>>> {
     let ocsps = parse_evidence(crls, ocsps)?;
     let data = decode_cms(cms, true)?;
     let info = data.signer_infos.0.get(0).ok_or("missing CMS signer")?;
     let attrs = info.unsigned_attrs.as_ref().ok_or("missing timestamp")?;
     let timestamp = decode_cms(&require(attrs, STAMP)?.to_der()?, false)?;
     let evidence = Evidence { crls, ocsps: &ocsps, ..Evidence::default() };
-    let (at, _, covered) = verify_signature_timestamp(&timestamp, info.signature.as_bytes(), server.root.as_ref(), evidence)?;
+    let (at, _, covered, _) = verify_signature_timestamp(&timestamp, info.signature.as_bytes(), server.root.as_ref(), evidence, None)?;
     if !covered {
         return Err("missing current revocation evidence for the timestamp chain".into());
     }
@@ -209,7 +219,7 @@ pub fn validation_certs(cms: &[u8], crls: &[Vec<u8>], ocsps: &[Vec<u8>], server:
     let der = CertificateDer::from(signer.to_der()?);
     let end = webpki::EndEntityCert::try_from(&der)?;
     let mut result = Err(webpki::Error::UnknownIssuer);
-    for usage in super::check_usage(&signer, None)? {
+    for usage in super::check_usage_with_policy(&signer, None, policy)? {
         result = evidence.check_revocation(&end, anchors, &chain, at, usage);
         if !matches!(result, Err(webpki::Error::RequiredEkuNotFoundContext(_))) {
             break;

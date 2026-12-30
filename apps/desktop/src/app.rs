@@ -384,7 +384,7 @@ pub struct App {
     /// Agents working in the window (src/agents).
     pub agents: crate::agents::Agents,
     /// The sounds' switches and when the next one is due (src/sounds.rs).
-    #[cfg(feature = "agents")]
+    #[cfg(all(feature = "agents", not(feature = "mas")))]
     pub sounds: crate::sounds::Sounds,
     /// The offers' one queue.
     #[cfg(feature = "fs")]
@@ -650,7 +650,7 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
         prefetched: HashSet::new(),
         copy_rx: None,
         agents: Default::default(),
-        #[cfg(feature = "agents")]
+        #[cfg(all(feature = "agents", not(feature = "mas")))]
         sounds: Default::default(),
         #[cfg(feature = "fs")]
         offers: Default::default(),
@@ -845,9 +845,10 @@ pub fn restore_session(app: &mut App, sess: &Session) {
     }
     app.last_view = sess.view.clone();
     for t in &sess.tabs {
-        if t.path.exists() {
+        let (path, _scope) = crate::files::resolve_scope(&t.path);
+        if path.exists() {
             let group = t.group.filter(|g| app.tab_groups.iter().any(|x| x.id == *g));
-            let id = app.add_tab(t.path.clone());
+            let id = app.add_tab(path.clone());
             let tab = app.tabs.last_mut().unwrap();
             tab.group = group;
             tab.view.fit = Fit::parse(&t.fit);
@@ -1056,6 +1057,10 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     changed |= crate::edit::poll(s, tx);
     changed |= crate::library::hooks::frame(s, tx);
     changed |= crate::signatures::poll(s, tx);
+    #[cfg(feature = "fs")]
+    {
+        changed |= crate::settings::poll_provider(s);
+    }
     changed |= crate::export::poll(s);
     changed |= crate::image_export::poll(s);
     changed |= crate::snapshot::poll(s);
@@ -1119,14 +1124,14 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     // does (`mobile_web::poll`); a frame that only woke for the bridge rebuilt nothing, and the
     // download showed no pill until something else changed.
     let prompt = crate::ocr::web_prompt(s);
-    let done_until = crate::ocr::done_toast(s).map(|(_, c)| c.until);
+    let done_until = crate::ocr::done_toast(s).map(|(k, _, c)| (k, c.until));
     let recognised = crate::ocr::finished(s);
     if !recognised.is_empty() {
         changed = true;
         s.on_recognised(&recognised);
     }
     changed |= crate::ocr::web_prompt(s) != prompt;
-    changed |= crate::ocr::done_toast(s).map(|(_, c)| c.until) != done_until;
+    changed |= crate::ocr::done_toast(s).map(|(k, _, c)| (k, c.until)) != done_until;
     changed |= crate::ocr::tick(s, tx);
     // After the first frame: prepare Vision in the background (once; see ocr::warm_up).
     if crate::launch::page_shown() {
@@ -1383,6 +1388,7 @@ impl App {
 
     #[cfg(feature = "fs")]
     pub(crate) fn open_in_background(&mut self, path: PathBuf) {
+        let (path, _scope) = crate::files::resolve_scope(&path);
         let path = std::fs::canonicalize(&path).unwrap_or(path);
         if !self.tabs.iter().any(|t| t.path == path) {
             let id = self.add_tab(path.clone());
@@ -1437,11 +1443,17 @@ impl App {
         }
         crate::library::hooks::tab_switched(self);
         crate::link_preview::dismiss(self);
+        let (path, _scope) = crate::files::resolve_scope(&path);
         let path = std::fs::canonicalize(&path).unwrap_or(path);
         let task = crate::task::take(self);
         let start = self.tab().filter(|t| t.start && !crate::split::choosing(self)).map(|t| t.id);
         if let Some(i) = self.tabs.iter().position(|t| !t.start && t.path == path) {
             self.tabs[i].task = task;
+            if _scope.is_active()
+                && let Some(tab) = self.tabs.get_mut(i)
+            {
+                tab._scope = _scope.clone();
+            }
             if !crate::split::into_chooser(self, i) {
                 self.activate(i);
             }

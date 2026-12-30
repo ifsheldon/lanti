@@ -15,7 +15,7 @@
 
 use crate::app::App;
 use crate::chrome::Countdown;
-pub use crate::ocr_types::{AUTO_SETTING, WebOcrErrorKind, WebOcrPrompt, auto_enabled};
+pub use crate::ocr_types::{AUTO_SETTING, DoneKind, WebOcrErrorKind, WebOcrPrompt, auto_enabled};
 use reader_core::{CancelToken, Document, OcrCache, OcrEngine, OcrParams};
 use rune::time::Instant;
 use std::collections::hash_map::Entry;
@@ -194,6 +194,7 @@ struct Saving {
 }
 
 struct DoneToast {
+    kind: DoneKind,
     text: String,
     timer: Countdown,
 }
@@ -452,6 +453,9 @@ impl Ocr {
         if self.failed_save.as_ref().is_some_and(|s| s.doc.id() == doc) {
             self.failed_save = None;
         }
+        if self.done.as_ref().is_some_and(|d| d.kind == DoneKind::Recognized { doc_id: doc }) {
+            self.done = None;
+        }
         if self.failed_batch.as_ref().is_some_and(|d| d.id() == doc) {
             self.failed_batch = None;
         }
@@ -473,6 +477,11 @@ impl Ocr {
             m.entry(a).or_default().push(b);
             m
         });
+        if let Some(d) = self.done.as_mut()
+            && d.kind == (DoneKind::Recognized { doc_id: old })
+        {
+            d.kind = DoneKind::Recognized { doc_id: new };
+        }
         let keep_old = self.has_pending_save_for(old);
         if keep_old {
             self.retired_docs.insert(old);
@@ -645,6 +654,14 @@ impl Ocr {
     fn begin_recognize(&mut self, doc: Document, centre: usize) {
         let pages = self.pending_pages(&doc);
         if pages.is_empty() {
+            if (0..doc.page_count()).any(|p| doc.ocr_page(p).is_some()) {
+                self.done = Some(DoneToast {
+                    kind: DoneKind::Recognized { doc_id: doc.id() },
+                    text: reader_i18n::t::ocr_recognized_done().to_string(),
+                    timer: Countdown::new(crate::ocr_types::DONE_RECOGNIZED_LIFE, Instant::now()),
+                });
+                wake();
+            }
             return;
         }
         // Never drop an accepted searchable-PDF save batch: if it is for this document it already
@@ -752,8 +769,16 @@ impl Ocr {
         }
         if finished {
             self.batch = None;
-            if finish_save && let Some(save) = self.pending_save.take() {
-                self.start_save_write(save);
+            if finish_save {
+                if let Some(save) = self.pending_save.take() {
+                    self.start_save_write(save);
+                }
+            } else {
+                self.done = Some(DoneToast {
+                    kind: DoneKind::Recognized { doc_id: key.0 },
+                    text: reader_i18n::t::ocr_recognized_done().to_string(),
+                    timer: Countdown::new(crate::ocr_types::DONE_RECOGNIZED_LIFE, Instant::now()),
+                });
             }
             self.prune_retired(key.0);
             self.start_next_queued();
@@ -1465,6 +1490,7 @@ pub fn finished(s: &mut App) -> Vec<(u64, usize)> {
             SaveOutcome::Done(Ok(())) => {
                 let name = crate::files::file_name(&saving.save.target);
                 s.ocr.done = Some(DoneToast {
+                    kind: DoneKind::Saved,
                     text: reader_i18n::t::ocr_saved_searchable(name),
                     timer: Countdown::new(DONE_LIFE, Instant::now()),
                 });
@@ -1483,7 +1509,7 @@ pub fn finished(s: &mut App) -> Vec<(u64, usize)> {
     changed
 }
 
-/// File ▸ Recognise text on this page: the page in view recognised whole, whatever text it has,
+/// Tools ▸ Recognise text on this page: the page in view recognised whole, whatever text it has,
 /// which automatic recognition leaves alone (a screenshot on a text page, a text layer that reads
 /// as nonsense). Its words join the page's text as a scan's do. Works even when `auto-ocr` is off.
 pub fn recognize_page(s: &mut App) {
@@ -1526,9 +1552,10 @@ pub fn web_prompt(s: &App) -> Option<WebOcrPrompt> {
     s.ocr.prompt()
 }
 
-/// The completion toast after `save_searchable_pdf` finishes, with its `Countdown` bar.
-pub fn done_toast(s: &App) -> Option<(&str, &Countdown)> {
-    s.ocr.done.as_ref().map(|d| (d.text.as_str(), &d.timer))
+/// The completion toast after `recognize_all` or `save_searchable_pdf` finishes, with its
+/// `Countdown` bar.
+pub fn done_toast(s: &App) -> Option<(DoneKind, &str, &Countdown)> {
+    s.ocr.done.as_ref().map(|d| (d.kind, d.text.as_str(), &d.timer))
 }
 
 /// Pause or resume the completion toast's countdown when the pointer enters or leaves it.
@@ -1536,6 +1563,11 @@ pub fn hover_done(s: &mut App, over: bool, tx: &mut rune::Tx) {
     if let Some(d) = s.ocr.done.as_mut() {
         d.timer.hover(over, tx);
     }
+}
+
+/// Dismiss the completion toast immediately.
+pub fn dismiss_done(s: &mut App) {
+    s.ocr.done = None;
 }
 
 /// Expire the completion toast once its countdown ends, and schedule wakes while a save or toast
@@ -1598,7 +1630,7 @@ pub fn toggle_error_details(s: &mut App) {
     }
 }
 
-/// File ▸ Recognise all pages: queue every unrecognised page of the active document across the
+/// Tools ▸ Recognise all pages: queue every unrecognised page of the active document across the
 /// native worker pool, nearest the page in view first. Works even when `auto-ocr` is off.
 pub fn recognize_all(s: &mut App) {
     let Some((doc, centre)) = s.tab().and_then(|t| Some((t.doc.clone()?, t.view.vis.current))) else { return };
@@ -1826,7 +1858,8 @@ mod tests {
         }
         assert!(app.ocr.saving.is_empty(), "save completed");
         assert_eq!(web_prompt(&app), None, "no error pill");
-        let (toast, timer) = done_toast(&app).expect("completion toast shown");
+        let (kind, toast, timer) = done_toast(&app).expect("completion toast shown");
+        assert_eq!(kind, DoneKind::Saved);
         assert!(toast.contains("scan-searchable.pdf"), "toast names file: {toast}");
         assert!(timer.until.is_some(), "countdown running");
 
@@ -1942,9 +1975,11 @@ mod tests {
             rt.frame(FRAME);
         };
 
-        // 1. Trigger Save searchable PDF through the command registry and answer the Save dialog.
+        // 1. Trigger Save searchable PDF via save_searchable_pdf (and confirm the command itself
+        //    stays disabled until an OCR layer exists on the document).
+        assert!(!crate::commands::by_id("save-searchable-pdf").expect("command").is_enabled(&rt.state));
         rt.update(|s, tx| {
-            crate::commands::by_id("save-searchable-pdf").expect("command").run(s, tx);
+            save_searchable_pdf(s, tx);
         });
         rt.frame(FRAME);
         rt.resolve_file_dialog(Some(dst.clone())).expect("save dialog open");

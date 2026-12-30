@@ -25,7 +25,7 @@ const SMALL: f32 = 16.0;
 const BADGE: f32 = 12.0;
 /// A hover card's height at most (four lines), for keeping it on its page.
 const CARD_H: f32 = 84.0;
-/// Whether markers show (View ▸ Show notes, ⇧⌥⌘4), in settings.toml; on unless turned off.
+/// Whether markers show (View ▸ Notes ▸ Show notes, ⇧⌥⌘4), in settings.toml; on unless turned off.
 const SHOW: &str = "show-notes";
 /// Up to this many pages the list is read on the spot (0.02–0.05 ms a page, M5); beyond, on a
 /// thread, the last list shown meanwhile.
@@ -173,12 +173,12 @@ fn paper() -> &'static Kit {
     crate::chrome::kit(false)
 }
 
-/// Whether markers show: View ▸ Show notes.
+/// Whether markers show: View ▸ Notes ▸ Show notes.
 pub fn markers_on() -> bool {
     crate::config::switch(SHOW).unwrap_or(true)
 }
 
-/// View ▸ Show notes: markers off (highlights stay: they're the page's marks) or on again,
+/// View ▸ Notes ▸ Show notes: markers off (highlights stay: they're the page's marks) or on again,
 /// remembered.
 pub fn toggle_markers(s: &mut App) {
     crate::config::set(SHOW, (markers_on()).then_some(false));
@@ -575,7 +575,7 @@ pub fn layer(s: &App, v: &crate::tab::View, doc: &Document, i: usize, k: &Kit, f
 
 // ---- The sidebar ----
 
-/// Notes is open, beside the frame: the toolbar's button, View ▸ Notes, ⌥⌘4. A narrow window has
+/// Notes is open, beside the frame: the toolbar's button, View ▸ Sidebar ▸ Notes, ⌥⌘4. A narrow window has
 /// room for one sidebar: opening it closes the other.
 pub fn toggle(s: &mut App) {
     s.edit.nt.open = !s.edit.nt.open;
@@ -738,7 +738,8 @@ fn row_el(s: &App, n: &Note, selected: bool, k: &Kit) -> El {
         meta = meta.child(text(by).font(k.ty.small).color(c.text_faint).truncate().shrink());
     }
     if selected && !editing {
-        meta = meta.child(IconButton::new(&ic::TRASH).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::markup_delete_note()).on_press(move |s: &mut App| delete(s, page, index)).build(k).key("note-row-delete"));
+        let remove = markup::picked_annot(s).map_or_else(t::markup_delete_annotation, |(_, a)| markup::picked_removal_label(s, &a));
+        meta = meta.child(IconButton::new(&ic::TRASH).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(remove).on_press(move |s: &mut App| delete(s, page, index)).build(k).key("note-row-delete"));
     }
     let mut r = col()
         .key(format!("n-{page}-{index}"))

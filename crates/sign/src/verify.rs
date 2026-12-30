@@ -32,6 +32,7 @@ enum Roots {
 pub struct Trust {
     signer: Option<Roots>,
     pub(crate) timestamp: Option<CertificateDer<'static>>,
+    pub(crate) eutl: Option<std::sync::Arc<super::eutl::EutlStore>>,
     intermediates: Vec<CertificateDer<'static>>,
     crls: Vec<Vec<u8>>,
     ocsps: Vec<super::ocsp::Response>,
@@ -90,6 +91,12 @@ impl Trust {
         Self { intermediates, crls, ocsps, ..self.clone() }
     }
 
+    /// Attach an opt-in, already-verified EU Trusted List store for eIDAS trust and qualification.
+    pub fn with_eutl(mut self, store: Option<std::sync::Arc<super::eutl::EutlStore>>) -> Self {
+        self.eutl = store;
+        self
+    }
+
     pub fn for_signing(server: Option<&TimestampServer>) -> Self {
         Self { signer: None, timestamp: server.and_then(|s| s.root.clone()), ..Self::default() }
     }
@@ -134,7 +141,13 @@ pub struct Verification {
     pub timestamp: String,
     pub timestamp_time: Option<String>,
     pub timestamp_provider: Option<String>,
+    /// eIDAS qualification when checked against an EU Trusted List, or unchecked
+    /// `qcStatements` claims when the certificate carries them and EUTL is off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qualification: Option<super::eutl::Qualification>,
     pub error: Option<String>,
+    #[serde(skip)]
+    non_document_usage_only: bool,
 }
 
 impl Verification {
@@ -162,7 +175,9 @@ impl Verification {
             timestamp: "not_checked".into(),
             timestamp_time: None,
             timestamp_provider: None,
+            qualification: None,
             error,
+            non_document_usage_only: false,
         }
     }
     pub fn invalid(error: impl Into<String>) -> Self {
@@ -175,13 +190,22 @@ impl Verification {
         self.content_changed == Some(true)
     }
     pub fn valid(&self) -> bool {
+        self.valid_for_policy(super::UsagePolicy::Strict)
+    }
+    pub fn valid_for_policy(&self, policy: super::UsagePolicy) -> bool {
+        let usage_ok = match policy {
+            super::UsagePolicy::Strict => self.certificate_usage == Some(true) && self.error.is_none(),
+            super::UsagePolicy::AllowNonDocumentSigning => {
+                (self.certificate_usage == Some(true) && self.error.is_none())
+                    || (self.certificate_usage == Some(false) && self.non_document_usage_only)
+            }
+        };
         self.integrity == "valid"
             && self.certificate_valid == Some(true)
-            && self.certificate_usage == Some(true)
+            && usage_ok
             && matches!(self.trust.as_str(), "trusted" | "not_checked")
             && matches!(self.timestamp.as_str(), "absent" | "valid")
             && self.revocation != "revoked"
-            && self.error.is_none()
     }
 }
 
@@ -331,16 +355,24 @@ fn check(
     let mut at = None;
     let evidence = trust.evidence();
     let mut timestamp_covered = false;
+    let mut qualified_timestamp = false;
     if let Some(unsigned) = &signer.unsigned_attrs
         && unsigned.iter().any(|a| a.oid == SIGNATURE_TIMESTAMP)
     {
         let stamp = (|| -> Result<_> {
             let raw = require(unsigned, SIGNATURE_TIMESTAMP)?.to_der()?;
-            verify_signature_timestamp(&decode_cms(&raw, false)?, signer.signature.as_bytes(), trust.timestamp.as_ref(), evidence)
+            verify_signature_timestamp(
+                &decode_cms(&raw, false)?,
+                signer.signature.as_bytes(),
+                trust.timestamp.as_ref(),
+                evidence,
+                trust.eutl.as_deref(),
+            )
         })();
         match stamp {
-            Ok((when, provider, covered)) => {
+            Ok((when, provider, covered, qualified)) => {
                 timestamp_covered = covered;
+                qualified_timestamp = qualified;
                 report.timestamp = "valid".into();
                 report.timestamp_time = Some(DateTime::from_unix_duration(Duration::from_secs(when.as_secs()))?.to_string());
                 report.timestamp_provider = Some(provider);
@@ -381,26 +413,156 @@ fn check(
     report.certificate_time_source = Some(source.into());
     report.certificate_valid =
         Some((valid.not_before.to_unix_duration().as_secs()..=valid.not_after.to_unix_duration().as_secs()).contains(&when.as_secs()));
-    let Some((anchors, source)) = trust.signer_roots() else { return allowed.map(drop) };
+    let valid_at_trusted =
+        (valid.not_before.to_unix_duration().as_secs()..=valid.not_after.to_unix_duration().as_secs()).contains(&trusted_time.as_secs());
+    let eutl_store = trust.eutl.as_deref();
+    if eutl_store.is_none()
+        && super::eutl::qc::has_qc_statements_ext(cert)
+        && let Ok(profile) = super::eutl::qc::inspect_cert(cert, der.as_ref())
+    {
+        report.qualification = super::eutl::unchecked_from_cert(&profile);
+    }
+    let signer_roots = trust.signer_roots();
+    if signer_roots.is_none() && eutl_store.is_none() {
+        if allowed.is_err()
+            && report.error.is_none()
+            && super::check_usage_with_policy(cert, None, super::UsagePolicy::AllowNonDocumentSigning).is_ok()
+        {
+            report.non_document_usage_only = true;
+        }
+        return allowed.map(drop);
+    }
     report.trust = "untrusted".into();
-    let allowed = allowed.inspect_err(|_| report.trust_reason = Some("invalid_usage".into()))?;
+    let profile = eutl_store.and_then(|_| super::eutl::qc::inspect_cert(cert, der.as_ref()).ok());
+    let allowed = match allowed {
+        Ok(list) => list.collect::<Vec<_>>(),
+        Err(err) => {
+            report.trust_reason = Some("invalid_usage".into());
+            if let (Some(store), Some(profile)) = (eutl_store, profile.as_ref()) {
+                report.qualification = Some(super::eutl::evaluate(&super::eutl::QualifyInput {
+                    profile,
+                    store,
+                    matched_record: None,
+                    best_sig_time_unix: i64::try_from(trusted_time.as_secs()).unwrap_or(i64::MAX),
+                    integrity_valid: true,
+                    cert_valid: valid_at_trusted,
+                    cert_usage_valid: false,
+                    revoked: false,
+                    cades,
+                    trusted: false,
+                    qualified_timestamp,
+                }));
+            }
+            return Err(err);
+        }
+    };
     evidence.extend_chain(&mut chain);
     let mut failure = None;
-    for usage in allowed {
-        match end.verify_for_usage(
-            webpki::ALL_VERIFICATION_ALGS,
-            anchors,
-            &chain,
-            trusted_time,
-            webpki::KeyUsage::required_if_present(usage.as_bytes()),
-            None,
-            None,
-        ) {
-            Ok(_) => {
+    let mut eutl_eku_failed = false;
+    let mut matched_eutl_idx: Option<usize> = None;
+    let explicit_root = matches!(trust.signer, Some(Roots::Explicit(_)));
+    let best_sig_unix = i64::try_from(trusted_time.as_secs()).unwrap_or(i64::MAX);
+
+    if let (Some(store), Some(profile)) = (eutl_store, profile.as_ref()) {
+        let mut chain_pairs: Vec<([u8; 32], [u8; 32])> = Vec::new();
+        for item in &chain {
+            if let Ok(parsed) = Certificate::from_der(item.as_ref()) {
+                let tbs = parsed.tbs_certificate();
+                if let (Ok(subject), Ok(issuer)) = (
+                    super::eutl::qc::name_sha256(tbs.subject()),
+                    super::eutl::qc::name_sha256(tbs.issuer()),
+                ) {
+                    chain_pairs.push((subject, issuer));
+                }
+            }
+        }
+        let mut tiers: Vec<Vec<[u8; 32]>> = vec![vec![profile.issuer_sha256]];
+        let mut visited = std::collections::HashSet::new();
+        visited.insert(profile.issuer_sha256);
+        let mut current = profile.issuer_sha256;
+        for _ in 0..12 {
+            let Some(&(_, issuer)) = chain_pairs.iter().find(|(subject, _)| *subject == current)
+            else {
+                break;
+            };
+            if issuer == current || !visited.insert(issuer) {
+                break;
+            }
+            tiers.push(vec![issuer]);
+            current = issuer;
+        }
+        let mut remaining: Vec<[u8; 32]> = Vec::new();
+        for (subject, issuer) in &chain_pairs {
+            for hash in [subject, issuer] {
+                if !tiers.iter().any(|tier| tier.contains(hash)) && !remaining.contains(hash) {
+                    remaining.push(*hash);
+                }
+            }
+        }
+        if !remaining.is_empty() {
+            tiers.push(remaining);
+        }
+        type EutlBest = (usize, bool, (u8, u8), &'static Oid, Vec<u8>);
+        'tiers: for tier in &tiers {
+            let mut best: Option<EutlBest> = None;
+            for (idx, anchor_bytes) in
+                store.anchors_for_subjects(super::eutl::ServiceKind::CaQc, tier)
+            {
+                let anchor_der = CertificateDer::from(anchor_bytes.as_slice());
+                let Ok(anchor) = webpki::anchor_from_trusted_cert(&anchor_der) else { continue };
+                let rec = store.record(idx);
+                let granted = super::eutl::is_record_granted_at(rec, profile.not_before_unix)
+                    && super::eutl::is_record_granted_at(rec, best_sig_unix);
+                let score = eutl_record_preference(rec, granted, profile);
+                for usage in &allowed {
+                    match end.verify_for_usage(
+                        webpki::ALL_VERIFICATION_ALGS,
+                        std::slice::from_ref(&anchor),
+                        &chain,
+                        trusted_time,
+                        webpki::KeyUsage::required_if_present(usage.as_bytes()),
+                        None,
+                        None,
+                    ) {
+                        Ok(_) => {
+                            let usage_oid: &'static Oid = usage;
+                            if best
+                                .as_ref()
+                                .is_none_or(|(_, _, best_score, _, _)| score > *best_score)
+                            {
+                                best = Some((
+                                    idx,
+                                    granted,
+                                    score,
+                                    usage_oid,
+                                    anchor_bytes.clone(),
+                                ));
+                            }
+                            break;
+                        }
+                        Err(webpki::Error::RequiredEkuNotFoundContext(_)) => eutl_eku_failed = true,
+                        Err(error) => failure = Some(error),
+                    }
+                }
+            }
+            let Some((idx, granted, _, usage_oid, anchor_bytes)) = best else {
+                continue;
+            };
+            matched_eutl_idx = Some(idx);
+            if granted && !explicit_root {
                 report.trust = "trusted".into();
-                report.trust_reason = Some(source.into());
-                if !trust.crls.is_empty() || !trust.ocsps.is_empty() {
-                    match evidence.check_revocation(&end, anchors, &chain, trusted_time, usage) {
+                report.trust_reason = Some("eutl".into());
+                let anchor_der = CertificateDer::from(anchor_bytes.as_slice());
+                if let Ok(anchor) = webpki::anchor_from_trusted_cert(&anchor_der)
+                    && (!trust.crls.is_empty() || !trust.ocsps.is_empty())
+                {
+                    match evidence.check_revocation(
+                        &end,
+                        std::slice::from_ref(&anchor),
+                        &chain,
+                        trusted_time,
+                        usage_oid,
+                    ) {
                         Ok(_) => {
                             report.revocation = "good".into();
                             report.ltv = cades && timestamp_covered;
@@ -409,25 +571,128 @@ fn check(
                         Err(_) => report.revocation = "unknown".into(),
                     }
                 }
-                return Ok(());
             }
-            // Prefer the path error for a permitted purpose over failures
-            // caused by trying alternative document-signing OIDs.
-            Err(webpki::Error::RequiredEkuNotFoundContext(_)) => {}
-            Err(error) => failure = Some(error),
+            break 'tiers;
         }
     }
-    let reason = match failure {
-        None => "invalid_usage",
-        Some(webpki::Error::CertExpired { .. }) => "expired",
-        Some(webpki::Error::CertNotValidYet { .. }) => "not_yet_valid",
-        Some(webpki::Error::UnknownIssuer | webpki::Error::CaUsedAsEndEntity) if self_signed(cert).unwrap_or(false) => "self_signed",
-        Some(webpki::Error::UnknownIssuer) if anchors.is_empty() => "no_system_roots",
-        Some(webpki::Error::UnknownIssuer) => issuer_reason(cert, embedded),
-        Some(_) => "invalid_chain",
-    };
-    report.trust_reason = Some(reason.into());
+
+    if report.trust != "trusted"
+        && let Some((anchors, source)) = signer_roots
+    {
+        for usage in &allowed {
+            match end.verify_for_usage(
+                webpki::ALL_VERIFICATION_ALGS,
+                anchors,
+                &chain,
+                trusted_time,
+                webpki::KeyUsage::required_if_present(usage.as_bytes()),
+                None,
+                None,
+            ) {
+                Ok(_) => {
+                    report.trust = "trusted".into();
+                    report.trust_reason = Some(source.into());
+                    if !trust.crls.is_empty() || !trust.ocsps.is_empty() {
+                        match evidence.check_revocation(&end, anchors, &chain, trusted_time, usage) {
+                            Ok(_) => {
+                                report.revocation = "good".into();
+                                report.ltv = cades && timestamp_covered;
+                            }
+                            Err(webpki::Error::CertRevoked) => report.revocation = "revoked".into(),
+                            Err(_) => report.revocation = "unknown".into(),
+                        }
+                    }
+                    break;
+                }
+                // Prefer the path error for a permitted purpose over failures
+                // caused by trying alternative document-signing OIDs.
+                Err(webpki::Error::RequiredEkuNotFoundContext(_)) => {}
+                Err(error) => failure = Some(error),
+            }
+        }
+    }
+
+    let mut chain_usage_invalid = false;
+    if report.trust != "trusted" {
+        let anchors_empty = signer_roots.is_none_or(|(a, _)| a.is_empty());
+        let reason = match failure {
+            None if !eutl_eku_failed && signer_roots.is_none() && matched_eutl_idx.is_none() => issuer_reason(cert, embedded),
+            None => {
+                chain_usage_invalid = matched_eutl_idx.is_none();
+                "invalid_usage"
+            }
+            Some(webpki::Error::CertExpired { .. }) => "expired",
+            Some(webpki::Error::CertNotValidYet { .. }) => "not_yet_valid",
+            Some(webpki::Error::UnknownIssuer | webpki::Error::CaUsedAsEndEntity) if self_signed(cert).unwrap_or(false) => "self_signed",
+            Some(webpki::Error::UnknownIssuer) if anchors_empty && eutl_store.is_none() => "no_system_roots",
+            Some(webpki::Error::UnknownIssuer) => issuer_reason(cert, embedded),
+            Some(_) => "invalid_chain",
+        };
+        report.trust_reason = Some(reason.into());
+    }
+
+    if let (Some(store), Some(profile)) = (eutl_store, profile.as_ref()) {
+        let matched_record = if !explicit_root || report.trust == "trusted" {
+            matched_eutl_idx.map(|idx| store.record(idx))
+        } else {
+            None
+        };
+        report.qualification = Some(super::eutl::evaluate(&super::eutl::QualifyInput {
+            profile,
+            store,
+            matched_record,
+            best_sig_time_unix: best_sig_unix,
+            integrity_valid: report.integrity == "valid",
+            cert_valid: valid_at_trusted,
+            cert_usage_valid: !chain_usage_invalid,
+            revoked: report.revocation == "revoked",
+            cades,
+            trusted: report.trust == "trusted",
+            qualified_timestamp,
+        }));
+    }
     Ok(())
+}
+
+fn eutl_record_preference(
+    rec: &super::eutl::TrustRecord,
+    granted: bool,
+    profile: &super::eutl::CertProfile,
+) -> (u8, u8) {
+    let mut type_match = 0u8;
+    let kinds = &profile.qc.qc_types;
+    if let Some(kind) = kinds.first().copied()
+        && kinds.iter().all(|other| *other == kind)
+    {
+        let (asi, qualifier) = match kind {
+            super::eutl::QcType::ESign => {
+                (super::eutl::parse::ASI_ESIG, super::eutl::parse::Q_FOR_ESIG)
+            }
+            super::eutl::QcType::ESeal => {
+                (super::eutl::parse::ASI_ESEAL, super::eutl::parse::Q_FOR_ESEAL)
+            }
+            super::eutl::QcType::Web => {
+                (super::eutl::parse::ASI_WEB, super::eutl::parse::Q_FOR_WSA)
+            }
+            super::eutl::QcType::Unknown => (0, 0),
+        };
+        if let Some(slice) = rec
+            .slices
+            .iter()
+            .find(|slice| slice.start_unix <= profile.not_before_unix)
+        {
+            let asi_hit = asi != 0 && slice.asi_flags & asi != 0;
+            let qualifier_hit = qualifier != 0
+                && slice
+                    .rules
+                    .iter()
+                    .any(|rule| rule.qualifiers & qualifier != 0 && rule.criteria.matches(profile));
+            if asi_hit || qualifier_hit {
+                type_match = 1;
+            }
+        }
+    }
+    (type_match, u8::from(granted))
 }
 
 impl Trust {
@@ -1258,6 +1523,346 @@ mod tests {
         ] {
             assert_eq!(report.integrity, "invalid", "{name}: {:?}", report.error);
             assert_eq!(report.timestamp, "invalid", "{name}: {:?}", report.error);
+        }
+    }
+
+    fn der_tlv_test(tag: u8, body: &[u8]) -> Vec<u8> {
+        let mut out = vec![tag];
+        encode_len(body.len(), &mut out);
+        out.extend_from_slice(body);
+        out
+    }
+
+    fn der_seq_test(items: &[Vec<u8>]) -> Vec<u8> {
+        let mut body = Vec::new();
+        for item in items {
+            body.extend_from_slice(item);
+        }
+        der_tlv_test(0x30, &body)
+    }
+
+    fn test_qc_ext(compliance: bool, sscd: bool, kind_oid: &str) -> Extension {
+        let mut stmts = Vec::new();
+        if compliance {
+            stmts.push(der_seq_test(&[Oid::new_unwrap("0.4.0.1862.1.1").to_der().unwrap()]));
+        }
+        if sscd {
+            stmts.push(der_seq_test(&[Oid::new_unwrap("0.4.0.1862.1.4").to_der().unwrap()]));
+        }
+        stmts.push(der_seq_test(&[
+            Oid::new_unwrap("0.4.0.1862.1.6").to_der().unwrap(),
+            der_seq_test(&[Oid::new_unwrap(kind_oid).to_der().unwrap()]),
+        ]));
+        Extension {
+            extn_id: crate::qc::ID_PE_QC_STATEMENTS,
+            critical: false,
+            extn_value: OctetString::new(der_seq_test(&stmts)).unwrap(),
+        }
+    }
+
+    struct WithExtra(Name, Name, Vec<Extension>);
+
+    impl BuilderProfile for WithExtra {
+        fn get_issuer(&self, _: &Name) -> Name {
+            self.0.clone()
+        }
+
+        fn get_subject(&self) -> Name {
+            self.1.clone()
+        }
+
+        fn build_extensions(
+            &self,
+            _: SubjectPublicKeyInfoRef<'_>,
+            _: SubjectPublicKeyInfoRef<'_>,
+            _: &TbsCertificate,
+        ) -> BuildResult<Vec<Extension>> {
+            Ok(self.2.clone())
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn build_chain_cert(
+        issuer: Name,
+        subject: Name,
+        serial: u8,
+        key: &SigningKey,
+        signer: &SigningKey,
+        ca: bool,
+        ku: der::flagset::FlagSet<KeyUsages>,
+        ekus: Option<&[Oid]>,
+        extra: Vec<Extension>,
+    ) -> (Certificate, Vec<u8>) {
+        let now = crate::now();
+        let validity = Validity::new(
+            (now - Duration::from_secs(86_400)).try_into().unwrap(),
+            (now + Duration::from_secs(86_400 * 365)).try_into().unwrap(),
+        );
+        let public = SubjectPublicKeyInfo::from_key(key.verifying_key()).unwrap();
+        let mut builder = CertificateBuilder::new(
+            WithExtra(issuer, subject, extra),
+            SerialNumber::new(&[serial]).unwrap(),
+            validity,
+            public,
+        )
+        .unwrap();
+        builder.add_extension(&BasicConstraints { ca, path_len_constraint: None }).unwrap();
+        builder.add_extension(&KeyUsage(ku)).unwrap();
+        if let Some(oids) = ekus {
+            builder.add_extension(&ExtendedKeyUsage(oids.to_vec())).unwrap();
+        }
+        let cert = builder.build::<_, DerSignature>(signer).unwrap();
+        let der = cert.to_der().unwrap();
+        (cert, der)
+    }
+
+    fn raw_cms_for_cert(leaf: &Certificate, inter: &Certificate, key: &SigningKey, parts: &[&[u8]]) -> Vec<u8> {
+        let digest = OctetString::new(hash_parts(SHA256_OID, parts).unwrap()).unwrap();
+        let attrs = Attributes::try_from(vec![
+            test_attribute(CONTENT_TYPE, Any::encode_from(&DATA).unwrap()).unwrap(),
+            test_attribute(MESSAGE_DIGEST, Any::encode_from(&digest).unwrap()).unwrap(),
+        ])
+        .unwrap();
+        let sig: DerSignature = key.sign(&attrs.to_der().unwrap());
+        let tbs = leaf.tbs_certificate();
+        let digest_alg = AlgorithmIdentifierOwned { oid: SHA256_OID, parameters: None };
+        let signer = SignerInfo {
+            version: CmsVersion::V1,
+            sid: SignerIdentifier::IssuerAndSerialNumber(IssuerAndSerialNumber {
+                issuer: tbs.issuer().clone(),
+                serial_number: tbs.serial_number().clone(),
+            }),
+            digest_alg: digest_alg.clone(),
+            signed_attrs: Some(attrs),
+            signature_algorithm: AlgorithmIdentifierOwned { oid: ECDSA_SHA256, parameters: None },
+            signature: OctetString::new(sig.as_bytes().to_vec()).unwrap(),
+            unsigned_attrs: None,
+        };
+        let signed = SignedData {
+            version: CmsVersion::V1,
+            digest_algorithms: vec![digest_alg].try_into().unwrap(),
+            encap_content_info: EncapsulatedContentInfo { econtent_type: DATA, econtent: None },
+            certificates: Some(
+                vec![
+                    CertificateChoices::Certificate(leaf.clone()),
+                    CertificateChoices::Certificate(inter.clone()),
+                ]
+                .try_into()
+                .unwrap(),
+            ),
+            crls: None,
+            signer_infos: vec![signer].try_into().unwrap(),
+        };
+        ContentInfo { content_type: SIGNED_DATA, content: Any::encode_from(&signed).unwrap() }
+            .to_der()
+            .unwrap()
+    }
+
+    #[test]
+    fn aca_eidas_chain_verifies_across_intermediate_eku_profiles() {
+        const SERVER_AUTH: Oid = Oid::new_unwrap("1.3.6.1.5.5.7.3.1");
+        let root_key = SigningKey::from_slice(&[21; 32]).unwrap();
+        let root_name: Name = "C=ES,CN=ACA Root Test".parse().unwrap();
+        let (_, root_der) = build_chain_cert(
+            root_name.clone(),
+            root_name.clone(),
+            1,
+            &root_key,
+            &root_key,
+            true,
+            KeyUsages::KeyCertSign | KeyUsages::CRLSign,
+            None,
+            vec![],
+        );
+        let trust = Trust::from_der(&root_der).unwrap();
+        let message = b"prefix-middle-suffix";
+        let parts = [&message[..6], &message[7..]];
+
+        let cases: &[(&str, Option<&[Oid]>, bool)] = &[
+            ("no EKU intermediate", None, true),
+            ("clientAuth+emailProtection intermediate", Some(&[crate::CLIENT_AUTH, crate::EMAIL_PROTECTION]), true),
+            ("clientAuth-only intermediate", Some(&[crate::CLIENT_AUTH]), true),
+            ("serverAuth-only intermediate", Some(&[SERVER_AUTH]), false),
+        ];
+
+        for (idx, (label, inter_eku, expect_trusted)) in cases.iter().enumerate() {
+            let inter_key = SigningKey::from_slice(&[30 + idx as u8; 32]).unwrap();
+            let inter_name: Name = format!("C=ES,CN=ACA Inter {idx}").parse().unwrap();
+            let (_, inter_der) = build_chain_cert(
+                root_name.clone(),
+                inter_name.clone(),
+                10 + idx as u8,
+                &inter_key,
+                &root_key,
+                true,
+                KeyUsages::KeyCertSign | KeyUsages::CRLSign,
+                *inter_eku,
+                vec![],
+            );
+            let leaf_key = SigningKey::from_slice(&[50 + idx as u8; 32]).unwrap();
+            let leaf_name: Name = format!("CN=ACA Signer {idx}").parse().unwrap();
+            let (_, leaf_der) = build_chain_cert(
+                inter_name,
+                leaf_name,
+                20 + idx as u8,
+                &leaf_key,
+                &inter_key,
+                false,
+                KeyUsages::DigitalSignature | KeyUsages::NonRepudiation | KeyUsages::KeyEncipherment,
+                Some(&[crate::CLIENT_AUTH, crate::EMAIL_PROTECTION]),
+                vec![test_qc_ext(true, true, "0.4.0.1862.1.6.1")],
+            );
+            let identity = crate::Identity::external(&leaf_der, &[&inter_der], move |alg, digest| {
+                assert_eq!(alg, crate::Algorithm::P256);
+                let sig: DerSignature = signature::hazmat::PrehashSigner::sign_prehash(&leaf_key, digest)?;
+                Ok(sig.to_bytes().to_vec())
+            })
+            .unwrap();
+            let consumed = |_: &[u8]| {};
+            let cms = identity.detached(&parts, None, None, &consumed).unwrap();
+            let report = verify_parts(&cms, message, &parts, true, &trust);
+            assert_eq!(report.integrity, "valid", "{label}: {:?}", report.error);
+            assert_eq!(report.certificate_usage, Some(true), "{label}");
+            if *expect_trusted {
+                assert_eq!(report.trust, "trusted", "{label}: {:?}", report.trust_reason);
+                assert_eq!(report.trust_reason.as_deref(), Some("explicit_root"), "{label}");
+                assert!(report.valid(), "{label}: {:?}", report.error);
+            } else {
+                assert_eq!(report.trust, "untrusted", "{label}");
+                assert_eq!(report.trust_reason.as_deref(), Some("invalid_usage"), "{label}");
+                assert!(!report.valid(), "{label}");
+            }
+        }
+    }
+
+    #[test]
+    fn email_protection_non_repudiation_chain_rejects_client_auth_only_intermediate() {
+        let root_key = SigningKey::from_slice(&[61; 32]).unwrap();
+        let root_name: Name = "CN=SMIME Root".parse().unwrap();
+        let (_, root_der) = build_chain_cert(
+            root_name.clone(),
+            root_name.clone(),
+            1,
+            &root_key,
+            &root_key,
+            true,
+            KeyUsages::KeyCertSign | KeyUsages::CRLSign,
+            None,
+            vec![],
+        );
+        let trust = Trust::from_der(&root_der).unwrap();
+        let message = b"prefix-middle-suffix";
+        let parts = [&message[..6], &message[7..]];
+
+        for (idx, (inter_eku, expect_trusted)) in [
+            (&[crate::EMAIL_PROTECTION][..], true),
+            (&[crate::CLIENT_AUTH][..], false),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let inter_key = SigningKey::from_slice(&[62 + idx as u8; 32]).unwrap();
+            let inter_name: Name = format!("CN=SMIME Inter {idx}").parse().unwrap();
+            let (_, inter_der) = build_chain_cert(
+                root_name.clone(),
+                inter_name.clone(),
+                2 + idx as u8,
+                &inter_key,
+                &root_key,
+                true,
+                KeyUsages::KeyCertSign | KeyUsages::CRLSign,
+                Some(inter_eku),
+                vec![],
+            );
+            let leaf_key = SigningKey::from_slice(&[66 + idx as u8; 32]).unwrap();
+            let (_, leaf_der) = build_chain_cert(
+                inter_name,
+                "CN=SMIME Signer".parse().unwrap(),
+                10 + idx as u8,
+                &leaf_key,
+                &inter_key,
+                false,
+                KeyUsages::DigitalSignature | KeyUsages::NonRepudiation,
+                Some(&[crate::CLIENT_AUTH, crate::EMAIL_PROTECTION]),
+                vec![],
+            );
+            let identity = crate::Identity::external(&leaf_der, &[&inter_der], move |_, digest| {
+                let sig: DerSignature = signature::hazmat::PrehashSigner::sign_prehash(&leaf_key, digest)?;
+                Ok(sig.to_bytes().to_vec())
+            })
+            .unwrap();
+            let consumed = |_: &[u8]| {};
+            let cms = identity.detached(&parts, None, None, &consumed).unwrap();
+            let report = verify_parts(&cms, message, &parts, true, &trust);
+            assert_eq!(report.trust == "trusted", expect_trusted, "idx={idx}: {:?}", report.trust_reason);
+            if !expect_trusted {
+                assert_eq!(report.trust_reason.as_deref(), Some("invalid_usage"));
+            }
+        }
+    }
+
+    #[test]
+    fn verify_rejects_cms_signed_by_qwac_or_tls_server_cert() {
+        const SERVER_AUTH: Oid = Oid::new_unwrap("1.3.6.1.5.5.7.3.1");
+        let root_key = SigningKey::from_slice(&[71; 32]).unwrap();
+        let root_name: Name = "CN=TLS Root".parse().unwrap();
+        let (_, root_der) = build_chain_cert(
+            root_name.clone(),
+            root_name.clone(),
+            1,
+            &root_key,
+            &root_key,
+            true,
+            KeyUsages::KeyCertSign | KeyUsages::CRLSign,
+            None,
+            vec![],
+        );
+        let inter_key = SigningKey::from_slice(&[72; 32]).unwrap();
+        let inter_name: Name = "CN=TLS Inter".parse().unwrap();
+        let (inter_cert, _) = build_chain_cert(
+            root_name,
+            inter_name.clone(),
+            2,
+            &inter_key,
+            &root_key,
+            true,
+            KeyUsages::KeyCertSign | KeyUsages::CRLSign,
+            None,
+            vec![],
+        );
+        let trust = Trust::from_der(&root_der).unwrap();
+        let message = b"prefix-middle-suffix";
+        let parts = [&message[..6], &message[7..]];
+
+        let bad_cases = [
+            (
+                "QWAC with clientAuth+emailProtection",
+                &[crate::CLIENT_AUTH, crate::EMAIL_PROTECTION][..],
+                vec![test_qc_ext(true, true, "0.4.0.1862.1.6.3")],
+            ),
+            ("TLS serverAuth only", &[SERVER_AUTH][..], vec![]),
+            ("plain clientAuth only", &[crate::CLIENT_AUTH][..], vec![]),
+        ];
+
+        for (idx, (label, eku, extra)) in bad_cases.into_iter().enumerate() {
+            let leaf_key = SigningKey::from_slice(&[75 + idx as u8; 32]).unwrap();
+            let (leaf_cert, _) = build_chain_cert(
+                inter_name.clone(),
+                format!("CN=Bad Leaf {idx}").parse().unwrap(),
+                20 + idx as u8,
+                &leaf_key,
+                &inter_key,
+                false,
+                KeyUsages::DigitalSignature | KeyUsages::NonRepudiation,
+                Some(eku),
+                extra,
+            );
+            let cms = raw_cms_for_cert(&leaf_cert, &inter_cert, &leaf_key, &parts);
+            let report = verify_parts(&cms, message, &parts, false, &trust);
+            assert_eq!(report.certificate_usage, Some(false), "{label}");
+            assert_eq!(report.trust, "untrusted", "{label}");
+            assert_eq!(report.trust_reason.as_deref(), Some("invalid_usage"), "{label}");
+            assert!(!report.valid(), "{label}");
         }
     }
 }

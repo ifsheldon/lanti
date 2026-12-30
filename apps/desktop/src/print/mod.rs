@@ -2,7 +2,7 @@
 //! (`reader_ops::print`) and the system's own print path and dialog take it from there; we ask for
 //! the job's orientation first. macOS: the print panel as a sheet on the window, with a small
 //! accessory for our two options (`macos.rs`). Linux: the desktop portal's dialog (`portal.rs`).
-//! File ▸ Save as PDF… writes the same job to a file.
+//! File ▸ Export ▸ Print-ready PDF… writes the same job to a file.
 //!
 //! Nothing is written before a dialog opens: macOS
 //! previews pages made on demand and, on Print, hands the spooler the original (an APFS clone)
@@ -376,7 +376,7 @@ pub fn notice(s: &App, k: &Kit) -> Option<El> {
                     .variant(ButtonVariant::Ghost)
                     .control_size(ControlSize::Small)
                     .on_press(cancel_batch)
-                    .build(k)
+                    .build(crate::chrome::capsule_kit(k.dark))
                     .key("print-batch-cancel"),
             );
         return Some(row().w_full().px(16.0).justify_center().child(k.elevate(p, &k.elevation.floating)));
@@ -433,6 +433,7 @@ fn open_doc(doc: Option<EditDoc>, displayed: Option<&reader_core::Document>, pat
             .map(|(d, _)| d)
             .map_err(|e| reader_log::chain(&e));
     }
+    let _scope = crate::files::acquire_scope(path);
     reader_ops::Bytes::open(path)
         .and_then(|b| reader_ops::edit::open(Arc::new(b), password, Some(path)))
         .map_err(|e| reader_log::chain(&e))
@@ -529,7 +530,9 @@ fn start(s: &mut App) {
     s.print.preparing = Some(Instant::now());
     s.print.error = None;
     let ev = events(s, job_id);
+    let src_scope = crate::files::acquire_scope(&path);
     let _ = std::thread::Builder::new().name("print-job".into()).spawn(move || {
+        let _src_scope = src_scope;
         reader_core::memtag::set(reader_core::memtag::Tag::Edit);
         sweep();
         let t0 = Instant::now();
@@ -607,7 +610,15 @@ pub(super) fn start_all(s: &mut App) {
     s.print.batch_is_active_job = true;
     s.print.active_job = Some(generation);
     let ev = events(s, generation);
+    let item_scopes: Vec<_> = items
+        .iter()
+        .filter_map(|item| match &item.source {
+            reader_ops::print::batch::BatchSource::File { path, .. } => Some(crate::files::acquire_scope(path)),
+            _ => None,
+        })
+        .collect();
     let _ = std::thread::Builder::new().name("print-batch".into()).spawn(move || {
+        let _item_scopes = item_scopes;
         reader_core::memtag::set(reader_core::memtag::Tag::Edit);
         sweep();
         let out = match job_path() {
@@ -874,7 +885,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed
 }
 
-/// File ▸ Save as PDF…: the print-ready PDF of every page (annotations flattened by their Print
+/// File ▸ Export ▸ Print-ready PDF…: the print-ready PDF of every page (annotations flattened by their Print
 /// flag, form values drawn, nothing interactive left) written to a file.
 pub fn save_as_pdf(s: &mut App, tx: &mut Tx) {
     crate::edit::commit_typing(s);
@@ -882,14 +893,15 @@ pub fn save_as_pdf(s: &mut App, tx: &mut Tx) {
     let stem = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| t::print_document().into());
     let options = FileDialogOptions { title: t::print_save_title().into(), file_name: Some(t::print_file_name(stem)), directory: path.parent().map(Path::to_path_buf), ..Default::default() }.filter("PDF", &["pdf"]);
     let ev = events(s, 0);
-    crate::files::ask_save(tx, options, move |s, out, _tx| {
-        let out = crate::files::path_of(&out);
+    let src_scope = crate::files::acquire_scope(&path);
+    crate::files::ask_save(tx, options, move |s: &mut App, out, _tx| {
         if crate::files::same_file(&out, &path) {
             fail(s, Failure::new(t::print_cant_save(&title), "", &path).about(t::print_same_file()));
             return;
         }
         let ev = ev.clone();
         let _ = std::thread::Builder::new().name("print-save".into()).spawn(move || {
+            let _src_scope = src_scope;
             reader_core::memtag::set(reader_core::memtag::Tag::Edit);
             let password = crate::edit::document::password(&path);
             let r = open_doc(doc, Some(&displayed), &path, password.as_deref()).map_err(|e| Failure::new(t::print_cant_save(&title), e, &path)).and_then(|d| {
@@ -899,13 +911,16 @@ pub fn save_as_pdf(s: &mut App, tx: &mut Tx) {
                 let o = PrintOptions::all(d.page_count());
                 // Made new beside the target, this user's only, and renamed over it: a fixed name
                 // could be planted ahead, and a rename loses the target's permissions.
+                let _scope = crate::files::acquire_scope(&out);
                 let tmp = match reader_ops::pdf::durable::create_beside(&out, "print") {
                     Ok((tmp, _)) => tmp,
                     Err(e) => return Err(Failure::new(t::print_cant_save(&title), reader_log::chain(&e), &path)),
                 };
                 let r = reader_ops::print::print_document(&d, &o, &tmp).map_err(print_error).and_then(|_| reader_ops::pdf::durable::replace(&tmp, &out).map_err(|e| reader_log::chain(&e)));
                 if r.is_err() {
-                    let _ = std::fs::remove_file(&tmp);
+                    reader_ops::pdf::durable::remove_temp(&tmp);
+                } else {
+                    crate::files::remember_scope(&out);
                 }
                 r.map_err(|e| Failure::new(t::print_cant_save(&title), e, &path))
             });

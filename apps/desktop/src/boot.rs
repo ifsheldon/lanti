@@ -195,12 +195,33 @@ pub fn open_args(app: &mut crate::app::App, launch: rune::LaunchArgs) {
 pub fn start(session_on: bool) {
     // Set the core budgets before the first page opens and queues its renders.
     configure_budgets();
-    let args: Vec<PathBuf> = file_args(rune::extra_args()).into_iter().map(|a| std::fs::canonicalize(a).unwrap_or_else(|_| PathBuf::from(a))).collect();
-    let sess: Option<Session> = if session_on {
+    let args: Vec<PathBuf> = file_args(rune::extra_args())
+        .into_iter()
+        .map(|a| {
+            let (resolved, _scope) = crate::files::resolve_scope(std::path::Path::new(a));
+            crate::files::remember_scope(&resolved);
+            std::fs::canonicalize(&resolved).unwrap_or(resolved)
+        })
+        .collect();
+    let mut sess: Option<Session> = if session_on {
         crate::app::app_dirs().and_then(|d| session::load_for_launch(d.state())).or_else(session::load_web)
     } else {
         None
     };
+    if let Some(s) = sess.as_mut() {
+        for t in &mut s.tabs {
+            let (resolved, _scope) = crate::files::resolve_scope(&t.path);
+            if resolved != t.path {
+                t.path = resolved;
+            }
+            if let Some(second) = t.second.as_mut() {
+                let (resolved, _scope) = crate::files::resolve_scope(&second.path);
+                if resolved != second.path {
+                    second.path = resolved;
+                }
+            }
+        }
+    }
     // Reference files have tabs of their own (library/reffile).
     let (reference, args): (Vec<PathBuf>, Vec<PathBuf>) = args.into_iter().partition(|a| crate::library::hooks::is_reference_file(a));
     // The one that showed gives way to a PDF opened now.
@@ -280,6 +301,7 @@ pub fn open(id: u64, path: PathBuf, prerender: Option<Prerender>, renderer: Arc<
 }
 
 pub fn open_now(id: u64, path: PathBuf, prerender: Option<Prerender>, renderer: Arc<PageRenderer>, tx: Sender<Opened>) {
+    let _scope = crate::files::acquire_scope(&path);
     let t0 = Instant::now();
     crate::launch::mark("doc.open.begin");
     #[cfg(feature = "fs")]

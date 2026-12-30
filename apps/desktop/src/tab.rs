@@ -45,6 +45,7 @@ pub struct Tab {
     pub doc: Option<Document>,
     #[cfg(feature = "fs")]
     pub(crate) inbox: Option<std::sync::Arc<crate::files::watch::Inbox>>,
+    pub(crate) _scope: crate::files::ScopeGuard,
     pub error: Option<String>,
     /// `error` in words (`chrome::Failure`), and whether its Details are open.
     pub failure: Option<crate::chrome::Failure>,
@@ -96,6 +97,7 @@ pub struct Tab {
 impl Tab {
     pub fn new(id: u64, path: PathBuf) -> Self {
         let title = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
+        let scope = crate::files::acquire_scope(&path);
         Self {
             id,
             path,
@@ -106,6 +108,7 @@ impl Tab {
             doc: None,
             #[cfg(feature = "fs")]
             inbox: None,
+            _scope: scope,
             error: None,
             failure: None,
             details: false,

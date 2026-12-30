@@ -1496,6 +1496,10 @@ mod tests {
         assert!(rt.presented("scroll-bar").is_some(), "thumbnails sidebar has a kit scroll bar");
     }
 
+    #[cfg(not(feature = "mas"))]
+    mod plugin_overlay_tests {
+    use super::*;
+
     fn overlay_app() -> App {
         let mut bytes = b"%PDF-1.4\n".to_vec();
         let objects = [
@@ -1664,6 +1668,7 @@ mod tests {
         rt.frame(0.0);
         assert!(rt.presented("plugin-overlays-2").is_some(), "a fresh run may draw on the new page");
         assert_eq!(overlay_history(&rt.state), 0);
+    }
     }
 
     /// The pane alone in a headless runtime, as the scroll bar tests have it.

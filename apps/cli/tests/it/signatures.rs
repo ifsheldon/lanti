@@ -494,3 +494,178 @@ fn ber_indefinite_cades_envelope_verifies() {
         serde_json::from_slice(&output.stdout).unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&output.stderr)));
     assert_eq!(report["signatures"][0]["integrity"], "invalid", "{report}");
 }
+
+const CLIENT_AUTH_PEM: &str = r#"-----BEGIN CERTIFICATE-----
+MIIBtjCCAVugAwIBAgIUE4aEFxUc6AE6EkkFmt6Q1vZGGIkwCgYIKoZIzj0EAwIw
+HjEcMBoGA1UEAwwTQ2xpZW50IEF1dGggRml4dHVyZTAgFw0yNjEyMjkxMzUyNDla
+GA8yMDU0MDUxNjEzNTI0OVowHjEcMBoGA1UEAwwTQ2xpZW50IEF1dGggRml4dHVy
+ZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABLHNdqJ1NKOVdwuOl2jpFj/QLfFx
+v5RqJ1OY9Mk09ivmvuZUr1BXYwrRgqrVBRRx4RQJjdu/arRZoIS3eeyZOZ+jdTBz
+MB0GA1UdDgQWBBRzzGA7ARV8YMWJEIcnj/z2FcpG/TAfBgNVHSMEGDAWgBRzzGA7
+ARV8YMWJEIcnj/z2FcpG/TAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIHgDAT
+BgNVHSUEDDAKBggrBgEFBQcDAjAKBggqhkjOPQQDAgNJADBGAiEA0QnKUQ+pOyW+
+8ipRShXjeyPU3NW9EuHr5kvjKTYfnNQCIQDR6WnA8f2b7Q2gCHmYZEHcVJd46r2y
+M566fKPW9io7hw==
+-----END CERTIFICATE-----
+-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgZsvYB8LgPpQpN2Kq
+fhHGtqnzO/1SeFF5aLDjOfqjHCWhRANCAASxzXaidTSjlXcLjpdo6RY/0C3xcb+U
+aidTmPTJNPYr5r7mVK9QV2MK0YKq1QUUceEUCY3bv2q0WaCEt3nsmTmf
+-----END PRIVATE KEY-----
+"#;
+
+#[test]
+fn non_document_signing_certificate_requires_opt_in() {
+    let dir = tmp("signatures-non-document");
+    let input = fixture(&dir);
+    let pem = dir.join("client-auth.pem");
+    fs::write(&pem, CLIENT_AUTH_PEM).unwrap();
+
+    let listed = json(&["certs", "list", "--pem", s(&pem)]);
+    assert_eq!(listed["certificates"], serde_json::json!([]), "{listed}");
+    let ineligible = listed["ineligible"].as_array().unwrap();
+    assert_eq!(ineligible.len(), 1, "{listed}");
+    assert_eq!(ineligible[0]["reason"], "eku_excludes_document_signing", "{listed}");
+    assert_eq!(ineligible[0]["opt_in_eligible"], true, "{listed}");
+    assert_eq!(ineligible[0]["purposes"], serde_json::json!(["client_auth"]), "{listed}");
+    let fingerprint = ineligible[0]["fingerprint"].as_str().unwrap().to_owned();
+
+    let human = run(&["certs", "list", "--pem", s(&pem)]);
+    assert!(human.status.success(), "{}", String::from_utf8_lossy(&human.stderr));
+    let stdout = String::from_utf8_lossy(&human.stdout);
+    assert!(stdout.contains("[ineligible: extended key usage excludes document signing]"), "{stdout}");
+    assert!(stdout.contains("(client authentication)"), "{stdout}");
+    let stderr = String::from_utf8_lossy(&human.stderr);
+    assert!(stderr.contains("--allow-non-document-cert"), "{stderr}");
+
+    let selected = run(&["sign", s(&input), "--pem", s(&pem), "--certificate", &fingerprint, "-o", s(&dir.join("denied.pdf"))]);
+    assert_eq!(selected.status.code(), Some(2), "{}", String::from_utf8_lossy(&selected.stderr));
+    let stderr = String::from_utf8_lossy(&selected.stderr);
+    assert!(stderr.contains("selected certificate cannot be used for signing: extended key usage excludes document signing"), "{stderr}");
+    assert!(stderr.contains("--allow-non-document-cert"), "{stderr}");
+
+    let omitted = run(&["sign", s(&input), "--pem", s(&pem), "-o", s(&dir.join("omitted.pdf"))]);
+    assert_eq!(omitted.status.code(), Some(2), "{}", String::from_utf8_lossy(&omitted.stderr));
+    let stderr = String::from_utf8_lossy(&omitted.stderr);
+    assert!(stderr.contains("no eligible signing certificate found (extended key usage excludes document signing)"), "{stderr}");
+    assert!(stderr.contains("--allow-non-document-cert"), "{stderr}");
+
+    let allowed = json(&["certs", "list", "--pem", s(&pem), "--allow-non-document-cert"]);
+    assert_eq!(allowed["certificates"][0]["fingerprint"], fingerprint, "{allowed}");
+    assert_eq!(allowed["certificates"][0]["non_document_signing"], true, "{allowed}");
+    assert!(allowed.get("ineligible").is_none(), "{allowed}");
+    let human_allowed = ok(&["certs", "list", "--pem", s(&pem), "--allow-non-document-cert"]);
+    assert!(human_allowed.contains("[not marked for document signing]"), "{human_allowed}");
+
+    let signed = dir.join("signed.pdf");
+    ok(&["sign", s(&input), "--pem", s(&pem), "--allow-non-document-cert", "-o", s(&signed)]);
+    assert!(signed.is_file());
+
+    let conflict = run(&["sign", "--list", "--csc-url", "https://example.com", "--allow-non-document-cert"]);
+    assert_eq!(conflict.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&conflict.stderr).contains("--allow-non-document-cert"));
+}
+
+#[test]
+fn csc_rejects_cleartext_http_urls() {
+    for url in ["http://example.com", "http://127.0.0.1:8080"] {
+        let output = run(&["sign", "--list", "--csc-url", url, "--csc-token-env", "READER_TEST_CSC_TOKEN"]);
+        assert_eq!(output.status.code(), Some(2), "{url}: {}", String::from_utf8_lossy(&output.stderr));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("HTTPS"), "{url}: {stderr}");
+    }
+}
+
+#[test]
+fn eutl_offline_and_missing_cache_fail_closed() {
+    let dir = tmp("eutl-offline");
+    let input = fixture(&dir);
+    let empty = dir.join("empty-eutl");
+    fs::create_dir_all(&empty).unwrap();
+    let missing = dir.join("missing-eutl");
+    for cache in [&empty, &missing] {
+        let output = run(&["verify", s(&input), "--eutl-dir", s(cache), "--json"]);
+        assert_eq!(output.status.code(), Some(2), "{cache:?}: {}", String::from_utf8_lossy(&output.stderr));
+        let error: serde_json::Value = serde_json::from_slice(&output.stderr).unwrap_or_else(|e| {
+            panic!("{e}: {}", String::from_utf8_lossy(&output.stderr))
+        });
+        assert_eq!(error["error"]["code"], "eutl", "{cache:?}: {error}");
+    }
+    let corrupt = dir.join("corrupt-eutl");
+    fs::create_dir_all(&corrupt).unwrap();
+    fs::write(corrupt.join("eutl-v1.bin"), b"not a trust list").unwrap();
+    let output = run(&["verify", s(&input), "--eutl-dir", s(&corrupt), "--json"]);
+    assert_eq!(output.status.code(), Some(2), "{}", String::from_utf8_lossy(&output.stderr));
+    let error: serde_json::Value = serde_json::from_slice(&output.stderr).unwrap_or_else(|e| {
+        panic!("{e}: {}", String::from_utf8_lossy(&output.stderr))
+    });
+    assert_eq!(error["error"]["code"], "eutl", "{error}");
+
+    // Without --eutl, an unsigned file fails verification cleanly and a sample-signed file
+    // verifies with no qualification key when the certificate carries no qcStatements.
+    let unsigned = run(&["verify", s(&input), "--json"]);
+    assert_eq!(unsigned.status.code(), Some(1), "{}", String::from_utf8_lossy(&unsigned.stderr));
+    let report: serde_json::Value = serde_json::from_slice(&unsigned.stdout).unwrap();
+    assert_eq!(report["verified"], false, "{report}");
+    assert_eq!(report["signatures"], serde_json::json!([]), "{report}");
+
+    let keys = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/signing");
+    let pem = keys.join("test.pem");
+    let signed = dir.join("signed.pdf");
+    ok(&["sign", "--pem", s(&pem), s(&input), "-o", s(&signed)]);
+    let verified = json(&["verify", s(&signed), "--trust-root", s(&pem)]);
+    assert_eq!(verified["verified"], true, "{verified}");
+    let signature = &verified["signatures"][0];
+    assert_eq!(signature["integrity"], "valid", "{verified}");
+    assert_eq!(signature["trust"], "trusted", "{verified}");
+    assert!(signature.get("qualification").is_none(), "{verified}");
+
+    let signed_input = json(&["signatures", s(&signed), "--trust-root", s(&pem)]);
+    assert!(signed_input["signatures"][0].get("qualification").is_none(), "{signed_input}");
+}
+
+#[test]
+#[ignore = "mcp is not offered (apps/cli/src/cmd/library/offered.rs)"]
+fn mcp_verify_rejects_eutl_and_network_args() {
+    use serde_json::json;
+
+    let dir = tmp("mcp-verify-eutl");
+    let input = fixture(&dir);
+    let keys = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/signing");
+    let signed = dir.join("signed.pdf");
+    ok(&["sign", "--pem", s(&keys.join("test.pem")), s(&input), "-o", s(&signed)]);
+    let messages = [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}}),
+        json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+        json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+        json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "verify", "arguments": {"file": s(&signed), "eutl_refresh": true}}}),
+        json!({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "verify", "arguments": {"file": s(&signed), "eutl_dir": "/tmp"}}}),
+    ]
+    .iter()
+    .map(|m| m.to_string() + "\n")
+    .collect::<String>();
+    let output = run_stdin(&["mcp", "--root", s(&dir)], messages.as_bytes());
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let replies: Vec<serde_json::Value> = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let reply = |id: i64| replies.iter().find(|r| r["id"] == id).unwrap();
+    let tools = reply(2)["result"]["tools"].as_array().unwrap();
+    let verify = tools.iter().find(|t| t["name"] == "verify").unwrap();
+    let schema = &verify["inputSchema"];
+    let properties = schema["properties"].as_object().unwrap();
+    for forbidden in ["eutl", "eutl_refresh", "eutl_dir"] {
+        assert!(!properties.contains_key(forbidden), "{forbidden} advertised: {verify}");
+    }
+    assert_eq!(schema["additionalProperties"], false, "{verify}");
+    for id in [3, 4] {
+        let result = &reply(id)["result"];
+        assert_eq!(result["isError"], true, "{result}");
+        assert!(
+            result["content"][0]["text"].as_str().is_some_and(|text| text.contains("takes only file, signed_version and output")),
+            "{result}"
+        );
+    }
+}

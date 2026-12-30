@@ -229,7 +229,7 @@ pub fn password(path: &Path) -> Option<String> {
 }
 
 /// A password the person gave an agent's request: remembered as if typed to open it.
-#[cfg(feature = "agents")]
+#[cfg(all(feature = "agents", not(feature = "mas")))]
 pub(crate) fn remember_password(path: &Path, pw: String) {
     set_password(path, Some(pw));
 }
@@ -658,11 +658,16 @@ fn compress(doc: EditDoc, path: &Path, level: usize, target: u64, linearize: boo
     };
     match made {
         Ok((reduced, fit)) => Ok(Compressed { temp, reduced, fit }),
-        // Only for a job no longer wanted: poll drops its result.
-        Err(Failed::Cancelled) => Err(String::new()),
-        Err(Failed::Write(e)) => Err(e.to_string()),
-        Err(Failed::DoesntOpen(e)) => Err(t::result_doesnt_open(e)),
-        Err(Failed::PageCount { got, want }) => Err(t::result_page_count(got as u64, want)),
+        Err(e) => {
+            crate::files::remove(&temp);
+            match e {
+                // Only for a job no longer wanted: poll drops its result.
+                Failed::Cancelled => Err(String::new()),
+                Failed::Write(e) => Err(e.to_string()),
+                Failed::DoesntOpen(e) => Err(t::result_doesnt_open(e)),
+                Failed::PageCount { got, want } => Err(t::result_page_count(got as u64, want)),
+            }
+        }
     }
 }
 
@@ -4208,6 +4213,35 @@ mod tests {
                 "password-short-vp: Unlock button must remain inside card: ok={:?} card={card:?}",
                 ok.rect
             );
+        }
+
+        // 1d. Agent-requested password dialog with 80-char filename and long unbroken agent name.
+        #[cfg(all(feature = "agents", not(feature = "mas")))]
+        {
+            let mut rt = crate::build_headless_app(WINDOW).headless_runtime(WINDOW, rune::Env::new(false, 1.0));
+            rt.frame(FRAME);
+            let (reply, _rx) = std::sync::mpsc::sync_channel(1);
+            rt.update(|s, _| {
+                s.tabs.clear();
+                s.active = 0;
+                s.agents.password = Some(crate::agents::PasswordAsk {
+                    id: 1,
+                    session: crate::agents::Session {
+                        host: crate::agents::Host::Local(
+                            "unbroken_agent_client_identifier_0123456789_without_spaces".to_string(),
+                        ),
+                        id: "1".to_string(),
+                    },
+                    path: PathBuf::from(LONG_UNDERSCORE),
+                    reply,
+                    focused: false,
+                    wrong: false,
+                });
+            });
+            settle(&mut rt);
+            let card = check_bounded_surface(&rt, "open-password-dialog", "password-agent", &mut violations)
+                .expect("missing open-password-dialog (agent)");
+            let _ = check_card_glyphs(&rt, card, 24.0, None, "password-agent", &mut violations);
         }
 
         // 2. Sibling filename-interpolating dialogs & cards with 80-char unbroken underscore filename.
