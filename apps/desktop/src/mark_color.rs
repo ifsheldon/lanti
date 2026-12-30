@@ -138,7 +138,9 @@ pub fn reread(s: &mut App) {
         Some(n) => was.get(n).and_then(|c| now.iter().position(|o| o == c)).map_or(0, |n| NAMED + n),
     };
     let mk = &mut s.edit.mk;
-    (mk.color, mk.ink) = (moved(mk.color), moved(mk.ink));
+    for i in mk.colors() {
+        *i = moved(*i);
+    }
     // White comes before the colours.
     mk.fill = mk.fill.map(|f| f.checked_sub(1).map_or(0, |i| moved(i) + 1));
 }
@@ -175,9 +177,10 @@ fn take(s: &mut App) {
     }
     let mut all = own();
     if all.len() >= MOST {
-        let mk = &s.edit.mk;
-        let used = [Some(mk.color), Some(mk.ink), mk.fill.and_then(|f| f.checked_sub(1))];
-        all.remove((0..all.len()).find(|n| !used.contains(&Some(NAMED + n))).unwrap_or(0));
+        let mk = &mut s.edit.mk;
+        let fill = mk.fill.and_then(|f| f.checked_sub(1));
+        let used = mk.colors().map(|i| *i);
+        all.remove((0..all.len()).find(|n| !used.contains(&(NAMED + n)) && fill != Some(NAMED + n)).unwrap_or(0));
     }
     all.push(c);
     keep(&all);

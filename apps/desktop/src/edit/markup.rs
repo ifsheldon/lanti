@@ -258,6 +258,11 @@ impl State {
         }
     }
 
+    /// Every tool's colour, for when the numbers change (`mark_color::reread`).
+    pub fn colors(&mut self) -> [&mut usize; 5] {
+        [&mut self.color, &mut self.underline, &mut self.squiggly, &mut self.strike, &mut self.ink]
+    }
+
     pub(super) fn set_color(&mut self, tool: Tool, i: usize) {
         match tool {
             Tool::Underline => self.underline = i,
