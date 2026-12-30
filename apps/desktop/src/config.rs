@@ -167,10 +167,12 @@ pub fn path() -> Option<PathBuf> {
 
 /// The document, or where and why it doesn't read ("line 3: unclosed table, expected `]`").
 fn parse(text: &str) -> Result<DocumentMut, String> {
-    text.parse::<DocumentMut>().map_err(|e| match e.span() {
+    let mut doc = text.parse::<DocumentMut>().map_err(|e| match e.span() {
         Some(at) => format!("line {}: {}", text[..at.start.min(text.len())].matches('\n').count() + 1, e.message()),
         None => e.message().to_string(),
-    })
+    })?;
+    every::renew(&mut doc);
+    Ok(doc)
 }
 
 fn read() -> Config {

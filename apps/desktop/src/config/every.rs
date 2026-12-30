@@ -17,6 +17,12 @@ struct Setting(&'static str, &'static str, &'static str);
 const TOOLS: &str = "toolbar.tools";
 const EDIT_TOOLS: &str = "toolbar.edit-tools";
 
+/// `TOOLS`' default until 0.1.3, when Underline and Strike-through were in Highlight's menu.
+const TOOLS_WERE: [&str; 7] = ["highlight", "note", "draw", "edit-text", "text-box", "sign", "stamps"];
+
+/// The first setting that came with the default after that one.
+const SINCE: &str = "signatures.eutl";
+
 /// In the file's order: those with no table first, then a table at a time.
 const EVERY: &[Setting] = &[
     Setting("version", "1", "Every setting, with its default until you change it. The app reads this file again when you come\nback to its window. A line you delete comes back with its default.\n\nThe version of this file's format."),
@@ -165,6 +171,20 @@ fn said(t: &Table, key: &str) -> bool {
 /// The table at `name`, made if it isn't there; none when something else is.
 fn table<'a>(doc: &'a mut DocumentMut, name: &str) -> Option<&'a mut Table> {
     doc.as_table_mut().entry(name).or_insert_with(|| Item::Table(Table::new())).as_table_mut()
+}
+
+/// A file from before a default changed has the old one written out, though nobody chose it: it gets
+/// today's, and is saved with the settings it lacks (`complete`). In a file that has `SINCE` the
+/// same list is someone's own.
+pub fn renew(doc: &mut DocumentMut) {
+    let was = super::item(doc, TOOLS).and_then(Item::as_array).is_some_and(|a| a.iter().map(Value::as_str).eq(TOOLS_WERE.map(Some)));
+    if !was || super::item(doc, SINCE).is_some() {
+        return;
+    }
+    let now = default(doc, TOOLS);
+    if let (Some(now), Some(at)) = (now, doc.get_mut("toolbar").and_then(|t| t.get_mut("tools"))) {
+        *at = Item::Value(now);
+    }
 }
 
 /// `doc` with every setting in it: what isn't there is added with its default, and nothing the
