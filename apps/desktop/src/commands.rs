@@ -731,6 +731,28 @@ pub fn close_search(s: &mut App) {
     }
 }
 
+fn active_revision(s: &App) -> Option<u64> {
+    s.tab().and_then(|t| t.edit.editor.as_ref()).map(|e| e.doc.revision())
+}
+
+/// Edit ▸ Undo, announced politely when the document's history actually moved.
+pub fn undo(s: &mut App, tx: &mut Tx) {
+    let before = active_revision(s);
+    crate::edit::undo(s);
+    if before.is_some() && active_revision(s) != before {
+        tx.announce(t::undo(), rune::LiveRegion::Polite);
+    }
+}
+
+/// Edit ▸ Redo, announced politely when the document's history actually moved.
+pub fn redo(s: &mut App, tx: &mut Tx) {
+    let before = active_revision(s);
+    crate::edit::redo(s);
+    if before.is_some() && active_revision(s) != before {
+        tx.announce(t::redo(), rune::LiveRegion::Polite);
+    }
+}
+
 pub fn open_goto(s: &mut App, tx: &mut Tx) {
     if s.tab().is_none_or(|t| t.doc.is_none()) {
         return;
@@ -1037,10 +1059,10 @@ fn table() -> Vec<Command> {
         item("Edit", crate::library::hooks::commands::UNDO, same("mod+z"), crate::library::hooks::commands::undo).id_("undo-move-to-trash").after_standard().when(crate::library::hooks::commands::can_undo),
         item("Edit", msg::UNDO, same("mod+z"), crate::library::hooks::reference_file::undo).id_("file-undo").popup_only_().when(crate::library::hooks::reference_file::can_undo),
         item("Edit", msg::REDO, per("mod+shift+z", "ctrl+y, ctrl+shift+z", "ctrl+y, ctrl+shift+z"), crate::library::hooks::reference_file::redo).id_("file-redo").popup_only_().when(crate::library::hooks::reference_file::can_redo),
-        item("Edit", msg::UNDO, same("mod+z"), |s, _| crate::edit::undo(s)).popup_only_().when(|s| crate::edit::can_undo(s) && has_editable_document(s)),
+        item("Edit", msg::UNDO, same("mod+z"), undo).popup_only_().when(|s| crate::edit::can_undo(s) && has_editable_document(s)),
         // Off macOS both redo chords word-processors give it work (Ctrl+Y as Word's and
         // Notepad's, Ctrl+Shift+Z as most editors'); macOS keeps ⇧⌘Z alone.
-        item("Edit", msg::REDO, per("mod+shift+z", "ctrl+y, ctrl+shift+z", "ctrl+y, ctrl+shift+z"), |s, _| crate::edit::redo(s)).popup_only_().when(|s| crate::edit::can_redo(s) && has_editable_document(s)),
+        item("Edit", msg::REDO, per("mod+shift+z", "ctrl+y, ctrl+shift+z", "ctrl+y, ctrl+shift+z"), redo).popup_only_().when(|s| crate::edit::can_redo(s) && has_editable_document(s)),
         separator("Edit").popup_only_(),
         // The library's, on its items or the sidebar's collection (library/clip.rs); macOS's Edit
         // menu has AppKit's own.

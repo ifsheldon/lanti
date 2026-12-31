@@ -174,6 +174,7 @@ pub fn swatches(k: &Kit) -> El {
             .radius(12.0)
             .border(2.0, if on { k.c.text_base } else { Color::TRANSPARENT })
             .child(crate::edit::markup::swatch(fill, 18.0, k))
+            .hit_slop(1.0)
             .on_press(move |_: &mut App, tx: &mut Tx| set(n, tx))
     });
     rune::row().key("theme-colours").role("radiogroup").label(t::theme_colour()).gap(4.0).focus_group().children(swatches)
