@@ -149,7 +149,7 @@ pub(crate) fn wordmark() -> &'static Icon {
 /// the maker when there's a link.
 fn maker(k: &Kit, w: f32, color: Color) -> El {
     let e = if brand::MAKER_WORDMARK.is_empty() {
-        el().key("maker").child(text(brand::MAKER).font(k.ty.small_medium).color(color))
+        el().key("maker").child(text(brand::MAKER).font(k.ty.small_medium).color(color)).hit_slop_xy(0.0, 6.0)
     } else {
         el().key("maker").size(w, (w * 719.0 / 1639.0).ceil()).role("img").label(brand::MAKER).child(rune::icon(wordmark(), w).color(color).absolute(0.0, 0.0).a11y_hidden())
     };

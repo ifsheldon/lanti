@@ -121,7 +121,8 @@ pub fn setting_row(k: &Kit) -> El {
         .control_size(ControlSize::Small)
         .on_press(open)
         .build(k)
-        .key("library-fields-left-out");
+        .key("library-fields-left-out")
+        .hit_slop_xy(0.0, 2.0);
     setting(k, "fields-left-out", t::library_fields_out(), Some(t::library_fields_out_about()), Some(button))
 }
 

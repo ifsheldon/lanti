@@ -46,12 +46,15 @@ pub fn view(s: &App, k: &Kit) -> Option<El> {
         _ => Rich::filled(&t::library_cite_default_about("\u{1}"), &[shown.and_then(|(_, r)| r.clone()).unwrap_or_default()]),
     };
     let about = about.el(k.ty.small, tk.text_muted).wrap();
-    let button = Button::new(title.clone())
+    // Its name to a screen reader, before the style has one to show.
+    let name = if title.is_empty() { t::library_cite_default().to_string() } else { title.clone() };
+    let button = Button::new(name)
         .label_with(move |font, ink| row().gap(4.0).center_y().child(text(title).font(font).color(ink).truncate().max_w(260.0)).child(icon(&ic::CHEVRON_DOWN, 12.0).color(ink)))
         .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press(|s: &mut App, tx: &mut Tx| picker::open(s, Why::Default, tx))
         .build(k)
-        .key("library-default-style");
+        .key("library-default-style")
+        .hit_slop_xy(0.0, 2.0);
     Some(setting_with(k, "citation-style", t::library_cite_default(), Some(about), Some(button)))
 }
