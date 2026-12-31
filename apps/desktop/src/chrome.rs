@@ -5086,7 +5086,7 @@ pub(crate) mod tests {
             s.active = 0;
         });
         rt.frame(0.05);
-        assert_eq!(rt.take_announcements(), vec![(t::open_a_pdf().to_string(), rune::LiveRegion::Polite)]);
+        assert_eq!(rt.take_announcements(), vec![(t::library_tab().to_string(), rune::LiveRegion::Polite)]);
     }
 
     #[test]

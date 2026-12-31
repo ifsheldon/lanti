@@ -1040,7 +1040,9 @@ fn announce(s: &mut App, now: f64, tx: &mut Tx) {
         let p = t.path.as_os_str();
         (!p.is_empty()).then_some(t.path.as_path())
     });
-    let title_now = active.map(|t| t.title.as_str());
+    // One of the library's tabs, when it's in front of the documents.
+    let ours = crate::library::hooks::home(s).then(|| crate::library::hooks::tab_name(s));
+    let title_now = active.map(|t| t.title.as_str()).or(ours.as_deref());
     let initialized = s.announced.initialized;
     let same_tab = s.announced.tab_id == tab_id;
     let same_doc = s.announced.doc_id == doc_id;
@@ -1058,7 +1060,7 @@ fn announce(s: &mut App, now: f64, tx: &mut Tx) {
     let initial_title = (!initialized).then(|| path_now.is_none().then(|| title_now.unwrap_or_default().to_string()));
     let new_path = identity_changed.then(|| path_now.map(|p| p.to_path_buf()));
     let new_title = identity_changed.then(|| path_now.is_none().then(|| title_now.unwrap_or_default().to_string()));
-    let open_title = (identity_changed && !start_now).then(|| active.filter(|t| t.doc.is_some()).map(|t| t.title.clone())).flatten();
+    let open_title = (identity_changed && !start_now).then(|| active.filter(|t| t.doc.is_some()).map(|t| t.name().to_string())).flatten();
     let mut search_change = None;
     let mut search_clear = false;
     if initialized && !identity_changed {
@@ -1122,7 +1124,7 @@ fn announce(s: &mut App, now: f64, tx: &mut Tx) {
         ann.zoom_pct = zoom_now.unwrap_or(0);
         let words = if start_now {
             Some(t::open_a_pdf().to_string())
-        } else if let Some(title) = open_title {
+        } else if let Some(title) = open_title.or(ours) {
             Some(title)
         } else if !has_active {
             (had_tabs && tab_count == 0).then(|| t::open_a_pdf().to_string())
