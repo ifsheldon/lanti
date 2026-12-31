@@ -15,6 +15,9 @@ use std::collections::{HashMap, HashSet};
 
 /// Elements visited at most (a huge tree is cut short rather than read for seconds).
 const MAX_ELEMENTS: usize = 1_000_000;
+/// The nodes of number trees read for one page, at most. A tree with /Limits takes one a level; a
+/// file can make one without them whose paths double at every level.
+const MAX_NUMBER_NODES: usize = 20_000;
 
 struct Ctx<'a> {
     pages: HashMap<ObjRef, usize>,
@@ -42,7 +45,7 @@ pub(crate) fn page_headings(pdf: &Pdf, page: usize) -> Vec<StructHeading> {
     let Some(root) = xref.get::<Dict<'_>>(xref.root_id()) else { return Vec::new() };
     let Some(tree) = root.get::<Dict<'_>>(b"StructTreeRoot") else { return Vec::new() };
     let Some(key) = pdf.pages().get(page).and_then(|p| p.raw().get::<i64>(b"StructParents")) else { return Vec::new() };
-    let Some(elems) = tree.get::<Dict<'_>>(b"ParentTree").and_then(|t| number(xref, &t, key, 0)) else { return Vec::new() };
+    let Some(elems) = tree.get::<Dict<'_>>(b"ParentTree").and_then(|t| number(xref, &t, key, 0, &mut { MAX_NUMBER_NODES })) else { return Vec::new() };
     let roles = tree.get::<Dict<'_>>(b"RoleMap");
     let mut out: Vec<(ObjectIdentifier, StructHeading)> = Vec::new();
     let mut memo = HashMap::new();
@@ -100,10 +103,11 @@ fn heading_above(xref: &XRef, d: &Dict<'_>, tree: Option<ObjRef>, roles: Option<
 
 /// Key `key`'s value in number tree `node`, an array (a page's elements by marked-content id).
 /// Only that value is read: the others stay unread references.
-fn number<'a>(xref: &'a XRef, node: &Dict<'a>, key: i64, depth: usize) -> Option<Array<'a>> {
-    if depth > 32 {
+fn number<'a>(xref: &'a XRef, node: &Dict<'a>, key: i64, depth: usize, left: &mut usize) -> Option<Array<'a>> {
+    if depth > 32 || *left == 0 {
         return None;
     }
+    *left -= 1;
     if let Some(nums) = node.get::<Array<'_>>(b"Nums") {
         let mut it = nums.raw_iter();
         while let Some(k) = it.next() {
@@ -126,7 +130,7 @@ fn number<'a>(xref: &'a XRef, node: &Dict<'a>, key: i64, depth: usize) -> Option
             let v: Vec<i64> = l.iter::<i64>().collect();
             v.len() == 2 && v[0] <= key && key <= v[1]
         });
-        if inside && let Some(a) = number(xref, &kid, key, depth + 1) {
+        if inside && let Some(a) = number(xref, &kid, key, depth + 1, left) {
             return Some(a);
         }
     }
@@ -247,13 +251,14 @@ pub(crate) fn page_semantics(backend: &HayroBackend, page: usize, links: &[PageL
     let link_contents = super::outline::link_contents(pdf, page, &backend.current_visibility());
 
     let parent_tree = tree.get::<Dict<'_>>(b"ParentTree");
+    let mut left = MAX_NUMBER_NODES;
     let mut seeds: Vec<(Option<ObjectIdentifier>, Dict<'_>)> = Vec::new();
     let mut elem_annots: HashMap<ObjectIdentifier, Vec<ObjRef>> = HashMap::new();
     let mut page_mcids: HashSet<i32> = HashSet::new();
     let mut unkeyed = false;
 
     if let (Some(pt), Some(key)) = (parent_tree.as_ref(), page_obj.raw().get::<i64>(b"StructParents"))
-        && let Some(value) = number_raw(pt, key, 0)
+        && let Some(value) = number_raw(pt, key, 0, &mut left)
     {
         let arr = match value {
             MaybeRef::Ref(r) => match xref.get::<Object<'_>>(r.into()) {
@@ -285,7 +290,7 @@ pub(crate) fn page_semantics(backend: &HayroBackend, page: usize, links: &[PageL
             let MaybeRef::Ref(ar) = item else { continue };
             let Some(ad) = xref.get::<Dict<'_>>(ar.into()) else { continue };
             let Some(key) = ad.get::<i64>(b"StructParent") else { continue };
-            let Some(value) = number_raw(pt, key, 0) else { continue };
+            let Some(value) = number_raw(pt, key, 0, &mut left) else { continue };
             let Some((id, dict)) = resolve_elem(xref, value) else { continue };
             if let Some(id) = id {
                 elem_annots.entry(id).or_default().push(ar);
@@ -414,10 +419,11 @@ fn mark_ancestors<'a>(xref: &'a XRef, tree_ref: Option<ObjRef>, seed_id: ObjectI
     }
 }
 
-fn number_raw<'a>(node: &Dict<'a>, key: i64, depth: usize) -> Option<MaybeRef<Object<'a>>> {
-    if depth > 32 {
+fn number_raw<'a>(node: &Dict<'a>, key: i64, depth: usize, left: &mut usize) -> Option<MaybeRef<Object<'a>>> {
+    if depth > 32 || *left == 0 {
         return None;
     }
+    *left -= 1;
     if let Some(nums) = node.get::<Array<'a>>(b"Nums") {
         let mut it = nums.raw_iter();
         while let Some(k) = it.next() {
@@ -436,7 +442,7 @@ fn number_raw<'a>(node: &Dict<'a>, key: i64, depth: usize) -> Option<MaybeRef<Ob
             let v: Vec<i64> = l.iter::<i64>().collect();
             v.len() == 2 && v[0] <= key && key <= v[1]
         });
-        if inside && let Some(v) = number_raw(&kid, key, depth + 1) {
+        if inside && let Some(v) = number_raw(&kid, key, depth + 1, left) {
             return Some(v);
         }
     }

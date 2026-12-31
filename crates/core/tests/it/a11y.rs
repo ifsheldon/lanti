@@ -296,3 +296,25 @@ EMC
     assert_eq!(sem.nodes[0].label.as_deref(), Some("Kept paragraph"));
     assert_eq!(sem.nodes[1].label.as_deref(), Some("Untagged link"));
 }
+
+/// A number tree whose every node lists the next one twice, without /Limits, has 2^31 paths to
+/// its end: walked whole, the page's structure and its headings never came back.
+#[test]
+fn a_number_tree_that_doubles_at_every_level_is_given_up() {
+    let first = 8;
+    let mut objs = vec![
+        obj("<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 6 0 R >>"),
+        obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+        obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R /StructParents 7 >>"),
+        obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"),
+        stream("", b"/H1 <</MCID 0>> BDC BT /F1 12 Tf 20 100 Td (Title) Tj ET EMC"),
+        obj(&format!("<< /Type /StructTreeRoot /K [7 0 R] /ParentTree {first} 0 R >>")),
+        obj("<< /Type /StructElem /S /H1 /P 6 0 R /Pg 3 0 R /K 0 >>"),
+    ];
+    objs.extend((1..=31).map(|i| obj(&format!("<< /Kids [{0} 0 R {0} 0 R] >>", first + i))));
+    objs.push(obj("<< /Nums [1 [7 0 R]] >>"));
+    let doc = Document::from_bytes(pdf(&objs), None).unwrap();
+    assert!(doc.page_headings(0).is_empty());
+    let sem = doc.page_semantics(0).unwrap();
+    assert_eq!(sem.nodes[0].label.as_deref(), Some("Title"));
+}
