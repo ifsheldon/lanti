@@ -1602,7 +1602,7 @@ impl App {
         !self.renderer.busy()
             && !self.ocr.busy()
             && self.gpu.as_ref().is_none_or(|g| g.idle())
-            && self.tabs.iter().all(|t| t.scene3d.is_idle())
+            && self.tabs.iter().all(|t| t.scene3d.is_idle() && !t.book.busy())
             && !crate::library::hooks::busy(self)
             && !crate::overlay::busy(self)
             && !crate::edit::elements::busy(self)

@@ -326,6 +326,11 @@ impl Drop for TabState {
 }
 
 impl TabState {
+    /// Its text is being laid out again.
+    pub fn busy(&self) -> bool {
+        self.rx.is_some()
+    }
+
     /// The reader scrolled: the next change captures the place afresh.
     pub fn clear_anchors(&mut self) {
         self.anchors = None;
