@@ -171,9 +171,10 @@ pub(super) fn mode_mut(s: &mut App, i: usize) -> Option<&mut Mode> {
     tab.edit.library.as_mut().filter(|m| m.path == tab.path)
 }
 
-/// The tab in view is a library attachment.
+/// The tab in view is a library attachment that takes annotations: a PDF. A book (EPUB) kept as an
+/// attachment is read as one outside the library is.
 pub fn active(s: &App) -> bool {
-    s.tab().is_some() && mode(s, s.active).is_some()
+    s.tab().is_some_and(|t| t.doc.as_ref().is_none_or(reader_core::Document::is_pdf)) && mode(s, s.active).is_some()
 }
 
 // ---- Opening, drawing, reloading ----

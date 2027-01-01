@@ -76,7 +76,7 @@ pub fn begin(s: &mut App, tx: &Tx) {
         return;
     }
     let pdfs = paths.iter().all(|p| crate::files::has_pdf_extension(&p.to_string_lossy()));
-    let opens = paths.iter().all(|p| crate::files::has_pdf_extension(&p.to_string_lossy()) || super::reffile::named(p));
+    let opens = paths.iter().all(|p| opens(p));
     s.library.drag = Some(Drag { pdfs, opens, xfdf: exchange::all_xfdf(paths), count: paths.len(), over: [false; 3] });
     s.library.drop_named = None;
 }
@@ -185,7 +185,7 @@ pub fn frame_layer(s: &App, k: &Kit, dark: bool, left: f32) -> Vec<El> {
             .pin(None, Some(0.0), Some(0.0), Some(0.0))
             .w(detail)
             .on_drop_files(|s: &mut App, files: &[PathBuf], _tx: &mut Tx| open_files(s, files))
-            // Only PDFs and reference files: a drag carrying anything else never shows this zone.
+            // Only what opens in a tab: a drag carrying anything else never shows this zone.
             .accepts_drag(|s: &App, _: &[PathBuf]| drag(s).is_some_and(|d| d.opens))
             .raise();
         // Opaque: the details under it aren't what the zone is about, and their words would run
@@ -285,15 +285,19 @@ pub fn annotates(s: &App, item: &lanti_library::Item) -> bool {
     drag(s).is_some_and(|d| d.xfdf) && item.main_on_disk().is_some()
 }
 
-/// Dropped on the open-only zone: each PDF opened in a tab as one dropped on a reader tab is
+/// By its name, a file that opens in a tab: a PDF, a book (EPUB) or a reference file.
+fn opens(f: &Path) -> bool {
+    reader_core::FormatRegistry::global().accepts_path(f, true) || super::reffile::named(f)
+}
+
+/// Dropped on the open-only zone: each opened in a tab as one dropped on a reader tab is
 /// (`App::open_path`, the window's own drop), nothing added to the library.
 fn open_files(s: &mut App, files: &[PathBuf]) {
     s.drop_hover = false;
     s.library.drop_at = None;
     s.library.drag = None;
     // As `files::is_pdf_file`, which the browser build doesn't have.
-    let opens = |f: &Path| crate::files::has_pdf_extension(&f.to_string_lossy()) || matches!(crate::files::probe(f), crate::files::Probe::Pdf) || super::reffile::named(f);
-    for f in files.iter().filter(|f| opens(f)) {
+    for f in files.iter().filter(|f| opens(f) || matches!(crate::files::probe(f), crate::files::Probe::Pdf)) {
         s.open_path(f.clone());
     }
 }
