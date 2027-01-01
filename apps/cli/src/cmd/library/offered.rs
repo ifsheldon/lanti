@@ -22,7 +22,7 @@ const OFFERED: &[&str] = &[
     // Measurements
     "takeoff", "scale", "measure",
     // Transform
-    "split", "merge", "pages", "rotate", "crop", "resize", "nup", "booklet", "margins", "watermarks", "header-footer", "greyscale", "pdfa", "compress", "optimize", "decrypt", "repair", "encrypt", "metadata", "layer", "attach", "dest", "page-labels", "viewer", "transition", "stamp", "link", "annotate", "number", "images-to-pdf", "create", "draw", "add-text", "add-image", "edit-image", "edit-text", "move-text", "edit-table", "replace", "replace-pages", "accessibility-repair", "scan", "redact", "sign", "certs",
+    "split", "merge", "pages", "rotate", "crop", "resize", "nup", "booklet", "margins", "watermarks", "header-footer", "greyscale", "convert", "pdfa", "compress", "optimize", "decrypt", "repair", "encrypt", "metadata", "layer", "attach", "dest", "page-labels", "viewer", "transition", "stamp", "link", "annotate", "number", "images-to-pdf", "create", "draw", "add-text", "add-image", "edit-image", "edit-text", "move-text", "edit-table", "replace", "replace-pages", "accessibility-repair", "scan", "redact", "sign", "certs",
     // Upstream's plugins, which the app has too (local packages of confined JavaScript and
     // shaders; they reach no network and call no model)
     "plugin",
@@ -40,9 +40,6 @@ const OFFERED: &[&str] = &[
 const NOT_OFFERED: &[&str] = &[
     // Lanti ships no MCP: agents use the command line.
     "mcp",
-    // Makes a PDF of other formats, and none is built in yet: it could only rewrite PDFs, which
-    // `optimize` does. Offered with the first format that comes.
-    "convert",
 ];
 
 /// Commands whose arguments point at a place or at content in one particular document (a page
