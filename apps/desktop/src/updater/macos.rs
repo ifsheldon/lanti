@@ -12,7 +12,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use super::{Method, Why};
+use super::{Applied, Method, Why};
 use crate::brand::{BUNDLE_ID, NAME};
 
 #[cfg(target_arch = "aarch64")]
@@ -190,7 +190,7 @@ fn swap(staged: &Staged) -> Result<(), String> {
 }
 
 /// At quit: swaps in the update, and with `relaunch` opens it once this process has gone.
-pub fn install(staged: &Staged, relaunch: bool) -> Result<bool, String> {
+pub fn install(staged: &Staged, relaunch: bool) -> Result<Applied, String> {
     swap(staged)?;
     if relaunch {
         Command::new("/bin/sh")
@@ -203,7 +203,7 @@ pub fn install(staged: &Staged, relaunch: bool) -> Result<bool, String> {
             .spawn()
             .map_err(|e| format!("can't open the updated app: {e}"))?;
     }
-    Ok(relaunch)
+    Ok(Applied::Installed { relaunched: relaunch })
 }
 
 #[cfg(test)]

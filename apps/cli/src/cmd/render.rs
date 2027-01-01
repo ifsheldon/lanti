@@ -1,9 +1,9 @@
 use crate::Global;
-use crate::input::{Common, Input};
+use crate::input::{Common, Input, parse_pages};
 use crate::out::{Fail, line, par_map, par_stream, print_json, r2, schema};
 use clap::{Args, ValueEnum};
 use reader_core::layers::LayerId;
-use reader_core::{Bitmap, CancelToken, Document, PageTheme, PixelRect, RenderRequest};
+use reader_core::{Bitmap, CancelToken, Document, PageTheme, PixelRect, Rect, RenderRequest};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::io::Write;
@@ -138,7 +138,7 @@ pub struct Rendered {
 fn parse_region(s: &str) -> Result<[f32; 4], Fail> {
     let v: Vec<f32> = s.split(',').map(|p| p.trim().parse::<f32>()).collect::<Result<_, _>>().map_err(|_| Fail::usage(format!("--region `{s}` is not x,y,w,h")))?;
     match v[..] {
-        [x, y, w, h] if w > 0.0 && h > 0.0 && x >= 0.0 && y >= 0.0 => Ok([x, y, w, h]),
+        [x, y, w, h] if [x, y, w, h].iter().all(|c| c.is_finite()) && w > 0.0 && h > 0.0 && x >= 0.0 && y >= 0.0 => Ok([x, y, w, h]),
         _ => Err(Fail::usage(format!("--region `{s}` is not x,y,w,h with a positive size"))),
     }
 }
@@ -306,16 +306,12 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
         input: std::sync::Arc<Input>,
         /// A library item's: its annotation file's annotations drawn, as the app shows them.
         library: Option<crate::cmd::library::annotations::draw::Drawn>,
+        /// The document to render: a library item's with its annotations on it.
+        doc: Document,
         pages: Vec<usize>,
         on_ids: Vec<LayerId>,
         off_ids: Vec<LayerId>,
         page_paths: Vec<String>,
-    }
-    impl Plan {
-        /// The document to render: a library item's with its annotations on it.
-        fn doc(&self) -> Result<&Document, Fail> {
-            self.library.as_ref().and_then(|l| l.doc.as_ref()).map_or_else(|| self.input.doc(), Ok)
-        }
     }
     let password = common.password.get()?;
     let mut plans: Vec<Plan> = Vec::new();
@@ -324,12 +320,16 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
         let plan = (|| -> Result<Plan, Fail> {
             let input = Input::open(name, password)?;
             let library = if a.no_library_annotations || a.no_annotations { None } else { crate::cmd::library::annotations::draw::drawn(&input, password)? };
-            let doc = match library.as_ref().and_then(|l| l.doc.as_ref()) {
+            let base = match library.as_ref().and_then(|l| l.doc.as_ref()) {
                 Some(d) => d,
                 None => input.doc()?,
             };
-            let pages = common.pages(&input)?;
-            let (on_ids, off_ids) = resolve_layers(doc, &a.layer_on, &a.layer_off, &input.name)?;
+            // Rendering page 1 alone does not need every later page laid out.
+            let fast_first = a.common.pages == "1" && base.page_count() > 0;
+            let settled = if fast_first { None } else { crate::input::settle_ref(base)? };
+            let doc = settled.as_ref().unwrap_or(base).clone();
+            let pages = parse_pages(&a.common.pages, doc.page_count(), false)?;
+            let (on_ids, off_ids) = resolve_layers(&doc, &a.layer_on, &a.layer_off, &input.name)?;
             let stem = stem(&input.name);
             let page_path = |o: &str, p: usize| o.replace("{page}", &(p + 1).to_string()).replace("{stem}", &stem);
             let mut page_paths = Vec::new();
@@ -353,7 +353,7 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
                     page_paths.push(path);
                 }
             }
-            Ok(Plan { input, library, pages, on_ids, off_ids, page_paths })
+            Ok(Plan { input, library, doc, pages, on_ids, off_ids, page_paths })
         })();
         match plan {
             Ok(plan) => {
@@ -390,7 +390,7 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
         req.theme = theme;
         req.background = bg;
         if let Some([x, y, w, h]) = region {
-            req = req.region(PixelRect::new((x * scale) as u32, (y * scale) as u32, (w * scale).ceil() as u32, (h * scale).ceil() as u32));
+            req = req.region(PixelRect::covering(Rect::from_xywh(x, y, w, h), scale));
             // One-shot region export renders a single crop per page and never reuses a list.
             req.display_list = false;
         }
@@ -435,7 +435,7 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
             let tiles = encode_sheet_png_with_bufs(out, layout, thumb_px, sheet_back, bufs, |sink| {
                 for plan in &plans {
                     let r = (|| -> Result<(), Fail> {
-                        let doc = plan.doc()?;
+                        let doc = &plan.doc;
                         let raster = plan_raster(plan);
                         let workers = if plan.pages.len() == 1 { 1 } else { g.threads };
                         let mut err: Option<Fail> = None;
@@ -479,7 +479,7 @@ pub fn run(a: &RenderArgs, g: &Global) -> Result<(), Fail> {
     } else {
         for plan in &plans {
             let r = (|| -> Result<(), Fail> {
-                let doc = plan.doc()?;
+                let doc = &plan.doc;
                 let raster = plan_raster(plan);
                 let results = par_map(&plan.pages, if plan.pages.len() == 1 { 1 } else { g.threads }, |&p| render_one(plan, doc, raster, p));
                 for r in results {

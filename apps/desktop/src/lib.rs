@@ -19,6 +19,7 @@ pub mod scan;
 pub mod arrange;
 pub mod background;
 pub mod boot;
+mod book_style;
 pub mod brand;
 pub mod chrome;
 pub mod commands;
@@ -109,10 +110,12 @@ pub mod print;
 pub mod reading;
 pub mod recents;
 pub mod recovery;
+pub mod rename;
 pub mod repair;
 pub mod rest;
 // A page's 3D viewport: its model, camera and the decode behind it.
 pub mod scene3d;
+pub mod search_sidebar;
 pub mod session;
 pub mod settings;
 #[cfg_attr(not(feature = "fs"), path = "web_sign.rs")]
@@ -158,6 +161,8 @@ pub mod whats_new;
 pub mod windows;
 #[cfg(test)]
 mod a11y_tests;
+#[cfg(all(test, feature = "fs"))]
+mod rename_tests;
 // The browser's files beside app_bg.wasm (i18n locales, standard fonts and cmaps): installed
 // before the first words are drawn.
 #[cfg(target_arch = "wasm32")]
@@ -313,6 +318,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     edit::redact::dialog(s, k, &mut layer);
     edit::dialogs(s, k, &mut layer);
     groups::dialog(s, k, &mut layer);
+    rename::dialog(s, k, &mut layer);
     print::dialog(s, k, &mut layer);
     signatures::dialog(s, k, &mut layer, cx.window_size(), insets, cx.is_reduced_motion());
     export::dialog(s, k, &mut layer);
@@ -330,7 +336,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     chrome::gotor_dialog(s, k, &mut layer);
     synctex::dialog(s, k, &mut layer);
     about::dialog(s, k, &mut layer);
-    whats_new::dialog(s, k, &mut layer);
+    whats_new::dialog(s, k, &mut layer, cx.window_width());
     library::hooks::dialogs(s, k, &mut layer, cx.window_size().0);
     // Connect OpenCode, as it goes (agents/connect.rs).
     agents::connect::dialog(s, k, cx.is_reduced_motion(), &mut layer);

@@ -189,12 +189,29 @@ fn png_at(w: u32, h: u32, rgba: &[u8], dpi: Option<[f32; 2]>) -> Option<Vec<u8>>
     Some(out)
 }
 
+/// Scale and covering pixel rectangle for [`render_rect`] and reading-mode region renders, keeping
+/// the longer side within Rune's `ImageAtlas::MAX_SIDE` (8192 px) even when a fractional origin
+/// rounds out by 1 px.
+pub(super) fn render_rect_params(r: Rect, scale: f32) -> (f32, reader_core::PixelRect) {
+    const MAX_SIDE: f32 = 8192.0;
+    let mut scale = scale.min(MAX_SIDE / r.width().max(r.height()).max(1.0)).max(0.5);
+    let mut region = reader_core::PixelRect::covering(r, scale);
+    while region.w.max(region.h) > MAX_SIDE as u32 {
+        let next = scale * (MAX_SIDE - 1.0) / region.w.max(region.h) as f32;
+        if !(next > 0.0 && next < scale) {
+            break;
+        }
+        scale = next;
+        region = reader_core::PixelRect::covering(r, scale);
+    }
+    (scale, region)
+}
+
 /// Page region `r` drawn `scale` times its page size (its longer side 8192 pixels at most).
 fn render_rect(doc: &Document, page: usize, r: Rect, scale: f32) -> Option<reader_core::Bitmap> {
-    let scale = scale.min(8192.0 / r.width().max(r.height()).max(1.0)).max(0.5);
-    let px = |v: f32| (v * scale).round().max(0.0) as u32;
+    let (scale, region) = render_rect_params(r, scale);
     let mut req = RenderRequest::page(page, scale).threads(std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(1).max(1)) as u16);
-    req.region = Some(reader_core::PixelRect { x: px(r.x0), y: px(r.y0), w: px(r.width()).max(1), h: px(r.height()).max(1) });
+    req.region = Some(region);
     doc.render_complete(&req, &CancelToken::new()).ok()
 }
 
@@ -510,8 +527,7 @@ pub fn page_image_png(doc: &Document, hit: &PageImageHit, scale: f32) -> Option<
         return png_at(width, height, &rgba(channels, &data), Some(dpi));
     }
     let r = Rect::new(hit.visible_bbox[0], hit.visible_bbox[1], hit.visible_bbox[2], hit.visible_bbox[3]);
-    let dpi_scale = hit.placement.dpi[0].max(hit.placement.dpi[1]) / 72.0;
-    let render_scale = dpi_scale.max(scale.max(1.0) * 2.0).max(300.0 / 72.0);
+    let render_scale = hit.pixels_per_unit.max(scale.max(1.0) * 2.0).max(300.0 / 72.0);
     let b = render_rect(doc, hit.page, r, render_scale)?;
     // `render_rect` may lower the scale: the bitmap's own width says what it was.
     png_at(b.width, b.height, &b.data, Some([b.width as f32 * 72.0 / r.width().max(1.0), b.height as f32 * 72.0 / r.height().max(1.0)]))
@@ -902,6 +918,10 @@ mod tests {
         let save_src = page_image_save_source(&doc, &hit);
         let saved = save_image_bytes(&doc, hit.page, Rect::new(hit.visible_bbox[0], hit.visible_bbox[1], hit.visible_bbox[2], hit.visible_bbox[3]), save_src).expect("saved jpeg");
         assert_eq!(saved, jpg);
+
+        // Fractional-origin region at the 8192 px atlas cap must step scale down rather than overflow to 8193 px.
+        let (_, capped) = render_rect_params(Rect::new(50.03125, 100.0, 562.03125, 500.0), 20.0);
+        assert!(capped.w <= 8192 && capped.h <= 8192, "render_rect exceeded MAX_SIDE: {capped:?}");
 
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }

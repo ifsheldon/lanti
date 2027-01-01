@@ -51,6 +51,14 @@ const EVERY: &[Setting] = &[
     Setting("reading.size", "0", "Reading mode's text size, in steps from -3 to 8."),
     Setting("reading.sans", "false", "A typeface without serifs."),
     Setting("reading.theme", "\"auto\"", "\"auto\", \"light\", \"sepia\" or \"dark\"."),
+    Setting("book.size", "12", "A book's text (EPUB): its size in points, from 9 to 24."),
+    Setting("book.font", "\"publisher\"", "\"publisher\" for the book's own typeface, \"serif\", \"sans\" or \"mono\"."),
+    Setting("book.spacing", "\"normal\"", "The space between lines: \"compact\", \"normal\" or \"relaxed\"."),
+    Setting("book.margins", "\"normal\"", "\"narrow\", \"normal\" or \"wide\"."),
+    Setting("book.align", "\"publisher\"", "\"publisher\" as the book has it, \"start\" or \"justify\"."),
+    Setting("book.hyphenate", "true", "Hyphenate words at the end of a line."),
+    Setting("book.styles", "true", "Keep the book's own colours and styles."),
+    Setting("formats.epub", "true", "Open EPUB books."),
     Setting("tabs.position", "\"top\"", "\"top\", \"bottom\", \"left\" or \"right\"."),
     Setting("tabs.title", "\"title\"", "What a paper's tab is called: its \"title\", its citation \"key\" or its \"file\" name."),
     Setting("toolbar.position", "\"top\"", "\"top\" or \"bottom\"."),
@@ -84,8 +92,8 @@ const EVERY: &[Setting] = &[
 ];
 
 /// Settings the file isn't given: only stable is published, so the channel isn't read (`updater`);
-/// and no format but PDF is built in yet, so there is none to turn off (`FormatRegistry`).
-const UNLISTED: &[&str] = &["updates.channel", "formats.epub", "formats.djvu", "formats.ofd"];
+/// and the formats that aren't built in yet, which there is nothing of to turn off (`FormatRegistry`).
+const UNLISTED: &[&str] = &["updates.channel", "formats.djvu", "formats.ofd"];
 
 const SHORTCUTS: &str = "Keyboard shortcuts on this platform: keys such as \"mod+shift+k\", or \"none\". \"mod\" is Cmd on macOS and\nCtrl elsewhere, and \"a, b\" gives two. For the same keys on every platform, move the line to a\n[shortcuts] table.";
 

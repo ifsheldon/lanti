@@ -85,6 +85,15 @@ const KNOWN: &[(&str, Kind)] = &[
     ("reading.size", Kind::Integer),
     ("reading.sans", Kind::Switch),
     ("reading.theme", Kind::Text),
+    // Reflowable books' reading appearance (src/book_style.rs): size in points, face, line
+    // spacing, margins, alignment, hyphenation and keeping the book's own styles.
+    ("book.size", Kind::Integer),
+    ("book.font", Kind::Text),
+    ("book.spacing", Kind::Text),
+    ("book.margins", Kind::Text),
+    ("book.align", Kind::Text),
+    ("book.hyphenate", Kind::Switch),
+    ("book.styles", Kind::Switch),
     ("tool-palette", Kind::Switch),
     ("toolbar.tools", Kind::List),
     ("toolbar.edit-tools", Kind::List),
@@ -329,6 +338,30 @@ pub fn set(key: &str, v: Option<impl Into<Value>>) {
     every::fill(&mut c.doc, &shortcuts);
     let v = v.map(Into::into).or_else(|| every::default(&c.doc, key));
     apply_set(&mut c.doc, key, v);
+    save(&mut c);
+}
+
+/// [`set`] for several keys, saving the file once.
+pub fn set_many(entries: &[(&str, Option<Value>)]) {
+    let put = |doc: &mut DocumentMut| {
+        for (key, v) in entries {
+            let v = v.clone().or_else(|| every::default(doc, key));
+            apply_set(doc, key, v);
+        }
+    };
+    #[cfg(test)]
+    if TEST_CONFIG.with(|cell| cell.borrow().is_some()) {
+        TEST_CONFIG.with(|cell| {
+            if let Some(c) = cell.borrow_mut().as_mut() {
+                put(&mut c.doc);
+            }
+        });
+        return;
+    }
+    let shortcuts = every::shortcuts();
+    let Some(mut c) = current() else { return };
+    every::fill(&mut c.doc, &shortcuts);
+    put(&mut c.doc);
     save(&mut c);
 }
 

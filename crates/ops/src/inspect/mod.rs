@@ -623,6 +623,64 @@ pub(crate) fn page_transform(p: &Page<'_>) -> Affine {
     p.initial_transform(true).to_kurbo()
 }
 
+/// The page transform leaves lengths in user units. Only physical measurements need
+/// the page's points per unit, with the same bounds as print layout.
+pub(crate) fn page_user_unit(p: &Page<'_>) -> f64 {
+    p.raw().get::<f64>(b"UserUnit").filter(|&u| u > 0.0 && u <= 75_000.0).unwrap_or(1.0)
+}
+
+/// Rescale a column vector `(x, y)` of a transform so neither its length nor its unit
+/// direction can overflow or underflow `f64`.
+fn axis_len_scaled(x: f64, y: f64) -> Option<(f64, f64)> {
+    let m = x.abs().max(y.abs());
+    (m > 0.0 && m.is_finite()).then(|| (m, (x / m).hypot(y / m)))
+}
+
+/// The interpreter maps one pixel along each image axis to a vector in page space.
+/// Use its length directly, before rounding the corners for display and hit testing.
+pub(crate) fn image_pixels_per_unit(t: Affine) -> [f64; 2] {
+    let [a, b, c, d, _, _] = t.as_coeffs();
+    [(a, b), (c, d)].map(|(x, y)| match axis_len_scaled(x, y) {
+        Some((m, norm)) => (1.0 / m) / norm,
+        None => 0.0,
+    })
+}
+
+/// Physical image resolution in pixels per inch along each axis, avoiding intermediate
+/// overflow when `user_unit < 1.0` or when axis vectors approach `f64::MAX`.
+pub(crate) fn image_dpi(t: Affine, user_unit: f64) -> [f64; 2] {
+    let [a, b, c, d, _, _] = t.as_coeffs();
+    [(a, b), (c, d)].map(|(x, y)| match axis_len_scaled(x, y) {
+        Some((m, norm)) if user_unit < 1.0 => (72.0 / (m * user_unit)) / norm,
+        Some((m, norm)) => ((72.0 / user_unit) / m) / norm,
+        None => 0.0,
+    })
+}
+
+/// True when the image transform spans a non-degenerate parallelogram, independent
+/// of overall scale so extreme coordinates cannot overflow or underflow the determinant.
+pub(crate) fn transform_has_area(t: Affine) -> bool {
+    let unit = |x: f64, y: f64| {
+        axis_len_scaled(x, y).map(|(m, norm)| {
+            let (ux, uy) = (x / m, y / m);
+            (ux / norm, uy / norm)
+        })
+    };
+    let [a, b, c, d, _, _] = t.as_coeffs();
+    matches!((unit(a, b), unit(c, d)), (Some((ux, uy)), Some((vx, vy))) if (ux * vy - uy * vx).abs() > 8.0 * f64::EPSILON)
+}
+
+/// A large UserUnit can put a real drawing below 0.01 dpi. Rounding it to zero
+/// would make compression skip it when choosing the resolution of a shared image.
+pub(crate) fn round_dpi(dpi: f64) -> f64 {
+    // Tiny units or transforms can overflow the placement's f32. Use the same
+    // numeric sentinel as a collapsed axis to keep the JSON field a number.
+    if dpi <= 0.0 || !(dpi as f32).is_finite() {
+        return 0.0;
+    }
+    if dpi < 0.01 { dpi } else { (dpi * 100.0).round() / 100.0 }
+}
+
 pub(crate) fn apply(t: Affine, x: f64, y: f64) -> Point {
     let q = t * kurbo::Point::new(x, y);
     Point::new(q.x as f32, q.y as f32)
@@ -635,6 +693,57 @@ pub(crate) fn user_rect(t: Affine, r: [f64; 4]) -> Rect {
         out.add_point(apply(t, x, y));
     }
     out
+}
+
+/// Normalized page-space `(left, top)` of a `/FitR [left bottom right top]` destination under `t`.
+/// Transforming all available corners normalizes reversed vertical or horizontal coordinates as
+/// well as rotated pages and non-zero crop origins.
+pub(crate) fn fitr_bounds(t: Affine, left: Option<f64>, bottom: Option<f64>, right: Option<f64>, top: Option<f64>) -> (Option<f64>, Option<f64>) {
+    let mut xs = [0.0; 2];
+    let mut nx = 0;
+    if let Some(x) = left.filter(|v| v.is_finite()) {
+        xs[nx] = x;
+        nx += 1;
+    }
+    if let Some(x) = right.filter(|v| v.is_finite()) {
+        xs[nx] = x;
+        nx += 1;
+    }
+    let mut ys = [0.0; 2];
+    let mut ny = 0;
+    if let Some(y) = bottom.filter(|v| v.is_finite()) {
+        ys[ny] = y;
+        ny += 1;
+    }
+    if let Some(y) = top.filter(|v| v.is_finite()) {
+        ys[ny] = y;
+        ny += 1;
+    }
+    if nx == 0 && ny == 0 {
+        return (None, None);
+    }
+    let [a, b, c, d, _, _] = t.as_coeffs();
+    // Require both endpoints of every user-space axis that contributes to a page-space axis:
+    // otherwise a single surviving `bottom` or `right` edge would be promoted to `top` or `left`.
+    let have_x = (a.abs() <= 1e-12 || nx == 2) && (c.abs() <= 1e-12 || ny == 2);
+    let have_y = (b.abs() <= 1e-12 || nx == 2) && (d.abs() <= 1e-12 || ny == 2);
+    if !have_x && !have_y {
+        return (None, None);
+    }
+    let x_vals = if nx == 2 { &xs[..2] } else { &[0.0][..] };
+    let y_vals = if ny == 2 { &ys[..2] } else { &[0.0][..] };
+    let (mut min_x, mut min_y) = (f64::INFINITY, f64::INFINITY);
+    for &x in x_vals {
+        for &y in y_vals {
+            let p = t * kurbo::Point::new(x, y);
+            if !(p.x.is_finite() && p.y.is_finite()) {
+                return (None, None);
+            }
+            min_x = min_x.min(p.x);
+            min_y = min_y.min(p.y);
+        }
+    }
+    (have_x.then_some(min_x), have_y.then_some(min_y))
 }
 
 pub(crate) fn rect_of(d: &Dict<'_>, key: &[u8]) -> Option<[f64; 4]> {

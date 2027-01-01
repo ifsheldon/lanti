@@ -572,6 +572,53 @@ fn horizontal_new_tab_button(k: &Kit, bar_h: f32, top_inset: f32) -> El {
         .preserve_focus_on_press(true)
 }
 
+/// Makes an active tab's filename open the Rename dialog on a clean click without drag, while
+/// keeping along-axis reorder (claimed by the enclosing `TabStrip` slot) and cross-axis tear-out
+/// into Split View working. Hidden from the accessibility tree so screen readers keep one `tab`
+/// node; `File ▸ Rename…`, the tab context menu and the command palette provide keyboard and
+/// screen-reader access.
+fn rename_title_trigger(el: El, tab_id: u64, vertical: bool) -> El {
+    el.key(format!("tab-title-{tab_id}"))
+        .focusable(false)
+        .no_focus_ring()
+        .a11y_hidden()
+        .click_slop(4.0)
+        // Declare the cross-axis so the enclosing tab slot (`claims_drag_axis(!vertical)`) still
+        // claims along-axis drags to reorder (and group-drop when tab groups exist).
+        .claims_drag_axis(vertical)
+        .drag_threshold(5.0)
+        .on_drag(move |s: &mut App, d: &mut rune::Drag, tx: &mut Tx| {
+            if !s.tab_groups.is_empty() {
+                crate::rail::drag_tab(s, tab_id, d, tx);
+                return;
+            }
+            match d.phase {
+            rune::Phase::Down => tx.live_only(),
+            rune::Phase::Move => {
+                let across = if vertical { d.dx.abs() } else { d.dy.abs() };
+                let torn = across > 20.0;
+                if torn || s.split_drop.is_some() {
+                    crate::split::tear_move(s, d.window_point(), torn);
+                } else {
+                    tx.live_only();
+                }
+            }
+            rune::Phase::Up => {
+                if d.cancelled() {
+                    s.split_drop = None;
+                } else if s.split_drop.is_some() {
+                    crate::split::tear_out(s, &tab_id.to_string(), Some(d.window_point()));
+                } else {
+                    tx.live_only();
+                }
+            }
+            }
+        })
+        .on_press(move |s: &mut App, tx: &mut Tx| {
+            crate::rename::open_for_tab(s, tab_id, tx);
+        })
+}
+
 /// Visual 28 pt horizontal tab pill pinned at `top_inset` inside a full-height `t-{id}` slot so
 /// clicks, hover, middle-clicks, context menus and drag-reorder work from the top edge (`y = 0`)
 /// without altering the calm 28 pt pill appearance.
@@ -583,6 +630,8 @@ fn horizontal_tab_pill(
     status: Option<TabItemStatus>,
     density: TabDensity,
     active: bool,
+    // The document's tab whose Rename a click on the title opens.
+    rename: Option<u64>,
     grouped: bool,
     in_pair: bool,
     lifted: bool,
@@ -711,6 +760,13 @@ fn horizontal_tab_pill(
                 .group_opacity(0.0, 1.0)
                 .child(make_label().truncate_fade_width(0.0));
             row().key("title").grow(1.0).shrink().min_w(0.0).child(rest).child(hovered)
+        };
+        let title_el = if let Some(tab_id) = rename.filter(|_| density != TabDensity::Compact) {
+            // Wrap at full pill height (28 pt) so the hit target meets accessibility minimums
+            // while keeping the inner title's own height and pinned hover fade unchanged.
+            rename_title_trigger(row().h_full().grow(1.0).shrink().min_w(0.0).center_y().child(title_el), tab_id, false)
+        } else {
+            title_el
         };
         pill = pill.child(title_el);
     }
@@ -902,7 +958,7 @@ pub(crate) fn horizontal_strip(s: &App, k: &Kit, strip_w: Option<f32>, bar_h: f3
                     e = e.child(horizontal_separator(prev, sep_color, top_inset));
                 }
                 e.child(horizontal_tab_pill(
-                    &tab.id, !tab.pinned, &tab.name, tab.status, density, is_active, false, false, lifted, torn, false, touch, None, None, Some(mark), top_inset, lock_w, k,
+                    &tab.id, !tab.pinned, &tab.name, tab.status, density, is_active, None, false, false, lifted, torn, false, touch, None, None, Some(mark), top_inset, lock_w, k,
                 ))
             })
     }).collect();
@@ -910,6 +966,7 @@ pub(crate) fn horizontal_strip(s: &App, k: &Kit, strip_w: Option<f32>, bar_h: f3
         let status = tab_status(tab);
         let tab_id = tab.id;
         let is_active = active_id == Some(tab_id);
+        let rename = (is_active && !s.settings.open && crate::rename::can_rename_tab(s, tab)).then_some(tab_id);
         let grouped = paired == Some(tab_id);
         let in_pair = grouped || (paired.is_some() && is_active);
         let has_group_header = tab.group.is_some_and(|gid| prev_group != Some(gid) && s.tab_groups.iter().any(|g| g.id == gid));
@@ -968,6 +1025,7 @@ pub(crate) fn horizontal_strip(s: &App, k: &Kit, strip_w: Option<f32>, bar_h: f3
                     status,
                     density,
                     is_active,
+                    rename,
                     grouped,
                     in_pair,
                     lifted,
@@ -1072,10 +1130,17 @@ pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, comp
                     let mut e = e.label(tab.name().to_string());
                     if !compact {
                         let (left, right) = (32.0, 26.0);
-                        let label = text(label.to_owned()).font(k.ty.ui_compact).color(if s.tab().is_some_and(|t| t.id == tab_id) { c.text_strong } else { c.text_base }).w_full().a11y_hidden();
+                        let is_active = s.tab().is_some_and(|t| t.id == tab_id);
+                        let label = text(label.to_owned()).font(k.ty.ui_compact).color(if is_active { c.text_strong } else { c.text_base }).w_full().a11y_hidden();
                         // A file's name tells most at both ends, a paper's title at its start.
                         let label = if tab.name() == tab.title { label.truncate_middle() } else { label.truncate() };
-                        e = e.child(row().pin(Some(left), Some(0.0), Some(right), Some(0.0)).center_y().child(label));
+                        let title_row = row().pin(Some(left), Some(0.0), Some(right), Some(0.0)).center_y().child(label);
+                        let title_row = if is_active && !s.settings.open && crate::rename::can_rename_tab(s, tab) {
+                            rename_title_trigger(title_row, tab_id, true)
+                        } else {
+                            title_row
+                        };
+                        e = e.child(title_row);
                     }
                     e
                 } else { e };
@@ -1213,6 +1278,7 @@ fn tab_menu(s: &mut App, id: u64, p: PointerPress, _tx: &mut Tx) {
     let muted = crate::media::tab_muted(s, id);
     // An untitled document lives only in the cache: nothing on disk to open again.
     let can_duplicate = s.tabs[i].doc.is_some() && !s.tabs[i].edit.untitled;
+    let can_rename = crate::rename::can_rename_tab(s, &s.tabs[i]);
     let rows = Rows::new()
         .item(Item::new("close", t::close_tab()).icon(&ic::CLOSE).shortcut_of("close-tab"))
         .item_if(n > 1, Item::new("others", t::close_other_tabs()))
@@ -1226,7 +1292,8 @@ fn tab_menu(s: &mut App, id: u64, p: PointerPress, _tx: &mut Tx) {
         )
         .item_if(other, Item::new("split", t::open_in_split_view()).icon(&ic::SPLIT))
         .item_if(other, Item::new("compare", t::compare_with_current_tab()).icon(&ic::OUTLINE_PAIR))
-        // A file on disk to show; the browser's are held in the page.
+        // A file on disk to rename or show; the browser's are held in the page (docs/plans.md).
+        .item_if(can_rename, Item::new("rename", t::rename_file()).icon(&ic::EDIT))
         .item_if(cfg!(feature = "fs") && !s.tabs[i].start, Item::new("reveal", reveal).icon(&ic::FOLDER));
     #[cfg(all(feature = "agents", not(feature = "mas")))]
     let rows = if let Some(c) = crate::commands::by_id("ask-opencode").filter(|_| crate::agents::handoff::for_tab(&s.tabs[i])) {
@@ -1273,6 +1340,10 @@ fn tab_menu(s: &mut App, id: u64, p: PointerPress, _tx: &mut Tx) {
             }
             ("compare", Some(_)) => {
                 crate::split::compare_tab(s, id);
+                Vec::new()
+            }
+            ("rename", Some(_)) => {
+                crate::rename::open_for_tab(s, id, tx);
                 Vec::new()
             }
             ("reveal", Some(i)) => {
@@ -1442,14 +1513,14 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
         }
         // Reading mode, beside where the pages are (hidden while the revision overlay replaces the pages).
         let overlaying = crate::overlay::active(s);
-        if !narrow && !overlaying {
+        if !narrow && !overlaying && !caps.is_reflowable() {
             lead = lead.child(crate::reading::view::toggle(s, tk, crate::tools::labels(s, tk)));
         }
         // Undo and Redo, each only while there's a step to take (no greyed-out buttons). They live
         // at the leading end of the left flex spacer (mirroring `width_btn` on the right) so they
         // leave no blank gap on clean documents and don't shift the centered tool group when they
         // appear; with only Redo left, Undo's place stays so Redo never slides under the pointer.
-        let reading = tab.reading.on;
+        let reading = tab.reading.on && !caps.is_reflowable();
         if !reading && editable {
             use reader_view_core::icons;
 
@@ -1542,6 +1613,9 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
             }));
         }
         if !overlaying {
+            if caps.is_reflowable() && !reading {
+                trail = trail.child(crate::book_style::button(s, tk));
+            }
             trail = trail
                 .child(
                     tool(&ic::MAGNIFYING_GLASS, t::find(), crate::keymap::label("find"))
@@ -1936,6 +2010,22 @@ pub fn find_bar(s: &App, k: &Kit) -> Option<El> {
         let side = ck.metrics.icon_button.unwrap_or_else(|| rune_kit::IconButtonMetrics::kit(ck)).get(ControlSize::Regular).size;
         vec![el().w(side), el().w(side)]
     };
+    let show_all = (!tab.reading.on).then(|| {
+        if hits {
+            IconButton::new(&ic::BULLET_LIST)
+                .variant(IconButtonVariant::GhostMuted)
+                .pressed(crate::search_sidebar::visible(s))
+                .help(t::mobile_show_matches())
+                .shortcut(crate::keymap::label("search-sidebar"))
+                .on_press(crate::search_sidebar::toggle_from_find)
+                .build(ck)
+                .key("find-show-all")
+                .preserve_focus_on_press(true)
+        } else {
+            let side = ck.metrics.icon_button.unwrap_or_else(|| rune_kit::IconButtonMetrics::kit(ck)).get(ControlSize::Regular).size;
+            el().w(side)
+        }
+    });
     let find = row()
         .h(32.0)
         .pl(if chevron.is_some() { 4.0 } else { 10.0 })
@@ -1957,6 +2047,7 @@ pub fn find_bar(s: &App, k: &Kit) -> Option<El> {
         })
         .children(recognise)
         .children(steps)
+        .children(show_all)
         .child(
             IconButton::new(&ic::XMARK_SMALL)
                 .variant(IconButtonVariant::GhostMuted)
@@ -2515,6 +2606,10 @@ fn sidebar_at(s: &App, k: &Kit, dark: bool, side_w: f32) -> Option<El> {
     if crate::edit::tool_palette::shows(s) {
         return Some(crate::edit::sidebar(s, k, dark, Some(crate::edit::tool_palette::panel(s, k, side_w)), side_w));
     }
+    // The document's search results.
+    if crate::search_sidebar::shows(s) {
+        return Some(crate::edit::sidebar(s, k, dark, Some(crate::search_sidebar::panel(s, k, dark)), side_w));
+    }
     if !crate::edit::shows_outline(s) {
         return Some(crate::edit::sidebar(s, k, dark, None, side_w));
     }
@@ -3021,7 +3116,11 @@ impl Failure {
             crate::files::Probe::Denied => Failure::Denied,
             crate::files::Probe::Folder => Failure::Folder,
             crate::files::Probe::Empty => Failure::Empty,
-            crate::files::Probe::NotPdf => Failure::NotPdf,
+            crate::files::Probe::NotPdf => path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .and_then(crate::files::registered_format_for_name)
+                .map_or(Failure::NotPdf, |meta| Failure::DamagedFormat(Some(meta.id))),
             crate::files::Probe::Unreadable => Failure::Unreadable,
             crate::files::Probe::Pdf if error.starts_with("io:") => Failure::Unreadable,
             crate::files::Probe::Pdf if error.starts_with("truncated:") => Failure::Truncated,

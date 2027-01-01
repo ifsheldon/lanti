@@ -17,7 +17,7 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use super::{Method, Why};
+use super::{Applied, Method, Why};
 use crate::brand::BUNDLE_ID;
 
 /// The release's per-user setup (`release-manifest.sh`): what an install downloads, and the target
@@ -152,12 +152,16 @@ pub fn discard(staged: &Staged) {
     }
 }
 
+fn setup_log(staged: &Staged) -> PathBuf {
+    staged.setup.with_file_name("setup.log")
+}
+
 /// The setup's command: protocol-2 setups wait for `pid`, report errors natively and relay
 /// `--relaunch` and `stay`; older setups do not.
 fn install_command(staged: &Staged, relaunch: bool, stay: bool, pid: u32, language: &str) -> Command {
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
     let mut c = Command::new(&staged.setup);
-    let log = staged.setup.with_file_name("setup.log");
+    let log = setup_log(staged);
     if staged.native_update {
         c.arg("--silent")
             .arg("--dir")
@@ -197,15 +201,16 @@ fn install_command(staged: &Staged, relaunch: bool, stay: bool, pid: u32, langua
 /// with `relaunch` opens the app again, or else what stays of it in the background, if it should.
 /// Its working folder is the temporary one: the setup renames the install folder, which a process
 /// working in it would hold (the Start menu's shortcut starts the app there).
-pub fn install(staged: &Staged, relaunch: bool) -> Result<bool, String> {
+pub fn install(staged: &Staged, relaunch: bool) -> Result<Applied, String> {
     let title = reader_i18n::t::setup_title(crate::brand::NAME);
     let stay = staged.native_update && crate::library::hooks::stays(relaunch);
+    let log = setup_log(staged);
     let mut c = install_command(staged, relaunch, stay, std::process::id(), reader_i18n::Language::current().tag());
     let started = c.spawn();
     if started.is_ok() && stay {
         crate::library::hooks::stays_after_update();
     }
-    started.map(|_| relaunch && staged.native_update).map_err(|e| {
+    started.map(|_| Applied::HandedOff { relaunched: relaunch && staged.native_update, setup_log: log }).map_err(|e| {
         use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW};
         use windows::core::HSTRING;
         // SAFETY: both strings live through the synchronous dialog; the app window is closing.
@@ -245,7 +250,8 @@ mod tests {
             root: PathBuf::from(r"C:\Users\me\AppData\Local\Programs\App"),
             native_update: true,
         };
-        let log = staged.setup.with_file_name("setup.log");
+        let log = setup_log(&staged);
+        assert_eq!(log, staged.setup.with_file_name("setup.log"));
         for relaunch in [false, true] {
             let c = install_command(&staged, relaunch, false, pid, language);
             assert_eq!(c.get_program(), staged.setup.as_os_str());

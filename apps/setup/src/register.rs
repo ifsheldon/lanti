@@ -1,8 +1,8 @@
 //! What makes the install the user's app: the Start menu shortcut, the Apps & features entry
-//! (whose uninstall runs `uninstall.exe`), the CLI's folder on the user's PATH, and PDF files and
-//! the files that are references (`lanti_default_app::REFERENCES`): "Open with" and a capable handler
-//! in Default apps (`RegisteredApplications`). Nothing is made the default: Windows leaves that to the
-//! user, and the app offers it.
+//! (whose uninstall runs `uninstall.exe`), the CLI's folder on the user's PATH, and PDF files, EPUB
+//! files and the files that are references (`lanti_default_app::REFERENCES`): "Open with" and a
+//! capable handler in Default apps (`RegisteredApplications`). Nothing is made the default: Windows
+//! leaves that to the user, and the app offers it.
 // Shell links, known folders and the environment broadcast are COM and Win32; each block says
 // what it relies on.
 #![allow(unsafe_code)]
@@ -129,6 +129,10 @@ fn register_class(class: &str, name: &str, icon: &str, exe: &Path) -> windows::c
     CURRENT_USER.create(&key)?.set_string("", name)?;
     CURRENT_USER.create(format!(r"{key}\DefaultIcon"))?.set_string("", icon)?;
     CURRENT_USER.create(format!(r"{key}\shell\open\command"))?.set_string("", open_command(exe))
+}
+
+fn epub_progid() -> String {
+    format!("{ID}.epub")
 }
 
 fn shortcut_name() -> String {
@@ -285,10 +289,13 @@ pub fn register(root: &Path) -> Result<(), String> {
         key.set_u32(name, value).map_err(r)?;
     }
     add_to_path(&root.join("bin")).map_err(r)?;
-    // PDF files: "Open with", and a capable handler Default apps lists.
+    // PDF and EPUB files: "Open with", and capable handlers Default apps lists.
     let path = exe.display().to_string();
-    register_class(&progid(), "PDF document", &default_icon_value(&path), &exe).map_err(r)?;
+    let icon = default_icon_value(&path);
+    register_class(&progid(), "PDF document", &icon, &exe).map_err(r)?;
     CURRENT_USER.create(r"Software\Classes\.pdf\OpenWithProgids").and_then(|k| k.set_string(progid(), "")).map_err(r)?;
+    register_class(&epub_progid(), "EPUB publication", &icon, &exe).map_err(r)?;
+    CURRENT_USER.create(r"Software\Classes\.epub\OpenWithProgids").and_then(|k| k.set_string(epub_progid(), "")).map_err(r)?;
     register_class(&references(), "Reference file", &format!("\"{path}\",0"), &exe).map_err(r)?;
     for kind in &lanti_default_app::REFERENCES {
         CURRENT_USER.create(format!(r"Software\Classes\.{}\OpenWithProgids", kind.ext)).and_then(|k| k.set_string(references(), "")).map_err(r)?;
@@ -304,6 +311,7 @@ pub fn register(root: &Path) -> Result<(), String> {
     k.set_string("ApplicationDescription", reader_i18n::t::setup_tagline()).map_err(r)?;
     let files = CURRENT_USER.create(format!(r"{caps}\FileAssociations")).map_err(r)?;
     files.set_string(".pdf", progid()).map_err(r)?;
+    files.set_string(".epub", epub_progid()).map_err(r)?;
     for kind in &lanti_default_app::REFERENCES {
         files.set_string(format!(".{}", kind.ext), references()).map_err(r)?;
     }
@@ -359,12 +367,15 @@ pub fn unregister(root: &Path) -> Vec<String> {
             note("Shell handlers", Err(e));
         }
     }
-    note("PDF files", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{}", progid()))));
     note("Reference files", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{}", references()))));
     note("Links", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{SCHEME}"))));
     // What the app's Settings had started at login (`library/resident.rs`).
     note("Start at login", CURRENT_USER.create(r"Software\Microsoft\Windows\CurrentVersion\Run").map_or(Ok(()), |k| gone(k.remove_value(ID))));
-    note("Open with", CURRENT_USER.create(r"Software\Classes\.pdf\OpenWithProgids").map_or(Ok(()), |k| gone(k.remove_value(progid()))));
+    for (what, ext, pid) in [("PDF files", ".pdf", progid()), ("EPUB files", ".epub", epub_progid())] {
+        note(what, gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{pid}"))));
+        let key = format!(r"Software\Classes\{ext}\OpenWithProgids");
+        note("Open with", gone(CURRENT_USER.options().read().write().open(&key).and_then(|k| k.remove_value(pid.as_str()))));
+    }
     for kind in &lanti_default_app::REFERENCES {
         note("Open with", CURRENT_USER.create(format!(r"Software\Classes\.{}\OpenWithProgids", kind.ext)).map_or(Ok(()), |k| gone(k.remove_value(references()))));
     }
@@ -456,7 +467,7 @@ fn make_shortcut(path: &Path, target: &Path, workdir: &Path) -> Result<(), Strin
     Ok(())
 }
 
-/// PDF files' open command: the file after `--`, so a name starting with `-` isn't an option.
+/// PDF and EPUB files' open command: the file after `--`, so a name starting with `-` isn't an option.
 fn open_command(exe: &Path) -> String {
     format!("\"{}\" -- \"%1\"", exe.display())
 }

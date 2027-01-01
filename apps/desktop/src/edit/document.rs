@@ -229,9 +229,23 @@ pub fn password(path: &Path) -> Option<String> {
 }
 
 /// A password the person gave an agent's request: remembered as if typed to open it.
-#[cfg(all(feature = "agents", not(feature = "mas")))]
+#[cfg(any(test, all(feature = "agents", not(feature = "mas"))))]
 pub(crate) fn remember_password(path: &Path, pw: String) {
     set_password(path, Some(pw));
+}
+
+/// Move a remembered session password when a file is renamed in place.
+#[cfg(feature = "fs")]
+pub(crate) fn move_password(from: &Path, to: &Path) {
+    if from == to {
+        return;
+    }
+    let mut m = PASSWORDS.lock().unwrap();
+    if let Some(map) = m.as_mut()
+        && let Some(pw) = map.remove(from)
+    {
+        map.insert(to.to_path_buf(), pw);
+    }
 }
 
 fn set_password(path: &Path, pw: Option<String>) {

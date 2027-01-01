@@ -19,7 +19,7 @@ use std::process::{Command, Stdio};
 
 use reader_release::cli;
 
-use super::{Method, Why};
+use super::{Applied, Method, Why};
 
 #[cfg(target_arch = "x86_64")]
 pub const TARGET: &str = "linux-x64";
@@ -160,13 +160,13 @@ pub fn remove_superseded(_: &Staged) {}
 pub fn discard(_: &Staged) {}
 
 /// At quit: installs the update, and with `relaunch` starts it once this process has gone.
-pub fn install(staged: &Staged, relaunch: bool) -> Result<bool, String> {
+pub fn install(staged: &Staged, relaunch: bool) -> Result<Applied, String> {
     activate(staged)?;
     if let Some(data) = crate::app::app_dirs().and_then(|d| d.data().parent().map(Path::to_path_buf)) {
         super::launcher::renew(&staged.unpacked, &staged.root, &data);
     }
     if !relaunch {
-        return Ok(relaunch);
+        return Ok(Applied::Installed { relaunched: false });
     }
     use std::os::unix::process::CommandExt;
     Command::new("/bin/sh")
@@ -178,6 +178,6 @@ pub fn install(staged: &Staged, relaunch: bool) -> Result<bool, String> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map(|_| relaunch)
+        .map(|_| Applied::Installed { relaunched: relaunch })
         .map_err(|e| format!("can't start the updated app: {e}"))
 }

@@ -164,6 +164,11 @@ fn render_formats() {
     assert_eq!(sheet["sheet"]["tiles"].as_array().unwrap().len(), 3);
     let o = run(&["render", f, "-p", "1", "--background", "transparent", "--scale", "0.5", "-o", "-"]);
     assert!(o.stdout.starts_with(b"\x89PNG"));
+    // A fractional-origin region at 90 dpi (1.25x) must cover ceil((x + w) * scale) and
+    // ceil((y + h) * scale) rather than floor(x * scale) + ceil(w * scale), which clips 1 px.
+    let reg = json(&["render", f, "-p", "1", "--dpi", "90", "--region", "204.5,100.5,204.5,100.5", "-o", s(&d.join("reg.png"))]);
+    assert_eq!(reg["outputs"][0]["width"], 257);
+    assert_eq!(reg["outputs"][0]["height"], 127);
 }
 
 #[test]
@@ -1048,4 +1053,232 @@ fn text_lookups_through_cli_paths() {
     assert_eq!(changes[1]["op"], "replace");
     assert_eq!(changes[1]["a"]["lines"], serde_json::json!(["hyphen-"]));
     assert_eq!(changes[1]["b"]["lines"], serde_json::json!(["hyphenated-"]));
+}
+
+#[test]
+fn stream_trailing_space_and_unreadable_object_cli_end_to_end() {
+    let d = tmp("stream-space-cli");
+    let make_pdf = |sep: &[u8], label: &str| -> Vec<u8> {
+        let body = format!("BT /F1 24 Tf 40 90 Td ({label}) Tj ET");
+        let mut stm = format!("<< /Length {} >>\nstream", body.len()).into_bytes();
+        stm.extend_from_slice(sep);
+        stm.extend_from_slice(body.as_bytes());
+        stm.extend_from_slice(b"\nendstream");
+        pdf_bytes(&[
+            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".to_vec(),
+            stm,
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec(),
+        ])
+    };
+
+    // 1. Space after `stream` keyword: text, repair, convert, and merge all preserve content.
+    let space = d.join("space.pdf");
+    let other = d.join("other.pdf");
+    std::fs::write(&space, make_pdf(b" \n", "Hello")).unwrap();
+    std::fs::write(&other, make_pdf(b"\n", "Other")).unwrap();
+
+    assert!(ok(&["text", s(&space)]).contains("Hello"));
+    let check_ok = run(&["repair", s(&space), "--check"]);
+    assert_eq!(check_ok.status.code(), Some(0), "{}", String::from_utf8_lossy(&check_ok.stdout));
+    assert!(String::from_utf8_lossy(&check_ok.stdout).contains("damaged:   no"));
+
+    let repaired = d.join("repaired.pdf");
+    ok(&["repair", s(&space), "-o", s(&repaired)]);
+    assert!(ok(&["text", s(&repaired)]).contains("Hello"));
+
+    let converted = d.join("converted.pdf");
+    ok(&["convert", s(&space), "-o", s(&converted)]);
+    assert!(ok(&["text", s(&converted)]).contains("Hello"));
+
+    let merged = d.join("merged.pdf");
+    ok(&["merge", s(&space), s(&other), "-o", s(&merged)]);
+    let merged_text = ok(&["text", s(&merged)]);
+    assert!(merged_text.contains("Hello") && merged_text.contains("Other"), "{merged_text:?}");
+
+    // 2. Genuinely unreadable referenced stream in xref: repair --check exits 1 and flags damaged;
+    // repair -o, repair --in-place, convert, and merge all refuse instead of dropping content.
+    let broken = d.join("broken.pdf");
+    let broken_bytes = make_pdf(b"BAD", "Secret");
+    std::fs::write(&broken, &broken_bytes).unwrap();
+
+    let check_bad = run(&["repair", s(&broken), "--check"]);
+    assert_eq!(check_bad.status.code(), Some(1), "stdout: {} stderr: {}", String::from_utf8_lossy(&check_bad.stdout), String::from_utf8_lossy(&check_bad.stderr));
+    let check_out = String::from_utf8_lossy(&check_bad.stdout);
+    assert!(check_out.contains("damaged:   yes"), "{check_out}");
+    assert!(check_out.contains("lost:      1 object(s) referred to but not readable"), "{check_out}");
+
+    let bad_repaired = d.join("bad-repaired.pdf");
+    let rep_out = run(&["repair", s(&broken), "-o", s(&bad_repaired)]);
+    assert_eq!(rep_out.status.code(), Some(4), "repair -o must refuse dropping unreadable object: {}", String::from_utf8_lossy(&rep_out.stderr));
+    assert!(String::from_utf8_lossy(&rep_out.stderr).contains("4 0 R"), "{}", String::from_utf8_lossy(&rep_out.stderr));
+    assert!(!bad_repaired.exists(), "refused repair -o must not write output");
+
+    let ip_out = run(&["repair", s(&broken), "--in-place"]);
+    assert_eq!(ip_out.status.code(), Some(4), "repair --in-place must refuse dropping unreadable object: {}", String::from_utf8_lossy(&ip_out.stderr));
+    assert_eq!(std::fs::read(&broken).unwrap(), broken_bytes, "repair --in-place must leave input untouched");
+
+    let bad_conv = d.join("bad-converted.pdf");
+    let conv_out = run(&["convert", s(&broken), "-o", s(&bad_conv)]);
+    assert_eq!(conv_out.status.code(), Some(4), "convert must refuse dropping unreadable object: {}", String::from_utf8_lossy(&conv_out.stderr));
+    assert!(String::from_utf8_lossy(&conv_out.stderr).contains("4 0 R"), "{}", String::from_utf8_lossy(&conv_out.stderr));
+    assert!(!bad_conv.exists(), "refused convert must not write output");
+
+    let bad_merge = d.join("bad-merged.pdf");
+    let merge_out = run(&["merge", s(&broken), s(&other), "-o", s(&bad_merge)]);
+    assert_eq!(merge_out.status.code(), Some(4), "merge must refuse dropping unreadable object: {}", String::from_utf8_lossy(&merge_out.stderr));
+    assert!(String::from_utf8_lossy(&merge_out.stderr).contains("4 0 R"), "{}", String::from_utf8_lossy(&merge_out.stderr));
+    assert!(!bad_merge.exists(), "refused merge must not write output");
+}
+
+#[test]
+fn ocr_auto_skips_engine_for_native_text_pages() {
+    let d = tmp("ocr-auto-lazy");
+    let f = fixture(&d);
+    let f = s(&f);
+    let empty_models = d.join("no-models");
+    std::fs::create_dir_all(&empty_models).unwrap();
+    let models = s(&empty_models);
+
+    // Native-text pages have no ocr_regions: --ocr auto never loads an OCR engine, so it succeeds
+    // even without models and matches --ocr off across text, export, words, search and ocr.
+    assert_eq!(ok(&["text", f, "--ocr", "auto", "--models", models, "--engine", "paddle"]), ok(&["text", f]));
+    assert_eq!(ok(&["export", f, "--to", "md", "--ocr", "auto", "--models", models, "--engine", "paddle"]), ok(&["export", f, "--to", "md"]));
+    assert_eq!(ok(&["words", f, "--ocr", "auto", "--models", models, "--engine", "paddle"]), ok(&["words", f]));
+    assert_eq!(ok(&["search", f, "Hello", "--ocr", "auto", "--models", models, "--engine", "paddle"]), ok(&["search", f, "Hello"]));
+    let pages = json_lines(&["ocr", f, "--models", models, "--engine", "paddle"]);
+    assert_eq!(pages.len(), 3);
+    assert!(pages.iter().all(|p| p["word_count"] == 0 && p["engine"] == "" && p["regions"].as_array().unwrap().is_empty()));
+
+    // --ocr force still loads the engine and fails when the requested engine has no models.
+    let forced = run(&["text", f, "--ocr", "force", "--models", models, "--engine", "paddle"]);
+    assert_eq!(forced.status.code(), Some(6), "forced OCR must still require an engine: {}", String::from_utf8_lossy(&forced.stderr));
+
+    // A full-page scanned image (no text) has an ocr_region, so --ocr auto still loads the engine.
+    let scan = d.join("scan.pdf");
+    std::fs::write(
+        &scan,
+        pdf_bytes(&[
+            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /XObject << /Im0 5 0 R >> >> >>".to_vec(),
+            stream_obj("", b"q 200 0 0 200 0 0 cm /Im0 Do Q"),
+            jpeg_image(64, 80, &grain(64, 1)),
+        ]),
+    )
+    .unwrap();
+    let scanned = run(&["text", s(&scan), "--ocr", "auto", "--models", models, "--engine", "paddle"]);
+    assert_eq!(scanned.status.code(), Some(6), "scanned page under --ocr auto must still require an engine: {}", String::from_utf8_lossy(&scanned.stderr));
+}
+
+#[test]
+fn visual_diff_inferred_page_pairing() {
+    let d = tmp("diff-page-pairing");
+    let make_pdf = |pages: &[&[u8]]| -> Vec<u8> {
+        // Object 1: Catalog, 2: Pages, 3: first page, 4: first stream, ...
+        let mut objs: Vec<Vec<u8>> = vec![
+            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+            Vec::new(),
+        ];
+        let mut kids = Vec::new();
+        for body in pages {
+            let page_id = objs.len() + 1;
+            let stm_id = page_id + 1;
+            kids.push(format!("{page_id} 0 R"));
+            objs.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents {stm_id} 0 R >>").into_bytes());
+            objs.push(stream_obj("", body));
+        }
+        objs[1] = format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), pages.len()).into_bytes();
+        pdf_bytes(&objs)
+    };
+
+    let p1 = b"0.2 0.4 0.8 rg 20 20 80 80 re f";
+    let p2 = b"0.8 0.2 0.2 rg 100 100 80 80 re f";
+    let two = d.join("two.pdf");
+    let one = d.join("one.pdf");
+    std::fs::write(&two, make_pdf(&[p1, p2])).unwrap();
+    std::fs::write(&one, make_pdf(&[p1])).unwrap();
+
+    // 1. Non-monotonic inferred pairing (`--pages 2,1`, A=2, B=1): keep the missing B slot
+    //    at index 0 instead of shifting B page 1 into A page 2's pair.
+    let img_pat = d.join("d{page}.png");
+    let o = run(&["diff", "--json", "--schema", "1", "--dpi", "36", "--pages", "2,1", "-o", s(&img_pat), s(&two), s(&one)]);
+    assert_eq!(o.status.code(), Some(1), "{}", String::from_utf8_lossy(&o.stderr));
+    let doc: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(doc["identical"], false);
+    let pages = doc["pages"].as_array().unwrap();
+    assert_eq!(pages.len(), 2, "{doc}");
+    assert_eq!(pages[0]["page_a"], 2);
+    assert!(pages[0].get("page_b").is_none(), "{doc}");
+    assert_eq!(pages[0]["changed"], true);
+    assert_eq!(pages[0]["size_differs"], true);
+    assert_eq!(pages[0]["image"], s(&d.join("d2.png")));
+    assert_eq!(pages[1]["page_a"], 1);
+    assert_eq!(pages[1]["page_b"], 1);
+    assert_eq!(pages[1]["changed"], false);
+    assert!(pages[1].get("image").is_none(), "{doc}");
+    assert!(d.join("d2.png").exists());
+    assert!(!d.join("d1.png").exists());
+
+    // Human-readable output reports page 2 as only in A and does not cross-pair page 2 / 1.
+    let h = run(&["diff", "--dpi", "36", "--pages", "2,1", s(&two), s(&one)]);
+    assert_eq!(h.status.code(), Some(1), "{}", String::from_utf8_lossy(&h.stderr));
+    let hout = String::from_utf8_lossy(&h.stdout);
+    assert!(hout.contains("page 2 (only in A)"), "{hout}");
+    assert!(!hout.contains("page 2 / 1"), "{hout}");
+    assert!(!hout.contains("page 1 (only in A)"), "{hout}");
+
+    // Reverse range `--pages 2-1` follows the same inferred pairing.
+    let rev = run(&["diff", "--json", "--schema", "1", "--dpi", "36", "--pages", "2-1", s(&two), s(&one)]);
+    assert_eq!(rev.status.code(), Some(1), "{}", String::from_utf8_lossy(&rev.stderr));
+    let rev_doc: serde_json::Value = serde_json::from_slice(&rev.stdout).unwrap();
+    let rev_pages = rev_doc["pages"].as_array().unwrap();
+    assert_eq!(rev_pages.len(), 2, "{rev_doc}");
+    assert_eq!(rev_pages[0]["page_a"], 2);
+    assert!(rev_pages[0].get("page_b").is_none(), "{rev_doc}");
+    assert_eq!(rev_pages[1]["page_a"], 1);
+    assert_eq!(rev_pages[1]["page_b"], 1);
+    assert_eq!(rev_pages[1]["changed"], false);
+
+    // 2. Ascending range (`--pages 1-2`, A=2, B=1): (1,1) then (2, missing).
+    let asc = run(&["diff", "--json", "--schema", "1", "--dpi", "36", "--pages", "1-2", s(&two), s(&one)]);
+    assert_eq!(asc.status.code(), Some(1), "{}", String::from_utf8_lossy(&asc.stderr));
+    let asc_doc: serde_json::Value = serde_json::from_slice(&asc.stdout).unwrap();
+    let asc_pages = asc_doc["pages"].as_array().unwrap();
+    assert_eq!(asc_pages.len(), 2, "{asc_doc}");
+    assert_eq!(asc_pages[0]["page_a"], 1);
+    assert_eq!(asc_pages[0]["page_b"], 1);
+    assert_eq!(asc_pages[0]["changed"], false);
+    assert_eq!(asc_pages[1]["page_a"], 2);
+    assert!(asc_pages[1].get("page_b").is_none(), "{asc_doc}");
+    assert_eq!(asc_pages[1]["changed"], true);
+
+    // 3. Explicit `--pages-b 1` still pairs positionally: (2,1) then (1, missing).
+    let exp = run(&["diff", "--json", "--schema", "1", "--dpi", "36", "--pages", "2,1", "--pages-b", "1", s(&two), s(&one)]);
+    assert_eq!(exp.status.code(), Some(1), "{}", String::from_utf8_lossy(&exp.stderr));
+    let exp_doc: serde_json::Value = serde_json::from_slice(&exp.stdout).unwrap();
+    let exp_pages = exp_doc["pages"].as_array().unwrap();
+    assert_eq!(exp_pages.len(), 2, "{exp_doc}");
+    assert_eq!(exp_pages[0]["page_a"], 2);
+    assert_eq!(exp_pages[0]["page_b"], 1);
+    assert_eq!(exp_pages[0]["changed"], true);
+    assert_eq!(exp_pages[1]["page_a"], 1);
+    assert!(exp_pages[1].get("page_b").is_none(), "{exp_doc}");
+    assert_eq!(exp_pages[1]["changed"], true);
+
+    // 4. `--pages all` and empty `--pages ""` include trailing B pages when B is longer (A=1, B=2).
+    for spec in ["all", ""] {
+        let all = run(&["diff", "--json", "--schema", "1", "--dpi", "36", "--pages", spec, s(&one), s(&two)]);
+        assert_eq!(all.status.code(), Some(1), "spec={spec:?}: {}", String::from_utf8_lossy(&all.stderr));
+        let all_doc: serde_json::Value = serde_json::from_slice(&all.stdout).unwrap();
+        let all_pages = all_doc["pages"].as_array().unwrap();
+        assert_eq!(all_pages.len(), 2, "spec={spec:?}: {all_doc}");
+        assert_eq!(all_pages[0]["page_a"], 1);
+        assert_eq!(all_pages[0]["page_b"], 1);
+        assert_eq!(all_pages[0]["changed"], false);
+        assert!(all_pages[1].get("page_a").is_none(), "spec={spec:?}: {all_doc}");
+        assert_eq!(all_pages[1]["page_b"], 2);
+        assert_eq!(all_pages[1]["changed"], true);
+    }
 }

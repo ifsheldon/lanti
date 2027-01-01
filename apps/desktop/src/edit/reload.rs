@@ -158,8 +158,9 @@ impl Reload {
         tab.outline_loaded = true;
         tab.ov.rebuild(&tab.outline, false);
         let query = tab.search.query.clone();
+        let options = tab.search.options;
         tab.search.stop();
-        tab.search = crate::tab::Search::default();
+        tab.search = crate::tab::Search::with_options(String::new(), options);
         let old = tab.doc.replace(doc.clone());
         tab.scene3d.on_doc_change();
         tab.js = Default::default();
@@ -197,6 +198,7 @@ impl Reload {
         }
         crate::library::hooks::tab_reloaded(s, i);
         if i == s.active {
+            s.search_sidebar.invalidate();
             super::sync_panel(s);
         }
         crate::documents::publish(s, i);

@@ -3,7 +3,7 @@
 
 use crate::out::{Fail, Failures};
 use clap::Args;
-use reader_core::Document;
+use reader_core::{CancelToken, Document, PaginationState};
 use reader_ops::Bytes;
 use reader_ops::inspect::Inspector;
 use sha2::Digest;
@@ -98,6 +98,15 @@ impl Input {
         Ok(input)
     }
 
+    fn open_bytes(&self, pw: Option<&str>) -> Result<Document, Fail> {
+        if self.name == "-" {
+            Document::from_bytes_named(self.bytes.as_ref().as_ref().to_vec(), Some(&self.name), pw)
+        } else {
+            Document::open_file(open_regular(&self.name)?, &self.name, pw)
+        }
+        .map_err(|e| Fail::from(e).file(&self.name))
+    }
+
     /// The document for text, rendering and page analysis.
     pub fn doc(&self) -> Result<&Document, Fail> {
         self.doc
@@ -106,7 +115,7 @@ impl Input {
                     return Document::from_engine(insp.engine_pdf()).map_err(|e| Fail::from(e).file(&self.name));
                 }
                 let pw = self.password.as_deref().map(String::as_str);
-                let doc = if self.name == "-" { Document::from_bytes(self.bytes.as_ref().as_ref().to_vec(), pw) } else { Document::open_file(open_regular(&self.name)?, &self.name, pw) }.map_err(|e| Fail::from(e).file(&self.name))?;
+                let doc = self.open_bytes(pw)?;
                 // A library attachment's OCR file, beside it (`library::ocr`).
                 crate::cmd::library::ocr::apply(&doc, &self.name);
                 Ok(doc)
@@ -129,7 +138,7 @@ impl Input {
             return Ok(DocRef::Owned(fresh));
         }
         let pw = self.password.as_deref().map(String::as_str);
-        let fresh = if self.name == "-" { Document::from_bytes(self.bytes.as_ref().as_ref().to_vec(), pw) } else { Document::open_file(open_regular(&self.name)?, &self.name, pw) }.map_err(|e| Fail::from(e).file(&self.name))?;
+        let fresh = self.open_bytes(pw)?;
         crate::cmd::library::ocr::apply(&fresh, &self.name);
         Ok(DocRef::Owned(fresh))
     }
@@ -143,7 +152,10 @@ impl Input {
             return Err(inspect_needs_pdf(&self.name));
         }
         let raw = self.bytes.as_ref().as_ref();
-        if !reader_core::format::has_pdf_header(raw) && reader_core::FormatRegistry::global().probe_bytes(raw, Some(&self.name)).is_some() {
+        if !reader_core::format::has_pdf_header(raw)
+            && (reader_core::FormatRegistry::global().accepts_path(std::path::Path::new(&self.name), false)
+                || reader_core::FormatRegistry::global().probe_bytes(raw, Some(&self.name)).is_some())
+        {
             return Err(inspect_needs_pdf(&self.name));
         }
         self.inspector
@@ -165,6 +177,24 @@ impl Input {
             Err(_) => self.inspector().map(|i| i.page_count()),
         }
     }
+}
+
+/// Lay out every page of a reflowable document whose pagination is still provisional, so page
+/// counts, page ranges and outline page numbers are exact. Other documents pass through unchanged.
+pub fn settle(doc: Document) -> Result<Document, Fail> {
+    if !matches!(doc.pagination_state(), PaginationState::Provisional { .. }) {
+        return Ok(doc);
+    }
+    let next = doc.settle_pagination(&CancelToken::new()).map_err(Fail::from)?;
+    Ok(next.unwrap_or(doc))
+}
+
+/// [`settle`] for a borrowed document: `None` when it is already exact.
+pub fn settle_ref(doc: &Document) -> Result<Option<Document>, Fail> {
+    if !matches!(doc.pagination_state(), PaginationState::Provisional { .. }) {
+        return Ok(None);
+    }
+    settle(doc.clone()).map(Some)
 }
 
 /// A borrowed cached `Document` or an isolated owned handle sharing the parsed engine.
