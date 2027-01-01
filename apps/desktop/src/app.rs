@@ -392,6 +392,8 @@ pub struct App {
     /// The dragged tab is outside the window, and another window's over this one (windows/drag.rs).
     pub drag_out: Option<crate::windows::drag::Out>,
     pub dragged: Option<u64>,
+    /// By its title, which has the drag then, and not the strip.
+    pub dragged_by_title: bool,
     pub incoming: Option<crate::windows::drag::Incoming>,
     pub prev_tab: Option<u64>,
     /// Whether the last split of two documents was left synced: the next one starts so.
@@ -789,6 +791,7 @@ fn make(headless: bool, boot: Option<&'static crate::boot::Boot>, shared: Rc<cra
         split_drop: None,
         drag_out: None,
         dragged: None,
+        dragged_by_title: false,
         incoming: None,
         prev_tab: None,
         sync_two: false,

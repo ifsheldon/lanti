@@ -574,7 +574,7 @@ fn horizontal_new_tab_button(k: &Kit, bar_h: f32, top_inset: f32) -> El {
 
 /// Makes an active tab's filename open the Rename dialog on a clean click without drag, while
 /// keeping along-axis reorder (claimed by the enclosing `TabStrip` slot) and cross-axis tear-out
-/// into Split View working. Hidden from the accessibility tree so screen readers keep one `tab`
+/// into Split View or another window working. Hidden from the accessibility tree so screen readers keep one `tab`
 /// node; `File ▸ Rename…`, the tab context menu and the command palette provide keyboard and
 /// screen-reader access.
 fn rename_title_trigger(el: El, tab_id: u64, vertical: bool) -> El {
@@ -592,27 +592,7 @@ fn rename_title_trigger(el: El, tab_id: u64, vertical: bool) -> El {
                 crate::rail::drag_tab(s, tab_id, d, tx);
                 return;
             }
-            match d.phase {
-            rune::Phase::Down => tx.live_only(),
-            rune::Phase::Move => {
-                let across = if vertical { d.dx.abs() } else { d.dy.abs() };
-                let torn = across > 20.0;
-                if torn || s.split_drop.is_some() {
-                    crate::split::tear_move(s, d.window_point(), torn);
-                } else {
-                    tx.live_only();
-                }
-            }
-            rune::Phase::Up => {
-                if d.cancelled() {
-                    s.split_drop = None;
-                } else if s.split_drop.is_some() {
-                    crate::split::tear_out(s, &tab_id.to_string(), Some(d.window_point()));
-                } else {
-                    tx.live_only();
-                }
-            }
-            }
+            crate::windows::drag::by_title(s, tab_id, d, if vertical { d.dx } else { d.dy }, tx);
         })
         .on_press(move |s: &mut App, tx: &mut Tx| {
             crate::rename::open_for_tab(s, tab_id, tx);

@@ -223,6 +223,27 @@ pub fn dropped(s: &mut App, id: u64, screen: Option<(i32, i32)>, tx: &mut Tx) ->
     true
 }
 
+/// A tab dragged by its title, `across` points off the strip: a drag that starts across the strip is
+/// the title's own, and not the strip's (`chrome::rename_title_trigger`). It does as the strip's.
+pub fn by_title(s: &mut App, id: u64, d: &rune::Drag, across: f32, tx: &mut Tx) {
+    let torn = across.abs() > 20.0;
+    match d.phase {
+        rune::Phase::Move if torn || s.dragged_by_title => {
+            s.dragged_by_title = true;
+            crate::split::tear_move(s, d.window_point(), torn);
+            moved(s, id, d.window_point(), d.screen_point(), torn, tx);
+        }
+        rune::Phase::Up if std::mem::take(&mut s.dragged_by_title) => {
+            if d.cancelled() {
+                over(s);
+            } else if !dropped(s, id, d.screen_point(), tx) {
+                crate::split::tear_out(s, &id.to_string(), Some(d.window_point()));
+            }
+        }
+        _ => tx.live_only(),
+    }
+}
+
 /// The drag was given up (Esc, the window left).
 pub fn over(s: &mut App) {
     s.dragged = None;
@@ -250,7 +271,7 @@ fn under(s: &App, screen: Option<(i32, i32)>) -> Option<WindowPlacement> {
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     // Given up without a word: Esc in the strip.
     let flies = s.shared.exchange.flight.borrow().as_ref().is_some_and(|f| f.from == s.id);
-    if (s.drag_out.is_some() || flies && s.dragged.is_some()) && s.tab_groups.is_empty() && s.tab_drag.dragging().is_none() {
+    if (s.drag_out.is_some() || flies && s.dragged.is_some()) && s.tab_groups.is_empty() && s.tab_drag.dragging().is_none() && !s.dragged_by_title {
         over(s);
         return true;
     }
