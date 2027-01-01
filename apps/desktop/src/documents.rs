@@ -461,6 +461,11 @@ fn take(s: &mut App, i: usize, now: Now) {
     let mine = s.tabs[i].edit.editor.as_ref().map(|e| (e.base.id(), e.saved_mark())).or_else(|| s.tabs[i].doc.as_ref().map(|d| (d.id(), 0)));
     if s.tabs[i].path != path {
         crate::library::hooks::tab_renamed(s, i, &path);
+        // The view that follows the file is to follow this one (`follow`).
+        #[cfg(feature = "fs")]
+        {
+            s.tabs[i].inbox = None;
+        }
     }
     s.tabs[i].title = title;
     let other = mine.is_none_or(|(id, _)| id != base.id());

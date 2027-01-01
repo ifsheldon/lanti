@@ -40,7 +40,8 @@ pub fn can_rename(s: &App) -> bool {
 /// Whether `tab` refers to a real, user-owned file on disk that can be renamed in place.
 ///
 /// Excludes Start tabs, untitled cache-backed documents, tabs without a loaded document, the
-/// built-in sample copy, and non-`fs` (browser) builds. Performs no filesystem I/O.
+/// built-in sample copy, non-`fs` (browser) builds, and the library's attachments, whose names
+/// their annotations and the lock file go by. Performs no filesystem I/O.
 pub fn can_rename_tab(s: &App, tab: &Tab) -> bool {
     #[cfg(not(feature = "fs"))]
     {
@@ -55,6 +56,7 @@ pub fn can_rename_tab(s: &App, tab: &Tab) -> bool {
             && !tab.path.as_os_str().is_empty()
             && tab.path.file_name().is_some()
             && !crate::start::is_sample_path(s, &tab.path)
+            && s.tabs.iter().position(|t| t.id == tab.id).is_none_or(|i| crate::library::hooks::attachment_in(s, i).is_none())
     }
 }
 
@@ -310,8 +312,9 @@ pub fn commit(s: &mut App, tx: &mut Tx) {
     let target = parent.join(&resolved);
     let case_only = resolved.to_lowercase() == orig_name.to_lowercase();
 
-    // Refuse colliding with another open tab's path (even if its file was removed externally).
-    if s.tabs.iter().any(|t| !t.start && !t.edit.untitled && !paths_collide(&t.path, &old_path) && paths_collide(&t.path, &target)) {
+    // Refuse colliding with another open tab's path (even if its file was removed externally), in
+    // any window: its views would show this document (`documents::publish`).
+    if !s.shared.docs.windows_at(&target).is_empty() || s.tabs.iter().any(|t| !t.start && !t.edit.untitled && !paths_collide(&t.path, &old_path) && paths_collide(&t.path, &target)) {
         if let Some(st) = s.rename.as_mut() {
             st.error = Some(t::mobile_name_taken(&resolved));
         }
