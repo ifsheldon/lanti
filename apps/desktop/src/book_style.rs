@@ -285,7 +285,7 @@ fn matches_doc(prefs: &Prefs, doc: &Document) -> bool {
 
 /// Where the view was when a burst of changes began, for both panes.
 #[derive(Clone, Debug, Default)]
-struct Anchors {
+pub(crate) struct Anchors {
     primary: Option<DocLocation>,
     second: Option<DocLocation>,
 }
@@ -659,7 +659,7 @@ fn swap_document(s: &mut App, tab_id: u64, new_doc: Document, anchors: &Anchors)
         let tab = &mut s.tabs[index];
         query = tab.search.query.clone();
         tab.search.stop();
-        tab.search = crate::tab::Search::default();
+        tab.search = crate::tab::Search::with_options(String::new(), tab.search.options);
         tab.view.selection = None;
         tab.view.nav.clear_links();
         if let Some(v) = &mut tab.second {
@@ -731,6 +731,7 @@ fn swap_document(s: &mut App, tab_id: u64, new_doc: Document, anchors: &Anchors)
     }
     if !query.trim().is_empty() {
         s.start_search_in(index, query);
+        stay(&mut s.tabs[index]);
     }
     crate::tiles::sync(s);
     s.mark_dirty();
@@ -780,6 +781,30 @@ pub fn on_opened(s: &mut App, tab_id: u64) {
         tab.book.generation = tab.book.generation.wrapping_add(1);
         let generation = tab.book.generation;
         start_settle(s, tab_id, doc.id(), generation);
+    }
+}
+
+/// Where a book's tab is, before its document is replaced (`reloaded`): none for other documents.
+pub(crate) fn place(tab: &Tab) -> Option<Anchors> {
+    tab.doc.as_ref().filter(|d| d.capabilities().is_reflowable()).map(|d| capture_anchors(tab, d))
+}
+
+/// Tab `i`'s book was read again after its file changed, or another tab on it laid it out anew
+/// (documents.rs): it goes on at the same words, whatever page they are on now, and as the person
+/// set books to look.
+pub(crate) fn reloaded(s: &mut App, i: usize, place: Option<Anchors>) {
+    let (Some(place), Some(tab)) = (place, s.tabs.get_mut(i)) else { return };
+    (tab.book.restore_location, tab.book.restore_second) = (place.primary, place.second);
+    stay(tab);
+    let id = tab.id;
+    on_opened(s, id);
+}
+
+/// The search that was started again leaves the page where it is. Jumping to the page's first hit,
+/// as a new query does, went back by up to a page at every step of the text size.
+fn stay(tab: &mut Tab) {
+    if let Some((next, _)) = &mut tab.search.next {
+        next.still = true;
     }
 }
 

@@ -161,6 +161,7 @@ impl Reload {
         let options = tab.search.options;
         tab.search.stop();
         tab.search = crate::tab::Search::with_options(String::new(), options);
+        let place = crate::book_style::place(tab);
         let old = tab.doc.replace(doc.clone());
         tab.scene3d.on_doc_change();
         tab.js = Default::default();
@@ -203,6 +204,7 @@ impl Reload {
         }
         crate::documents::publish(s, i);
         crate::synctex::on_doc_reloaded(s, tab_id);
+        crate::book_style::reloaded(s, i, place);
         s.mark_dirty();
         crate::tiles::sync(s);
     }

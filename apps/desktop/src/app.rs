@@ -3020,7 +3020,7 @@ impl App {
             self.search_sidebar.bump_pages();
         }
         // The first hit at or after the page on screen (the search starts there).
-        if first_page && self.tab().is_some_and(|t| t.search.current.is_none()) {
+        if first_page && self.tab().is_some_and(|t| t.search.current.is_none() && !t.search.still) {
             self.next_hit(true);
         }
         true

@@ -171,6 +171,8 @@ pub struct Search {
     pub next: Option<(Box<Search>, Instant)>,
     /// The document's layers changed since this search ran.
     pub stale: bool,
+    /// Run again for a book that was laid out anew: its first hit isn't jumped to.
+    pub still: bool,
 }
 
 impl Search {
