@@ -78,7 +78,7 @@ pub fn leaked_fields_in_doc(uri: &str, doc: &EditDoc) -> Vec<String> {
 
 /// `s` percent-decoded, `+` as a space (a query's form encoding) when `plus` is true; a `%` that
 /// isn't two hex digits stays as it is. Bytes that don't make UTF-8 become U+FFFD, never a panic.
-fn decode(s: &str, plus: bool) -> String {
+pub(crate) fn decode(s: &str, plus: bool) -> String {
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;

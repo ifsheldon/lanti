@@ -41,7 +41,9 @@ pub struct RedactArgs {
     #[arg(long)]
     pub allow_incomplete: bool,
     /// Also take the redacted text out of bookmark titles, the document's properties and its XMP
-    /// metadata (without it, they're listed as warnings).
+    /// metadata, notes, links' addresses, page labels and the names of attached files (without it,
+    /// they're listed as warnings). Scripts, named destinations and what attached files say are only
+    /// listed.
     #[arg(long)]
     pub remove_hidden: bool,
     #[command(flatten)]
@@ -209,6 +211,15 @@ pub fn run(a: &RedactArgs, g: &Global) -> Result<(), Fail> {
             "ocg" => format!("the layer {:?} holds redacted text (--remove-hidden takes it out)", h.name),
             "page-xmp" => format!("the XMP metadata of {} holds redacted text (--remove-hidden removes it)", h.name),
             "viewport" => format!("a page viewport ({}) holds redacted text (--remove-hidden takes it out)", h.name),
+            "media" => format!("a clip ({}) is named with redacted text, or is an attached file too (--remove-hidden removes it)", h.name),
+            "link" => format!("the address {:?} holds redacted text (--remove-hidden removes the link)", h.name),
+            "label" => "the page labels hold redacted text (--remove-hidden takes it out)".to_string(),
+            "thread" => format!("the article {:?} holds redacted text (--remove-hidden takes it out)", h.name),
+            "attachment" => format!("the attached file {:?} is named or described with redacted text (--remove-hidden takes it out)", h.name),
+            "attached-text" => format!("the attached file {:?} holds redacted text and was left as it is: remove it, or clean it and attach it again", h.name),
+            "script" => format!("a script of {} holds redacted text and was left as it is", h.name),
+            "destination" => format!("named destinations hold redacted text and were left as they are, for links go to them by name: {}", h.name),
+            "annotation-id" => format!("the id of an annotation ({}) holds redacted text and was left as it is", h.name),
             _ => "the XMP metadata holds redacted text (--remove-hidden removes it)".to_string(),
         });
     }

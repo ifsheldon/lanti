@@ -135,7 +135,9 @@ fn ask(s: &mut App) {
     s.edit.error = None;
     let areas = areas(s);
     let terms = s.tab().and_then(|t| t.doc.as_ref()).and_then(|d| redact::text_under(d, &areas).ok()).unwrap_or_default();
-    let hidden = super::editor(s).map(|ed| redact::hidden(&ed.doc, &terms)).unwrap_or_default();
+    // Only what the check box takes out: the question offers nothing for the rest.
+    let mut hidden = super::editor(s).map(|ed| redact::hidden(&ed.doc, &terms)).unwrap_or_default();
+    hidden.retain(redact::Hidden::removable);
     let rd = &mut s.edit.rd;
     (rd.terms, rd.hidden, rd.keep_hidden, rd.confirm) = (terms, hidden, false, true);
 }

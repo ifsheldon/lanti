@@ -6,10 +6,12 @@ use crate::edit::tree::resolve_array_once;
 use crate::edit::{EditDoc, catalog_of, put_sub, sub_dict};
 use crate::pdf::{Dict, Obj, Ref};
 use reader_core::Result;
+use reader_core::action::ActionOwner;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use super::actions::sweep_actions;
 use super::annots::{AnnotKinds, RemovedInline, purge_and_record, record_inline_family};
-use super::{ALT, Hidden, RedactReport, alt_holds, holds, norm, strip_alt};
+use super::{ALT, Hidden, RedactReport, address_holds, holds, norm};
 
 /// The file name and declared size of a media annotation's clip, read from its dictionary alone.
 pub(super) fn media_note(d: &EditDoc, ad: &Dict, subtype: String) -> (String, Option<String>, Option<u64>) {
@@ -81,9 +83,12 @@ fn rendition_clip_dict(d: &EditDoc, a: &Dict) -> Option<Dict> {
     }
 }
 
+/// What a structure element says besides its content: its alternate text and its title.
+const ELEMENT_TEXT: [&[u8]; 4] = [ALT[0], ALT[1], ALT[2], b"T"];
+
 /// Structure elements whose content lost something (a marked-content id in `lost` for their page),
-/// those around them, and those whose alternate text holds the redacted text: their /ActualText,
-/// /Alt and /E go.
+/// those around them, and those whose alternate text or title holds the redacted text: their
+/// /ActualText, /Alt, /E and /T go.
 pub(super) fn scrub_structure(d: &mut EditDoc, lost: &HashMap<Ref, Vec<i64>>, terms: &[String], report: &mut RedactReport) {
     let Some(root) = d.catalog().and_then(|c| c.get(b"StructTreeRoot").cloned()) else { return };
     /// The walk's state: what it looks for, where it's been, what it took.
@@ -95,35 +100,41 @@ pub(super) fn scrub_structure(d: &mut EditDoc, lost: &HashMap<Ref, Vec<i64>>, te
     }
     impl Walk<'_> {
         /// Whether `o` (under page `pg`) holds marked content that lost something; the elements in
-        /// it that do, or whose alternate text holds the redacted text, lose theirs.
-        fn walk(&mut self, d: &mut EditDoc, o: &Obj, pg: Option<Ref>, depth: usize) -> bool {
+        /// it that do, or whose text holds the redacted text, lose theirs. `changed` is set when `o`
+        /// itself has to be written again (elements can be written inline).
+        fn walk(&mut self, d: &mut EditDoc, o: &mut Obj, pg: Option<Ref>, depth: usize, changed: &mut bool) -> bool {
             if depth > 64 {
                 return false;
             }
             let lost_at = |pg: Option<Ref>, m: i64| pg.and_then(|p| self.lost.get(&p)).is_some_and(|l| l.contains(&m));
             match o {
                 Obj::Int(m) => lost_at(pg, *m),
-                Obj::Array(a) => a.iter().fold(false, |acc, x| self.walk(d, x, pg, depth + 1) | acc),
+                Obj::Array(a) => a.iter_mut().fold(false, |acc, x| self.walk(d, x, pg, depth + 1, changed) | acc),
                 Obj::Dict(e) => {
                     let pg = e.get(b"Pg").and_then(|p| p.as_ref()).or(pg);
-                    if e.name(b"Type") == Some(b"MCR") {
-                        return e.get(b"MCID").and_then(|m| m.as_f64()).is_some_and(|m| lost_at(pg, m as i64));
+                    match e.name(b"Type") {
+                        Some(b"MCR") => return e.get(b"MCID").and_then(|m| m.as_f64()).is_some_and(|m| lost_at(pg, m as i64)),
+                        Some(b"OBJR") => return false,
+                        _ => {}
                     }
-                    e.get(b"K").cloned().is_some_and(|k| self.walk(d, &k, pg, depth + 1))
+                    let inner = e.get_mut(b"K").is_some_and(|k| self.walk(d, k, pg, depth + 1, changed));
+                    if inner || ELEMENT_TEXT.iter().any(|k| annot_text(d, e, k).is_some_and(|t| holds(&t, self.terms))) {
+                        let n = ELEMENT_TEXT.iter().filter(|k| e.remove(k).is_some()).count();
+                        self.report.alt_texts_removed += n;
+                        *changed |= n > 0;
+                    }
+                    inner
                 }
                 Obj::Ref(r) => {
-                    if !self.seen.insert(*r) {
+                    let r = *r;
+                    if !self.seen.insert(r) {
                         return false;
                     }
-                    let Some(mut e) = d.get_dict(*r) else { return false };
-                    if e.name(b"Type") == Some(b"OBJR") {
-                        return false;
-                    }
-                    let pg2 = e.get(b"Pg").and_then(|p| p.as_ref()).or(pg);
-                    let inner = e.get(b"K").cloned().is_some_and(|k| self.walk(d, &k, pg2, depth + 1));
-                    if (inner || alt_holds(&e, self.terms)) && ALT.iter().any(|k| e.has(k)) {
-                        self.report.alt_texts_removed += strip_alt(&mut e);
-                        d.set(*r, Obj::Dict(e));
+                    let Some(mut v @ (Obj::Dict(_) | Obj::Array(_))) = d.get(r) else { return false };
+                    let mut changed = false;
+                    let inner = self.walk(d, &mut v, pg, depth, &mut changed);
+                    if changed {
+                        d.set(r, v);
                     }
                     inner
                 }
@@ -131,9 +142,21 @@ pub(super) fn scrub_structure(d: &mut EditDoc, lost: &HashMap<Ref, Vec<i64>>, te
             }
         }
     }
-    let root = d.resolve(&root);
-    if let Some(k) = root.as_dict().and_then(|r| r.get(b"K").cloned()) {
-        Walk { lost, terms, seen: HashSet::new(), report }.walk(d, &k, None, 0);
+    let Some((holder, mut tree)) = d.resolve_ref(&root).and_then(|r| Some((Some(r), d.get_dict(r)?))).or_else(|| Some((None, root.as_dict()?.clone()))) else { return };
+    let mut changed = false;
+    if let Some(k) = tree.get_mut(b"K") {
+        Walk { lost, terms, seen: HashSet::new(), report }.walk(d, k, None, 0, &mut changed);
+    }
+    if changed {
+        match holder {
+            Some(r) => d.set(r, Obj::Dict(tree)),
+            None => {
+                if let Ok((r, mut cat)) = catalog_of(d) {
+                    cat.set("StructTreeRoot", Obj::Dict(tree));
+                    d.set(r, Obj::Dict(cat));
+                }
+            }
+        }
     }
 }
 
@@ -185,8 +208,73 @@ fn order_strings(d: &EditDoc, o: &Obj, out: &mut Vec<String>, seen: &mut HashSet
     }
 }
 
-/// Outline titles, document properties, XMP metadata, /PieceInfo, layer names and annotations'
-/// text that hold the redacted text.
+/// The decoded bytes of attached files looked through for one document.
+const MAX_ATTACHED: usize = 32 << 20;
+
+/// What a file specification says of its file.
+const SPEC_TEXT: [&[u8]; 6] = [b"UF", b"F", b"Desc", b"DOS", b"Mac", b"Unix"];
+
+/// Attached files: the key in the document's list for those in it, and the file specification (the
+/// list's, the document's /AF and the pages' paperclips), each once.
+fn attached(d: &EditDoc) -> Vec<(Option<String>, Obj)> {
+    let mut out: Vec<(Option<String>, Obj)> = embedded_files(d).into_iter().map(|(k, v)| (Some(String::from_utf8_lossy(&k).into_owned()), v)).collect();
+    let af = d.catalog().and_then(|c| d.dget(&c, b"AF")).and_then(|a| a.as_array().cloned()).unwrap_or_default();
+    out.extend(af.into_iter().map(|v| (None, v)));
+    out.extend(annot_items(d).into_iter().filter(|(_, _, a)| d.dict_is_name(a, b"Subtype", b"FileAttachment")).filter_map(|(_, _, a)| Some((None, a.get(b"FS")?.clone()))));
+    let mut seen = HashSet::new();
+    out.retain(|(_, v)| v.as_ref().is_none_or(|r| seen.insert(r)));
+    out
+}
+
+/// Attached files named or described with a term, and those whose text holds one.
+fn hidden_attached(d: &EditDoc, terms: &[String], out: &mut Vec<Hidden>) {
+    let mut budget = MAX_ATTACHED;
+    for (key, spec) in attached(d) {
+        let Some(fs) = d.resolve(&spec).as_dict().cloned() else { continue };
+        let name = annot_text(d, &fs, b"UF").or_else(|| annot_text(d, &fs, b"F")).or_else(|| key.clone()).unwrap_or_default();
+        if key.is_some_and(|k| holds(&k, terms)) || SPEC_TEXT.iter().any(|k| annot_text(d, &fs, k).is_some_and(|t| holds(&t, terms))) {
+            out.push(Hidden { place: "attachment".into(), name: name.clone(), removed: false });
+        }
+        let Some(ef) = d.dget(&fs, b"EF").and_then(|e| e.as_dict().cloned()) else { continue };
+        let Some(Obj::Stream(s)) = d.dget(&ef, b"UF").or_else(|| d.dget(&ef, b"F")) else { continue };
+        let Some(bytes) = d.stream_decoded_bounded(&s, budget) else { continue };
+        budget -= bytes.len().min(budget);
+        if holds(&String::from_utf8_lossy(&bytes), terms) || holds(&crate::util::decode_text(&bytes), terms) {
+            out.push(Hidden { place: "attached-text".into(), name, removed: false });
+        }
+    }
+}
+
+/// Blot the articles' information (`/Threads`' `/I`; their beads reach the pages). True when `cat`
+/// has to be written again.
+fn blot_threads(d: &mut EditDoc, cat: &mut Dict, terms: &[String]) -> bool {
+    let Some(threads) = cat.get(b"Threads").cloned() else { return false };
+    let Obj::Array(mut list) = d.resolve(&threads) else { return false };
+    let (mut seen, mut changed) = (HashSet::new(), false);
+    for t in &mut list {
+        match t {
+            Obj::Ref(r) => {
+                if let Some(mut td) = d.get_dict(*r)
+                    && td.get_mut(b"I").is_some_and(|i| blot_value(d, i, terms, &mut seen, 0))
+                {
+                    d.set(*r, Obj::Dict(td));
+                }
+            }
+            Obj::Dict(td) => changed |= td.get_mut(b"I").is_some_and(|i| blot_value(d, i, terms, &mut seen, 0)),
+            _ => {}
+        }
+    }
+    match d.resolve_ref(&threads) {
+        _ if !changed => return false,
+        Some(r) => d.set(r, Obj::Array(list)),
+        None => cat.set("Threads", Obj::Array(list)),
+    }
+    true
+}
+
+/// Outline titles, document properties, XMP metadata, /PieceInfo, layer names, annotations' text,
+/// addresses, page labels, articles, attached files, scripts and destinations that hold the
+/// redacted text.
 pub fn hidden(d: &EditDoc, terms: &[String]) -> Vec<Hidden> {
     let terms: Vec<String> = terms.iter().map(|t| norm(t)).filter(|t| t.chars().filter(|c| !c.is_whitespace()).count() >= 3).collect();
     let mut out = Vec::new();
@@ -297,7 +385,51 @@ pub fn hidden(d: &EditDoc, terms: &[String]) -> Vec<Hidden> {
                 out.push(Hidden { place: "media".into(), name: format!("{subtype} on page {}: {what}{tail}", p + 1), removed: false });
             }
         }
+        // An id is mostly random letters and digits: three of them in a row say nothing.
+        if annot_text(d, &a, b"NM").is_some_and(|t| terms.iter().any(|x| !x.chars().all(|c| c.is_ascii_hexdigit() || c == '-') && holds(&t, std::slice::from_ref(x)))) {
+            out.push(Hidden { place: "annotation-id".into(), name: format!("{subtype} on page {}", p + 1), removed: false });
+        }
     }
+    if let Some(cat) = d.catalog() {
+        if cat.get(b"PageLabels").is_some_and(|l| value_holds(d, l, &terms, &mut HashSet::new(), 0)) {
+            out.push(Hidden { place: "label".into(), name: "Page labels".into(), removed: false });
+        }
+        for t in d.dget(&cat, b"Threads").and_then(|t| t.as_array().cloned()).unwrap_or_default() {
+            if let Some(i) = d.resolve(&t).as_dict().and_then(|t| t.get(b"I").cloned())
+                && value_holds(d, &i, &terms, &mut HashSet::new(), 0)
+            {
+                let title = d.resolve(&i).as_dict().and_then(|i| annot_text(d, i, b"Title")).unwrap_or_default();
+                out.push(Hidden { place: "thread".into(), name: title, removed: false });
+            }
+        }
+        let old = d.dget(&cat, b"Dests").and_then(|o| o.as_dict().cloned()).unwrap_or_default();
+        let named = crate::edit::names_child(d, &cat, b"Dests").into_iter().map(|(k, _)| crate::util::decode_text(&k));
+        // One entry for all of them: a paper names one for every reference and section.
+        let found: Vec<String> = old.iter().map(|(k, _)| String::from_utf8_lossy(k).into_owned()).chain(named).filter(|n| holds(n, &terms)).collect();
+        if !found.is_empty() {
+            let more = if found.len() > 3 { format!(" and {} more", found.len() - 3) } else { String::new() };
+            out.push(Hidden { place: "destination".into(), name: format!("{}{more}", found[..found.len().min(3)].join(", ")), removed: false });
+        }
+    }
+    hidden_attached(d, &terms, &mut out);
+    let actions = crate::action::document_actions(d);
+    let uris: std::collections::BTreeSet<String> = actions.uris.into_iter().filter(|u| address_holds(u, &terms)).collect();
+    for uri in uris {
+        out.push(Hidden { place: "link".into(), name: uri, removed: false });
+    }
+    let named = actions.names.iter().filter(|(k, _)| holds(k, &terms)).map(|_| "the document".to_string());
+    let mut scripts: Vec<String> = named
+        .chain(actions.scripts.iter().filter(|s| holds(&s.source, &terms)).map(|s| match s.owner {
+            ActionOwner::NameTree | ActionOwner::Catalog => "the document".into(),
+            ActionOwner::Page(p) => format!("page {}", p + 1),
+            ActionOwner::Annotation(_) => "an annotation".into(),
+            ActionOwner::Field(_) => "a form field".into(),
+            ActionOwner::Outline => "a bookmark".into(),
+        }))
+        .collect();
+    scripts.sort();
+    scripts.dedup();
+    out.extend(scripts.into_iter().map(|name| Hidden { place: "script".into(), name, removed: false }));
     out
 }
 
@@ -505,7 +637,7 @@ fn annot_items(d: &EditDoc) -> Vec<(usize, AnnotLoc, Dict)> {
 
 /// `text` with each match of a term as written (case aside) made "█"; a match with other spacing
 /// takes the whole text.
-fn blot(text: &str, terms: &[String]) -> String {
+pub(super) fn blot(text: &str, terms: &[String]) -> String {
     let mut t = text.to_string();
     for term in terms {
         // Lower case can be longer or shorter than what was written ("İ"): each byte of it keeps the
@@ -650,9 +782,38 @@ fn remove_ocg_names(d: &mut EditDoc, terms: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// Take the redacted text out of what `hidden` found: out of outline titles and annotations' text
-/// (each match becomes "█"), the properties holding it, the XMP metadata, /PieceInfo, layer names
-/// and page metadata.
+/// Blot what a file specification says of its file; what is in the file stays. True when `o` itself,
+/// written inline, changed.
+fn blot_spec(d: &mut EditDoc, o: &mut Obj, terms: &[String]) -> bool {
+    let holder = d.resolve_ref(o);
+    let Some(mut fs) = (match holder {
+        Some(r) => d.get_dict(r),
+        None => o.as_dict().cloned(),
+    }) else { return false };
+    let mut changed = false;
+    for k in SPEC_TEXT {
+        if let Some(t) = annot_text(d, &fs, k).filter(|t| holds(t, terms)) {
+            fs.set(k, Obj::Str(crate::util::encode_text(&blot(&t, terms))));
+            changed = true;
+        }
+    }
+    match holder {
+        _ if !changed => false,
+        Some(r) => {
+            d.set(r, Obj::Dict(fs));
+            false
+        }
+        None => {
+            *o = Obj::Dict(fs);
+            true
+        }
+    }
+}
+
+/// Take the redacted text out of what `hidden` found: out of outline titles, annotations' text, page
+/// labels, articles' titles and what is said of attached files (each match becomes "█"), the
+/// properties holding it, the XMP metadata, /PieceInfo, layer names and page metadata, and the
+/// actions that open an address holding it.
 pub(super) fn remove_hidden_text(d: &mut EditDoc, terms: &[String], found: &[Hidden]) -> Result<()> {
     for (r, title) in outline_items(d) {
         if !holds(&title, terms) {
@@ -666,6 +827,9 @@ pub(super) fn remove_hidden_text(d: &mut EditDoc, terms: &[String], found: &[Hid
     let mut inline_updates: BTreeMap<usize, Vec<(usize, Dict)>> = BTreeMap::new();
     for (_, loc, mut a) in annot_items(d) {
         let mut changed = false;
+        if d.dict_is_name(&a, b"Subtype", b"FileAttachment") {
+            changed |= a.get_mut(b"FS").is_some_and(|fs| blot_spec(d, fs, terms));
+        }
         for k in ANNOT_TEXT {
             if let Some(t) = annot_text(d, &a, k).filter(|t| holds(t, terms)) {
                 a.set(k, Obj::Str(crate::util::encode_text(&blot(&t, terms))));
@@ -766,6 +930,26 @@ pub(super) fn remove_hidden_text(d: &mut EditDoc, terms: &[String], found: &[Hid
             }
         }
     }
+    if let Ok((root, mut cat)) = catalog_of(d) {
+        let mut changed = blot_threads(d, &mut cat, terms);
+        changed |= cat.get_mut(b"PageLabels").is_some_and(|l| blot_value(d, l, terms, &mut HashSet::new(), 0));
+        if let Some(mut af) = cat.get(b"AF").and_then(|a| d.resolve(a).as_array().cloned())
+            && af.iter_mut().fold(false, |c, fs| blot_spec(d, fs, terms) | c)
+        {
+            cat.set("AF", Obj::Array(af));
+            changed = true;
+        }
+        if changed {
+            d.set(root, Obj::Dict(cat));
+        }
+    }
+    let mut files = embedded_files(d);
+    if files.iter_mut().fold(false, |c, (_, fs)| blot_spec(d, fs, terms) | c) {
+        set_embedded_files(d, &files)?;
+    }
+    if found.iter().any(|h| h.place == "link") {
+        sweep_actions(d, &HashSet::new(), &RemovedInline::default(), terms);
+    }
     if found.iter().any(|h| h.place == "pieceinfo") {
         remove_piece_info(d, terms)?;
     }
@@ -822,13 +1006,12 @@ pub(super) fn remove_hidden_media(d: &mut EditDoc, terms: &[String], report: &mu
         if !extra_gone.is_empty() || !rm_inline_meta.gone_parents.is_empty() || !rm_inline_meta.widgets.is_empty() {
             super::forms::scrub_form(d, &extra_gone, &rm_inline_meta, terms, report);
         }
-        report.actions_removed += super::actions::sweep_actions(d, &rm, &rm_inline_meta);
+        report.actions_removed += sweep_actions(d, &rm, &rm_inline_meta, &[]);
     }
     let files = embedded_files(d);
     let total = files.len();
     let kept: Vec<(Vec<u8>, Obj)> = files.into_iter().filter(|(k, v)| {
-        let key = crate::util::decode_text(k);
-        if holds(&key, terms) {
+        if holds(&String::from_utf8_lossy(k), terms) {
             return false;
         }
         let mut names = Vec::new();
@@ -863,7 +1046,7 @@ fn set_embedded_files(d: &mut EditDoc, entries: &[(Vec<u8>, Obj)]) -> Result<()>
     let mut names = d.resolve(&names_obj).as_dict().cloned().unwrap_or_default();
     let mut arr = Vec::new();
     for (k, v) in entries {
-        arr.push(Obj::Str(k.clone()));
+        arr.push(Obj::Str(crate::util::encode_text(&String::from_utf8_lossy(k))));
         arr.push(v.clone());
     }
     let mut tree = Dict::new();

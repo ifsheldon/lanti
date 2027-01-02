@@ -112,6 +112,8 @@ const MAX_ARRAY_ITEMS: usize = 100_000;
 
 struct ActionSweeper<'a> {
     removed: &'a HashSet<Ref>,
+    /// Addresses that hold one of these go.
+    terms: &'a [String],
     dead_names: HashSet<String>,
     dead_movies: HashSet<String>,
     memo: HashMap<Ref, ActionEdit>,
@@ -250,6 +252,7 @@ impl<'a> ActionSweeper<'a> {
         }
         Self {
             removed,
+            terms: &[],
             dead_names,
             dead_movies,
             memo: HashMap::new(),
@@ -336,6 +339,7 @@ impl<'a> ActionSweeper<'a> {
                     return (true, None);
                 }
             }
+            Some(b"URI") if decode_str_obj(d, ad.get(b"URI")).is_some_and(|u| super::address_holds(&u, self.terms)) => return (true, None),
             Some(b"Hide") => {
                 if let Some(t) = ad.get(b"T") {
                     let arr_ref = d.resolve_ref(t);
@@ -909,13 +913,15 @@ fn put_names_child_safe(d: &mut EditDoc, cat: &mut Dict, key: &[u8], entries: Ve
 
 /// Actions across pages, annotations, `/PresSteps` navigation nodes, catalogs, outlines, form
 /// fields, and `/Names /JavaScript` that target a removed annotation are pruned in O(V + E) while
-/// preserving surviving targets and live `/Next` chains.
-pub(super) fn sweep_actions(d: &mut EditDoc, removed: &HashSet<Ref>, inline: &super::annots::RemovedInline) -> usize {
-    if removed.is_empty() && inline.widgets.is_empty() && inline.movies.is_empty() {
+/// preserving surviving targets and live `/Next` chains; so are those that open an address holding
+/// one of `terms`.
+pub(super) fn sweep_actions(d: &mut EditDoc, removed: &HashSet<Ref>, inline: &super::annots::RemovedInline, terms: &[String]) -> usize {
+    if removed.is_empty() && inline.widgets.is_empty() && inline.movies.is_empty() && terms.is_empty() {
         return 0;
     }
     let cats = d.catalog_refs(false);
     let mut sw = ActionSweeper::new(d, removed, &inline.widgets, &inline.movies, &cats);
+    sw.terms = terms;
     let mut n = 0usize;
 
     // Collect page `/Contents` refs so inline `/Annots` updates never mutate a shared `/Contents` array.

@@ -50,6 +50,8 @@ pub struct DocumentActions {
     pub names: Vec<(String, String)>,
     pub open_action: Option<ActionChain>,
     pub scripts: Vec<Script>,
+    /// The addresses its links, bookmarks and other actions open.
+    pub uris: Vec<String>,
     /// True when collection stopped early because a count/node/byte budget was reached.
     pub truncated: bool,
 }
@@ -76,7 +78,7 @@ pub fn document_actions(doc: &EditDoc) -> DocumentActions {
         ctx.outline(cat);
     }
     ctx.pages();
-    DocumentActions { names: ctx.names, open_action: ctx.open_action, scripts: ctx.scripts, truncated: ctx.truncated }
+    DocumentActions { names: ctx.names, open_action: ctx.open_action, scripts: ctx.scripts, uris: ctx.uris, truncated: ctx.truncated }
 }
 
 /// The action chain of one action object (`/OpenAction`, an annotation's `/A` or `/AA` entry).
@@ -100,12 +102,13 @@ struct Ctx<'a> {
     names: Vec<(String, String)>,
     open_action: Option<ActionChain>,
     scripts: Vec<Script>,
+    uris: Vec<String>,
 }
 
 impl<'a> Ctx<'a> {
     fn new(doc: &'a EditDoc) -> Self {
         let page_of = (0..doc.page_count()).filter_map(|i| doc.page(i).ok().map(|r| (r, i))).collect();
-        Ctx { doc, budget: MAX_DOC_BYTES, nodes: 0, truncated: false, page_of, dests: None, synthetic: 0, names: Vec::new(), open_action: None, scripts: Vec::new() }
+        Ctx { doc, budget: MAX_DOC_BYTES, nodes: 0, truncated: false, page_of, dests: None, synthetic: 0, names: Vec::new(), open_action: None, scripts: Vec::new(), uris: Vec::new() }
     }
 
     /// Charge one visited node against `MAX_ACTION_NODES` (T03-001 regression guard).
@@ -137,6 +140,9 @@ impl<'a> Ctx<'a> {
     fn record(&mut self, owner: ActionOwner, trigger: ActionTrigger, chain: &ActionChain) {
         let mut stack = vec![chain];
         while let Some(c) = stack.pop() {
+            if let DocumentAction::Uri { uri, .. } = &c.action {
+                self.uris.push(uri.clone());
+            }
             if let DocumentAction::JavaScript { source } = &c.action
                 && !source.is_empty()
             {

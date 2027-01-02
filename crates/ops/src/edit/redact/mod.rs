@@ -37,7 +37,7 @@ use actions::sweep_actions;
 use annots::{AnnotKinds, RemovedInline, appearance_ops, purge_and_record, record_inline_family};
 use content::{Ctx, fill_rasters, padded_box, rewrite};
 use forms::scrub_form;
-use hidden::{media_note, remove_hidden_media, remove_hidden_text, scrub_structure};
+use hidden::{blot, media_note, remove_hidden_media, remove_hidden_text, scrub_structure};
 use images::{PlacementAreas, build_redacted_image_multi};
 use kurbo::{Affine, Point};
 use reader_core::{Error, ErrorKind, Result};
@@ -91,7 +91,8 @@ pub struct RedactReport {
     /// The form's XFA (every value again, as XML) went.
     #[serde(default)]
     pub xfa_removed: bool,
-    /// Alternate texts (/ActualText, /Alt, /E) that went, in the content and the structure tree.
+    /// Alternate texts (/ActualText, /Alt, /E) that went, in the content and the structure tree, and
+    /// the titles (/T) of the structure tree's elements.
     #[serde(default)]
     pub alt_texts_removed: usize,
     /// Outline titles, metadata and annotations' text that hold the redacted text: removed when
@@ -130,13 +131,25 @@ pub struct RemovedMedia {
 pub struct Hidden {
     /// `outline` (a bookmark's title), `info` (a document property), `xmp` (the document's XMP),
     /// `page-xmp` (a page's own `/Metadata`), `pieceinfo` (a `/PieceInfo`), `ocg` (a layer's
-    /// name) or `annotation` (a note's or other annotation's text).
+    /// name), `viewport`, `media` (a clip's name), `annotation` (a note's or other annotation's text),
+    /// `link` (an address a link, a bookmark or another action opens), `label` (page labels),
+    /// `thread` (an article's title) or `attachment` (an attached file's name or description).
+    /// Found only, and left as they are: `script`, `destination` (its name), `attached-text` (what an
+    /// attached file says) and `annotation-id` (`/NM`).
     pub place: String,
     /// The bookmark's title, the property's name, "XMP"/"XMP on page 2", "PieceInfo"/"PieceInfo on
     /// page 2", a layer's name, or the annotation's kind and page ("Text on page 2").
     pub name: String,
     /// Whether it was removed (or only found).
     pub removed: bool,
+}
+
+impl Hidden {
+    /// Whether removing hidden text takes it out. A script, a name that links go to, an annotation's
+    /// id or an attached file could stop working with words missing: those are only said.
+    pub fn removable(&self) -> bool {
+        !matches!(self.place.as_str(), "script" | "destination" | "attached-text" | "annotation-id")
+    }
 }
 
 /// Lower case, whitespace runs as one space: how redacted text is matched elsewhere.
@@ -147,6 +160,11 @@ pub(super) fn norm(s: &str) -> String {
 pub(super) fn holds(text: &str, terms: &[String]) -> bool {
     let t = norm(text);
     terms.iter().any(|x| !x.is_empty() && t.contains(x.as_str()))
+}
+
+/// Whether an address holds a term, as written or with its escapes read.
+pub(super) fn address_holds(uri: &str, terms: &[String]) -> bool {
+    holds(uri, terms) || holds(&crate::action::link_leak::decode(uri, true), terms)
 }
 
 /// Keys of alternate text: what a reader or a search uses in place of the content.
@@ -393,7 +411,7 @@ pub(crate) fn redact_inner(d: &mut EditDoc, areas: &[(usize, Vec<[f64; 4]>)], im
                 }
             }
         }
-        report.actions_removed = sweep_actions(d, &removed, &removed_inline);
+        report.actions_removed = sweep_actions(d, &removed, &removed_inline, &[]);
     }
     retire(d, retired);
     // Fallback for any image still reachable from its redacted page that was not completely
@@ -436,7 +454,10 @@ pub(crate) fn redact_inner(d: &mut EditDoc, areas: &[(usize, Vec<[f64; 4]>)], im
         if !report.hidden.is_empty() {
             remove_hidden_text(d, &terms, &report.hidden)?;
         }
-        report.hidden.iter_mut().for_each(|h| h.removed = true);
+        // What is only found may have gone with an annotation or an attached file, whose name is
+        // another where that held the text.
+        let left = if report.hidden.iter().all(Hidden::removable) { Vec::new() } else { hidden(d, &terms) };
+        report.hidden.iter_mut().for_each(|h| h.removed = h.removable() || !left.iter().any(|l| l.place == h.place && (l.name == h.name || l.name == blot(&h.name, &terms))));
     }
     Ok(report)
 }

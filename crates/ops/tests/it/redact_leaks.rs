@@ -310,6 +310,24 @@ fn structure_and_marked_content_text_is_stripped() {
     assert_eq!(leaks(&out, None), Vec::<String>::new());
 }
 
+/// Elements written inside their parent, in an array of its own, and the titles elements have.
+fn structure_elements_written_inline_lose_their_text_and_titles() {
+    let bytes = page_doc(
+        "/StructTreeRoot 6 0 R /MarkInfo << /Marked true >>",
+        "/StructParents 0",
+        "",
+        b"/P << /MCID 0 >> BDC BT /F1 20 Tf 20 150 Td (SECRET) Tj ET EMC BT /F1 20 Tf 20 50 Td (public) Tj ET",
+        vec![
+            obj("<< /Type /StructTreeRoot /K << /Type /StructElem /S /Sect /T (On SECRET) /K 7 0 R >> >>"),
+            obj("[<< /Type /StructElem /S /P /Pg 3 0 R /K 0 /T (SECRET) /ActualText (SECRET) >> << /Type /StructElem /S /Figure /Alt (a SECRET plan) /E (SECRET) >> << /Type /StructElem /S /Figure /Alt (a tree) >>]"),
+        ],
+        "",
+    );
+    let out = redact_save(&bytes, &Ask::new(secret_areas(&bytes, None))).unwrap();
+    assert_eq!(leaks(&out, None), Vec::<String>::new());
+    assert!(holds(&scan(&out, None), b"a tree"), "what says nothing of it stays");
+}
+
 // ---- 6. Outline titles ----
 
 fn outlined_doc() -> Vec<u8> {
@@ -435,6 +453,54 @@ fn annotation_text_holding_the_text_is_cleaned_when_asked() {
     };
     let places: Vec<(&str, &str, bool)> = rep.hidden.iter().map(|h| (h.place.as_str(), h.name.as_str(), h.removed)).collect();
     assert_eq!(places, vec![("annotation", "Text on page 1", false), ("annotation", "FreeText on page 1", false)]);
+}
+
+// ---- 7b2. Addresses, labels, threads, attached files, scripts ----
+
+/// The text in a link's address and a bookmark's, a page's label, an article's title and the names and
+/// descriptions of attached files is taken out when asked; in a script, a destination's name or what
+/// an attached file says, it stays and the result says so.
+fn the_text_elsewhere_in_the_file_is_taken_out_or_said_to_stay() {
+    let bytes = page_doc(
+        "/Outlines 8 0 R /PageLabels << /Nums [0 << /P (SECRET ) /S /D >>] >> /Threads [<< /Type /Thread /I << /Title (the SECRET story) >> >>] \
+         /Names << /EmbeddedFiles << /Names [(notes) 10 0 R] >> /JavaScript << /Names [(js) << /S /JavaScript /JS (app.alert\\('SECRET'\\)) >>] >> /Dests << /Names [(to SECRET) [3 0 R /Fit]] >> >>",
+        "/Annots [6 0 R 7 0 R 12 0 R]",
+        "",
+        TEXT.as_bytes(),
+        vec![
+            obj("<< /Type /Annot /Subtype /Link /Rect [160 10 180 30] /A << /S /URI /URI (http://x.example/?q=%53ECRET) /Next << /S /URI /URI (http://x.example/kept) >> >> >>"),
+            obj("<< /Type /Annot /Subtype /FileAttachment /Rect [160 40 180 60] /Contents (none) /FS << /Type /Filespec /F (SECRET.txt) /UF (SECRET.txt) /EF << /F 11 0 R >> >> >>"),
+            obj("<< /Type /Outlines /First 9 0 R /Last 9 0 R /Count 1 >>"),
+            obj("<< /Title (A chapter) /Parent 8 0 R /A << /S /URI /URI (http://x.example/SECRET) >> >>"),
+            obj("<< /Type /Filespec /F (notes.txt) /Desc (on SECRET) /EF << /F 11 0 R >> >>"),
+            stream("/Type /EmbeddedFile", b"what SECRET says"),
+            obj("<< /Type /Annot /Subtype /Link /Rect [160 70 180 90] /A << /S /URI /URI (http://x.example/other) >> >>"),
+        ],
+        "",
+    );
+    let redacted = |remove_hidden: bool| {
+        let mut d = edit::open(Arc::new(Bytes::Owned(bytes.clone())), None, None).unwrap();
+        let rep = match d.apply(Op::Redact { areas: secret_areas(&bytes, None), images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden }).unwrap() {
+            edit::OpResult::Redacted(r) => r,
+            _ => panic!("a report"),
+        };
+        let mut places: Vec<(String, bool)> = rep.hidden.iter().map(|h| (h.place.clone(), h.removed)).collect();
+        places.sort();
+        (places, d.to_bytes(&SaveOptions::default()).unwrap())
+    };
+    let places = |taken: bool| {
+        let all = [("attached-text", false), ("attached-text", false), ("attachment", taken), ("attachment", taken), ("destination", false), ("label", taken), ("link", taken), ("link", taken), ("script", false), ("thread", taken)];
+        all.map(|(p, r)| (p.to_string(), r)).to_vec()
+    };
+    assert_eq!(redacted(false).0, places(false));
+    let (found, out) = redacted(true);
+    assert_eq!(found, places(true));
+    let mut left = leaks(&out, None);
+    left.sort();
+    left.dedup();
+    assert_eq!(left, ["app.alert('SECRET')", "to SECRET", "what SECRET says"]);
+    let all = scan(&out, None);
+    assert!(!holds(&all, b"%53ECRET") && holds(&all, b"http://x.example/kept") && holds(&all, b"http://x.example/other") && holds(&all, b"notes.txt"));
 }
 
 // ---- 7c. /PieceInfo, layer names and page /Metadata ----
@@ -2098,11 +2164,13 @@ fn redaction_leaves_nothing_in_any_channel() {
         ("transformed_paths_with_holes_and_clips_keep_their_outside", transformed_paths_with_holes_and_clips_keep_their_outside),
         ("form_values_and_xfa_holding_the_text_are_cleared", form_values_and_xfa_holding_the_text_are_cleared),
         ("structure_and_marked_content_text_is_stripped", structure_and_marked_content_text_is_stripped),
+        ("structure_elements_written_inline_lose_their_text_and_titles", structure_elements_written_inline_lose_their_text_and_titles),
         ("outline_titles_holding_the_text_are_cleaned_when_asked", outline_titles_holding_the_text_are_cleaned_when_asked),
         ("a_title_that_grows_in_lower_case_is_blotted_where_it_holds_the_text", a_title_that_grows_in_lower_case_is_blotted_where_it_holds_the_text),
         ("metadata_holding_the_text_is_cleaned_when_asked", metadata_holding_the_text_is_cleaned_when_asked),
         ("hidden_text_is_listed_when_not_removed", hidden_text_is_listed_when_not_removed),
         ("annotation_text_holding_the_text_is_cleaned_when_asked", annotation_text_holding_the_text_is_cleaned_when_asked),
+        ("the_text_elsewhere_in_the_file_is_taken_out_or_said_to_stay", the_text_elsewhere_in_the_file_is_taken_out_or_said_to_stay),
         ("the_removed_words_width_isnt_kept_exactly", the_removed_words_width_isnt_kept_exactly),
         ("an_encrypted_documents_images_are_redacted", an_encrypted_documents_images_are_redacted),
         ("a_redacted_encrypted_document_stays_encrypted", a_redacted_encrypted_document_stays_encrypted),
