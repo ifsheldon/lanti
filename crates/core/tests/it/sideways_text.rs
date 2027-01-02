@@ -85,6 +85,15 @@ fn text_up_the_margin_and_down_a_column_is_dragged_over() {
     // A drag along a line under the label, a little above it, stays on the line.
     assert_eq!(dragged(&tp, Point::new(80.5, 265.0), Point::new(108.5, 257.0)), "nine");
 
+    // A press in the gap between two lines beside the label is on the nearer one, as a word found
+    // there is; one just off the label is on the label.
+    let (one, two) = (("F1", "1 0 0 1 120 130", "five six seven"), ("F1", "1 0 0 1 120 114", "eight nine ten"));
+    let tp = page(0, &[("F1", "0 1 -1 0 90 50", "Margin label 1"), one, two]);
+    assert_eq!(dragged(&tp, Point::new(156.5, 173.0), Point::new(177.0, 173.0)), "six");
+    assert_eq!(dragged(&tp, Point::new(163.7, 174.9), Point::new(191.0, 174.9)), "nine");
+    assert_eq!(tp.char_near(Point::new(165.0, 173.0)).map(|i| tp.chars[i].c), Some('i'));
+    assert_eq!(dragged(&tp, Point::new(77.0, 249.0), Point::new(77.0, 207.5)), "Margin");
+
     let tp = page(0, &[("F2", "1 0 0 1 240 260", "吾輩は猫である"), ("F2", "1 0 0 1 200 260", "どこで生れたか")]);
     let on = |x: f32, chars: f32| Point::new(x, 40.0 + 12.0 * chars);
     assert_eq!(dragged(&tp, on(240.0, 3.1), on(240.0, 6.9)), "猫である");
