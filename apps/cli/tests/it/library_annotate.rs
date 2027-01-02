@@ -350,7 +350,7 @@ fn a_quote_over_a_line_end_is_found_where_the_lines_break_elsewhere() {
     assert_eq!((v["results"][0]["outcome"].as_str(), v["results"][0]["new_page"].as_u64()), (Some("moved"), Some(2)), "{v}");
 }
 
-/// Up to 0.1.4 a page's text had TeX's accents apart from their letters, before or after them, and so has
+/// Up to 0.1.3 a page's text had TeX's accents apart from their letters, before or after them, and so has
 /// a quote stored then. The text has them on their letters now, and such a mark was lost.
 #[test]
 fn a_quote_with_its_accents_apart_is_found_on_their_letters() {

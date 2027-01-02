@@ -1852,7 +1852,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-cli"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "clap",
@@ -1901,7 +1901,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-connector"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "lanti-files",
@@ -1911,7 +1911,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-default-app"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "block2",
  "lanti-library",
@@ -1924,7 +1924,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-desktop"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "embed-resource",
@@ -1994,11 +1994,11 @@ dependencies = [
 
 [[package]]
 name = "lanti-files"
-version = "0.1.4"
+version = "0.2.0"
 
 [[package]]
 name = "lanti-library"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "jiff",
@@ -2018,7 +2018,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-library-pdf"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "lanti-library",
  "reader-core",
@@ -2033,7 +2033,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-library-zotero"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "lanti-files",
  "lanti-library",
@@ -2047,7 +2047,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-lookup"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "reader-core",
@@ -2059,7 +2059,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-safari"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "objc2",
  "objc2-foundation",
@@ -2067,7 +2067,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-setup"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "embed-resource",
  "lanti-default-app",
@@ -2081,7 +2081,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-skill"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "lanti-files",
  "lanti-library",
@@ -2089,7 +2089,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-state"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "lanti-files",
  "lanti-library",
@@ -2098,7 +2098,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-styles"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "brotli",
  "brotli-decompressor",
@@ -2112,7 +2112,7 @@ dependencies = [
 
 [[package]]
 name = "lanti-trash"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "lanti-library",
  "libc",

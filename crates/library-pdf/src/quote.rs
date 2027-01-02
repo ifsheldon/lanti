@@ -58,7 +58,7 @@ pub(crate) fn find_again(doc: &Document, quote: &str) -> Result<Option<Vec<Quote
     let look = |q: &str, opts| Query::across_layouts(q, opts).ok().map(|q| run(doc, q, None)).transpose();
     let found = look(quote, EXACT)?;
     if found.as_ref().is_some_and(Vec::is_empty) && quote.contains(accent) {
-        // Up to 0.1.4 a page's text had TeX's accents apart from their letters, and so have the quotes
+        // Up to 0.1.3 a page's text had TeX's accents apart from their letters, and so have the quotes
         // stored then: before the letter ("K¨ahler") or after it ("Go´mez"), which can't be told from the
         // quote. So the letters are looked for, whatever is on them.
         let bare: String = quote.nfd().filter(|c| !accent(*c) && !is_combining_mark(*c)).map(dotted).collect();
