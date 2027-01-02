@@ -1952,8 +1952,11 @@ fn a_place_on_a_page_guessed_past_the_chapters_last() {
     let manifest = r#"<item id="c0" href="c0.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/>"#;
     files.push(text_file("OEBPS/content.opf", &opf_doc("3.0", meta, manifest, "", r#"<itemref idref="c0"/><itemref idref="c1"/>"#)));
     let fonts: Arc<dyn FontProvider> = Arc::new(TestFonts::new());
-    let book = open_epub(build_epub(files), fonts.clone()).expect("open guessed book");
-    let guessed = layout_epub(&book, &LayoutOptions { eager: false, ..base_layout_opts() }, fonts).expect("layout guessed");
+    let (epub, lazy) = (build_epub(files), LayoutOptions { eager: false, ..base_layout_opts() });
+    let few = open_epub_limits(epub.clone(), Limits { max_pages: 300, ..Limits::DESKTOP }, fonts.clone()).expect("open with few pages allowed");
+    assert!(layout_epub(&few, &lazy, fonts.clone()).is_ok(), "refused for what was only guessed");
+    let book = open_epub(epub, fonts.clone()).expect("open guessed book");
+    let guessed = layout_epub(&book, &lazy, fonts).expect("layout guessed");
     let counted = settle_epub(&guessed).expect("settle").expect("its pages were guessed");
     assert!(page_count(&guessed) > page_count(&counted) && page_count(&counted) > 3);
     let place = anchor_at(&guessed, page_count(&guessed) - 1, None);

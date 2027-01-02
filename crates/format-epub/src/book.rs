@@ -547,7 +547,9 @@ impl EpubBook {
                 ((opts.page_width_pt * opts.page_height_pt) / (420.0 * 595.0)).max(0.05);
             let font_scale_est = (12.0 / opts.font_size_pt.max(1.0)).powf(1.6);
             let default_bpp = (DEFAULT_BYTES_PER_PAGE * area_scale * font_scale_est).max(200.0);
-            let bpp = calibrated_bpp.unwrap_or(default_bpp).max(200.0);
+            // A guess of more pages than a book may have isn't a reason to refuse it.
+            let text: f32 = self.package.spine.iter().filter(|i| !i.fixed_layout && !spine_is_standalone_image(i)).map(|i| i.uncompressed_size as f32).sum();
+            let bpp = calibrated_bpp.unwrap_or(default_bpp).max(200.0).max(text / (self.limits.max_pages as f32 * 0.5));
             for (i, slot) in spine_counts
                 .iter_mut()
                 .enumerate()
