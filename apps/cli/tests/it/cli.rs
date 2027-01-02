@@ -1166,7 +1166,7 @@ fn stream_trailing_space_and_unreadable_object_cli_end_to_end() {
     assert!(merged_text.contains("Hello") && merged_text.contains("Other"), "{merged_text:?}");
 
     // 2. Genuinely unreadable referenced stream in xref: repair --check exits 1 and flags damaged;
-    // repair -o, repair --in-place, convert, and merge all refuse instead of dropping content.
+    // repair writes the rest and says what is missing; convert and merge refuse to drop content.
     let broken = d.join("broken.pdf");
     let broken_bytes = make_pdf(b"BAD", "Secret");
     std::fs::write(&broken, &broken_bytes).unwrap();
@@ -1177,15 +1177,11 @@ fn stream_trailing_space_and_unreadable_object_cli_end_to_end() {
     assert!(check_out.contains("damaged:   yes"), "{check_out}");
     assert!(check_out.contains("lost:      1 object(s) referred to but not readable"), "{check_out}");
 
-    let bad_repaired = d.join("bad-repaired.pdf");
-    let rep_out = run(&["repair", s(&broken), "-o", s(&bad_repaired)]);
-    assert_eq!(rep_out.status.code(), Some(4), "repair -o must refuse dropping unreadable object: {}", String::from_utf8_lossy(&rep_out.stderr));
-    assert!(String::from_utf8_lossy(&rep_out.stderr).contains("4 0 R"), "{}", String::from_utf8_lossy(&rep_out.stderr));
-    assert!(!bad_repaired.exists(), "refused repair -o must not write output");
-
-    let ip_out = run(&["repair", s(&broken), "--in-place"]);
-    assert_eq!(ip_out.status.code(), Some(4), "repair --in-place must refuse dropping unreadable object: {}", String::from_utf8_lossy(&ip_out.stderr));
-    assert_eq!(std::fs::read(&broken).unwrap(), broken_bytes, "repair --in-place must leave input untouched");
+    let part = d.join("part.pdf");
+    let rep_out = ok(&["repair", s(&broken), "-o", s(&part)]);
+    assert!(rep_out.contains("1 object(s) in the file couldn't be read: what they held is missing"), "{rep_out}");
+    assert!(ok(&["repair", s(&part), "--check"]).contains("damaged:   no"));
+    assert_eq!(std::fs::read(&broken).unwrap(), broken_bytes, "repair -o must leave input untouched");
 
     let bad_conv = d.join("bad-converted.pdf");
     let conv_out = run(&["convert", s(&broken), "-o", s(&bad_conv)]);

@@ -185,8 +185,8 @@ fn stream_with_trailing_space_reads_and_rewrites_intact() {
 }
 
 /// An active xref object referenced by a page that cannot be parsed is reported as damaged and
-/// refused by rewrite/repair/convert/merge instead of silently replacing it with null; an
-/// undefined/free reference (ISO 32000-1 §7.3.10) remains valid.
+/// refused by rewrite/convert/merge instead of silently replacing it with null; only a repair goes on
+/// without it, having said so; an undefined/free reference (ISO 32000-1 §7.3.10) remains valid.
 fn unreadable_referenced_object_is_damaged_and_refused_on_rewrite() {
     let dir = Tmp::new("repair-unreadable-obj");
     // Stream keyword followed by non-EOL bytes: present in xref (4 0 n), unreadable by parser.
@@ -204,9 +204,12 @@ fn unreadable_referenced_object_is_damaged_and_refused_on_rewrite() {
     );
 
     let out = dir.join("repaired.pdf");
-    let err = repair::write(&doc, &out, false).unwrap_err();
+    repair::write(&doc, &out, false).unwrap();
+    let again = repair::check(&open(&out));
+    assert!(!again.damaged && again.pages_found == 1, "{again:?}");
+
+    let err = doc.to_bytes(&SaveOptions { mode: edit::SaveMode::Rewrite, ..Default::default() }).unwrap_err();
     assert!(err.message.contains("4 0 R"), "unexpected error: {err:?}");
-    assert!(!out.exists(), "refused repair must not leave output file behind");
 
     // Linearized rewrite refuses the same unreadable object.
     let lin_err = doc
@@ -262,7 +265,8 @@ fn unreadable_referenced_object_is_damaged_and_refused_on_rewrite() {
         urep.repairs.iter().any(|f| f.kind == "unreadable_object" && f.count == Some(1)),
         "expected unreadable_object after xref repair: {urep:?}"
     );
-    let unskippable_err = repair::write(&unskippable_doc, &dir.join("unskippable-out.pdf"), false).unwrap_err();
+    repair::write(&unskippable_doc, &dir.join("unskippable-out.pdf"), false).unwrap();
+    let unskippable_err = unskippable_doc.to_bytes(&SaveOptions { mode: edit::SaveMode::Rewrite, ..Default::default() }).unwrap_err();
     assert!(unskippable_err.message.contains("4 0 R"), "unexpected error: {unskippable_err:?}");
 
     // Unreadable active-xref /Annots entry must not be stripped by assemble::plan during merge/split.

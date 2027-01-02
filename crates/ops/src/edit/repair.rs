@@ -90,7 +90,7 @@ pub fn check(doc: &EditDoc) -> Damage {
         fix_list.push(Fix {
             kind: "unreadable_object".into(),
             count: Some(unreadable),
-            description: format!("{unreadable} object(s) in the file couldn't be read"),
+            description: format!("{unreadable} object(s) in the file couldn't be read: what they held is missing"),
         });
     }
     Damage { damaged: !fix_list.is_empty(), repairs: fix_list, objects_recovered, objects_lost: lost, pages_claimed, pages_found: s.page_refs().len() }
@@ -105,7 +105,7 @@ pub fn write(doc: &EditDoc, path: &std::path::Path, in_place: bool) -> reader_co
     let tmp = crate::pdf::durable::temp_beside(path, "repair");
     let res = (|| {
         let encrypt = crate::pdf::crypt::kept(doc.source(0))?;
-        let o = crate::pdf::SaveOptions { mode: crate::pdf::SaveMode::Rewrite, new_file: !in_place, encrypt, ..Default::default() };
+        let o = crate::pdf::SaveOptions { mode: crate::pdf::SaveMode::Rewrite, new_file: !in_place, encrypt, drop_unreadable: true, ..Default::default() };
         // The save's own read-back refusing the copy (a page dropped) is said as a repair's limit.
         let report = doc.save(&tmp, false, &o).map_err(|e| {
             let lead = format!("{}: not saved: the written file ", tmp.display());

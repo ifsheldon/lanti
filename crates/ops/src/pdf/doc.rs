@@ -209,6 +209,9 @@ pub struct SaveOptions {
     pub linearize: bool,
     /// Write PDF/A: header 1.7 or later, uncompressed document metadata, no encryption.
     pub pdfa: bool,
+    /// Write null for an object that is in the file but can't be read, where any other save refuses:
+    /// a repair keeps what can be read (`repair::check` says what couldn't).
+    pub drop_unreadable: bool,
 }
 
 /// How a save went.
@@ -1733,13 +1736,13 @@ impl EditDoc {
                 let num = m.map[&r];
                 written += 1;
                 match p {
-                    Prepared::Unreadable => {
+                    Prepared::Unreadable if !o.drop_unreadable => {
                         return Err(Error::new(
                             ErrorKind::InvalidPdf,
                             format!("object {} {} R is in the file but couldn't be read; refusing to write a copy that drops it", r.num, r.gn),
                         ));
                     }
-                    Prepared::Missing => wr.object(num, 0, b"null".to_vec(), true).map_err(io)?,
+                    Prepared::Missing | Prepared::Unreadable => wr.object(num, 0, b"null".to_vec(), true).map_err(io)?,
                     Prepared::Plain(obj) => {
                         let mut b = Vec::with_capacity(64);
                         // Inside an object stream strings aren't encrypted one by one (the
