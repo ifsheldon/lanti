@@ -70,8 +70,8 @@ pub fn open(s: &mut App, id: &str, at: At) {
     // Mark as read or unread, for attachments whose status the library can keep: with several,
     // unread unless every one is read.
     let status = (many || has).then(|| remember::all_read(s, &targets)).flatten();
-    // What an item without its PDF is opened by: the file first, or its page.
-    let bare = !many && !item.outside && item.wants_pdf() && crate::library::ON_DISK;
+    // What an item with nothing to read is opened by: the file first, or its page.
+    let bare = !many && !item.outside && item.is_bare() && crate::library::ON_DISK;
     let page = (!many).then(|| crate::library::web_page(item)).flatten();
     let incomplete = targets.iter().any(|i| i.incomplete);
     let [(relate, relate_row), (unrelate, unrelate_row)] = related::rows(related::offers(s, &targets));

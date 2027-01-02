@@ -216,7 +216,7 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
                 let f = annotate::read(&paper.dir).map_err(|e| errors::why(&e))?;
                 pdf.bring(&f.hidden(&paper.file), which)
             }
-            From::File(p) if lanti_library::ingest::looks_like_pdf(p).unwrap_or(false) => Pdf::open(p, None).map_err(|e| errors::why(&e))?.bring(&[], which),
+            From::File(p) if lanti_library::FileKind::of_file(p).is_ok_and(|k| k == Some(lanti_library::FileKind::Pdf)) => Pdf::open(p, None).map_err(|e| errors::why(&e))?.bring(&[], which),
             From::File(p) => {
                 let bytes = std::fs::read(p).map_err(|e| errors::why_io(p, e))?;
                 Ok(xfdf::read_bytes(&bytes).map_err(|e| errors::why(&e))?.into())

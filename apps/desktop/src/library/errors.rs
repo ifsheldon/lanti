@@ -30,7 +30,7 @@ pub fn known(e: &Error) -> Option<String> {
         ErrorKind::Internal => return Some(t::library_why_broke(crate::i18n::display_name())),
         ErrorKind::InvalidProject => return e.path.as_deref().map(|p| t::library_why_project_file(name(p))),
         ErrorKind::ProjectBusy => return Some(t::library_why_busy().to_string()),
-        ErrorKind::NotAPdf => return e.path.as_deref().filter(|p| p.is_file()).map(|p| t::drive_not_pdf(name(p))),
+        ErrorKind::NotAPdf => return e.path.as_deref().filter(|p| p.is_file()).map(|p| t::library_not_paper(name(p))),
         ErrorKind::ReadOnlyFile => return e.path.as_deref().map(|p| t::library_why_read_only_file(name(p))),
         ErrorKind::NoSuchItem | ErrorKind::NoSuchCollection => return e.path.as_deref().map(|p| t::library_why_gone(name(p))),
         _ => {}

@@ -1,6 +1,6 @@
 //! Completing an item ingest left to be completed (spec 7.1: `incomplete = true`, added while
 //! offline or not recognised): the identifiers its `ref.bib` kept are resolved, or, when it kept
-//! none, its PDF is recognised again first; the entry found is written to `ref.bib` and the mark
+//! none, its PDF is recognised again first (a book says what it is); the entry found is written to `ref.bib` and the mark
 //! is cleared. The citation key never changes here (spec 4.1: it may be cited already): the key
 //! the new data would give is reported, for the caller to offer as a rename.
 
@@ -10,7 +10,7 @@ use crate::ids::{self, EntryIds, Identifier};
 use crate::item;
 use crate::kept::{Kept, Of};
 use crate::net::{NetError, NetErrorKind, Recognized};
-use crate::{Error, ErrorKind, Run, key};
+use crate::{Error, ErrorKind, FileKind, Run, key};
 use std::path::PathBuf;
 
 /// What completing an item did (in a dry run: would do).
@@ -54,14 +54,21 @@ impl Ingest<'_> {
             // Nothing kept to look up: the main attachment goes to the recogniser again, as when
             // it was added.
             let Some(name) = item.main_attachment().map(str::to_string) else {
-                return Err(Error::new(ErrorKind::Unrecognized, format!("{key} has no identifier in its ref.bib and no PDF to recognise")).at(&dir).into());
+                return Err(Error::new(ErrorKind::Unrecognized, format!("{key} has no identifier in its ref.bib and no PDF or book to recognise")).at(&dir).into());
             };
             if !item.files.contains(&name) {
-                return Err(Error::new(ErrorKind::AttachmentMissing, format!("{key} has no identifier in its ref.bib, and its PDF {name} isn't on disk to recognise")).at(dir.join(&name)).into());
+                return Err(Error::new(ErrorKind::AttachmentMissing, format!("{key} has no identifier in its ref.bib, and {name} isn't on disk to recognise")).at(dir.join(&name)).into());
             }
             // An arXiv PDF names itself in its stamp, as at ingest: then the recogniser isn't asked.
             match self.look(&dir.join(&name), &name).map_err(|why| why.error().at(dir.join(&name)))? {
                 FirstLook::Stamp(stamp) => list = vec![Identifier::Arxiv(stamp.versioned())],
+                FirstLook::Book(book) => {
+                    if book.title.is_none() {
+                        return Err(Error::new(ErrorKind::Unrecognized, "the book doesn't say its title").at(dir.join(&name)).into());
+                    }
+                    list = book.identifiers();
+                    recognized = Some(*book);
+                }
                 FirstLook::Input(input) => {
                     let r = self.services.recognizer.recognize(&input)?.ok_or_else(|| Error::new(ErrorKind::Unrecognized, "the recogniser didn't recognise it"))?;
                     list = r.identifiers();
@@ -82,6 +89,8 @@ impl Ingest<'_> {
                 Some(r) => (r.to_entry(), None, None),
                 None => return Err(Error::new(ErrorKind::Unrecognized, "nothing to look up").into()),
             },
+            // No catalogue knows the book: what its publisher put in it is what there is (`ready_paper`).
+            Err(Some(e)) if e.kind == NetErrorKind::NotFound && old.title().is_some() && item.main_attachment().and_then(FileKind::of_name) == Some(FileKind::Epub) => (old.clone(), None, None),
             Err(last) => return Err(last.unwrap_or_else(|| NetError::new(NetErrorKind::NotFound, "no source knows it")).into()),
         };
         if let Some(r) = &recognized

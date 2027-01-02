@@ -95,7 +95,7 @@ pub struct Choice {
     pub base: usize,
     /// Whose citation key it keeps. The others go into `ids`, by which Biber finds it too.
     pub key: usize,
-    /// Whose PDF is its main one; `None` when none of them has one.
+    /// Whose PDF (or book) is its main one; `None` when none of them has one.
     pub pdf: Option<usize>,
     /// The entry's type.
     pub kind: String,
@@ -224,12 +224,12 @@ const IDS: &str = "ids";
 /// The field that says what kind of work it is where the entry type leaves it open.
 const SUBTYPE: &str = "entrysubtype";
 
-/// Whether a PDF is more than an address: its bytes are there, or are known.
+/// Whether a file is more than an address: its bytes are there, or are known.
 fn is_known(item: &Item, name: &str) -> bool {
     item.attachments().iter().any(|a| a.name == name && (a.on_disk || a.hash.is_some()))
 }
 
-/// The PDF of the item at `at`, by its name. One that was never downloaded is none while another
+/// What the item at `at` opens with (a PDF, or a book), by its name. One that was never downloaded is none while another
 /// item has one: that is what it was waiting for.
 fn pdf_of(sources: &[Source], at: usize) -> Option<&str> {
     let own = sources.get(at)?;

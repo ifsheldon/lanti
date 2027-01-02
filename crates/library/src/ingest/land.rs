@@ -3,7 +3,7 @@
 
 use super::staged::{Staged, copy_hashing};
 use super::version::Source;
-use super::{Action, AddError, AddOptions, Added, Incomplete, Ingest, PDF};
+use super::{Action, AddError, AddOptions, Added, Incomplete, Ingest};
 use crate::bibtex::{Entry, Part};
 use crate::guard::{self, Projects};
 use crate::hidden::{self, Hidden};
@@ -14,7 +14,7 @@ use crate::lock::{Lock, LockEntry};
 use crate::metadata::Metadata;
 use crate::project::Project;
 use crate::net::Recognized;
-use crate::{Error, ErrorKind, Result, collection, key};
+use crate::{Error, ErrorKind, FileKind, Result, collection, key};
 use std::path::{Path, PathBuf};
 
 /// How many items are written while the project is held once: enough that catching up with the
@@ -34,30 +34,35 @@ enum At {
     Ours(Hidden),
 }
 
-/// The PDF an item gets (or, for [`super::Input::File`], the file of another kind).
-pub(super) struct PdfFile {
+/// The PDF or the book an item gets (or, for [`super::Input::File`], the file of another kind).
+pub(super) struct PaperFile {
     at: At,
     pub(super) hash: Option<String>,
     /// Where it can be had, for `lock.toml`.
     pub(super) url: Option<String>,
-    /// The attachment's extension: `pdf`, but for a file of another kind (empty: none).
+    /// The attachment's extension: that of a [`FileKind`], but for a file of another kind (empty: none).
     pub(super) ext: String,
 }
 
-impl PdfFile {
+impl PaperFile {
     /// One of the person's files.
-    pub(super) fn at(path: PathBuf, hash: String, url: Option<String>) -> Self {
-        PdfFile { at: At::Theirs(path), hash: Some(hash), url, ext: PDF.to_string() }
+    pub(super) fn at(path: PathBuf, kind: FileKind, hash: String, url: Option<String>) -> Self {
+        PaperFile { at: At::Theirs(path), hash: Some(hash), url, ext: kind.ext().to_string() }
     }
 
     /// One downloaded to `path`, a name of ours.
-    pub(super) fn downloaded(path: Hidden, hash: String, url: Option<String>) -> Self {
-        PdfFile { at: At::Ours(path), hash: Some(hash), url, ext: PDF.to_string() }
+    pub(super) fn downloaded(path: Hidden, kind: FileKind, hash: String, url: Option<String>) -> Self {
+        PaperFile { at: At::Ours(path), hash: Some(hash), url, ext: kind.ext().to_string() }
     }
 
-    /// One that isn't here, only where it is known.
+    /// One that isn't here, only where it is known: a PDF, unless its address says that it is a book.
     pub(super) fn to_fetch(url: String) -> Self {
-        PdfFile { at: At::Nowhere, hash: None, url: Some(url), ext: PDF.to_string() }
+        let kind = FileKind::of_name(&super::web::file_name(&url)).unwrap_or(FileKind::Pdf);
+        PaperFile { at: At::Nowhere, hash: None, url: Some(url), ext: kind.ext().to_string() }
+    }
+
+    pub(super) fn kind(&self) -> Option<FileKind> {
+        FileKind::ALL.into_iter().find(|k| k.ext() == self.ext)
     }
 
     pub(super) fn path(&self) -> Option<&Path> {
@@ -84,7 +89,7 @@ impl PdfFile {
                 return Err(Error::new(ErrorKind::Io, format!("{} changed while it was being copied", from.display())).at(from));
             }
         }
-        Ok(PdfFile { at: At::Ours(to), ..self })
+        Ok(PaperFile { at: At::Ours(to), ..self })
     }
 }
 
@@ -93,7 +98,7 @@ pub(super) struct NewItem {
     pub(super) entry: Entry,
     /// What it is compared with the project's items by.
     pub(super) ids: EntryIds,
-    pub(super) pdf: Option<PdfFile>,
+    pub(super) pdf: Option<PaperFile>,
     /// Its folder, when a file is in it already.
     pub(super) stage: Option<Staged>,
     /// The original file name, the key's last resort.
@@ -138,7 +143,7 @@ struct Named {
 struct Version {
     /// Its place among what is added together.
     at: usize,
-    pdf: PdfFile,
+    pdf: PaperFile,
     dir: PathBuf,
     ids: EntryIds,
     /// The folder the PDF may be in until then.
@@ -314,7 +319,7 @@ fn write(n: &Named) -> Result<(Option<Staged>, Item)> {
     let Some(stage) = n.new.stage.as_ref().or(made.as_ref()).map(Staged::path) else { return Err(Error::new(ErrorKind::Io, "no folder to write in")) };
     let attachment = n.attachment();
     let mut files = Vec::new();
-    if let (Some(from), Some(a)) = (n.new.pdf.as_ref().and_then(PdfFile::path), &attachment) {
+    if let (Some(from), Some(a)) = (n.new.pdf.as_ref().and_then(PaperFile::path), &attachment) {
         std::fs::rename(from, stage.join(&a.name)).map_err(|e| Error::io(from, e))?;
         files.push(a.name.clone());
     }

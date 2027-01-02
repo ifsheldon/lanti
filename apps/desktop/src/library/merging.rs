@@ -554,7 +554,7 @@ fn id(what: &What) -> &str {
     match what {
         What::Key => shown_fields::KEY,
         What::Kind => shown_fields::TYPE,
-        What::Pdf => ".pdf",
+        What::Pdf => ".file",
         What::Field(name) => name,
     }
 }

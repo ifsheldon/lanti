@@ -5,8 +5,9 @@
 //! Nothing is kept between two calls: with 10,000 items and 5,000 authors, the values and their
 //! counts take 5 ms, from what each row has ready ([`Listing`]).
 
+use crate::FileKind;
 use crate::columns::Column;
-use crate::item::{Item, is_pdf_name};
+use crate::item::Item;
 use crate::item_type::ItemType;
 use crate::key::fold_search;
 use crate::listing::{Attached, Listing};
@@ -129,11 +130,11 @@ fn same_text(a: &str, b: &str) -> bool {
     }
 }
 
-/// Whether the item has a PDF: [`Listing::attached`] counts any attachment.
+/// Whether the item has a PDF or a book: [`Listing::attached`] counts any attachment.
 fn pdf(item: &Item) -> Attached {
-    if item.files.iter().any(|f| is_pdf_name(f)) {
+    if item.files.iter().any(|f| FileKind::of_name(f).is_some()) {
         Attached::OnDisk
-    } else if item.lock.iter().any(|e| !e.is_asset() && is_pdf_name(&e.name)) {
+    } else if item.lock.iter().any(|e| !e.is_asset() && FileKind::of_name(&e.name).is_some()) {
         Attached::Missing
     } else {
         Attached::None

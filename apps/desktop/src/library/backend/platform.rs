@@ -2,7 +2,7 @@
 //! ingest works through, and a watcher on folders. The browser build has no watcher (no paths, no
 //! threads to watch with): nothing is watched there.
 
-use lanti_library::ingest::PdfReader;
+use lanti_library::ingest::PaperReader;
 use lanti_library::net::Net;
 use std::path::{Path, PathBuf};
 
@@ -12,8 +12,8 @@ pub fn net() -> Net {
 }
 
 /// What the recogniser is sent, read with the PDF engine (`lanti-library-pdf`).
-pub fn pdf() -> &'static dyn PdfReader {
-    &lanti_library_pdf::PdfEngine
+pub fn reader() -> &'static dyn PaperReader {
+    &lanti_library_pdf::Engine
 }
 
 /// A watcher on `dirs` (recursively; one that isn't there, on it appearing) and on the one

@@ -606,7 +606,7 @@ fn open_tile(s: &App, tk: &Tokens, k: &Kit) -> El {
         .focus_ring(2.0, 2.0, k.c.border_focus)
         .on_press(|_: &mut App, tx: &mut Tx| crate::commands::open_dialog(tx))
         .child(icon(&ic::DOWNLOAD, 16.0).color(k.c.icon_muted))
-        .child(text(t::start_drop_pdfs()).font(k.ty.small).color(tk.text_muted).wrap().align(Align::Center))
+        .child(text(t::library_shelf_drop()).font(k.ty.small).color(tk.text_muted).wrap().align(Align::Center))
 }
 
 /// No paper to go back to or on to.

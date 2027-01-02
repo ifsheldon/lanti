@@ -11,11 +11,11 @@ use crate::Global;
 use crate::out::{BIN, Fail, line, print_json};
 use clap::{Args, ValueEnum};
 use lanti_library::ingest::fetch;
-use lanti_library::ingest::{self, Action, AddError, AddOptions, Ingest, NewVersion, Request, Services};
+use lanti_library::ingest::{self, Action, AddError, AddOptions, Ingest, Input, NewVersion, Request, Services};
 use lanti_library::item::LOCK_FILE;
 use lanti_library::net::Net;
 use lanti_library::reffile::RefFile;
-use lanti_library::{Entry, Error, ErrorKind, Item, ItemType, Library, Project, Run, bibtex, bibtex_item};
+use lanti_library::{Collection, Entry, Error, ErrorKind, FileKind, Item, ItemType, Library, Project, Run, bibtex, bibtex_item};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::{BTreeSet, VecDeque};
@@ -200,7 +200,7 @@ fn new_entry(s: &str) -> Result<Entry, String> {
 
 /// What ingest works through, for the commands that add.
 pub(super) fn services(net: &Net) -> Services<'_> {
-    Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), pdf: &lanti_library_pdf::PdfEngine }
+    Services { recognizer: net.recognizer.as_ref(), resolver: net.resolver.as_ref(), downloader: net.downloader.as_ref(), reader: &lanti_library_pdf::Engine }
 }
 
 pub fn add(a: &AddArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
@@ -282,13 +282,16 @@ pub(super) fn add_all(p: &Project, requests: Vec<Asked>, dry_run: bool, again: b
     let mut results = Vec::new();
     let mut first_exit = None;
     for r in requests {
-        let (label, lost, chosen, outcome) = match r {
+        let (label, lost, chosen, given, outcome) = match r {
             Err((label, f)) => {
                 results.push(AddResultDoc { error: Some(ErrorDoc::of(f, &mut first_exit)), ..result_doc(&label, "failed") });
                 continue;
             }
             Ok((req, opts)) => match outcomes.pop_front() {
-                Some(outcome) => (req.label, req.lost, opts.new_version.is_some(), outcome),
+                Some(outcome) => {
+                    let given = if let Input::Paper(f) = &req.input { FileKind::of_name(&f.to_string_lossy()) } else { None };
+                    (req.label, req.lost, opts.new_version.is_some(), given, outcome)
+                }
                 None => break,
             },
         };
@@ -317,7 +320,10 @@ pub(super) fn add_all(p: &Project, requests: Vec<Asked>, dry_run: bool, again: b
             }
             Err(AddError::Duplicate { rule, key, dir }) => {
                 let mut d = result_doc(&label, "duplicate");
-                d.error = (!again).then(|| ErrorDoc::of(Fail::of(ErrorKind::Duplicate, format!("the project has it already: {key} ({})", rule.describe())).hint("--force adds it anyway"), &mut first_exit));
+                // The book of a paper that is there as a PDF, or the other way round.
+                let wanted = given.is_some_and(|k| Item::load(&dir, "", Collection::default()).wants(k));
+                let hint = if wanted { format!("--to {key} gives the file to that item; --force adds it anyway") } else { "--force adds it anyway".to_string() };
+                d.error = (!again).then(|| ErrorDoc::of(Fail::of(ErrorKind::Duplicate, format!("the project has it already: {key} ({})", rule.describe())).hint(hint), &mut first_exit));
                 d.existing = Some(ExistingDoc { key, path: rel(&p.root, &dir), rule: Some(rule.code().into()), have: None, new: None });
                 d
             }

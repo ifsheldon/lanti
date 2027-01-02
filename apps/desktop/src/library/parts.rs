@@ -87,6 +87,7 @@ pub fn file_icon(f: &File) -> &'static Icon {
     let ending = Path::new(&f.name).extension().map_or_default(|e| e.to_string_lossy().to_ascii_lowercase());
     match ending.as_str() {
         "pdf" => &icons::PDF,
+        "epub" => &icons::BOOK,
         "html" | "htm" => &ic::GLOBE,
         "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "tif" | "tiff" | "bmp" | "heic" => &icons::PICTURE,
         "mp4" | "mov" | "m4v" | "mkv" | "webm" | "avi" => &icons::FILM,

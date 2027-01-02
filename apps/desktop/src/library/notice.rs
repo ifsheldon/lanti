@@ -20,7 +20,8 @@ use std::time::Duration;
 pub const SHOWN: Duration = Duration::from_secs(6);
 
 pub enum Action {
-    /// A duplicate's: add it anyway (the request again, forced).
+    /// A duplicate's: add it anyway (the request again, forced), or to the item that is there when the
+    /// request says so ([`lanti_library::ingest::AddOptions::to`]).
     AddAnyway(Box<ingest::ToAdd>),
     /// Adds into another project: go to it (`ingest::show_in`).
     Show(Box<ingest::ShowIn>),
@@ -124,20 +125,23 @@ fn act(s: &mut App, tx: &mut Tx) {
 
 pub fn pill(s: &App, k: &Kit) -> Option<El> {
     let n = s.library.notice.as_ref()?;
-    let label = n.action.as_ref().map(|a| match a {
-        Action::AddAnyway(_) => reader_i18n::t::library_add_anyway(),
+    let label = n.action.as_ref().map(|a| {
+        match a {
+        Action::AddAnyway(job) => return job.to().map_or_else(|| t::library_add_anyway().to_string(), t::library_drop_attach),
         Action::Show(_) => reader_i18n::t::library_show_project(),
         Action::BringIn(_) => reader_i18n::t::library_bring_in(),
         Action::Compare(..) => reader_i18n::t::library_compare_merge(),
         Action::Settings => reader_i18n::t::settings(),
         Action::ChangeStyle => reader_i18n::t::library_style_change(),
+        }
+        .to_string()
     });
     let hover = |s: &mut App, over: bool, tx: &mut Tx| {
         if let Some(n) = &mut s.library.notice {
             n.countdown.hover(over, tx);
         }
     };
-    Some(hint("library-notice", &n.words, label.map(|l| (l, act)), &n.countdown, hover, k))
+    Some(hint("library-notice", &n.words, label.as_deref().map(|l| (l, act)), &n.countdown, hover, k))
 }
 
 /// A hint pill: its words, a ghost button when it has one, the time left along its foot; the

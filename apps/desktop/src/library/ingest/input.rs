@@ -8,7 +8,7 @@ use super::{FIELD, Unsure, What, folder};
 use crate::app::App;
 use crate::windows::Id;
 use reader_i18n::t;
-use lanti_library::{Collection, ItemType};
+use lanti_library::{Collection, FileKind, ItemType};
 use lanti_library::ingest::folder::Found;
 use lanti_library::ingest::{self, AddOptions, Input, Request};
 use lanti_library::transfer;
@@ -92,14 +92,14 @@ pub fn drop_files(s: &mut App, files: &[PathBuf], collection: Option<Collection>
     add_files(s, files, root, collection);
 }
 
-/// Files dropped or pasted, into `collection` of the project at `root`: PDFs and reference files
-/// are added, files of another kind asked about ([`Unsure`]), once a thread has seen which they
+/// Files dropped or pasted, into `collection` of the project at `root`: PDFs, books and reference
+/// files are added, files of another kind asked about ([`Unsure`]), once a thread has seen which they
 /// are.
 pub(super) fn add_files(s: &mut App, files: &[PathBuf], root: PathBuf, collection: Collection) {
     queue(s, &root, |q, me| q.sort(me, &root, files.to_vec(), collection));
 }
 
-/// The PDFs of a folder into the collection `under` of the project at `root`, the folders in it as
+/// The PDFs and books of a folder into the collection `under` of the project at `root`, the folders in it as
 /// collections there.
 pub(in crate::library) fn add_folder(s: &mut App, root: &Path, under: &Collection, found: &Found) {
     queue(s, root, |q, me| q.add_whole(me, root, found.requests(under, &AddOptions::default()), under.len()));
@@ -181,7 +181,7 @@ pub(in crate::library) fn beside(s: &App, item: &lanti_library::Item) -> Collect
     item.place_in(&picked).unwrap_or(&item.collection).clone()
 }
 
-/// A PDF dropped on the item whose row is `id`: its attachment when it has none (spec 7.1);
+/// A PDF or a book dropped on the item whose row is `id`: its attachment when it has none (spec 7.1);
 /// otherwise, and for anything else, as if dropped beside it, in its collection.
 pub fn drop_on_item(s: &mut App, files: &[PathBuf], id: &str) {
     let Some(&index) = s.library.data.as_ref().and_then(|d| d.by_id.get(id)) else { return drop_files(s, files, None) };
@@ -189,35 +189,35 @@ pub fn drop_on_item(s: &mut App, files: &[PathBuf], id: &str) {
         return;
     }
     let Some(item) = s.library.data.as_ref().and_then(|d| d.lib.items.get(index)) else { return };
-    let (key, collection, bare) = (item.key.clone(), beside(s, item), item.wants_pdf());
+    let (key, collection) = (item.key.clone(), beside(s, item));
+    let wanted = |f: &PathBuf| FileKind::of_file(f).ok().flatten().is_some_and(|k| item.wants(k));
     if let [one] = files
-        && bare
-        && lanti_library::ingest::looks_like_pdf(one).unwrap_or(false)
+        && wanted(one)
     {
-        enqueue(s, vec![pdf(one.clone())], AddOptions { to: Some(key), ..AddOptions::default() });
+        enqueue(s, vec![paper(one.clone())], AddOptions { to: Some(key), ..AddOptions::default() });
         return;
     }
     drop_files(s, files, Some(collection));
 }
 
-/// Add PDF…: a file picked for the item selected, which has none; then as if dropped on it.
+/// Add PDF or EPUB…: a file picked for the item selected, which has neither; then as if dropped on it.
 pub fn pick_pdf(s: &mut App, tx: &mut Tx) {
     let Some(root) = shown_root(s) else { return };
-    let Some(item) = s.library.selected_item().filter(|i| i.wants_pdf()) else { return };
-    let options = rune::FileDialogOptions { title: t::library_add_pdf().trim_end_matches('…').trim_end().to_string(), ..Default::default() }.filter("PDF", &["pdf"]);
+    let Some(item) = s.library.selected_item().filter(|i| i.is_bare()) else { return };
+    let options = rune::FileDialogOptions { title: t::library_add_pdf().trim_end_matches('…').trim_end().to_string(), ..Default::default() }.filter("PDF, EPUB", &FileKind::ALL.map(FileKind::ext));
     s.library.ingest.picking = Some((root, transfer::What::Item(item.key.clone())));
     tx.open_file(crate::files::native_open_options(options), |s: &mut App, picked, _tx| {
         let Some((root, transfer::What::Item(key))) = s.library.ingest.picking.take() else { return };
         match picked {
-            Ok(Some(file)) => enqueue_to(s, root, vec![pdf(file)], AddOptions { to: Some(key), ..AddOptions::default() }),
+            Ok(Some(file)) => enqueue_to(s, root, vec![paper(file)], AddOptions { to: Some(key), ..AddOptions::default() }),
             Ok(None) => {}
             Err(e) => s.library.failed = Some(Failed { title: t::file_dialog_failed().to_string(), details: Some(e.to_string()), shown: false }),
         }
     });
 }
 
-fn pdf(file: PathBuf) -> Request {
-    Request { label: file.to_string_lossy().into_owned(), input: Input::Pdf(file), lost: Vec::new() }
+fn paper(file: PathBuf) -> Request {
+    Request { label: file.to_string_lossy().into_owned(), input: Input::Paper(file), lost: Vec::new() }
 }
 
 /// Files dropped on another project's row in the sidebar (spec 10): into its top level. By

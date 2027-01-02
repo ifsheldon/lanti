@@ -173,6 +173,53 @@ fn add_a_pdf_recognised_and_resolved() {
     assert_eq!(shown["tags"], json!(["attention", "nlp"]));
 }
 
+/// A book of one chapter, whose package has `meta` in it.
+fn book(dir: &Path, name: &str, meta: &str, chapter: &str) -> PathBuf {
+    use std::io::Write;
+    let path = dir.join(name);
+    let mut z = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    let xhtml = |body: &str| format!("<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>t</title></head><body>{body}</body></html>");
+    for (name, text) in [
+        ("mimetype", "application/epub+zip".to_string()),
+        ("META-INF/container.xml", "<container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\"><rootfiles><rootfile full-path=\"c.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>".to_string()),
+        ("c.opf", format!("<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"i\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\">{meta}</metadata><manifest><item id=\"n\" href=\"n.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/><item id=\"a\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"a\"/></spine></package>")),
+        ("n.xhtml", xhtml("<nav epub:type=\"toc\"><ol><li><a href=\"a.xhtml\">One</a></li></ol></nav>")),
+        ("a.xhtml", xhtml(chapter)),
+    ] {
+        z.start_file(name, zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored)).unwrap();
+        z.write_all(text.as_bytes()).unwrap();
+    }
+    z.finish().unwrap();
+    path
+}
+
+/// A book says what it is: nobody is asked to recognise it, its ISBN is looked up, and one that no
+/// catalogue has is complete as it is. It stands beside the PDF of the same work, which opens first.
+#[test]
+fn add_books() {
+    let e = env("books");
+    let at = e.p.parent().unwrap();
+    e.can("resolve/isbn/9780262035613.bib", b"@book{x, title = {Deep learning}, author = {Goodfellow, Ian}, year = {2016}, isbn = {9780262035613}}");
+    let known = book(at, "known.epub", "<dc:identifier id=\"i\">urn:uuid:1</dc:identifier><dc:title>Deep Learning</dc:title><dc:language>en</dc:language>", "<p>ISBN 978-3-030-12345-4 (hardcover)</p><p>ISBN 978-0-262-03561-3 (eBook)</p>");
+    let r = e.added(&[known.to_str().unwrap()]);
+    assert_eq!((r["key"].as_str(), &r["resolved"]), (Some("goodfellow2016deep"), &json!({"kind": "isbn", "value": "9780262035613"})), "{r}");
+    assert_eq!(e.files("refs/goodfellow2016deep"), ["goodfellow2016deep.epub", "lock.toml", "metadata.toml", "ref.bib"]);
+    assert_eq!(e.calls().len(), 1);
+    let own = book(at, "own.epub", "<dc:identifier id=\"i\">urn:uuid:2</dc:identifier><dc:title>Measures &amp; Means</dc:title><dc:creator>Ada Example</dc:creator><dc:date>2021-03-04</dc:date>", "<p>One.</p>");
+    let r = e.added(&[own.to_str().unwrap()]);
+    assert!(r.get("incomplete").is_none(), "{r}");
+    assert_eq!(e.read("refs/example2021measures/ref.bib"), "@book{example2021measures,\n  author = {Example, Ada},\n  title = {Measures \\& Means},\n  year = {2021},\n}\n");
+    assert!(e.calls().is_empty());
+
+    let pdf = paper(at, "deep.pdf", &["Deep Learning"]);
+    e.added(&[pdf.to_str().unwrap(), "--to", "goodfellow2016deep"]);
+    let (r, _) = e.refused(&[own.to_str().unwrap(), "--to", "goodfellow2016deep", "--force"]);
+    assert_eq!(r["error"]["code"], "key_exists", "{r}");
+    let (shown, _) = e.json(&["show", "goodfellow2016deep"], None);
+    let files: Vec<_> = shown["attachments"].as_array().unwrap().iter().map(|a| (a["name"].as_str().unwrap(), a["primary"].as_bool().unwrap_or_default())).collect();
+    assert_eq!(files, [("goodfellow2016deep.epub", false), ("goodfellow2016deep.pdf", true)], "{shown}");
+}
+
 #[test]
 fn add_by_doi_and_by_arxiv_id() {
     let e = env("ids");

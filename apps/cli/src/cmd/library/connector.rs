@@ -110,8 +110,8 @@ impl Host for Cli {
             let name = key.unwrap_or_default();
             match e.what {
                 What::Added => line(format!("{would}added {name}  {}", path.unwrap_or_default())),
-                What::Attached => line(format!("{would}attached {name}.pdf")),
-                What::Replaced => line(format!("{would}replaced the PDF of {name}")),
+                What::Attached => line(format!("{would}attached a file to {name}")),
+                What::Replaced => line(format!("{would}replaced the file of {name}")),
                 What::Moved => line(format!("{would}moved {name}  {}", path.unwrap_or_default())),
                 What::Tagged => line(format!("{would}tagged {name}")),
                 What::Duplicate => line(format!("{name} is there already: nothing changed")),

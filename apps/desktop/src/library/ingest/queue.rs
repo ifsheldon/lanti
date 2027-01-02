@@ -38,6 +38,13 @@ pub struct ToAdd {
     pub(super) unmade: usize,
 }
 
+impl ToAdd {
+    /// The item that is there and that it goes to, if it does.
+    pub fn to(&self) -> Option<&str> {
+        self.opts.to.as_deref()
+    }
+}
+
 /// A row "recognising…": an input waiting or under way.
 #[derive(Clone)]
 pub struct Row {
@@ -505,11 +512,11 @@ fn sort(files: Vec<PathBuf>) -> Sorted {
 /// What a row says for a request.
 pub(super) fn label(r: &Request) -> String {
     match &r.input {
-        Input::Pdf(p) => p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| r.label.clone()),
+        Input::Paper(p) => p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| r.label.clone()),
         Input::Bib(_) if ingest::is_blank(r) => t::library_new_item().to_string(),
         Input::Bib(e) => e.title().filter(|t| !t.is_empty()).unwrap_or_else(|| e.key.clone()),
         Input::Id(id) => id.value().to_string(),
-        Input::PdfUrl(u) => u.clone(),
+        Input::PaperUrl(u) => u.clone(),
         Input::Unreadable(_) => r.label.clone(),
         Input::Text(text) => text.trim().lines().next().unwrap_or_default().to_string(),
         Input::File(p) => p.file_name().map_or_else(|| r.label.clone(), |n| n.to_string_lossy().into_owned()),

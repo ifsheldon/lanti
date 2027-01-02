@@ -5298,7 +5298,7 @@ library-col-added = Added
 # Library view: headline of an empty project.
 library-empty-title = Which paper first?
 # Library view: under it: how items get into the project.
-library-empty = Drag PDFs here, or paste a DOI or arXiv id.
+library-empty = Drag PDFs or EPUBs here, or paste a DOI or arXiv id.
 # Library view: headline when the collection picked in the sidebar has no items.
 library-nothing-here-title = Nothing here yet
 # Library view: under it.
@@ -5389,8 +5389,8 @@ library-copied-path = Copied the path.
 library-couldnt-copy-bibtex = Couldn’t copy the BibTeX
 # Library view: button in the details pane: opens the item's PDF in a tab.
 library-open = Open
-# Library view: row menu item and button in the details pane, for an item without its PDF: picks a file to be it.
-library-add-pdf = Add PDF…
+# Library view: row menu item and button in the details pane, for an item with nothing to read: picks a PDF or a book (EPUB) to be it.
+library-add-pdf = Add PDF or EPUB…
 # Library view: error when asked to open an item that has no attachment.
 library-no-attachment = This item has no attachment to open.
 # Library view: error when the item's attachment is listed but its file isn't on this computer.
@@ -5518,7 +5518,7 @@ library-merge-same = { $count ->
 # Merging library items: under the citation key the merged item will have. The keys not chosen are written into its BibLaTeX field “ids”, so documents that cite one of them still find it.
 library-merge-other-keys = Its other keys are kept in “ids”, for papers that cite them.
 # Merging library items: under the name of the PDF the merged item will open with, when the items have different ones.
-library-merge-other-pdfs = The other PDFs stay with it.
+library-merge-other-pdfs = The other files stay with it.
 # Merging library items: the dialog's main button.
 library-merge-go = Merge
 # Library view: pill with Undo after items were merged. $key is the citation key of the one they are now.
@@ -6605,12 +6605,12 @@ library-reading-status = Reading status
 library-no-tags = No tags
 # Library view: in the list of authors, venues, languages or publishers to filter by: the items without one.
 library-no-value = (empty)
-# Library view: in the list of what to filter by: items with a PDF.
-library-has-pdf = Has a PDF
+# Library view: in the list of what to filter by: items with a PDF or a book (EPUB).
+library-has-pdf = Has a PDF or EPUB
 # Library view: the same: items without one.
-library-no-pdf = No PDF
-# Library view: the same: items that have a PDF whose file isn't on this computer.
-library-pdf-missing = PDF not on this computer
+library-no-pdf = No PDF or EPUB
+# Library view: the same: items that have one whose file isn't on this computer.
+library-pdf-missing = File not on this computer
 # Library view: the same: items with annotations.
 library-has-annotations = Has annotations
 # Library view: the same: items without any.
@@ -6640,9 +6640,9 @@ library-unsure-title = Add this anyway?
 # Library view: in that question, after why the text (or web address) isn't recognised: what Add anyway does.
 library-unsure-text-adds = Adding it makes an item with this text as its title, for you to complete.
 # Library view: the same question about one file.
-library-unsure-file = “{ $name }” isn’t a PDF or a file of references.
+library-unsure-file = “{ $name }” isn’t a PDF, an EPUB or a file of references.
 # Library view: the same about several files, listed under it.
-library-unsure-files = These files aren’t PDFs or files of references.
+library-unsure-files = These files aren’t PDFs, EPUBs or files of references.
 # Library view: after either of those, or the picture's: what Add anyway does.
 library-unsure-file-adds = Each file added becomes an item with the file attached, for you to complete.
 # Library view: the same question when the clipboard holds an image.
@@ -6650,7 +6650,7 @@ library-unsure-picture = The clipboard holds a picture, not a reference.
 # Library view: the title of the item made from such a picture, and its file's name.
 library-clipboard-picture = Picture from the clipboard
 # Library view: the same question about a web address that turned out to be a web page.
-library-unsure-not-pdf = This web address doesn’t lead to a PDF.
+library-unsure-not-pdf = This web address doesn’t lead to a PDF or an EPUB.
 # Library view: the reading status of a paper that has been read (not the command to read it), in its mark's tooltip before the action.
 library-read = Read
 # Library view: the same for a paper opened but not finished.
@@ -6679,8 +6679,12 @@ tools-edit-row-note = Shown by the Edit button.
 library-shelf-tab = Reading shelf
 # A command: shows that tab.
 library-go-to-shelf = Go to reading shelf
-# The reading shelf (the tab beside the library's): the heading over PDFs opened lately that aren't in the library.
-library-shelf-pdfs = Recent PDFs
+# The reading shelf (the tab beside the library's): the heading over PDFs and books opened lately that aren't in the library.
+library-shelf-pdfs = Recent files
+# The reading shelf: where there is nothing to read yet: files can be dropped there to read them.
+library-shelf-drop = Drop PDFs or EPUBs here
+# Library view: error: a file that was added is neither a PDF nor a book (EPUB). $name is its name.
+library-not-paper = “{ $name }” isn’t a PDF or an EPUB.
 # The reading shelf (the tab beside the library's): where the person is in a paper ($page and $pages are numbers).
 library-shelf-page-of = Page { $page } of { $pages }
 # The reading shelf (the tab beside the library's): the same, before the paper's page count is known.
@@ -6696,17 +6700,17 @@ library-shelf-empty = Papers you’re reading show here with the page you left o
 # Library view: button under an empty library, File menu command and project menu item: copies a Zotero library into this project. Zotero is an app’s name.
 library-import-zotero = Import from Zotero…
 # Library view: File menu command and project menu item: copies every PDF of a folder into this project, its folders becoming collections. Not to be mixed up with library-add-project, which opens a folder where it is.
-library-import-folder = Import a folder of PDFs…
+library-import-folder = Import a folder of PDFs or EPUBs…
 # Import a folder of PDFs: the folder picker’s title.
-library-folder-picker = Choose a folder of PDFs
+library-folder-picker = Choose a folder of PDFs or EPUBs
 # Import a folder of PDFs: the dialog’s title. $name is the folder’s name.
 library-folder-title = Import “{ $name }”
 # Import a folder of PDFs: while the folder is being looked through, when that takes a moment.
-library-folder-looking = Looking for PDFs…
+library-folder-looking = Looking for PDFs and EPUBs…
 # Import a folder of PDFs: under the title: how many PDFs, and the project they go into.
 library-folder-about = { $count ->
-    [one] Copies { $count } PDF into “{ $project }”.
-   *[other] Copies { $count } PDFs into “{ $project }”.
+    [one] Copies { $count } file into “{ $project }”.
+   *[other] Copies { $count } files into “{ $project }”.
 }
 # Import a folder of PDFs: a line after that, when the folder has folders with PDFs in them. Collections are the library’s own word (library-collections).
 library-folder-collections = The folders in it become collections.
@@ -6719,7 +6723,7 @@ library-folder-projects = Left out, as they are projects themselves: { $names }
 # Import a folder of PDFs: a line: folders in it that couldn’t be read. $names: the first few, or library-keys-and-more.
 library-folder-unread = Couldn’t be read: { $names }
 # Import a folder of PDFs: there is nothing to import in the folder chosen.
-library-folder-none = There are no PDFs in “{ $name }”.
+library-folder-none = There are no PDFs or EPUBs in “{ $name }”.
 # Import a folder of PDFs: the folder chosen is a project of this app: the choice is to open it instead.
 library-folder-is-project = “{ $name }” is a project already. Open it, and its papers stay where they are.
 # Import a folder of PDFs: that choice’s button.

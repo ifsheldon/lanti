@@ -2,10 +2,9 @@
 //! reference files.
 
 use super::AddOptions;
-use super::staged::looks_like_pdf;
 use crate::bibtex::{self, Comment, Entry};
 use crate::ids::{self, Identifier};
-use crate::{Error, ErrorKind, Result};
+use crate::{Error, ErrorKind, FileKind, Result};
 use ref_formats::audit::{self, Loss, LossKind};
 use ref_formats::export::{self, Target};
 use ref_formats::{ReadError, Records};
@@ -14,8 +13,10 @@ use std::path::{Path, PathBuf};
 /// One thing to add.
 #[derive(Clone, Debug)]
 pub enum Input {
-    Pdf(PathBuf),
-    PdfUrl(String),
+    /// A PDF, or a book (EPUB).
+    Paper(PathBuf),
+    /// The address of one.
+    PaperUrl(String),
     Id(Identifier),
     /// A BibTeX entry: one the person gave, or a record of another reference file (RIS, CSL
     /// JSON…) written as BibTeX by `ref_formats`. Its key is kept when it is valid and
@@ -42,10 +43,10 @@ pub struct Request {
 }
 
 impl Request {
-    /// Whether it names a PDF by its address: any site's, or arXiv's, which adding reads as the
-    /// paper's id.
-    pub fn is_pdf_url(&self) -> bool {
-        matches!(self.input, Input::PdfUrl(_)) || matches!(self.input, Input::Id(Identifier::Arxiv(_))) && ids::is_arxiv_pdf_url(&self.label)
+    /// Whether it names a PDF or a book by its address: any site's, or arXiv's, which adding reads as
+    /// the paper's id.
+    pub fn is_paper_url(&self) -> bool {
+        matches!(self.input, Input::PaperUrl(_)) || matches!(self.input, Input::Id(Identifier::Arxiv(_))) && ids::is_arxiv_pdf_url(&self.label)
     }
 
     /// Whether adding it so needs nothing looked up and no file copied (a reference file's
@@ -56,13 +57,13 @@ impl Request {
 }
 
 /// The largest file read to see whether it is a reference file (a reference manager's whole
-/// library exported as RIS is a few MB); a larger one is taken for a PDF, as any file that
+/// library exported as RIS is a few MB); a larger one is taken for a paper, as any file that
 /// isn't a reference file is.
 const MAX_REFERENCE_BYTES: u64 = 64 << 20;
 
 /// What one argument is: an existing file (a reference file: `.bib`, RIS, EndNote tagged, CSL
-/// JSON…, by its content; else a PDF), an identifier, or an http(s) URL (arXiv's and doi.org's
-/// are identifiers; any other is a PDF's).
+/// JSON…, by its content; else a PDF or a book), an identifier, or an http(s) URL (arXiv's and
+/// doi.org's are identifiers; any other is a PDF's or a book's).
 pub fn classify(arg: &str) -> Result<Vec<Request>> {
     let path = Path::new(arg);
     if path.is_file() {
@@ -71,17 +72,17 @@ pub fn classify(arg: &str) -> Result<Vec<Request>> {
             let text = crate::fsio::read_foreign(path)?.unwrap_or_default();
             return from_bib_text(&text, arg).map_err(|e| e.at(path));
         }
-        let pdf = || Ok(vec![Request { label: arg.to_string(), input: Input::Pdf(path.to_path_buf()), lost: Vec::new() }]);
+        let paper = || Ok(vec![Request { label: arg.to_string(), input: Input::Paper(path.to_path_buf()), lost: Vec::new() }]);
         let size = std::fs::metadata(path).map_err(|e| Error::io(path, e))?.len();
-        if ext.as_deref() == Some("pdf") || size > MAX_REFERENCE_BYTES || looks_like_pdf(path)? {
-            return pdf();
+        if FileKind::of_name(arg).is_some() || size > MAX_REFERENCE_BYTES || FileKind::of_file(path)?.is_some() {
+            return paper();
         }
         let bytes = std::fs::read(path).map_err(|e| Error::io(path, e))?;
         return match ref_formats::read(&bytes, ext.as_deref()) {
             Ok(parsed) => requests_of(parsed, arg).map_err(|e| e.at(path)),
-            // Nothing says it was meant as a reference file: a PDF, as before (adding it then
+            // Nothing says it was meant as a reference file: a paper, as before (adding it then
             // says it isn't one).
-            Err(ReadError::NotRecognised { expected } | ReadError::NotUtf8 { looks_like: None, expected }) if expected.is_empty() => pdf(),
+            Err(ReadError::NotRecognised { expected } | ReadError::NotUtf8 { looks_like: None, expected }) if expected.is_empty() => paper(),
             Err(e) => Err(Error::new(ErrorKind::Unparseable, e.to_string()).at(path)),
         };
     }
@@ -90,7 +91,7 @@ pub fn classify(arg: &str) -> Result<Vec<Request>> {
     }
     let lower = arg.to_ascii_lowercase();
     if lower.starts_with("https://") || lower.starts_with("http://") {
-        return Ok(vec![Request { label: arg.to_string(), input: Input::PdfUrl(arg.to_string()), lost: Vec::new() }]);
+        return Ok(vec![Request { label: arg.to_string(), input: Input::PaperUrl(arg.to_string()), lost: Vec::new() }]);
     }
     if path.exists() {
         return Err(Error::new(ErrorKind::InvalidArgument, format!("{arg} isn't a file")).at(path));
@@ -117,10 +118,10 @@ pub fn is_blank(r: &Request) -> bool {
     matches!(&r.input, Input::Bib(e) if e.key.is_empty() && e.fields.iter().all(|f| f.name == "entrysubtype"))
 }
 
-/// Whether [`classify`] took a file for a PDF only because nothing says what it is: adding it
+/// Whether [`classify`] took a file for a paper only because nothing says what it is: adding it
 /// would fail.
 pub fn unsure(r: &Request) -> bool {
-    matches!(&r.input, Input::Pdf(p) if looks_like_pdf(p).is_ok_and(|is| !is))
+    matches!(&r.input, Input::Paper(p) if FileKind::of_file(p).is_ok_and(|k| k.is_none()))
 }
 
 /// Text that is a reference file's (pasted, or on stdin): every record, `label` naming the

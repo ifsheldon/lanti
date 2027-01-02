@@ -11,7 +11,7 @@ use super::queue::{Done, ToAdd, into};
 use super::{Adds, Question, by_hand};
 use crate::app::App;
 use reader_i18n::t;
-use lanti_library::{Collection, ErrorKind};
+use lanti_library::{Collection, ErrorKind, FileKind};
 use lanti_library::ingest::{self, AddError, Added, Input, NewVersion};
 use lanti_library::reffile::{Lost, by_kind};
 use rune::{TextEdit, Tx};
@@ -212,7 +212,8 @@ pub fn arrived(s: &mut App) {
     exchange::added(s, pdfs);
 }
 
-/// Add anyway (a duplicate's notice): the same input again, forced, in the project it was for.
+/// Add anyway (a duplicate's notice): the same input again, forced, in the project it was for; or
+/// into the item that is there, when that has no such file.
 pub fn again(s: &mut App, mut job: ToAdd, _tx: &mut Tx) {
     if shown_root(s).as_ref() != Some(&job.root) {
         return;
@@ -260,7 +261,7 @@ pub fn retry(s: &mut App, _tx: &mut Tx) {
 
 /// What came of an input this window added (`News::Added`), said or asked here.
 pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
-    let Done { job, result } = d;
+    let Done { mut job, result } = d;
     // The same paper as one deleted here, still within its Undo or on its way: it is wanted.
     let result = match result {
         Err(AddError::Duplicate { dir, .. } | AddError::OtherVersion { dir, .. }) if trash::take_back(s, &dir) == trash::Was::Going => {
@@ -284,7 +285,7 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
         Some((key, Ok(r))) if r.unlocated > 0 => s.library.failed = Some(Failed { title: t::library_couldnt_find_annotations(r.unlocated as u64, key), details: None, shown: false }),
         _ => {}
     }
-    let pdf = matches!(job.req.input, Input::Pdf(_));
+    let pdf = matches!(&job.req.input, Input::Paper(p) if crate::files::has_pdf_extension(&p.to_string_lossy()));
     if !is_here(s, &job.root) {
         let a = away(&mut s.library.ingest, &job.root);
         match result {
@@ -320,15 +321,22 @@ pub(in crate::library) fn landed(s: &mut App, d: Done, tx: &mut Tx) {
         }
         Err(AddError::Duplicate { key, dir, .. }) => {
             reveal_added(s, &job.root, &dir, ready, tx);
+            // The book of a paper that is there as a PDF, or the other way round: it goes to that.
+            if let Input::Paper(f) = &job.req.input
+                && let Some(kind) = FileKind::of_name(&f.to_string_lossy())
+                && s.library.data.as_ref().and_then(|d| d.lib.items.iter().find(|i| i.dir == dir)).is_some_and(|i| i.wants(kind))
+            {
+                job.opts.to = Some(key.clone());
+            }
             notice::show(s, t::library_duplicate(&key), Some(notice::Action::AddAnyway(Box::new(job))));
         }
         Err(AddError::OtherVersion { key, dir, have, new }) => {
             reveal_added(s, &job.root, &dir, ready, tx);
             s.library.ingest.questions.push_back(Question { job, key, have, new });
         }
-        // A web page, not a PDF: it may still be worth an item with its address.
-        Err(AddError::Failed { error: e, .. }) if e.kind == ErrorKind::NotAPdf && matches!(job.req.input, Input::PdfUrl(_)) => {
-            let Input::PdfUrl(url) = job.req.input else { return };
+        // A web page, not a paper: it may still be worth an item with its address.
+        Err(AddError::Failed { error: e, .. }) if e.kind == ErrorKind::NotAPdf && matches!(job.req.input, Input::PaperUrl(_)) => {
+            let Input::PaperUrl(url) = job.req.input else { return };
             ask(s, super::What::Text(url, t::library_unsure_not_pdf()), job.root, job.opts.collection);
         }
         Err(AddError::Failed { error: e, .. }) => {

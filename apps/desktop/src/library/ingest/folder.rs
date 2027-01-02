@@ -102,7 +102,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         View::Looking { job, since, slow } => {
             if let Some(found) = job.poll().map(Result::flatten) {
                 i.view = match found {
-                    Ok(f) if f.pdfs.is_empty() && f.unread.is_empty() => View::Not { words: t::library_folder_none(name_of(&i.dir)), project: false },
+                    Ok(f) if f.papers.is_empty() && f.unread.is_empty() => View::Not { words: t::library_folder_none(name_of(&i.dir)), project: false },
                     Ok(f) => View::Found(f),
                     Err(e) if e.kind == ErrorKind::IsProject => View::Not { words: t::library_folder_is_project(name_of(&i.dir)), project: true },
                     Err(e) if e.kind == ErrorKind::InvalidArgument => View::Not { words: t::library_folder_own(name_of(&i.dir)), project: false },
@@ -151,7 +151,7 @@ pub fn layer(s: &App, k: &Kit, layer: &mut Vec<El>) {
             if !i.collection.is_empty() {
                 lines.push(t::library_folder_into(links::shown(&i.collection)));
             }
-            if f.pdfs.iter().any(|(parts, _)| !parts.is_empty()) {
+            if f.papers.iter().any(|(parts, _)| !parts.is_empty()) {
                 lines.push(t::library_folder_collections().to_string());
             }
             lines.push(t::library_folder_stays().to_string());

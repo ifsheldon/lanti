@@ -1,7 +1,8 @@
-//! What comes with a request: the PDF, into a file of ours, and what the headers say about it.
+//! What comes with a request: the PDF or the book, into a file of ours, and what the headers say about it.
 
 use crate::http::{Body, Head, Reply};
 use crate::session::{Held, lock};
+use lanti_library::FileKind;
 use lanti_library::ingest::web;
 use lanti_library::lock::HASH_PREFIX;
 use lanti_files::private_dir::PrivateDir;
@@ -81,7 +82,7 @@ impl Inbox {
             Some(d) => d,
             None => PrivateDir::new(INBOX)?,
         };
-        let path = at.insert(dir).path().join(format!("{nth}.pdf"));
+        let path = at.insert(dir).path().join(nth.to_string());
         drop(at);
         Ok((File::create_new(&path)?, path))
     }
@@ -107,19 +108,19 @@ pub(super) fn meta(h: &Head) -> Result<Meta, Reply> {
     Ok(Meta { id: get("id"), parent: get("parentItemID"), title: rfc2047(&get("title")), url: get("url"), chosen: chosen(&v) })
 }
 
-/// What a file sent under this address is called: the address's last part when it names a PDF,
-/// else the title.
+/// What a file sent under this address is called: the address's last part when it names a PDF
+/// or a book, else the title.
 pub(super) fn file_name(m: &Meta) -> String {
     let last = web::file_name(&m.url);
-    if last.to_ascii_lowercase().ends_with(".pdf") { last } else { m.title.clone() }
+    if FileKind::of_name(&last).is_some() { last } else { m.title.clone() }
 }
 
-/// The body into a file of ours: a whole PDF, or an error and no file.
+/// The body into a file of ours: a whole one, or an error and no file.
 pub(super) fn receive(inbox: &Inbox, h: &Head, body: &mut Body) -> Result<(Held, String), Reply> {
-    if h.length > lanti_library::ingest::MAX_PDF_BYTES {
-        return Err(Reply::error(413, "too_large", "the PDF is larger than 512 MiB"));
+    if h.length > lanti_library::ingest::MAX_PAPER_BYTES {
+        return Err(Reply::error(413, "too_large", "the file is larger than 512 MiB"));
     }
-    let io = |e: std::io::Error| Reply::error(500, "io", &format!("the PDF couldn't be received: {e}"));
+    let io = |e: std::io::Error| Reply::error(500, "io", &format!("the file couldn't be received: {e}"));
     let (mut f, path) = inbox.file().map_err(io)?;
     let held: Held = DropGuard::new(path, remove);
     let (mut hash, mut got, mut buf) = (blake3::Hasher::new(), 0u64, vec![0u8; 256 << 10]);
@@ -131,7 +132,7 @@ pub(super) fn receive(inbox: &Inbox, h: &Head, body: &mut Body) -> Result<(Held,
         got += b.len() as u64;
     }
     if got != h.length || got == 0 {
-        return Err(Reply::error(400, "truncated", "the PDF didn't arrive whole"));
+        return Err(Reply::error(400, "truncated", "the file didn't arrive whole"));
     }
     Ok((held, format!("{HASH_PREFIX}{}", hash.finalize().to_hex())))
 }

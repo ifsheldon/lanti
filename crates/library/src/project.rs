@@ -14,7 +14,7 @@
 
 use crate::fsio::{read_opt, write_atomic};
 pub use crate::marker::{DEFAULT_REFS, ProjectConfig};
-use crate::{Error, ErrorKind, Result, guard};
+use crate::{Error, ErrorKind, FileKind, Result, guard};
 use std::path::{Path, PathBuf};
 use toml_edit::DocumentMut;
 
@@ -109,7 +109,7 @@ pub struct InitPlan {
 pub struct GitignoreChange {
     pub path: PathBuf,
     pub rule: String,
-    /// The rule is in the file already: nothing to write.
+    /// The rules are in the file already: nothing to write.
     pub present: bool,
     new_text: String,
 }
@@ -117,14 +117,14 @@ pub struct GitignoreChange {
 #[derive(Clone, Debug, Default)]
 pub struct InitOptions {
     pub name: Option<String>,
-    /// Write one rule to `.gitignore` that ignores PDFs under the reference directories.
+    /// Write rules to `.gitignore` that ignore the PDFs and books under the reference directories.
     pub gitignore: bool,
 }
 
-/// The `.gitignore` rule for PDFs under `refs` (one rule; a project made by `init` has one
-/// reference directory).
+/// The `.gitignore` rules for the PDFs and books under `refs`, a line each (a project made by `init`
+/// has one reference directory).
 fn gitignore_rule(refs: &str) -> String {
-    format!("/{refs}/**/*.pdf")
+    FileKind::ALL.map(|k| format!("/{refs}/**/*.{}", k.ext())).join("\n")
 }
 
 /// The marker file's text for a new project.
@@ -166,18 +166,20 @@ pub fn plan_init(root: &Path, marker: &str, opts: &InitOptions) -> Result<InitPl
     Ok(InitPlan { marker_path, marker_text: marker_text(opts.name.as_deref()), create_dirs, gitignore, root })
 }
 
-/// The `.gitignore` of `root` with the rule for the PDFs in it.
+/// The `.gitignore` of `root` with the rules for the PDFs and books in it.
 fn ignoring(root: &Path) -> Result<GitignoreChange> {
     let path = root.join(".gitignore");
     let rule = gitignore_rule(DEFAULT_REFS);
     let mut new_text = read_opt(&path)?.unwrap_or_default();
-    let present = new_text.lines().any(|l| l.trim() == rule);
+    let missing: Vec<&str> = rule.lines().filter(|r| !new_text.lines().any(|l| l.trim() == *r)).collect();
+    let present = missing.is_empty();
     if !present {
         if !new_text.is_empty() && !new_text.ends_with('\n') {
             new_text.push('\n');
         }
-        new_text.push_str(&rule);
-        new_text.push('\n');
+        for r in missing {
+            new_text.extend([r, "\n"]);
+        }
     }
     Ok(GitignoreChange { path, rule, present, new_text })
 }

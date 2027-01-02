@@ -1,7 +1,7 @@
 //! The reference library as the PDF commands see it (spec 11.1, 4.6, 6):
 //!
 //! - `@KEY` wherever a command takes a PDF's path names the item's main attachment,
-//!   `<KEY>.pdf` (else its first PDF by name: `Item::main_attachment`); `@KEY/NAME` another of
+//!   `<KEY>.pdf` (else its first PDF by name, else the same of its books: `Item::main_attachment`); `@KEY/NAME` another of
 //!   its attachments. The project is the one `lib` would
 //!   use: `--project DIR`, `--global`, else the one the current folder is in. A file whose name
 //!   starts with `@` is still reachable as `./@name.pdf`.
@@ -87,11 +87,11 @@ pub fn lookup(arg: &str) -> Result<ItemRef, Fail> {
             return Err(Fail::usage(format!("`{arg}`: {f:?} isn't an attachment's file name")).hint(format!("`{BIN} lib show {key}` lists its attachments")));
         }
         Some(f) => f.to_string(),
-        // The main attachment (`Item::main_attachment`: `<KEY>.pdf`, else its first PDF by name),
+        // The main attachment (`Item::main_attachment`: `<KEY>.pdf`, else its first PDF by name, else a book),
         // the one the app opens from the row.
         None => match item.main_attachment() {
             Some(m) => m.to_string(),
-            None => return Err(Fail::of(ErrorKind::AttachmentMissing, format!("{key} has no PDF")).hint(format!("`{BIN} lib show {key}` lists its attachments, @{key}/FILE names one; `{BIN} lib fetch {key}` downloads what lock.toml lists"))),
+            None => return Err(Fail::of(ErrorKind::AttachmentMissing, format!("{key} has no PDF or EPUB")).hint(format!("`{BIN} lib show {key}` lists its attachments, @{key}/FILE names one; `{BIN} lib fetch {key}` downloads what lock.toml lists"))),
         },
     };
     if !item.files.contains(&name) {

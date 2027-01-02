@@ -11,9 +11,8 @@ use crate::cmd::library::{fail, schema};
 use crate::input::Input;
 use crate::out::{BIN, Fail, emit, line, note, print_json};
 use clap::{Args, ValueEnum};
-use lanti_library::ingest::looks_like_pdf;
 use lanti_library::item::ANNOTATION_FILE;
-use lanti_library::{Json, Run, annotate, fsio, xfdf};
+use lanti_library::{FileKind, Json, Run, annotate, fsio, xfdf};
 use lanti_library_pdf::exchange::{self, Differs, Pdf, Source};
 use lanti_library_pdf::own;
 use schemars::JsonSchema;
@@ -232,7 +231,7 @@ fn read_marks(a: &ImportArgs, to: &ItemRef, pdf: &Input, password: Option<&str>)
         return Ok((b, source));
     }
     crate::confine::read(&a.file)?;
-    if looks_like_pdf(Path::new(&a.file)).map_err(fail)? {
+    if FileKind::of_file(Path::new(&a.file)).map_err(fail)? == Some(FileKind::Pdf) {
         let b = bring(&*Input::open(&a.file, password)?, password, &[], a.which)?;
         let source = source_name(b.source);
         return Ok((b, source));

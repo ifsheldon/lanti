@@ -3599,7 +3599,7 @@ library-col-year = Год
 library-col-venue = Источник
 library-col-added = Добавлено
 library-empty-title = С какой статьи начнём?
-library-empty = Перетащите сюда PDF или вставьте DOI или идентификатор arXiv.
+library-empty = Перетащите сюда PDF или EPUB либо вставьте DOI или идентификатор arXiv.
 library-nothing-here-title = Здесь пока пусто
 library-nothing-here = Здесь появятся записи, которые вы добавите в эту коллекцию.
 library-no-match-title = Ничего не найдено
@@ -3645,7 +3645,7 @@ library-copied-text = Текст скопирован.
 library-copied-path = Путь скопирован.
 library-couldnt-copy-bibtex = Не удалось скопировать BibTeX
 library-open = Открыть
-library-add-pdf = Добавить PDF…
+library-add-pdf = Добавить PDF или EPUB…
 library-no-attachment = У этой записи нет вложения, которое можно открыть.
 library-attachment-missing = Вложения этой записи нет на этом компьютере.
 library-abstract = Реферат
@@ -3739,7 +3739,7 @@ library-merge-same = { $count ->
    *[other] { $count } полей совпадают
 }
 library-merge-other-keys = Остальные ключи остаются в «ids» — для текстов, где они цитируются.
-library-merge-other-pdfs = Остальные PDF остаются при ней.
+library-merge-other-pdfs = Остальные файлы остаются при ней.
 library-merge-go = Объединить
 library-merged = { $count ->
     [one] { $count } запись объединена в { $key }.
@@ -4409,9 +4409,9 @@ library-clear-filters = Сбросить все фильтры
 library-reading-status = Статус чтения
 library-no-tags = Без меток
 library-no-value = (пусто)
-library-has-pdf = Есть PDF
-library-no-pdf = Нет PDF
-library-pdf-missing = PDF нет на этом компьютере
+library-has-pdf = Есть PDF или EPUB
+library-no-pdf = Нет ни PDF, ни EPUB
+library-pdf-missing = Файла нет на этом компьютере
 library-has-annotations = Есть аннотации
 library-no-annotations = Нет аннотаций
 library-any-tag = Любая метка
@@ -4426,12 +4426,12 @@ library-no-match-filter = Нет записей, подходящих под ф�
 library-import-clipboard = Импортировать из буфера обмена
 library-unsure-title = Всё равно добавить?
 library-unsure-text-adds = Будет создана запись с этим текстом в качестве названия, остальное нужно заполнить вручную.
-library-unsure-file = «{ $name }» — не PDF и не библиографический файл.
-library-unsure-files = Эти файлы — не PDF и не библиографические файлы.
+library-unsure-file = «{ $name }» — не PDF, не EPUB и не библиографический файл.
+library-unsure-files = Эти файлы — не PDF, не EPUB и не библиографические файлы.
 library-unsure-file-adds = Для каждого файла будет создана запись с этим файлом во вложении, остальное нужно заполнить вручную.
 library-unsure-picture = В буфере обмена изображение, а не библиографическая запись.
 library-clipboard-picture = Изображение из буфера обмена
-library-unsure-not-pdf = Этот адрес ведёт не на PDF.
+library-unsure-not-pdf = Этот адрес ведёт не на PDF и не на EPUB.
 library-read = Прочитано
 library-reading = Читаю
 library-choose-fields = Выбрать поля
@@ -4446,7 +4446,9 @@ appearance-theme = Тема
 tools-edit-row-note = Показываются кнопкой «Править».
 library-shelf-tab = Полка для чтения
 library-go-to-shelf = Перейти к полке для чтения
-library-shelf-pdfs = Недавние PDF
+library-shelf-pdfs = Недавние файлы
+library-shelf-drop = Перетащите PDF или EPUB сюда
+library-not-paper = «{ $name }» — не PDF и не EPUB.
 library-shelf-page-of = Страница { $page } из { $pages }
 library-shelf-page = Страница { $page }
 library-shelf-last-read = Последнее чтение: { $date }
@@ -4454,21 +4456,21 @@ library-shelf-show = Показать в библиотеке
 library-shelf-empty-title = Здесь пока нечего читать
 library-shelf-empty = Здесь показаны статьи, которые вы читаете, и страница, на которой вы остановились. Новые идут следом, для каждого проекта — свой ряд.
 library-import-zotero = Импортировать из Zotero…
-library-import-folder = Импортировать папку с PDF…
-library-folder-picker = Выберите папку с PDF
+library-import-folder = Импортировать папку с PDF или EPUB…
+library-folder-picker = Выберите папку с PDF или EPUB
 library-folder-title = Импорт «{ $name }»
-library-folder-looking = Поиск PDF…
+library-folder-looking = Поиск PDF и EPUB…
 library-folder-about = { $count ->
-    [one] { $count } файл PDF будет скопирован в «{ $project }».
-    [few] { $count } файла PDF будут скопированы в «{ $project }».
-   *[other] { $count } файлов PDF будут скопированы в «{ $project }».
+    [one] { $count } файл будет скопирован в «{ $project }».
+    [few] { $count } файла будут скопированы в «{ $project }».
+   *[other] { $count } файлов будут скопированы в «{ $project }».
 }
 library-folder-collections = Папки внутри неё станут коллекциями.
 library-folder-into = Всё попадёт в коллекцию { $collection }.
 library-folder-stays = Сама папка останется как есть.
 library-folder-projects = Пропущены, потому что сами являются проектами: { $names }
 library-folder-unread = Не удалось прочитать: { $names }
-library-folder-none = В «{ $name }» нет PDF.
+library-folder-none = В «{ $name }» нет ни PDF, ни EPUB.
 library-folder-is-project = «{ $name }» уже является проектом. Откройте его, и статьи останутся на своих местах.
 library-folder-open-project = Открыть проект
 library-folder-own = «{ $name }» уже входит в эту библиотеку.

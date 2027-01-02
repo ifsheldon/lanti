@@ -367,14 +367,14 @@ let PageSaving = {
 	},
 
 	/**
-	 * Saves the page without a translator: a PDF as a file, anything else as a web page's record
+	 * Saves the page without a translator: a PDF or an EPUB as a file, anything else as a web page's record
 	 */
 	async saveAsWebpage(details, { title=thePage().title } = {}) {
 		const { contentType } = thePage();
 		const isTextLike = contentType.startsWith('text')
 			|| contentType.includes('html');
 		if (isTextLike) return this._saveAsWebpage(details, { title });
-		if (contentType == 'application/pdf') return this._savePDF(details, { title });
+		if (contentType in CONTENT_TYPE_TO_ICON_NAME) return this._savePDF(details, { title });
 		this._show(details, { phase: 'reading' });
 		this._clearSession(details);
 		tellPopup(details, 'done', false, 'onlyPDF');
@@ -435,7 +435,7 @@ let PageSaving = {
 	},
 
 	/**
-	 * A PDF on its own, which the app finds the paper of.
+	 * A PDF or an EPUB on its own, which the app finds the paper or the book of.
 	 */
 	async _savePDF(details, { title } = {}) {
 		const { url, contentType, referrer, tabID } = thePage();
@@ -445,8 +445,8 @@ let PageSaving = {
 			// As it is where a % in it stands for itself
 			try { title = decodeURIComponent(title); } catch (e) {}
 		}
-		const item = { id: 'pdf', itemType: 'attachment-pdf', title };
-		const more = { progress: 0, itemType: Zotero.getString('itemType_pdf') };
+		const item = { id: 'pdf', itemType: CONTENT_TYPE_TO_ICON_NAME[contentType], title };
+		const more = { progress: 0, itemType: determineAttachmentType({ contentType }) };
 		return this._saveOne(details, item, more, async (answer, itemSaver) => {
 			const attachment = {
 				id: item.id,

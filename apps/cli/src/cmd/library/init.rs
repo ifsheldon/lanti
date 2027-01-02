@@ -19,7 +19,7 @@ pub struct InitArgs {
     /// The project's display name.
     #[arg(long)]
     pub name: Option<String>,
-    /// Add one rule to .gitignore that ignores PDFs under the reference directory.
+    /// Add rules to .gitignore that ignore the PDFs and EPUBs under the reference directory.
     #[arg(long)]
     pub gitignore: bool,
     /// Make it the global project as well.
@@ -104,7 +104,7 @@ pub(super) fn init(a: &InitArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fai
         line(format!("  {d}/"))?;
     }
     if let Some(gi) = &doc.gitignore {
-        line(format!("  {}: {} {}", gi.path, gi.rule, if gi.added { "added" } else { "(there already)" }))?;
+        line(format!("  {}: {} {}", gi.path, gi.rule.replace('\n', ", "), if gi.added { "added" } else { "(there already)" }))?;
     }
     Ok(())
 }

@@ -5,11 +5,11 @@
 //! All of it is a web page's word: only the fields Zotero's schema knows are taken, a path is
 //! never followed, and an address that carries the person's session isn't written down.
 
-use super::land::{BATCH, NewItem, PdfFile, Ready, clean};
+use super::land::{BATCH, NewItem, PaperFile, Ready, clean};
 use super::version::{Slot, Source, pinned};
-use super::{AddError, AddOptions, Added, Ingest, dup, looks_like_pdf};
+use super::{AddError, AddOptions, Added, Ingest, dup};
 use crate::bibtex::Entry;
-use crate::{Error, ErrorKind, Result, ids};
+use crate::{Error, ErrorKind, FileKind, Result, ids};
 use ref_formats::item::{Creator, Item};
 use ref_formats::names::clean_author;
 use ref_formats::schema::item_type;
@@ -171,7 +171,7 @@ pub fn public_url(url: &str) -> Option<String> {
     Some(format!("{scheme}://{host}{path}"))
 }
 
-/// A PDF the browser fetched, whole on disk outside the project. Copied in, never moved.
+/// A PDF or a book the browser fetched, whole on disk outside the project. Copied in, never moved.
 #[derive(Clone, Debug)]
 pub struct Received {
     pub path: PathBuf,
@@ -192,12 +192,12 @@ pub fn file_name(url: &str) -> String {
 }
 
 impl Received {
-    fn file(&self, ing: &Ingest<'_>) -> Result<PdfFile> {
-        if !looks_like_pdf(&self.path)? {
-            return Err(Error::new(ErrorKind::NotAPdf, format!("{} isn't a PDF: the site answered with something else (a page to sign in?)", self.file_name)));
-        }
-        let url = self.url.clone().map(|u| pinned(ing.services.pdf, u, &self.path, None));
-        Ok(PdfFile::at(self.path.clone(), self.hash.clone(), url))
+    fn file(&self, ing: &Ingest<'_>) -> Result<PaperFile> {
+        let Some(kind) = FileKind::of_file(&self.path)? else {
+            return Err(Error::new(ErrorKind::NotAPdf, format!("{} isn't a PDF or an EPUB: the site answered with something else (a page to sign in?)", self.file_name)));
+        };
+        let url = self.url.clone().map(|u| pinned(ing.services.reader, u, &self.path, None));
+        Ok(PaperFile::at(self.path.clone(), kind, self.hash.clone(), url))
     }
 }
 
@@ -219,18 +219,18 @@ impl Ingest<'_> {
         out
     }
 
-    /// Add a PDF the browser showed on its own, as `lib add` adds a file: its stamp or the
-    /// recogniser says what it is. That takes its time: `still` is asked after it whether the PDF
-    /// is to go there yet.
+    /// Add a PDF or a book the browser showed on its own, as `lib add` adds a file: its stamp, the
+    /// recogniser or the book says what it is. That takes its time: `still` is asked after it whether
+    /// it is to go there yet.
     pub fn add_received(&mut self, r: &Received, opts: &AddOptions, still: impl FnOnce() -> Result<()>) -> std::result::Result<Added, AddError> {
         self.target(&opts.collection)?;
         let pdf = r.file(self)?;
-        let ready = self.ready_pdf(pdf, None, r.file_name.clone(), opts)?;
+        let ready = self.ready_paper(pdf, None, r.file_name.clone(), opts)?;
         still()?;
         self.land_one(Ok(ready), opts)
     }
 
-    /// Put a PDF the browser fetched into the item `key`, whose entry stays as it is.
+    /// Put a PDF or a book the browser fetched into the item `key`, whose entry stays as it is.
     pub fn give(&mut self, key: &str, r: &Received, slot: Slot, opts: &AddOptions) -> std::result::Result<Added, AddError> {
         let pos = self.position(key)?;
         let from = Source::File(r.file(self)?);

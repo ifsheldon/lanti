@@ -3756,7 +3756,7 @@ library-col-year = السنة
 library-col-venue = مكان النشر
 library-col-added = تاريخ الإضافة
 library-empty-title = بأي ورقة نبدأ؟
-library-empty = اسحب ملفات PDF إلى هنا، أو الصق معرّف DOI أو arXiv.
+library-empty = اسحب ملفات PDF أو EPUB إلى هنا، أو الصق معرّف DOI أو arXiv.
 library-nothing-here-title = لا شيء هنا بعد
 library-nothing-here = تظهر هنا العناصر التي تضعها في هذه المجموعة.
 library-no-match-title = لا توجد نتائج
@@ -3802,7 +3802,7 @@ library-copied-text = نُسخ النص.
 library-copied-path = نُسخ المسار.
 library-couldnt-copy-bibtex = تعذّر نسخ BibTeX
 library-open = فتح
-library-add-pdf = إضافة PDF…
+library-add-pdf = إضافة PDF أو EPUB…
 library-no-attachment = لا يحتوي هذا العنصر على مرفق لفتحه.
 library-attachment-missing = مرفق هذا العنصر غير موجود على هذا الكمبيوتر.
 library-abstract = الملخص
@@ -3909,7 +3909,7 @@ library-merge-same = { $count ->
    *[other] { $count } حقلًا متطابقًا
 }
 library-merge-other-keys = تُحفظ مفاتيحه الأخرى في “ids”، للأبحاث التي تستشهد بها.
-library-merge-other-pdfs = تبقى ملفات PDF الأخرى معه.
+library-merge-other-pdfs = تبقى الملفات الأخرى معه.
 library-merge-go = دمج
 library-merged = { $count ->
     [one] تم دمج { $count } عنصر في { $key }.
@@ -4638,9 +4638,9 @@ library-clear-filters = مسح كل عوامل التصفية
 library-reading-status = حالة القراءة
 library-no-tags = بلا وسوم
 library-no-value = (فارغ)
-library-has-pdf = يوجد PDF
-library-no-pdf = لا يوجد PDF
-library-pdf-missing = ملف PDF غير موجود على هذا الكمبيوتر
+library-has-pdf = يوجد PDF أو EPUB
+library-no-pdf = لا يوجد PDF ولا EPUB
+library-pdf-missing = الملف غير موجود على هذا الكمبيوتر
 library-has-annotations = توجد تعليقات توضيحية
 library-no-annotations = لا توجد تعليقات توضيحية
 library-any-tag = أي وسم
@@ -4655,12 +4655,12 @@ library-no-match-filter = لا توجد عناصر تطابق عوامل الت�
 library-import-clipboard = استيراد من الحافظة
 library-unsure-title = هل تريد الإضافة على أي حال؟
 library-unsure-text-adds = ستؤدي الإضافة إلى إنشاء عنصر عنوانه هذا النص لتكمل بقية بياناته.
-library-unsure-file = ‏«{ $name }» ليس ملف PDF ولا ملف مراجع يمكن قراءته.
-library-unsure-files = هذه الملفات ليست ملفات PDF ولا ملفات مراجع يمكن قراءتها.
+library-unsure-file = ‏«{ $name }» ليس ملف PDF ولا EPUB ولا ملف مراجع يمكن قراءته.
+library-unsure-files = هذه الملفات ليست ملفات PDF ولا EPUB ولا ملفات مراجع يمكن قراءتها.
 library-unsure-file-adds = يصبح كل ملف عنصرًا مرفقًا به الملف لتكمل بقية بياناته.
 library-unsure-picture = تحتوي الحافظة على صورة، وليس مرجعًا.
 library-clipboard-picture = صورة من الحافظة
-library-unsure-not-pdf = لا يؤدي عنوان الويب هذا إلى ملف PDF.
+library-unsure-not-pdf = لا يؤدي عنوان الويب هذا إلى ملف PDF أو EPUB.
 library-read = مقروء
 library-reading = قيد القراءة
 library-choose-fields = اختيار الحقول
@@ -4675,7 +4675,9 @@ appearance-theme = السمة
 tools-edit-row-note = تظهر بزر «تحرير».
 library-shelf-tab = رف القراءة
 library-go-to-shelf = الانتقال إلى رف القراءة
-library-shelf-pdfs = ملفات PDF الأخيرة
+library-shelf-pdfs = الملفات الأخيرة
+library-shelf-drop = أفلت ملفات PDF أو EPUB هنا
+library-not-paper = ‏«{ $name }» ليس ملف PDF ولا EPUB.
 library-shelf-page-of = الصفحة { $page } من { $pages }
 library-shelf-page = الصفحة { $page }
 library-shelf-last-read = آخر قراءة { $date }
@@ -4683,23 +4685,23 @@ library-shelf-show = إظهار في المكتبة
 library-shelf-empty-title = لا يوجد ما يُقرأ بعد
 library-shelf-empty = تظهر هنا الأوراق التي تقرؤها مع الصفحة التي توقفت عندها، وتليها الجديدة، ولكل مشروع صف.
 library-import-zotero = استيراد من Zotero…
-library-import-folder = استيراد مجلد من ملفات PDF…
-library-folder-picker = اختر مجلدًا من ملفات PDF
+library-import-folder = استيراد مجلد من ملفات PDF أو EPUB…
+library-folder-picker = اختر مجلدًا من ملفات PDF أو EPUB
 library-folder-title = استيراد «{ $name }»
-library-folder-looking = جارٍ البحث عن ملفات PDF…
+library-folder-looking = جارٍ البحث عن ملفات PDF وEPUB…
 library-folder-about = { $count ->
-    [one] يُنسخ ملف PDF واحد إلى «{ $project }».
-    [two] يُنسخ ملفا PDF إلى «{ $project }».
-    [few] تُنسخ { $count } ملفات PDF إلى «{ $project }».
-    [many] يُنسخ { $count } ملفًا بصيغة PDF إلى «{ $project }».
-   *[other] يُنسخ { $count } ملف PDF إلى «{ $project }».
+    [one] يُنسخ ملف واحد إلى «{ $project }».
+    [two] يُنسخ ملفان إلى «{ $project }».
+    [few] تُنسخ { $count } ملفات إلى «{ $project }».
+    [many] يُنسخ { $count } ملفًا إلى «{ $project }».
+   *[other] يُنسخ { $count } ملف إلى «{ $project }».
 }
 library-folder-collections = تصبح المجلدات الموجودة داخله مجموعات.
 library-folder-into = توضع في المجموعة { $collection }.
 library-folder-stays = يبقى المجلد نفسه كما هو.
 library-folder-projects = استُبعدت لأنها مشاريع بحد ذاتها: { $names }
 library-folder-unread = تعذّرت قراءتها: { $names }
-library-folder-none = لا توجد ملفات PDF في «{ $name }».
+library-folder-none = لا توجد ملفات PDF أو EPUB في «{ $name }».
 library-folder-is-project = «{ $name }» مشروع بالفعل. افتحه وتبقى أوراقه في مكانها.
 library-folder-open-project = فتح المشروع
 library-folder-own = «{ $name }» جزء من هذه المكتبة بالفعل.

@@ -1,10 +1,10 @@
-//! Ingest (spec 7): getting papers into a project. Each input — a PDF, a PDF's URL, an
-//! identifier, a BibTeX entry or a record of another reference file — becomes an item folder, built in a hidden folder of the
-//! reference directory and renamed into place, so a failure never leaves half an item, and the person's PDF is
+//! Ingest (spec 7): getting papers into a project. Each input — a PDF or a book (EPUB), the URL of
+//! one, an identifier, a BibTeX entry or a record of another reference file — becomes an item folder, built in a hidden folder of the
+//! reference directory and renamed into place, so a failure never leaves half an item, and the person's file is
 //! copied, never moved. Citation keys are made here and nowhere else.
 //!
-//! The network is reached only through [`crate::net`]'s traits, and the PDF's text only through
-//! [`PdfReader`] (this crate doesn't read PDFs; `lanti-library-pdf` does).
+//! The network is reached only through [`crate::net`]'s traits, and what is in a file only through
+//! [`PaperReader`] (this crate reads neither PDFs nor books; `lanti-library-pdf` does).
 
 mod complete;
 pub mod dup;
@@ -21,7 +21,7 @@ pub use land::BATCH;
 pub(crate) use request::comments_lost;
 pub(crate) use request::{entry_of, losses};
 pub use request::{Input, Request, as_is, blank, classify, from_text, is_blank, named_in, not_references, unsure};
-pub use staged::{Staged, copy_hashing, looks_like_pdf};
+pub use staged::{Staged, copy_hashing};
 pub use version::{Relocated, Slot};
 
 use crate::bibtex::{self, Entry};
@@ -31,26 +31,30 @@ use crate::kept::Kept;
 use crate::lock::{self, LockEntry};
 use crate::net::{Address, Downloader, NetError, NetErrorKind, Recognized, Recognizer, RecognizerInput, Resolver};
 use crate::scan::Library;
-use crate::{Collection, Error, ErrorKind, Result, collection, latex};
+use crate::{Collection, Error, ErrorKind, FileKind, Result, collection, latex};
 use dup::Rule;
-use land::{NewItem, PdfFile, Ready};
+use land::{NewItem, PaperFile, Ready};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use version::{Source, ToDownload};
 
-/// What ingest reads from a PDF before it asks the network.
+/// What ingest reads from a PDF or a book before it asks the network.
 #[derive(Clone, Debug)]
 pub enum FirstLook {
     /// Which arXiv paper, in which version, the file says it is (the stamp up page 1's margin).
     Stamp(ids::ArxivStamp),
     /// No stamp: what the recogniser is sent.
     Input(RecognizerInput),
+    /// What a book says of itself: nobody else is asked what it is, only for the rest of it by its
+    /// ISBN.
+    Book(Box<Recognized>),
 }
 
-/// Reads from a PDF what ingest needs.
-pub trait PdfReader {
+/// Reads from a PDF or a book what ingest needs.
+pub trait PaperReader {
     /// Open the file once and look for arXiv's stamp on page 1; without one, go on to the
-    /// recogniser's input (page 1 read once for both). `Err` when the file doesn't read.
+    /// recogniser's input (page 1 read once for both). Of a book, what it says of itself. `Err` when
+    /// the file doesn't read.
     fn first_look(&self, path: &Path, file_name: &str) -> std::result::Result<FirstLook, String>;
 
     /// The annotations of the item in `dir`, whose PDF was replaced, found again in the one there
@@ -64,14 +68,11 @@ pub struct Services<'a> {
     pub recognizer: &'a dyn Recognizer,
     pub resolver: &'a dyn Resolver,
     pub downloader: &'a dyn Downloader,
-    pub pdf: &'a dyn PdfReader,
+    pub reader: &'a dyn PaperReader,
 }
 
-/// The extension of a PDF attachment.
-const PDF: &str = "pdf";
-
-/// The largest PDF downloaded (arXiv's largest papers are well under 100 MiB).
-pub const MAX_PDF_BYTES: u64 = 512 << 20;
+/// The largest paper downloaded (arXiv's largest are well under 100 MiB).
+pub const MAX_PAPER_BYTES: u64 = 512 << 20;
 
 /// When the same arXiv paper is in the project in another version (spec 7.2's question).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,8 +93,8 @@ pub struct AddOptions {
     pub new_version: Option<NewVersion>,
     /// Work everything out (the network included) but write nothing and download nothing.
     pub dry_run: bool,
-    /// Give the PDF to this existing item (by key) as its main attachment, `<key>.pdf`, instead
-    /// of making a new item (spec 7.1: a PDF dropped on an item that has none). Nothing is
+    /// Give the PDF or the book to this existing item (by key) as its own, `<key>.pdf` or
+    /// `<key>.epub`, instead of making a new item (spec 7.1: one dropped on an item that has none). Nothing is
     /// recognised or resolved: the item's entry stays as it is.
     pub to: Option<String>,
 }
@@ -104,7 +105,7 @@ pub enum Action {
     Created,
     /// Another version's PDF replaced an item's attachment.
     Replaced,
-    /// A PDF was added to an existing item: another arXiv version's, or one given to an item
+    /// A file was added to an existing item: another arXiv version's, or one given to an item
     /// that had none ([`AddOptions::to`]).
     Attached,
 }
@@ -166,7 +167,7 @@ enum NoInput {
 impl NoInput {
     fn message(&self) -> String {
         match self {
-            NoInput::Unreadable(why) => format!("the PDF's text can't be read: {why}"),
+            NoInput::Unreadable(why) => format!("the file can't be read: {why}"),
             NoInput::NoText => "the first pages have no text (a scan without OCR?)".into(),
         }
     }
@@ -292,9 +293,9 @@ impl<'a> Ingest<'a> {
         self.index
     }
 
-    /// Read a PDF before the network: its stamp, or what the recogniser is sent.
+    /// Read a file before the network: its stamp, what the recogniser is sent, or what a book says.
     fn look(&self, path: &Path, file_name: &str) -> std::result::Result<FirstLook, NoInput> {
-        match self.services.pdf.first_look(path, file_name) {
+        match self.services.reader.first_look(path, file_name) {
             Err(e) => Err(NoInput::Unreadable(e)),
             Ok(FirstLook::Input(input)) if input.pages.iter().all(|p| p.lines.iter().all(std::vec::Vec::is_empty)) => Err(NoInput::NoText),
             Ok(l) => Ok(l),
@@ -348,12 +349,12 @@ impl<'a> Ingest<'a> {
         // A collection that can't be is refused before anything is asked for.
         self.target(&opts.collection)?;
         match &req.input {
-            Input::Pdf(path) => {
-                let hash = pdf_hash(path)?;
+            Input::Paper(path) => {
+                let (kind, hash) = kind_and_hash(path)?;
                 let file_name = path.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
-                self.ready_pdf(PdfFile::at(path.clone(), hash, None), None, file_name, opts)
+                self.ready_paper(PaperFile::at(path.clone(), kind, hash, None), None, file_name, opts)
             }
-            Input::PdfUrl(url) => self.ready_pdf_url(url, opts),
+            Input::PaperUrl(url) => self.ready_paper_url(url, opts),
             Input::Id(id) => self.ready_id(id, opts),
             Input::Bib(e) => Ok(Ready::New(NewItem { keep_key: true, ids: dup::entry_ids(e), ..NewItem::of(e.clone()) })),
             Input::Unreadable(e) => Err(e.clone().into()),
@@ -416,16 +417,16 @@ impl<'a> Ingest<'a> {
         Ok(())
     }
 
-    /// Download a PDF and add it as one of the person's own files is added.
-    fn ready_pdf_url(&mut self, url: &str, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
+    /// Download a PDF or a book and add it as one of the person's own files is added.
+    fn ready_paper_url(&mut self, url: &str, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
         let stage = self.stage(opts)?;
         let got = self.download(&ToDownload { url: url.to_string(), from: Address::Given }, stage.path())?;
         let file_name = got.file_name.unwrap_or_else(|| web::file_name(url));
-        self.ready_pdf(got.pdf, Some(stage), file_name, opts)
+        self.ready_paper(got.pdf, Some(stage), file_name, opts)
     }
 
-    /// A PDF: recognise it, resolve what was recognised, and what is known makes the item. In
-    /// `stage` already when it was downloaded; one of the person's is copied there at the end.
+    /// A PDF or a book: recognise it, resolve what was recognised, and what is known makes the item.
+    /// In `stage` already when it was downloaded; one of the person's is copied there at the end.
     ///
     /// An arXiv PDF says itself which paper and version it is, in the stamp up page 1's margin:
     /// then that id is resolved and the recogniser isn't asked (no page text leaves the machine,
@@ -433,12 +434,16 @@ impl<'a> Ingest<'a> {
     /// the input is (spec 7.2's question). The stamp is the file's own statement, so its id wins
     /// over any the resolved entry names. Its arXiv URL, version and all, goes in `lock.toml` for
     /// a local file: where those bytes are published, and what the next comparison reads.
-    fn ready_pdf(&mut self, mut pdf: PdfFile, stage: Option<Staged>, file_name: String, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
+    ///
+    /// A book says what it is too: its title and authors, and nearly always an ISBN, which is looked
+    /// up for the rest. The recogniser, made for papers, isn't asked. A book the catalogues don't know
+    /// is as complete as its publisher made it.
+    fn ready_paper(&mut self, mut pdf: PaperFile, stage: Option<Staged>, file_name: String, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
         if let Some(hash) = &pdf.hash {
             self.duplicate_by_hash(hash, opts)?;
         }
         let mut new = NewItem::of(Entry::new("misc", "new"));
-        let mut stamped = false;
+        let (mut stamped, mut titled) = (false, false);
         let list = match self.look(pdf.path().unwrap_or_else(|| Path::new("")), &file_name) {
             Err(why) => {
                 new.incomplete = Some(why.incomplete());
@@ -448,6 +453,15 @@ impl<'a> Ingest<'a> {
                 stamped = true;
                 pdf.url.get_or_insert_with(|| ids::arxiv_pdf_url(&stamp.versioned()));
                 vec![Identifier::Arxiv(stamp.versioned())]
+            }
+            Ok(FirstLook::Book(book)) => {
+                titled = book.title.is_some();
+                if !titled {
+                    new.incomplete = Some(Incomplete { reason: Reason::Unrecognized, message: "the book doesn't say its title".into() });
+                }
+                let list = book.identifiers();
+                new.recognized = Some(*book);
+                list
             }
             Ok(FirstLook::Input(input)) => match self.services.recognizer.recognize(&input) {
                 Err(e) => {
@@ -485,7 +499,7 @@ impl<'a> Ingest<'a> {
                         new.entry = r.to_entry();
                     }
                     ids::write_missing(&mut new.entry, &list);
-                    if let Some(e) = last {
+                    if let Some(e) = last.filter(|e| !(titled && e.kind == NetErrorKind::NotFound)) {
                         let what = list.iter().map(|i| format!("{} {}", i.kind(), i.value())).collect::<Vec<_>>().join(", ");
                         new.incomplete = Some(Incomplete { reason: Reason::of_net(&e, Reason::Unresolved), message: format!("{what} couldn't be resolved: {e}") });
                     }
@@ -500,7 +514,7 @@ impl<'a> Ingest<'a> {
     }
 
     /// `new` with its attachment, copied to the disk the item goes to unless it is there already.
-    fn with_file(&mut self, mut new: NewItem, mut pdf: PdfFile, stage: Option<Staged>, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
+    fn with_file(&mut self, mut new: NewItem, mut pdf: PaperFile, stage: Option<Staged>, opts: &AddOptions) -> std::result::Result<Ready, AddError> {
         if stage.is_none() && !opts.dry_run {
             // One that is there by now isn't copied for nothing.
             if self.version_target(&new.ids, opts).is_none() {
@@ -544,13 +558,13 @@ impl<'a> Ingest<'a> {
         if let Identifier::Arxiv(a) = id {
             let d = ToDownload { url: ids::arxiv_pdf_url(a), from: Address::Ours };
             if opts.dry_run {
-                new.pdf = Some(PdfFile::to_fetch(d.url));
+                new.pdf = Some(PaperFile::to_fetch(d.url));
             } else {
                 let stage = self.stage(opts)?;
                 new.pdf = Some(self.download(&d, stage.path()).map(|got| got.pdf).unwrap_or_else(|e| {
                     // Listed with its address, for `lib fetch`.
                     new.download_failed = Some(e.message);
-                    PdfFile::to_fetch(d.url)
+                    PaperFile::to_fetch(d.url)
                 }));
                 new.stage = Some(stage);
             }
@@ -568,7 +582,7 @@ impl<'a> Ingest<'a> {
         let mut entry = Entry::new("misc", "new");
         entry.set("title", latex::escape(&path.file_stem().map_or_default(|n| n.to_string_lossy())));
         let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).filter(|e| e.bytes().all(|b| b.is_ascii_alphanumeric())).unwrap_or_default();
-        let mut file = PdfFile::at(path.to_path_buf(), hash, None);
+        let mut file = PaperFile::at(path.to_path_buf(), FileKind::Pdf, hash, None);
         file.ext = ext;
         self.with_file(as_is_item(entry, "the file isn't a PDF or a reference file"), file, None, opts)
     }
@@ -601,13 +615,13 @@ fn ready_text(text: &str) -> std::result::Result<Ready, AddError> {
     Ok(Ready::New(as_is_item(entry, "it was added as text")))
 }
 
-/// The hash of a PDF the person gave: an error when it isn't one.
-fn pdf_hash(path: &Path) -> Result<String> {
+/// What a file the person gave is, and its hash: an error when it is neither a PDF nor a book.
+fn kind_and_hash(path: &Path) -> Result<(FileKind, String)> {
     if !path.is_file() {
         return Err(Error::new(ErrorKind::InvalidArgument, format!("{} isn't a file", path.display())).at(path));
     }
-    if !looks_like_pdf(path)? {
-        return Err(Error::new(ErrorKind::NotAPdf, format!("{} isn't a PDF", path.display())).at(path));
-    }
-    lock::hash_file(path).map_err(|e| Error::io(path, e))
+    let Some(kind) = FileKind::of_file(path)? else {
+        return Err(Error::new(ErrorKind::NotAPdf, format!("{} isn't a PDF or an EPUB", path.display())).at(path));
+    };
+    Ok((kind, lock::hash_file(path).map_err(|e| Error::io(path, e))?))
 }

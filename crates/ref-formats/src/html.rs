@@ -58,7 +58,7 @@ fn tags(s: &str) -> Vec<Tag> {
 /// `Zotero.Utilities.unescapeHTML`: HTML as plain text. Tags go (a `<br>` or the end of a `<p>`
 /// as a line break) and so do comments, entities are decoded, and runs of spaces become one. Text
 /// without `<` or `&` is returned as it is.
-pub(crate) fn unescape_html(s: &str) -> String {
+pub fn unescape_html(s: &str) -> String {
     if !s.contains(['<', '&']) {
         return s.to_string();
     }

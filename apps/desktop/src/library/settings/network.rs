@@ -84,14 +84,14 @@ impl Downloader for Off {
 }
 
 /// What ingest works through, as the switches are now. `req` is what the person is adding, if they
-/// are: a PDF's own address is fetched whatever the switch says, being what they asked for.
+/// are: a file's own address is fetched whatever the switch says, being what they asked for.
 pub fn services<'a>(net: &'a Net, req: Option<&Request>) -> Services<'a> {
-    let given = req.is_some_and(Request::is_pdf_url);
+    let given = req.is_some_and(Request::is_paper_url);
     Services {
         recognizer: if Use::Recognize.is_on() { net.recognizer.as_ref() } else { &Off(Use::Recognize) },
         resolver: if Use::LookUp.is_on() { net.resolver.as_ref() } else { &Off(Use::LookUp) },
         downloader: if given || Use::Download.is_on() { net.downloader.as_ref() } else { &Off(Use::Download) },
-        pdf: platform::pdf(),
+        reader: platform::reader(),
     }
 }
 

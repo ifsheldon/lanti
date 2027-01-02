@@ -23,6 +23,9 @@
 	***** END LICENSE BLOCK *****
 */
 
+/** What an item keeps of its paper, the one it would rather have first */
+const PAPER_TYPES = ['application/pdf', 'application/epub+zip'];
+
 /**
  * Save translated items in JSON format
  *
@@ -76,7 +79,6 @@ ItemSaver.prototype = {
 			item.id = item.id || Zotero.Utilities.randomString(8);
 			
 			// Prepare attachments for saving
-			let hasPDF = false;
 			item.attachments = item.attachments.filter((attachment) => {
 				// Some translators (e.g. COinS) produce attachments without URLs
 				if (!attachment.url) return false;
@@ -86,12 +88,13 @@ ItemSaver.prototype = {
 				attachment.parentItem = item.id;
 				this._setAttachmentReferer(attachment);
 
-				// An item keeps one PDF: the first is the paper, what follows is supplements.
 				// No snapshots, no links.
-				if (attachment.mimeType !== 'application/pdf' || attachment.snapshot === false || hasPDF) return false;
-				hasPDF = true;
-				return true;
+				return PAPER_TYPES.includes(attachment.mimeType) && attachment.snapshot !== false;
 			});
+			// An item keeps one file: the first PDF is the paper, what follows is supplements. Where
+			// there is none, the first EPUB.
+			const paper = PAPER_TYPES.map(type => item.attachments.find(a => a.mimeType === type)).find(Boolean);
+			item.attachments = paper ? [paper] : [];
 		}
 		
 		payload.items = Zotero.Utilities.deepCopy(items);

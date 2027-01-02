@@ -257,13 +257,13 @@ impl Service {
     fn save_attachment(&self, h: &Head, body: &mut Body) -> Answered {
         let m = received::meta(h)?;
         let session = self.session(h.query("sessionID"))?;
-        if !matches!(h.content_type(), "application/pdf" | "application/octet-stream" | "application/x-pdf") {
-            return Err(Reply::error(415, "unsupported", "only PDFs are kept"));
+        if !matches!(h.content_type(), "application/pdf" | "application/epub+zip" | "application/octet-stream" | "application/x-pdf") {
+            return Err(Reply::error(415, "unsupported", "only PDFs and EPUBs are kept"));
         }
         // Known before the bytes are read, so a paper that is there already costs no disk.
         let refused = |i: &Saved| match i.takes {
             Takes::Undecided => Some(Reply::json(409, &json!({ "error": "duplicate", "message": format!("the library has it already, as {}", i.key), "key": i.key }))),
-            Takes::Nothing => Some(Reply::error(409, "one_pdf", "the item takes no other PDF")),
+            Takes::Nothing => Some(Reply::error(409, "one_pdf", "the item takes no other file")),
             _ => None,
         };
         let mut s = lock(&session);
@@ -292,7 +292,7 @@ impl Service {
         Ok(Reply::json(201, &v))
     }
 
-    /// Put the PDF into the item, which must still be the one meant.
+    /// Put the PDF or the book into the item, which must still be the one meant.
     fn give(&self, i: &mut Saved, got: &web::Received) -> Result<(), Reply> {
         let slot = match i.takes {
             Takes::New => Slot::Main,
@@ -314,7 +314,7 @@ impl Service {
         let a = r.map_err(|e| {
             let (r, why) = match e {
                 AddError::Duplicate { key, .. } | AddError::OtherVersion { key, .. } => {
-                    let why = format!("the library has this PDF already, in {key}");
+                    let why = format!("the library has this file already, in {key}");
                     (Reply::json(409, &json!({ "error": "duplicate", "message": why, "key": key })), why)
                 }
                 AddError::Failed { error: e, .. } => (of_error(&e), e.message),
@@ -332,7 +332,7 @@ impl Service {
         Ok(())
     }
 
-    /// A PDF on its own: added as `lib add` adds a file. Answered when that is done, the
+    /// A PDF or a book on its own: added as `lib add` adds a file. Answered when that is done, the
     /// recogniser's and the lookup's few seconds included: only then is it known to be saved.
     fn save_pdf(&self, h: &Head, body: &mut Body) -> Answered {
         let m = received::meta(h)?;

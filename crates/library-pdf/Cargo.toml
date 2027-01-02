@@ -22,6 +22,9 @@ schemars = "1"
 # (`preview`).
 reader-export = { path = "../export", default-features = false }
 regex = "1"
+# What a book's package says, read without laying the book out (`book`).
+reader-format-epub = { path = "../format-epub", default-features = false }
+ref-formats = { path = "../ref-formats" }
 # A quote's letters without their accents (`quote::find_again`).
 unicode-normalization = "0.1"
 

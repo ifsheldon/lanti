@@ -8,7 +8,6 @@ use crate::lock;
 use crate::project::Project;
 use crate::tree::{into_place, taken};
 use crate::{Error, Result};
-use std::io::Read;
 use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 
@@ -32,15 +31,6 @@ pub(super) fn home(project: &Project, dir: &Path) -> Home {
 /// download wherever it points; `create_new` refuses to follow one.
 pub(super) fn reserve(path: &Path) -> std::io::Result<()> {
     std::fs::OpenOptions::new().write(true).create_new(true).open(path).map(drop)
-}
-
-/// A PDF's header in its first kilobyte (where readers accept it). An error when it can't be read:
-/// what the system says of it, not that it is no PDF, is then what to tell.
-pub fn looks_like_pdf(path: &Path) -> Result<bool> {
-    let mut head = Vec::with_capacity(1024);
-    // `read_to_end` reads on after a short read and an interrupted one.
-    std::fs::File::open(path).and_then(|f| f.take(1024).read_to_end(&mut head)).map_err(|e| Error::io(path, e))?;
-    Ok(head.windows(5).any(|w| w == b"%PDF-"))
 }
 
 /// Copy `src` to a new file `dst` (a clone where the file system makes one: `crate::clone`) and

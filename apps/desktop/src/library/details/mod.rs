@@ -245,7 +245,7 @@ fn several(s: &App, items: &[&Item], k: &Kit) -> El {
 fn actions(s: &App, item: &Item, k: &Kit) -> El {
     let has = item.main_on_disk().is_some();
     let open = has.then(|| Button::new(t::library_open()).variant(ButtonVariant::Submit).control_size(ControlSize::Small).icon(&ic::FILE_DOCUMENT).on_press(super::open_selected).build(k).key("library-open"));
-    let add = (super::ON_DISK && !item.outside && item.wants_pdf()).then(|| Button::new(t::library_add_pdf()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).icon(&ic::PLUS).on_press(super::ingest::pick_pdf).build(k).key("library-add-pdf"));
+    let add = (super::ON_DISK && !item.outside && item.is_bare()).then(|| Button::new(t::library_add_pdf()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).icon(&ic::PLUS).on_press(super::ingest::pick_pdf).build(k).key("library-add-pdf"));
     let bib = Button::new(t::library_copy_bibtex()).variant(ButtonVariant::Neutral).control_size(ControlSize::Small).on_press(super::copy_bibtex).build(k).key("library-copy-bib");
     let status = read_toggle(s, item, k);
     let reveal = IconButton::new(&ic::FOLDER).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(reveal_words()).on_press(super::reveal).build(k).key("library-reveal");

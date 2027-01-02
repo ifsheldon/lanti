@@ -149,7 +149,7 @@ pub struct Recognized {
     pub publisher: Option<String>,
     pub url: Option<String>,
     pub language: Option<String>,
-    /// The service's type: `journal-article`, `book-chapter`...
+    /// The service's type: `journal-article`, `book-chapter`...; `book` for what a book says of itself.
     pub kind: Option<String>,
 }
 
@@ -198,10 +198,15 @@ impl Recognized {
     }
 
     /// An entry from the fields alone (no identifier resolved), as Zotero makes one: a journal
-    /// article, or a book chapter when the service says so.
+    /// article, or a book chapter when the service says so; a book of what one says of itself.
     pub fn to_entry(&self) -> Entry {
         let chapter = self.kind.as_deref() == Some("book-chapter");
-        let mut e = Entry::new(if chapter { "incollection" } else { "article" }, "new");
+        let of = match self.kind.as_deref() {
+            Some("book-chapter") => "incollection",
+            Some("book") => "book",
+            _ => "article",
+        };
+        let mut e = Entry::new(of, "new");
         let mut set = |name: &str, v: &Option<String>| {
             if let Some(v) = v.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
                 e.set(name, v);

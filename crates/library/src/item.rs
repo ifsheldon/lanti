@@ -7,7 +7,7 @@ use crate::lock::{Lock, LockEntry};
 use crate::metadata::Metadata;
 use crate::project::Project;
 use crate::scan::{Changed, Places};
-use crate::{Collection, Error, ErrorKind, Result};
+use crate::{Collection, Error, ErrorKind, FileKind, Result};
 use std::path::{Path, PathBuf};
 
 pub const BIB_FILE: &str = "ref.bib";
@@ -347,10 +347,21 @@ impl Item {
         s
     }
 
-    /// Whether a PDF given to it is its attachment: it has none, or only one that was never
-    /// downloaded (listed with its address and no hash).
-    pub fn wants_pdf(&self) -> bool {
-        self.attachments().iter().all(|a| !a.on_disk && a.hash.is_none())
+    /// Whether a file of `kind` given to it is its attachment: it has none of the kind, or only one
+    /// that was never downloaded (listed with its address and no hash). A book may come beside a PDF,
+    /// and a PDF beside a book.
+    pub fn wants(&self, kind: FileKind) -> bool {
+        !self.has(kind)
+    }
+
+    /// Whether it has nothing to read, neither a PDF nor a book.
+    pub fn is_bare(&self) -> bool {
+        !FileKind::ALL.into_iter().any(|k| self.has(k))
+    }
+
+    /// Whether a file of `kind` is among its attachments, or was.
+    fn has(&self, kind: FileKind) -> bool {
+        self.files.iter().any(|f| FileKind::of_name(f) == Some(kind)) || self.lock.iter().any(|e| !e.is_asset() && e.hash.is_some() && FileKind::of_name(&e.name) == Some(kind))
     }
 
     /// Attachments: those `lock.toml` lists (in its order), then files on disk it doesn't.
@@ -373,7 +384,7 @@ impl Item {
     /// The item's main attachment, by name: what `@KEY` names, what the app opens from a row,
     /// whose reading status a row shows and what completing an item recognises, so all four
     /// always agree. `<key>.pdf` when the item has it (spec 4.2, 11.1); without it, the item's
-    /// first PDF by name; `None` when it has no PDF.
+    /// first PDF by name; without a PDF, the same of its books (EPUB); `None` when it has neither.
     ///
     /// The fallback keeps an item usable whose files don't carry its key: a folder renamed by
     /// hand, or brought in from elsewhere with `paper.pdf`. By name, not `lock.toml`'s order or
@@ -382,14 +393,17 @@ impl Item {
     /// Listed in `lock.toml` or on disk alike: a main attachment that isn't on disk (left out of
     /// version control) is still the main one, so opening it says it is missing and points at
     /// `lib fetch` instead of quietly opening another PDF, and the row's reading status (kept by
-    /// its hash, which `lock.toml` has) doesn't change when it is fetched.
+    /// its hash, which `lock.toml` has) doesn't change when it is fetched. Only a PDF that was never
+    /// downloaded gives way to a book that is there.
     pub fn main_attachment(&self) -> Option<&str> {
-        let attachments = || self.files.iter().map(String::as_str).chain(self.lock.iter().filter(|e| !e.is_asset()).map(|e| e.name.as_str()));
-        let key = self.key.as_str();
-        if let Some(main) = attachments().find(|n| n.strip_suffix(".pdf") == Some(key)) {
-            return Some(main);
-        }
-        attachments().filter(|n| is_pdf_name(n)).min()
+        FileKind::ALL.into_iter().filter(|k| self.has(*k)).chain(FileKind::ALL).find_map(|k| self.main_of(k))
+    }
+
+    /// The main attachment of `kind`, by name: what one of the kind is to an item that has both.
+    pub fn main_of(&self, kind: FileKind) -> Option<&str> {
+        let attachments = self.files.iter().map(String::as_str).chain(self.lock.iter().filter(|e| !e.is_asset()).map(|e| e.name.as_str()));
+        let by_key = |n: &str| n.strip_suffix(kind.ext()).and_then(|n| n.strip_suffix('.')) == Some(self.key.as_str());
+        attachments.filter(|n| FileKind::of_name(n) == Some(kind)).min_by_key(|n| (!by_key(n), *n))
     }
 
     /// The main attachment's name, when it was on disk at the scan.
@@ -408,16 +422,11 @@ impl Item {
     }
 
     /// The main attachment's hash, as `lock.toml` has it: what the app's state is kept under
-    /// (spec 8). `None` without a PDF, or with one `lock.toml` doesn't hash.
+    /// (spec 8). `None` without one, or with one `lock.toml` doesn't hash.
     pub fn main_hash(&self) -> Option<&str> {
         let main = self.main_attachment()?;
         self.lock.iter().find(|e| e.name == main)?.hash.as_deref()
     }
-}
-
-/// Whether a file name ends in `.pdf`, in any case.
-pub(crate) fn is_pdf_name(name: &str) -> bool {
-    Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
 }
 
 impl Item {

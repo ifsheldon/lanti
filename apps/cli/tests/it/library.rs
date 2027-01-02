@@ -131,13 +131,13 @@ fn init_makes_a_project_and_registers_it() {
     assert_eq!(err_in(&p, &root, &["init", "--gitignore"]), ("project_exists".into(), 2));
     assert_eq!((snapshot(&p), std::fs::read_to_string(doc["registry"].as_str().unwrap()).unwrap()), before);
 
-    // --gitignore: one rule, appended once; --set-global makes `--global` find it from anywhere.
+    // --gitignore: its rules, appended once; --set-global makes `--global` find it from anywhere.
     let (q, _) = dirs("init-gitignore");
     std::fs::create_dir_all(&q).unwrap();
     std::fs::write(q.join(".gitignore"), "target/").unwrap();
     let d2 = json_in(&q, &root, &["init", "--gitignore", "--set-global"]);
     assert_eq!(d2["gitignore"]["added"], true);
-    assert_eq!(std::fs::read_to_string(q.join(".gitignore")).unwrap(), "target/\n/refs/**/*.pdf\n");
+    assert_eq!(std::fs::read_to_string(q.join(".gitignore")).unwrap(), "target/\n/refs/**/*.pdf\n/refs/**/*.epub\n");
     put(&q, "refs/a2020x", &[("ref.bib", &bib("a2020x", "  title = {X},\n"))]);
     let listed = json_in(&parent, &root, &["list", "--global"]);
     assert_eq!(keys(&listed), ["a2020x"]);

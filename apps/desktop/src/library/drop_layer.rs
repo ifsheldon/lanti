@@ -22,6 +22,7 @@ use super::annotations::exchange;
 use super::{ingest, links, sidebar};
 use crate::app::App;
 use crate::tokens;
+use lanti_library::FileKind;
 use reader_i18n::t;
 use rune::{Align, El, Tx, col, el, row, text};
 use rune_kit::Kit;
@@ -37,16 +38,15 @@ pub enum Zone {
 
 /// Files being dragged over the library.
 pub struct Drag {
-    /// Every file is named as a PDF: they can be opened without adding them. Judged by name, as
-    /// `ingest::classify` judges a reference file, and once per drag (no file is read while it
-    /// moves); a PDF named otherwise is still added where it's dropped, sniffed then.
-    pub pdfs: bool,
+    /// What the one file dragged is, a PDF or a book: on an item without one it becomes its
+    /// attachment. Judged by name, as `ingest::classify` judges a reference file, and once per drag
+    /// (no file is read while it moves); one named otherwise is still added where it's dropped,
+    /// sniffed then. `None` of several.
+    pub one: Option<FileKind>,
     /// Every file is named as XFDF: annotations for the item they're dropped on.
     pub xfdf: bool,
     /// Every file can be opened without adding it: a PDF, or a reference file.
     pub opens: bool,
-    /// How many files: one PDF on an item without an attachment becomes its attachment.
-    pub count: usize,
     /// Over which columns the drag is, by [`Zone`]: the open zone lies over the table's column.
     over: [bool; 3],
 }
@@ -75,9 +75,9 @@ pub fn begin(s: &mut App, tx: &Tx) {
     if !ingest::accepts(paths) {
         return;
     }
-    let pdfs = paths.iter().all(|p| crate::files::has_pdf_extension(&p.to_string_lossy()));
+    let one = if let [p] = paths { FileKind::of_name(&p.to_string_lossy()) } else { None };
     let opens = paths.iter().all(|p| opens(p));
-    s.library.drag = Some(Drag { pdfs, opens, xfdf: exchange::all_xfdf(paths), count: paths.len(), over: [false; 3] });
+    s.library.drag = Some(Drag { one, opens, xfdf: exchange::all_xfdf(paths), over: [false; 3] });
     s.library.drop_named = None;
 }
 
@@ -274,10 +274,10 @@ pub(super) fn add_to(project: &str, collection: &lanti_library::Collection) -> S
     t::library_drop_add_in(project, links::shown(collection))
 }
 
-/// Whether a drop on `item`'s row makes the file its attachment: one PDF, on an item that has
-/// none (`ingest::drop_on_item`).
+/// Whether a drop on `item`'s row makes the file its attachment: one PDF or one book, on an item
+/// that has none (`ingest::drop_on_item`).
 pub fn attaches(s: &App, item: &lanti_library::Item) -> bool {
-    drag(s).is_some_and(|d| d.pdfs && d.count == 1) && item.wants_pdf()
+    drag(s).and_then(|d| d.one).is_some_and(|k| item.wants(k))
 }
 
 /// Whether it adds annotations to `item`: XFDF files, on an item with a PDF (`exchange`).

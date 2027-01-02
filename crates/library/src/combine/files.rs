@@ -8,7 +8,7 @@ use crate::lock::{self, LockEntry};
 use crate::incoming::{Index, same};
 use crate::project::Project;
 use crate::tree::{self, folded, survey};
-use crate::{Collection, Entry, Error, ErrorKind, Result, annotate, fsio, link, rename, scan, time};
+use crate::{Collection, Entry, Error, ErrorKind, FileKind, Result, annotate, fsio, link, rename, scan, time};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -104,8 +104,10 @@ struct Kept {
 /// An attachment of one of the items, on its way.
 struct Coming {
     main: bool,
-    /// The item's own PDF, listed with its address alone: it was never downloaded.
+    /// The item's own PDF or book, listed with its address alone: it was never downloaded.
     waited_for: bool,
+    /// What the one's own of its kind is called; nothing for a file of another kind.
+    own: Option<String>,
     of: usize,
     path: PathBuf,
     name: String,
@@ -159,8 +161,8 @@ impl<'a> Making<'a> {
         self.order.clone().into_iter().filter_map(move |i| Some((i, sources.get(i)?)))
     }
 
-    /// The items' attachments: the main one as `<key>.pdf`, the others under their names. One that
-    /// two items have, byte for byte, is there once. Whether the one has a PDF.
+    /// The items' attachments: the main one as `<key>.pdf` (or `.epub`), the others under their names.
+    /// One that two items have, byte for byte, is there once. Whether the one has a PDF by its key.
     fn attachments(&mut self, pdf: Option<usize>) -> Result<bool> {
         let mut all: Vec<Coming> = Vec::new();
         for (of, s) in self.in_order() {
@@ -169,15 +171,17 @@ impl<'a> Making<'a> {
                 let path = s.item.dir.join(&a.name);
                 let on_disk = a.on_disk && !path.is_symlink();
                 let hash = if on_disk { Some(hash_of(&path)?) } else { a.hash };
-                all.push(Coming { main: pdf == Some(of) && a.primary, waited_for: hash.is_none() && a.primary, of, path, name: a.name, hash, on_disk });
+                let kind = FileKind::of_name(&a.name);
+                let is_own = kind.is_some_and(|k| s.item.main_of(k) == Some(a.name.as_str()));
+                let own = kind.map(|k| format!("{}.{}", self.key, k.ext()));
+                all.push(Coming { main: pdf == Some(of) && a.primary, waited_for: hash.is_none() && is_own, own, of, path, name: a.name, hash, on_disk });
             }
         }
         // The main one's name is taken first, and one waited for comes when it is clear whether another is it.
         all.sort_by_key(|c| (!c.main, c.waited_for));
-        let main = format!("{}.pdf", self.key);
         let mut out: Vec<Kept> = Vec::new();
         for c in all {
-            let twin = |k: &Kept| k.of != c.of && if c.waited_for { k.name == main && k.hash.is_some() } else { c.hash.is_some() && k.hash == c.hash };
+            let twin = |k: &Kept| k.of != c.of && if c.waited_for { Some(&k.name) == c.own.as_ref() && k.hash.is_some() } else { c.hash.is_some() && k.hash == c.hash };
             if let Some(k) = out.iter_mut().find(|k| twin(k)) {
                 if c.on_disk && !k.on_disk {
                     k.on_disk = true;
@@ -187,7 +191,7 @@ impl<'a> Making<'a> {
                 continue;
             }
             let by_key = rename::renamed(&c.name, self.sources.get(c.of).map_or_default(Source::key), &self.key);
-            let wanted: Vec<&str> = if c.main { vec![&main] } else { by_key.iter().map(String::as_str).chain([c.name.as_str()]).collect() };
+            let wanted: Vec<&str> = if let Some(own) = c.own.as_deref().filter(|_| c.main) { vec![own] } else { by_key.iter().map(String::as_str).chain([c.name.as_str()]).collect() };
             let name = self.names.free(&wanted);
             self.named.put(c.of, &c.name, &name);
             if c.on_disk {
@@ -207,7 +211,8 @@ impl<'a> Making<'a> {
                 }
             }
         }
-        Ok(out.iter().any(|k| k.name == main))
+        let pdf = format!("{}.{}", self.key, FileKind::Pdf.ext());
+        Ok(out.iter().any(|k| k.name == pdf))
     }
 
     /// The files in the items' folders (`assets/`): each where it is. Where an item has another file
