@@ -158,7 +158,7 @@ pub enum LibCommand {
     Add(ingest::AddArgs),
     /// Download the files lock.toml lists that aren't on disk, and check their hashes.
     Fetch(ingest::FetchArgs),
-    /// Complete an item added while offline or not recognised: look it up again (recognising its PDF when its ref.bib names no identifier) and fill its ref.bib. Its citation key stays; the key the new data would give is reported.
+    /// Complete an item added while offline or not recognised: look it up again (recognising its PDF or book when its ref.bib names no identifier) and fill its ref.bib. Its citation key stays; the key the new data would give is reported.
     Complete(ingest::CompleteArgs),
     /// Find an item's annotations again after its attachment changed: each that left its quote moves to where its quote and context match once, else is marked unlocated.
     Relocate(annotations::relocate::RelocateArgs),
