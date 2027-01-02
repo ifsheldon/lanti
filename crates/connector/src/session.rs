@@ -5,7 +5,7 @@
 
 use crate::Place;
 use lanti_library::ingest::{Incomplete, web};
-use lanti_library::{Collection, Error};
+use lanti_library::{Collection, Error, FileKind};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::mem::DropGuard;
@@ -62,6 +62,9 @@ pub struct Saved {
     pub key: String,
     /// The item's `added`: with the key, that it is still the one meant.
     pub added: Option<String>,
+    /// What the page has of it to send.
+    pub offers: FileKind,
+    /// Whether the item has one of that kind, which one that is sent replaces.
     pub has_pdf: bool,
     pub takes: Takes,
     /// A second copy was asked for: the same PDF may be in the project twice.

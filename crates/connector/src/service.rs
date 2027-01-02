@@ -13,7 +13,7 @@ use lanti_library::bibtex_item::type_of;
 use lanti_library::ingest::dup::Index;
 use lanti_library::ingest::{Added, AddError, AddOptions, Ingest, Slot, web};
 use lanti_library::transfer::{self, Mode};
-use lanti_library::{Collection, Error, ErrorKind, Item, Library, Project, collection, edit, guard, ids, key, scan, time};
+use lanti_library::{Collection, Error, ErrorKind, FileKind, Item, Library, Project, collection, edit, guard, ids, key, scan, time};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
@@ -154,7 +154,7 @@ impl Service {
             saved.added.clone_from(&i.added);
             saved.collection.clone_from(&i.collection);
             // On disk now: it may have come since the scan.
-            saved.has_pdf = i.main_attachment().is_some_and(|n| i.dir.join(n).is_file());
+            saved.has_pdf = i.main_of(saved.offers).is_some_and(|n| i.dir.join(n).is_file());
             if let Some(b) = &i.bib {
                 saved.kind = type_of(b);
                 if let Some(t) = b.title() {
@@ -197,7 +197,7 @@ impl Service {
         if items.is_empty() || items.len() > MAX_ITEMS {
             return Err(bad(&format!("a save is of 1 to {MAX_ITEMS} items")));
         }
-        let made: Vec<_> = items.iter().map(|i| (i.get("id").and_then(Value::as_str).unwrap_or_default(), i.get("title").and_then(Value::as_str).unwrap_or_default(), web::entry(i, &today()))).collect();
+        let made: Vec<_> = items.iter().map(|i| (i.get("id").and_then(Value::as_str).unwrap_or_default(), i.get("title").and_then(Value::as_str).unwrap_or_default(), offered(i), web::entry(i, &today()))).collect();
         self.begin(id, &lanti_library::lock::hash_bytes(v["items"].to_string().as_bytes()), received::chosen(v), |s, p| self.save_entries(s, p, made))
     }
 
@@ -207,16 +207,16 @@ impl Service {
             return Err(Reply::error(501, "unsupported", "a PDF is sent as a file"));
         }
         let title = v.get("title").and_then(Value::as_str).unwrap_or_default();
-        self.begin(id, &format!("page {url}"), received::chosen(v), |s, p| self.save_entries(s, p, vec![(url, title, web::page(title, url, &today()))]))
+        self.begin(id, &format!("page {url}"), received::chosen(v), |s, p| self.save_entries(s, p, vec![(url, title, FileKind::Pdf, web::page(title, url, &today()))]))
     }
 
-    fn save_entries(&self, s: &mut Session, p: &Place, records: Vec<(&str, &str, lanti_library::Result<web::Record>)>) -> Answered {
+    fn save_entries(&self, s: &mut Session, p: &Place, records: Vec<(&str, &str, FileKind, lanti_library::Result<web::Record>)>) -> Answered {
         let project = self.open(&p.root)?;
         let mut lib = scan::scan(&project);
-        let readable: Vec<web::Record> = records.iter().filter_map(|(_, _, r)| r.as_ref().ok().cloned()).collect();
+        let readable: Vec<web::Record> = records.iter().filter_map(|(_, _, _, r)| r.as_ref().ok().cloned()).collect();
         let mut added = Ingest::new(&mut lib, self.host.services()).add_records(&readable, &self.options(&p.collection, &s.tags, false)).into_iter();
-        for (id, title, record) in records {
-            let mut saved = new_saved(id, title, p, &s.tags);
+        for (id, title, offers, record) in records {
+            let mut saved = Saved { offers, ..new_saved(id, title, p, &s.tags) };
             let r = match record {
                 Ok(e) => {
                     let Some(r) = added.next() else { break };
@@ -343,7 +343,8 @@ impl Service {
         let (attachment, title, url, file_name) = (m.id.clone(), m.title.clone(), web::public_url(&m.url), received::file_name(&m));
         self.begin(id, &format!("pdf {hash}"), m.chosen, |s, p| {
             let project = self.open(&p.root)?;
-            let mut saved = new_saved(&attachment, &title, p, &s.tags);
+            let offers = FileKind::of_file(&file).ok().flatten().unwrap_or(FileKind::Pdf);
+            let mut saved = Saved { offers, ..new_saved(&attachment, &title, p, &s.tags) };
             let got = web::Received { url, path: file.to_path_buf(), hash, file_name };
             let mut lib = scan::scan(&project);
             let r = Ingest::new(&mut lib, self.host.services()).add_received(&got, &self.options(&p.collection, &s.tags, false), || self.still_then(p));
@@ -590,6 +591,12 @@ fn meant<'a>(lib: &'a Library, i: &Saved) -> Result<&'a Item, Error> {
     lib.get(&i.key).filter(|x| key::same(&x.key, &i.key) && x.added == i.added).ok_or_else(|| Error::new(ErrorKind::NoSuchItem, format!("{} was renamed or removed meanwhile", i.key)))
 }
 
+/// What a record's page has of the paper: the extension sends one file of it, whose type is said before.
+fn offered(item: &Value) -> FileKind {
+    let book = item["attachments"][0]["mimeType"] == "application/epub+zip";
+    if book { FileKind::Epub } else { FileKind::Pdf }
+}
+
 fn new_saved(id: &str, title: &str, p: &Place, tags: &[String]) -> Saved {
     Saved {
         id: id.to_string(),
@@ -601,6 +608,7 @@ fn new_saved(id: &str, title: &str, p: &Place, tags: &[String]) -> Saved {
         collection: p.collection.clone(),
         key: String::new(),
         added: None,
+        offers: FileKind::Pdf,
         has_pdf: false,
         takes: Takes::Nothing,
         twice: false,
