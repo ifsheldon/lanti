@@ -385,9 +385,15 @@ impl EpubBook {
             .spine
             .get(spine as usize)
             .ok_or_else(|| Error::invalid("spine index out of range"))?;
-        let bytes = self
-            .container
-            .read_entry(&item.path, self.limits.max_xhtml_bytes, cancel)?;
+        // A chapter whose file the book hasn't got is an empty page, and keeps its number: the others
+        // can be read. A book with none of them isn't one.
+        let has = |path: &str| self.container.find(path).is_some();
+        let bytes = if !has(&item.path) && self.package.spine.iter().any(|i| has(&i.path)) {
+            b"<html xmlns=\"http://www.w3.org/1999/xhtml\"><body/></html>".to_vec()
+        } else {
+            self.container
+                .read_entry(&item.path, self.limits.max_xhtml_bytes, cancel)?
+        };
         let ir = self.parse_chapter_xhtml(
             spine,
             item.fixed_layout,
