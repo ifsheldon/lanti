@@ -10,7 +10,8 @@ newest release's page (docs/images): the real app on a sample project.
 Run it on Linux when the app looks different (on a Mac the window is a Mac's), with a release's two programs
 or your own build's. The project is made anew, in English and in Chinese: its papers are in
 scripts/site/pics.bib, and what else it shows is below. The PDFs are other people's, so they aren't in this
-repository: they come from arXiv, 17 MB, and stay in the folder given for the next time. The app draws
+repository: they come from arXiv, 17 MB, and stay in the folder given for the next time. So does the book, which
+is out of copyright and comes from Project Gutenberg. The app draws
 without a window or a graphics card (`--snap`), in a folder of its own, and goes online for nothing.
 
 Then look at the pictures, run scripts/site-share.py and scripts/site-docs.py, look at the page, and commit.
@@ -74,6 +75,14 @@ MARKS = [
     ("We chose this function because we hypothesized it would allow the model to easily learn to attend by relative positions", "purple"),
 ]
 NOTE = "# {note}\n\n> We propose a new simple network architecture, the Transformer, based solely on attention mechanisms.\n"
+# The book on the release's page: where it is, its entry, the text marked in it and how, and the page shown.
+BOOK = "https://www.gutenberg.org/ebooks/1228.epub3.images"
+BOOK_KEY = "darwin1859origin"
+BOOK_BIB = "@book{%s, author={Darwin, Charles}, title={On the Origin of Species}, publisher={John Murray}, address={London}, year={1859}}" % BOOK_KEY
+BOOK_MARKS = [
+    ("I have called this principle, by which each slight variation, if useful, is preserved, by the term of Natural Selection", "--color", "yellow", "--comment", "The term, and why he chose it"),
+    ("Natural Selection, as we shall hereafter see, is a power incessantly ready for action", "--color", "blue"),
+]
 AWAY = {"t": 1.0, "type": "move", "x": 700, "y": 780}
 KEY = lambda t, name, **held: {"t": t, "type": "key", "name": name, **held}
 # Unfolds the row that is selected, and the one of its PDF, which is selected then.
@@ -99,9 +108,18 @@ def fetch(folder):
     return pdfs
 
 
+def fetch_book(folder):
+    file = folder / f"{BOOK_KEY}.epub"
+    if not file.exists():
+        print(BOOK, flush=True)
+        with urllib.request.urlopen(BOOK, timeout=60) as reply:
+            file.write_bytes(reply.read())
+    return file
+
+
 class Sample:
-    def __init__(self, app, cli, pdfs, tag, folder):
-        self.app, self.cli, self.pdfs, self.tag, self.names = app, cli, pdfs, tag, NAMES[tag]
+    def __init__(self, app, cli, pdfs, book, tag, folder):
+        self.app, self.cli, self.pdfs, self.book, self.tag, self.names = app, cli, pdfs, book, tag, NAMES[tag]
         self.dirs, self.project = folder / "dirs", folder / self.names["project"]
         (folder / "offline").mkdir(parents=True)
         self.png = folder / "shot.png"
@@ -152,12 +170,12 @@ class Sample:
                     row = (file, None, None, None, "unread", None, None)
                 db.execute("insert or replace into attachment(hash, page, offset, fit, status, opened_at, opened_seq) values(?, ?, ?, ?, ?, ?, ?)", row)
 
-    def snap(self, view, size, *script, paper=None):
+    def snap(self, view, size, *script, paper=None, how=()):
         file = self.png.with_name("script.json")
         file.write_text(json.dumps(script), encoding="utf-8")
         for theme in ("light", "dark"):
             self.png.unlink(missing_ok=True)
-            self.run(self.app, "--snap", self.png, "--size", size, "--scale", "2", "--settle", "--theme", theme, "--script", file, *([paper] if paper else []))
+            self.run(self.app, "--snap", self.png, "--size", size, "--scale", "2", "--settle", "--theme", theme, "--script", file, *how, *([paper] if paper else []))
             if view:
                 out = ROOT / f"{view}-{theme}.webp"
                 Image.open(self.png).convert("RGB").save(out, quality=84)
@@ -204,6 +222,20 @@ class Sample:
         self.snap(f"{site}-read1", "1040x820", paper=paper / f"{MARKED}.pdf")
         marks.unlink()
         self.snap(f"{site}-read0", "1040x820", paper=paper / f"{MARKED}.pdf")
+        if self.tag == "en":
+            self.take_book()
+
+    def take_book(self):
+        """The book, marked, at its note."""
+        bib = self.dirs.with_name("book.bib")
+        bib.write_text(BOOK_BIB, encoding="utf-8")
+        self.lib("add", bib, "--collection", self.names["classics"])
+        self.lib("add", "--to", BOOK_KEY, self.book)
+        for quote, *how in BOOK_MARKS:
+            self.run(self.cli, "annotate", f"@{BOOK_KEY}", "--quote", quote, *how, "--project", self.project)
+        # By the clock on the wall: what is clicked is there once the book is laid out.
+        script = [{"t": 1.5, "type": "tap", "x": 1327, "y": 71}, {"t": 4.0, "type": "tap", "x": 1270, "y": 290}, KEY(5.0, "Escape"), AWAY | {"t": 5.4}]
+        self.snap("docs/images/book", "1400x860", *script, paper=self.item(BOOK_KEY) / f"{BOOK_KEY}.epub", how=["--realtime"])
 
 
 if len(sys.argv) not in (3, 4):
@@ -211,6 +243,7 @@ if len(sys.argv) not in (3, 4):
 app, cli = (pathlib.Path(p).resolve() for p in sys.argv[1:3])
 with tempfile.TemporaryDirectory() as tmp:
     tmp = pathlib.Path(tmp)
-    pdfs = fetch(pathlib.Path(sys.argv[3]).resolve() if sys.argv[3:] else tmp / "papers")
+    folder = pathlib.Path(sys.argv[3]).resolve() if sys.argv[3:] else tmp / "papers"
+    pdfs, book = fetch(folder), fetch_book(folder)
     for tag in NAMES:
-        Sample(app, cli, pdfs, tag, tmp / tag).take()
+        Sample(app, cli, pdfs, book, tag, tmp / tag).take()
