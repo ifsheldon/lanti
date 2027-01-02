@@ -325,6 +325,8 @@ pub struct TabState {
     anchors: Option<Anchors>,
     /// Where each pane stood with its anchor at its top. Gone from there, it is at other words.
     stood: [Option<Spot>; 2],
+    /// It is the tab in view, and was seen to have the text as it is set.
+    in_view: bool,
     rx: Option<Receiver<Done>>,
 }
 
@@ -914,8 +916,25 @@ fn stay(tab: &mut Tab) {
     }
 }
 
+/// How books look is one setting for all: a book whose tab comes into view is laid out by it, if it was
+/// changed in another.
+fn come_into_view(s: &mut App) {
+    let active = s.active;
+    for (i, tab) in s.tabs.iter_mut().enumerate() {
+        tab.book.in_view &= i == active;
+    }
+    let Some(tab) = s.tab_mut().filter(|t| !t.book.in_view && !t.book.busy()) else { return };
+    let (id, Some(doc)) = (tab.id, tab.doc.clone()) else { return };
+    tab.book.in_view = true;
+    let prefs = Prefs::configured();
+    if let Some(base) = doc.reflow_options().filter(|_| !matches_doc(&prefs, &doc)) {
+        start_reflow(s, id, prefs.apply_to(base));
+    }
+}
+
 /// Drain finished reflows and pagination settles. True when the document changed.
 pub fn poll(s: &mut App) -> bool {
+    come_into_view(s);
     let mut done = Vec::new();
     let mut disconnected = Vec::new();
     for tab in &mut s.tabs {
