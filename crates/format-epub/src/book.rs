@@ -983,7 +983,9 @@ impl EpubLayout {
         // Its pages are only guessed, and there can be fewer than that: laid out, the last of them is what
         // is shown there (`chapter_page`). Said to be the chapter's start, a view went back to it.
         let guessed = self.summaries.get(spine).is_none_or(Option::is_none);
-        let chapter = if guessed { self.chapter_layout(spine, None).ok() } else { self.cached_chapter(spine) };
+        // Only the chapter laid out says which line is at `top`, and a search through the whole book pushes it
+        // out of the cache: given what the page starts with, a view went back to that with every new text size.
+        let chapter = if guessed || top.is_some() { self.chapter_layout(spine, None).ok() } else { self.cached_chapter(spine) };
         if let Some(ch) = chapter
             && let Some(pl) = ch.pages.get(local.min(ch.pages.len().saturating_sub(1)))
         {

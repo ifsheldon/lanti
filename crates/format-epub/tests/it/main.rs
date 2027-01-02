@@ -1312,7 +1312,7 @@ fn reflow_fixture() -> (Vec<u8>, Vec<String>) {
 fn reflow_preserves_all_words_and_anchor() {
     let (epub, words) = reflow_fixture();
     let fonts: Arc<dyn FontProvider> = Arc::new(TestFonts::new());
-    let book = open_epub(epub, fonts.clone()).expect("open reflow book");
+    let book = open_epub(epub.clone(), fonts.clone()).expect("open reflow book");
 
     for font in [LayoutFont::Publisher, LayoutFont::Serif, LayoutFont::Sans, LayoutFont::Mono] {
         let mut counts = Vec::new();
@@ -1368,6 +1368,14 @@ fn reflow_preserves_all_words_and_anchor() {
     let loc = anchor_at(&primary, page_idx, Some(y));
     assert!(loc.spine < 3, "anchor chapter out of range: {loc:?}");
     assert_eq!(loc.block, span.block, "anchor_at must report the block under the point");
+
+    // No longer kept laid out, as after a search through the whole book, its chapter still says which
+    // line is there, not what the page starts with.
+    let few_kept = Limits { max_chapter_cache_bytes: 1, ..Limits::DESKTOP };
+    let searched = open_epub_limits(epub, few_kept, fonts.clone()).expect("open with few chapters kept");
+    let searched = layout_epub(&searched, &base_layout_opts(), fonts.clone()).expect("layout with few chapters kept");
+    layout_pages(&searched);
+    assert_eq!(anchor_at(&searched, page_idx, Some(y)), loc);
 
     let mut opts2 = base_layout_opts();
     opts2.font = LayoutFont::Sans;
