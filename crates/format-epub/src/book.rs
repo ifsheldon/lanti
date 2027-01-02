@@ -957,6 +957,11 @@ impl EpubLayout {
         if let Some(ch) = self.cached_chapter(spine)
             && let Some(pl) = ch.pages.get(local)
         {
+            // Below all that is on the page: what comes next is on the one after it.
+            let below = |y: f32| !pl.blocks.is_empty() && pl.blocks.iter().all(|b| b.y_bottom + 0.5 <= y);
+            if top.is_some_and(below) && page + 1 < self.total_pages {
+                return self.anchor_at(page + 1, None);
+            }
             return flow_from_page(pl, spine as u32, top);
         }
         if let Some(summary) = self.summaries.get(spine).and_then(|s| s.as_ref())
@@ -1109,10 +1114,17 @@ fn flow_from_page(pl: &PageLayout, spine: u32, top: Option<f32>) -> FlowLocation
                 .iter()
                 .filter(move |b| y >= b.y_top - 0.5 && y < b.y_bottom + 0.5)
         };
+        // Between two blocks it is at the lower one: at the page's start, a view that began there went
+        // back by up to a page whenever the text was laid out anew. Above all of them it is the start.
+        let lower = || {
+            let under = pl.blocks.iter().any(|b| b.y_top <= y);
+            pl.blocks.iter().filter(move |b| under && b.y_top > y)
+        };
         let span = in_range()
             .filter(|b| b.y_top <= y + 0.001)
             .max_by(|a, b| a.y_top.total_cmp(&b.y_top))
-            .or_else(|| in_range().min_by(|a, b| a.y_top.total_cmp(&b.y_top)));
+            .or_else(|| in_range().min_by(|a, b| a.y_top.total_cmp(&b.y_top)))
+            .or_else(|| lower().min_by(|a, b| a.y_top.total_cmp(&b.y_top)));
         if let Some(span) = span {
             return FlowLocation {
                 spine,
