@@ -1195,8 +1195,11 @@ impl TextPage {
     /// The line nearest `p`. A line as tall as `p` is high wins, however far `p` is past its
     /// end (a drag past a short line's end stays on it); of those, the one nearest horizontally
     /// (another column's), then the one whose middle is nearer. With none, vertical distance
-    /// counts four times horizontal. All this where the text is upright (`way.rs`); for a drag
-    /// that began at caret `from`, a line that runs another way than its own must be under `p`.
+    /// counts four times horizontal. All this where the text is upright (`way.rs`).
+    ///
+    /// Seen so, an arXiv number up the margin is as tall as it is long, and would win from any gap
+    /// between two lines of the page. So a line that runs another way must be under `p` for a drag
+    /// that began at caret `from`, and nearer than any other for a press.
     fn nearest_line(&self, p: Point, from: Option<usize>) -> Option<&TextLine> {
         let way = self.way_from(from, p);
         let p = way::upright(p, way);
@@ -1204,8 +1207,14 @@ impl TextPage {
             let r = way::upright_rect(l.bbox, way);
             let dy = if p.y < r.y0 { r.y0 - p.y } else if p.y > r.y1 { p.y - r.y1 } else { 0.0 };
             let dx = if p.x < r.x0 { r.x0 - p.x } else if p.x > r.x1 { p.x - r.x1 } else { 0.0 };
-            (dy > 0.0 || dx > 0.0 && from.is_some() && self.way(l) != way, dy * 4.0 + dx + 0.01 * (p.y - (r.y0 + r.y1) * 0.5).abs())
+            (dy > 0.0 || dx > 0.0 && self.way(l) != way, dy * 4.0 + dx + 0.01 * (p.y - (r.y0 + r.y1) * 0.5).abs(), dx + dy)
         };
+        if from.is_none() {
+            let near = self.lines.iter().map(|l| (dist(l).2, self.way(l) != way, l)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            if let Some((_, true, l)) = near {
+                return Some(l);
+            }
+        }
         self.lines.iter().min_by(|a, b| {
             let (a, b) = (dist(a), dist(b));
             a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
