@@ -902,7 +902,7 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
             .gap(8.0)
             .justify_end()
             .child(Button::new(t::cancel()).variant(ButtonVariant::Ghost).on_press(replace_cancel).build(k).key("img-export-replace-cancel"))
-            .child(Button::new(t::img_export_replace_btn()).variant(ButtonVariant::Submit).shortcut("↩").on_press(replace_confirm).build(k).key("img-export-replace-ok"));
+            .child(Button::new(t::img_export_replace_btn()).variant(ButtonVariant::Submit).shortcut("↩").on_press(replace_confirm).build(k).key("img-export-replace-ok").default_button());
         crate::chrome::dialog("img-export-replace", title, None, k)
             .width(480.0)
             .fit()
@@ -1093,7 +1093,9 @@ pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .shortcut("↩")
         .on_press(choose)
         .build(k)
-        .key("img-export-ok");
+        .key("img-export-ok")
+        .default_button()
+        .autofocus();
     if busy {
         primary = primary.live_region(rune::LiveRegion::Polite);
     }
