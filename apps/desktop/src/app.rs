@@ -1939,6 +1939,7 @@ impl App {
             }
         };
         mark(self, "document handed to the UI");
+        crate::library::hooks::tab_laying_out(self, id);
         // A tab opening in the other pane lays out for that pane.
         let viewport = crate::split::viewport_of(self, id).unwrap_or(viewport);
         let other = crate::split::other(self).filter(|(i, second)| *second && self.tabs[*i].id == id).map(|_| crate::split::pane_viewport(self, false));

@@ -1,6 +1,6 @@
 //! Where the attachments open in tabs are read to: put back when one opens, kept as it is read.
 
-use super::{Cmd, InBook, Status, store, store_mut};
+use super::{Cmd, InBook, ROWS_WAIT, Status, store, store_mut};
 use crate::app::App;
 use crate::library::annotations;
 use crate::tab::{Fit, Restore, Tab};
@@ -77,6 +77,33 @@ pub fn opening(s: &mut App) {
     follow(s, id, path);
 }
 
+/// The files the app was started with (a double click in the file manager) have their tabs without
+/// [`opening`], for they are read while the window is still being made. One the session had open is
+/// where that left it.
+pub fn started_with(s: &mut App) {
+    let given: Vec<PathBuf> = crate::boot::file_args(rune::extra_args()).into_iter().filter_map(|a| std::fs::canonicalize(a).ok()).collect();
+    let at_start = |t: &Tab| t.view.restore.is_none_or(|r| r.page == 0 && r.page_offset == 0.0) && t.book.restore_location.is_none();
+    let tabs: Vec<_> = s.tabs.iter().filter(|t| given.contains(&t.path) && at_start(t) && annotations::attachment_of(&t.path).is_some()).map(|t| (t.id, t.path.clone())).collect();
+    if !tabs.is_empty() {
+        store_mut(s).start(s.use_session());
+    }
+    for (id, path) in tabs {
+        follow(s, id, path);
+    }
+}
+
+/// Tab `id`'s document is about to be laid out (`App::apply_opened`). Of one opened as the app starts
+/// what the store has may not have been taken in yet: it opened at its start then, which was kept in
+/// place of where it had been left.
+pub fn laying_out(s: &mut App, id: u64) {
+    if s.library.reading.open.get(&id).is_none_or(|o| o.seen || o.hash.is_none()) {
+        return;
+    }
+    let waits = { let r = store(s); !r.loaded && r.available() };
+    s.library.backend.pump_remember(if waits { ROWS_WAIT } else { Duration::ZERO });
+    hashed(s);
+}
+
 /// Tab `id` shows the library attachment at `path`: its place from the store, and kept from here.
 fn follow(s: &mut App, id: u64, path: PathBuf) {
     let hash = hash_of(s, &path);
@@ -121,9 +148,21 @@ fn opened(s: &mut App, id: u64, hash: &str) {
     }
     let Some(t) = s.tabs.iter_mut().find(|t| t.id == id) else { return };
     if t.view.placed {
+        // Laid out before this was known: it isn't the reader's place until they go to another.
+        if k.place.is_some() {
+            let at = s.tabs.iter().find(|t| t.id == id).and_then(|t| camera(s, t));
+            if let Some(o) = s.library.reading.open.get_mut(&id) {
+                o.sent = at;
+            }
+        }
         return;
     }
-    if let Some((page, offset)) = k.place {
+    // A book that has no zoom yet is shown a page at a time, as one that wasn't read (`book_style::opening`).
+    if let (Some(at), None) = (&k.book, k.zoom) {
+        t.view.fit = Fit::Page;
+        t.view.restore = None;
+        t.book.restore_location = Some(at.at.clone());
+    } else if let Some((page, offset)) = k.place {
         let mut r = t.view.restore.unwrap_or(Restore { page: 0, page_offset: 0.0, zoom: 1.0, per_row: 1, per_row_locked: false, cover: None, r2l: None });
         (r.page, r.page_offset) = (page as usize, offset.clamp(0.0, 1.0));
         if let Some((fit, zoom)) = k.zoom {

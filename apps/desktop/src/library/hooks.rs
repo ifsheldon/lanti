@@ -25,6 +25,7 @@ use super::backend::resident;
 use crate::app::App;
 use crate::edit::Closing;
 use rune::Tx;
+use std::path::PathBuf;
 
 /// Whether the library is a project's folder on disk. A page in the browser has no folder to keep
 /// one in: there it is one paper in memory (`sample`), to look at, for the page on the site where
@@ -58,10 +59,15 @@ pub use super::backend::remember::Open as TabPlace;
 pub use super::backend::resident::{ARG as STAY, run as stay};
 /// The app is up: an earlier version's command and skill are brought up to this one.
 pub use super::settings::cli_and_skill::start as started;
-/// A window's documents are open again: the session's reference files too, and the one that showed.
-pub use super::reffile::restore as restoring;
 /// They are all there: each tab gets its name before the first frame.
 pub use super::titles::follow as restored;
+
+/// A window's documents are open again, and those the app was started with: the session's reference
+/// files too, and the one that showed.
+pub fn restoring(s: &mut App, files: &[PathBuf], shown: Option<usize>) {
+    reffile::restore(s, files, shown);
+    remember::started_with(s);
+}
 
 /// Once a frame: what the back end and our threads have is taken in. True when the view changed.
 pub fn frame(s: &mut App, tx: &mut Tx) -> bool {
@@ -151,6 +157,8 @@ pub use super::reffile::open as opening;
 pub use super::tabs::leave as tab_switched;
 /// A document's tab is made, not yet read: an attachment opens where it was left.
 pub use super::backend::remember::opening as tab_opening;
+/// Its document is read, and about to be laid out: where an attachment was left is known by then.
+pub use super::backend::remember::laying_out as tab_laying_out;
 /// Its document is read: an attachment's annotations are drawn before its first frame.
 pub use super::annotations::opened as tab_opened;
 /// Its document was read again, or opened anew by the editor: they are drawn on the new one.

@@ -447,7 +447,7 @@ impl Backend {
     pub(super) fn pump(&self) -> Option<Duration> {
         self.landed();
         let watch = self.pump_watch();
-        self.pump_remember();
+        self.pump_remember(Duration::ZERO);
         self.pump_complete();
         let ingest = self.pump_ingest();
         // The trash after the moves: a Delete waits for what is on its way.

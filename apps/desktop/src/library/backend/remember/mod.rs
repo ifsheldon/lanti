@@ -32,7 +32,7 @@ mod places;
 mod searches;
 
 pub use lanti_library::reading::ReadingStatus as Status;
-pub use places::{Open, arrived, closing, leaving, moved, opening, reloaded, save_all, tab_hash};
+pub use places::{Open, arrived, closing, laying_out, leaving, moved, opening, reloaded, save_all, started_with, tab_hash};
 pub use searches::{record_search, search_changed};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -54,6 +54,9 @@ use std::time::Duration;
 
 /// How long quitting waits for the store's thread to write what's left.
 const QUIT_WAIT: Duration = Duration::from_millis(500);
+/// How long the first document waits to be laid out for where it was left: the store has that in a few
+/// milliseconds, long before the window can show a page.
+const ROWS_WAIT: Duration = Duration::from_millis(100);
 
 /// Where a book is read to: at these words, and how many pages it had as its text was laid out then.
 #[derive(Clone, Debug)]
@@ -371,10 +374,13 @@ pub fn all_read(s: &App, items: &[&lanti_library::Item]) -> Option<bool> {
 }
 
 impl Backend {
-    /// The store's answers.
-    pub(in crate::library) fn pump_remember(&self) {
+    /// The store's answers, the first of them waited for that long.
+    pub(super) fn pump_remember(&self, wait: Duration) {
         let mut r = self.remember.borrow_mut();
         let mut replies: Vec<Reply> = Vec::new();
+        if !wait.is_zero() && let Some(rx) = &r.rx {
+            replies.extend(rx.recv_timeout(wait));
+        }
         while let Some(rx) = &r.rx {
             match rx.try_recv() {
                 Ok(reply) => replies.push(reply),
