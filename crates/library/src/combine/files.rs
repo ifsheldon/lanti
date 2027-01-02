@@ -12,8 +12,11 @@ use crate::{Collection, Entry, Error, ErrorKind, FileKind, Result, annotate, fsi
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-/// What `metadata.toml`'s `zotero-left` calls an item's own PDF, whatever its key is by then.
-const MAIN: &str = "<key>.pdf";
+/// What kind of file this is, when it is what `metadata.toml`'s `zotero-left` calls an item's own PDF or
+/// book, whatever its key is by then.
+fn main_of(name: &str) -> Option<FileKind> {
+    FileKind::ALL.into_iter().find(|k| name.strip_prefix("<key>.") == Some(k.ext()))
+}
 
 /// A merge still to be done.
 #[derive(Clone, Debug)]
@@ -162,8 +165,8 @@ impl<'a> Making<'a> {
     }
 
     /// The items' attachments: the main one as `<key>.pdf` (or `.epub`), the others under their names.
-    /// One that two items have, byte for byte, is there once. Whether the one has a PDF by its key.
-    fn attachments(&mut self, pdf: Option<usize>) -> Result<bool> {
+    /// One that two items have, byte for byte, is there once.
+    fn attachments(&mut self, pdf: Option<usize>) -> Result<Vec<Kept>> {
         let mut all: Vec<Coming> = Vec::new();
         for (of, s) in self.in_order() {
             for a in s.item.attachments() {
@@ -211,8 +214,7 @@ impl<'a> Making<'a> {
                 }
             }
         }
-        let pdf = format!("{}.{}", self.key, FileKind::Pdf.ext());
-        Ok(out.iter().any(|k| k.name == pdf))
+        Ok(out)
     }
 
     /// The files in the items' folders (`assets/`): each where it is. Where an item has another file
@@ -308,7 +310,7 @@ impl<'a> Making<'a> {
     }
 
     /// `metadata.toml` of the one: the first item's, and what the others add.
-    fn metadata(&mut self, has_pdf: bool) -> Result<String> {
+    fn metadata(&mut self, kept: &[Kept]) -> Result<String> {
         let all: Vec<_> = self.in_order().map(|(i, s)| Ok((i, s, item::read_metadata(&s.item.dir).map_err(Error::fix_first)?))).collect::<Result<_>>()?;
         let mut m = all.first().map(|(.., m)| m.clone()).unwrap_or_default();
         let tags: Vec<String> = all.iter().flat_map(|(.., m)| m.tags()).collect();
@@ -354,11 +356,17 @@ impl<'a> Making<'a> {
         for (i, s, theirs) in &all {
             links.extend(theirs.zotero());
             for (k, name) in theirs.zotero_left() {
-                let name = match self.named.now(*i, &name) {
-                    Some(n) => n,
-                    // Its own PDF is one beside another now.
-                    None if name == MAIN && (has_pdf || left.values().any(|n| n == MAIN)) => self.names.free(&[&format!("{}.pdf", s.key())]),
-                    None => name,
+                let name = if let Some(kind) = main_of(&name) {
+                    let (was, own) = (format!("{}.{}", s.key(), kind.ext()), format!("{}.{}", self.key, kind.ext()));
+                    match self.named.now(*i, &was).filter(|n| kept.iter().any(|k| k.name == *n && k.hash.is_none())) {
+                        // Listed, for its annotations are there: it comes under the name they are on.
+                        Some(n) if n != own => n,
+                        // It is one beside another now.
+                        None if kept.iter().any(|k| k.name == own) || left.values().any(|n| *n == name) => self.names.free(&[&was]),
+                        _ => name,
+                    }
+                } else {
+                    self.named.now(*i, &name).unwrap_or(name)
                 };
                 left.entry(k).or_insert(name);
             }
@@ -471,9 +479,9 @@ pub(super) fn plan(project: &Project, sources: &[Source], choice: &Choice) -> Re
     let order = std::iter::once(choice.base).chain((0..sources.len()).filter(|i| *i != choice.base)).collect();
     let mut making = Making { sources, order, key: key.clone(), names: Names::default(), named: Named::default(), copies: Vec::new() };
     let entry = choice.entry(sources)?;
-    let has_pdf = making.attachments(choice.pdf)?;
+    let kept = making.attachments(choice.pdf)?;
     let skipped = making.nested()?;
-    let mut writes = vec![(BIB_FILE, item::bib_text(&base.text, &entry)), (METADATA_FILE, making.metadata(has_pdf)?)];
+    let mut writes = vec![(BIB_FILE, item::bib_text(&base.text, &entry)), (METADATA_FILE, making.metadata(&kept)?)];
     writes.extend(making.lock()?.map(|t| (LOCK_FILE, t)));
     writes.extend(making.annotations()?.map(|t| (ANNOTATION_FILE, t)));
     let refs = project.refs_dirs().into_iter().map(|(_, r)| r).find(|r| base.item.dir.starts_with(r)).unwrap_or_else(|| base.item.dir.clone());
