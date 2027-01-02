@@ -4,6 +4,7 @@
 
 use crate::app::App;
 use crate::layout::{GAP, Layout};
+use crate::nav::Spot;
 use crate::tab::Tab;
 use reader_core::{CancelToken, DocLocation, Document, PaginationState, ReflowAlign, ReflowFont, ReflowOptions};
 use reader_i18n::t;
@@ -322,6 +323,8 @@ pub struct TabState {
     generation: u64,
     cancel: Option<CancelToken>,
     anchors: Option<Anchors>,
+    /// Where each pane stood with its anchor at its top. Gone from there, it is at other words.
+    stood: [Option<Spot>; 2],
     rx: Option<Receiver<Done>>,
 }
 
@@ -349,6 +352,16 @@ impl TabState {
             cancel.cancel();
         }
         self.rx = None;
+    }
+
+    /// `view` is where it was put with its anchor at its top. A window of another size, or another zoom,
+    /// keeps what is at the top; a jump, whichever it was (a search hit, a mark in the list, a link, Back),
+    /// goes further than this.
+    fn stands(&self, pane: usize, view: &crate::tab::View) -> bool {
+        self.stood[pane].is_none_or(|at| {
+            let l = &view.layout;
+            l.tops.get(at.page).is_some_and(|top| (top + at.at[1] * l.zoom - view.scroll[1]).abs() <= 2.0 * GAP)
+        })
     }
 
     fn begin_open(&mut self) {
@@ -471,11 +484,23 @@ fn view_anchor(doc: &Document, view: &crate::tab::View) -> Option<DocLocation> {
     Some(doc.anchor_at(page, Some(top)))
 }
 
+/// The words the panes are at: those they were put at while they still stand there, for what is in view
+/// may be a guess; else what is at their top now.
 fn capture_anchors(tab: &Tab, doc: &Document) -> Anchors {
+    let held = tab.book.anchors.as_ref();
+    let at = |pane, view, held: Option<&DocLocation>| held.filter(|_| tab.book.stands(pane, view)).cloned().or_else(|| view_anchor(doc, view));
     Anchors {
-        primary: view_anchor(doc, &tab.view),
-        second: tab.second.as_ref().and_then(|v| view_anchor(doc, v)),
+        primary: at(0, &tab.view, held.and_then(|a| a.primary.as_ref())),
+        second: tab.second.as_ref().and_then(|v| at(1, v, held.and_then(|a| a.second.as_ref()))),
     }
+}
+
+/// The panes are at `anchors`, just put or found there.
+fn hold(tab: &mut Tab, anchors: Anchors) {
+    // Not placed yet, for its pane's size isn't known: it stands there whatever its view says.
+    let spot = |v: &crate::tab::View| v.spot().filter(|_| v.placed);
+    tab.book.stood = [spot(&tab.view), tab.second.as_ref().and_then(spot)];
+    tab.book.anchors = Some(anchors);
 }
 
 /// The page `loc` is on and how far down it. The words a page starts with are at its very top, its
@@ -509,9 +534,8 @@ fn start_reflow(s: &mut App, tab_id: u64, opts: ReflowOptions) {
     if !doc.capabilities().is_reflowable() {
         return;
     }
-    if s.tabs[index].book.anchors.is_none() {
-        s.tabs[index].book.anchors = Some(capture_anchors(&s.tabs[index], &doc));
-    }
+    let anchors = capture_anchors(&s.tabs[index], &doc);
+    hold(&mut s.tabs[index], anchors);
     if let Some(old) = s.tabs[index].book.cancel.take() {
         old.cancel();
     }
@@ -596,19 +620,17 @@ fn finish_reflow(s: &mut App, tab_id: u64, generation: u64, base: u64, result: R
     s.tabs[index].book.cancel = None;
     match result {
         Ok(new_doc) => {
-            let anchors = s.tabs[index]
-                .book
-                .anchors
-                .clone()
-                .or_else(|| s.tabs[index].doc.as_ref().map(|d| capture_anchors(&s.tabs[index], d)))
-                .unwrap_or_default();
+            let anchors = s.tabs[index].doc.as_ref().map(|d| capture_anchors(&s.tabs[index], d)).unwrap_or_default();
             let provisional = matches!(new_doc.pagination_state(), PaginationState::Provisional { .. });
             let new_id = new_doc.id();
             if !swap_document(s, tab_id, new_doc, &anchors) {
                 return false;
             }
             if let Some(tab) = s.tabs.iter_mut().find(|t| t.id == tab_id) {
-                tab.book.anchors = provisional.then_some(anchors);
+                tab.book.anchors = None;
+                if provisional {
+                    hold(tab, anchors);
+                }
             }
             if provisional {
                 start_settle(s, tab_id, new_id, generation);
@@ -634,12 +656,7 @@ fn finish_settle(s: &mut App, tab_id: u64, generation: u64, base: u64, result: R
     s.tabs[index].book.cancel = None;
     match result {
         Ok(Some(new_doc)) => {
-            let anchors = s.tabs[index]
-                .book
-                .anchors
-                .clone()
-                .or_else(|| s.tabs[index].doc.as_ref().map(|d| capture_anchors(&s.tabs[index], d)))
-                .unwrap_or_default();
+            let anchors = s.tabs[index].doc.as_ref().map(|d| capture_anchors(&s.tabs[index], d)).unwrap_or_default();
             let swapped = swap_document(s, tab_id, new_doc, &anchors);
             if let Some(tab) = s.tabs.iter_mut().find(|t| t.id == tab_id) {
                 tab.book.anchors = None;
@@ -839,7 +856,7 @@ pub fn on_opened(s: &mut App, tab_id: u64) {
             let _ = place_at(v, &doc, loc, vp, scale);
         }
         if restore.is_some() || restore_second.is_some() {
-            tab.book.anchors = Some(Anchors { primary: restore, second: restore_second });
+            hold(tab, Anchors { primary: restore, second: restore_second });
         }
     }
     let prefs = Prefs::configured();
@@ -857,9 +874,8 @@ fn settle(s: &mut App, tab_id: u64, doc: &Document) {
     if matches!(doc.pagination_state(), PaginationState::Provisional { .. })
         && let Some(tab) = s.tabs.iter_mut().find(|t| t.id == tab_id)
     {
-        if tab.book.anchors.is_none() {
-            tab.book.anchors = Some(capture_anchors(tab, doc));
-        }
+        let anchors = capture_anchors(tab, doc);
+        hold(tab, anchors);
         tab.book.generation = tab.book.generation.wrapping_add(1);
         let generation = tab.book.generation;
         start_settle(s, tab_id, doc.id(), generation);
@@ -871,7 +887,7 @@ fn settle(s: &mut App, tab_id: u64, doc: &Document) {
 /// to: the page in view is a guess then.
 pub(crate) fn place(tab: &Tab) -> Option<Anchors> {
     let doc = tab.doc.as_ref().filter(|_| is_book(tab))?;
-    Some(tab.book.anchors.clone().unwrap_or_else(|| capture_anchors(tab, doc)))
+    Some(capture_anchors(tab, doc))
 }
 
 /// The words a book's tab is at.
