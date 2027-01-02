@@ -17,7 +17,7 @@ Da qui in poi i comandi che esegui in questa cartella, o in una qualsiasi al suo
 
 | Comando | Che cosa fa |
 |---|---|
-| `lanti lib add COSA…` | Aggiunge articoli: PDF, DOI, ID arXiv, ISBN, indirizzi, file di riferimenti |
+| `lanti lib add COSA…` | Aggiunge articoli: PDF, EPUB, DOI, ID arXiv, ISBN, indirizzi, file di riferimenti |
 | `lanti lib list` | Elenca gli articoli, se vuoi per raccolta, tag, autore, rivista o convegno, data, stato di lettura e altro |
 | `lanti lib search PAROLE…` | Cerca in titoli, autori, curatori, anni, riviste e convegni, editori, tag e chiavi di citazione |
 | `lanti lib show KEY` | Tutto su un articolo |

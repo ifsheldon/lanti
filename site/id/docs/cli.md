@@ -17,7 +17,7 @@ Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, 
 
 | Perintah | Fungsinya |
 |---|---|
-| `lanti lib add SUMBER…` | Menambahkan makalah: PDF, DOI, ID arXiv, ISBN, alamat web, file referensi |
+| `lanti lib add SUMBER…` | Menambahkan makalah: PDF, EPUB, DOI, ID arXiv, ISBN, alamat web, file referensi |
 | `lanti lib list` | Menampilkan daftar makalah, bisa disaring menurut koleksi, tag, penulis, jurnal atau konferensi, tanggal, status baca, dan lainnya |
 | `lanti lib search KATA…` | Mencari judul, penulis, editor, tahun, jurnal atau konferensi, penerbit, tag, dan kunci sitasi |
 | `lanti lib show KEY` | Semua informasi tentang satu makalah |

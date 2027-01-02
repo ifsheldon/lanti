@@ -121,8 +121,9 @@
 <p>PDF’ler ve sizin eklediğiniz dosyalar dışında Lanti’nin yazdığı her şey metindir. Her ek açıklama ve her BibTeX alanı ayrı bir satırda olduğundan neyin değiştiğini bir bakışta görürsünüz, birleştirmelerde de nadiren çakışma çıkar.</p>
 <p>Makale PDF’lerinin herkese açık bir depoda yeri genellikle yoktur. Proje oluştururken Git’in onları yok saymasını sağlayın:</p>
 <pre class="run"><code>lanti lib init --gitignore</code></pre>
-<p>Projeniz zaten varsa <code>.gitignore</code> dosyasına şu satırı ekleyin:</p>
-<pre><code>/refs/**/*.pdf</code></pre>
+<p>Projeniz zaten varsa <code>.gitignore</code> dosyasına şu satırları ekleyin:</p>
+<pre><code>/refs/**/*.pdf
+/refs/**/*.epub</code></pre>
 <p>Depoyu alan kişi aşağıdaki komutu çalıştırabilir. İnternetten gelen PDF’ler aynı adresten yeniden indirilir ve aynı dosya oldukları denetlenir:</p>
 <pre class="run"><code>lanti lib fetch</code></pre>
 <p>Kendiniz sürüklediğiniz PDF’lerin adresi yoktur, onları başka bir yolla gönderin.</p>

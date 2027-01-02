@@ -133,7 +133,7 @@
 <thead><tr><th>檔案</th><th>內容</th><th>可以自己改嗎？</th></tr></thead>
 <tbody>
 <tr><td><code>lanti.toml</code></td><td>專案的名稱、引文樣式和其他設定</td><td>可以</td></tr>
-<tr><td><code>KEY.pdf</code></td><td>論文</td><td>最好不要，標注的位置會對不上</td></tr>
+<tr><td><code>KEY.pdf</code>、<code>KEY.epub</code></td><td>論文</td><td>最好不要，標注的位置會對不上</td></tr>
 <tr><td><code>ref.bib</code></td><td>一個 BibTeX 條目</td><td>可以</td></tr>
 <tr><td><code>metadata.toml</code></td><td>標籤和加入時間</td><td>可以</td></tr>
 <tr><td><code>annotation.jsonc</code></td><td>標注</td><td>可以</td></tr>
@@ -186,6 +186,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><code>quote</code> 是標出的原文，<code>comment</code> 是對它的評論，<code>by</code> 是誰加的。</li>
 <li><code>quads</code> 這類位置用的是 PDF 自己的座標。要加入標注，用 <a href="/zh-hant/docs/agents/#annotate"><code>lanti annotate</code></a> 比較簡單，它會幫你算好位置。</li>
+<li>書上的標注不寫 <code>page</code> 和 <code>quads</code>，而是寫 <code>chapter</code> 和 <code>at</code>：在第幾章，是其中的第幾個字到第幾個字。</li>
 <li>可以寫 <code>//</code> 註解，自成一行的會保留。</li>
 </ul>
 <p>想看這些檔案的完整格式，可以執行指令，例如：</p>

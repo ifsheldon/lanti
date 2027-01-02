@@ -134,7 +134,7 @@
 <thead><tr><th>Datei</th><th>Was darin steht</th><th>Kann ich sie bearbeiten?</th></tr></thead>
 <tbody>
 <tr><td><code>lanti.toml</code></td><td>Name, Zitierstil und andere Einstellungen des Projekts</td><td>Ja</td></tr>
-<tr><td><code>KEY.pdf</code></td><td>Der Artikel</td><td>Besser nicht: Die Anmerkungen säßen nicht mehr an der richtigen Stelle</td></tr>
+<tr><td><code>KEY.pdf</code>, <code>KEY.epub</code></td><td>Der Artikel</td><td>Besser nicht: Die Anmerkungen säßen nicht mehr an der richtigen Stelle</td></tr>
 <tr><td><code>ref.bib</code></td><td>Ein BibTeX-Eintrag</td><td>Ja</td></tr>
 <tr><td><code>metadata.toml</code></td><td>Schlagwörter und wann der Artikel hinzugefügt wurde</td><td>Ja</td></tr>
 <tr><td><code>annotation.jsonc</code></td><td>Anmerkungen</td><td>Ja</td></tr>
@@ -187,6 +187,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><code>quote</code> ist der markierte Text, <code>comment</code> der Kommentar dazu, und <code>by</code> sagt, wer die Anmerkung hinzugefügt hat.</li>
 <li>Positionen wie <code>quads</code> sind in den Koordinaten des PDFs angegeben. Eine Anmerkung hinzuzufügen ist mit <a href="/de/docs/agents/#annotate"><code>lanti annotate</code></a> einfacher, denn der Befehl ermittelt die Position für dich.</li>
+<li>In einem Buch stehen <code>chapter</code> und <code>at</code> anstelle von <code>page</code> und <code>quads</code>: in welchem Kapitel die Anmerkung ist und bei welchen Zeichen darin.</li>
 <li>Du kannst <code>//</code>-Kommentare schreiben. Die, die in einer eigenen Zeile stehen, bleiben erhalten.</li>
 </ul>
 <p>Das vollständige Format jeder dieser Dateien zeigt dir zum Beispiel dieser Befehl:</p>

@@ -52,7 +52,7 @@ What you filter by stays above the list. Press one to change it, or its × to cl
 
 ## What’s in a paper {#contents}
 
-The icon before a title shows what it is: a journal article, a preprint, a book, a web page and so on. Rest the pointer on it to read the type. A paperclip at the end of a row means there’s a PDF. When it’s faint, the PDF isn’t on this computer.
+The icon before a title shows what it is: a journal article, a preprint, a book, a web page and so on. Rest the pointer on it to read the type. A paperclip at the end of a row means there’s a PDF or an EPUB. When it’s faint, the file isn’t on this computer.
 
 Click the arrow before a paper to see its PDFs, notes and other files below it, and the arrow before a PDF to see your annotations in it. Select one to see its details on the right, or double-click it to open it.
 

@@ -134,7 +134,7 @@
 <thead><tr><th>File</th><th>Isinya</th><th>Boleh saya edit?</th></tr></thead>
 <tbody>
 <tr><td><code>lanti.toml</code></td><td>Nama proyek, gaya sitasi, dan pengaturan lainnya</td><td>Ya</td></tr>
-<tr><td><code>KEY.pdf</code></td><td>Makalahnya</td><td>Sebaiknya jangan: letak anotasi jadi tidak tepat lagi</td></tr>
+<tr><td><code>KEY.pdf</code>, <code>KEY.epub</code></td><td>Makalahnya</td><td>Sebaiknya jangan: letak anotasi jadi tidak tepat lagi</td></tr>
 <tr><td><code>ref.bib</code></td><td>Satu entri BibTeX</td><td>Ya</td></tr>
 <tr><td><code>metadata.toml</code></td><td>Tag dan waktu ditambahkan</td><td>Ya</td></tr>
 <tr><td><code>annotation.jsonc</code></td><td>Anotasi</td><td>Ya</td></tr>
@@ -187,6 +187,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><code>quote</code> adalah teks yang ditandai, <code>comment</code> komentarnya, dan <code>by</code> siapa yang menambahkannya.</li>
 <li>Letak, seperti <code>quads</code>, memakai koordinat PDF itu sendiri. Untuk menambahkan anotasi, <a href="/id/docs/agents/#annotate"><code>lanti annotate</code></a> lebih mudah karena letaknya dihitungkan untuk Anda.</li>
+<li>Pada buku, <code>chapter</code> dan <code>at</code> menggantikan <code>page</code> dan <code>quads</code>: di bab mana anotasi itu berada, dan pada karakter yang mana.</li>
 <li>Anda dapat menulis komentar dengan <code>//</code>. Komentar yang berada di barisnya sendiri dipertahankan.</li>
 </ul>
 <p>Untuk melihat format lengkap salah satu file ini, jalankan misalnya:</p>

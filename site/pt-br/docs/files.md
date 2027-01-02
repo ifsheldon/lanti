@@ -28,7 +28,7 @@ Seu manuscrito e seu código também podem ficar na pasta do projeto. O Lanti s�
 | Arquivo | O que contém | Posso editar? |
 |---|---|---|
 | `lanti.toml` | O nome do projeto, o estilo de citação e outros ajustes | Sim |
-| `KEY.pdf` | O artigo | Melhor não: as anotações sairiam do lugar |
+| `KEY.pdf`, `KEY.epub` | O artigo | Melhor não: as anotações sairiam do lugar |
 | `ref.bib` | Uma entrada BibTeX | Sim |
 | `metadata.toml` | Etiquetas e quando foi adicionado | Sim |
 | `annotation.jsonc` | Anotações | Sim |
@@ -105,6 +105,7 @@ Cada anotação fica em uma linha própria, e assim o Git mostra qual foi adicio
 
 - `quote` é o texto marcado, `comment` é o comentário sobre ele e `by` é quem o adicionou.
 - As posições, como `quads`, usam as coordenadas do próprio PDF. Para adicionar uma anotação, é mais fácil usar [`lanti annotate`](/pt-br/docs/agents/#annotate), que calcula a posição para você.
+- Em um livro, `chapter` e `at` ficam no lugar de `page` e `quads`: em que capítulo está a anotação e em quais caracteres.
 - Você pode escrever comentários com `//`. Os que ficam em uma linha própria são mantidos.
 
 Para ver o formato completo de qualquer um desses arquivos, execute, por exemplo:

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>添加论文 · 兰亭</title>
-<meta name="description" content="用 PDF、DOI、arXiv 号、ISBN 或文献文件添加论文，以及认不出、重复时怎么办">
+<meta name="description" content="用 PDF、EPUB、DOI、arXiv 号、ISBN 或文献文件添加论文，以及认不出、重复时怎么办">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/add/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/add/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/add/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="兰亭">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:title" content="添加论文">
-<meta property="og:description" content="用 PDF、DOI、arXiv 号、ISBN 或文献文件添加论文，以及认不出、重复时怎么办">
+<meta property="og:description" content="用 PDF、EPUB、DOI、arXiv 号、ISBN 或文献文件添加论文，以及认不出、重复时怎么办">
 <meta property="og:url" content="https://lanti.reify.ing/zh/docs/add/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-zh.png">
 <meta property="og:image:width" content="1200">
@@ -125,6 +125,10 @@
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/zh-drag-dark.webp?v=ac14ecf6"><img src="/pics/zh-drag-light.webp?v=c97738ca" alt="拖着一个 PDF 时，窗口里显示松手后会加到哪里" width="2560" height="1600" loading="lazy"></picture>
 <p>PDF 是复制进来的，原来的文件不动。</p>
 <p>兰亭会认出这是哪篇论文，再查它的书目信息。arXiv 的 PDF 第一页印着编号，直接按编号查。其他 PDF 由 Zotero 的识别服务来认，要发送前 5 页的内容，不想发可以<a href="/zh/docs/privacy/">关掉</a>。一次拖进很多 PDF 时，会一个一个来。没加完就退出时，兰亭会先问一句，也可以让它加完自己退出。</p>
+<h2 id="books"><a href="#books">添加书</a></h2>
+<p>EPUB 也是拖进来就行。兰亭先看书里写的书名、作者这些信息；里面有 ISBN 或 DOI 的话，再去查完整的。书的正文不会发出去。</p>
+<p>一个条目可以同时有 PDF 和 EPUB，双击打开的是 PDF。</p>
+<p>有版权保护（DRM）的书可以加进来，但是打不开。</p>
 <h2 id="folder"><a href="#folder">导入整个文件夹</a></h2>
 <p>选“文件 › 导入一个文件夹里的 PDF…”，或者把文件夹拖到窗口里。兰亭先告诉你找到了多少个 PDF，确认后把它们复制到当前的项目，里面的文件夹变成集合。</p>
 <p>原来的文件夹不会改变，也不会变成项目。想直接用一个文件夹，不复制，就把它<a href="/zh/docs/library/#projects">添加为项目</a>。以后再导入同一个文件夹，只会加上新的。</p>
@@ -135,7 +139,7 @@
 <li>arXiv 号，例如 <code>1706.03762</code>，也可以指定版本：<code>1706.03762v7</code></li>
 <li>ISBN</li>
 <li>DOI 或 arXiv 的网址</li>
-<li>一个 PDF 的网址</li>
+<li>一个 PDF 或 EPUB 的网址</li>
 </ul>
 <p>用 arXiv 号添加时会一起下载 PDF。用 DOI 添加时只有书目信息，PDF 要自己拖到这个条目上。</p>
 <h2 id="files"><a href="#files">导入文献文件</a></h2>
@@ -178,6 +182,7 @@
 <aside><nav aria-label="本页内容"><p>本页内容</p>
 <ul>
 <li><a href="#pdf">拖进 PDF</a></li>
+<li><a href="#books">添加书</a></li>
 <li><a href="#folder">导入整个文件夹</a></li>
 <li><a href="#identifiers">粘贴编号或网址</a></li>
 <li><a href="#files">导入文献文件</a></li>

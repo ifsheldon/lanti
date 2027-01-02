@@ -18,10 +18,11 @@ Pada umumnya, PDF makalah tidak seharusnya ada di repositori publik. Minta Git m
 lanti lib init --gitignore
 ```
 
-Jika proyeknya sudah ada, tambahkan baris ini ke `.gitignore`:
+Jika proyeknya sudah ada, tambahkan kedua baris ini ke `.gitignore`:
 
 ```
 /refs/**/*.pdf
+/refs/**/*.epub
 ```
 
 Siapa pun yang mendapat repositorinya kemudian dapat menjalankan perintah di bawah ini. PDF yang berasal dari web diunduh lagi dari alamat yang sama dan diperiksa apakah filenya memang sama:

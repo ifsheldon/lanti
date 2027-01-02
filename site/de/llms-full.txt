@@ -133,12 +133,12 @@ lanti lib import zotero
 | Schlagwörter, die du vergeben hast | Schlagwörter |
 | Automatische Schlagwörter | Das Feld `keywords` in BibTeX |
 | Zugehörige Einträge | [Zugehörige Artikel](https://lanti.reify.ing/de/docs/library/#related) |
-| Das PDF des Artikels | `KEY.pdf` |
+| Das PDF oder EPUB des Artikels | `KEY.pdf`, `KEY.epub` |
 | Weitere PDFs, EPUBs, Dokumente | Anhänge des Eintrags |
 | Videos, Aufnahmen, Bilder, Schnappschüsse von Webseiten | Der Ordner `assets/` des Eintrags |
 | Verknüpfte Dateien | Werden mit hineinkopiert |
 | Notizen | Markdown-Dateien in `assets/` |
-| Hervorhebungen, Unterstreichungen, Notizen, Zeichnungen und Bereiche in PDFs | Anmerkungen in Lanti, an derselben Stelle und in derselben Farbe |
+| Hervorhebungen, Unterstreichungen, Notizen, Zeichnungen und Bereiche in PDFs und EPUBs | Anmerkungen in Lanti, an derselben Stelle und in derselben Farbe |
 | Die Seite, auf der du warst | Du liest dort weiter |
 
 ### Was nicht mitkommt
@@ -172,6 +172,14 @@ Lanti kopiert das PDF und lässt dein Original, wo es ist.
 
 Dann stellt es fest, um welchen Artikel es sich handelt, und schlägt die Angaben nach. Bei PDFs von arXiv steht die Nummer auf der ersten Seite, die nimmt Lanti direkt. Die anderen gehen an den Erkennungsdienst von Zotero, der den Inhalt der ersten 5 Seiten bekommt. Das kannst du [abschalten](https://lanti.reify.ing/de/docs/privacy/). Legst du viele PDFs auf einmal ab, kommt eines nach dem anderen dran. Beendest du Lanti vorher, fragt es nach und kann sich von selbst beenden, sobald alle fertig sind.
 
+### Ein Buch hinzufügen
+
+Zieh ein EPUB genauso hinein. Lanti liest, was das Buch über sich selbst sagt, und schlägt den Rest nach, wenn eine ISBN oder DOI dabei ist. Vom Text des Buchs wird nichts gesendet.
+
+Ein Eintrag kann ein PDF und ein EPUB haben. Ein Doppelklick öffnet das PDF.
+
+Bücher mit Kopierschutz (DRM) kannst du hinzufügen, aber Lanti kann sie nicht öffnen.
+
 ### Einen ganzen Ordner hinzufügen
 
 Wähle „Datei › Ordner mit PDFs importieren …“ oder zieh den Ordner über das Fenster. Lanti sagt dir zuerst, wie viele PDFs es gefunden hat. Bestätigst du, kopiert es sie ins aktuelle Projekt, und die Ordner darin werden zu Sammlungen.
@@ -186,7 +194,7 @@ Füge sie in der Bibliothek ein, oder klicke auf „Hinzufügen …“ und gib 
 - arXiv-IDs wie `1706.03762` oder eine bestimmte Version: `1706.03762v7`
 - ISBNs
 - Adressen von DOIs und arXiv-Artikeln
-- Die Adresse eines PDFs
+- Die Adresse eines PDFs oder EPUBs
 
 Mit einer arXiv-ID kommt auch das PDF. Mit einer DOI kommen nur die Angaben: Das PDF ziehst du selbst auf den Eintrag.
 
@@ -347,7 +355,7 @@ Wonach gefiltert wird, steht immer über der Liste. Klicke darauf, um es zu änd
 
 ### Was zu einem Artikel gehört
 
-Das Symbol vor dem Titel zeigt, was es ist: Zeitschriftenartikel, Preprint, Buch, Webseite und so weiter. Lass den Zeiger darauf ruhen, um den Typ zu lesen. Eine Büroklammer am Ende der Zeile bedeutet, dass es ein PDF gibt. Ist sie blass, liegt das PDF nicht auf diesem Computer.
+Das Symbol vor dem Titel zeigt, was es ist: Zeitschriftenartikel, Preprint, Buch, Webseite und so weiter. Lass den Zeiger darauf ruhen, um den Typ zu lesen. Eine Büroklammer am Ende der Zeile bedeutet, dass es ein PDF oder EPUB gibt. Ist sie blass, liegt die Datei nicht auf diesem Computer.
 
 Klicke auf den Pfeil vor einem Artikel, um darunter seine PDFs, Notizen und anderen Dateien zu sehen, und auf den Pfeil vor einem PDF, um deine Anmerkungen darin zu sehen. Wähle etwas davon aus, um rechts die Details zu sehen, oder doppelklicke darauf, um es zu öffnen.
 
@@ -421,6 +429,14 @@ Klicke auf eine Anmerkung, um ihre Farbe zu ändern, einen Kommentar zu schreibe
 
 Die Anmerkungen liegen neben dem Artikel in `annotation.jsonc`. Wie die Datei aufgebaut ist, steht unter [Der Projektordner](https://lanti.reify.ing/de/docs/files/#annotations).
 
+### Bücher
+
+EPUB-Bücher öffnen sich im selben Fenster, mit demselben Leseregal, derselben Seitenleiste und derselben Suche. Klicke in der Werkzeugleiste auf „Aa“, um Schriftgröße, Schriftart und Ränder einzustellen.
+
+Du kannst hervorheben, unterstreichen, durchstreichen und Notizen hinzufügen. Deine Anmerkungen bleiben bei ihren Wörtern, auch wenn sich die Seiten ändern. „Datei › Exportieren › PDF mit Anmerkungen …“ speichert das Buch als PDF, mit deinen Anmerkungen auf den Seiten.
+
+Zeichnen und Messen geht nur in PDFs. Vertikaler Text wird noch nicht unterstützt, und Formeln stehen in einer Zeile.
+
 ### Anmerkungen, die schon im PDF sind
 
 Was andere in einem PDF markiert haben, siehst du wie gewohnt, kannst es aber nicht ändern. Willst du damit arbeiten, drücke ⇧⌘P (Ctrl+Shift+P) für „Alle Befehle“ und führe „Eigene Anmerkungen des PDFs in die Bibliothek kopieren“ aus.
@@ -437,7 +453,7 @@ Anmerkungen, die du schon hast, werden übergangen und nie verdoppelt, und deine
 
 Lass den Zeiger auf einem Zitat oder auf einem Link zu einer Abbildung, Tabelle, Gleichung oder einem Abschnitt ruhen, und Lanti zeigt das Ziel gleich an Ort und Stelle. Bei einem Zitat ist das der Eintrag im Literaturverzeichnis. Klicke auf den Link, um dorthin zu springen.
 
-Das klappt in PDFs, die solche Links haben. Hat ein Artikel keine, erscheint nichts.
+Das klappt in PDFs und EPUBs, die solche Links haben. Hat ein Artikel keine, erscheint nichts.
 
 ### Split View und Fenster
 
@@ -708,7 +724,7 @@ Auch dein Manuskript und dein Code können im Projektordner liegen. Lanti kümme
 | Datei | Was darin steht | Kann ich sie bearbeiten? |
 |---|---|---|
 | `lanti.toml` | Name, Zitierstil und andere Einstellungen des Projekts | Ja |
-| `KEY.pdf` | Der Artikel | Besser nicht: Die Anmerkungen säßen nicht mehr an der richtigen Stelle |
+| `KEY.pdf`, `KEY.epub` | Der Artikel | Besser nicht: Die Anmerkungen säßen nicht mehr an der richtigen Stelle |
 | `ref.bib` | Ein BibTeX-Eintrag | Ja |
 | `metadata.toml` | Schlagwörter und wann der Artikel hinzugefügt wurde | Ja |
 | `annotation.jsonc` | Anmerkungen | Ja |
@@ -785,6 +801,7 @@ Jede Anmerkung steht in einer eigenen Zeile, so zeigt Git, welche hinzugekommen 
 
 - `quote` ist der markierte Text, `comment` der Kommentar dazu, und `by` sagt, wer die Anmerkung hinzugefügt hat.
 - Positionen wie `quads` sind in den Koordinaten des PDFs angegeben. Eine Anmerkung hinzuzufügen ist mit [`lanti annotate`](https://lanti.reify.ing/de/docs/agents/#annotate) einfacher, denn der Befehl ermittelt die Position für dich.
+- In einem Buch stehen `chapter` und `at` anstelle von `page` und `quads`: in welchem Kapitel die Anmerkung ist und bei welchen Zeichen darin.
 - Du kannst `//`-Kommentare schreiben. Die, die in einer eigenen Zeile stehen, bleiben erhalten.
 
 Das vollständige Format jeder dieser Dateien zeigt dir zum Beispiel dieser Befehl:
@@ -832,10 +849,11 @@ Die PDFs von Artikeln gehören meist nicht in ein öffentliches Repository. Lass
 lanti lib init --gitignore
 ```
 
-Hast du schon ein Projekt, füge diese Zeile in `.gitignore` ein:
+Hast du schon ein Projekt, füge diese Zeilen in `.gitignore` ein:
 
 ```
 /refs/**/*.pdf
+/refs/**/*.epub
 ```
 
 Wer das Repository bekommt, kann dann den Befehl unten ausführen. PDFs aus dem Internet werden von derselben Adresse wieder heruntergeladen, und Lanti prüft, ob es dieselben Dateien sind:
@@ -956,7 +974,7 @@ Befehle, die du in diesem Ordner oder irgendwo darunter ausführst, verwenden je
 
 | Befehl | Was er tut |
 |---|---|
-| `lanti lib add WAS…` | Artikel hinzufügen: PDFs, DOIs, arXiv-IDs, ISBNs, Adressen, Literaturdateien |
+| `lanti lib add WAS…` | Artikel hinzufügen: PDFs, EPUBs, DOIs, arXiv-IDs, ISBNs, Adressen, Literaturdateien |
 | `lanti lib list` | Artikel auflisten, auf Wunsch nach Sammlung, Schlagwort, Autor, Zeitschrift oder Tagung, Datum, Lesestatus und mehr |
 | `lanti lib search WÖRTER…` | In Titeln, Autoren, Herausgebern, Jahren, Zeitschriften und Tagungen, Verlagen, Schlagwörtern und Zitierschlüsseln suchen |
 | `lanti lib show KEY` | Alles über einen Artikel |

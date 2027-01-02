@@ -29,12 +29,12 @@ lanti lib import zotero
 | Eklediğiniz etiketler | Etiketler |
 | Otomatik etiketler | BibTeX’teki `keywords` alanı |
 | İlişkili ögeler | [İlgili makaleler](/tr/docs/library/#related) |
-| Makalenin PDF’si | `KEY.pdf` |
+| Makalenin PDF’si veya EPUB’u | `KEY.pdf`, `KEY.epub` |
 | Diğer PDF, EPUB ve belgeler | Öğenin ekleri |
 | Videolar, ses kayıtları, resimler, web sayfası görüntüleri | Öğenin `assets/` klasörü |
 | Bağlantılı dosyalar | İçeri kopyalanır |
 | Notlar | `assets/` içinde Markdown dosyaları |
-| PDF’lerdeki vurgular, altı çizililer, notlar, çizimler ve alanlar | Lanti’nin ek açıklamaları, aynı yerde ve aynı renkte |
+| PDF ve EPUB’lardaki vurgular, altı çizililer, notlar, çizimler ve alanlar | Lanti’nin ek açıklamaları, aynı yerde ve aynı renkte |
 | Kaldığınız sayfa | Oradan devam edersiniz |
 
 ## Gelmeyenler {#left-out}

@@ -17,7 +17,7 @@ lanti lib init --gitignore
 
 | 명령 | 하는 일 |
 |---|---|
-| `lanti lib add 대상…` | 논문 추가: PDF, DOI, arXiv ID, ISBN, 주소, 참고문헌 파일 |
+| `lanti lib add 대상…` | 논문 추가: PDF, EPUB, DOI, arXiv ID, ISBN, 주소, 참고문헌 파일 |
 | `lanti lib list` | 논문 나열. 컬렉션, 태그, 저자, 게재지, 날짜, 읽기 상태 등으로 좁힐 수 있음 |
 | `lanti lib search 단어…` | 제목, 저자, 편집자, 연도, 게재지, 출판사, 태그, 인용 키에서 검색 |
 | `lanti lib show KEY` | 논문 한 편의 모든 정보 |

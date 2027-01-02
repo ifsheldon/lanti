@@ -18,10 +18,11 @@
 lanti lib init --gitignore
 ```
 
-已经有项目的话，在 `.gitignore` 里加一行：
+已经有项目的话，在 `.gitignore` 里加这两行：
 
 ```
 /refs/**/*.pdf
+/refs/**/*.epub
 ```
 
 拿到仓库的人运行下面的命令，从网上下载的 PDF 就会按原来的地址取回来，并核对是不是同一份文件：

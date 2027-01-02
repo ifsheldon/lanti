@@ -28,6 +28,14 @@ Click an annotation to change its colour, write a comment or delete it. “Other
 
 Annotations are kept beside the paper in `annotation.jsonc`. Its format is described in [The project folder](/docs/files/#annotations).
 
+## Books {#books}
+
+EPUB books open in the same window, with the same reading shelf, sidebar and search. Click “Aa” in the toolbar to set the size of the text, its typeface and the margins.
+
+You can highlight, underline, strike through and add notes. Your annotations stay with their words when the pages change. “File › Export › PDF with annotations…” saves the book as a PDF with your annotations on its pages.
+
+Drawing and measuring are for PDFs only. Vertical text isn’t supported yet, and a formula is written on one line.
+
 ## Annotations already in a PDF {#own}
 
 What others marked in a PDF shows as usual but can’t be changed. To work on it, press ⇧⌘P (Ctrl+Shift+P) for “All commands” and run “Copy the PDF’s own annotations into the library”.
@@ -44,7 +52,7 @@ Annotations you have already are passed by, never doubled, and your own changes 
 
 Rest the pointer on a citation, or on a link to a figure, table, equation or section, and Lanti shows it right there. A citation shows its entry in the list of references. Click the link to go to it.
 
-This works in PDFs that have such links. If a paper has none, nothing shows.
+This works in PDFs and EPUBs that have such links. If a paper has none, nothing shows.
 
 ## Split view and windows {#windows}
 

@@ -29,12 +29,12 @@ lanti lib import zotero
 | Tag aggiunti da te | Tag |
 | Tag automatici | Il campo `keywords` nel BibTeX |
 | Elementi correlati | [Articoli correlati](/it/docs/library/#related) |
-| Il PDF dell’articolo | `KEY.pdf` |
+| Il PDF o l’EPUB dell’articolo | `KEY.pdf`, `KEY.epub` |
 | Altri PDF, EPUB, documenti | Gli allegati dell’elemento |
 | Video, registrazioni, immagini, istantanee web | La cartella `assets/` dell’elemento |
 | File collegati | Copiati nella libreria |
 | Note | File Markdown in `assets/` |
-| Evidenziazioni, sottolineature, note, disegni e aree sui PDF | Annotazioni di Lanti, nello stesso punto e dello stesso colore |
+| Evidenziazioni, sottolineature, note, disegni e aree sui PDF e sugli EPUB | Annotazioni di Lanti, nello stesso punto e dello stesso colore |
 | La pagina a cui eri | Riprendi da lì |
 
 ## Che cosa non viene importato {#left-out}

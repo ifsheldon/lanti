@@ -120,8 +120,9 @@
 <p>除了 PDF 和你自己放進去的檔案，蘭亭寫入的都是純文字。每則標注一行，每個 BibTeX 欄位一行，改了什麼一眼就看得出來，合併時也很少衝突。</p>
 <p>論文的 PDF 通常不適合放進公開的儲存庫。建立專案時，可以讓 Git 忽略它們：</p>
 <pre class="run"><code>lanti lib init --gitignore</code></pre>
-<p>如果已經有專案了，在 <code>.gitignore</code> 裡加上這一行：</p>
-<pre><code>/refs/**/*.pdf</code></pre>
+<p>如果已經有專案了，在 <code>.gitignore</code> 裡加上這兩行：</p>
+<pre><code>/refs/**/*.pdf
+/refs/**/*.epub</code></pre>
 <p>拿到儲存庫的人只要執行下面的指令，從網路上下載的 PDF 就會依原來的網址重新下載，並檢查是不是同樣的檔案：</p>
 <pre class="run"><code>lanti lib fetch</code></pre>
 <p>你自己拖進來的 PDF 沒有下載網址，要用別的方式傳給對方。</p>

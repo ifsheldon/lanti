@@ -18,10 +18,11 @@ Em geral, PDFs de artigos não devem ir para um repositório público. Faça o G
 lanti lib init --gitignore
 ```
 
-Se você já tem um projeto, adicione esta linha ao `.gitignore`:
+Se você já tem um projeto, adicione estas linhas ao `.gitignore`:
 
 ```
 /refs/**/*.pdf
+/refs/**/*.epub
 ```
 
 Quem receber o repositório pode então executar o comando abaixo. Os PDFs que vieram da internet são baixados de novo do mesmo endereço, e o Lanti confere se são os mesmos arquivos:

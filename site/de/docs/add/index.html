@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Artikel hinzufügen · Lanti</title>
-<meta name="description" content="Aus PDFs, DOIs, arXiv-IDs, ISBNs und Literaturdateien, und was bei nicht erkannten und doppelten Artikeln geschieht">
+<meta name="description" content="Aus PDFs, EPUBs, DOIs, arXiv-IDs, ISBNs und Literaturdateien, und was bei nicht erkannten und doppelten Artikeln geschieht">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/add/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/add/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/add/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="de_DE">
 <meta property="og:title" content="Artikel hinzufügen">
-<meta property="og:description" content="Aus PDFs, DOIs, arXiv-IDs, ISBNs und Literaturdateien, und was bei nicht erkannten und doppelten Artikeln geschieht">
+<meta property="og:description" content="Aus PDFs, EPUBs, DOIs, arXiv-IDs, ISBNs und Literaturdateien, und was bei nicht erkannten und doppelten Artikeln geschieht">
 <meta property="og:url" content="https://lanti.reify.ing/de/docs/add/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -125,6 +125,10 @@
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-drag-dark.webp?v=65b61fe6"><img src="/pics/en-drag-light.webp?v=03f48832" alt="Ein PDF wird hineingezogen: Das Fenster zeigt, wo es hinzugefügt wird" width="2560" height="1600" loading="lazy"></picture>
 <p>Lanti kopiert das PDF und lässt dein Original, wo es ist.</p>
 <p>Dann stellt es fest, um welchen Artikel es sich handelt, und schlägt die Angaben nach. Bei PDFs von arXiv steht die Nummer auf der ersten Seite, die nimmt Lanti direkt. Die anderen gehen an den Erkennungsdienst von Zotero, der den Inhalt der ersten 5 Seiten bekommt. Das kannst du <a href="/de/docs/privacy/">abschalten</a>. Legst du viele PDFs auf einmal ab, kommt eines nach dem anderen dran. Beendest du Lanti vorher, fragt es nach und kann sich von selbst beenden, sobald alle fertig sind.</p>
+<h2 id="books"><a href="#books">Ein Buch hinzufügen</a></h2>
+<p>Zieh ein EPUB genauso hinein. Lanti liest, was das Buch über sich selbst sagt, und schlägt den Rest nach, wenn eine ISBN oder DOI dabei ist. Vom Text des Buchs wird nichts gesendet.</p>
+<p>Ein Eintrag kann ein PDF und ein EPUB haben. Ein Doppelklick öffnet das PDF.</p>
+<p>Bücher mit Kopierschutz (DRM) kannst du hinzufügen, aber Lanti kann sie nicht öffnen.</p>
 <h2 id="folder"><a href="#folder">Einen ganzen Ordner hinzufügen</a></h2>
 <p>Wähle „Datei › Ordner mit PDFs importieren …“ oder zieh den Ordner über das Fenster. Lanti sagt dir zuerst, wie viele PDFs es gefunden hat. Bestätigst du, kopiert es sie ins aktuelle Projekt, und die Ordner darin werden zu Sammlungen.</p>
 <p>Der Ordner selbst bleibt, wie er ist, und wird nicht zum Projekt. Willst du einen Ordner dort verwenden, wo er liegt, <a href="/de/docs/library/#projects">füge ihn als Projekt hinzu</a>. Importierst du denselben Ordner später noch einmal, kommt nur das Neue dazu.</p>
@@ -135,7 +139,7 @@
 <li>arXiv-IDs wie <code>1706.03762</code> oder eine bestimmte Version: <code>1706.03762v7</code></li>
 <li>ISBNs</li>
 <li>Adressen von DOIs und arXiv-Artikeln</li>
-<li>Die Adresse eines PDFs</li>
+<li>Die Adresse eines PDFs oder EPUBs</li>
 </ul>
 <p>Mit einer arXiv-ID kommt auch das PDF. Mit einer DOI kommen nur die Angaben: Das PDF ziehst du selbst auf den Eintrag.</p>
 <h2 id="files"><a href="#files">Literaturdateien importieren</a></h2>
@@ -178,6 +182,7 @@
 <aside><nav aria-label="Auf dieser Seite"><p>Auf dieser Seite</p>
 <ul>
 <li><a href="#pdf">PDFs hineinziehen</a></li>
+<li><a href="#books">Ein Buch hinzufügen</a></li>
 <li><a href="#folder">Einen ganzen Ordner hinzufügen</a></li>
 <li><a href="#identifiers">Eine Kennung oder Adresse einfügen</a></li>
 <li><a href="#files">Literaturdateien importieren</a></li>

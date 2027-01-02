@@ -135,7 +135,7 @@
 <thead><tr><th>Dosya</th><th>İçinde ne var</th><th>Düzenleyebilir miyim?</th></tr></thead>
 <tbody>
 <tr><td><code>lanti.toml</code></td><td>Projenin adı, atıf stili ve öbür ayarları</td><td>Evet</td></tr>
-<tr><td><code>KEY.pdf</code></td><td>Makale</td><td>Düzenlemeseniz iyi olur: ek açıklamaların yeri kayar</td></tr>
+<tr><td><code>KEY.pdf</code>, <code>KEY.epub</code></td><td>Makale</td><td>Düzenlemeseniz iyi olur: ek açıklamaların yeri kayar</td></tr>
 <tr><td><code>ref.bib</code></td><td>Tek bir BibTeX kaydı</td><td>Evet</td></tr>
 <tr><td><code>metadata.toml</code></td><td>Etiketler ve eklenme zamanı</td><td>Evet</td></tr>
 <tr><td><code>annotation.jsonc</code></td><td>Ek açıklamalar</td><td>Evet</td></tr>
@@ -188,6 +188,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><code>quote</code> işaretlenen metin, <code>comment</code> üzerine yazılan yorum, <code>by</code> ise ekleyenin adıdır.</li>
 <li><code>quads</code> gibi konumlar PDF’nin kendi koordinatlarıyla yazılır. Ek açıklama eklemek için <a href="/tr/docs/agents/#annotate"><code>lanti annotate</code></a> daha kolaydır, çünkü konumu sizin yerinize hesaplar.</li>
+<li>Kitaplarda <code>page</code> ve <code>quads</code> yerine <code>chapter</code> ve <code>at</code> bulunur: ek açıklamanın hangi bölümde ve hangi karakterlerde olduğu.</li>
 <li><code>//</code> ile yorum yazabilirsiniz. Kendi satırında duran yorumlar korunur.</li>
 </ul>
 <p>Bu dosyalardan birinin biçimini eksiksiz görmek için örneğin şunu çalıştırın:</p>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>加入論文 · 蘭亭</title>
-<meta name="description" content="用 PDF、DOI、arXiv 編號、ISBN 或文獻檔案加入論文，以及認不出來、重複時怎麼辦">
+<meta name="description" content="用 PDF、EPUB、DOI、arXiv 編號、ISBN 或文獻檔案加入論文，以及認不出來、重複時怎麼辦">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/add/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/add/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/add/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="蘭亭">
 <meta property="og:locale" content="zh_TW">
 <meta property="og:title" content="加入論文">
-<meta property="og:description" content="用 PDF、DOI、arXiv 編號、ISBN 或文獻檔案加入論文，以及認不出來、重複時怎麼辦">
+<meta property="og:description" content="用 PDF、EPUB、DOI、arXiv 編號、ISBN 或文獻檔案加入論文，以及認不出來、重複時怎麼辦">
 <meta property="og:url" content="https://lanti.reify.ing/zh-hant/docs/add/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -125,6 +125,10 @@
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-drag-dark.webp?v=65b61fe6"><img src="/pics/en-drag-light.webp?v=03f48832" alt="拖著 PDF 時，視窗會顯示放開後要加到哪裡" width="2560" height="1600" loading="lazy"></picture>
 <p>蘭亭會複製一份 PDF，原來的檔案留在原處不動。</p>
 <p>接著它會找出這是哪一篇論文，再查詢書目資訊。arXiv 的 PDF 第一頁印有編號，直接用編號查就好。其他 PDF 交給 Zotero 的辨識服務，會傳送前 5 頁的內容，你可以<a href="/zh-hant/docs/privacy/">關閉這項功能</a>。一次拖進很多 PDF 時，會一個接一個處理。如果還沒處理完就要結束，蘭亭會先問你，也可以等全部加完再自動結束。</p>
+<h2 id="books"><a href="#books">加入書</a></h2>
+<p>EPUB 一樣是拖進來就好。蘭亭會先看書裡寫的書名、作者等資訊；如果裡面有 ISBN 或 DOI，再去查完整的。書的內文不會傳送出去。</p>
+<p>一個條目可以同時有 PDF 和 EPUB，按兩下打開的是 PDF。</p>
+<p>有版權保護（DRM）的書可以加入，但是打不開。</p>
 <h2 id="folder"><a href="#folder">匯入整個資料夾</a></h2>
 <p>選「檔案 › 匯入一個資料夾裡的 PDF…」，或者把資料夾拖到視窗上。蘭亭會先告訴你找到多少個 PDF，你確認後才把它們複製到目前的專案，裡面的資料夾會變成集合。</p>
 <p>原來的資料夾不會改變，也不會變成專案。想直接使用某個資料夾，就把它<a href="/zh-hant/docs/library/#projects">加入為專案</a>。以後再匯入同一個資料夾，只會加入新增的部分。</p>
@@ -135,7 +139,7 @@
 <li>arXiv 編號，例如 <code>1706.03762</code>，也可以指定版本：<code>1706.03762v7</code></li>
 <li>ISBN</li>
 <li>DOI 和 arXiv 論文的網址</li>
-<li>PDF 的網址</li>
+<li>PDF 或 EPUB 的網址</li>
 </ul>
 <p>用 arXiv 編號會連 PDF 一起下載。用 DOI 只有書目資訊，PDF 要自己拖到條目上。</p>
 <h2 id="files"><a href="#files">匯入文獻檔案</a></h2>
@@ -178,6 +182,7 @@
 <aside><nav aria-label="本頁內容"><p>本頁內容</p>
 <ul>
 <li><a href="#pdf">拖進 PDF</a></li>
+<li><a href="#books">加入書</a></li>
 <li><a href="#folder">匯入整個資料夾</a></li>
 <li><a href="#identifiers">貼上編號或網址</a></li>
 <li><a href="#files">匯入文獻檔案</a></li>

@@ -28,7 +28,7 @@ Nella cartella del progetto possono stare anche il tuo manoscritto e il tuo codi
 | File | Che cosa contiene | Posso modificarlo? |
 |---|---|---|
 | `lanti.toml` | Il nome del progetto, lo stile di citazione e altre impostazioni | Sì |
-| `KEY.pdf` | L’articolo | Meglio di no: le annotazioni non sarebbero più al posto giusto |
+| `KEY.pdf`, `KEY.epub` | L’articolo | Meglio di no: le annotazioni non sarebbero più al posto giusto |
 | `ref.bib` | Una voce BibTeX | Sì |
 | `metadata.toml` | I tag e la data di aggiunta | Sì |
 | `annotation.jsonc` | Le annotazioni | Sì |
@@ -105,6 +105,7 @@ Ogni annotazione sta su una riga a sé, così Git mostra quale è stata aggiunta
 
 - `quote` è il testo segnato, `comment` il commento e `by` chi l’ha aggiunta.
 - Le posizioni, come `quads`, sono nelle coordinate del PDF stesso. Per aggiungere un’annotazione è più comodo [`lanti annotate`](/it/docs/agents/#annotate), che calcola la posizione per te.
+- In un libro, `chapter` e `at` prendono il posto di `page` e `quads`: in quale capitolo si trova l’annotazione e su quali caratteri.
 - Puoi scrivere commenti con `//`. Quelli che stanno su una riga a sé vengono conservati.
 
 Per vedere il formato completo di uno di questi file, esegui per esempio:

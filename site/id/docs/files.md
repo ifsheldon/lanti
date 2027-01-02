@@ -28,7 +28,7 @@ Naskah dan kode Anda juga boleh disimpan di folder proyek. Lanti hanya mengurus 
 | File | Isinya | Boleh saya edit? |
 |---|---|---|
 | `lanti.toml` | Nama proyek, gaya sitasi, dan pengaturan lainnya | Ya |
-| `KEY.pdf` | Makalahnya | Sebaiknya jangan: letak anotasi jadi tidak tepat lagi |
+| `KEY.pdf`, `KEY.epub` | Makalahnya | Sebaiknya jangan: letak anotasi jadi tidak tepat lagi |
 | `ref.bib` | Satu entri BibTeX | Ya |
 | `metadata.toml` | Tag dan waktu ditambahkan | Ya |
 | `annotation.jsonc` | Anotasi | Ya |
@@ -105,6 +105,7 @@ Setiap anotasi ditulis di barisnya sendiri, jadi Git menunjukkan mana yang ditam
 
 - `quote` adalah teks yang ditandai, `comment` komentarnya, dan `by` siapa yang menambahkannya.
 - Letak, seperti `quads`, memakai koordinat PDF itu sendiri. Untuk menambahkan anotasi, [`lanti annotate`](/id/docs/agents/#annotate) lebih mudah karena letaknya dihitungkan untuk Anda.
+- Pada buku, `chapter` dan `at` menggantikan `page` dan `quads`: di bab mana anotasi itu berada, dan pada karakter yang mana.
 - Anda dapat menulis komentar dengan `//`. Komentar yang berada di barisnya sendiri dipertahankan.
 
 Untuk melihat format lengkap salah satu file ini, jalankan misalnya:

@@ -133,12 +133,12 @@ lanti lib import zotero
 | Eklediğiniz etiketler | Etiketler |
 | Otomatik etiketler | BibTeX’teki `keywords` alanı |
 | İlişkili ögeler | [İlgili makaleler](https://lanti.reify.ing/tr/docs/library/#related) |
-| Makalenin PDF’si | `KEY.pdf` |
+| Makalenin PDF’si veya EPUB’u | `KEY.pdf`, `KEY.epub` |
 | Diğer PDF, EPUB ve belgeler | Öğenin ekleri |
 | Videolar, ses kayıtları, resimler, web sayfası görüntüleri | Öğenin `assets/` klasörü |
 | Bağlantılı dosyalar | İçeri kopyalanır |
 | Notlar | `assets/` içinde Markdown dosyaları |
-| PDF’lerdeki vurgular, altı çizililer, notlar, çizimler ve alanlar | Lanti’nin ek açıklamaları, aynı yerde ve aynı renkte |
+| PDF ve EPUB’lardaki vurgular, altı çizililer, notlar, çizimler ve alanlar | Lanti’nin ek açıklamaları, aynı yerde ve aynı renkte |
 | Kaldığınız sayfa | Oradan devam edersiniz |
 
 ### Gelmeyenler
@@ -172,6 +172,14 @@ Lanti PDF’yi kopyalar, özgün dosyanız olduğu yerde kalır.
 
 Ardından bunun hangi makale olduğunu saptar ve künye bilgilerini bulur. arXiv PDF’lerinin ilk sayfasında arXiv numarası basılıdır, doğrudan o kullanılır. Diğerleri için ilk 5 sayfanın içeriği Zotero’nun tanıma hizmetine gönderilir. Bunu [kapatabilirsiniz](https://lanti.reify.ing/tr/docs/privacy/). Bir kerede çok sayıda PDF bırakırsanız sırayla işlenirler. İş bitmeden çıkmak isterseniz Lanti önce sorar; isterseniz hepsi bitince kendiliğinden kapanır.
 
+### Kitap ekleyin
+
+EPUB’u da aynı şekilde sürükleyin. Lanti, kitabın kendisi hakkında söylediklerini okur ve içinde ISBN veya DOI varsa kalanını bulur. Kitabın metninden hiçbir şey gönderilmez.
+
+Bir öğenin hem PDF’si hem EPUB’u olabilir. Çift tıklayınca PDF açılır.
+
+Kopya korumalı (DRM) kitaplar eklenebilir, ama Lanti onları açamaz.
+
 ### Bir klasörü topluca ekleyin
 
 “Dosya › PDF klasörünü içe aktar…” komutunu seçin ya da klasörü pencerenin üzerine sürükleyin. Lanti önce kaç PDF bulduğunu söyler. Onayladığınızda PDF’leri geçerli projeye kopyalar, içerideki klasörler de koleksiyon olur.
@@ -186,7 +194,7 @@ Kitaplığa yapıştırın ya da “Ekle…” düğmesini tıklayıp yazın. La
 - arXiv kimlikleri, örneğin `1706.03762`, ya da belirli bir sürüm: `1706.03762v7`
 - ISBN’ler
 - DOI ve arXiv makalelerinin adresleri
-- Bir PDF’nin adresi
+- Bir PDF’nin veya EPUB’un adresi
 
 arXiv kimliğiyle PDF de gelir. DOI ile yalnızca künye bilgileri gelir: PDF’yi öğenin üzerine kendiniz sürükleyin.
 
@@ -347,7 +355,7 @@ Filtreler listenin üstünde görünür kalır. Değiştirmek için filtreye, te
 
 ### Bir makalede neler var
 
-Başlığın önündeki simge onun ne olduğunu gösterir: dergi makalesi, ön baskı, kitap, web sayfası ve benzeri. Türü okumak için işaretçiyi simgenin üzerinde bekletin. Satırın sonundaki ataş, bir PDF olduğu anlamına gelir. Ataş soluksa PDF bu bilgisayarda değildir.
+Başlığın önündeki simge onun ne olduğunu gösterir: dergi makalesi, ön baskı, kitap, web sayfası ve benzeri. Türü okumak için işaretçiyi simgenin üzerinde bekletin. Satırın sonundaki ataş, bir PDF veya EPUB olduğu anlamına gelir. Ataş soluksa dosya bu bilgisayarda değildir.
 
 PDF’lerini, notlarını ve diğer dosyalarını altında görmek için bir makalenin önündeki oku, içindeki ek açıklamalarınızı görmek için de bir PDF’nin önündeki oku tıklayın. Ayrıntılarını sağda görmek için birini seçin, açmak için çift tıklayın.
 
@@ -421,6 +429,14 @@ Rengini değiştirmek, yorum yazmak veya silmek için ek açıklamayı tıklayı
 
 Ek açıklamalar makalenin yanındaki `annotation.jsonc` dosyasında tutulur. Biçimi [Proje klasörü](https://lanti.reify.ing/tr/docs/files/#annotations) sayfasında anlatılır.
 
+### Kitaplar
+
+EPUB kitaplar aynı pencerede, aynı okuma rafı, kenar çubuğu ve aramayla açılır. Metin boyutunu, yazı tipini ve kenar boşluklarını ayarlamak için araç çubuğunda “Aa”yı tıklayın.
+
+Vurgulayabilir, altını veya üstünü çizebilir ve not ekleyebilirsiniz. Sayfalar değişse de ek açıklamalarınız kendi sözcüklerinde kalır. “Dosya › Dışa Aktar › Ek açıklamalı PDF…”, kitabı ek açıklamalarınız sayfalarda olacak şekilde PDF olarak kaydeder.
+
+Çizim ve ölçüm yalnızca PDF’lerde çalışır. Dikey metin henüz desteklenmiyor, formüller de tek satırda yazılıyor.
+
 ### PDF’de zaten bulunan ek açıklamalar
 
 Başkalarının PDF’de işaretledikleri her zamanki gibi görünür ama değiştirilemez. Üzerlerinde çalışmak için ⇧⌘P (Ctrl+Shift+P) ile “Tüm Komutlar”ı açıp “PDF’nin kendi ek açıklamalarını kitaplığa kopyala” komutunu çalıştırın.
@@ -437,7 +453,7 @@ Zaten sizde olan ek açıklamalar atlanır, hiçbiri iki kez eklenmez ve kendi d
 
 İşaretçiyi bir atfın ya da bir şekle, tabloya, denkleme veya bölüme giden bağlantının üzerinde bekletin, Lanti onu hemen orada gösterir. Atıflarda kaynakçadaki kayıt görünür. Oraya gitmek için bağlantıyı tıklayın.
 
-Bu, böyle bağlantıları olan PDF’lerde çalışır. Makalede bağlantı yoksa hiçbir şey görünmez.
+Bu, böyle bağlantıları olan PDF ve EPUB’larda çalışır. Makalede bağlantı yoksa hiçbir şey görünmez.
 
 ### Bölünmüş görünüm ve pencereler
 
@@ -708,7 +724,7 @@ Kendi metniniz ve kodunuz da proje klasöründe durabilir. Lanti yalnızca `refs
 | Dosya | İçinde ne var | Düzenleyebilir miyim? |
 |---|---|---|
 | `lanti.toml` | Projenin adı, atıf stili ve öbür ayarları | Evet |
-| `KEY.pdf` | Makale | Düzenlemeseniz iyi olur: ek açıklamaların yeri kayar |
+| `KEY.pdf`, `KEY.epub` | Makale | Düzenlemeseniz iyi olur: ek açıklamaların yeri kayar |
 | `ref.bib` | Tek bir BibTeX kaydı | Evet |
 | `metadata.toml` | Etiketler ve eklenme zamanı | Evet |
 | `annotation.jsonc` | Ek açıklamalar | Evet |
@@ -785,6 +801,7 @@ Her ek açıklama kendi satırındadır; böylece Git hangisinin eklendiğini ve
 
 - `quote` işaretlenen metin, `comment` üzerine yazılan yorum, `by` ise ekleyenin adıdır.
 - `quads` gibi konumlar PDF’nin kendi koordinatlarıyla yazılır. Ek açıklama eklemek için [`lanti annotate`](https://lanti.reify.ing/tr/docs/agents/#annotate) daha kolaydır, çünkü konumu sizin yerinize hesaplar.
+- Kitaplarda `page` ve `quads` yerine `chapter` ve `at` bulunur: ek açıklamanın hangi bölümde ve hangi karakterlerde olduğu.
 - `//` ile yorum yazabilirsiniz. Kendi satırında duran yorumlar korunur.
 
 Bu dosyalardan birinin biçimini eksiksiz görmek için örneğin şunu çalıştırın:
@@ -832,10 +849,11 @@ Makale PDF’lerinin herkese açık bir depoda yeri genellikle yoktur. Proje olu
 lanti lib init --gitignore
 ```
 
-Projeniz zaten varsa `.gitignore` dosyasına şu satırı ekleyin:
+Projeniz zaten varsa `.gitignore` dosyasına şu satırları ekleyin:
 
 ```
 /refs/**/*.pdf
+/refs/**/*.epub
 ```
 
 Depoyu alan kişi aşağıdaki komutu çalıştırabilir. İnternetten gelen PDF’ler aynı adresten yeniden indirilir ve aynı dosya oldukları denetlenir:
@@ -956,7 +974,7 @@ Artık bu klasörde veya altındaki herhangi bir yerde çalıştırdığınız k
 
 | Komut | Ne yapar |
 |---|---|
-| `lanti lib add KAYNAK…` | Makale ekler: PDF’ler, DOI’ler, arXiv kimlikleri, ISBN’ler, adresler, kaynakça dosyaları |
+| `lanti lib add KAYNAK…` | Makale ekler: PDF’ler, EPUB’lar, DOI’ler, arXiv kimlikleri, ISBN’ler, adresler, kaynakça dosyaları |
 | `lanti lib list` | Makaleleri listeler; isterseniz koleksiyona, etikete, yazara, yayın yerine, tarihe, okuma durumuna ve başka ölçütlere göre |
 | `lanti lib search SÖZCÜKLER…` | Başlıklarda, yazarlarda, editörlerde, yıllarda, yayın yerlerinde, yayıncılarda, etiketlerde ve atıf anahtarlarında arar |
 | `lanti lib show KEY` | Bir makaleyle ilgili her şeyi gösterir |

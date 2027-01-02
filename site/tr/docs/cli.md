@@ -17,7 +17,7 @@ Artık bu klasörde veya altındaki herhangi bir yerde çalıştırdığınız k
 
 | Komut | Ne yapar |
 |---|---|
-| `lanti lib add KAYNAK…` | Makale ekler: PDF’ler, DOI’ler, arXiv kimlikleri, ISBN’ler, adresler, kaynakça dosyaları |
+| `lanti lib add KAYNAK…` | Makale ekler: PDF’ler, EPUB’lar, DOI’ler, arXiv kimlikleri, ISBN’ler, adresler, kaynakça dosyaları |
 | `lanti lib list` | Makaleleri listeler; isterseniz koleksiyona, etikete, yazara, yayın yerine, tarihe, okuma durumuna ve başka ölçütlere göre |
 | `lanti lib search SÖZCÜKLER…` | Başlıklarda, yazarlarda, editörlerde, yıllarda, yayın yerlerinde, yayıncılarda, etiketlerde ve atıf anahtarlarında arar |
 | `lanti lib show KEY` | Bir makaleyle ilgili her şeyi gösterir |

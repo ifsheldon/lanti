@@ -120,8 +120,9 @@
 <p>除了 PDF 和你自己放进去的文件，兰亭写的都是文本。一条标注一行，一个 BibTeX 字段一行，每次改了什么一眼就能看出来，合并时也很少冲突。</p>
 <p>论文的 PDF 通常不适合放进公开的仓库。建项目时可以让 Git 忽略它们：</p>
 <pre class="run"><code>lanti lib init --gitignore</code></pre>
-<p>已经有项目的话，在 <code>.gitignore</code> 里加一行：</p>
-<pre><code>/refs/**/*.pdf</code></pre>
+<p>已经有项目的话，在 <code>.gitignore</code> 里加这两行：</p>
+<pre><code>/refs/**/*.pdf
+/refs/**/*.epub</code></pre>
 <p>拿到仓库的人运行下面的命令，从网上下载的 PDF 就会按原来的地址取回来，并核对是不是同一份文件：</p>
 <pre class="run"><code>lanti lib fetch</code></pre>
 <p>自己拖进来的 PDF 没有下载地址，取不回来，要另外传。</p>

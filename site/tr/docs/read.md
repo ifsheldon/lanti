@@ -28,6 +28,14 @@ Rengini değiştirmek, yorum yazmak veya silmek için ek açıklamayı tıklayı
 
 Ek açıklamalar makalenin yanındaki `annotation.jsonc` dosyasında tutulur. Biçimi [Proje klasörü](/tr/docs/files/#annotations) sayfasında anlatılır.
 
+## Kitaplar {#books}
+
+EPUB kitaplar aynı pencerede, aynı okuma rafı, kenar çubuğu ve aramayla açılır. Metin boyutunu, yazı tipini ve kenar boşluklarını ayarlamak için araç çubuğunda “Aa”yı tıklayın.
+
+Vurgulayabilir, altını veya üstünü çizebilir ve not ekleyebilirsiniz. Sayfalar değişse de ek açıklamalarınız kendi sözcüklerinde kalır. “Dosya › Dışa Aktar › Ek açıklamalı PDF…”, kitabı ek açıklamalarınız sayfalarda olacak şekilde PDF olarak kaydeder.
+
+Çizim ve ölçüm yalnızca PDF’lerde çalışır. Dikey metin henüz desteklenmiyor, formüller de tek satırda yazılıyor.
+
 ## PDF’de zaten bulunan ek açıklamalar {#own}
 
 Başkalarının PDF’de işaretledikleri her zamanki gibi görünür ama değiştirilemez. Üzerlerinde çalışmak için ⇧⌘P (Ctrl+Shift+P) ile “Tüm Komutlar”ı açıp “PDF’nin kendi ek açıklamalarını kitaplığa kopyala” komutunu çalıştırın.
@@ -44,7 +52,7 @@ Zaten sizde olan ek açıklamalar atlanır, hiçbiri iki kez eklenmez ve kendi d
 
 İşaretçiyi bir atfın ya da bir şekle, tabloya, denkleme veya bölüme giden bağlantının üzerinde bekletin, Lanti onu hemen orada gösterir. Atıflarda kaynakçadaki kayıt görünür. Oraya gitmek için bağlantıyı tıklayın.
 
-Bu, böyle bağlantıları olan PDF’lerde çalışır. Makalede bağlantı yoksa hiçbir şey görünmez.
+Bu, böyle bağlantıları olan PDF ve EPUB’larda çalışır. Makalede bağlantı yoksa hiçbir şey görünmez.
 
 ## Bölünmüş görünüm ve pencereler {#windows}
 

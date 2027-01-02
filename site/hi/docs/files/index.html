@@ -134,7 +134,7 @@
 <thead><tr><th>फ़ाइल</th><th>इसमें क्या है</th><th>क्या इसे बदल सकते हैं?</th></tr></thead>
 <tbody>
 <tr><td><code>lanti.toml</code></td><td>प्रोजेक्ट का नाम, उद्धरण शैली और दूसरी सेटिंग्स</td><td>हाँ</td></tr>
-<tr><td><code>KEY.pdf</code></td><td>पेपर</td><td>बेहतर है कि नहीं: एनोटेशन सही जगह पर नहीं रहेंगे</td></tr>
+<tr><td><code>KEY.pdf</code>, <code>KEY.epub</code></td><td>पेपर</td><td>बेहतर है कि नहीं: एनोटेशन सही जगह पर नहीं रहेंगे</td></tr>
 <tr><td><code>ref.bib</code></td><td>एक BibTeX प्रविष्टि</td><td>हाँ</td></tr>
 <tr><td><code>metadata.toml</code></td><td>टैग और जोड़ने का समय</td><td>हाँ</td></tr>
 <tr><td><code>annotation.jsonc</code></td><td>एनोटेशन</td><td>हाँ</td></tr>
@@ -187,6 +187,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><code>quote</code> निशान लगाया हुआ टेक्स्ट है, <code>comment</code> उस पर लिखी टिप्पणी, और <code>by</code> जोड़ने वाले का नाम।</li>
 <li><code>quads</code> जैसी पोज़िशन PDF के अपने कोऑर्डिनेट में होती हैं। एनोटेशन जोड़ने के लिए <a href="/hi/docs/agents/#annotate"><code>lanti annotate</code></a> ज़्यादा आसान है, क्योंकि पोज़िशन वह खुद निकाल लेता है।</li>
+<li>पुस्तक पर <code>page</code> और <code>quads</code> की जगह <code>chapter</code> और <code>at</code> होते हैं: एनोटेशन किस अध्याय में है, और उसके किन अक्षरों पर।</li>
 <li>आप <code>//</code> वाली टिप्पणियाँ लिख सकते हैं। जो अपनी अलग पंक्ति में हों, वे बनी रहती हैं।</li>
 </ul>
 <p>इनमें से किसी फ़ाइल का पूरा फ़ॉर्मैट देखने के लिए, मसलन, यह चलाएँ:</p>

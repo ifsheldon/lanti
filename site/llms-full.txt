@@ -133,12 +133,12 @@ lanti lib import zotero
 | Tags you added | Tags |
 | Automatic tags | The `keywords` field in BibTeX |
 | Related items | [Related papers](https://lanti.reify.ing/docs/library/#related) |
-| The paper’s PDF | `KEY.pdf` |
+| The paper’s PDF or EPUB | `KEY.pdf`, `KEY.epub` |
 | Other PDFs, EPUBs, documents | The item’s attachments |
 | Videos, recordings, pictures, web snapshots | The item’s `assets/` folder |
 | Linked files | Copied in |
 | Notes | Markdown files in `assets/` |
-| Highlights, underlines, notes, drawings and areas on PDFs | Lanti’s annotations, in the same place and colour |
+| Highlights, underlines, notes, drawings and areas on PDFs and EPUBs | Lanti’s annotations, in the same place and colour |
 | The page you were on | You carry on from there |
 
 ### What stays behind
@@ -172,6 +172,14 @@ Lanti copies the PDF and leaves your original where it is.
 
 It then finds out which paper this is and looks up the details. PDFs from arXiv have their number printed on the first page, so that is used directly. Others go to Zotero’s recognition service, which gets the contents of the first 5 pages. You can [turn that off](https://lanti.reify.ing/docs/privacy/). If you drop many PDFs at once, they’re done one after another. If you quit before they’re done, Lanti asks first, and can quit by itself once they are.
 
+### Add a book
+
+Drag in an EPUB the same way. Lanti reads what the book says about itself, and if that includes an ISBN or DOI, it looks up the rest. Nothing of the book’s text is sent.
+
+An item can have both a PDF and an EPUB. Double-clicking it opens the PDF.
+
+Books with copy protection (DRM) can be added, but Lanti can’t open them.
+
 ### Add a whole folder
 
 Choose “File › Import a folder of PDFs…”, or drag the folder over the window. Lanti first tells you how many PDFs it found. When you confirm, it copies them into the current project, and the folders inside become collections.
@@ -186,7 +194,7 @@ Paste it in the library, or click “Add…” and type it in. Lanti understands
 - arXiv IDs, such as `1706.03762`, or one version: `1706.03762v7`
 - ISBNs
 - Addresses of DOIs and arXiv papers
-- The address of a PDF
+- The address of a PDF or an EPUB
 
 An arXiv ID brings the PDF too. A DOI brings only the details: drag the PDF onto the item yourself.
 
@@ -347,7 +355,7 @@ What you filter by stays above the list. Press one to change it, or its × to cl
 
 ### What’s in a paper
 
-The icon before a title shows what it is: a journal article, a preprint, a book, a web page and so on. Rest the pointer on it to read the type. A paperclip at the end of a row means there’s a PDF. When it’s faint, the PDF isn’t on this computer.
+The icon before a title shows what it is: a journal article, a preprint, a book, a web page and so on. Rest the pointer on it to read the type. A paperclip at the end of a row means there’s a PDF or an EPUB. When it’s faint, the file isn’t on this computer.
 
 Click the arrow before a paper to see its PDFs, notes and other files below it, and the arrow before a PDF to see your annotations in it. Select one to see its details on the right, or double-click it to open it.
 
@@ -421,6 +429,14 @@ Click an annotation to change its colour, write a comment or delete it. “Other
 
 Annotations are kept beside the paper in `annotation.jsonc`. Its format is described in [The project folder](https://lanti.reify.ing/docs/files/#annotations).
 
+### Books
+
+EPUB books open in the same window, with the same reading shelf, sidebar and search. Click “Aa” in the toolbar to set the size of the text, its typeface and the margins.
+
+You can highlight, underline, strike through and add notes. Your annotations stay with their words when the pages change. “File › Export › PDF with annotations…” saves the book as a PDF with your annotations on its pages.
+
+Drawing and measuring are for PDFs only. Vertical text isn’t supported yet, and a formula is written on one line.
+
 ### Annotations already in a PDF
 
 What others marked in a PDF shows as usual but can’t be changed. To work on it, press ⇧⌘P (Ctrl+Shift+P) for “All commands” and run “Copy the PDF’s own annotations into the library”.
@@ -437,7 +453,7 @@ Annotations you have already are passed by, never doubled, and your own changes 
 
 Rest the pointer on a citation, or on a link to a figure, table, equation or section, and Lanti shows it right there. A citation shows its entry in the list of references. Click the link to go to it.
 
-This works in PDFs that have such links. If a paper has none, nothing shows.
+This works in PDFs and EPUBs that have such links. If a paper has none, nothing shows.
 
 ### Split view and windows
 
@@ -708,7 +724,7 @@ Your manuscript and code can be in the project folder too. Lanti only looks afte
 | File | What’s in it | Can I edit it? |
 |---|---|---|
 | `lanti.toml` | The project’s name, citation style and other settings | Yes |
-| `KEY.pdf` | The paper | Better not: annotations would no longer be in the right place |
+| `KEY.pdf`, `KEY.epub` | The paper | Better not: annotations would no longer be in the right place |
 | `ref.bib` | One BibTeX entry | Yes |
 | `metadata.toml` | Tags and when it was added | Yes |
 | `annotation.jsonc` | Annotations | Yes |
@@ -785,6 +801,7 @@ Each annotation is on a line of its own, so Git shows which one was added or cha
 
 - `quote` is the marked text, `comment` the comment on it, and `by` who added it.
 - Positions, such as `quads`, are in the PDF’s own coordinates. To add an annotation, [`lanti annotate`](https://lanti.reify.ing/docs/agents/#annotate) is easier, since it works out the position for you.
+- On a book, `chapter` and `at` take the place of `page` and `quads`: which chapter it is in, and which characters there.
 - You can write `//` comments. Those on a line of their own are kept.
 
 To see the full format of any of these files, run for example:
@@ -832,10 +849,11 @@ PDFs of papers usually don’t belong in a public repository. Have Git ignore th
 lanti lib init --gitignore
 ```
 
-If you have a project already, add this line to `.gitignore`:
+If you have a project already, add these lines to `.gitignore`:
 
 ```
 /refs/**/*.pdf
+/refs/**/*.epub
 ```
 
 Whoever gets the repository can then run the command below. PDFs that came from the web are downloaded again from the same address and checked to be the same files:
@@ -956,7 +974,7 @@ Commands you run in this folder, or anywhere below it, now use this project, muc
 
 | Command | What it does |
 |---|---|
-| `lanti lib add WHAT…` | Add papers: PDFs, DOIs, arXiv IDs, ISBNs, addresses, reference files |
+| `lanti lib add WHAT…` | Add papers: PDFs, EPUBs, DOIs, arXiv IDs, ISBNs, addresses, reference files |
 | `lanti lib list` | List papers, by collection, tag, author, venue, date, reading status and more if you like |
 | `lanti lib search WORDS…` | Search titles, authors, editors, years, venues, publishers, tags and citation keys |
 | `lanti lib show KEY` | Everything about one paper |

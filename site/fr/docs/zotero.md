@@ -29,12 +29,12 @@ lanti lib import zotero
 | Marqueurs que vous avez ajoutés | Étiquettes |
 | Marqueurs automatiques | Le champ `keywords` dans le BibTeX |
 | Éléments associés | [Articles associés](/fr/docs/library/#related) |
-| Le PDF de l’article | `KEY.pdf` |
+| Le PDF ou l’EPUB de l’article | `KEY.pdf`, `KEY.epub` |
 | Autres PDF, EPUB, documents | Les pièces jointes de l’élément |
 | Vidéos, enregistrements, images, captures de pages web | Le dossier `assets/` de l’élément |
 | Fichiers liés | Copiés dans la bibliothèque |
 | Notes | Des fichiers Markdown dans `assets/` |
-| Surlignages, soulignements, notes, dessins et zones sur les PDF | Des annotations de Lanti, au même endroit et de la même couleur |
+| Surlignages, soulignements, notes, dessins et zones sur les PDF et les EPUB | Des annotations de Lanti, au même endroit et de la même couleur |
 | La page où vous en étiez | Vous reprenez à cette page |
 
 ## Ce qui n’est pas importé {#left-out}

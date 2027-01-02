@@ -18,6 +18,14 @@ Lanti kopiert das PDF und lässt dein Original, wo es ist.
 
 Dann stellt es fest, um welchen Artikel es sich handelt, und schlägt die Angaben nach. Bei PDFs von arXiv steht die Nummer auf der ersten Seite, die nimmt Lanti direkt. Die anderen gehen an den Erkennungsdienst von Zotero, der den Inhalt der ersten 5 Seiten bekommt. Das kannst du [abschalten](/de/docs/privacy/). Legst du viele PDFs auf einmal ab, kommt eines nach dem anderen dran. Beendest du Lanti vorher, fragt es nach und kann sich von selbst beenden, sobald alle fertig sind.
 
+## Ein Buch hinzufügen {#books}
+
+Zieh ein EPUB genauso hinein. Lanti liest, was das Buch über sich selbst sagt, und schlägt den Rest nach, wenn eine ISBN oder DOI dabei ist. Vom Text des Buchs wird nichts gesendet.
+
+Ein Eintrag kann ein PDF und ein EPUB haben. Ein Doppelklick öffnet das PDF.
+
+Bücher mit Kopierschutz (DRM) kannst du hinzufügen, aber Lanti kann sie nicht öffnen.
+
 ## Einen ganzen Ordner hinzufügen {#folder}
 
 Wähle „Datei › Ordner mit PDFs importieren …“ oder zieh den Ordner über das Fenster. Lanti sagt dir zuerst, wie viele PDFs es gefunden hat. Bestätigst du, kopiert es sie ins aktuelle Projekt, und die Ordner darin werden zu Sammlungen.
@@ -32,7 +40,7 @@ Füge sie in der Bibliothek ein, oder klicke auf „Hinzufügen …“ und gib 
 - arXiv-IDs wie `1706.03762` oder eine bestimmte Version: `1706.03762v7`
 - ISBNs
 - Adressen von DOIs und arXiv-Artikeln
-- Die Adresse eines PDFs
+- Die Adresse eines PDFs oder EPUBs
 
 Mit einer arXiv-ID kommt auch das PDF. Mit einer DOI kommen nur die Angaben: Das PDF ziehst du selbst auf den Eintrag.
 

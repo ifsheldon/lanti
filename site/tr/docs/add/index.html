@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Makale ekleme · Lanti</title>
-<meta name="description" content="PDF, DOI, arXiv kimliği, ISBN ve kaynakça dosyalarından ekleme; tanınmayan ve yinelenen makalelerde ne olduğu">
+<meta name="description" content="PDF, EPUB, DOI, arXiv kimliği, ISBN ve kaynakça dosyalarından ekleme; tanınmayan ve yinelenen makalelerde ne olduğu">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/add/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/add/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/add/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="tr_TR">
 <meta property="og:title" content="Makale ekleme">
-<meta property="og:description" content="PDF, DOI, arXiv kimliği, ISBN ve kaynakça dosyalarından ekleme; tanınmayan ve yinelenen makalelerde ne olduğu">
+<meta property="og:description" content="PDF, EPUB, DOI, arXiv kimliği, ISBN ve kaynakça dosyalarından ekleme; tanınmayan ve yinelenen makalelerde ne olduğu">
 <meta property="og:url" content="https://lanti.reify.ing/tr/docs/add/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -126,6 +126,10 @@
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-drag-dark.webp?v=65b61fe6"><img src="/pics/en-drag-light.webp?v=03f48832" alt="PDF sürüklerken pencere, dosyanın nereye ekleneceğini gösterir" width="2560" height="1600" loading="lazy"></picture>
 <p>Lanti PDF’yi kopyalar, özgün dosyanız olduğu yerde kalır.</p>
 <p>Ardından bunun hangi makale olduğunu saptar ve künye bilgilerini bulur. arXiv PDF’lerinin ilk sayfasında arXiv numarası basılıdır, doğrudan o kullanılır. Diğerleri için ilk 5 sayfanın içeriği Zotero’nun tanıma hizmetine gönderilir. Bunu <a href="/tr/docs/privacy/">kapatabilirsiniz</a>. Bir kerede çok sayıda PDF bırakırsanız sırayla işlenirler. İş bitmeden çıkmak isterseniz Lanti önce sorar; isterseniz hepsi bitince kendiliğinden kapanır.</p>
+<h2 id="books"><a href="#books">Kitap ekleyin</a></h2>
+<p>EPUB’u da aynı şekilde sürükleyin. Lanti, kitabın kendisi hakkında söylediklerini okur ve içinde ISBN veya DOI varsa kalanını bulur. Kitabın metninden hiçbir şey gönderilmez.</p>
+<p>Bir öğenin hem PDF’si hem EPUB’u olabilir. Çift tıklayınca PDF açılır.</p>
+<p>Kopya korumalı (DRM) kitaplar eklenebilir, ama Lanti onları açamaz.</p>
 <h2 id="folder"><a href="#folder">Bir klasörü topluca ekleyin</a></h2>
 <p>“Dosya › PDF klasörünü içe aktar…” komutunu seçin ya da klasörü pencerenin üzerine sürükleyin. Lanti önce kaç PDF bulduğunu söyler. Onayladığınızda PDF’leri geçerli projeye kopyalar, içerideki klasörler de koleksiyon olur.</p>
 <p>Klasörün kendisi olduğu gibi kalır, projeye dönüşmez. Bir klasörü bulunduğu yerde kullanmak için onu <a href="/tr/docs/library/#projects">proje olarak ekleyin</a>. Aynı klasörü sonra yeniden içe aktarırsanız yalnızca yeni olanlar eklenir.</p>
@@ -136,7 +140,7 @@
 <li>arXiv kimlikleri, örneğin <code>1706.03762</code>, ya da belirli bir sürüm: <code>1706.03762v7</code></li>
 <li>ISBN’ler</li>
 <li>DOI ve arXiv makalelerinin adresleri</li>
-<li>Bir PDF’nin adresi</li>
+<li>Bir PDF’nin veya EPUB’un adresi</li>
 </ul>
 <p>arXiv kimliğiyle PDF de gelir. DOI ile yalnızca künye bilgileri gelir: PDF’yi öğenin üzerine kendiniz sürükleyin.</p>
 <h2 id="files"><a href="#files">Kaynakça dosyalarını içe aktarın</a></h2>
@@ -179,6 +183,7 @@
 <aside><nav aria-label="Bu sayfada"><p>Bu sayfada</p>
 <ul>
 <li><a href="#pdf">PDF sürükleyin</a></li>
+<li><a href="#books">Kitap ekleyin</a></li>
 <li><a href="#folder">Bir klasörü topluca ekleyin</a></li>
 <li><a href="#identifiers">Kimlik veya adres yapıştırın</a></li>
 <li><a href="#files">Kaynakça dosyalarını içe aktarın</a></li>

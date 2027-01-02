@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>पेपर जोड़ना · Lanti</title>
-<meta name="description" content="PDF, DOI, arXiv ID, ISBN और संदर्भ फ़ाइलों से, और जो पेपर पहचाने न जाएँ या पहले से हों उनका क्या होता है">
+<meta name="description" content="PDF, EPUB, DOI, arXiv ID, ISBN और संदर्भ फ़ाइलों से, और जो पेपर पहचाने न जाएँ या पहले से हों उनका क्या होता है">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/add/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/add/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/add/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="hi_IN">
 <meta property="og:title" content="पेपर जोड़ना">
-<meta property="og:description" content="PDF, DOI, arXiv ID, ISBN और संदर्भ फ़ाइलों से, और जो पेपर पहचाने न जाएँ या पहले से हों उनका क्या होता है">
+<meta property="og:description" content="PDF, EPUB, DOI, arXiv ID, ISBN और संदर्भ फ़ाइलों से, और जो पेपर पहचाने न जाएँ या पहले से हों उनका क्या होता है">
 <meta property="og:url" content="https://lanti.reify.ing/hi/docs/add/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -125,6 +125,10 @@
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-drag-dark.webp?v=65b61fe6"><img src="/pics/en-drag-light.webp?v=03f48832" alt="PDF खींचते समय विंडो दिखाती है कि वह कहाँ जुड़ेगी" width="2560" height="1600" loading="lazy"></picture>
 <p>Lanti PDF की कॉपी बनाता है, और मूल फ़ाइल जहाँ है वहीं रहती है।</p>
 <p>फिर वह पता लगाता है कि यह कौन-सा पेपर है और उसका विवरण खोजता है। arXiv की PDF के पहले पेज पर उसका नंबर छपा होता है, इसलिए वही सीधे काम आ जाता है। बाकी PDF Zotero की पहचान सेवा के पास जाती हैं, जिसे पहले 5 पेजों की सामग्री मिलती है। आप <a href="/hi/docs/privacy/">इसे बंद कर सकते हैं</a>। एक साथ बहुत-सी PDF छोड़ने पर वे एक के बाद एक पूरी होती हैं। काम पूरा होने से पहले ऐप बंद करने पर Lanti पहले पूछता है, और चाहें तो सब पूरा होते ही खुद बंद हो जाता है।</p>
+<h2 id="books"><a href="#books">पुस्तक जोड़ें</a></h2>
+<p>EPUB को भी इसी तरह खींचकर छोड़ें। पुस्तक अपने बारे में जो बताती है, Lanti उसे पढ़ता है, और उसमें ISBN या DOI हो, तो बाकी जानकारी खोज लाता है। पुस्तक का टेक्स्ट कहीं नहीं भेजा जाता।</p>
+<p>एक आइटम में PDF और EPUB दोनों हो सकते हैं। डबल-क्लिक करने पर PDF खुलती है।</p>
+<p>कॉपी सुरक्षा (DRM) वाली पुस्तकें जोड़ी जा सकती हैं, पर Lanti उन्हें खोल नहीं सकता।</p>
 <h2 id="folder"><a href="#folder">पूरा फ़ोल्डर जोड़ें</a></h2>
 <p>“फ़ाइल › PDF का फ़ोल्डर आयात करें…” चुनें, या फ़ोल्डर को खींचकर विंडो पर छोड़ें। Lanti पहले बताता है कि कितनी PDF मिलीं। आपके हाँ कहने पर वह उन्हें मौजूदा प्रोजेक्ट में कॉपी करता है, और अंदर के फ़ोल्डर संग्रह बन जाते हैं।</p>
 <p>मूल फ़ोल्डर जैसा है वैसा ही रहता है और प्रोजेक्ट नहीं बनता। किसी फ़ोल्डर को उसकी अपनी जगह पर इस्तेमाल करना हो, तो <a href="/hi/docs/library/#projects">उसे प्रोजेक्ट के रूप में जोड़ें</a>। वही फ़ोल्डर बाद में दोबारा आयात करने पर सिर्फ़ नई चीज़ें जुड़ती हैं।</p>
@@ -135,7 +139,7 @@
 <li>arXiv ID, जैसे <code>1706.03762</code>, या कोई एक संस्करण: <code>1706.03762v7</code></li>
 <li>ISBN</li>
 <li>DOI और arXiv पेपरों के पते</li>
-<li>किसी PDF का पता</li>
+<li>किसी PDF या EPUB का पता</li>
 </ul>
 <p>arXiv ID से PDF भी आ जाती है। DOI से सिर्फ़ विवरण आता है: PDF को खुद खींचकर उस आइटम पर छोड़ें।</p>
 <h2 id="files"><a href="#files">संदर्भ फ़ाइलें आयात करें</a></h2>
@@ -178,6 +182,7 @@
 <aside><nav aria-label="इस पेज पर"><p>इस पेज पर</p>
 <ul>
 <li><a href="#pdf">PDF खींचकर छोड़ें</a></li>
+<li><a href="#books">पुस्तक जोड़ें</a></li>
 <li><a href="#folder">पूरा फ़ोल्डर जोड़ें</a></li>
 <li><a href="#identifiers">पहचान संख्या या पता पेस्ट करें</a></li>
 <li><a href="#files">संदर्भ फ़ाइलें आयात करें</a></li>

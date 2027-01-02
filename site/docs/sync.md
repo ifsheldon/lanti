@@ -18,10 +18,11 @@ PDFs of papers usually don’t belong in a public repository. Have Git ignore th
 lanti lib init --gitignore
 ```
 
-If you have a project already, add this line to `.gitignore`:
+If you have a project already, add these lines to `.gitignore`:
 
 ```
 /refs/**/*.pdf
+/refs/**/*.epub
 ```
 
 Whoever gets the repository can then run the command below. PDFs that came from the web are downloaded again from the same address and checked to be the same files:

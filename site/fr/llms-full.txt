@@ -133,12 +133,12 @@ lanti lib import zotero
 | Marqueurs que vous avez ajoutés | Étiquettes |
 | Marqueurs automatiques | Le champ `keywords` dans le BibTeX |
 | Éléments associés | [Articles associés](https://lanti.reify.ing/fr/docs/library/#related) |
-| Le PDF de l’article | `KEY.pdf` |
+| Le PDF ou l’EPUB de l’article | `KEY.pdf`, `KEY.epub` |
 | Autres PDF, EPUB, documents | Les pièces jointes de l’élément |
 | Vidéos, enregistrements, images, captures de pages web | Le dossier `assets/` de l’élément |
 | Fichiers liés | Copiés dans la bibliothèque |
 | Notes | Des fichiers Markdown dans `assets/` |
-| Surlignages, soulignements, notes, dessins et zones sur les PDF | Des annotations de Lanti, au même endroit et de la même couleur |
+| Surlignages, soulignements, notes, dessins et zones sur les PDF et les EPUB | Des annotations de Lanti, au même endroit et de la même couleur |
 | La page où vous en étiez | Vous reprenez à cette page |
 
 ### Ce qui n’est pas importé
@@ -172,6 +172,14 @@ Lanti copie le PDF et laisse l’original où il est.
 
 Il identifie ensuite l’article et cherche ses informations. Les PDF d’arXiv portent leur numéro sur la première page : c’est lui qui est utilisé directement. Les autres passent par le service de reconnaissance de Zotero, qui reçoit le contenu des 5 premières pages. Vous pouvez [désactiver cela](https://lanti.reify.ing/fr/docs/privacy/). Si vous déposez beaucoup de PDF à la fois, ils sont traités l’un après l’autre. Si vous quittez avant la fin, Lanti vous demande d’abord confirmation, et peut quitter tout seul une fois le travail terminé.
 
+### Ajouter un livre
+
+Glissez un EPUB de la même façon. Lanti lit ce que le livre dit de lui-même et, s’il y trouve un ISBN ou un DOI, cherche le reste. Rien du texte du livre n’est envoyé.
+
+Un élément peut avoir à la fois un PDF et un EPUB. Un double-clic ouvre le PDF.
+
+Les livres protégés contre la copie (DRM) peuvent être ajoutés, mais Lanti ne peut pas les ouvrir.
+
 ### Ajouter un dossier entier
 
 Choisissez « Fichier › Importer un dossier de PDF… », ou glissez le dossier sur la fenêtre. Lanti vous dit d’abord combien de PDF il a trouvés. Quand vous confirmez, il les copie dans le projet en cours, et les dossiers qu’il contient deviennent des collections.
@@ -186,7 +194,7 @@ Collez-le dans la bibliothèque, ou cliquez sur « Ajouter… » et saisissez-
 - les identifiants arXiv, comme `1706.03762`, ou une version précise : `1706.03762v7`
 - les ISBN
 - les adresses de DOI et d’articles arXiv
-- l’adresse d’un PDF
+- l’adresse d’un PDF ou d’un EPUB
 
 Un identifiant arXiv apporte aussi le PDF. Un DOI n’apporte que les informations : glissez vous-même le PDF sur l’élément.
 
@@ -347,7 +355,7 @@ Les filtres restent affichés au-dessus de la liste. Cliquez sur l’un d’eux 
 
 ### Ce que contient un article
 
-L’icône devant un titre indique ce que c’est : un article de revue, une prépublication, un livre, une page web, etc. Laissez le pointeur dessus pour lire le type. Un trombone au bout de la ligne signifie qu’il y a un PDF. S’il est pâle, le PDF n’est pas sur cet ordinateur.
+L’icône devant un titre indique ce que c’est : un article de revue, une prépublication, un livre, une page web, etc. Laissez le pointeur dessus pour lire le type. Un trombone au bout de la ligne signifie qu’il y a un PDF ou un EPUB. S’il est pâle, le fichier n’est pas sur cet ordinateur.
 
 Cliquez sur la flèche devant un article pour voir en dessous ses PDF, ses notes et ses autres fichiers, et sur la flèche devant un PDF pour voir vos annotations. Sélectionnez l’un d’eux pour en voir les détails à droite, ou double-cliquez dessus pour l’ouvrir.
 
@@ -421,6 +429,14 @@ Cliquez sur une annotation pour changer sa couleur, écrire un commentaire ou la
 
 Les annotations sont enregistrées à côté de l’article, dans `annotation.jsonc`. Le format est décrit dans [Le dossier du projet](https://lanti.reify.ing/fr/docs/files/#annotations).
 
+### Livres
+
+Les livres EPUB s’ouvrent dans la même fenêtre, avec la même étagère de lecture, la même barre latérale et la même recherche. Cliquez sur « Aa » dans la barre d’outils pour régler la taille du texte, sa police et les marges.
+
+Vous pouvez surligner, souligner, barrer et ajouter des notes. Vos annotations restent avec leurs mots quand les pages changent. « Fichier › Exporter › PDF avec annotations… » enregistre le livre en PDF, avec vos annotations sur les pages.
+
+Le dessin et les mesures sont réservés aux PDF. Le texte vertical n’est pas encore pris en charge, et les formules sont écrites sur une ligne.
+
 ### Annotations déjà présentes dans un PDF
 
 Ce que d’autres ont marqué dans un PDF s’affiche normalement, mais ne peut pas être modifié. Pour travailler dessus, appuyez sur ⇧⌘P (Ctrl+Shift+P) pour ouvrir « Toutes les commandes » et lancez « Copier les annotations du PDF dans la bibliothèque ».
@@ -437,7 +453,7 @@ Les annotations que vous avez déjà sont ignorées, jamais ajoutées en double,
 
 Laissez le pointeur sur une citation, ou sur un lien vers une figure, un tableau, une équation ou une section, et Lanti l’affiche sur place. Pour une citation, c’est l’entrée correspondante de la bibliographie. Cliquez sur le lien pour y aller.
 
-Cela fonctionne avec les PDF qui contiennent de tels liens. Si un article n’en a pas, rien ne s’affiche.
+Cela fonctionne avec les PDF et les EPUB qui contiennent de tels liens. Si un article n’en a pas, rien ne s’affiche.
 
 ### Vue partagée et fenêtres
 
@@ -708,7 +724,7 @@ Votre manuscrit et votre code peuvent aussi être dans le dossier du projet. Lan
 | Fichier | Contenu | Puis-je le modifier ? |
 |---|---|---|
 | `lanti.toml` | Le nom du projet, son style de citation et d’autres réglages | Oui |
-| `KEY.pdf` | L’article | Mieux vaut éviter : les annotations ne seraient plus au bon endroit |
+| `KEY.pdf`, `KEY.epub` | L’article | Mieux vaut éviter : les annotations ne seraient plus au bon endroit |
 | `ref.bib` | Une entrée BibTeX | Oui |
 | `metadata.toml` | Étiquettes et date d’ajout | Oui |
 | `annotation.jsonc` | Annotations | Oui |
@@ -785,6 +801,7 @@ Chaque annotation est sur sa propre ligne : Git montre ainsi laquelle a été a
 
 - `quote` est le texte marqué, `comment` le commentaire qui l’accompagne, et `by` l’auteur de l’annotation.
 - Les positions, comme `quads`, sont dans les coordonnées du PDF. Pour ajouter une annotation, [`lanti annotate`](https://lanti.reify.ing/fr/docs/agents/#annotate) est plus simple, car la commande calcule la position pour vous.
+- Dans un livre, `chapter` et `at` remplacent `page` et `quads` : le chapitre où se trouve l’annotation, et les caractères concernés.
 - Vous pouvez écrire des commentaires avec `//`. Ceux qui sont seuls sur leur ligne sont conservés.
 
 Pour voir le format complet de l’un de ces fichiers, exécutez par exemple :
@@ -832,10 +849,11 @@ Les PDF des articles n’ont en général pas leur place dans un dépôt public.
 lanti lib init --gitignore
 ```
 
-Si vous avez déjà un projet, ajoutez cette ligne à `.gitignore` :
+Si vous avez déjà un projet, ajoutez ces lignes à `.gitignore` :
 
 ```
 /refs/**/*.pdf
+/refs/**/*.epub
 ```
 
 La personne qui récupère le dépôt peut alors exécuter la commande ci-dessous. Les PDF venus du web sont téléchargés à nouveau depuis la même adresse, et Lanti vérifie que ce sont bien les mêmes fichiers :
@@ -956,7 +974,7 @@ Les commandes que vous exécutez dans ce dossier, ou n’importe où en dessous,
 
 | Commande | Ce qu’elle fait |
 |---|---|
-| `lanti lib add QUOI…` | Ajouter des articles : PDF, DOI, identifiants arXiv, ISBN, adresses, fichiers de références |
+| `lanti lib add QUOI…` | Ajouter des articles : PDF, EPUB, DOI, identifiants arXiv, ISBN, adresses, fichiers de références |
 | `lanti lib list` | Lister les articles, au besoin par collection, étiquette, auteur, revue ou colloque, date, état de lecture, etc. |
 | `lanti lib search MOTS…` | Chercher dans les titres, auteurs, éditeurs scientifiques, années, revues et colloques, maisons d’édition, étiquettes et clés de citation |
 | `lanti lib show KEY` | Tout sur un article |

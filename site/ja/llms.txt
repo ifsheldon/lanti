@@ -13,7 +13,7 @@ Lanti自体にAI機能はなく、アカウントも必要ありません。中�
 
 ## 基本の使い方
 
-- [論文を追加する](https://lanti.reify.ing/ja/docs/add.md): PDF、DOI、arXiv ID、ISBN、文献ファイルからの追加と、認識できない論文や重複の扱い
+- [論文を追加する](https://lanti.reify.ing/ja/docs/add.md): PDF、EPUB、DOI、arXiv ID、ISBN、文献ファイルからの追加と、認識できない論文や重複の扱い
 - [ブラウザから保存する](https://lanti.reify.ing/ja/docs/browser.md): 見ている論文をライブラリに入れる、Chrome、Edge、Safari、Firefox用の拡張機能
 - [ライブラリを整理する](https://lanti.reify.ing/ja/docs/library.md): コレクション、タグ、検索、列、複数のプロジェクト、リンクとコピーの違い
 - [論文を読む、注釈を付ける](https://lanti.reify.ing/ja/docs/read.md): リーディングリスト、ハイライトとノート、分割表示とウインドウ、ページの色、ほかのPDFソフトとの注釈のやり取り

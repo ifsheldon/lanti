@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Добавление статей · Lanti</title>
-<meta name="description" content="Из PDF, по DOI, идентификаторам arXiv и ISBN, из библиографических файлов, а также что происходит с нераспознанными статьями и дубликатами">
+<meta name="description" content="Из PDF и EPUB, по DOI, идентификаторам arXiv и ISBN, из библиографических файлов, а также что происходит с нераспознанными статьями и дубликатами">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/add/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/add/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/add/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="ru_RU">
 <meta property="og:title" content="Добавление статей">
-<meta property="og:description" content="Из PDF, по DOI, идентификаторам arXiv и ISBN, из библиографических файлов, а также что происходит с нераспознанными статьями и дубликатами">
+<meta property="og:description" content="Из PDF и EPUB, по DOI, идентификаторам arXiv и ISBN, из библиографических файлов, а также что происходит с нераспознанными статьями и дубликатами">
 <meta property="og:url" content="https://lanti.reify.ing/ru/docs/add/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -126,6 +126,10 @@
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-drag-dark.webp?v=65b61fe6"><img src="/pics/en-drag-light.webp?v=03f48832" alt="PDF перетаскивают в окно, и оно показывает, куда он будет добавлен" width="2560" height="1600" loading="lazy"></picture>
 <p>Lanti копирует PDF, а исходный файл остаётся на своём месте.</p>
 <p>Затем Lanti определяет, что это за статья, и ищет сведения о ней. У PDF из arXiv номер напечатан на первой странице, поэтому используется он. Остальные отправляются в службу распознавания Zotero: она получает содержимое первых 5 страниц. Это можно <a href="/ru/docs/privacy/">отключить</a>. Если перетащить сразу много PDF, они обрабатываются по очереди. Если завершить работу раньше времени, Lanti сначала переспросит и сможет закрыться сам, когда всё будет готово.</p>
+<h2 id="books"><a href="#books">Добавить книгу</a></h2>
+<p>EPUB перетаскивается точно так же. Lanti читает, что книга сообщает о себе сама, и, если там есть ISBN или DOI, находит остальное. Текст книги никуда не отправляется.</p>
+<p>У записи могут быть и PDF, и EPUB. Двойной щелчок открывает PDF.</p>
+<p>Книги с защитой от копирования (DRM) можно добавить, но открыть их Lanti не может.</p>
 <h2 id="folder"><a href="#folder">Добавить целую папку</a></h2>
 <p>Выберите «Файл › Импортировать папку с PDF…» или перетащите папку в окно. Lanti сначала скажет, сколько PDF нашлось. После подтверждения он скопирует их в текущий проект, а вложенные папки станут коллекциями.</p>
 <p>Сама папка останется как есть и проектом не станет. Чтобы работать с папкой там, где она лежит, <a href="/ru/docs/library/#projects">добавьте её как проект</a>. Если позже импортировать ту же папку ещё раз, добавится только новое.</p>
@@ -136,7 +140,7 @@
 <li>идентификаторы arXiv, например <code>1706.03762</code>, или конкретную версию: <code>1706.03762v7</code></li>
 <li>ISBN</li>
 <li>адреса DOI и статей arXiv</li>
-<li>адрес PDF</li>
+<li>адрес PDF или EPUB</li>
 </ul>
 <p>По идентификатору arXiv загружается и PDF. По DOI находятся только сведения: PDF перетащите на запись сами.</p>
 <h2 id="files"><a href="#files">Импортировать библиографические файлы</a></h2>
@@ -179,6 +183,7 @@
 <aside><nav aria-label="На этой странице"><p>На этой странице</p>
 <ul>
 <li><a href="#pdf">Перетащить PDF</a></li>
+<li><a href="#books">Добавить книгу</a></li>
 <li><a href="#folder">Добавить целую папку</a></li>
 <li><a href="#identifiers">Вставить идентификатор или адрес</a></li>
 <li><a href="#files">Импортировать библиографические файлы</a></li>

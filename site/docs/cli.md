@@ -17,7 +17,7 @@ Commands you run in this folder, or anywhere below it, now use this project, muc
 
 | Command | What it does |
 |---|---|
-| `lanti lib add WHAT…` | Add papers: PDFs, DOIs, arXiv IDs, ISBNs, addresses, reference files |
+| `lanti lib add WHAT…` | Add papers: PDFs, EPUBs, DOIs, arXiv IDs, ISBNs, addresses, reference files |
 | `lanti lib list` | List papers, by collection, tag, author, venue, date, reading status and more if you like |
 | `lanti lib search WORDS…` | Search titles, authors, editors, years, venues, publishers, tags and citation keys |
 | `lanti lib show KEY` | Everything about one paper |

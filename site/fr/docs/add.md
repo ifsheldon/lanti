@@ -18,6 +18,14 @@ Lanti copie le PDF et laisse l’original où il est.
 
 Il identifie ensuite l’article et cherche ses informations. Les PDF d’arXiv portent leur numéro sur la première page : c’est lui qui est utilisé directement. Les autres passent par le service de reconnaissance de Zotero, qui reçoit le contenu des 5 premières pages. Vous pouvez [désactiver cela](/fr/docs/privacy/). Si vous déposez beaucoup de PDF à la fois, ils sont traités l’un après l’autre. Si vous quittez avant la fin, Lanti vous demande d’abord confirmation, et peut quitter tout seul une fois le travail terminé.
 
+## Ajouter un livre {#books}
+
+Glissez un EPUB de la même façon. Lanti lit ce que le livre dit de lui-même et, s’il y trouve un ISBN ou un DOI, cherche le reste. Rien du texte du livre n’est envoyé.
+
+Un élément peut avoir à la fois un PDF et un EPUB. Un double-clic ouvre le PDF.
+
+Les livres protégés contre la copie (DRM) peuvent être ajoutés, mais Lanti ne peut pas les ouvrir.
+
 ## Ajouter un dossier entier {#folder}
 
 Choisissez « Fichier › Importer un dossier de PDF… », ou glissez le dossier sur la fenêtre. Lanti vous dit d’abord combien de PDF il a trouvés. Quand vous confirmez, il les copie dans le projet en cours, et les dossiers qu’il contient deviennent des collections.
@@ -32,7 +40,7 @@ Collez-le dans la bibliothèque, ou cliquez sur « Ajouter… » et saisissez-
 - les identifiants arXiv, comme `1706.03762`, ou une version précise : `1706.03762v7`
 - les ISBN
 - les adresses de DOI et d’articles arXiv
-- l’adresse d’un PDF
+- l’adresse d’un PDF ou d’un EPUB
 
 Un identifiant arXiv apporte aussi le PDF. Un DOI n’apporte que les informations : glissez vous-même le PDF sur l’élément.
 

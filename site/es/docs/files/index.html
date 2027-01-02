@@ -134,7 +134,7 @@
 <thead><tr><th>Archivo</th><th>Qué contiene</th><th>¿Puedo editarlo?</th></tr></thead>
 <tbody>
 <tr><td><code>lanti.toml</code></td><td>El nombre del proyecto, su estilo de cita y otros ajustes</td><td>Sí</td></tr>
-<tr><td><code>KEY.pdf</code></td><td>El artículo</td><td>Mejor no: las anotaciones dejarían de estar en su sitio</td></tr>
+<tr><td><code>KEY.pdf</code>, <code>KEY.epub</code></td><td>El artículo</td><td>Mejor no: las anotaciones dejarían de estar en su sitio</td></tr>
 <tr><td><code>ref.bib</code></td><td>Una entrada de BibTeX</td><td>Sí</td></tr>
 <tr><td><code>metadata.toml</code></td><td>Etiquetas y cuándo se añadió</td><td>Sí</td></tr>
 <tr><td><code>annotation.jsonc</code></td><td>Anotaciones</td><td>Sí</td></tr>
@@ -187,6 +187,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li><code>quote</code> es el texto marcado; <code>comment</code>, su comentario, y <code>by</code>, quién la añadió.</li>
 <li>Las posiciones, como <code>quads</code>, usan las coordenadas propias del PDF. Para añadir una anotación es más fácil usar <a href="/es/docs/agents/#annotate"><code>lanti annotate</code></a>, que calcula la posición por ti.</li>
+<li>En un libro, <code>chapter</code> y <code>at</code> sustituyen a <code>page</code> y <code>quads</code>: en qué capítulo está la anotación y en qué caracteres.</li>
 <li>Puedes escribir comentarios con <code>//</code>. Los que ocupan una línea entera se conservan.</li>
 </ul>
 <p>Para ver el formato completo de cualquiera de estos archivos, ejecuta, por ejemplo:</p>

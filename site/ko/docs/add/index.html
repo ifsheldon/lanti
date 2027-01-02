@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>논문 추가하기 · Lanti</title>
-<meta name="description" content="PDF, DOI, arXiv ID, ISBN, 참고문헌 파일로 추가하는 방법과 인식되지 않거나 중복된 논문의 처리">
+<meta name="description" content="PDF, EPUB, DOI, arXiv ID, ISBN, 참고문헌 파일로 추가하는 방법과 인식되지 않거나 중복된 논문의 처리">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/add/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/add/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/add/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="논문 추가하기">
-<meta property="og:description" content="PDF, DOI, arXiv ID, ISBN, 참고문헌 파일로 추가하는 방법과 인식되지 않거나 중복된 논문의 처리">
+<meta property="og:description" content="PDF, EPUB, DOI, arXiv ID, ISBN, 참고문헌 파일로 추가하는 방법과 인식되지 않거나 중복된 논문의 처리">
 <meta property="og:url" content="https://lanti.reify.ing/ko/docs/add/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -125,6 +125,10 @@
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-drag-dark.webp?v=65b61fe6"><img src="/pics/en-drag-light.webp?v=03f48832" alt="PDF를 끌어오는 모습: 어디에 추가될지 창에 표시됨" width="2560" height="1600" loading="lazy"></picture>
 <p>Lanti는 PDF를 복사하며, 원본은 있던 곳에 그대로 둡니다.</p>
 <p>그런 다음 어떤 논문인지 알아내고 세부 정보를 조회합니다. arXiv의 PDF는 첫 페이지에 번호가 인쇄되어 있어 그 번호를 바로 씁니다. 나머지는 앞 5페이지의 내용을 Zotero의 인식 서비스로 보냅니다. 이 기능은 <a href="/ko/docs/privacy/">끌 수 있습니다</a>. PDF를 한꺼번에 많이 놓으면 하나씩 차례로 처리합니다. 끝나기 전에 종료하려고 하면 Lanti가 먼저 묻고, 모두 끝난 뒤 자동으로 종료할 수도 있습니다.</p>
+<h2 id="books"><a href="#books">책 추가하기</a></h2>
+<p>EPUB도 똑같이 끌어다 놓으면 됩니다. Lanti는 먼저 책에 적힌 제목, 저자 같은 정보를 읽고, ISBN이나 DOI가 있으면 나머지를 찾아옵니다. 책의 본문은 전송하지 않습니다.</p>
+<p>한 항목에 PDF와 EPUB을 모두 넣을 수 있습니다. 두 번 클릭하면 PDF가 열립니다.</p>
+<p>복제 방지(DRM)가 걸린 책은 추가할 수는 있지만 열 수는 없습니다.</p>
 <h2 id="folder"><a href="#folder">폴더째 추가하기</a></h2>
 <p>“파일 › PDF 폴더 가져오기…”를 선택하거나 폴더를 창 위로 끌어오세요. 먼저 PDF를 몇 개 찾았는지 알려 줍니다. 확인하면 PDF를 현재 프로젝트에 복사하고, 안에 있는 폴더는 컬렉션이 됩니다.</p>
 <p>원래 폴더는 그대로 남으며 프로젝트가 되지 않습니다. 폴더를 있는 자리에서 그대로 쓰려면 <a href="/ko/docs/library/#projects">프로젝트로 추가</a>하세요. 나중에 같은 폴더를 다시 가져오면 새로 생긴 것만 추가됩니다.</p>
@@ -135,7 +139,7 @@
 <li>arXiv ID. 예: <code>1706.03762</code>, 특정 버전은 <code>1706.03762v7</code></li>
 <li>ISBN</li>
 <li>DOI와 arXiv 논문의 주소</li>
-<li>PDF의 주소</li>
+<li>PDF나 EPUB의 주소</li>
 </ul>
 <p>arXiv ID로 추가하면 PDF도 받습니다. DOI로 추가하면 세부 정보만 가져오므로 PDF는 직접 항목 위에 끌어다 놓으세요.</p>
 <h2 id="files"><a href="#files">참고문헌 파일 가져오기</a></h2>
@@ -178,6 +182,7 @@
 <aside><nav aria-label="이 페이지의 내용"><p>이 페이지의 내용</p>
 <ul>
 <li><a href="#pdf">PDF 끌어다 놓기</a></li>
+<li><a href="#books">책 추가하기</a></li>
 <li><a href="#folder">폴더째 추가하기</a></li>
 <li><a href="#identifiers">식별 번호나 주소 붙여넣기</a></li>
 <li><a href="#files">참고문헌 파일 가져오기</a></li>

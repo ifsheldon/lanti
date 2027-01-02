@@ -120,8 +120,9 @@
 <p>PDFと自分で追加したファイルを除けば、Lantiが書き込むものはすべてテキストです。注釈もBibTeXのフィールドも1件ごとに1行なので、何が変わったかがひと目でわかり、マージしてもめったに衝突しません。</p>
 <p>論文のPDFは、普通は公開リポジトリに入れるべきではありません。プロジェクトを作るときに、GitがPDFを無視するように設定しましょう：</p>
 <pre class="run"><code>lanti lib init --gitignore</code></pre>
-<p>すでにプロジェクトがある場合は、次の行を<code>.gitignore</code>に追加します：</p>
-<pre><code>/refs/**/*.pdf</code></pre>
+<p>すでにプロジェクトがある場合は、次の2行を<code>.gitignore</code>に追加します：</p>
+<pre><code>/refs/**/*.pdf
+/refs/**/*.epub</code></pre>
 <p>リポジトリを受け取った人は、次のコマンドを実行します。ネットから入手したPDFは、同じアドレスからもう一度ダウンロードされ、同じファイルかどうかも確認されます：</p>
 <pre class="run"><code>lanti lib fetch</code></pre>
 <p>自分でドラッグして追加したPDFにはアドレスがないので、別の方法で渡してください。</p>

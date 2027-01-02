@@ -18,10 +18,11 @@ Les PDF des articles n’ont en général pas leur place dans un dépôt public.
 lanti lib init --gitignore
 ```
 
-Si vous avez déjà un projet, ajoutez cette ligne à `.gitignore` :
+Si vous avez déjà un projet, ajoutez ces lignes à `.gitignore` :
 
 ```
 /refs/**/*.pdf
+/refs/**/*.epub
 ```
 
 La personne qui récupère le dépôt peut alors exécuter la commande ci-dessous. Les PDF venus du web sont téléchargés à nouveau depuis la même adresse, et Lanti vérifie que ce sont bien les mêmes fichiers :

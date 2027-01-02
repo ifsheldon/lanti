@@ -18,6 +18,14 @@ Lanti menyalin PDF-nya dan membiarkan file asli di tempatnya.
 
 Setelah itu, Lanti mencari tahu makalah apa ini dan mencarikan detailnya. PDF dari arXiv memuat nomornya di halaman pertama, jadi nomor itu langsung dipakai. Untuk PDF lainnya, isi 5 halaman pertamanya dikirim ke layanan pengenalan Zotero. Anda dapat [menonaktifkannya](/id/docs/privacy/). Jika Anda menyeret banyak PDF sekaligus, semuanya diproses satu per satu. Jika Anda keluar sebelum selesai, Lanti bertanya dulu, dan dapat keluar sendiri setelah semuanya selesai.
 
+## Tambahkan buku {#books}
+
+Seret EPUB dengan cara yang sama. Lanti membaca keterangan yang ada di dalam buku itu, lalu mencari selebihnya jika ada ISBN atau DOI. Isi buku tidak dikirim sama sekali.
+
+Satu item bisa memiliki PDF sekaligus EPUB. Klik dua kali membuka PDF-nya.
+
+Buku dengan perlindungan salinan (DRM) bisa ditambahkan, tetapi Lanti tidak dapat membukanya.
+
 ## Tambahkan satu folder penuh {#folder}
 
 Pilih “File › Impor folder berisi PDF…”, atau seret foldernya ke atas jendela. Lanti memberi tahu dulu berapa PDF yang ditemukan. Setelah Anda menyetujui, Lanti menyalin semuanya ke proyek saat ini, dan folder di dalamnya menjadi koleksi.
@@ -32,7 +40,7 @@ Tempelkan di pustaka, atau klik “Tambah…” lalu ketikkan. Lanti memahami:
 - ID arXiv, misalnya `1706.03762`, atau versi tertentu: `1706.03762v7`
 - ISBN
 - Alamat web DOI dan makalah arXiv
-- Alamat web PDF
+- Alamat web PDF atau EPUB
 
 Dengan ID arXiv, PDF-nya ikut diunduh. Dengan DOI, hanya detailnya yang didapat: seret sendiri PDF-nya ke item tersebut.
 

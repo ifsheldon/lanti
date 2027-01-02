@@ -29,12 +29,12 @@ lanti lib import zotero
 | 직접 추가한 태그 | 태그 |
 | 자동 태그 | BibTeX의 `keywords` 필드 |
 | 관련 항목 | [관련 논문](/ko/docs/library/#related) |
-| 논문 PDF | `KEY.pdf` |
+| 논문의 PDF나 EPUB | `KEY.pdf`, `KEY.epub` |
 | 다른 PDF, EPUB, 문서 | 항목의 첨부 파일 |
 | 동영상, 녹음, 이미지, 웹 스냅샷 | 항목의 `assets/` 폴더 |
 | 링크된 파일 | 복사해 넣습니다 |
 | 메모 | `assets/`의 Markdown 파일 |
-| PDF의 하이라이트, 밑줄, 메모, 그림, 영역 | 같은 위치, 같은 색상의 Lanti 주석 |
+| PDF와 EPUB의 하이라이트, 밑줄, 메모, 그림, 영역 | 같은 위치, 같은 색상의 Lanti 주석 |
 | 읽던 페이지 | 그 페이지부터 이어서 읽습니다 |
 
 ## 가져오지 않는 것 {#left-out}

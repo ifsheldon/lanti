@@ -24,7 +24,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 
 **The library**
 
-- Add a paper by dropping its PDF on the window, or by pasting a DOI, an arXiv id, an ISBN or a link. Its bibliographic data is looked up, and an arXiv paper's PDF is downloaded.
+- Add a paper or a book by dropping its PDF or EPUB on the window, or by pasting a DOI, an arXiv id, an ISBN or a link. Its bibliographic data is looked up, and an arXiv paper's PDF is downloaded.
 - Import reference files: BibTeX, RIS, EndNote, CSL JSON, MARC and the other formats Zotero reads.
 - Save a paper from its page in Chrome, Edge, Safari or Firefox, after you confirm where it goes. Get the extension from the [Chrome Web Store](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip) or [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok); Safari's comes with the macOS app. Firefox's isn't in the store yet; [build it yourself](site/docs/browser.md#install) until then.
 - Sort papers into collections, which are ordinary subfolders, and tag them. A paper can be in several collections and is still one paper. Search by title, author, venue or tag; Chinese also matches by pinyin.
@@ -39,6 +39,7 @@ Your papers stay yours. Each project is a folder of your own, and each paper in 
 - Highlights, notes, boxes, text and handwriting on a library paper are saved beside it in a text file. The PDF itself is never changed.
 - The reading shelf keeps the papers you are reading, the page you stopped at and what to read next.
 - Drag a tab out to give it a window of its own. A paper open in two windows shows the same marks in both.
+- Books in EPUB open in the same window: set the size of their text and its typeface, highlight and add notes.
 - Exchange annotations with other PDF programs as XFDF, or export a copy of the paper with them on its pages.
 - Writing in LaTeX, jump from a line in your editor to its place in the PDF and back, with SyncTeX.
 - Any other PDF opens in a full reader and editor: tabs, search, text recognition for scans, editing of text and pages, forms, signatures, measuring, and two versions laid over each other.
@@ -100,7 +101,7 @@ With [Nix](https://nixos.org) (flakes), `nix build` makes the app and the comman
 ## The command line
 
 ```sh
-lanti lib init --gitignore                              # make this folder a project; leave PDFs out of git
+lanti lib init --gitignore                              # make this folder a project; leave PDFs and EPUBs out of git
 lanti lib add arXiv:1706.03762v7 --collection transformers
 lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib   # DOIs, PDFs, reference files
 lanti lib list

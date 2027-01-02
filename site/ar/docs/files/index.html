@@ -134,7 +134,7 @@
 <thead><tr><th>الملف</th><th>ما فيه</th><th>هل يمكنني تحريره؟</th></tr></thead>
 <tbody>
 <tr><td><code>lanti.toml</code></td><td>اسم المشروع ونمط الاستشهاد وإعدادات أخرى</td><td>نعم</td></tr>
-<tr><td><code>KEY.pdf</code></td><td>الورقة</td><td>يُفضَّل ألا تفعل: لن تبقى التعليقات التوضيحية في مواضعها الصحيحة</td></tr>
+<tr><td><code>KEY.pdf</code> أو <code>KEY.epub</code></td><td>الورقة</td><td>يُفضَّل ألا تفعل: لن تبقى التعليقات التوضيحية في مواضعها الصحيحة</td></tr>
 <tr><td><code>ref.bib</code></td><td>مدخل BibTeX واحد</td><td>نعم</td></tr>
 <tr><td><code>metadata.toml</code></td><td>الوسوم وتاريخ الإضافة</td><td>نعم</td></tr>
 <tr><td><code>annotation.jsonc</code></td><td>التعليقات التوضيحية</td><td>نعم</td></tr>
@@ -187,6 +187,7 @@ added = 2026-12-22T13:32:53Z</code></pre>
 <ul>
 <li>الحقل <code>quote</code> هو النص المعلَّم، و<code>comment</code> هو التعليق عليه، و<code>by</code> هو من أضافه.</li>
 <li>المواضع، مثل <code>quads</code>، بإحداثيات ملف PDF نفسه. ولإضافة تعليق توضيحي، استخدام <a href="/ar/docs/agents/#annotate"><code>lanti annotate</code></a> أسهل، لأنه يحسب الموضع عنك.</li>
+<li>في الكتب يحل <code>chapter</code> و<code>at</code> محل <code>page</code> و<code>quads</code>: في أي فصل يقع التعليق، وعلى أي حروف منه.</li>
 <li>يمكنك كتابة تعليقات تبدأ بـ <code>//</code>. ويُحتفظ بما كان منها في سطر مستقل.</li>
 </ul>
 <p>ولمعرفة الصيغة الكاملة لأي من هذه الملفات، شغّل مثلًا:</p>

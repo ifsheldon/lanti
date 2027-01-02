@@ -120,8 +120,9 @@
 <p>A parte i PDF e i file che aggiungi tu, tutto ciò che Lanti scrive è testo. Ogni annotazione e ogni campo BibTeX ha la sua riga, quindi vedi a colpo d’occhio che cosa è cambiato, e i merge vanno raramente in conflitto.</p>
 <p>Di solito i PDF degli articoli non devono stare in un repository pubblico. Quando crei un progetto, fai in modo che Git li ignori:</p>
 <pre class="run"><code>lanti lib init --gitignore</code></pre>
-<p>Se hai già un progetto, aggiungi questa riga a <code>.gitignore</code>:</p>
-<pre><code>/refs/**/*.pdf</code></pre>
+<p>Se hai già un progetto, aggiungi queste righe a <code>.gitignore</code>:</p>
+<pre><code>/refs/**/*.pdf
+/refs/**/*.epub</code></pre>
 <p>Chi riceve il repository può poi eseguire il comando qui sotto. I PDF che venivano dal web vengono scaricati di nuovo dallo stesso indirizzo, e Lanti controlla che siano gli stessi file:</p>
 <pre class="run"><code>lanti lib fetch</code></pre>
 <p>I PDF che hai trascinato tu non hanno un indirizzo, quindi mandali in un altro modo.</p>

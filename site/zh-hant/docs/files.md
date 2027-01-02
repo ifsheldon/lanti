@@ -28,7 +28,7 @@ my-research/
 | 檔案 | 內容 | 可以自己改嗎？ |
 |---|---|---|
 | `lanti.toml` | 專案的名稱、引文樣式和其他設定 | 可以 |
-| `KEY.pdf` | 論文 | 最好不要，標注的位置會對不上 |
+| `KEY.pdf`、`KEY.epub` | 論文 | 最好不要，標注的位置會對不上 |
 | `ref.bib` | 一個 BibTeX 條目 | 可以 |
 | `metadata.toml` | 標籤和加入時間 | 可以 |
 | `annotation.jsonc` | 標注 | 可以 |
@@ -105,6 +105,7 @@ added = 2026-12-22T13:32:53Z
 
 - `quote` 是標出的原文，`comment` 是對它的評論，`by` 是誰加的。
 - `quads` 這類位置用的是 PDF 自己的座標。要加入標注，用 [`lanti annotate`](/zh-hant/docs/agents/#annotate) 比較簡單，它會幫你算好位置。
+- 書上的標注不寫 `page` 和 `quads`，而是寫 `chapter` 和 `at`：在第幾章，是其中的第幾個字到第幾個字。
 - 可以寫 `//` 註解，自成一行的會保留。
 
 想看這些檔案的完整格式，可以執行指令，例如：

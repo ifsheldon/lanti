@@ -13,7 +13,7 @@ Seluruh dokumentasi dalam satu file: [llms-full.txt](https://lanti.reify.ing/id/
 
 ## Menggunakan Lanti
 
-- [Menambahkan makalah](https://lanti.reify.ing/id/docs/add.md): dari PDF, DOI, ID arXiv, ISBN, dan file referensi, serta apa yang terjadi pada makalah yang tidak dikenali dan duplikat
+- [Menambahkan makalah](https://lanti.reify.ing/id/docs/add.md): dari PDF, EPUB, DOI, ID arXiv, ISBN, dan file referensi, serta apa yang terjadi pada makalah yang tidak dikenali dan duplikat
 - [Menyimpan dari browser](https://lanti.reify.ing/id/docs/browser.md): ekstensi Chrome, Edge, Safari, dan Firefox yang memasukkan makalah yang sedang Anda lihat ke pustaka
 - [Menata pustaka](https://lanti.reify.ing/id/docs/library.md): koleksi, tag, pencarian, kolom, beberapa proyek, dan beda tautan dengan salinan
 - [Membaca dan memberi anotasi](https://lanti.reify.ing/id/docs/read.md): rak baca, sorotan dan catatan, split view dan jendela, warna halaman, bertukar anotasi dengan perangkat lunak PDF lain

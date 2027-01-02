@@ -52,7 +52,7 @@ Filter yang dipakai tetap terlihat di atas daftar. Klik salah satunya untuk meng
 
 ## Isi sebuah makalah {#contents}
 
-Ikon di depan judul menunjukkan jenisnya: artikel jurnal, pracetak, buku, halaman web, dan sebagainya. Arahkan penunjuk ke ikon itu untuk membaca jenisnya. Klip kertas di ujung baris berarti ada PDF. Jika warnanya pudar, PDF itu tidak ada di komputer ini.
+Ikon di depan judul menunjukkan jenisnya: artikel jurnal, pracetak, buku, halaman web, dan sebagainya. Arahkan penunjuk ke ikon itu untuk membaca jenisnya. Klip kertas di ujung baris berarti ada PDF atau EPUB. Jika warnanya pudar, file itu tidak ada di komputer ini.
 
 Klik panah di depan sebuah makalah untuk melihat PDF, catatan, dan file lainnya di bawahnya, dan panah di depan sebuah PDF untuk melihat anotasi Anda di dalamnya. Pilih salah satunya untuk melihat detailnya di kanan, atau klik dua kali untuk membukanya.
 

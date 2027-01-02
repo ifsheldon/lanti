@@ -17,7 +17,7 @@ Befehle, die du in diesem Ordner oder irgendwo darunter ausführst, verwenden je
 
 | Befehl | Was er tut |
 |---|---|
-| `lanti lib add WAS…` | Artikel hinzufügen: PDFs, DOIs, arXiv-IDs, ISBNs, Adressen, Literaturdateien |
+| `lanti lib add WAS…` | Artikel hinzufügen: PDFs, EPUBs, DOIs, arXiv-IDs, ISBNs, Adressen, Literaturdateien |
 | `lanti lib list` | Artikel auflisten, auf Wunsch nach Sammlung, Schlagwort, Autor, Zeitschrift oder Tagung, Datum, Lesestatus und mehr |
 | `lanti lib search WÖRTER…` | In Titeln, Autoren, Herausgebern, Jahren, Zeitschriften und Tagungen, Verlagen, Schlagwörtern und Zitierschlüsseln suchen |
 | `lanti lib show KEY` | Alles über einen Artikel |

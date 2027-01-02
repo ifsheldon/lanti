@@ -18,6 +18,14 @@ Lanti PDF’yi kopyalar, özgün dosyanız olduğu yerde kalır.
 
 Ardından bunun hangi makale olduğunu saptar ve künye bilgilerini bulur. arXiv PDF’lerinin ilk sayfasında arXiv numarası basılıdır, doğrudan o kullanılır. Diğerleri için ilk 5 sayfanın içeriği Zotero’nun tanıma hizmetine gönderilir. Bunu [kapatabilirsiniz](/tr/docs/privacy/). Bir kerede çok sayıda PDF bırakırsanız sırayla işlenirler. İş bitmeden çıkmak isterseniz Lanti önce sorar; isterseniz hepsi bitince kendiliğinden kapanır.
 
+## Kitap ekleyin {#books}
+
+EPUB’u da aynı şekilde sürükleyin. Lanti, kitabın kendisi hakkında söylediklerini okur ve içinde ISBN veya DOI varsa kalanını bulur. Kitabın metninden hiçbir şey gönderilmez.
+
+Bir öğenin hem PDF’si hem EPUB’u olabilir. Çift tıklayınca PDF açılır.
+
+Kopya korumalı (DRM) kitaplar eklenebilir, ama Lanti onları açamaz.
+
 ## Bir klasörü topluca ekleyin {#folder}
 
 “Dosya › PDF klasörünü içe aktar…” komutunu seçin ya da klasörü pencerenin üzerine sürükleyin. Lanti önce kaç PDF bulduğunu söyler. Onayladığınızda PDF’leri geçerli projeye kopyalar, içerideki klasörler de koleksiyon olur.
@@ -32,7 +40,7 @@ Kitaplığa yapıştırın ya da “Ekle…” düğmesini tıklayıp yazın. La
 - arXiv kimlikleri, örneğin `1706.03762`, ya da belirli bir sürüm: `1706.03762v7`
 - ISBN’ler
 - DOI ve arXiv makalelerinin adresleri
-- Bir PDF’nin adresi
+- Bir PDF’nin veya EPUB’un adresi
 
 arXiv kimliğiyle PDF de gelir. DOI ile yalnızca künye bilgileri gelir: PDF’yi öğenin üzerine kendiniz sürükleyin.
 

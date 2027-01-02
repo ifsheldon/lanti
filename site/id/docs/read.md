@@ -28,6 +28,14 @@ Klik sebuah anotasi untuk mengubah warnanya, menulis komentar, atau menghapusnya
 
 Anotasi disimpan di samping makalahnya, di `annotation.jsonc`. Formatnya dijelaskan di [Folder proyek](/id/docs/files/#annotations).
 
+## Buku {#books}
+
+Buku EPUB dibuka di jendela yang sama, dengan rak baca, bilah samping, dan pencarian yang sama. Klik “Aa” di bilah alat untuk mengatur ukuran teks, jenis huruf, dan margin.
+
+Anda bisa menyorot, menggarisbawahi, mencoret, dan menambahkan catatan. Anotasi Anda tetap mengikuti kata-katanya saat halamannya berubah. “File › Ekspor › PDF dengan anotasi…” menyimpan buku sebagai PDF dengan anotasi Anda di halamannya.
+
+Menggambar dan mengukur hanya bisa di PDF. Teks vertikal belum didukung, dan rumus ditulis dalam satu baris.
+
 ## Anotasi yang sudah ada di PDF {#own}
 
 Anotasi orang lain di dalam PDF tampil seperti biasa, tetapi tidak dapat diubah. Untuk mengolahnya, tekan ⇧⌘P (Ctrl+Shift+P) untuk membuka “Semua perintah”, lalu jalankan “Salin anotasi milik PDF ke pustaka”.
@@ -44,7 +52,7 @@ Anotasi yang sudah ada dilewati dan tidak pernah menjadi ganda, dan perubahan An
 
 Arahkan penunjuk ke sebuah sitasi, atau ke tautan menuju gambar, tabel, persamaan, atau bagian lain, dan Lanti langsung menampilkannya di situ. Untuk sitasi, yang tampil adalah entrinya di daftar pustaka makalah. Klik tautannya untuk pergi ke sana.
 
-Ini berfungsi di PDF yang memiliki tautan semacam itu. Jika makalahnya tidak punya, tidak ada yang ditampilkan.
+Ini berfungsi di PDF dan EPUB yang memiliki tautan semacam itu. Jika makalahnya tidak punya, tidak ada yang ditampilkan.
 
 ## Split view dan jendela {#windows}
 

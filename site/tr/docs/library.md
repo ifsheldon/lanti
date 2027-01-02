@@ -52,7 +52,7 @@ Filtreler listenin üstünde görünür kalır. Değiştirmek için filtreye, te
 
 ## Bir makalede neler var {#contents}
 
-Başlığın önündeki simge onun ne olduğunu gösterir: dergi makalesi, ön baskı, kitap, web sayfası ve benzeri. Türü okumak için işaretçiyi simgenin üzerinde bekletin. Satırın sonundaki ataş, bir PDF olduğu anlamına gelir. Ataş soluksa PDF bu bilgisayarda değildir.
+Başlığın önündeki simge onun ne olduğunu gösterir: dergi makalesi, ön baskı, kitap, web sayfası ve benzeri. Türü okumak için işaretçiyi simgenin üzerinde bekletin. Satırın sonundaki ataş, bir PDF veya EPUB olduğu anlamına gelir. Ataş soluksa dosya bu bilgisayarda değildir.
 
 PDF’lerini, notlarını ve diğer dosyalarını altında görmek için bir makalenin önündeki oku, içindeki ek açıklamalarınızı görmek için de bir PDF’nin önündeki oku tıklayın. Ayrıntılarını sağda görmek için birini seçin, açmak için çift tıklayın.
 

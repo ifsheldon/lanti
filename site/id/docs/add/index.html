@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Menambahkan makalah · Lanti</title>
-<meta name="description" content="Dari PDF, DOI, ID arXiv, ISBN, dan file referensi, serta apa yang terjadi pada makalah yang tidak dikenali dan duplikat">
+<meta name="description" content="Dari PDF, EPUB, DOI, ID arXiv, ISBN, dan file referensi, serta apa yang terjadi pada makalah yang tidak dikenali dan duplikat">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/add/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/add/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/add/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="id_ID">
 <meta property="og:title" content="Menambahkan makalah">
-<meta property="og:description" content="Dari PDF, DOI, ID arXiv, ISBN, dan file referensi, serta apa yang terjadi pada makalah yang tidak dikenali dan duplikat">
+<meta property="og:description" content="Dari PDF, EPUB, DOI, ID arXiv, ISBN, dan file referensi, serta apa yang terjadi pada makalah yang tidak dikenali dan duplikat">
 <meta property="og:url" content="https://lanti.reify.ing/id/docs/add/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -125,6 +125,10 @@
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-drag-dark.webp?v=65b61fe6"><img src="/pics/en-drag-light.webp?v=03f48832" alt="Menyeret PDF: jendela menunjukkan ke mana PDF akan ditambahkan" width="2560" height="1600" loading="lazy"></picture>
 <p>Lanti menyalin PDF-nya dan membiarkan file asli di tempatnya.</p>
 <p>Setelah itu, Lanti mencari tahu makalah apa ini dan mencarikan detailnya. PDF dari arXiv memuat nomornya di halaman pertama, jadi nomor itu langsung dipakai. Untuk PDF lainnya, isi 5 halaman pertamanya dikirim ke layanan pengenalan Zotero. Anda dapat <a href="/id/docs/privacy/">menonaktifkannya</a>. Jika Anda menyeret banyak PDF sekaligus, semuanya diproses satu per satu. Jika Anda keluar sebelum selesai, Lanti bertanya dulu, dan dapat keluar sendiri setelah semuanya selesai.</p>
+<h2 id="books"><a href="#books">Tambahkan buku</a></h2>
+<p>Seret EPUB dengan cara yang sama. Lanti membaca keterangan yang ada di dalam buku itu, lalu mencari selebihnya jika ada ISBN atau DOI. Isi buku tidak dikirim sama sekali.</p>
+<p>Satu item bisa memiliki PDF sekaligus EPUB. Klik dua kali membuka PDF-nya.</p>
+<p>Buku dengan perlindungan salinan (DRM) bisa ditambahkan, tetapi Lanti tidak dapat membukanya.</p>
 <h2 id="folder"><a href="#folder">Tambahkan satu folder penuh</a></h2>
 <p>Pilih “File › Impor folder berisi PDF…”, atau seret foldernya ke atas jendela. Lanti memberi tahu dulu berapa PDF yang ditemukan. Setelah Anda menyetujui, Lanti menyalin semuanya ke proyek saat ini, dan folder di dalamnya menjadi koleksi.</p>
 <p>Folder aslinya tetap seperti semula dan tidak menjadi proyek. Untuk memakai folder langsung di tempatnya, <a href="/id/docs/library/#projects">tambahkan sebagai proyek</a>. Jika nanti Anda mengimpor folder yang sama lagi, hanya yang baru yang ditambahkan.</p>
@@ -135,7 +139,7 @@
 <li>ID arXiv, misalnya <code>1706.03762</code>, atau versi tertentu: <code>1706.03762v7</code></li>
 <li>ISBN</li>
 <li>Alamat web DOI dan makalah arXiv</li>
-<li>Alamat web PDF</li>
+<li>Alamat web PDF atau EPUB</li>
 </ul>
 <p>Dengan ID arXiv, PDF-nya ikut diunduh. Dengan DOI, hanya detailnya yang didapat: seret sendiri PDF-nya ke item tersebut.</p>
 <h2 id="files"><a href="#files">Impor file referensi</a></h2>
@@ -178,6 +182,7 @@
 <aside><nav aria-label="Di halaman ini"><p>Di halaman ini</p>
 <ul>
 <li><a href="#pdf">Seret PDF</a></li>
+<li><a href="#books">Tambahkan buku</a></li>
 <li><a href="#folder">Tambahkan satu folder penuh</a></li>
 <li><a href="#identifiers">Tempelkan nomor atau alamat</a></li>
 <li><a href="#files">Impor file referensi</a></li>

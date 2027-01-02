@@ -17,7 +17,7 @@ Les commandes que vous exécutez dans ce dossier, ou n’importe où en dessous,
 
 | Commande | Ce qu’elle fait |
 |---|---|
-| `lanti lib add QUOI…` | Ajouter des articles : PDF, DOI, identifiants arXiv, ISBN, adresses, fichiers de références |
+| `lanti lib add QUOI…` | Ajouter des articles : PDF, EPUB, DOI, identifiants arXiv, ISBN, adresses, fichiers de références |
 | `lanti lib list` | Lister les articles, au besoin par collection, étiquette, auteur, revue ou colloque, date, état de lecture, etc. |
 | `lanti lib search MOTS…` | Chercher dans les titres, auteurs, éditeurs scientifiques, années, revues et colloques, maisons d’édition, étiquettes et clés de citation |
 | `lanti lib show KEY` | Tout sur un article |

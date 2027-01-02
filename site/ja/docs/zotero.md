@@ -29,12 +29,12 @@ lanti lib import zotero
 | 自分で付けたタグ | タグ |
 | 自動で付いたタグ | BibTeXの`keywords`フィールド |
 | 関連する項目 | [関連する論文](/ja/docs/library/#related) |
-| 論文のPDF | `KEY.pdf` |
+| 論文のPDFまたはEPUB | `KEY.pdf`、`KEY.epub` |
 | ほかのPDF、EPUB、文書 | 項目の添付ファイル |
 | 動画、録音、画像、ウェブのスナップショット | 項目の`assets/`フォルダ |
 | リンクされたファイル | コピーして取り込みます |
 | メモ | `assets/`の中のMarkdownファイル |
-| PDFのハイライト、下線、ノート、手書き、範囲 | Lantiの注釈。位置も色も同じです |
+| PDFとEPUBのハイライト、下線、ノート、手書き、範囲 | Lantiの注釈。位置も色も同じです |
 | 読んでいたページ | 続きから読めます |
 
 ## 読み込まれないもの {#left-out}

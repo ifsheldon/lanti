@@ -24,7 +24,7 @@
 
 **文献库**
 
-- 把 PDF 拖进窗口，或者粘贴 DOI、arXiv 号、ISBN、网址，就能添加一篇论文。书目信息自动查好，arXiv 的论文连 PDF 一起下载。
+- 把 PDF 或 EPUB 拖进窗口，或者粘贴 DOI、arXiv 号、ISBN、网址，就能添加一篇论文或一本书。书目信息自动查好，arXiv 的论文连 PDF 一起下载。
 - 导入文献文件：BibTeX、RIS、EndNote、CSL JSON、MARC，以及 Zotero 能读的其他格式。
 - 在 Chrome、Edge、Safari 或 Firefox 里打开论文页面，点一下扩展，确认存到哪里，就能存进来。扩展从 [Chrome 应用商店](https://chromewebstore.google.com/detail/pkdhcijnhhodenmgnanemjpajgjnceip)或 [Microsoft Edge 加载项](https://microsoftedge.microsoft.com/addons/detail/lanti-connector/hnekpjkakbhkcjnhmjhgbgokmoeednok)安装；Safari 的随 macOS 应用安装。Firefox 的还没有上架，现在要[自己构建](site/zh/docs/browser.md#install)。
 - 用集合整理论文，集合就是普通的子文件夹；也可以加标签。同一篇论文可以放进几个集合，改一处，处处都变。可以按标题、作者、刊物、标签搜索，中文还能用拼音搜。
@@ -39,6 +39,7 @@
 - 在论文上加的高亮、便签、方框、文字和手写，存在论文旁边的一个文本文件里，PDF 本身从不改动。
 - 阅读架上是正在读的论文、上次读到的页码，以及接下来要读的。
 - 把标签页拖出去，就是一个单独的窗口。同一篇论文开在两个窗口里，标注两边同步。
+- EPUB 的书也在同一个窗口里读：字号、字体可以调，也能加高亮和备注。
 - 可以用 XFDF 和别的 PDF 软件交换标注，也可以导出一份标注画在页面上的 PDF。
 - 写 LaTeX 时，可以从编辑器里的一行跳到 PDF 上对应的地方，也可以跳回去（SyncTeX）。
 - 其他 PDF 用完整的阅读器和编辑器打开：标签页、搜索、扫描件文字识别、改文字和页面、表单、签名、测量，还能把两个版本叠起来比较。
@@ -100,7 +101,7 @@ target/release/lanti --help         # 命令行
 ## 命令行
 
 ```sh
-lanti lib init --gitignore                              # 把当前文件夹变成项目，PDF 不进 git
+lanti lib init --gitignore                              # 把当前文件夹变成项目，PDF 和 EPUB 不进 git
 lanti lib add arXiv:1706.03762v7 --collection transformers
 lanti lib add 10.1109/CVPR.2016.90 paper.pdf refs.bib   # DOI、PDF、文献文件
 lanti lib list

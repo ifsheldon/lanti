@@ -29,12 +29,12 @@ lanti lib import zotero
 | Tags you added | Tags |
 | Automatic tags | The `keywords` field in BibTeX |
 | Related items | [Related papers](/docs/library/#related) |
-| The paper’s PDF | `KEY.pdf` |
+| The paper’s PDF or EPUB | `KEY.pdf`, `KEY.epub` |
 | Other PDFs, EPUBs, documents | The item’s attachments |
 | Videos, recordings, pictures, web snapshots | The item’s `assets/` folder |
 | Linked files | Copied in |
 | Notes | Markdown files in `assets/` |
-| Highlights, underlines, notes, drawings and areas on PDFs | Lanti’s annotations, in the same place and colour |
+| Highlights, underlines, notes, drawings and areas on PDFs and EPUBs | Lanti’s annotations, in the same place and colour |
 | The page you were on | You carry on from there |
 
 ## What stays behind {#left-out}

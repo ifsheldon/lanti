@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Añadir artículos · Lanti</title>
-<meta name="description" content="A partir de PDF, DOI, identificadores de arXiv, ISBN y archivos de referencias, y qué pasa con los artículos no reconocidos y los duplicados">
+<meta name="description" content="A partir de PDF, EPUB, DOI, identificadores de arXiv, ISBN y archivos de referencias, y qué pasa con los artículos no reconocidos y los duplicados">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/add/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/add/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/add/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="es_ES">
 <meta property="og:title" content="Añadir artículos">
-<meta property="og:description" content="A partir de PDF, DOI, identificadores de arXiv, ISBN y archivos de referencias, y qué pasa con los artículos no reconocidos y los duplicados">
+<meta property="og:description" content="A partir de PDF, EPUB, DOI, identificadores de arXiv, ISBN y archivos de referencias, y qué pasa con los artículos no reconocidos y los duplicados">
 <meta property="og:url" content="https://lanti.reify.ing/es/docs/add/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -125,6 +125,10 @@
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-drag-dark.webp?v=65b61fe6"><img src="/pics/en-drag-light.webp?v=03f48832" alt="Un PDF que se arrastra: la ventana muestra dónde se añadirá" width="2560" height="1600" loading="lazy"></picture>
 <p>Lanti copia el PDF y deja el original donde está.</p>
 <p>Después averigua qué artículo es y busca sus datos. Los PDF de arXiv llevan su número impreso en la primera página, así que se usa directamente. Los demás se envían al servicio de reconocimiento de Zotero, que recibe el contenido de las 5 primeras páginas. Puedes <a href="/es/docs/privacy/">desactivarlo</a>. Si sueltas muchos PDF a la vez, se procesan uno tras otro. Si sales antes de que terminen, Lanti te pregunta primero y puede cerrarse por sí mismo en cuanto acaben.</p>
+<h2 id="books"><a href="#books">Añadir un libro</a></h2>
+<p>Arrastra un EPUB de la misma manera. Lanti lee lo que el libro dice de sí mismo y, si incluye un ISBN o un DOI, busca el resto. No se envía nada del texto del libro.</p>
+<p>Un elemento puede tener un PDF y un EPUB. Al hacer doble clic se abre el PDF.</p>
+<p>Los libros con protección anticopia (DRM) se pueden añadir, pero Lanti no puede abrirlos.</p>
 <h2 id="folder"><a href="#folder">Añadir una carpeta entera</a></h2>
 <p>Elige «Archivo › Importar una carpeta de PDF…» o arrastra la carpeta sobre la ventana. Lanti te dice primero cuántos PDF ha encontrado. Cuando confirmas, los copia en el proyecto actual, y las carpetas que haya dentro se convierten en colecciones.</p>
 <p>La carpeta original se queda como está y no se convierte en un proyecto. Para usar una carpeta donde está, <a href="/es/docs/library/#projects">añádela como proyecto</a>. Si más adelante vuelves a importar la misma carpeta, solo se añade lo nuevo.</p>
@@ -135,7 +139,7 @@
 <li>Identificadores de arXiv, como <code>1706.03762</code>, o de una versión concreta: <code>1706.03762v7</code></li>
 <li>ISBN</li>
 <li>Direcciones de DOI y de artículos de arXiv</li>
-<li>La dirección de un PDF</li>
+<li>La dirección de un PDF o un EPUB</li>
 </ul>
 <p>Con un identificador de arXiv llega también el PDF. Con un DOI solo llegan los datos: arrastra tú el PDF sobre el elemento.</p>
 <h2 id="files"><a href="#files">Importar archivos de referencias</a></h2>
@@ -178,6 +182,7 @@
 <aside><nav aria-label="En esta página"><p>En esta página</p>
 <ul>
 <li><a href="#pdf">Arrastrar PDF</a></li>
+<li><a href="#books">Añadir un libro</a></li>
 <li><a href="#folder">Añadir una carpeta entera</a></li>
 <li><a href="#identifiers">Pegar un identificador o una dirección</a></li>
 <li><a href="#files">Importar archivos de referencias</a></li>

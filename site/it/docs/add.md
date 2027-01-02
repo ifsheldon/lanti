@@ -18,6 +18,14 @@ Lanti copia il PDF e lascia l’originale dov’è.
 
 Poi capisce di quale articolo si tratta e ne cerca i dati. I PDF di arXiv hanno il loro numero stampato sulla prima pagina, quindi basta quello. Gli altri passano dal servizio di riconoscimento di Zotero, che riceve il contenuto delle prime 5 pagine. Puoi [disattivarlo](/it/docs/privacy/). Se trascini molti PDF insieme, vengono elaborati uno dopo l’altro. Se esci prima che siano finiti, Lanti ti chiede che cosa fare e può chiudersi da solo una volta terminato.
 
+## Aggiungere un libro {#books}
+
+Trascina un EPUB allo stesso modo. Lanti legge quello che il libro dice di sé e, se c’è un ISBN o un DOI, cerca il resto. Del testo del libro non viene inviato nulla.
+
+Un elemento può avere sia un PDF sia un EPUB. Con un doppio clic si apre il PDF.
+
+I libri con protezione anticopia (DRM) si possono aggiungere, ma Lanti non può aprirli.
+
 ## Aggiungere una cartella intera {#folder}
 
 Scegli “File › Importa una cartella di PDF…” oppure trascina la cartella sulla finestra. Lanti ti dice prima quanti PDF ha trovato. Quando confermi, li copia nel progetto corrente, e le cartelle al suo interno diventano raccolte.
@@ -32,7 +40,7 @@ Incollalo nella libreria, oppure fai clic su “Aggiungi…” e scrivilo lì. L
 - gli ID arXiv, come `1706.03762`, o una versione precisa: `1706.03762v7`
 - gli ISBN
 - gli indirizzi di DOI e di articoli su arXiv
-- l’indirizzo di un PDF
+- l’indirizzo di un PDF o di un EPUB
 
 Con un ID arXiv arriva anche il PDF. Con un DOI arrivano solo i dati: il PDF lo trascini tu sull’elemento.
 

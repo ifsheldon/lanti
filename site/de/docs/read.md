@@ -28,6 +28,14 @@ Klicke auf eine Anmerkung, um ihre Farbe zu ändern, einen Kommentar zu schreibe
 
 Die Anmerkungen liegen neben dem Artikel in `annotation.jsonc`. Wie die Datei aufgebaut ist, steht unter [Der Projektordner](/de/docs/files/#annotations).
 
+## Bücher {#books}
+
+EPUB-Bücher öffnen sich im selben Fenster, mit demselben Leseregal, derselben Seitenleiste und derselben Suche. Klicke in der Werkzeugleiste auf „Aa“, um Schriftgröße, Schriftart und Ränder einzustellen.
+
+Du kannst hervorheben, unterstreichen, durchstreichen und Notizen hinzufügen. Deine Anmerkungen bleiben bei ihren Wörtern, auch wenn sich die Seiten ändern. „Datei › Exportieren › PDF mit Anmerkungen …“ speichert das Buch als PDF, mit deinen Anmerkungen auf den Seiten.
+
+Zeichnen und Messen geht nur in PDFs. Vertikaler Text wird noch nicht unterstützt, und Formeln stehen in einer Zeile.
+
 ## Anmerkungen, die schon im PDF sind {#own}
 
 Was andere in einem PDF markiert haben, siehst du wie gewohnt, kannst es aber nicht ändern. Willst du damit arbeiten, drücke ⇧⌘P (Ctrl+Shift+P) für „Alle Befehle“ und führe „Eigene Anmerkungen des PDFs in die Bibliothek kopieren“ aus.
@@ -44,7 +52,7 @@ Anmerkungen, die du schon hast, werden übergangen und nie verdoppelt, und deine
 
 Lass den Zeiger auf einem Zitat oder auf einem Link zu einer Abbildung, Tabelle, Gleichung oder einem Abschnitt ruhen, und Lanti zeigt das Ziel gleich an Ort und Stelle. Bei einem Zitat ist das der Eintrag im Literaturverzeichnis. Klicke auf den Link, um dorthin zu springen.
 
-Das klappt in PDFs, die solche Links haben. Hat ein Artikel keine, erscheint nichts.
+Das klappt in PDFs und EPUBs, die solche Links haben. Hat ein Artikel keine, erscheint nichts.
 
 ## Split View und Fenster {#windows}
 

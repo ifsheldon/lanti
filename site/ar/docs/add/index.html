@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>إضافة الأوراق · Lanti</title>
-<meta name="description" content="من ملفات PDF ومعرّفات DOI وarXiv وأرقام ISBN وملفات المراجع، وما يحدث للأوراق المكررة والتي لم يُتعرّف عليها">
+<meta name="description" content="من ملفات PDF وEPUB ومعرّفات DOI وarXiv وأرقام ISBN وملفات المراجع، وما يحدث للأوراق المكررة والتي لم يُتعرّف عليها">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/add/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/add/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/add/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="ar_AR">
 <meta property="og:title" content="إضافة الأوراق">
-<meta property="og:description" content="من ملفات PDF ومعرّفات DOI وarXiv وأرقام ISBN وملفات المراجع، وما يحدث للأوراق المكررة والتي لم يُتعرّف عليها">
+<meta property="og:description" content="من ملفات PDF وEPUB ومعرّفات DOI وarXiv وأرقام ISBN وملفات المراجع، وما يحدث للأوراق المكررة والتي لم يُتعرّف عليها">
 <meta property="og:url" content="https://lanti.reify.ing/ar/docs/add/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -125,6 +125,10 @@
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-drag-dark.webp?v=65b61fe6"><img src="/pics/en-drag-light.webp?v=03f48832" alt="سحب ملف PDF في الواجهة الإنجليزية: تُظهر النافذة أين سيُضاف" width="2560" height="1600" loading="lazy"></picture>
 <p>ينسخ Lanti ملف PDF ويترك الأصل في مكانه.</p>
 <p>ثم يتعرّف على الورقة ويبحث عن بياناتها. ملفات PDF القادمة من arXiv مطبوع رقمها على الصفحة الأولى، فيُستخدم مباشرة. أما غيرها فيُرسل إلى خدمة التعرّف التابعة لـ Zotero، ويصل إليها محتوى أول 5 صفحات. يمكنك <a href="/ar/docs/privacy/">إيقاف ذلك</a>. وإذا أفلتّ ملفات PDF كثيرة دفعة واحدة، عولجت واحدًا بعد الآخر. وإن أنهيت Lanti قبل اكتمالها، سألك أولًا، ويمكنه أن يُنهي نفسه حين تكتمل.</p>
+<h2 id="books"><a href="#books">إضافة كتاب</a></h2>
+<p>اسحب ملف EPUB بالطريقة نفسها. يقرأ Lanti ما يذكره الكتاب عن نفسه، وإذا وجد فيه رقم ISBN أو معرّف DOI بحث عن بقية البيانات. ولا يُرسَل شيء من نص الكتاب.</p>
+<p>يمكن أن يكون للعنصر ملف PDF وملف EPUB معًا. والنقر المزدوج يفتح ملف PDF.</p>
+<p>يمكن إضافة الكتب المحمية من النسخ (DRM)، لكن Lanti لا يستطيع فتحها.</p>
 <h2 id="folder"><a href="#folder">إضافة مجلد كامل</a></h2>
 <p>اختر «ملف › استيراد مجلد من ملفات PDF…»، أو اسحب المجلد فوق النافذة. يخبرك Lanti أولًا بعدد ملفات PDF التي وجدها. وعندما تؤكّد، ينسخها إلى المشروع الحالي، وتصبح المجلدات الموجودة داخله مجموعات.</p>
 <p>يبقى المجلد نفسه كما هو ولا يصبح مشروعًا. ولاستخدام مجلد في مكانه، <a href="/ar/docs/library/#projects">أضفه مشروعًا</a>. وإذا استوردت المجلد نفسه لاحقًا، أُضيف الجديد فقط.</p>
@@ -135,7 +139,7 @@
 <li>معرّفات arXiv، مثل <code>1706.03762</code>، أو إصدارًا بعينه: <code>1706.03762v7</code></li>
 <li>أرقام ISBN</li>
 <li>روابط DOI وروابط أوراق arXiv</li>
-<li>رابط ملف PDF</li>
+<li>رابط ملف PDF أو EPUB</li>
 </ul>
 <p>يجلب معرّف arXiv ملف PDF أيضًا. أما DOI فيجلب البيانات فقط: اسحب ملف PDF إلى العنصر بنفسك.</p>
 <h2 id="files"><a href="#files">استيراد ملفات المراجع</a></h2>
@@ -178,6 +182,7 @@
 <aside><nav aria-label="في هذه الصفحة"><p>في هذه الصفحة</p>
 <ul>
 <li><a href="#pdf">سحب ملفات PDF</a></li>
+<li><a href="#books">إضافة كتاب</a></li>
 <li><a href="#folder">إضافة مجلد كامل</a></li>
 <li><a href="#identifiers">لصق معرّف أو رابط</a></li>
 <li><a href="#files">استيراد ملفات المراجع</a></li>

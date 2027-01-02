@@ -28,6 +28,14 @@ Cliquez sur une annotation pour changer sa couleur, écrire un commentaire ou la
 
 Les annotations sont enregistrées à côté de l’article, dans `annotation.jsonc`. Le format est décrit dans [Le dossier du projet](/fr/docs/files/#annotations).
 
+## Livres {#books}
+
+Les livres EPUB s’ouvrent dans la même fenêtre, avec la même étagère de lecture, la même barre latérale et la même recherche. Cliquez sur « Aa » dans la barre d’outils pour régler la taille du texte, sa police et les marges.
+
+Vous pouvez surligner, souligner, barrer et ajouter des notes. Vos annotations restent avec leurs mots quand les pages changent. « Fichier › Exporter › PDF avec annotations… » enregistre le livre en PDF, avec vos annotations sur les pages.
+
+Le dessin et les mesures sont réservés aux PDF. Le texte vertical n’est pas encore pris en charge, et les formules sont écrites sur une ligne.
+
 ## Annotations déjà présentes dans un PDF {#own}
 
 Ce que d’autres ont marqué dans un PDF s’affiche normalement, mais ne peut pas être modifié. Pour travailler dessus, appuyez sur ⇧⌘P (Ctrl+Shift+P) pour ouvrir « Toutes les commandes » et lancez « Copier les annotations du PDF dans la bibliothèque ».
@@ -44,7 +52,7 @@ Les annotations que vous avez déjà sont ignorées, jamais ajoutées en double,
 
 Laissez le pointeur sur une citation, ou sur un lien vers une figure, un tableau, une équation ou une section, et Lanti l’affiche sur place. Pour une citation, c’est l’entrée correspondante de la bibliographie. Cliquez sur le lien pour y aller.
 
-Cela fonctionne avec les PDF qui contiennent de tels liens. Si un article n’en a pas, rien ne s’affiche.
+Cela fonctionne avec les PDF et les EPUB qui contiennent de tels liens. Si un article n’en a pas, rien ne s’affiche.
 
 ## Vue partagée et fenêtres {#windows}
 

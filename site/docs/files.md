@@ -28,7 +28,7 @@ Your manuscript and code can be in the project folder too. Lanti only looks afte
 | File | What’s in it | Can I edit it? |
 |---|---|---|
 | `lanti.toml` | The project’s name, citation style and other settings | Yes |
-| `KEY.pdf` | The paper | Better not: annotations would no longer be in the right place |
+| `KEY.pdf`, `KEY.epub` | The paper | Better not: annotations would no longer be in the right place |
 | `ref.bib` | One BibTeX entry | Yes |
 | `metadata.toml` | Tags and when it was added | Yes |
 | `annotation.jsonc` | Annotations | Yes |
@@ -105,6 +105,7 @@ Each annotation is on a line of its own, so Git shows which one was added or cha
 
 - `quote` is the marked text, `comment` the comment on it, and `by` who added it.
 - Positions, such as `quads`, are in the PDF’s own coordinates. To add an annotation, [`lanti annotate`](/docs/agents/#annotate) is easier, since it works out the position for you.
+- On a book, `chapter` and `at` take the place of `page` and `quads`: which chapter it is in, and which characters there.
 - You can write `//` comments. Those on a line of their own are kept.
 
 To see the full format of any of these files, run for example:

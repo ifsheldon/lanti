@@ -120,8 +120,9 @@
 <p>Abgesehen von den PDFs und den Dateien, die du selbst hinzufügst, ist alles, was Lanti schreibt, Text. Jede Anmerkung und jedes BibTeX-Feld hat eine eigene Zeile, so siehst du auf einen Blick, was sich geändert hat, und beim Zusammenführen gibt es selten Konflikte.</p>
 <p>Die PDFs von Artikeln gehören meist nicht in ein öffentliches Repository. Lass sie von Git ignorieren, wenn du ein Projekt anlegst:</p>
 <pre class="run"><code>lanti lib init --gitignore</code></pre>
-<p>Hast du schon ein Projekt, füge diese Zeile in <code>.gitignore</code> ein:</p>
-<pre><code>/refs/**/*.pdf</code></pre>
+<p>Hast du schon ein Projekt, füge diese Zeilen in <code>.gitignore</code> ein:</p>
+<pre><code>/refs/**/*.pdf
+/refs/**/*.epub</code></pre>
 <p>Wer das Repository bekommt, kann dann den Befehl unten ausführen. PDFs aus dem Internet werden von derselben Adresse wieder heruntergeladen, und Lanti prüft, ob es dieselben Dateien sind:</p>
 <pre class="run"><code>lanti lib fetch</code></pre>
 <p>PDFs, die du selbst hineingezogen hast, haben keine Adresse; die gibst du auf anderem Weg weiter.</p>

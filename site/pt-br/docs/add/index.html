@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Adicionar artigos · Lanti</title>
-<meta name="description" content="A partir de PDFs, DOIs, IDs do arXiv, ISBNs e arquivos de referências, e o que acontece com artigos não reconhecidos e duplicatas">
+<meta name="description" content="A partir de PDFs, EPUBs, DOIs, IDs do arXiv, ISBNs e arquivos de referências, e o que acontece com artigos não reconhecidos e duplicatas">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/add/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/add/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/add/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:title" content="Adicionar artigos">
-<meta property="og:description" content="A partir de PDFs, DOIs, IDs do arXiv, ISBNs e arquivos de referências, e o que acontece com artigos não reconhecidos e duplicatas">
+<meta property="og:description" content="A partir de PDFs, EPUBs, DOIs, IDs do arXiv, ISBNs e arquivos de referências, e o que acontece com artigos não reconhecidos e duplicatas">
 <meta property="og:url" content="https://lanti.reify.ing/pt-br/docs/add/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -125,6 +125,10 @@
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-drag-dark.webp?v=65b61fe6"><img src="/pics/en-drag-light.webp?v=03f48832" alt="Arrastando um PDF: a janela mostra onde ele será adicionado" width="2560" height="1600" loading="lazy"></picture>
 <p>O Lanti copia o PDF e deixa o original onde está.</p>
 <p>Depois ele descobre que artigo é esse e busca os dados. Os PDFs do arXiv trazem o número impresso na primeira página, e isso basta. Os outros vão para o serviço de reconhecimento do Zotero, que recebe o conteúdo das 5 primeiras páginas. Você pode <a href="/pt-br/docs/privacy/">desativar isso</a>. Se você soltar muitos PDFs de uma vez, eles são processados um após o outro. Se você sair antes do fim, o Lanti pergunta primeiro e pode encerrar sozinho quando terminar.</p>
+<h2 id="books"><a href="#books">Adicione um livro</a></h2>
+<p>Arraste um EPUB do mesmo jeito. O Lanti lê o que o livro diz sobre si mesmo e, se houver um ISBN ou DOI, busca o resto. Nada do texto do livro é enviado.</p>
+<p>Um item pode ter um PDF e um EPUB. Um clique duplo abre o PDF.</p>
+<p>Livros com proteção contra cópia (DRM) podem ser adicionados, mas o Lanti não consegue abri-los.</p>
 <h2 id="folder"><a href="#folder">Adicione uma pasta inteira</a></h2>
 <p>Escolha “Arquivo › Importar uma pasta de PDFs…” ou arraste a pasta sobre a janela. O Lanti primeiro diz quantos PDFs encontrou. Quando você confirma, ele os copia para o projeto atual, e as pastas internas viram coleções.</p>
 <p>A pasta em si fica como está e não vira um projeto. Para usar uma pasta no lugar onde ela está, <a href="/pt-br/docs/library/#projects">adicione-a como projeto</a>. Se você importar a mesma pasta de novo mais tarde, só o que for novo é adicionado.</p>
@@ -135,7 +139,7 @@
 <li>IDs do arXiv, como <code>1706.03762</code>, ou uma versão específica: <code>1706.03762v7</code></li>
 <li>ISBNs</li>
 <li>Endereços de DOIs e de artigos do arXiv</li>
-<li>O endereço de um PDF</li>
+<li>O endereço de um PDF ou EPUB</li>
 </ul>
 <p>Um ID do arXiv traz também o PDF. Um DOI traz só os dados: arraste você mesmo o PDF para o item.</p>
 <h2 id="files"><a href="#files">Importe arquivos de referências</a></h2>
@@ -178,6 +182,7 @@
 <aside><nav aria-label="Nesta página"><p>Nesta página</p>
 <ul>
 <li><a href="#pdf">Arraste PDFs</a></li>
+<li><a href="#books">Adicione um livro</a></li>
 <li><a href="#folder">Adicione uma pasta inteira</a></li>
 <li><a href="#identifiers">Cole um identificador ou endereço</a></li>
 <li><a href="#files">Importe arquivos de referências</a></li>

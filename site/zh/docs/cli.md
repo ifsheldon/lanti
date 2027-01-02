@@ -17,7 +17,7 @@ lanti lib init --gitignore
 
 | 命令 | 做什么 |
 |---|---|
-| `lanti lib add 编号或文件…` | 添加论文：PDF、DOI、arXiv 号、ISBN、网址、文献文件 |
+| `lanti lib add 编号或文件…` | 添加论文：PDF、EPUB、DOI、arXiv 号、ISBN、网址、文献文件 |
 | `lanti lib list` | 列出论文，可以按集合、标签、作者、刊物、日期、阅读状态等筛选 |
 | `lanti lib search 词…` | 按标题、作者、编者、年份、刊物、出版方、标签、引用键搜索 |
 | `lanti lib show 键` | 一篇论文的全部信息 |

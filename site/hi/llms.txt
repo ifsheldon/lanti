@@ -13,7 +13,7 @@ Lanti में अपना कोई AI नहीं है और इसक�
 
 ## Lanti का इस्तेमाल
 
-- [पेपर जोड़ना](https://lanti.reify.ing/hi/docs/add.md): PDF, DOI, arXiv ID, ISBN और संदर्भ फ़ाइलों से, और जो पेपर पहचाने न जाएँ या पहले से हों उनका क्या होता है
+- [पेपर जोड़ना](https://lanti.reify.ing/hi/docs/add.md): PDF, EPUB, DOI, arXiv ID, ISBN और संदर्भ फ़ाइलों से, और जो पेपर पहचाने न जाएँ या पहले से हों उनका क्या होता है
 - [ब्राउज़र से सहेजना](https://lanti.reify.ing/hi/docs/browser.md): Chrome, Edge, Safari और Firefox का एक्सटेंशन, जो सामने खुले पेपर को आपकी लाइब्रेरी में डाल देता है
 - [लाइब्रेरी व्यवस्थित करना](https://lanti.reify.ing/hi/docs/library.md): संग्रह, टैग, खोज, कॉलम, कई प्रोजेक्ट, और लिंक और कॉपी में फ़र्क
 - [पढ़ना और एनोटेशन जोड़ना](https://lanti.reify.ing/hi/docs/read.md): पठन शेल्फ़, हाइलाइट और नोट, स्प्लिट दृश्य और विंडो, पेज के रंग, दूसरे PDF सॉफ़्टवेयर के साथ एनोटेशन का लेन-देन

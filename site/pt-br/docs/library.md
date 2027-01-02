@@ -52,7 +52,7 @@ Os filtros ficam à vista acima da lista. Clique em um para mudá-lo, ou no × d
 
 ## O que há em um artigo {#contents}
 
-O ícone antes do título mostra o que é: um artigo de periódico, um preprint, um livro, uma página da web e assim por diante. Pare o ponteiro sobre ele para ler o tipo. Um clipe no fim da linha significa que há um PDF. Se ele estiver apagado, o PDF não está neste computador.
+O ícone antes do título mostra o que é: um artigo de periódico, um preprint, um livro, uma página da web e assim por diante. Pare o ponteiro sobre ele para ler o tipo. Um clipe no fim da linha significa que há um PDF ou EPUB. Se ele estiver apagado, o arquivo não está neste computador.
 
 Clique na seta antes de um artigo para ver abaixo os PDFs, as notas e os outros arquivos dele, e na seta antes de um PDF para ver as suas anotações. Selecione um deles para ver os detalhes à direita, ou clique duas vezes para abri-lo.
 

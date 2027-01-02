@@ -120,8 +120,9 @@
 <p>Selain PDF dan file yang Anda tambahkan sendiri, semua yang ditulis Lanti berupa teks. Karena setiap anotasi dan setiap bidang BibTeX punya barisnya sendiri, Anda langsung melihat apa yang berubah, dan penggabungan jarang menimbulkan konflik.</p>
 <p>Pada umumnya, PDF makalah tidak seharusnya ada di repositori publik. Minta Git mengabaikannya saat Anda membuat proyek:</p>
 <pre class="run"><code>lanti lib init --gitignore</code></pre>
-<p>Jika proyeknya sudah ada, tambahkan baris ini ke <code>.gitignore</code>:</p>
-<pre><code>/refs/**/*.pdf</code></pre>
+<p>Jika proyeknya sudah ada, tambahkan kedua baris ini ke <code>.gitignore</code>:</p>
+<pre><code>/refs/**/*.pdf
+/refs/**/*.epub</code></pre>
 <p>Siapa pun yang mendapat repositorinya kemudian dapat menjalankan perintah di bawah ini. PDF yang berasal dari web diunduh lagi dari alamat yang sama dan diperiksa apakah filenya memang sama:</p>
 <pre class="run"><code>lanti lib fetch</code></pre>
 <p>PDF yang Anda seret sendiri tidak punya alamat, jadi kirimkan dengan cara lain.</p>

@@ -28,7 +28,7 @@ Kendi metniniz ve kodunuz da proje klasöründe durabilir. Lanti yalnızca `refs
 | Dosya | İçinde ne var | Düzenleyebilir miyim? |
 |---|---|---|
 | `lanti.toml` | Projenin adı, atıf stili ve öbür ayarları | Evet |
-| `KEY.pdf` | Makale | Düzenlemeseniz iyi olur: ek açıklamaların yeri kayar |
+| `KEY.pdf`, `KEY.epub` | Makale | Düzenlemeseniz iyi olur: ek açıklamaların yeri kayar |
 | `ref.bib` | Tek bir BibTeX kaydı | Evet |
 | `metadata.toml` | Etiketler ve eklenme zamanı | Evet |
 | `annotation.jsonc` | Ek açıklamalar | Evet |
@@ -105,6 +105,7 @@ Her ek açıklama kendi satırındadır; böylece Git hangisinin eklendiğini ve
 
 - `quote` işaretlenen metin, `comment` üzerine yazılan yorum, `by` ise ekleyenin adıdır.
 - `quads` gibi konumlar PDF’nin kendi koordinatlarıyla yazılır. Ek açıklama eklemek için [`lanti annotate`](/tr/docs/agents/#annotate) daha kolaydır, çünkü konumu sizin yerinize hesaplar.
+- Kitaplarda `page` ve `quads` yerine `chapter` ve `at` bulunur: ek açıklamanın hangi bölümde ve hangi karakterlerde olduğu.
 - `//` ile yorum yazabilirsiniz. Kendi satırında duran yorumlar korunur.
 
 Bu dosyalardan birinin biçimini eksiksiz görmek için örneğin şunu çalıştırın:

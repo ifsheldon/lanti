@@ -29,12 +29,12 @@ lanti lib import zotero
 | 你加的標籤 | 標籤 |
 | 自動加入的標籤 | BibTeX 的 `keywords` 欄位 |
 | 相關的條目 | [相關的論文](/zh-hant/docs/library/#related) |
-| 論文的 PDF | `KEY.pdf` |
+| 論文的 PDF 或 EPUB | `KEY.pdf`、`KEY.epub` |
 | 其他 PDF、EPUB、文件 | 條目的附件 |
 | 影片、錄音、圖片、網頁快照 | 條目的 `assets/` 資料夾 |
 | 連結到別處的檔案 | 複製進來 |
 | 筆記 | `assets/` 裡的 Markdown 檔案 |
-| PDF 上的螢光標示、底線、註記、繪圖和框選區域 | 蘭亭的標注，位置和顏色都一樣 |
+| PDF 和 EPUB 上的螢光標示、底線、註記、繪圖和框選區域 | 蘭亭的標注，位置和顏色都一樣 |
 | 讀到第幾頁 | 從那一頁接著讀 |
 
 ## 不會匯入的內容 {#left-out}

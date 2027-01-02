@@ -29,12 +29,12 @@ lanti lib import zotero
 | Schlagwörter, die du vergeben hast | Schlagwörter |
 | Automatische Schlagwörter | Das Feld `keywords` in BibTeX |
 | Zugehörige Einträge | [Zugehörige Artikel](/de/docs/library/#related) |
-| Das PDF des Artikels | `KEY.pdf` |
+| Das PDF oder EPUB des Artikels | `KEY.pdf`, `KEY.epub` |
 | Weitere PDFs, EPUBs, Dokumente | Anhänge des Eintrags |
 | Videos, Aufnahmen, Bilder, Schnappschüsse von Webseiten | Der Ordner `assets/` des Eintrags |
 | Verknüpfte Dateien | Werden mit hineinkopiert |
 | Notizen | Markdown-Dateien in `assets/` |
-| Hervorhebungen, Unterstreichungen, Notizen, Zeichnungen und Bereiche in PDFs | Anmerkungen in Lanti, an derselben Stelle und in derselben Farbe |
+| Hervorhebungen, Unterstreichungen, Notizen, Zeichnungen und Bereiche in PDFs und EPUBs | Anmerkungen in Lanti, an derselben Stelle und in derselben Farbe |
 | Die Seite, auf der du warst | Du liest dort weiter |
 
 ## Was nicht mitkommt {#left-out}

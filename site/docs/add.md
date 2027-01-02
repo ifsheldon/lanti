@@ -18,6 +18,14 @@ Lanti copies the PDF and leaves your original where it is.
 
 It then finds out which paper this is and looks up the details. PDFs from arXiv have their number printed on the first page, so that is used directly. Others go to Zotero’s recognition service, which gets the contents of the first 5 pages. You can [turn that off](/docs/privacy/). If you drop many PDFs at once, they’re done one after another. If you quit before they’re done, Lanti asks first, and can quit by itself once they are.
 
+## Add a book {#books}
+
+Drag in an EPUB the same way. Lanti reads what the book says about itself, and if that includes an ISBN or DOI, it looks up the rest. Nothing of the book’s text is sent.
+
+An item can have both a PDF and an EPUB. Double-clicking it opens the PDF.
+
+Books with copy protection (DRM) can be added, but Lanti can’t open them.
+
 ## Add a whole folder {#folder}
 
 Choose “File › Import a folder of PDFs…”, or drag the folder over the window. Lanti first tells you how many PDFs it found. When you confirm, it copies them into the current project, and the folders inside become collections.
@@ -32,7 +40,7 @@ Paste it in the library, or click “Add…” and type it in. Lanti understands
 - arXiv IDs, such as `1706.03762`, or one version: `1706.03762v7`
 - ISBNs
 - Addresses of DOIs and arXiv papers
-- The address of a PDF
+- The address of a PDF or an EPUB
 
 An arXiv ID brings the PDF too. A DOI brings only the details: drag the PDF onto the item yourself.
 

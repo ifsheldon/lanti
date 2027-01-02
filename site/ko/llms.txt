@@ -13,7 +13,7 @@ Lanti에는 자체 AI가 없고 계정도 필요 없습니다. 중국어 이름�
 
 ## Lanti 사용하기
 
-- [논문 추가하기](https://lanti.reify.ing/ko/docs/add.md): PDF, DOI, arXiv ID, ISBN, 참고문헌 파일로 추가하는 방법과 인식되지 않거나 중복된 논문의 처리
+- [논문 추가하기](https://lanti.reify.ing/ko/docs/add.md): PDF, EPUB, DOI, arXiv ID, ISBN, 참고문헌 파일로 추가하는 방법과 인식되지 않거나 중복된 논문의 처리
 - [브라우저에서 저장하기](https://lanti.reify.ing/ko/docs/browser.md): 보고 있는 논문을 라이브러리에 넣어 주는 Chrome, Edge, Safari, Firefox 확장 프로그램
 - [라이브러리 정리하기](https://lanti.reify.ing/ko/docs/library.md): 컬렉션, 태그, 검색, 열, 여러 프로젝트, 그리고 링크와 사본의 차이
 - [읽기와 주석](https://lanti.reify.ing/ko/docs/read.md): 읽기 책장, 하이라이트와 메모, 분할 보기와 창, 페이지 색상, 다른 PDF 소프트웨어와 주석 주고받기

@@ -28,7 +28,7 @@ Auch dein Manuskript und dein Code können im Projektordner liegen. Lanti kümme
 | Datei | Was darin steht | Kann ich sie bearbeiten? |
 |---|---|---|
 | `lanti.toml` | Name, Zitierstil und andere Einstellungen des Projekts | Ja |
-| `KEY.pdf` | Der Artikel | Besser nicht: Die Anmerkungen säßen nicht mehr an der richtigen Stelle |
+| `KEY.pdf`, `KEY.epub` | Der Artikel | Besser nicht: Die Anmerkungen säßen nicht mehr an der richtigen Stelle |
 | `ref.bib` | Ein BibTeX-Eintrag | Ja |
 | `metadata.toml` | Schlagwörter und wann der Artikel hinzugefügt wurde | Ja |
 | `annotation.jsonc` | Anmerkungen | Ja |
@@ -105,6 +105,7 @@ Jede Anmerkung steht in einer eigenen Zeile, so zeigt Git, welche hinzugekommen 
 
 - `quote` ist der markierte Text, `comment` der Kommentar dazu, und `by` sagt, wer die Anmerkung hinzugefügt hat.
 - Positionen wie `quads` sind in den Koordinaten des PDFs angegeben. Eine Anmerkung hinzuzufügen ist mit [`lanti annotate`](/de/docs/agents/#annotate) einfacher, denn der Befehl ermittelt die Position für dich.
+- In einem Buch stehen `chapter` und `at` anstelle von `page` und `quads`: in welchem Kapitel die Anmerkung ist und bei welchen Zeichen darin.
 - Du kannst `//`-Kommentare schreiben. Die, die in einer eigenen Zeile stehen, bleiben erhalten.
 
 Das vollständige Format jeder dieser Dateien zeigt dir zum Beispiel dieser Befehl:

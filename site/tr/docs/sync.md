@@ -18,10 +18,11 @@ Makale PDF’lerinin herkese açık bir depoda yeri genellikle yoktur. Proje olu
 lanti lib init --gitignore
 ```
 
-Projeniz zaten varsa `.gitignore` dosyasına şu satırı ekleyin:
+Projeniz zaten varsa `.gitignore` dosyasına şu satırları ekleyin:
 
 ```
 /refs/**/*.pdf
+/refs/**/*.epub
 ```
 
 Depoyu alan kişi aşağıdaki komutu çalıştırabilir. İnternetten gelen PDF’ler aynı adresten yeniden indirilir ve aynı dosya oldukları denetlenir:

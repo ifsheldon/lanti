@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Adding papers · Lanti</title>
-<meta name="description" content="From PDFs, DOIs, arXiv IDs, ISBNs and reference files, and what happens with unrecognised papers and duplicates">
+<meta name="description" content="From PDFs, EPUBs, DOIs, arXiv IDs, ISBNs and reference files, and what happens with unrecognised papers and duplicates">
 <link rel="alternate" hreflang="en" href="https://lanti.reify.ing/docs/add/">
 <link rel="alternate" hreflang="ar" href="https://lanti.reify.ing/ar/docs/add/">
 <link rel="alternate" hreflang="de" href="https://lanti.reify.ing/de/docs/add/">
@@ -27,7 +27,7 @@
 <meta property="og:site_name" content="Lanti">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="Adding papers">
-<meta property="og:description" content="From PDFs, DOIs, arXiv IDs, ISBNs and reference files, and what happens with unrecognised papers and duplicates">
+<meta property="og:description" content="From PDFs, EPUBs, DOIs, arXiv IDs, ISBNs and reference files, and what happens with unrecognised papers and duplicates">
 <meta property="og:url" content="https://lanti.reify.ing/docs/add/">
 <meta property="og:image" content="https://lanti.reify.ing/pics/share-en.png">
 <meta property="og:image:width" content="1200">
@@ -125,6 +125,10 @@
 <picture class="shot"><source media="(prefers-color-scheme: dark)" srcset="/pics/en-drag-dark.webp?v=65b61fe6"><img src="/pics/en-drag-light.webp?v=03f48832" alt="Dragging a PDF: the window shows where it will be added" width="2560" height="1600" loading="lazy"></picture>
 <p>Lanti copies the PDF and leaves your original where it is.</p>
 <p>It then finds out which paper this is and looks up the details. PDFs from arXiv have their number printed on the first page, so that is used directly. Others go to Zotero’s recognition service, which gets the contents of the first 5 pages. You can <a href="/docs/privacy/">turn that off</a>. If you drop many PDFs at once, they’re done one after another. If you quit before they’re done, Lanti asks first, and can quit by itself once they are.</p>
+<h2 id="books"><a href="#books">Add a book</a></h2>
+<p>Drag in an EPUB the same way. Lanti reads what the book says about itself, and if that includes an ISBN or DOI, it looks up the rest. Nothing of the book’s text is sent.</p>
+<p>An item can have both a PDF and an EPUB. Double-clicking it opens the PDF.</p>
+<p>Books with copy protection (DRM) can be added, but Lanti can’t open them.</p>
 <h2 id="folder"><a href="#folder">Add a whole folder</a></h2>
 <p>Choose “File › Import a folder of PDFs…”, or drag the folder over the window. Lanti first tells you how many PDFs it found. When you confirm, it copies them into the current project, and the folders inside become collections.</p>
 <p>The folder itself stays as it is and doesn’t become a project. To use a folder where it is, <a href="/docs/library/#projects">add it as a project</a>. Import the same folder again later, and only what’s new is added.</p>
@@ -135,7 +139,7 @@
 <li>arXiv IDs, such as <code>1706.03762</code>, or one version: <code>1706.03762v7</code></li>
 <li>ISBNs</li>
 <li>Addresses of DOIs and arXiv papers</li>
-<li>The address of a PDF</li>
+<li>The address of a PDF or an EPUB</li>
 </ul>
 <p>An arXiv ID brings the PDF too. A DOI brings only the details: drag the PDF onto the item yourself.</p>
 <h2 id="files"><a href="#files">Import reference files</a></h2>
@@ -178,6 +182,7 @@
 <aside><nav aria-label="On this page"><p>On this page</p>
 <ul>
 <li><a href="#pdf">Drag in PDFs</a></li>
+<li><a href="#books">Add a book</a></li>
 <li><a href="#folder">Add a whole folder</a></li>
 <li><a href="#identifiers">Paste an identifier or address</a></li>
 <li><a href="#files">Import reference files</a></li>

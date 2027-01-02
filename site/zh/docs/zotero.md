@@ -29,12 +29,12 @@ lanti lib import zotero
 | 手动加的标签 | 标签 |
 | 自动加的标签 | BibTeX 的 `keywords` 字段 |
 | 相关的条目 | [相关的论文](/zh/docs/library/#related) |
-| 论文的 PDF | `引用键.pdf` |
+| 论文的 PDF 或 EPUB | `引用键.pdf`、`引用键.epub` |
 | 其他 PDF、EPUB、文档 | 条目的附件 |
 | 视频、录音、图片、网页快照 | 条目的 `assets/` 文件夹 |
 | 链接到别处的文件 | 复制进来 |
 | 笔记 | Markdown 文件，放在 `assets/` 里 |
-| PDF 上的高亮、下划线、备注、手绘、框选 | 兰亭的标注，位置和颜色不变 |
+| PDF 和 EPUB 上的高亮、下划线、备注、手绘、框选 | 兰亭的标注，位置和颜色不变 |
 | 读到第几页 | 接着读 |
 
 ## 不会导入的 {#left-out}

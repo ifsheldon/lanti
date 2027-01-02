@@ -29,12 +29,12 @@ lanti lib import zotero
 | Tag yang Anda tambahkan | Tag |
 | Tag otomatis | Bidang `keywords` di BibTeX |
 | Item terkait | [Makalah terkait](/id/docs/library/#related) |
-| PDF makalah | `KEY.pdf` |
+| PDF atau EPUB makalah | `KEY.pdf`, `KEY.epub` |
 | PDF lain, EPUB, dokumen | Lampiran item |
 | Video, rekaman, gambar, tangkapan halaman web | Folder `assets/` milik item |
 | File tertaut | Disalin ke dalam pustaka |
 | Catatan | File Markdown di `assets/` |
-| Sorotan, garis bawah, catatan, gambar, dan area di PDF | Anotasi Lanti, dengan letak dan warna yang sama |
+| Sorotan, garis bawah, catatan, gambar, dan area di PDF dan EPUB | Anotasi Lanti, dengan letak dan warna yang sama |
 | Halaman terakhir yang Anda baca | Anda melanjutkan dari sana |
 
 ## Yang tidak ikut {#left-out}

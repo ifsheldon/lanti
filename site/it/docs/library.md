@@ -52,7 +52,7 @@ I filtri restano visibili sopra l’elenco. Fai clic su uno per cambiarlo, o sul
 
 ## Che cosa c’è in un articolo {#contents}
 
-L’icona prima del titolo indica di che cosa si tratta: un articolo di rivista, un preprint, un libro, una pagina web e così via. Ferma il puntatore sull’icona per leggere il tipo. Una graffetta alla fine della riga significa che c’è un PDF. Se è sbiadita, il PDF non è su questo computer.
+L’icona prima del titolo indica di che cosa si tratta: un articolo di rivista, un preprint, un libro, una pagina web e così via. Ferma il puntatore sull’icona per leggere il tipo. Una graffetta alla fine della riga significa che c’è un PDF o un EPUB. Se è sbiadita, il file non è su questo computer.
 
 Fai clic sulla freccia prima di un articolo per vedere sotto i suoi PDF, le note e gli altri file, e sulla freccia prima di un PDF per vedere le tue annotazioni. Selezionane uno per vederne i dettagli a destra, o fai doppio clic per aprirlo.
 

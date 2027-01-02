@@ -133,12 +133,12 @@ lanti lib import zotero
 | Tag yang Anda tambahkan | Tag |
 | Tag otomatis | Bidang `keywords` di BibTeX |
 | Item terkait | [Makalah terkait](https://lanti.reify.ing/id/docs/library/#related) |
-| PDF makalah | `KEY.pdf` |
+| PDF atau EPUB makalah | `KEY.pdf`, `KEY.epub` |
 | PDF lain, EPUB, dokumen | Lampiran item |
 | Video, rekaman, gambar, tangkapan halaman web | Folder `assets/` milik item |
 | File tertaut | Disalin ke dalam pustaka |
 | Catatan | File Markdown di `assets/` |
-| Sorotan, garis bawah, catatan, gambar, dan area di PDF | Anotasi Lanti, dengan letak dan warna yang sama |
+| Sorotan, garis bawah, catatan, gambar, dan area di PDF dan EPUB | Anotasi Lanti, dengan letak dan warna yang sama |
 | Halaman terakhir yang Anda baca | Anda melanjutkan dari sana |
 
 ### Yang tidak ikut
@@ -172,6 +172,14 @@ Lanti menyalin PDF-nya dan membiarkan file asli di tempatnya.
 
 Setelah itu, Lanti mencari tahu makalah apa ini dan mencarikan detailnya. PDF dari arXiv memuat nomornya di halaman pertama, jadi nomor itu langsung dipakai. Untuk PDF lainnya, isi 5 halaman pertamanya dikirim ke layanan pengenalan Zotero. Anda dapat [menonaktifkannya](https://lanti.reify.ing/id/docs/privacy/). Jika Anda menyeret banyak PDF sekaligus, semuanya diproses satu per satu. Jika Anda keluar sebelum selesai, Lanti bertanya dulu, dan dapat keluar sendiri setelah semuanya selesai.
 
+### Tambahkan buku
+
+Seret EPUB dengan cara yang sama. Lanti membaca keterangan yang ada di dalam buku itu, lalu mencari selebihnya jika ada ISBN atau DOI. Isi buku tidak dikirim sama sekali.
+
+Satu item bisa memiliki PDF sekaligus EPUB. Klik dua kali membuka PDF-nya.
+
+Buku dengan perlindungan salinan (DRM) bisa ditambahkan, tetapi Lanti tidak dapat membukanya.
+
 ### Tambahkan satu folder penuh
 
 Pilih “File › Impor folder berisi PDF…”, atau seret foldernya ke atas jendela. Lanti memberi tahu dulu berapa PDF yang ditemukan. Setelah Anda menyetujui, Lanti menyalin semuanya ke proyek saat ini, dan folder di dalamnya menjadi koleksi.
@@ -186,7 +194,7 @@ Tempelkan di pustaka, atau klik “Tambah…” lalu ketikkan. Lanti memahami:
 - ID arXiv, misalnya `1706.03762`, atau versi tertentu: `1706.03762v7`
 - ISBN
 - Alamat web DOI dan makalah arXiv
-- Alamat web PDF
+- Alamat web PDF atau EPUB
 
 Dengan ID arXiv, PDF-nya ikut diunduh. Dengan DOI, hanya detailnya yang didapat: seret sendiri PDF-nya ke item tersebut.
 
@@ -347,7 +355,7 @@ Filter yang dipakai tetap terlihat di atas daftar. Klik salah satunya untuk meng
 
 ### Isi sebuah makalah
 
-Ikon di depan judul menunjukkan jenisnya: artikel jurnal, pracetak, buku, halaman web, dan sebagainya. Arahkan penunjuk ke ikon itu untuk membaca jenisnya. Klip kertas di ujung baris berarti ada PDF. Jika warnanya pudar, PDF itu tidak ada di komputer ini.
+Ikon di depan judul menunjukkan jenisnya: artikel jurnal, pracetak, buku, halaman web, dan sebagainya. Arahkan penunjuk ke ikon itu untuk membaca jenisnya. Klip kertas di ujung baris berarti ada PDF atau EPUB. Jika warnanya pudar, file itu tidak ada di komputer ini.
 
 Klik panah di depan sebuah makalah untuk melihat PDF, catatan, dan file lainnya di bawahnya, dan panah di depan sebuah PDF untuk melihat anotasi Anda di dalamnya. Pilih salah satunya untuk melihat detailnya di kanan, atau klik dua kali untuk membukanya.
 
@@ -421,6 +429,14 @@ Klik sebuah anotasi untuk mengubah warnanya, menulis komentar, atau menghapusnya
 
 Anotasi disimpan di samping makalahnya, di `annotation.jsonc`. Formatnya dijelaskan di [Folder proyek](https://lanti.reify.ing/id/docs/files/#annotations).
 
+### Buku
+
+Buku EPUB dibuka di jendela yang sama, dengan rak baca, bilah samping, dan pencarian yang sama. Klik “Aa” di bilah alat untuk mengatur ukuran teks, jenis huruf, dan margin.
+
+Anda bisa menyorot, menggarisbawahi, mencoret, dan menambahkan catatan. Anotasi Anda tetap mengikuti kata-katanya saat halamannya berubah. “File › Ekspor › PDF dengan anotasi…” menyimpan buku sebagai PDF dengan anotasi Anda di halamannya.
+
+Menggambar dan mengukur hanya bisa di PDF. Teks vertikal belum didukung, dan rumus ditulis dalam satu baris.
+
 ### Anotasi yang sudah ada di PDF
 
 Anotasi orang lain di dalam PDF tampil seperti biasa, tetapi tidak dapat diubah. Untuk mengolahnya, tekan ⇧⌘P (Ctrl+Shift+P) untuk membuka “Semua perintah”, lalu jalankan “Salin anotasi milik PDF ke pustaka”.
@@ -437,7 +453,7 @@ Anotasi yang sudah ada dilewati dan tidak pernah menjadi ganda, dan perubahan An
 
 Arahkan penunjuk ke sebuah sitasi, atau ke tautan menuju gambar, tabel, persamaan, atau bagian lain, dan Lanti langsung menampilkannya di situ. Untuk sitasi, yang tampil adalah entrinya di daftar pustaka makalah. Klik tautannya untuk pergi ke sana.
 
-Ini berfungsi di PDF yang memiliki tautan semacam itu. Jika makalahnya tidak punya, tidak ada yang ditampilkan.
+Ini berfungsi di PDF dan EPUB yang memiliki tautan semacam itu. Jika makalahnya tidak punya, tidak ada yang ditampilkan.
 
 ### Split view dan jendela
 
@@ -708,7 +724,7 @@ Naskah dan kode Anda juga boleh disimpan di folder proyek. Lanti hanya mengurus 
 | File | Isinya | Boleh saya edit? |
 |---|---|---|
 | `lanti.toml` | Nama proyek, gaya sitasi, dan pengaturan lainnya | Ya |
-| `KEY.pdf` | Makalahnya | Sebaiknya jangan: letak anotasi jadi tidak tepat lagi |
+| `KEY.pdf`, `KEY.epub` | Makalahnya | Sebaiknya jangan: letak anotasi jadi tidak tepat lagi |
 | `ref.bib` | Satu entri BibTeX | Ya |
 | `metadata.toml` | Tag dan waktu ditambahkan | Ya |
 | `annotation.jsonc` | Anotasi | Ya |
@@ -785,6 +801,7 @@ Setiap anotasi ditulis di barisnya sendiri, jadi Git menunjukkan mana yang ditam
 
 - `quote` adalah teks yang ditandai, `comment` komentarnya, dan `by` siapa yang menambahkannya.
 - Letak, seperti `quads`, memakai koordinat PDF itu sendiri. Untuk menambahkan anotasi, [`lanti annotate`](https://lanti.reify.ing/id/docs/agents/#annotate) lebih mudah karena letaknya dihitungkan untuk Anda.
+- Pada buku, `chapter` dan `at` menggantikan `page` dan `quads`: di bab mana anotasi itu berada, dan pada karakter yang mana.
 - Anda dapat menulis komentar dengan `//`. Komentar yang berada di barisnya sendiri dipertahankan.
 
 Untuk melihat format lengkap salah satu file ini, jalankan misalnya:
@@ -832,10 +849,11 @@ Pada umumnya, PDF makalah tidak seharusnya ada di repositori publik. Minta Git m
 lanti lib init --gitignore
 ```
 
-Jika proyeknya sudah ada, tambahkan baris ini ke `.gitignore`:
+Jika proyeknya sudah ada, tambahkan kedua baris ini ke `.gitignore`:
 
 ```
 /refs/**/*.pdf
+/refs/**/*.epub
 ```
 
 Siapa pun yang mendapat repositorinya kemudian dapat menjalankan perintah di bawah ini. PDF yang berasal dari web diunduh lagi dari alamat yang sama dan diperiksa apakah filenya memang sama:
@@ -956,7 +974,7 @@ Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, 
 
 | Perintah | Fungsinya |
 |---|---|
-| `lanti lib add SUMBER…` | Menambahkan makalah: PDF, DOI, ID arXiv, ISBN, alamat web, file referensi |
+| `lanti lib add SUMBER…` | Menambahkan makalah: PDF, EPUB, DOI, ID arXiv, ISBN, alamat web, file referensi |
 | `lanti lib list` | Menampilkan daftar makalah, bisa disaring menurut koleksi, tag, penulis, jurnal atau konferensi, tanggal, status baca, dan lainnya |
 | `lanti lib search KATA…` | Mencari judul, penulis, editor, tahun, jurnal atau konferensi, penerbit, tag, dan kunci sitasi |
 | `lanti lib show KEY` | Semua informasi tentang satu makalah |
