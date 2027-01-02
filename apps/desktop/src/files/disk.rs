@@ -91,6 +91,11 @@ pub(crate) fn open_tab_with_limit(path: &Path, password: Option<&str>, require_e
         {
             return Err(reader_core::Error::new(reader_core::ErrorKind::InvalidPdf, "missing %%EOF trailer"));
         }
+        // Books are laid out from the first as the person set them to look.
+        if let Some(reflow) = crate::book_style::set_otherwise().filter(|_| !super::has_pdf_header(&bytes)) {
+            let opts = reader_core::OpenOptions { password: password.map(str::to_string), reflow: Some(reflow), ..Default::default() };
+            return Document::from_bytes_with(bytes, file_name, reader_core::FormatRegistry::global(), &opts);
+        }
         return Document::from_bytes_named(bytes, file_name, password);
     }
     if require_eof {

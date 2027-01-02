@@ -277,6 +277,14 @@ pub(crate) fn as_read(doc: Document) -> reader_core::Result<Document> {
     }
 }
 
+/// How a book about to be read is to be laid out, when that isn't the default. It opened in the default
+/// size, and changed to the person's 0.1 s later.
+#[cfg(feature = "fs")]
+pub(crate) fn set_otherwise() -> Option<ReflowOptions> {
+    let prefs = Prefs::configured();
+    (!prefs.is_default()).then(|| prefs.apply_to(&ReflowOptions::default()))
+}
+
 fn same_options(a: &ReflowOptions, b: &ReflowOptions) -> bool {
     (a.font_size_pt - b.font_size_pt).abs() < 0.01
         && a.font == b.font
