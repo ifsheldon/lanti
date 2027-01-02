@@ -275,6 +275,7 @@ struct EpubBackend {
     layout: Arc<EpubLayout>,
     reflow_opts: ReflowOptions,
     list_cache: Mutex<Vec<CachedList>>,
+    marks: super::marks::Marks,
 }
 
 impl EpubBackend {
@@ -284,6 +285,7 @@ impl EpubBackend {
             layout: Arc::new(layout),
             reflow_opts,
             list_cache: Mutex::new(Vec::new()),
+            marks: Default::default(),
         }
     }
 
@@ -838,6 +840,7 @@ impl Backend for EpubBackend {
                         layout: Arc::new(layout),
                         reflow_opts: next_opts,
                         list_cache: Mutex::new(Vec::new()),
+                        marks: Default::default(),
                     }) as Box<dyn Backend>
                 }),
         )
@@ -866,6 +869,7 @@ impl Backend for EpubBackend {
                 layout: Arc::new(layout),
                 reflow_opts: self.reflow_opts.clone(),
                 list_cache: Mutex::new(Vec::new()),
+                marks: Default::default(),
             }) as Box<dyn Backend>)),
             Ok(None) => None,
             Err(err) => Some(Err(map_error(err))),
@@ -1012,7 +1016,34 @@ impl Backend for EpubBackend {
         if !scale.is_finite() || scale <= 0.0 {
             return None;
         }
-        self.cached_list(page, scale, opts.theme, LIST_MAX_BYTES, &CancelToken::new())
+        let list = self.cached_list(page, scale, opts.theme, LIST_MAX_BYTES, &CancelToken::new())?;
+        Some(self.marks.on(list, page, scale, opts, LIST_MAX_BYTES))
+    }
+
+    fn sheet(&self) -> Option<Arc<hayro_interpret::hayro_syntax::Pdf>> {
+        self.marks.pdf(|| self.page_sizes())
+    }
+
+    fn with_overlay(&self, overlay: crate::backend::Overlay) -> Option<Result<Box<dyn Backend>>> {
+        let marks = self.marks.with(|| self.page_sizes(), overlay)?;
+        Some(marks.map(|marks| {
+            let over = EpubBackend {
+                data: self.data.clone(),
+                layout: Arc::clone(&self.layout),
+                reflow_opts: self.reflow_opts.clone(),
+                list_cache: Mutex::new(Vec::new()),
+                marks,
+            };
+            Box::new(over) as Box<dyn Backend>
+        }))
+    }
+
+    fn annots(&self, page: usize) -> Vec<crate::outline::PageAnnot> {
+        self.marks.annots(page)
+    }
+
+    fn has_markup(&self, page: usize) -> bool {
+        self.marks.has_markup(page)
     }
 }
 
@@ -1057,6 +1088,8 @@ impl Rasterizer for EpubBackend {
                 Error::new(ErrorKind::Render, "could not record the EPUB page")
             }
         })?;
+        let opts = ListOptions { annotations: req.annotations, theme: req.theme, no_zoom: req.no_zoom, vector_glyphs: true };
+        let list = self.marks.on(list, req.page, record_scale, opts, LIST_MAX_BYTES);
         crate::display::render_page_list(&list, req, size, cancel)
     }
 }

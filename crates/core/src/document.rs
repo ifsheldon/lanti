@@ -499,6 +499,14 @@ impl Document {
         Ok(doc)
     }
 
+    /// The sheet marks are made on over a document that isn't a PDF and can show them: a PDF of as
+    /// many blank pages of the same sizes, for reader-ops' editor. What the editor made on it,
+    /// [`Document::with_overlay`] lays over this document's pages. Each layout of a book has its own.
+    #[doc(hidden)]
+    pub fn sheet(&self) -> Option<std::sync::Arc<hayro_interpret::hayro_syntax::Pdf>> {
+        self.inner.backend.sheet()
+    }
+
     /// Wrap any backend.
     pub fn from_backend(backend: Box<dyn Backend>) -> Self {
         use std::sync::atomic::{AtomicU64, Ordering};

@@ -18,6 +18,8 @@ use vello_cpu::kurbo::{Affine, BezPath, Rect, Stroke};
 use vello_cpu::peniko::{BlendMode, Fill, ImageAlphaType, ImageSampler};
 use vello_cpu::{Image, ImageSource, PaintType, PixelMetadata, Pixmap, PixmapMut, RasterizerSettings, RenderContext, Resources, TargetInit, Tint};
 
+mod replay;
+
 /// How to record a list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ListOptions {
