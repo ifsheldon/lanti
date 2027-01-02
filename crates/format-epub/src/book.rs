@@ -33,21 +33,29 @@ const STYLESHEET_CACHE_LIMIT: usize = 256;
 const MEDIA_SIZE_CACHE_LIMIT: usize = 4_096;
 const MEDIA_SIZE_CACHE_KEY_MAX: usize = 512;
 
+/// How many chapters stay laid out whatever they take: a page is asked for by itself, so one that
+/// isn't kept is laid out again for each of its pages (a chapter of 240 KB of text, 20 times as long
+/// for the whole book). Two, for where one ends and the next begins.
+const CHAPTERS_KEPT: usize = 2;
+
 /// Byte-bounded LRU cache with cheap Arc values.
 struct ByteLru<K, V> {
     map: FxHashMap<K, (V, usize)>,
     order: VecDeque<K>,
     bytes: usize,
     cap: usize,
+    /// The latest, kept also where they are over `cap`.
+    least: usize,
 }
 
 impl<K: Eq + Hash + Clone, V: Clone> ByteLru<K, V> {
-    fn new(cap: usize) -> Self {
+    fn new(cap: usize, least: usize) -> Self {
         Self {
             map: FxHashMap::default(),
             order: VecDeque::new(),
             bytes: 0,
             cap,
+            least,
         }
     }
 
@@ -61,10 +69,10 @@ impl<K: Eq + Hash + Clone, V: Clone> ByteLru<K, V> {
     fn insert(&mut self, key: K, value: V, bytes: usize) {
         let bytes = bytes.max(1);
         self.remove(&key);
-        if self.cap == 0 || bytes > self.cap {
+        if self.cap == 0 || (bytes > self.cap && self.least == 0) {
             return;
         }
-        while self.bytes.saturating_add(bytes) > self.cap {
+        while self.bytes.saturating_add(bytes) > self.cap && self.order.len() >= self.least.max(1) {
             let Some(old) = self.order.pop_front() else {
                 break;
             };
@@ -204,8 +212,8 @@ impl EpubBook {
             fonts: FontStore::new(fonts, limits),
             limits,
             stylesheets: Mutex::new(FxHashMap::default()),
-            ir_cache: Mutex::new(ByteLru::new(ir_cache_cap())),
-            image_cache: Mutex::new(ByteLru::new(limits.max_image_cache_bytes)),
+            ir_cache: Mutex::new(ByteLru::new(ir_cache_cap(), 1)),
+            image_cache: Mutex::new(ByteLru::new(limits.max_image_cache_bytes, 0)),
             media_size_cache: Mutex::new(FxHashMap::default()),
             style_order: AtomicU32::new(0),
         }))
@@ -481,6 +489,7 @@ impl EpubBook {
         let exact = opts.eager || spine_len <= 1 || total_spine_bytes <= SMALL_BOOK_BYTES;
         let cache = Arc::new(Mutex::new(ByteLru::new(
             self.limits.max_chapter_cache_bytes,
+            CHAPTERS_KEPT,
         )));
         let mut summaries: Vec<Option<Arc<ChapterSummary>>> = vec![None; spine_len];
         let mut spine_counts: Vec<usize> = vec![0; spine_len];
