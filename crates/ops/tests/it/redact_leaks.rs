@@ -329,6 +329,28 @@ fn outline_titles_holding_the_text_are_cleaned_when_asked() {
     assert_eq!(leaks(&out, None), Vec::<String>::new());
 }
 
+/// A letter whose lower case is longer ("İ", two bytes and then three) moved every place after it in
+/// the title as it was searched: a block went over the wrong letters, the text left beside it, or
+/// over the same ones again for ever.
+fn a_title_that_grows_in_lower_case_is_blotted_where_it_holds_the_text() {
+    for (title, term, blotted) in [
+        ("İİİİ SECRET İSECRET 7", "SECRET", "İİİİ █ İ█ 7"),
+        ("TÜRKİYE İSTATİSTİK KURUMU KDV RAPORU", "KDV", "TÜRKİYE İSTATİSTİK KURUMU █ RAPORU"),
+    ] {
+        let utf16: String = std::iter::once('\u{FEFF}').chain(title.chars()).map(|c| format!("{:04X}", c as u32)).collect();
+        let bytes = page_doc(
+            "/Outlines 6 0 R",
+            "",
+            "",
+            TEXT.as_bytes(),
+            vec![obj("<< /Type /Outlines /First 7 0 R /Last 7 0 R /Count 1 >>"), obj(&format!("<< /Title <{utf16}> /Parent 6 0 R /Dest [3 0 R /Fit] >>"))],
+            "",
+        );
+        let out = redact_save(&bytes, &Ask { terms: vec![term.into()], ..Ask::new(secret_areas(&bytes, None)) }).unwrap();
+        assert_eq!(Document::from_bytes(out, None).unwrap().outline()[0].title, blotted);
+    }
+}
+
 // ---- 7. Metadata ----
 
 fn metadata_doc() -> Vec<u8> {
@@ -2077,6 +2099,7 @@ fn redaction_leaves_nothing_in_any_channel() {
         ("form_values_and_xfa_holding_the_text_are_cleared", form_values_and_xfa_holding_the_text_are_cleared),
         ("structure_and_marked_content_text_is_stripped", structure_and_marked_content_text_is_stripped),
         ("outline_titles_holding_the_text_are_cleaned_when_asked", outline_titles_holding_the_text_are_cleaned_when_asked),
+        ("a_title_that_grows_in_lower_case_is_blotted_where_it_holds_the_text", a_title_that_grows_in_lower_case_is_blotted_where_it_holds_the_text),
         ("metadata_holding_the_text_is_cleaned_when_asked", metadata_holding_the_text_is_cleaned_when_asked),
         ("hidden_text_is_listed_when_not_removed", hidden_text_is_listed_when_not_removed),
         ("annotation_text_holding_the_text_is_cleaned_when_asked", annotation_text_holding_the_text_is_cleaned_when_asked),

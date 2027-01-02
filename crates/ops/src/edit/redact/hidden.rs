@@ -508,9 +508,25 @@ fn annot_items(d: &EditDoc) -> Vec<(usize, AnnotLoc, Dict)> {
 fn blot(text: &str, terms: &[String]) -> String {
     let mut t = text.to_string();
     for term in terms {
-        while let Some(i) = t.to_lowercase().find(term.as_str()).filter(|i| t.is_char_boundary(*i) && t.is_char_boundary(i + term.len())) {
-            t.replace_range(i..i + term.len(), "█");
+        // Lower case can be longer or shorter than what was written ("İ"): each byte of it keeps the
+        // place in `t` of the character it came from.
+        let low = t.to_lowercase();
+        let at: Vec<(usize, usize)> = t
+            .char_indices()
+            .flat_map(|(i, c)| std::iter::repeat_n((i, i + c.len_utf8()), c.to_lowercase().map(char::len_utf8).sum()))
+            .collect();
+        let (mut out, mut done) = (String::new(), 0);
+        for (i, m) in low.match_indices(term.as_str()).filter(|(_, m)| !m.is_empty()) {
+            let (Some(&(start, _)), Some(&(_, end))) = (at.get(i), at.get(i + m.len() - 1)) else { break };
+            // Two matches can share a character, which is gone with the first.
+            if start >= done {
+                out.push_str(&t[done..start]);
+                out.push('█');
+            }
+            done = end;
         }
+        out.push_str(&t[done..]);
+        t = out;
     }
     if holds(&t, terms) {
         t = "█".into();
