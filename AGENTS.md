@@ -18,6 +18,7 @@ The documents live in `docs/`, written in Chinese but for `interaction.md` and t
   library behaves; code that disagrees with it is a bug in one of the two. A section keeps its number,
   whichever file it is in.
 - `plan.md`: directions, the reasons behind the principles, open questions, deferred work.
+- `upstream-merges.md`: what each merge of upstream brought, what was decided in it and why, newest first.
 - `design/visual.md`: colour, type, spacing, layout.
 - `design/interaction.md`: motion, words, errors, how controls behave. It is upstream's
   `DESIGN.md`, moved: a comment that says `DESIGN.md` means this file. Leave those comments be.
@@ -127,6 +128,8 @@ and the work a release waits for are GitHub issues. Each thing is written down i
   been tried in the app, and the speed has been measured on the graphics card. No conflict doesn't mean
   that the two fit together. Its commit message says what was chosen where both sides had something,
   why, and the numbers.
+- The last commit of a merge's branch adds the merge to `docs/upstream-merges.md`: upstream's version, and what was
+  left out, changed or chosen, each with its reason.
 
 ## Naming
 
