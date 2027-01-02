@@ -287,7 +287,7 @@ fn matches_doc(prefs: &Prefs, doc: &Document) -> bool {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Anchors {
     pub(crate) primary: Option<DocLocation>,
-    second: Option<DocLocation>,
+    pub(crate) second: Option<DocLocation>,
 }
 
 #[cfg_attr(not(feature = "threads"), allow(dead_code))]
@@ -442,6 +442,8 @@ fn apply_to_active(s: &mut App) {
             tab.book.anchors = None;
             tab.book.generation = tab.book.generation.wrapping_add(1);
         }
+        // The job that was stopped may have been counting its pages.
+        settle(s, tab_id, &doc);
         return;
     }
     let Some(base) = doc.reflow_options() else { return };
@@ -660,6 +662,25 @@ fn set_view_sizes(view: &mut crate::tab::View, sizes: Arc<Vec<reader_core::Size>
     view.layout = Layout::arranged(sizes, zoom, vp, scale, arrange);
 }
 
+/// The pages of `view` on the screen that are in `new` as they are in `old`, and where: a book's pages
+/// counted, they have other numbers and the same text. Their pixels stay, or the pages are white for
+/// a frame or two (13 to 30 ms) a moment after a long book is opened.
+fn same_pages(view: &crate::tab::View, old: &Document, new: &Document) -> Vec<(usize, usize)> {
+    let same = old.reflow_options().zip(new.reflow_options()).is_some_and(|(a, b)| same_options(a, b));
+    if !same || view.layout.is_empty() {
+        return Vec::new();
+    }
+    let last = view.layout.len() - 1;
+    let (first, end) = (view.layout.page_at(view.scroll[1]).min(last), view.layout.page_at(view.scroll[1] + view.viewport[1]).min(last));
+    (first..=end)
+        .filter_map(|p| {
+            let at = old.anchor_at(p, None);
+            let (q, _) = new.locate(&at)?;
+            (new.anchor_at(q, None) == at).then_some((p, q))
+        })
+        .collect()
+}
+
 fn swap_document(s: &mut App, tab_id: u64, new_doc: Document, anchors: &Anchors) -> bool {
     let Some(index) = s.tabs.iter().position(|t| t.id == tab_id) else { return false };
     let (vp_default, scale) = (s.viewport, s.scale);
@@ -670,8 +691,10 @@ fn swap_document(s: &mut App, tab_id: u64, new_doc: Document, anchors: &Anchors)
     let last = sizes.len().saturating_sub(1);
     let query: String;
     let old: Option<Document>;
+    let same: Vec<(usize, usize)>;
     {
         let tab = &mut s.tabs[index];
+        same = tab.doc.as_ref().map_or_else(Vec::new, |old| [Some(&tab.view), tab.second.as_ref()].into_iter().flatten().flat_map(|v| same_pages(v, old, &new_doc)).collect());
         query = tab.search.query.clone();
         tab.search.stop();
         tab.search = crate::tab::Search::with_options(String::new(), tab.search.options);
@@ -729,11 +752,18 @@ fn swap_document(s: &mut App, tab_id: u64, new_doc: Document, anchors: &Anchors)
         let shared = s.tabs.iter().any(|t| t.doc.as_ref().is_some_and(|d| d.id() == o));
         if !shared {
             s.staged.retain(|k, _| k.doc != o);
+            s.renderer.replace_doc(o, new_doc.id(), &same);
             s.renderer.forget(o);
             if let Some(g) = &s.gpu {
+                g.replace_doc(o, new_doc.id(), &same, &Default::default());
                 g.forget(o);
             }
-            s.tiles.retain(|k, _| k.doc != o);
+            let shown: Vec<_> = s.tiles.extract_if(|k, _| k.doc == o).collect();
+            for (k, tile) in shown {
+                if let Some(&(_, page)) = same.iter().find(|(p, _)| *p == k.page as usize) {
+                    s.tiles.insert(reader_core::TileKey { doc: new_doc.id(), page: page as u32, ..k }, tile);
+                }
+            }
             s.edit.thumbs.retain(|k, _| k.doc != o);
             s.ocr.forget(o);
             crate::link_preview::forget_doc(s, o);
@@ -802,11 +832,18 @@ pub fn on_opened(s: &mut App, tab_id: u64) {
     let opts = prefs.apply_to(&base);
     if !same_options(&opts, &base) {
         start_reflow(s, tab_id, opts);
-    } else if matches!(doc.pagination_state(), PaginationState::Provisional { .. })
+    } else {
+        settle(s, tab_id, &doc);
+    }
+}
+
+/// Has the pages of a book that only guesses them counted, in the background.
+fn settle(s: &mut App, tab_id: u64, doc: &Document) {
+    if matches!(doc.pagination_state(), PaginationState::Provisional { .. })
         && let Some(tab) = s.tabs.iter_mut().find(|t| t.id == tab_id)
     {
         if tab.book.anchors.is_none() {
-            tab.book.anchors = Some(capture_anchors(tab, &doc));
+            tab.book.anchors = Some(capture_anchors(tab, doc));
         }
         tab.book.generation = tab.book.generation.wrapping_add(1);
         let generation = tab.book.generation;
@@ -814,15 +851,17 @@ pub fn on_opened(s: &mut App, tab_id: u64) {
     }
 }
 
-/// Where a book's tab is, before its document is replaced (`reloaded`): none for other documents.
+/// Where a book's tab is, before its document is replaced (`reloaded`): none for other documents. While
+/// its text is being laid out anew or its pages are counted, where it was before, which it goes back
+/// to: the page in view is a guess then.
 pub(crate) fn place(tab: &Tab) -> Option<Anchors> {
-    tab.doc.as_ref().filter(|_| is_book(tab)).map(|d| capture_anchors(tab, d))
+    let doc = tab.doc.as_ref().filter(|_| is_book(tab))?;
+    Some(tab.book.anchors.clone().unwrap_or_else(|| capture_anchors(tab, doc)))
 }
 
-/// The words a book's tab is at. While its text is being laid out anew, those it was at before, where
-/// it goes back to.
+/// The words a book's tab is at.
 pub(crate) fn words(tab: &Tab) -> Option<DocLocation> {
-    tab.book.anchors.clone().or_else(|| place(tab))?.primary
+    place(tab)?.primary
 }
 
 /// Tab `i`'s book was read again after its file changed, or another tab on it laid it out anew

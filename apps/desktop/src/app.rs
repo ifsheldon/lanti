@@ -2466,6 +2466,11 @@ impl App {
                 if let Some((page, offset)) = crate::reading::kept_place(t) {
                     (saved.page, saved.page_offset) = (page, offset);
                 }
+                // Closed a moment after it was opened, a book goes on where it was, not at a guess.
+                if let Some(at) = crate::book_style::place(t) {
+                    saved.location = at.primary;
+                    saved.second.iter_mut().for_each(|v| v.location.clone_from(&at.second));
+                }
                 saved
             })
             .collect();
