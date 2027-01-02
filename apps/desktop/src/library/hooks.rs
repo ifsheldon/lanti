@@ -336,3 +336,9 @@ pub mod commands {
 pub mod reference_file {
     pub use crate::library::reffile::{can_copy, can_delete, can_redo, can_save, can_undo, close_shown, copy_bibtex as copy, delete_command as delete, duplicates_command as duplicates, has_entries, redo, rekey_command as rename_keys, save_as_command as save_as, save_command as save, shown, undo};
 }
+
+/// The day it was here at a time as a note has it, which is mostly written by Greenwich: what was marked
+/// this morning in Singapore was marked today.
+pub fn local_day(iso: &str) -> String {
+    lanti_library::columns::Date::of_time(iso).map_or_else(|| iso.to_string(), lanti_library::columns::Date::text)
+}

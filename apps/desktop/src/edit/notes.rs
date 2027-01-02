@@ -703,7 +703,7 @@ fn delete(s: &mut App, page: usize, index: usize) {
 
 /// A date as the list and the bubble say it ("3 Mar 2026").
 pub fn day(iso: &str) -> String {
-    super::document::day_text(iso)
+    super::document::day_text(&crate::library::hooks::local_day(iso))
 }
 
 /// What kind of note it is, in words.
