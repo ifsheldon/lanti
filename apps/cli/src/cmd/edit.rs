@@ -6,7 +6,7 @@
 //! as the apps' saves keep it): only `decrypt` takes it off, and `encrypt` sets another.
 
 use crate::Global;
-use crate::input::{Input, expand, parse_pages};
+use crate::input::{Input, expand_pdfs, parse_pages};
 use crate::out::{Fail, line, par_map, print_json, schema};
 use crate::write::{WriteOpts, WriteReport, Written, check_not_input, report};
 use clap::{ArgGroup, Args, ValueEnum};
@@ -33,7 +33,7 @@ pub struct EditFiles {
 
 impl EditFiles {
     pub fn inputs(&self) -> Result<Vec<String>, Fail> {
-        let files = expand(&self.files)?;
+        let files = expand_pdfs(&self.files)?;
         if files.len() > 1 {
             if let Some(pattern) = self.write.output.as_ref().filter(|o| o.contains("{stem}")) {
                 let mut outputs = crate::write::OutputPaths::default();
@@ -382,7 +382,7 @@ pub fn merge(a: &MergeArgs, g: &Global) -> Result<(), Fail> {
     let mut specs = Vec::new();
     for i in &a.inputs {
         let (f, r) = split_range(i);
-        for e in expand(&[f])? {
+        for e in expand_pdfs(&[f])? {
             specs.push((e, r.clone()));
         }
     }
@@ -1031,7 +1031,10 @@ fn compress_run(command: &str, e: &EditFiles, g: &Global, images: Option<(f32, u
                     reduced(err)
                 })?;
                 if made.smaller() || force {
-                    reader_ops::pdf::durable::replace(&tmp, Path::new(&out)).map_err(|err| Fail::io(format!("{out}: {err}")))?;
+                    reader_ops::pdf::durable::replace(&tmp, Path::new(&out)).map_err(|err| {
+                        reader_ops::pdf::durable::remove_temp(&tmp);
+                        Fail::io(format!("{out}: {err}"))
+                    })?;
                 } else {
                     let _ = std::fs::remove_file(&tmp);
                     warnings.push(UNCHANGED.into());

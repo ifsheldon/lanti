@@ -492,7 +492,7 @@ fn detected(input: &Input, doc: &EditDoc, pages: &str, threads: usize) -> Result
 }
 
 fn detect(a: &DetectArgs, g: &Global) -> Result<(), Fail> {
-    let files = crate::input::expand(&a.files.files)?;
+    let files = crate::input::expand_pdfs(&a.files.files)?;
     if !a.skip.is_empty() && files.len() > 1 {
         return Err(Fail::usage("--skip applies to one file at a time"));
     }

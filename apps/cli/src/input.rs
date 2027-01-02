@@ -236,12 +236,13 @@ fn inspect_needs_pdf(name: &str) -> Fail {
 
 /// Whether `path` in a directory listing is a PDF or an enabled non-PDF format: `.pdf`; an
 /// extension a registered format claims; or no extension with a `%PDF-` header or a format probe.
-fn is_dir_pdf(path: &std::path::Path) -> bool {
+/// Without `others`, PDFs alone.
+fn is_dir_pdf(path: &std::path::Path, others: bool) -> bool {
     if path.extension().is_some_and(|x| x.eq_ignore_ascii_case("pdf")) {
         return true;
     }
     if let Some(ext) = path.extension().and_then(|x| x.to_str()) {
-        return reader_core::FormatRegistry::global().has_extension(ext, true);
+        return others && reader_core::FormatRegistry::global().has_extension(ext, true);
     }
     use std::io::Read;
     let mut head = [0u8; 1024];
@@ -249,11 +250,20 @@ fn is_dir_pdf(path: &std::path::Path) -> bool {
     if head[..n].windows(5).any(|w| w == b"%PDF-") {
         return true;
     }
-    reader_core::FormatRegistry::global().probe_bytes(&head[..n], path.to_str()).is_some_and(|(_, enabled)| enabled)
+    others && reader_core::FormatRegistry::global().probe_bytes(&head[..n], path.to_str()).is_some_and(|(_, enabled)| enabled)
 }
 
 /// Expand paths, globs and directories, in the order given; matches of one glob sorted.
 pub fn expand(patterns: &[String]) -> Result<Vec<String>, Fail> {
+    expand_by(patterns, true)
+}
+
+/// `expand` for a command that takes PDFs only: of a directory, its PDFs, and not the books beside them.
+pub fn expand_pdfs(patterns: &[String]) -> Result<Vec<String>, Fail> {
+    expand_by(patterns, false)
+}
+
+fn expand_by(patterns: &[String], others: bool) -> Result<Vec<String>, Fail> {
     let mut out = Vec::new();
     for p in patterns {
         if p == "-" {
@@ -271,7 +281,7 @@ pub fn expand(patterns: &[String]) -> Result<Vec<String>, Fail> {
                 .map_err(|e| Fail::io(format!("{p}: {e}")))?
                 .filter_map(|e| e.ok())
                 .map(|e| e.path())
-                .filter(|q| q.is_file() && is_dir_pdf(q))
+                .filter(|q| q.is_file() && is_dir_pdf(q, others))
                 .map(|q| q.to_string_lossy().into_owned())
                 .collect();
             v.sort();

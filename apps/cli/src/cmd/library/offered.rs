@@ -112,7 +112,7 @@ impl TypedValueParser for OneFile {
         if v == "-" || super::item_ref::parse(&v).is_some() {
             return Ok(v);
         }
-        match crate::input::expand(std::slice::from_ref(&v)) {
+        match crate::input::expand_pdfs(std::slice::from_ref(&v)) {
             Ok(found) if found.len() > 1 => {
                 let has = if std::path::Path::new(&v).is_dir() { "holds" } else { "matches" };
                 Err(refuse(cmd, format!("`{v}` {has} {} PDFs, and {} takes one file: {WHY}. Name one of them; nothing was read or written", found.len(), bin_name(cmd))))
