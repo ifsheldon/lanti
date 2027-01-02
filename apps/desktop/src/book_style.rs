@@ -268,6 +268,14 @@ impl Prefs {
     }
 }
 
+/// A book opened elsewhere, its text as a tab would show it. On a thread.
+pub(crate) fn as_read(doc: Document) -> reader_core::Result<Document> {
+    match doc.reflow_options().map(|o| (Prefs::configured().apply_to(o), o)) {
+        Some((opts, now)) if !same_options(&opts, now) => doc.reflow(&ReflowOptions { eager: true, ..opts }, &CancelToken::new()),
+        _ => Ok(doc),
+    }
+}
+
 fn same_options(a: &ReflowOptions, b: &ReflowOptions) -> bool {
     (a.font_size_pt - b.font_size_pt).abs() < 0.01
         && a.font == b.font
@@ -778,6 +786,7 @@ fn swap_document(s: &mut App, tab_id: u64, new_doc: Document, anchors: &Anchors)
         s.start_search_in(index, query);
         stay(&mut s.tabs[index]);
     }
+    crate::library::hooks::tab_laid_out(s, index);
     crate::tiles::sync(s);
     s.mark_dirty();
     true
@@ -786,6 +795,11 @@ fn swap_document(s: &mut App, tab_id: u64, new_doc: Document, anchors: &Anchors)
 /// The tab shows a book, whose text is laid out as the person set it.
 pub(crate) fn is_book(tab: &Tab) -> bool {
     tab.doc.as_ref().is_some_and(|d| d.capabilities().is_reflowable())
+}
+
+/// Its pages are all known, and aren't being made again.
+pub(crate) fn laid_out(tab: &Tab) -> bool {
+    tab.book.rx.is_none() && tab.doc.as_ref().is_some_and(|d| matches!(d.pagination_state(), PaginationState::Exact))
 }
 
 /// A book about to be laid out in its tab. One that wasn't read before shows a page at a time, and

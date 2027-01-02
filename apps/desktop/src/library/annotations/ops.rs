@@ -3,10 +3,11 @@
 
 use crate::library::errors;
 use crate::library::first_run::tour;
-use super::{Known, Step, draw, drawn_as, mode, mode_mut, read, refused, reload};
+use super::{Known, Step, book, draw, drawn_as, drawn_on, mode, mode_mut, read, refused, reload};
 use crate::app::App;
 use lanti_library::look::Passage;
 use lanti_library::{Annotation, Json, Run, annotate};
+use lanti_library_pdf::book_marks::Place;
 use lanti_library_pdf::markup::{self as records, PageMap, Placing};
 use lanti_library_pdf::quote::passage;
 use lanti_library_pdf::space::PageSpace;
@@ -95,8 +96,12 @@ pub fn page_scale(s: &App, page: usize) -> Option<Option<Scale>> {
     })
 }
 
-/// An edit of the document's own: what this module could redo goes with what the history could.
+/// An edit of the document's own: what this module could redo goes with what the history could. A
+/// book has none: what its editor has open is only the sheet its marks are on.
 fn pass(s: &mut App, i: usize, op: Op) -> Routed {
+    if book::is(s, i) {
+        return Routed::Done(None);
+    }
     if let Some(m) = mode_mut(s, i) {
         m.redo.clear();
     }
@@ -142,9 +147,10 @@ enum Redraw {
     All,
 }
 
-/// Tab `i`'s pages aren't the attachment's in its order.
+/// Tab `i`'s pages aren't the attachment's in its order, or are a book's, where a mark goes on over
+/// the end of a page.
 fn rearranged(s: &App, i: usize) -> bool {
-    s.tabs.get(i).and_then(|t| t.edit.editor.as_ref()).is_some_and(|e| !PageMap::of(&e.doc).identity())
+    book::is(s, i) || s.tabs.get(i).and_then(|t| t.edit.editor.as_ref()).is_some_and(|e| !PageMap::of(&e.doc).identity())
 }
 
 /// The layer gets `op` too, and shows it: what the file now has, drawn without drawing the rest
@@ -177,6 +183,9 @@ fn original_page(s: &App, i: usize, page: usize) -> Option<usize> {
 /// Add a mark made on page `page` of the edited document: the file gets it on the attachment's
 /// page that is, placed by that page as it is shown now (its crop and rotation).
 fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResult> {
+    if book::is(s, i) {
+        return add_in_book(s, i, page, markup);
+    }
     let t0 = rune::time::now();
     let file = mode(s, i)?.file.clone();
     let ed = crate::edit::editor_at(s, i)?;
@@ -210,6 +219,45 @@ fn add(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResul
     })
 }
 
+/// The same in a book, where one is made of all that is selected (two when that is in two chapters).
+/// The tools make one for each page: what the first made is the answer to the others.
+fn add_in_book(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option<OpResult> {
+    let t0 = rune::time::now();
+    let text = book::text(s, i)?;
+    let kind = records::kind_of(&markup.shape);
+    let places = book::places(s, i, page, &markup.shape, kind.on_text());
+    let m = mode(s, i)?;
+    let group = m.undo.iter().rposition(|st| !st.joined).and_then(|n| m.undo.get(n..)).unwrap_or_default();
+    let made = |place: &Place| group.iter().find(|st| st.before.is_none() && st.after.as_ref().is_some_and(|a| a.kind() == Some(kind) && Place::of(a).as_ref() == Some(place)));
+    let known: Vec<&Step> = places.iter().filter_map(made).collect();
+    if kind.on_text() && !places.is_empty() && known.len() == places.len() {
+        let on = |st: &&Step| drawn_on(s, i, &st.id, page);
+        let here = known.iter().filter_map(on).find(|(p, _)| *p == page).or_else(|| known.first().and_then(on));
+        return here.map(|(_, r)| OpResult::Annot(r));
+    }
+    let (file, created) = (m.file.clone(), lanti_library::time::now_utc());
+    markup.author = super::super::user_name();
+    let mut records = Vec::new();
+    for place in places {
+        records.push(text.record(&file, place, &markup, &created));
+        markup.contents = None;
+    }
+    if records.is_empty() {
+        return None;
+    }
+    change(s, i, |dir| records.into_iter().map(|a| annotate::insert(dir, a, Run::Real)).collect::<lanti_library::Result<Vec<_>>>(), |made| {
+        made.into_iter().map(|a| Step::of(a.id().unwrap_or_default(), None, Some(a.clone()))).collect()
+    })?;
+    tour::marked();
+    draw(s, i);
+    let m = mode(s, i)?;
+    let id = m.undo.iter().rfind(|st| !st.joined)?.id.clone();
+    if s.trace {
+        super::super::trace(format_args!("{:>7.1} ms library annotation {id} written and drawn in {:.1} ms", crate::app::process_ms(), t0.elapsed().as_secs_f32() * 1000.0));
+    }
+    drawn_on(s, i, &id, page).map(|(_, r)| OpResult::Annot(r))
+}
+
 /// The selected text on `page` of tab `i`, with its context: what a mark made from it quotes.
 fn selected_text(s: &App, i: usize, page: usize) -> Option<Passage> {
     let tab = s.tabs.get(i)?;
@@ -234,7 +282,7 @@ fn id_of(s: &App, i: usize, r: Ref) -> Option<Rc<str>> {
 /// The attachment's mark drawn as `annot` on page `page`, as its file has it.
 fn shown_as(s: &mut App, i: usize, page: usize, annot: Ref) -> Option<Markup> {
     let id = id_of(s, i, annot)?;
-    let record = mode(s, i)?.shown.list.iter().find(|a| a.id() == Some(&*id))?.clone();
+    let record = book::on_page(s, i, &id, page).or_else(|| mode(s, i)?.shown.list.iter().find(|a| a.id() == Some(&*id)).cloned())?;
     records::markup_of(&record, &PageSpace::edited(&crate::edit::editor_at(s, i)?.doc, page)?)
 }
 
@@ -254,10 +302,14 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     let before = mode(s, i)?.shown.list.iter().find(|a| a.id() == Some(&*id))?.clone();
     // Another view may have changed something since: it can be another object now, on another page.
     crate::documents::adopt(s, i);
-    let (page, annot) = drawn_as(s, i, &id).unwrap_or((page, annot));
+    let (page, annot) = drawn_on(s, i, &id, page).unwrap_or((page, annot));
     let space = PageSpace::edited(&crate::edit::editor_at(s, i)?.doc, page)?;
     let mut after = before.clone();
-    records::update(&mut after, &markup, &space);
+    if book::is(s, i) {
+        after = book::text(s, i)?.changed(&before, &book::on_page(s, i, &id, page)?, &markup);
+    } else {
+        records::update(&mut after, &markup, &space);
+    }
     if after == before {
         return Some(OpResult::None);
     }
@@ -281,7 +333,7 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     } else {
         push(s, i, Op::EditMarkup { page, annot, markup, date }, |_, _| {})?;
     }
-    Some(drawn_as(s, i, &id).map_or(OpResult::None, |(_, r)| OpResult::Annot(r)))
+    Some(drawn_on(s, i, &id, page).map_or(OpResult::None, |(_, r)| OpResult::Annot(r)))
 }
 
 /// The measurements on `pages` of tab `i` follow `scale`: one write, and one step to undo. How many

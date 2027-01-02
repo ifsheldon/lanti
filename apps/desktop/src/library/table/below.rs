@@ -72,7 +72,7 @@ fn line(mark: &'static Icon, ink: Color) -> El {
 fn mark(a: &Annotation, room: f32, k: &Kit, dark: bool) -> Cell {
     let tk = tokens::tokens(dark);
     let word = list::word(a);
-    let page = t::page_n(parts::page(a) as u64 + 1);
+    let page = parts::place(a);
     let (quote, comment) = (parts::quote(a).map(parts::line), parts::comment(a).map(parts::line));
     let small = k.ty.small.features(crate::chrome::TNUM);
     let quote = quote.map(|q| {
@@ -81,7 +81,7 @@ fn mark(a: &Annotation, room: f32, k: &Kit, dark: bool) -> Cell {
     });
     let gone = a.unlocated().then(t::library_annotation_unlocated);
     // The comment is what the person wrote: beside a long quote it keeps two fifths of the line.
-    let ends = 8.0 + [Some(page.as_str()), gone].into_iter().flatten().map(|w| columns::measure(w, small) + 8.0).sum::<f32>();
+    let ends = 8.0 + [page.as_deref(), gone].into_iter().flatten().map(|w| columns::measure(w, small) + 8.0).sum::<f32>();
     let left = (room - LEAD - item_type::MARK - 8.0 - ends).max(0.0);
     let taken = quote.as_ref().map_or(0.0, |(q, font)| columns::measure(q, *font) + 8.0);
     let most = (left - taken).max(left * 0.4);
@@ -94,7 +94,7 @@ fn mark(a: &Annotation, room: f32, k: &Kit, dark: bool) -> Cell {
     if let Some(gone) = gone {
         e = e.child(text(gone).font(small).color(k.c.danger.fg));
     }
-    Cell::el(e.child(el().grow(1.0)).child(text(page).font(small).color(tk.text_faint))).label(parts::label(a))
+    Cell::el(e.child(el().grow(1.0)).children(page.map(|page| text(page).font(small).color(tk.text_faint)))).label(parts::label(a))
 }
 
 /// How much room the words of an annotation have in the table, `table_w` wide: `wide`, all of it but

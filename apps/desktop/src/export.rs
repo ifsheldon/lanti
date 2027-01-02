@@ -301,7 +301,7 @@ fn start_with_scope(s: &mut App, path: crate::files::Target, _scope: Option<crat
     };
     let images = kind == Kind::Markdown && st.images;
     #[cfg(feature = "fs")]
-    let edited = images.then(|| tab.edit.editor.as_ref().filter(|e| e.doc.has_overlay()).map(|e| e.doc.clone())).flatten();
+    let edited = images.then(|| tab.edit.editor.as_ref().filter(|e| e.doc.has_overlay() && e.base.is_pdf()).map(|e| e.doc.clone())).flatten();
     let job = Job {
         doc,
         source,

@@ -270,6 +270,9 @@ fn plain(why: &str) -> String {
 
 /// The chevron at the start of the find row: opens or closes the replace row.
 pub fn chevron(s: &App, k: &Kit) -> Option<El> {
+    if !crate::commands::has_editable_document(s) {
+        return None;
+    }
     let open = s.edit.rp.open;
     Some(
         IconButton::new(if open { &ic::CHEVRON_DOWN } else { &ic::CHEVRON_RIGHT })
@@ -294,7 +297,7 @@ pub fn chevron(s: &App, k: &Kit) -> Option<El> {
 /// there's a match, Replace and Replace all at the right, under the find row's controls
 /// (DESIGN.md: no greyed-out buttons).
 pub fn rows(s: &App, k: &Kit, hits: bool) -> Vec<El> {
-    if !s.edit.rp.open {
+    if !s.edit.rp.open || !crate::commands::has_editable_document(s) {
         return Vec::new();
     }
     let c = &k.c;

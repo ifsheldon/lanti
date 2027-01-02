@@ -2,7 +2,7 @@
 //! icon and the words of a file, a note and an annotation, what opening and copying one does, and
 //! its menu.
 
-use super::annotations::list;
+use super::annotations::{book, list};
 use super::backend::remember;
 use super::{Failed, ON_DISK, actions, details, errors, icons, notice};
 use crate::app::App;
@@ -11,7 +11,7 @@ use crate::own_menu::{At, Item as MenuItem, Rows};
 use crate::tokens;
 use lanti_library::color::Shade;
 use lanti_library::contents::{self, Contents, File, Note, is_note, last_part};
-use lanti_library::{Annotation, Json, MarkKind, look};
+use lanti_library::{Annotation, FileKind, Json, MarkKind, look};
 use reader_i18n::t;
 use rune::{Color, Icon, Tx};
 use rune_theme_opencode::icons as ic;
@@ -151,6 +151,11 @@ pub fn page(a: &Annotation) -> usize {
     a.page().and_then(|p| usize::try_from(p.saturating_sub(1)).ok()).unwrap_or(0)
 }
 
+/// Where it is, in words: nothing for one in a book, whose pages are as many as its text's size makes.
+pub fn place(a: &Annotation) -> Option<String> {
+    a.chapter().is_none().then(|| t::page_n(page(a) as u64 + 1))
+}
+
 /// Whether `words` can stand in italics: those that have them, Latin, Greek and Cyrillic (and what
 /// mathematics is written in). A slanted Chinese, Arabic or Hindi letter is a fault to its readers.
 pub fn slants(words: &str) -> bool {
@@ -179,8 +184,7 @@ pub fn line(words: &str) -> String {
 
 /// What a screen reader hears of an annotation.
 pub fn label(a: &Annotation) -> String {
-    let page = t::page_n(page(a) as u64 + 1);
-    let more = [Some(page), quote(a).map(line), comment(a).map(line)];
+    let more = [place(a), quote(a).map(line), comment(a).map(line)];
     more.into_iter().flatten().fold(list::word(a).to_string(), |label, more| t::library_label_with_state(&label, &more))
 }
 
@@ -190,11 +194,12 @@ fn failed(s: &mut App, title: String, details: Option<String>) {
     s.library.failed = Some(Failed { title, details, shown: false });
 }
 
-pub fn is_pdf(name: &str) -> bool {
-    Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+/// A file that is read here: a PDF or a book.
+pub fn is_read(name: &str) -> bool {
+    FileKind::of_name(name).is_some()
 }
 
-/// A double click, or Return: the file, the note in its editor, or the PDF where the annotation is.
+/// A double click, or Return: the file, the note in its editor, or the file where the annotation is.
 pub fn open(s: &mut App, part: &Part, tx: &mut Tx) {
     let Some(held) = held(s, &part.dir) else { return };
     match part.of(&held) {
@@ -210,7 +215,7 @@ pub fn reveal(s: &mut App, part: &Part, tx: &mut Tx) {
     actions::reveal_path(s, &part.path(), tx);
 }
 
-/// A file of the item in `dir`: a PDF in a tab, anything else shown where it is. Never opened with
+/// A file of the item in `dir`: one that is read here in a tab, anything else shown where it is. Never opened with
 /// what the system would: a project can be someone else's, and carry a program.
 fn open_file(s: &mut App, dir: &Path, f: &File, tx: &mut Tx) {
     let main = |i: &usize| s.library.data.as_ref().is_some_and(|d| d.lib.items[*i].main_attachment() == Some(f.name.as_str()));
@@ -219,7 +224,7 @@ fn open_file(s: &mut App, dir: &Path, f: &File, tx: &mut Tx) {
         actions::open_item(s, i, tx);
     } else if !f.on_disk {
         failed(s, t::library_attachment_missing().to_string(), None);
-    } else if is_pdf(&f.name) {
+    } else if is_read(&f.name) {
         remember::record_search(s);
         s.open_path(dir.join(&f.name));
         // The keys go to the document (`actions::open_item`).
@@ -308,7 +313,7 @@ pub fn menu(s: &mut App, parts: Vec<Part>, at: At, keys: bool) {
     let show = MenuItem::new("reveal", details::reveal_words()).icon(&ic::FOLDER);
     let (name, rows) = match what {
         What::File(f) => {
-            let rows = Rows::new().item_if(f.on_disk && is_pdf(&f.name), open_it).item_if(f.on_disk && ON_DISK, show);
+            let rows = Rows::new().item_if(f.on_disk && is_read(&f.name), open_it).item_if(f.on_disk && ON_DISK, show);
             (last_part(&f.name), rows.group().item_if(ON_DISK, copy_as("copy", t::library_copy_path())))
         }
         What::Note(note) => (note.title.as_str(), Rows::new().item(open_it).item(show).group().item(copy_as("copy", t::library_copy_text()))),
@@ -349,8 +354,13 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         tx.wake_after(Duration::from_millis(16));
         return false;
     }
+    // A book's are on its pages once those are all known.
+    if book::waits(s, s.active) {
+        return false;
+    }
     if let Some(g) = s.library.going.take() {
-        list::go(s, g.id, g.page, None);
+        let in_book = g.id.as_ref().and_then(|id| book::pages(s, s.active)?.get(id).copied());
+        list::go(s, g.id, in_book.unwrap_or(g.page), None);
     }
     true
 }

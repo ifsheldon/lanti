@@ -67,6 +67,7 @@ pub fn open(s: &mut App, id: &str, at: At) {
     let (all_links, ours) = (links == targets.len(), targets.iter().any(|i| !i.outside));
     let on_delete = |row: MenuItem, it: bool| if it { row.shortcut_of("library-delete") } else { row };
     let has = item.main_on_disk().is_some();
+    let pdf = exchange::Paper::of(item).is_some_and(|p| p.is_pdf());
     // Mark as read or unread, for attachments whose status the library can keep: with several,
     // unread unless every one is read.
     let status = (many || has).then(|| remember::all_read(s, &targets)).flatten();
@@ -86,9 +87,9 @@ pub fn open(s: &mut App, id: &str, at: At) {
         .item_if(has && !many && crate::library::ON_DISK, MenuItem::new("annotations", t::library_annotation_list()).submenu(
             Rows::new()
                 .item(MenuItem::new("marked", t::library_export_marked_menu()))
-                .item(MenuItem::new("xfdf", t::library_export_xfdf_menu()))
+                .item_if(pdf, MenuItem::new("xfdf", t::library_export_xfdf_menu()))
                 .group()
-                .item(MenuItem::new("import", t::library_import_annotations()))
+                .item_if(pdf, MenuItem::new("import", t::library_import_annotations()))
                 .done(),
         ))
         .group()

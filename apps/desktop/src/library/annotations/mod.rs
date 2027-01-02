@@ -18,6 +18,7 @@
 //! through `files`, which refuses an attachment (`guard`).
 
 pub mod areas;
+pub mod book;
 pub mod edit_mode;
 pub mod exchange;
 pub mod list;
@@ -91,6 +92,11 @@ pub struct Mode {
     pub(in crate::library) areas: areas::Areas,
     /// The drawing scales set on its pages (from 0) while it is open (`ops::page_scale`).
     scales: HashMap<usize, Option<Scale>>,
+    /// A book's: its marks being placed, that they wait for its pages to be known, and its text
+    /// being read.
+    placing: Option<book::Placing>,
+    unplaced: bool,
+    reading: Option<Job<()>>,
 }
 
 /// What a tab shows of its annotations, for another view of the document to show the same
@@ -119,6 +125,9 @@ pub struct Drawn {
     pages: Option<(u64, Placing)>,
     /// There is a layer (one lost with its editor is drawn again).
     layer: bool,
+    /// Where a book's marks are on its pages, and the page each starts on, for the list.
+    book: Option<book::Placed>,
+    pages_of: Option<Rc<HashMap<String, usize>>>,
 }
 
 /// The object an annotation is drawn as, its id and the page of the edited document it is on.
@@ -171,8 +180,12 @@ pub(super) fn mode_mut(s: &mut App, i: usize) -> Option<&mut Mode> {
     tab.edit.library.as_mut().filter(|m| m.path == tab.path)
 }
 
-/// The tab in view is a library attachment that takes annotations: a PDF. A book (EPUB) kept as an
-/// attachment is read as one outside the library is.
+/// The tab in view is a library attachment.
+pub fn in_view(s: &App) -> bool {
+    s.tab().is_some() && mode(s, s.active).is_some()
+}
+
+/// The same, and a PDF, which has tools that change it.
 pub fn active(s: &App) -> bool {
     s.tab().is_some_and(|t| t.doc.as_ref().is_none_or(reader_core::Document::is_pdf)) && mode(s, s.active).is_some()
 }
@@ -211,6 +224,9 @@ pub fn opened(s: &mut App, id: u64) {
         tools: false,
         areas: areas::Areas::default(),
         scales: HashMap::new(),
+        placing: None,
+        unplaced: false,
+        reading: None,
     });
     reload(s, i, true);
     // What the project has now, should it move (`poll`).
@@ -381,7 +397,11 @@ fn draw(s: &mut App, i: usize) {
         }
         return;
     }
-    let (file, list, hidden) = (m.file.clone(), Rc::clone(&m.shown.list), Rc::clone(&m.shown.hidden));
+    let (file, mut list, hidden) = (m.file.clone(), Rc::clone(&m.shown.list), Rc::clone(&m.shown.hidden));
+    if book::is(s, i) {
+        let Some(placed) = book::place(s, i) else { return };
+        list = placed;
+    }
     let Some(ed) = crate::edit::editor_at(s, i) else { return };
     let layer = Layer::of(&ed.doc, &list, &file, &hidden.iter().map(String::as_str).collect::<Vec<_>>());
     let drawn = layer.lay(&mut ed.doc);
@@ -447,6 +467,11 @@ pub fn drawn_as(s: &App, i: usize, id: &str) -> Option<(usize, Ref)> {
     mode(s, i)?.shown.refs.iter().find(|(_, x, _)| **x == *id).map(|(r, _, p)| (*p, *r))
 }
 
+/// The same on page `page`, for one of a book's that is on several.
+fn drawn_on(s: &App, i: usize, id: &str, page: usize) -> Option<(usize, Ref)> {
+    mode(s, i)?.shown.refs.iter().find(|(_, x, p)| **x == *id && *p == page).map(|(r, _, p)| (*p, *r)).or_else(|| drawn_as(s, i, id))
+}
+
 /// [`drawn_as`] for every annotation drawn in tab `i` at once, by id (the first object drawn
 /// for each, as `drawn_as` finds): what a list of them all asks of each row.
 pub fn drawn_all(s: &App, i: usize) -> HashMap<Rc<str>, (usize, Ref)> {
@@ -475,7 +500,9 @@ pub fn poll(s: &mut App) -> bool {
             draw(s, i);
             changed = true;
         }
+        changed |= book::poll(s, i);
     }
+    book::read_ahead(s);
     if !super::home(s) {
         if mode(s, s.active).is_some_and(|m| m.any_own.is_none()) {
             embedded::look_for_own(s, s.active);

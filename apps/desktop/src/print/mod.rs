@@ -418,7 +418,8 @@ struct Source {
 fn source(s: &App) -> Option<Source> {
     let tab = s.tab()?;
     let displayed = tab.doc.clone()?;
-    let doc = tab.edit.editor.as_ref().map(|e| e.doc.clone());
+    // A book's is the sheet its marks are on: what shows is printed, with them.
+    let doc = tab.edit.editor.as_ref().filter(|_| displayed.is_pdf()).map(|e| e.doc.clone());
     let selected = crate::edit::page_commands::for_dialog(s).unwrap_or_default();
     Some(Source { doc, path: tab.path.clone(), title: tab.title.clone(), current: tab.view.current_page(s.viewport), selected, displayed })
 }
@@ -478,7 +479,7 @@ pub fn collect_batch_items(s: &App) -> Vec<BatchItem> {
         .map(|tab| {
             let source = if tab.doc.is_none() {
                 BatchSource::Unavailable(tab.error.clone().unwrap_or_else(|| t::print_all_tabs_not_open().to_string()))
-            } else if let Some(ed) = &tab.edit.editor {
+            } else if let Some(ed) = tab.edit.editor.as_ref().filter(|_| tab.doc.as_ref().is_some_and(|d| d.is_pdf())) {
                 BatchSource::Doc(ed.doc.clone())
             } else if let Some(shown) = tab.doc.as_ref().filter(|d| !d.is_pdf() && d.capabilities().can_convert_to_pdf()) {
                 BatchSource::Convert(shown.clone())

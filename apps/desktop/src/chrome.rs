@@ -1438,7 +1438,7 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
         && let Some(doc) = tab.doc.as_ref()
     {
         let caps = doc.capabilities();
-        let editable = caps.is_editable();
+        let editable = caps.is_editable() || crate::library::hooks::on_book(s);
         #[cfg(feature = "fs")]
         let can_sign = caps.contains(reader_core::FormatCapabilities::SIGNATURES);
         lead = lead.child(
@@ -2221,7 +2221,7 @@ pub fn top_notice(s: &App, p: El, k: &Kit) -> El {
 pub fn readonly_notice(s: &App, k: &Kit) -> Option<El> {
     let tab = s.tab()?;
     let doc = tab.doc.as_ref()?;
-    if doc.is_pdf() || doc.is_editable() || tab.readonly_dismissed {
+    if doc.is_pdf() || doc.is_editable() || tab.readonly_dismissed || crate::library::hooks::on_book(s) {
         return None;
     }
     let c = &k.c;
@@ -2996,7 +2996,7 @@ pub fn body(s: &App, k: &Kit, dark: bool, window: (f32, f32), body_y: f32, conte
     }
     let open = sidebar_open(s);
     // Notes on the right (`edit::notes`), as the pages and outline are on the left.
-    let notes = active_editable(s).then(|| crate::edit::notes::sidebar(s, k)).flatten();
+    let notes = (active_editable(s) || crate::library::hooks::on_book(s)).then(|| crate::edit::notes::sidebar(s, k)).flatten();
     let width = if notes.is_some() { SIDEBAR_W } else { 0.0 };
     #[cfg(feature = "fs")]
     let (notes, width) = if let Some(panel) = crate::signatures::panel(s, k) {

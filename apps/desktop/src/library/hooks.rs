@@ -157,6 +157,8 @@ pub use super::annotations::opened as tab_opened;
 pub use super::annotations::reloaded as tab_reloaded;
 /// It shows the document another view has changed: with that view's annotations.
 pub use super::annotations::{drawn as tab_drawn, take as tab_draws};
+/// Its text is laid out anew, at another size: a book's marks are drawn on its pages now.
+pub use super::annotations::book::laid_out as tab_laid_out;
 /// Its file is at another path.
 pub use super::annotations::renamed as tab_renamed;
 /// Its document was saved at this path: true when that is a copy of an attachment, and the tab goes
@@ -252,7 +254,12 @@ pub use super::annotations::{Routed, intercept as applying};
 /// Undo and redo: true when it was an attachment's annotation.
 pub use super::annotations::{can_redo, can_undo, redo, undo};
 /// Tab `i`'s attachment, and whether the tab in view shows one.
-pub use super::annotations::{active as on_attachment, mode as attachment_in};
+pub use super::annotations::{in_view as on_attachment, mode as attachment_in};
+/// The document in view isn't a PDF but takes marks: an attachment that is a book. They are made on a
+/// sheet over it, which the editor has open: that is no document to save, print or send.
+pub use super::annotations::book::in_view as on_book;
+/// Tab `i` is one, and its pages are all known.
+pub use super::annotations::book::takes_marks as book_takes_marks;
 /// A page's drawing scale is asked for: an attachment's isn't in the PDF.
 pub use super::annotations::page_scale;
 /// The PDF's own annotations of an attachment, never changed.
@@ -297,13 +304,15 @@ pub mod edit_mode {
 pub mod commands {
     pub use crate::library::actions::{add_command as add, can_add, can_delete, can_undo, copy_bibtex, copy_key, delete_selected as delete, export_bib, has_selection, import_folder, import_zotero, undo_latest as undo};
     pub use crate::library::annotations::active as can_edit_pdf;
+    /// A command for PDFs is there for a book of the library too, and can run on it.
+    pub use crate::library::annotations::book::{offers as on_book, runs as runs_on_book};
     pub use crate::library::citing::{can_create as can_create_bibliography, copy_bibliography, copy_citation, create as create_bibliography};
     pub use crate::library::ingest::by_hand::add_command as new_item;
     pub use crate::library::item_type::{command as item_type, name as item_type_name};
     pub use crate::library::clip::{can_paste, can_paste_link, can_take, copy, cut, paste_command as paste, paste_link_command as paste_link};
     pub use crate::library::sidebar::collections::{can_create as can_add_collection, new_command as new_collection};
     pub use crate::library::annotations::edit_mode::toggle as edit_pdf;
-    pub use crate::library::annotations::exchange::{bring_own as bring_own_annotations, can as can_exchange, can_bring_own, export as export_xfdf, import as import_annotations, marked as export_marked};
+    pub use crate::library::annotations::exchange::{bring_own as bring_own_annotations, can as can_export_marked, can_bring_own, can_xfdf, export as export_xfdf, import as import_annotations, marked as export_marked};
     pub use crate::library::table::rows::{focus_search as search, searchable as can_search};
     pub use crate::library::sidebar::projects::{can_switch as can_switch_project, switch_project};
     pub use crate::library::shelf::{show as show_shelf, shown as shelf_shown};

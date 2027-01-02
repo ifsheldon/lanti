@@ -577,7 +577,7 @@ pub fn more(s: &App, k: &Kit, rest: &[&'static Command]) -> Menu {
     }
     // Show notes, checked while markers show; before it the
     // notes' list, when a narrow toolbar has no room for its button.
-    if crate::commands::has_editable_document(s) {
+    if crate::commands::has_editable_document(s) || crate::library::hooks::on_book(s) {
         if crate::chrome::narrow_frame(s) {
             let keys = crate::keymap::label("notes");
             let i = MenuItem::new(t::notes()).key("more-notes").icon(&ic::COMMENT).checked(s.edit.nt.open).on_select(|s: &mut App| {

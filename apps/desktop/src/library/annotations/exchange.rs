@@ -10,7 +10,8 @@ use crate::library::backend::jobs::Job;
 use crate::library::backend::moved::Moved;
 use crate::library::{Failed, annotations, ask, errors, kit, notice};
 use crate::app::App;
-use lanti_library::{Run, annotate, fsio, xfdf};
+use lanti_library::{FileKind, Run, annotate, fsio, xfdf};
+use lanti_library_pdf::book_marks::{self, BookText};
 use lanti_library_pdf::exchange::{self, Differs, Pdf, Source, Xfdf};
 use reader_core::Document;
 use reader_i18n::t;
@@ -29,7 +30,7 @@ pub struct Paper {
 }
 
 impl Paper {
-    /// Its main PDF.
+    /// Its main attachment.
     pub fn of(item: &lanti_library::Item) -> Option<Paper> {
         let path = item.main_on_disk()?;
         Some(Paper { dir: item.dir.clone(), key: item.key.clone(), file: path.file_name()?.to_string_lossy().into_owned() })
@@ -37,6 +38,12 @@ impl Paper {
 
     fn path(&self) -> PathBuf {
         self.dir.join(&self.file)
+    }
+
+    /// It is a PDF: a mark in a book has no place in an XFDF, and what other programs make isn't
+    /// brought into one.
+    pub fn is_pdf(&self) -> bool {
+        FileKind::of_name(&self.file) == Some(FileKind::Pdf)
     }
 
     pub fn follow(&mut self, moved: &Moved) {
@@ -98,9 +105,14 @@ pub fn can(s: &App) -> bool {
     crate::library::ON_DISK && paper(s).is_some()
 }
 
+/// The same, and a PDF, for what goes by XFDF.
+pub fn can_xfdf(s: &App) -> bool {
+    crate::library::ON_DISK && paper(s).is_some_and(|p| p.is_pdf())
+}
+
 /// The paper in view has annotations of its own PDF's.
 pub fn can_bring_own(s: &App) -> bool {
-    can(s) && !crate::library::shown(s) && annotations::has_own(s, s.active)
+    can_xfdf(s) && !crate::library::shown(s) && annotations::has_own(s, s.active)
 }
 
 fn run(s: &mut App, title: &'static str, f: impl FnOnce() -> Done + Send + 'static) {
@@ -117,10 +129,13 @@ fn open(path: &Path) -> Result<EditDoc, String> {
     reader_ops::edit::open_engine(pdf, None, Some(path)).map_err(|e| e.message)
 }
 
-/// "PDF with annotations…": the dialog.
-pub fn marked(s: &mut App, _tx: &mut Tx) {
-    if let Some(p) = paper(s) {
-        s.library.exchange.marked = Some((p, true));
+/// "PDF with annotations…": the dialog, for what a PDF's copy can carry besides. A book's has nothing
+/// to choose.
+pub fn marked(s: &mut App, tx: &mut Tx) {
+    match paper(s) {
+        Some(p) if p.is_pdf() => s.library.exchange.marked = Some((p, true)),
+        Some(p) => save_as(p, false, tx),
+        None => {}
     }
 }
 
@@ -131,13 +146,26 @@ fn save(title: &str, name: String, kind: (&str, &'static [&'static str]), tx: &m
 }
 
 fn save_marked(s: &mut App, tx: &mut Tx) {
-    let Some((paper, embed)) = s.library.exchange.marked.take() else { return };
+    if let Some((paper, embed)) = s.library.exchange.marked.take() {
+        save_as(paper, embed, tx);
+    }
+}
+
+fn save_as(paper: Paper, embed: bool, tx: &mut Tx) {
     save(t::library_export_marked_long(), format!("{}-annotated.pdf", paper.key), ("PDF", &["pdf"]), tx, move |s, to| {
         run(s, t::library_couldnt_export_annotations(), move || {
             annotations::guard(&to).map_err(|e| e.to_string())?;
             let f = annotate::read(&paper.dir).map_err(|e| errors::why(&e))?;
-            let mut edit = open(&paper.path())?;
-            let done = exchange::draw_on(&mut edit, &f, &paper.file, if embed { Xfdf::Attach } else { Xfdf::LeaveOut }).map_err(|e| e.message)?;
+            let (edit, done) = if paper.is_pdf() {
+                let mut edit = open(&paper.path())?;
+                let done = exchange::draw_on(&mut edit, &f, &paper.file, if embed { Xfdf::Attach } else { Xfdf::LeaveOut }).map_err(|e| e.message)?;
+                (edit, done)
+            } else {
+                // On the pages it has here, at the size its text is read at.
+                let doc = Document::open(paper.path()).and_then(crate::book_style::as_read).map_err(|e| e.message)?;
+                let doc = book_marks::settled(doc).map_err(|e| errors::why(&e))?;
+                exchange::book_as_pdf(&BookText::of(&doc), &f, &paper.file).map_err(|e| errors::why(&e))?
+            };
             // Rewritten: an update after the paper would keep what was taken off its pages.
             edit.save(&to, false, &SaveOptions { mode: SaveMode::Rewrite, new_file: true, ..SaveOptions::default() }).map_err(|e| e.message)?;
             Ok(Some(News::Exported { count: done.drawn, left: done.unlocated + done.skipped, to }))
@@ -185,7 +213,7 @@ pub fn dropped(s: &mut App, files: &[PathBuf], item: usize) -> bool {
     if !all_xfdf(files) {
         return false;
     }
-    let Some(paper) = s.library.data.as_ref().and_then(|d| d.lib.items.get(item)).and_then(Paper::of) else { return false };
+    let Some(paper) = s.library.data.as_ref().and_then(|d| d.lib.items.get(item)).and_then(Paper::of).filter(Paper::is_pdf) else { return false };
     for f in files {
         bring(s, paper.clone(), From::File(f.clone()), None);
     }
@@ -197,7 +225,7 @@ pub fn dropped_on_page(s: &mut App, files: &[PathBuf]) -> bool {
     if crate::library::shown(s) || !all_xfdf(files) {
         return false;
     }
-    let Some(p) = paper(s) else { return false };
+    let Some(p) = paper(s).filter(Paper::is_pdf) else { return false };
     for f in files {
         bring(s, p.clone(), From::File(f.clone()), None);
     }
@@ -216,7 +244,7 @@ fn bring(s: &mut App, paper: Paper, from: From, which: Option<Source>) {
                 let f = annotate::read(&paper.dir).map_err(|e| errors::why(&e))?;
                 pdf.bring(&f.hidden(&paper.file), which)
             }
-            From::File(p) if lanti_library::FileKind::of_file(p).is_ok_and(|k| k == Some(lanti_library::FileKind::Pdf)) => Pdf::open(p, None).map_err(|e| errors::why(&e))?.bring(&[], which),
+            From::File(p) if FileKind::of_file(p).is_ok_and(|k| k == Some(FileKind::Pdf)) => Pdf::open(p, None).map_err(|e| errors::why(&e))?.bring(&[], which),
             From::File(p) => {
                 let bytes = std::fs::read(p).map_err(|e| errors::why_io(p, e))?;
                 Ok(xfdf::read_bytes(&bytes).map_err(|e| errors::why(&e))?.into())
@@ -243,7 +271,7 @@ pub fn added(s: &mut App, dirs: Vec<PathBuf>) {
     run(s, t::library_couldnt_import_annotations(), move || {
         let papers = dirs.iter().filter_map(|dir| Paper::of(&lanti_library::Item::load(dir, "", lanti_library::Collection::default())));
         // Not said when one doesn't open: adding it said so, and nothing was asked of this.
-        let came: Vec<Paper> = papers.filter(|p| came(p).unwrap_or_default()).collect();
+        let came: Vec<Paper> = papers.filter(|p| p.is_pdf() && came(p).unwrap_or_default()).collect();
         Ok((!came.is_empty()).then_some(News::Came(came)))
     });
     s.library.exchange.reading = reading;
@@ -349,12 +377,13 @@ pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
             }
         });
         let about = text(t::library_export_embed_about(crate::i18n::display_name())).font(k.ty.small).color(k.c.text_muted).wrap().w_full().pl(24.0);
+        let embed = col().w_full().px(16.0).gap(4.0).child(embed_box.build(k).key("library-marked-embed")).child(about);
         let buttons = ask::buttons()
             .child(el().grow(1.0))
             .child(ask::cancel("library-marked-cancel", close, k))
             .child(ask::submit("library-marked-save", t::export_button(), save_marked, k));
         ask::dialog("library-marked", t::library_export_marked_long(), Some(t::library_export_marked_about().into()), close, k)
-            .child(col().w_full().child(col().w_full().px(16.0).gap(4.0).child(embed_box.build(k).key("library-marked-embed")).child(about)).child(buttons))
+            .child(col().w_full().child(embed).child(buttons))
             .build(k, layer);
     } else if let Some((_, from, count)) = s.library.exchange.differ.front() {
         let of = match from {

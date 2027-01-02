@@ -586,7 +586,9 @@ fn open_bytes(path: &Path) -> reader_core::Result<Arc<Bytes>> {
 /// editor and the displayed pages even if another app replaces the file.
 fn open_edit(doc: &Document, path: &Path) -> reader_core::Result<EditDoc> {
     if !doc.is_editable() {
-        return Err(reader_core::Error::unsupported("this document is read-only; convert it to PDF to edit"));
+        // A book of the library's: a sheet over it, for its marks.
+        let sheet = doc.sheet().ok_or_else(|| reader_core::Error::unsupported("this document is read-only; convert it to PDF to edit"))?;
+        return edit::open_engine(sheet, None, Some(path));
     }
     let password = document::password(path);
     match doc.engine_file() {
@@ -604,10 +606,10 @@ pub(crate) fn editor(s: &mut App) -> Option<&mut Editor> {
 pub(crate) fn editor_at(s: &mut App, i: usize) -> Option<&mut Editor> {
     // Never an older document than the last: another view may have changed it since.
     crate::documents::adopt(s, i);
-    let tab = s.tabs.get_mut(i)?;
-    if tab.doc.as_ref().is_some_and(|d| !d.is_editable()) {
+    if s.tabs.get(i)?.doc.as_ref().is_some_and(|d| !d.is_editable()) && !crate::library::hooks::book_takes_marks(s, i) {
         return None;
     }
+    let tab = s.tabs.get_mut(i)?;
     if tab.edit.editor.is_none() {
         let base = tab.doc.clone()?;
         let t0 = rune::time::now();

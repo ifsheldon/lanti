@@ -605,7 +605,7 @@ impl Command {
     pub fn is_enabled(&self, s: &App) -> bool {
         let doc_ok = match self.doc_kind {
             DocKind::Any => true,
-            kind => s.tab().and_then(|t| t.doc.as_ref()).is_some_and(|d| kind.supports(d)),
+            kind => s.tab().and_then(|t| t.doc.as_ref()).is_some_and(|d| kind.supports(d)) || crate::library::hooks::commands::runs_on_book(s, self.id),
         };
         self.exists() && doc_ok && self.enabled.is_none_or(|f| f(s))
     }
@@ -620,7 +620,7 @@ impl Command {
     pub(crate) fn applies_to_document(&self, s: &App) -> bool {
         match self.doc_kind {
             DocKind::Any => true,
-            kind => s.tab().and_then(|t| t.doc.as_ref()).is_none_or(|d| kind.supports(d)),
+            kind => s.tab().and_then(|t| t.doc.as_ref()).is_none_or(|d| kind.supports(d)) || crate::library::hooks::commands::on_book(s, self.id),
         }
     }
     pub fn run(&self, s: &mut App, tx: &mut Tx) {
@@ -1127,12 +1127,12 @@ fn table() -> Vec<Command> {
         separator("File").sub_only(msg::EXPORT),
         plain("File", msg::MEASURE_EXPORT_CSV_MENU, crate::edit::measure::export_csv_dialog).sub_(msg::EXPORT, msg::MEASURE_EXPORT_CSV).id_("export-takeoff-csv").edit_tool("export-takeoff-csv", &crate::toolbox::TAKEOFF_CSV),
         plain("File", msg::MARKUPS_EXPORT_SUMMARY_MENU, crate::edit::markups_list::export_summary_dialog).sub_(msg::EXPORT, msg::MARKUPS_EXPORT_SUMMARY).id_("export-markup-summary").edit_tool("export-markup-summary", &crate::toolbox::MARKUP_SUMMARY),
-        plain("File", msg::LIBRARY_EXPORT_MARKED, crate::library::hooks::commands::export_marked).sub_(msg::EXPORT, msg::LIBRARY_EXPORT_MARKED_LONG).id_("library-export-marked").when(crate::library::hooks::commands::can_exchange),
-        plain("File", msg::LIBRARY_EXPORT_XFDF, crate::library::hooks::commands::export_xfdf).sub_(msg::EXPORT, msg::LIBRARY_EXPORT_XFDF_LONG).id_("library-export-xfdf").when(crate::library::hooks::commands::can_exchange),
+        plain("File", msg::LIBRARY_EXPORT_MARKED, crate::library::hooks::commands::export_marked).sub_(msg::EXPORT, msg::LIBRARY_EXPORT_MARKED_LONG).id_("library-export-marked").when(crate::library::hooks::commands::can_export_marked),
+        plain("File", msg::LIBRARY_EXPORT_XFDF, crate::library::hooks::commands::export_xfdf).sub_(msg::EXPORT, msg::LIBRARY_EXPORT_XFDF_LONG).id_("library-export-xfdf").when(crate::library::hooks::commands::can_xfdf),
         separator("File").sub_only(msg::EXPORT),
         plain("File", msg::SAVE_AS_PDFA, crate::edit::pdfa::open).edit_pinned("save-as-pdfa", &crate::toolbox::PDFA).keywords_(msg::KW_PDFA).sub_only(msg::EXPORT),
         plain("File", msg::SAVE_AS_PDF, crate::print::save_as_pdf).for_doc(DocKind::Pdf).doc().needs(Needs::Printing).id_("save-as-pdf").sub_only(msg::EXPORT),
-        plain("File", msg::LIBRARY_IMPORT_ANNOTATIONS, crate::library::hooks::commands::import_annotations).id_("library-import-annotations").when(crate::library::hooks::commands::can_exchange),
+        plain("File", msg::LIBRARY_IMPORT_ANNOTATIONS, crate::library::hooks::commands::import_annotations).id_("library-import-annotations").when(crate::library::hooks::commands::can_xfdf),
         plain("File", msg::LIBRARY_OWN_ANNOTATIONS, crate::library::hooks::commands::bring_own_annotations).id_("library-own-annotations").when(crate::library::hooks::commands::can_bring_own),
         item("File", msg::PROPERTIES, per("mod+i", "alt+enter", "alt+enter"), |s, tx| crate::edit::document::pick(s, "properties", tx)).tool("properties", &ic::INFO).for_doc(DocKind::Pdf),
         separator("File").needs(Needs::Printing),

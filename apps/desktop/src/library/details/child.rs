@@ -126,7 +126,7 @@ fn look(s: &App) -> Option<Look> {
     }
     let [(under, n)] = below::selected(s)[..] else { return None };
     let (name, stamp, want) = match under.what(n)? {
-        What::File(f) if f.on_disk && parts::is_pdf(&f.name) => (&f.name, f.stamp, Want::Page(pixels(page_w(s) * s.scale.max(1.0)))),
+        What::File(f) if f.on_disk && parts::is_read(&f.name) => (&f.name, f.stamp, Want::Page(pixels(page_w(s) * s.scale.max(1.0)))),
         What::Note(note) => (&note.name, note.stamp, Want::Words),
         What::File(_) | What::Mark(..) => return None,
     };
@@ -197,7 +197,7 @@ fn one(s: &App, under: &Under, n: usize, k: &Kit, dark: bool) -> Option<El> {
     Some(match under.what(n)? {
         What::File(f) => {
             let seen = seen(s, &under.dir.join(&f.name));
-            let page = (f.on_disk && parts::is_pdf(&f.name)).then(|| page(s, seen, &part, dark)).flatten();
+            let page = (f.on_disk && parts::is_read(&f.name)).then(|| page(s, seen, &part, dark)).flatten();
             let held = under.contents();
             let marks = held.files.iter().position(|of| of.name == f.name).filter(|_| !f.annotations.is_empty()).map(|file| {
                 let marks = (0..f.annotations.len()).map(|at| Line::Mark(file, at)).collect();
@@ -228,7 +228,7 @@ fn count(n: usize, k: &Kit) -> El {
     text(t::library_annotations(n as u64)).font(k.ty.small_medium).color(k.c.text_muted).role("heading")
 }
 
-/// The first page on its paper, white in both appearances as the pages are; a press opens the PDF. Its
+/// The first page on its paper, white in both appearances as the pages are; a press opens the file. Its
 /// place is kept while it is drawn; one that can't be has none.
 fn page(s: &App, seen: Option<&Seen>, part: &Part, dark: bool) -> Option<El> {
     if seen.is_some_and(|seen| seen.picture.is_none()) {
@@ -243,12 +243,12 @@ fn page(s: &App, seen: Option<&Seen>, part: &Part, dark: bool) -> Option<El> {
     Some(paper.children(px.map(|px| el().size(w, h).pixels_fit(px, SurfaceFit::Fill))).children(edge).on_press(move |s: &mut App, tx: &mut Tx| parts::open(s, &part, tx)))
 }
 
-/// What can be done with a file: a PDF opened, any other shown where it is.
+/// What can be done with a file: one that is read here opened, any other shown where it is.
 fn actions(part: &Part, f: &File, k: &Kit) -> Option<El> {
     if !f.on_disk {
         return Some(text(t::library_not_on_disk()).font(k.ty.ui).color(k.c.text_muted));
     }
-    if parts::is_pdf(&f.name) {
+    if parts::is_read(&f.name) {
         return Some(open_and_reveal(part, true, k));
     }
     ON_DISK.then(|| {
@@ -377,7 +377,7 @@ fn head(a: &Annotation, k: &Kit, dark: bool) -> El {
         .child(text(list::word(a)).font(k.ty.small_medium).color(k.c.text_muted).truncate().shrink().min_w(0.0))
         .children(gone)
         .child(el().grow(1.0))
-        .child(text(t::page_n(parts::page(a) as u64 + 1)).font(small).color(k.c.text_faint))
+        .children(parts::place(a).map(|page| text(page).font(small).color(k.c.text_faint)))
 }
 
 /// `words`, with the annotation's colour down their side, as a quotation has.

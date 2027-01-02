@@ -24,9 +24,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-/// A row: one of the file's annotations, or one of the PDF's own.
+/// A row: one of the file's annotations, with its page, or one of the PDF's own.
 enum Row<'a> {
-    File(&'a Annotation),
+    File(&'a Annotation, usize),
     Pdf(&'a Own),
 }
 
@@ -37,31 +37,31 @@ fn field<'a>(a: &'a Annotation, k: &str) -> Option<&'a str> {
 impl Row<'_> {
     fn page(&self) -> usize {
         match self {
-            Row::File(a) => usize::try_from(a.page().unwrap_or(1).saturating_sub(1)).unwrap_or(usize::MAX),
+            Row::File(_, page) => *page,
             Row::Pdf(o) => o.page,
         }
     }
     fn by(&self) -> Option<&str> {
         match self {
-            Row::File(a) => field(a, "by"),
+            Row::File(a, _) => field(a, "by"),
             Row::Pdf(o) => o.annot.author.as_deref(),
         }
     }
     fn quote(&self) -> Option<&str> {
         match self {
-            Row::File(a) => field(a, "quote"),
+            Row::File(a, _) => field(a, "quote"),
             Row::Pdf(o) => o.quote.as_deref(),
         }
     }
     fn comment(&self) -> Option<&str> {
         match self {
-            Row::File(a) => field(a, "comment"),
+            Row::File(a, _) => field(a, "comment"),
             Row::Pdf(o) => o.annot.contents.as_deref(),
         }
     }
     fn key(&self) -> String {
         match self {
-            Row::File(a) => format!("la-{}", a.id().unwrap_or("")),
+            Row::File(a, _) => format!("la-{}", a.id().unwrap_or("")),
             Row::Pdf(o) => format!("la-pdf-{}-{}", o.page, o.annot.index),
         }
     }
@@ -118,11 +118,21 @@ enum Line {
     Pdf(usize),
 }
 
+/// The page each of a book's marks is on ([`annotations::book::pages`]); a PDF's say it themselves.
+type Pages = Option<Rc<HashMap<String, usize>>>;
+
+fn page_of(a: &Annotation, pages: &Pages) -> usize {
+    match pages {
+        Some(pages) => a.id().and_then(|id| pages.get(id)).copied().unwrap_or(0),
+        None => usize::try_from(a.page().unwrap_or(1).saturating_sub(1)).unwrap_or(usize::MAX),
+    }
+}
+
 impl Line {
-    fn row<'a>(self, list: &'a [Annotation], own: &'a [Own]) -> Option<Row<'a>> {
+    fn row<'a>(self, list: &'a [Annotation], own: &'a [Own], pages: &Pages) -> Option<Row<'a>> {
         match self {
             Line::Page(_) => None,
-            Line::File(n) => list.get(n).map(Row::File),
+            Line::File(n) => list.get(n).map(|a| Row::File(a, page_of(a, pages))),
             Line::Pdf(n) => own.get(n).map(Row::Pdf),
         }
     }
@@ -130,11 +140,11 @@ impl Line {
 
 /// The lines the list shows: by page, the file's annotations first (in its order), then the PDF's
 /// own; the search and the name filter applied.
-fn lines(s: &App, list: &[Annotation], own: &[Own], filter: Option<&str>) -> Vec<Line> {
+fn lines(s: &App, list: &[Annotation], own: &[Own], pages: &Pages, filter: Option<&str>) -> Vec<Line> {
     let query = folded(s.edit.nt.query.text.trim());
     let shows = |r: &Row| filter.is_none_or(|f| r.by() == Some(f)) && (query.is_empty() || [r.quote(), r.comment(), r.by()].into_iter().flatten().any(|w| folded(w).contains(&query)));
     let all = (0..list.len()).map(Line::File).chain((0..own.len()).map(Line::Pdf));
-    let mut rows: Vec<(usize, Line)> = all.filter_map(|l| l.row(list, own).filter(shows).map(|r| (r.page(), l))).collect();
+    let mut rows: Vec<(usize, Line)> = all.filter_map(|l| l.row(list, own, pages).filter(shows).map(|r| (r.page(), l))).collect();
     rows.sort_by_key(|(page, l)| (*page, matches!(l, Line::Pdf(_))));
     let mut out = Vec::with_capacity(rows.len());
     let mut last = None;
@@ -153,6 +163,7 @@ struct Shown {
     lines: Vec<Line>,
     list: Rc<[Annotation]>,
     own: Arc<[Own]>,
+    pages: Pages,
     drawn: HashMap<Rc<str>, (usize, Ref)>,
 }
 
@@ -160,7 +171,7 @@ impl Shown {
     fn key(&self, n: usize) -> String {
         match self.lines.get(n) {
             Some(Line::Page(page)) => format!("notes-p{page}"),
-            l => l.and_then(|l| l.row(&self.list, &self.own)).map_or_else(String::new, |r| r.key()),
+            l => l.and_then(|l| l.row(&self.list, &self.own, &self.pages)).map_or_else(String::new, |r| r.key()),
         }
     }
 }
@@ -315,28 +326,28 @@ fn row_el(s: &App, r: &Row, drawn: &HashMap<Rc<str>, (usize, Ref)>, k: &Kit) -> 
     let c = &k.c;
     let (page, key) = (r.page(), r.key());
     let id = match r {
-        Row::File(a) => a.id().map(str::to_string),
+        Row::File(a, _) => a.id().map(str::to_string),
         Row::Pdf(_) => None,
     };
     let mode = annotations::mode(s, s.active);
     let typing = mode.and_then(|m| m.typing.as_ref()).filter(|t| id.as_ref() == Some(&t.id));
     let (dot_el, kind_word) = match r {
-        Row::File(a) => (dot(a, k), word(a)),
+        Row::File(a, _) => (dot(a, k), word(a)),
         Row::Pdf(o) => (notes::dot(o.annot.color, k), kind(MarkKind::of_subtype(&o.annot.subtype))),
     };
     let mut meta = row().w_full().gap(6.0).center_y().children(dot_el).child(text(kind_word).font(k.ty.small).color(c.text_faint));
     // What sets it apart: the PDF's own, or not found in this version of the file.
     let mark = match r {
         Row::Pdf(_) => Some(t::library_annotation_from_pdf()),
-        Row::File(a) if a.unlocated() => Some(t::library_annotation_unlocated()),
-        Row::File(_) => None,
+        Row::File(a, _) if a.unlocated() => Some(t::library_annotation_unlocated()),
+        Row::File(..) => None,
     };
     if let Some(m) = mark {
-        meta = meta.child(text(m).font(k.ty.small).color(if matches!(r, Row::File(_)) { c.danger.fg } else { c.text_muted }));
+        meta = meta.child(text(m).font(k.ty.small).color(if matches!(r, Row::File(..)) { c.danger.fg } else { c.text_muted }));
     }
     meta = meta.child(el().grow(1.0));
     let date = match r {
-        Row::File(a) => field(a, "modified").or_else(|| field(a, "created")).map(notes::day),
+        Row::File(a, _) => field(a, "modified").or_else(|| field(a, "created")).map(notes::day),
         Row::Pdf(o) => o.annot.modified.as_deref().map(notes::day),
     };
     let by = [r.by().map(str::to_string), date].into_iter().flatten().collect::<Vec<_>>().join(" · ");
@@ -359,7 +370,7 @@ fn row_el(s: &App, r: &Row, drawn: &HashMap<Rc<str>, (usize, Ref)>, k: &Kit) -> 
     if let Some(q) = r.quote() {
         e = e.child(text(q.to_string()).font(k.ty.small).color(c.text_muted).w_full().min_w(0.0).wrap_anywhere().max_lines(2));
     }
-    if let Row::File(a) = r
+    if let Row::File(a, _) = r
         && let Some((px, [w, h])) = mode.and_then(|m| m.areas.of(a))
     {
         e = e.child(el().size(w, h).radius(k.radius.sm).border(1.0, c.border_base).pixels_fit(&px, SurfaceFit::Fill).a11y_hidden());
@@ -413,7 +424,7 @@ fn row_el(s: &App, r: &Row, drawn: &HashMap<Rc<str>, (usize, Ref)>, k: &Kit) -> 
     }
     let top = match r {
         Row::Pdf(o) => Some(o.annot.rect[1]),
-        Row::File(_) => None,
+        Row::File(..) => None,
     };
     let Some(id) = id else {
         return k.interactive(e.hover_group()).on_press(move |s: &mut App| go(s, None, page, top));
@@ -451,7 +462,8 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
     let own = read.clone().unwrap_or_default();
     let all = names(&m.shown.list, &own);
     let filter = m.filter.as_deref().filter(|f| all.contains(f));
-    let shown = lines(s, &m.shown.list, &own, filter);
+    let pages = annotations::book::pages(s, i);
+    let shown = lines(s, &m.shown.list, &own, &pages, filter);
     let count = m.shown.list.len() + own.len();
     let close = IconButton::new(&ic::SIDEBAR).variant(IconButtonVariant::GhostMuted).help(t::close()).shortcut(crate::keymap::label("notes")).on_press(notes::toggle).build(k).key("notes-close");
     let head = row()
@@ -531,13 +543,13 @@ pub fn sidebar(s: &App, k: &Kit) -> Option<El> {
     // Only the rows in view are built: a paper can have thousands of marks, and the panel is made
     // anew at every change of what the window shows (13.5 ms with 2,000).
     let (dark, count) = (k.dark, shown.len());
-    let of = Rc::new(Shown { lines: shown, list: Rc::clone(&m.shown.list), own, drawn: annotations::drawn_all(s, i) });
+    let of = Rc::new(Shown { lines: shown, list: Rc::clone(&m.shown.list), own, pages, drawn: annotations::drawn_all(s, i) });
     let keys = Rc::clone(&of);
     let rows = col().w_full().growth(GrowthSpec::default()).virtual_rows(count, ROW_H, move |_: &App, n| keys.key(n).into(), move |s: &App, n| {
         let k = crate::chrome::kit(dark);
         match of.lines.get(n) {
             Some(Line::Page(page)) => text(t::page_n(*page as u64 + 1)).key(of.key(n)).font(TextStyle { weight: 600.0, ..k.ty.small }).color(k.c.text_faint).pl(8.0).pt(10.0).pb(4.0),
-            Some(l) => l.row(&of.list, &of.own).map_or_else(el, |r| row_el(s, &r, &of.drawn, k)),
+            Some(l) => l.row(&of.list, &of.own, &of.pages).map_or_else(el, |r| row_el(s, &r, &of.drawn, k)),
             None => el(),
         }
     });
