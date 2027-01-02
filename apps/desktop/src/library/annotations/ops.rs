@@ -228,7 +228,9 @@ fn add_in_book(s: &mut App, i: usize, page: usize, mut markup: Markup) -> Option
     let places = book::places(s, i, page, &markup.shape, kind.on_text());
     let m = mode(s, i)?;
     let group = m.undo.iter().rposition(|st| !st.joined).and_then(|n| m.undo.get(n..)).unwrap_or_default();
-    let made = |place: &Place| group.iter().find(|st| st.before.is_none() && st.after.as_ref().is_some_and(|a| a.kind() == Some(kind) && Place::of(a).as_ref() == Some(place)));
+    // Still there: one deleted since, in another window or by another program, is made again.
+    let there = |st: &Step| m.shown.list.iter().any(|a| a.id() == Some(&*st.id));
+    let made = |place: &Place| group.iter().find(|st| st.before.is_none() && there(st) && st.after.as_ref().is_some_and(|a| a.kind() == Some(kind) && Place::of(a).as_ref() == Some(place)));
     let known: Vec<&Step> = places.iter().filter_map(made).collect();
     if kind.on_text() && !places.is_empty() && known.len() == places.len() {
         let on = |st: &&Step| drawn_on(s, i, &st.id, page);

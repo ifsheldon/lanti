@@ -693,6 +693,22 @@ mod tests {
             crate::documents::poll(&mut a);
             crate::documents::poll(&mut b);
             assert_eq!(comments(&path), ["in this one", "in the other"], "{:?}", b.edit.error);
+            // The last mark made here, deleted there, can be made again on the same words.
+            let highlight = |s: &mut App| {
+                let at = |index| reader_core::TextPos::new(0, index);
+                s.tabs[0].view.selection = Some(reader_core::Selection { anchor_start: at(24), anchor_end: at(24), focus: at(28), granularity: reader_core::Granularity::Char });
+                markup::command(s, markup::Tool::Highlight);
+            };
+            highlight(&mut a);
+            assert_eq!(comments(&path).len(), 3, "{:?}", a.edit.error);
+            crate::documents::poll(&mut b);
+            let id = listed(&b, 0).last().unwrap().0.clone();
+            let drawn = drawn_as(&b, 0, &id).unwrap();
+            apply(&mut b, Op::DeleteAnnots { items: vec![drawn] });
+            assert_eq!(comments(&path).len(), 2, "{:?}", b.edit.error);
+            crate::documents::poll(&mut a);
+            highlight(&mut a);
+            assert_eq!(comments(&path).len(), 3, "{:?}", a.edit.error);
         });
         let _ = std::fs::remove_dir_all(&root);
     }
