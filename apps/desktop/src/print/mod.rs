@@ -901,7 +901,7 @@ pub fn save_as_pdf(s: &mut App, tx: &mut Tx) {
             return;
         }
         if let Err(e) = crate::library::hooks::writing(&out) {
-            fail(s, Failure::new(t::print_cant_save(&title), e.to_string(), &path));
+            fail(s, Failure::new(t::print_cant_save(&title), out.display().to_string(), &path).about(e.to_string()));
             return;
         }
         let ev = ev.clone();
