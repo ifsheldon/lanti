@@ -1,7 +1,7 @@
 //! Render requests, bitmaps and cancellation.
 
 use crate::geom::{PixelRect, Size, Transform};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
 use vello_cpu::color::{AlphaColor, LinearSrgb, Oklab, Srgb};
 
@@ -77,31 +77,22 @@ impl PageAppearance {
     pub const fn id(self) -> &'static str {
         match self {
             Self::FollowApp => "follow-app",
-            Self::Original => "original",
-            Self::Sepia => "sepia",
-            Self::Sage => "sage",
-            Self::Dark => "dark",
-            Self::Custom => "custom",
+            other => other.preset(false).id(),
         }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
         let s = s.trim();
         if s.eq_ignore_ascii_case("follow-app") || s.eq_ignore_ascii_case("system") {
-            Some(Self::FollowApp)
-        } else if s.eq_ignore_ascii_case("original") || s.eq_ignore_ascii_case("light") {
-            Some(Self::Original)
-        } else if s.eq_ignore_ascii_case("sepia") {
-            Some(Self::Sepia)
-        } else if s.eq_ignore_ascii_case("sage") {
-            Some(Self::Sage)
-        } else if s.eq_ignore_ascii_case("dark") || s.eq_ignore_ascii_case("night") {
-            Some(Self::Dark)
-        } else if s.eq_ignore_ascii_case("custom") {
-            Some(Self::Custom)
-        } else {
-            None
+            return Some(Self::FollowApp);
         }
+        Some(match PagePreset::parse(s)? {
+            PagePreset::Original => Self::Original,
+            PagePreset::Sepia => Self::Sepia,
+            PagePreset::Sage => Self::Sage,
+            PagePreset::Dark => Self::Dark,
+            PagePreset::Custom => Self::Custom,
+        })
     }
 
     pub const fn preset(self, app_dark: bool) -> PagePreset {
@@ -157,37 +148,18 @@ fn hex_body(s: &str) -> &str {
 }
 
 pub fn parse_hex_rgb_exact(s: &str) -> Option<[u8; 3]> {
-    let body = hex_body(s);
-    if body.len() != 6 || !body.is_ascii() {
-        return None;
-    }
-    let b = body.as_bytes();
-    let r = hex_nibble(b[0])? * 16 + hex_nibble(b[1])?;
-    let g = hex_nibble(b[2])? * 16 + hex_nibble(b[3])?;
-    let bl = hex_nibble(b[4])? * 16 + hex_nibble(b[5])?;
-    Some([r, g, bl])
+    let &[r0, r1, g0, g1, b0, b1] = hex_body(s).as_bytes() else { return None };
+    Some([
+        hex_nibble(r0)? * 16 + hex_nibble(r1)?,
+        hex_nibble(g0)? * 16 + hex_nibble(g1)?,
+        hex_nibble(b0)? * 16 + hex_nibble(b1)?,
+    ])
 }
 
 pub fn parse_hex_rgb(s: &str) -> Option<[u8; 3]> {
-    let body = hex_body(s);
-    if !body.is_ascii() {
-        return None;
-    }
-    let b = body.as_bytes();
-    match b.len() {
-        6 => {
-            let r = hex_nibble(b[0])? * 16 + hex_nibble(b[1])?;
-            let g = hex_nibble(b[2])? * 16 + hex_nibble(b[3])?;
-            let bl = hex_nibble(b[4])? * 16 + hex_nibble(b[5])?;
-            Some([r, g, bl])
-        }
-        3 => {
-            let r = hex_nibble(b[0])? * 17;
-            let g = hex_nibble(b[1])? * 17;
-            let bl = hex_nibble(b[2])? * 17;
-            Some([r, g, bl])
-        }
-        _ => None,
+    match hex_body(s).as_bytes() {
+        &[r, g, b] => Some([hex_nibble(r)? * 17, hex_nibble(g)? * 17, hex_nibble(b)? * 17]),
+        _ => parse_hex_rgb_exact(s),
     }
 }
 
@@ -315,7 +287,7 @@ impl RenderRequest {
     }
     /// Like [`Self::page`], keeping `scale` at full `f64` precision for page-to-pixel mapping.
     pub fn page_f64(page: usize, scale: f64) -> Self {
-        Self { page, theme: PageTheme::Original, scale: scale as f32, scale_exact: Some(scale), region: None, annotations: true, no_zoom: true, threads: 0, display_list: true, provisional_ok: false, background: [255, 255, 255, 255], hidden_annot: None }
+        Self { scale_exact: Some(scale), ..Self::page(page, scale as f32) }
     }
     /// The exact scale of this request: the `f64` value from [`Self::page_f64`], or the
     /// widened `f32` from [`Self::page`].
@@ -429,18 +401,93 @@ impl Bitmap {
     }
 }
 
+type CancelHook = Box<dyn FnOnce() + Send>;
+
+#[derive(Default)]
+struct CancelInner {
+    cancelled: AtomicBool,
+    hooks: Mutex<Vec<Option<CancelHook>>>,
+}
+
+/// Unregisters a hook attached by [`CancelToken::on_cancel_scoped`] when dropped.
+#[must_use = "dropping the guard unregisters the cancellation hook"]
+pub struct CancelGuard(Option<(Arc<CancelInner>, usize)>);
+
+impl std::fmt::Debug for CancelGuard {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CancelGuard").field("active", &self.0.is_some()).finish()
+    }
+}
+
+impl Drop for CancelGuard {
+    fn drop(&mut self) {
+        if let Some((inner, slot)) = self.0.take() {
+            let removed = {
+                let mut hooks = inner.hooks.lock().unwrap_or_else(|e| e.into_inner());
+                let removed = hooks.get_mut(slot).and_then(Option::take);
+                while matches!(hooks.last(), Some(None)) {
+                    hooks.pop();
+                }
+                removed
+            };
+            drop(removed);
+        }
+    }
+}
+
 /// A flag a caller sets to stop work it no longer needs. Clone it freely.
-#[derive(Clone, Debug, Default)]
-pub struct CancelToken(Arc<AtomicBool>);
+#[derive(Clone, Default)]
+pub struct CancelToken(Arc<CancelInner>);
+
+impl std::fmt::Debug for CancelToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CancelToken").field("cancelled", &self.is_cancelled()).finish()
+    }
+}
 
 impl CancelToken {
     pub fn new() -> Self {
         Self::default()
     }
+
     pub fn cancel(&self) {
-        self.0.store(true, Ordering::Release);
+        if !self.0.cancelled.swap(true, Ordering::SeqCst) {
+            let hooks = std::mem::take(&mut *self.0.hooks.lock().unwrap_or_else(|e| e.into_inner()));
+            let mut panic = None;
+            for h in hooks.into_iter().flatten() {
+                if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(h))
+                    && panic.is_none()
+                {
+                    panic = Some(e);
+                }
+            }
+            if let Some(e) = panic {
+                std::panic::resume_unwind(e);
+            }
+        }
     }
+
     pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::Acquire)
+        self.0.cancelled.load(Ordering::Acquire)
+    }
+
+    /// Run `f` when this token is cancelled (immediately if already cancelled). Dropping the
+    /// returned guard unregisters the hook so reusing one token across many operations never
+    /// retains stale closures.
+    pub fn on_cancel_scoped(&self, f: impl FnOnce() + Send + 'static) -> CancelGuard {
+        if !self.is_cancelled() {
+            let mut hooks = self.0.hooks.lock().unwrap_or_else(|e| e.into_inner());
+            if !self.0.cancelled.load(Ordering::SeqCst) {
+                let slot = hooks.iter().position(Option::is_none).unwrap_or(hooks.len());
+                if slot == hooks.len() {
+                    hooks.push(Some(Box::new(f)));
+                } else {
+                    hooks[slot] = Some(Box::new(f));
+                }
+                return CancelGuard(Some((Arc::clone(&self.0), slot)));
+            }
+        }
+        f();
+        CancelGuard(None)
     }
 }
