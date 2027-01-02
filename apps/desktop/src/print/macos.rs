@@ -17,9 +17,10 @@
 //! - all other sizes laid out by core, just as in the preview.
 //!
 //! macOS applies copies, pages per sheet, two-sided, odd or even, page order and paper to the
-//! file; the panel's Scale it ignores there, so a scaled job is ours, laid out at that scale. Saving as PDF from the panel writes the same file there; other
-//! destinations (PDF workflows, fax) let AppKit draw the view, as does any failure before the
-//! hand-off. AppKit's cancelled job stays in CUPS's history as "canceled by user".
+//! file; the panel's Scale it ignores there, so a scaled job is ours, laid out at that scale.
+//! Saving as PDF from the panel writes the same file there, in one step, and never over an
+//! attachment; other destinations (PDF workflows, fax) let AppKit draw the view, as does any
+//! failure before the hand-off. AppKit's cancelled job stays in CUPS's history as "canceled by user".
 
 use super::{Event, Events, Failure, Handoff, Job, PrintPath};
 use objc2::rc::Retained;
@@ -55,6 +56,7 @@ mod pm {
         pub fn PMSessionGetCurrentPrinter(session: Obj, printer: *mut Obj) -> i32;
         pub fn PMSessionGetDestinationType(session: Obj, settings: Obj, dest: *mut u16) -> i32;
         pub fn PMSessionCopyDestinationLocation(session: Obj, settings: Obj, url: *mut *const c_void) -> i32;
+        pub fn PMSessionSetDestination(session: Obj, settings: Obj, dest: u16, format: *const c_void, url: *const c_void) -> i32;
         pub fn PMPrinterPrintWithFile(printer: Obj, settings: Obj, format: Obj, mime: *const c_void, url: *const c_void) -> i32;
         pub fn PMCreatePrintSettings(out: *mut Obj) -> i32;
         pub fn PMCopyPrintSettings(src: Obj, dst: Obj) -> i32;
@@ -111,32 +113,8 @@ struct State {
     /// This run's job is handed off (one per Print click).
     handed: bool,
     events: Events,
-    /// Set when the operation is over (`finish`): a save to a file waits for it.
-    over: std::sync::Arc<Over>,
-}
-
-/// The operation's end, for the hand-off's worker to wait on.
-#[derive(Default)]
-struct Over {
-    done: std::sync::Mutex<bool>,
-    cv: std::sync::Condvar,
-}
-
-impl Over {
-    fn set(&self) {
-        *self.done.lock().unwrap_or_else(|e| e.into_inner()) = true;
-        self.cv.notify_all();
-    }
-
-    fn is_set(&self) -> bool {
-        *self.done.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    /// Until the operation is over, or `limit` has passed.
-    fn wait(&self, limit: std::time::Duration) {
-        let done = self.done.lock().unwrap_or_else(|e| e.into_inner());
-        let _ = self.cv.wait_timeout_while(done, limit, |d| !*d);
-    }
+    /// The operation is over (`finish`): `release` lets go of it.
+    over: bool,
 }
 
 impl Drop for State {
@@ -449,6 +427,18 @@ impl PrintView {
             // PDF workflows, fax, preview: AppKit draws the view.
             _ => return,
         };
+        // An attachment is never written (spec 4.6), nor by AppKit, which draws the job itself where
+        // something below stops us.
+        if let Some(dst) = &to_file
+            && let Err(why) = crate::library::hooks::writing(dst)
+        {
+            if let Err(e) = cancel(&info, true) {
+                reader_log::error!("printing: the system's own job can't be cancelled: {e}");
+            }
+            st.handed = true;
+            let f = Failure::new(reader_i18n::t::print_cant_save(&st.job.title), dst.display().to_string(), &st.job.path).about(why.to_string());
+            return st.events.send(Event::Failed(f));
+        }
         // What prints: the panel's range (or Selection) of the document's pages.
         let selection = info.isSelectionOnly();
         let n = st.shown(selection);
@@ -498,9 +488,10 @@ impl PrintView {
             // SAFETY: our own copy of the page format.
             unsafe { pm::PMSetScale(f2.0, 100.0) };
         }
+        if let Err(e) = cancel(&info, to_file.is_some()) {
+            return reader_log::error!("printing: the system's own job can't be cancelled: {e}");
+        }
         st.handed = true;
-        // SAFETY: AppKit's own value: AppKit's job is cancelled, the spooler gets ours.
-        info.setJobDisposition(unsafe { NSPrintCancelJob });
         let plan = if original {
             let snapshot = st.job.snapshot.take();
             Plan::Original(snapshot.as_ref().map_or(st.job.path.clone(), |s| s.path().to_path_buf()), snapshot)
@@ -512,15 +503,18 @@ impl PrintView {
             Plan::Write(PrintOptions { pages, markups: st.markups, sheet: Some(sheet), as_image: image.then_some(IMAGE_DPI), drawn_by_us: false })
         };
         let why = if original { "the document's own file" } else { rewrite.unwrap_or(if image { "print as image" } else if scaled { "scaled" } else if layout { "page layout" } else { "a range" }) };
-        let (doc, path, title, events, over) = (st.job.doc.clone(), st.job.path.clone(), st.job.title.clone(), st.events.clone(), st.over.clone());
+        let (doc, path, title, events) = (st.job.doc.clone(), st.job.path.clone(), st.job.title.clone(), st.events.clone());
         drop(st);
         super::trace(&format!("print hand-off decided in {:.1} ms: {why}", t0.elapsed().as_secs_f64() * 1000.0));
         let _ = std::thread::Builder::new().name("print-handoff".into()).spawn(move || {
             reader_core::memtag::set(reader_core::memtag::Tag::Edit);
             let t = Instant::now();
-            let r = submit(plan, &doc, to_file, printer, s2, f2, &over);
+            let saving = to_file.is_some();
+            let r = submit(plan, &doc, to_file, printer, s2, f2);
             match r {
                 Ok((pages, bytes)) => super::trace(&format!("print handed off: {pages} pages, {bytes} bytes in {:.1} ms", t.elapsed().as_secs_f64() * 1000.0)),
+                // Not the printer's fault, which `cant_print` says to check.
+                Err(e) if saving => events.send(Event::Failed(Failure { no_fix: true, ..Failure::new(reader_i18n::t::print_cant_save(&title), e, &path) })),
                 Err(e) => events.send(Event::Failed(Failure::new(reader_i18n::t::cant_print(&title), e, &path))),
             }
         });
@@ -536,7 +530,7 @@ enum Plan {
 /// Make the file and hand it over (on a worker): to the printer, or copied where the panel's
 /// Save as PDF said. Returns the pages and bytes handed over; the file goes afterwards, whatever
 /// happened.
-fn submit(plan: Plan, doc: &reader_ops::edit::EditDoc, to_file: Option<PathBuf>, printer: pm::Held, settings: pm::Held, format: pm::Held, over: &Over) -> Result<(usize, u64), String> {
+fn submit(plan: Plan, doc: &reader_ops::edit::EditDoc, to_file: Option<PathBuf>, printer: pm::Held, settings: pm::Held, format: pm::Held) -> Result<(usize, u64), String> {
     let (handoff, pages) = match plan {
         Plan::Original(p, snapshot) => (Handoff::Original(p, snapshot), doc.page_count()),
         Plan::Write(o) => {
@@ -548,12 +542,6 @@ fn submit(plan: Plan, doc: &reader_ops::edit::EditDoc, to_file: Option<PathBuf>,
     let bytes = std::fs::metadata(handoff.path()).map(|m| m.len()).unwrap_or(0);
     let r = match &to_file {
         Some(dst) => {
-            crate::library::hooks::writing(dst).map_err(|e| e.to_string())?;
-            // AppKit removes its cancelled save job's file at the destination when the operation
-            // ends, and ours with it if ours got there first (it usually did): copy only once the
-            // operation is over. The file is made meanwhile; the minute is a bound, never waited
-            // in practice (a cancelled job ends at once).
-            over.wait(std::time::Duration::from_secs(60));
             let _scope = crate::files::acquire_scope(dst);
             let r = (|| -> std::io::Result<()> {
                 let mut src = std::fs::File::open(handoff.path())?;
@@ -583,6 +571,36 @@ fn submit(plan: Plan, doc: &reader_ops::edit::EditDoc, to_file: Option<PathBuf>,
     };
     handoff.done();
     r.map(|_| (pages, bytes))
+}
+
+/// Cancel AppKit's own job: what prints is ours. One that saves to a file is first sent to a file of
+/// its own, in the jobs' folder. AppKit makes the file it saves to anew as the job begins, and removes
+/// it when the job was cancelled (macOS 27): what the person had there would be gone, also when ours is
+/// then refused or can't be written. Changing the print info's `NSPrintJobSavingURL` doesn't help.
+fn cancel(info: &NSPrintInfo, saving: bool) -> Result<(), String> {
+    if saving {
+        // It stays empty: without a jobs' folder (a full disk) the temporary one will do.
+        let to = super::job_path().unwrap_or_else(|_| std::env::temp_dir().join(format!("{}-print.pdf", std::process::id())));
+        let url = CFURL::from_file_path(to).ok_or("the job's path")?;
+        let mime = CFString::from_static_str("application/pdf");
+        // SAFETY: the operation's PrintCore objects, and a MIME type and a file URL that live through
+        // the call.
+        let status = unsafe {
+            pm::PMSessionSetDestination(
+                info.PMPrintSession().as_ptr(),
+                info.PMPrintSettings().as_ptr(),
+                pm::DESTINATION_FILE,
+                (&*mime as *const CFString).cast(),
+                (&*url as *const CFURL).cast(),
+            )
+        };
+        if status != 0 {
+            return Err(format!("PrintCore error {status}"));
+        }
+    }
+    // SAFETY: AppKit's own value.
+    info.setJobDisposition(unsafe { NSPrintCancelJob });
+    Ok(())
 }
 
 /// Where the panel's Save as PDF writes.
@@ -753,7 +771,7 @@ thread_local! {
 
 /// Let go of the finished operations' delegates and accessories (from the app's poll).
 pub fn release() {
-    KEEP.with(|k| k.borrow_mut().retain(|(d, _)| !d.ivars().view.ivars().state.borrow().over.is_set()));
+    KEEP.with(|k| k.borrow_mut().retain(|(d, _)| !d.ivars().view.ivars().state.borrow().over));
 }
 
 /// The operation is over: the preview's pages and an unused snapshot go now (a job being handed
@@ -762,7 +780,7 @@ fn finish(view: &PrintView, events: &Events) {
     let mut st = view.ivars().state.borrow_mut();
     st.clear_made();
     st.job.snapshot.take();
-    st.over.set();
+    st.over = true;
     events.send(Event::Done);
 }
 
@@ -789,7 +807,7 @@ fn run(job: Job, window: Option<&rune::WindowHandle>, events: &Events) -> Result
     // Two pages selected or more (`print::source`): the panel starts on Selection.
     let selection = !job.selected.is_empty();
     let landscape = job.layout.landscape;
-    let state = State { job, pages, markups: true, as_image: false, made: HashMap::new(), rewrite: None, handed: false, events: events.clone(), over: Default::default() };
+    let state = State { job, pages, markups: true, as_image: false, made: HashMap::new(), rewrite: None, handed: false, events: events.clone(), over: false };
     let view = PrintView::new(mtm, state);
     // A copy of the app's print info: the panel's last choices (printer, paper) carry over.
     // SAFETY: NSPrintInfo implements NSCopying.
