@@ -8,6 +8,7 @@
 - [`interaction.md`](design/interaction.md) 是交互规则：动效、文案、错误怎么呈现、控件的行为。英文，来自上游。
 - [`connector.md`](plans/connector.md) 从浏览器一键入库：剩下的验证，和 Firefox 的上架。[`connector-stores.md`](plans/connector-stores.md) 是扩展上架要填的内容。
 - [`ref-files.md`](plans/ref-files.md) 单独的文献文件（`.bib`、RIS 等）做完之后，还没试过和没定的事。
+- [`epub.md`](plans/epub.md) 0.2.0：EPUB 进文献库，分几步，定下来的做法。
 - [`windows.md`](plans/windows.md) 多窗口做完之后，还没试过和没定的事。
 - [`release.md`](plans/release.md) 发布上还没做、还没试过的。怎么发布一版在 [`dev/release.md`](dev/release.md)。
 - [`citation-styles.md`](plans/citation-styles.md) 引文样式做完之后剩下的。
@@ -151,8 +152,7 @@
 - 自己实现“认出一个 PDF 是哪篇文献”，不再依赖 Zotero 的识别服务：本地从文字里找 DOI、arXiv 号、ISBN，找不到时用本地提取的标题去查公开的题录来源。
 - A2.4 c：把一条参考文献一键加入库。
 - A2.4 d：库内的引用关系。
-- PDF 以外的附件格式（EPUB、网页快照）。EPUB 已经能打开、能转成 PDF（规格 6），还不能当论文来读：条目文件夹里的 EPUB 双击时在文件管理器里显示。要定下库里的附件能不能是它：标注、重新定位和替换附件都按 PDF 写的。
-- EPUB 里脚注、尾注的悬停预览。我们的预览找的是页面上的一块，认不出书里的注。上游有一张只写注文的卡片（`link_preview.rs`，数据来自 `Document::note_preview`），可以把它接到我们的预览里。
+- 网页快照当附件。（EPUB 在做，见 [`epub.md`](plans/epub.md)。）
 - 梳理上游 MCP 的功能（命令行的 `mcp`、应用里让 agent 接管窗口的接口），看其中哪些值得用别的方式提供。现在两处都不提供。
   - 上游有 37 个命令行测试是通过 `mcp` 跑的，现在都跳过了。其中至少 16 个同时也检查和 MCP 无关的行为（`commands`、`schema`、`batch`、密码不外露、扫描仪的地址检查等），这部分检查要找回来。
   - “声音”设置页属于上游的 agent 功能，跟着一起没有了。
