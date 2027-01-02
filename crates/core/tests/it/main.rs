@@ -31,6 +31,7 @@ mod page_order;
 mod render_fast_paths;
 mod search_line_breaks;
 mod shading;
+mod sideways_text;
 mod substitute_fonts;
 mod synctex;
 mod syntax_brotli_and_encrypted_xref;

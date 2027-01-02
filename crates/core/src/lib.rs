@@ -54,6 +54,7 @@ pub mod text_index;
 pub mod tiles;
 pub mod transition;
 pub mod url;
+pub mod way;
 
 pub use action::{ActionChain, ActionOwner, ActionTrigger, DocumentAction, HideTarget, JsProbe, NamedAction, OcgStateChange};
 pub use backend::{Backend, DocInfo, FontInfo, HiddenBy, Overlay, PageContent, Rasterizer, RawGlyph, Repair, StructHeading};

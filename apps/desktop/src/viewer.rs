@@ -296,7 +296,7 @@ fn on_drag(s: &mut App, d: &mut Drag, tx: &mut rune::Tx) {
         }
         Phase::Move => {
             if let Some(sel) = &mut tab.view.selection {
-                sel.extend(&tp, caret);
+                sel.extend(&tp, sel.caret_at(&tp, pt));
             }
         }
         Phase::Up => {

@@ -14,6 +14,7 @@
 use reader_i18n::{Msg, msg, t};
 use crate::app::App;
 use crate::tab::Tab;
+use super::turned::{End, point};
 use reader_core::Point;
 use reader_ops::edit::annots::{self, Markup, Shape};
 use reader_ops::edit::text::{self as page_text, StyledSpan, TextStyle};
@@ -742,24 +743,21 @@ fn same_lines(a: &[[f64; 4]], b: &[[f64; 4]]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (0..4).all(|i| (x[i] - y[i]).abs() < 0.01))
 }
 
-/// Whether the text line covering `r` (page space) runs right-to-left.
-fn line_rtl(tp: &reader_core::TextPage, r: [f64; 4]) -> bool {
+/// The text line covering `r` (page space), and which way it runs.
+fn line_under(tp: &reader_core::TextPage, r: [f64; 4]) -> Option<(&reader_core::TextLine, u8)> {
     let mid_y = ((r[1] + r[3]) / 2.0) as f32;
     let (x0, x1) = (r[0] as f32, r[2] as f32);
     tp.lines
         .iter()
         .filter(|l| mid_y >= l.bbox.y0 && mid_y <= l.bbox.y1 && l.bbox.x1 >= x0 && l.bbox.x0 <= x1)
         .min_by(|a, b| ((a.bbox.y0 + a.bbox.y1) * 0.5 - mid_y).abs().total_cmp(&((b.bbox.y0 + b.bbox.y1) * 0.5 - mid_y).abs()))
-        .is_some_and(|l| l.rtl)
+        .map(|l| (l, tp.way(l)))
 }
 
-/// Which horizontal edge of `first` and `last` holds a text mark's start and end handles
-/// (`true` for the right edge, `false` for the left): reversed on right-to-left lines.
-fn mark_sides(s: &App, page: usize, first: [f64; 4], last: [f64; 4]) -> (bool, bool) {
-    match s.tab().and_then(|t| t.doc.as_ref()).and_then(|d| d.text_page(page).ok()) {
-        Some(tp) => (line_rtl(&tp, first), !line_rtl(&tp, last)),
-        None => (false, true),
-    }
+/// Where a text mark's start and end handles are: on its `first` and its `last` line.
+fn mark_sides(s: &App, page: usize, first: [f64; 4], last: [f64; 4]) -> [End; 2] {
+    let tp = s.tab().and_then(|t| t.doc.as_ref()).and_then(|d| d.text_page(page).ok());
+    [(first, false), (last, true)].map(|(r, ends)| End::new(r, tp.as_ref().and_then(|tp| line_under(tp, r)), ends))
 }
 
 /// The end of the picked text mark on `page` whose handle is under `pt`, with nothing armed: its
@@ -774,7 +772,8 @@ fn mark_end(s: &App, page: usize, pt: [f64; 2]) -> Option<(Ref, Vec<[f64; 4]>, b
     let z = s.tab()?.view.layout.zoom;
     let (grab, pad) = ((END_GRAB / z) as f64, (EDGE_GRAB / z) as f64);
     // Start's knob sits above its line's top; end's sits below its line's bottom.
-    let dist = |x: f64, r: [f64; 4], top: bool| {
+    let dist = |end: End, top: bool| {
+        let (x, r, pt) = (end.x(), end.line, upright_point(pt, end.turn));
         let (y0, y1) = if top { (r[1] - grab, r[3] + pad) } else { (r[1] - pad, r[3] + grab) };
         if (pt[0] - x).abs() > grab || pt[1] < y0 || pt[1] > y1 {
             return None;
@@ -783,22 +782,14 @@ fn mark_end(s: &App, page: usize, pt: [f64; 2]) -> Option<(Ref, Vec<[f64; 4]>, b
         Some((pt[0] - x).hypot(pt[1] - cy))
     };
     let (first, last) = (rs[0], rs[rs.len() - 1]);
-    let (start_right, end_right) = mark_sides(s, page, first, last);
-    let sx = if start_right { first[2] } else { first[0] };
-    let ex = if end_right { last[2] } else { last[0] };
-    let end = match (dist(sx, first, true), dist(ex, last, false)) {
+    let [start, end] = mark_sides(s, page, first, last);
+    let end = match (dist(start, true), dist(end, false)) {
         (Some(ds), Some(de)) => de < ds,
         (Some(_), None) => false,
         (None, Some(_)) => true,
         (None, None) => return None,
     };
     Some((a.annot, rs, end))
-}
-
-/// The point just inside a line rectangle's left or right edge, at its vertical middle (page space).
-fn edge_point(r: [f64; 4], right: bool) -> [f64; 2] {
-    let inset = ((r[2] - r[0]) * 0.25).clamp(0.0, 0.1);
-    [if right { r[2] - inset } else { r[0] + inset }, (r[1] + r[3]) / 2.0]
 }
 
 fn clear_selection(s: &mut App) {
@@ -1458,12 +1449,10 @@ pub fn on_drag(s: &mut App, d: &mut Drag, alt: bool, shift: bool) -> bool {
                     && let Some(tp) = s.tab().and_then(|t| t.doc.as_ref()).and_then(|d| d.text_page(page).ok())
                     && !tp.lines.is_empty()
                 {
-                    let (first, last) = (rs[0], rs[rs.len() - 1]);
-                    let (start_right, end_right) = (line_rtl(&tp, first), !line_rtl(&tp, last));
-                    let (sp, ep) = (edge_point(first, start_right), edge_point(last, end_right));
+                    let [sp, ep] = mark_sides(s, page, rs[0], rs[rs.len() - 1]).map(|e| e.inside());
                     let (ap, dp) = if end { (sp, ep) } else { (ep, sp) };
-                    let anchor = tp.caret_at(Point::new(ap[0] as f32, ap[1] as f32));
-                    let start = tp.caret_at(Point::new(dp[0] as f32, dp[1] as f32));
+                    let anchor = tp.caret_at(point(ap));
+                    let start = tp.caret_at(point(dp));
                     let grab = [dp[0] - pt[0], dp[1] - pt[1]];
                     s.edit.mk.stretch = Some(Stretch { annot: (page, annot), anchor, start, from: pt, grab, going: false, lines: Vec::new() });
                     return true;
@@ -1548,7 +1537,7 @@ pub fn on_drag(s: &mut App, d: &mut Drag, alt: bool, shift: bool) -> bool {
                     }
                 }
                 if let Some(tp) = s.tab().and_then(|t| t.doc.as_ref()).and_then(|d| d.text_page(page).ok()) {
-                    let c = tp.caret_at(Point::new((pt[0] + grab[0]) as f32, (pt[1] + grab[1]) as f32));
+                    let c = tp.caret_from(point([pt[0] + grab[0], pt[1] + grab[1]]), Some(anchor));
                     if c == start {
                         if let Some(st) = s.edit.mk.stretch.as_mut() {
                             st.lines.clear();
@@ -3218,7 +3207,7 @@ pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, mut e: El) -> El {
                 }
             }
             let (first, last) = (ls[0], ls[ls.len() - 1]);
-            e = mark_handles(e, first, last, mark_sides(s, i, first, last), z, paper, ink);
+            e = mark_handles(e, mark_sides(s, i, first, last), z, paper, ink);
         }
         if let Some((m, .., fit, _)) = text_box {
             let u = upright_rect([x0, y0, x0 + rw, y0 + rh].map(f64::from), m.turn(0));
@@ -3324,16 +3313,19 @@ fn linger(s: &mut App, page: usize, m: Markup, under: Option<std::rc::Rc<super::
 }
 
 /// A text mark's handles: a bar down its first line's start edge with a knob on top, and down its
-/// last line's end edge with a knob below, each dragged to move that end.
-fn mark_handles(mut e: El, first: [f64; 4], last: [f64; 4], (start_right, end_right): (bool, bool), z: f32, paper: &Kit, ink: Color) -> El {
+/// last line's end edge with a knob below, each dragged to move that end. On text that runs
+/// another way, as there, turned.
+fn mark_handles(mut e: El, [start, end]: [End; 2], z: f32, paper: &Kit, ink: Color) -> El {
     const KNOB: f32 = 10.0;
-    let sx = if start_right { first[2] } else { first[0] };
-    let ex = if end_right { last[2] } else { last[0] };
-    for (key, r, x, top) in [("mark-start", first, sx, true), ("mark-end", last, ex, false)] {
-        let (x, y0, y1) = (x as f32 * z, r[1] as f32 * z, r[3] as f32 * z);
+    for (key, end, top) in [("mark-start", start, true), ("mark-end", end, false)] {
+        let (x, y0, y1) = (end.x() as f32 * z, end.line[1] as f32 * z, end.line[3] as f32 * z);
         let ky = if top { y0 - KNOB + 1.0 } else { y1 - 1.0 };
-        e = e.child(el().key(format!("{key}-bar")).absolute(x - 1.0, y0).size(2.0, (y1 - y0).max(0.0)).fill(ink));
-        e = e.child(el().key(key).absolute(x - KNOB / 2.0, ky).size(KNOB, KNOB).radius(KNOB / 2.0).fill(paper.c.bg_base).border(1.5, ink));
+        let at = |x: f32, y: f32, w: f32, h: f32| {
+            let r = page_rect([x, y, x + w, y + h].map(f64::from), end.turn).map(|v| v as f32);
+            el().absolute(r[0], r[1]).size(r[2] - r[0], r[3] - r[1])
+        };
+        e = e.child(at(x - 1.0, y0, 2.0, (y1 - y0).max(0.0)).key(format!("{key}-bar")).fill(ink));
+        e = e.child(at(x - KNOB / 2.0, ky, KNOB, KNOB).key(key).radius(KNOB / 2.0).fill(paper.c.bg_base).border(1.5, ink));
     }
     e
 }
@@ -5090,6 +5082,30 @@ mod text_mark_tests {
             b.settle();
             assert_eq!(b.raw_nums(r, b"QuadPoints"), orig_quads, "rotate={rotate} undo");
         }
+    }
+
+    /// A page shown turned whose text turns with it: its lines run down the page, the second to
+    /// the left of the first.
+    #[test]
+    fn text_that_lies_sideways_is_dragged_over_and_its_mark_stretched_by_its_ends() {
+        let pdf = String::from_utf8(text_pdf(0)).unwrap().replace("/Rotate 0 ", "/Rotate 90");
+        let mut b = Bench::of("sideways", pdf.into_bytes());
+        let tp = b.tp();
+        let [alpha, bravo, charlie, hotel] = ["Alpha", "bravo", "charlie", "hotel"].map(|w| b.word_range(w));
+        let top = |r: [f64; 4]| [(r[0] + r[2]) / 2.0, r[1]];
+        let foot = |r: [f64; 4]| [(r[0] + r[2]) / 2.0, r[3]];
+
+        b.drag(top(b.word_rect("bravo")), foot(b.word_rect("charlie")));
+        let sel = b.rt.state.tab().unwrap().view.selection.unwrap();
+        assert_eq!(sel.page_range(0, tp.chars.len()), Some(bravo.start..charlie.end));
+
+        let r = b.add_picked(Markup { shape: Shape::Underline(line_rects(&tp, bravo.start..charlie.end)), turns: vec![1], ..Markup::default() });
+        b.drag(foot(line_rects(&tp, bravo.start..charlie.end)[0]), foot(b.word_rect("hotel")));
+        let m = b.markup_of(r);
+        assert!(same_lines(mark_lines(&m).unwrap(), &line_rects(&tp, bravo.start..hotel.end)), "got {:?}", mark_lines(&m));
+        assert_eq!(m.turns, [1, 1]);
+        b.drag(top(mark_lines(&m).unwrap()[0]), top(b.word_rect("Alpha")));
+        assert!(same_lines(mark_lines(&b.markup_of(r)).unwrap(), &line_rects(&tp, alpha.start..hotel.end)));
     }
 
     #[test]

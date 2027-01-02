@@ -1,6 +1,7 @@
 //! The selection model: a range of caret positions that can span pages, extended by
 //! characters, words or lines.
 
+use crate::geom::Point;
 use crate::text::TextPage;
 
 /// A caret position in the document.
@@ -78,6 +79,12 @@ impl Selection {
     pub fn extend(&mut self, page: &TextPage, pos: usize) {
         let to_end = TextPos::new(page.page, pos) >= self.anchor_start;
         self.focus = TextPos::new(page.page, snap(page, pos, self.granularity, to_end));
+    }
+
+    /// The caret at `p` on `page` for a drag that began this selection
+    /// ([`TextPage::caret_from`]).
+    pub fn caret_at(&self, page: &TextPage, p: Point) -> usize {
+        page.caret_from(p, (self.anchor_start.page == page.page).then_some(self.anchor_start.index))
     }
 
     /// The ordered range `[start, end)` the selection covers.

@@ -10,10 +10,9 @@ use kurbo::{Affine, Point, Rect};
 use reader_core::TextPage;
 use std::borrow::Cow;
 
-/// The quarter turns clockwise nearest direction `d` (page space, y down) from upright text's,
-/// left to right.
-pub fn quarter(d: Point) -> u8 {
-    if d.x.abs() >= d.y.abs() { if d.x < 0.0 { 2 } else { 0 } } else if d.y > 0.0 { 1 } else { 3 }
+/// The quarter turns clockwise nearest direction `d` (page space, y down) from upright text's.
+fn quarter(d: Point) -> u8 {
+    reader_core::way::quarter(d.x, d.y)
 }
 
 /// What turns page space `turn` quarters clockwise, about the page's top-left.

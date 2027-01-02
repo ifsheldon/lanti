@@ -3,6 +3,7 @@
 
 use crate::backend::RawGlyph;
 use crate::geom::{Point, Quad, Rect, Size};
+use crate::way;
 use std::ops::Range;
 use unicode_normalization::UnicodeNormalization;
 
@@ -1179,15 +1180,19 @@ impl TextPage {
     /// The line nearest `p`. A line as tall as `p` is high wins, however far `p` is past its
     /// end (a drag past a short line's end stays on it); of those, the one nearest horizontally
     /// (another column's), then the one whose middle is nearer. With none, vertical distance
-    /// counts four times horizontal.
-    fn nearest_line(&self, p: Point) -> Option<&TextLine> {
-        let dist = |r: &Rect| {
+    /// counts four times horizontal. All this where the text is upright (`way.rs`); for a drag
+    /// that began at caret `from`, a line that runs another way than its own must be under `p`.
+    fn nearest_line(&self, p: Point, from: Option<usize>) -> Option<&TextLine> {
+        let way = self.way_from(from, p);
+        let p = way::upright(p, way);
+        let dist = |l: &TextLine| {
+            let r = way::upright_rect(l.bbox, way);
             let dy = if p.y < r.y0 { r.y0 - p.y } else if p.y > r.y1 { p.y - r.y1 } else { 0.0 };
             let dx = if p.x < r.x0 { r.x0 - p.x } else if p.x > r.x1 { p.x - r.x1 } else { 0.0 };
-            (dy > 0.0, dy * 4.0 + dx + 0.01 * (p.y - (r.y0 + r.y1) * 0.5).abs())
+            (dy > 0.0 || dx > 0.0 && from.is_some() && self.way(l) != way, dy * 4.0 + dx + 0.01 * (p.y - (r.y0 + r.y1) * 0.5).abs())
         };
         self.lines.iter().min_by(|a, b| {
-            let (a, b) = (dist(&a.bbox), dist(&b.bbox));
+            let (a, b) = (dist(a), dist(b));
             a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
         })
     }
@@ -1197,22 +1202,32 @@ impl TextPage {
         if let Some(i) = self.char_at(p) {
             return Some(i);
         }
-        let line = self.nearest_line(p)?;
+        let line = self.nearest_line(p, None)?;
+        let way = self.way(line);
+        let p = way::upright(p, way);
         line.chars.clone().filter(|i| !self.chars[*i].synthetic).min_by(|a, b| {
             let d = |i: usize| {
-                let r = self.chars[i].quad.bbox();
+                let r = way::upright_rect(self.chars[i].quad.bbox(), way);
                 if p.x < r.x0 { r.x0 - p.x } else if p.x > r.x1 { p.x - r.x1 } else { 0.0 }
             };
             d(*a).total_cmp(&d(*b))
         })
     }
 
-    /// The caret position closest to `p`, for starting and extending a selection.
+    /// The caret position closest to `p`, for starting a selection, or extending one wherever it
+    /// began.
     pub fn caret_at(&self, p: Point) -> usize {
-        let Some(line) = self.nearest_line(p) else { return 0 };
+        self.caret_from(p, None)
+    }
+
+    /// The caret position closest to `p`, for extending a selection that began at caret `from`.
+    pub fn caret_from(&self, p: Point, from: Option<usize>) -> usize {
+        let Some(line) = self.nearest_line(p, from) else { return 0 };
+        let way = self.way(line);
+        let p = way::upright(p, way);
         let mut best = (f32::INFINITY, line.chars.start);
         for i in line.chars.clone() {
-            let b = self.chars[i].quad.bbox();
+            let b = way::upright_rect(self.chars[i].quad.bbox(), way);
             let mid = (b.x0 + b.x1) * 0.5;
             let d = (p.x - mid).abs();
             if d < best.0 {
