@@ -495,6 +495,7 @@ pub fn put(from: &Path, target: &Target) -> std::io::Result<PathBuf> {
 
 /// A repaired document's copy (`reader_ops::edit::repair::write`).
 pub fn write_repaired(doc: &EditDoc, path: &Path, in_place: bool) -> Result<SaveReport> {
+    crate::library::hooks::writing(path).map_err(|e| reader_core::Error::new(reader_core::ErrorKind::Io, e.to_string()))?;
     let _scope = super::acquire_scope(path);
     let result = reader_ops::edit::repair::write(doc, path, in_place);
     if result.is_ok() {

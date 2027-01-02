@@ -895,9 +895,13 @@ pub fn save_as_pdf(s: &mut App, tx: &mut Tx) {
     let options = FileDialogOptions { title: t::print_save_title().into(), file_name: Some(t::print_file_name(stem)), directory: path.parent().map(Path::to_path_buf), ..Default::default() }.filter("PDF", &["pdf"]);
     let ev = events(s, 0);
     let src_scope = crate::files::acquire_scope(&path);
-    crate::files::ask_save(tx, options, move |s: &mut App, out, _tx| {
+    crate::library::hooks::asking_where_copied(s, s.active, tx, options, move |s: &mut App, out, _tx| {
         if crate::files::same_file(&out, &path) {
             fail(s, Failure::new(t::print_cant_save(&title), "", &path).about(t::print_same_file()));
+            return;
+        }
+        if let Err(e) = crate::library::hooks::writing(&out) {
+            fail(s, Failure::new(t::print_cant_save(&title), e.to_string(), &path));
             return;
         }
         let ev = ev.clone();

@@ -21,7 +21,8 @@ pub fn same_file(a: &Path, b: &Path) -> bool {
 pub fn ask_export(s: &App, tx: &mut Tx, options: FileDialogOptions, then: impl FnOnce(&mut App, Result<Target, String>) + 'static) {
     let Some(tab) = s.tab() else { return };
     let id = tab.id;
-    ask_save(tx, options, move |s, target, _| {
+    let beside = options.directory.is_some();
+    let then = move |s: &mut App, target: Target, _: &mut Tx| {
         let Some(tab) = s.tab() else { return };
         if tab.id != id {
             return;
@@ -31,7 +32,9 @@ pub fn ask_export(s: &App, tx: &mut Tx, options: FileDialogOptions, then: impl F
             return then(s, Err(reader_i18n::t::print_same_file().into()));
         }
         then(s, Ok(target));
-    });
+    };
+    // Beside the document: for an attachment that is its item's `assets/`.
+    if beside { crate::library::hooks::asking_where_copied(s, s.active, tx, options, then) } else { ask_save(tx, options, then) }
 }
 
 /// Save an already rendered export and report its file name or the error to display.

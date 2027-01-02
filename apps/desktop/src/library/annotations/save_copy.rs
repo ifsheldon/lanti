@@ -27,11 +27,16 @@ fn copy_place(s: &App, i: usize) -> Option<(String, PathBuf)> {
 /// `assets/` is made for it, and taken away again when the dialog is cancelled or the copy went
 /// elsewhere and left it empty: the item gets the folder only with a copy in it.
 ///
-/// [`ask_copy`] is the same for a copy that has a name and a title of its own (a signed one).
+/// [`ask_copy`] is the same for a copy that has a name and a title of its own (a signed one, a converted book).
 #[cfg(not(feature = "fs"))]
 pub fn ask_save(_: &App, _: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions, then: impl FnOnce(&mut App, crate::files::Target, &mut rune::Tx) + 'static, cancelled: impl FnOnce(&mut App) + 'static) {
     // No library on the web: there is no item folder to start in.
     crate::files::ask_save_or(tx, o, then, cancelled);
+}
+
+#[cfg(not(feature = "fs"))]
+pub fn ask_copy(_: &App, _: usize, tx: &mut rune::Tx, o: rune::FileDialogOptions, then: impl FnOnce(&mut App, crate::files::Target, &mut rune::Tx) + 'static) {
+    crate::files::ask_save(tx, o, then);
 }
 
 #[cfg(feature = "fs")]

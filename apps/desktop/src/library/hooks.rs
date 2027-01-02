@@ -248,8 +248,7 @@ pub use super::annotations::attachment_of;
 /// The save dialog is to open: an attachment's starts in its item's folder, and says what a copy
 /// there is.
 pub use super::annotations::ask_save as asking_where;
-/// The same for a signed copy, which has a name and a title of its own.
-#[cfg(feature = "fs")]
+/// The same for a copy that has a name and a title of its own: signed, converted, repaired, print-ready.
 pub use super::annotations::ask_copy as asking_where_copied;
 /// Which files are reference files: by what is in it, or by its name; and the Open dialog with
 /// them in it.

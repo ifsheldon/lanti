@@ -548,6 +548,7 @@ fn submit(plan: Plan, doc: &reader_ops::edit::EditDoc, to_file: Option<PathBuf>,
     let bytes = std::fs::metadata(handoff.path()).map(|m| m.len()).unwrap_or(0);
     let r = match &to_file {
         Some(dst) => {
+            crate::library::hooks::writing(dst).map_err(|e| e.to_string())?;
             // AppKit removes its cancelled save job's file at the destination when the operation
             // ends, and ours with it if ours got there first (it usually did): copy only once the
             // operation is over. The file is made meanwhile; the minute is a bound, never waited
