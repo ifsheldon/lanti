@@ -146,17 +146,23 @@ fn opened(s: &mut App, id: u64, hash: &str) {
     if !std::mem::replace(&mut o.restore, false) {
         return;
     }
-    let Some(t) = s.tabs.iter_mut().find(|t| t.id == id) else { return };
-    if t.view.placed {
-        // Laid out before this was known: it isn't the reader's place until they go to another.
+    let Some(i) = s.tabs.iter().position(|t| t.id == id) else { return };
+    if s.tabs[i].view.placed {
+        // Laid out before this was known. A book still at its start goes on where it was left; otherwise it
+        // isn't the reader's place until they go to another.
+        let at_start = camera(s, &s.tabs[i]).is_some_and(|c| c.page == 0 && c.offset == 0.0);
+        if let Some(b) = k.book.filter(|_| at_start) {
+            crate::book_style::reloaded(s, i, Some(crate::book_style::Anchors { primary: Some(b.at), second: None }));
+        }
         if k.place.is_some() {
-            let at = s.tabs.iter().find(|t| t.id == id).and_then(|t| camera(s, t));
+            let at = s.tabs.get(i).and_then(|t| camera(s, t));
             if let Some(o) = s.library.reading.open.get_mut(&id) {
                 o.sent = at;
             }
         }
         return;
     }
+    let Some(t) = s.tabs.get_mut(i) else { return };
     // A book that has no zoom yet is shown a page at a time, as one that wasn't read (`book_style::opening`).
     if let (Some(at), None) = (&k.book, k.zoom) {
         t.view.fit = Fit::Page;
