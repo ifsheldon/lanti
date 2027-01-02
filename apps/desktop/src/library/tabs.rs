@@ -195,6 +195,7 @@ pub(super) fn go(s: &mut App, to: Front) {
         }
         crate::link_preview::dismiss(s);
         s.stop_key_scroll();
+        s.clear_finger();
         s.library.strip.over = true;
         s.search_open = false;
         s.goto_open = false;

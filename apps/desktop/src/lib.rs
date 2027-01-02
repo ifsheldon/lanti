@@ -398,6 +398,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
             } else {
                 s.clear_bars();
                 s.stop_key_scroll();
+                s.clear_finger();
                 link_preview::dismiss(s);
             }
         })
