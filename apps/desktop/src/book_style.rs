@@ -691,6 +691,7 @@ fn same_pages(view: &crate::tab::View, old: &Document, new: &Document) -> Vec<(u
 
 fn swap_document(s: &mut App, tab_id: u64, new_doc: Document, anchors: &Anchors) -> bool {
     let Some(index) = s.tabs.iter().position(|t| t.id == tab_id) else { return false };
+    crate::library::hooks::tab_lays_out(s, index);
     let (vp_default, scale) = (s.viewport, s.scale);
     let p1 = anchors.primary.as_ref().and_then(|loc| locate(&new_doc, loc));
     let p2 = anchors.second.as_ref().and_then(|loc| locate(&new_doc, loc));

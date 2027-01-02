@@ -167,6 +167,19 @@ pub(super) fn places(s: &mut App, i: usize, page: usize, shape: &Shape, on_text:
     }
 }
 
+/// Tab `i`'s pages are about to go for others: the words in an open note's bubble are written while the
+/// note is still on them. They were lost when the text's size was changed.
+pub fn lays_out(s: &mut App, i: usize) {
+    if i == s.active && is(s, i) {
+        crate::edit::markup::close_bubble(s);
+    }
+}
+
+/// The text of the pages tab `i`'s marks are drawn on, also while others are being made.
+pub(super) fn drawn_text(s: &App, i: usize) -> Option<Arc<BookText>> {
+    Some(Arc::clone(&mode(s, i)?.shown.book.as_ref()?.text))
+}
+
 /// Tab `i`'s text is laid out anew: the sheet went with the old pages, and its marks are drawn on
 /// these.
 pub fn laid_out(s: &mut App, i: usize) {

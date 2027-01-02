@@ -165,6 +165,8 @@ pub use super::annotations::opened as tab_opened;
 pub use super::annotations::reloaded as tab_reloaded;
 /// It shows the document another view has changed: with that view's annotations.
 pub use super::annotations::{drawn as tab_drawn, take as tab_draws};
+/// Its text is about to be shown laid out anew: what is being written on it is kept.
+pub use super::annotations::book::lays_out as tab_lays_out;
 /// Its text is laid out anew, at another size: a book's marks are drawn on its pages now.
 pub use super::annotations::book::laid_out as tab_laid_out;
 /// Its file is at another path.

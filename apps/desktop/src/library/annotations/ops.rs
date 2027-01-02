@@ -306,7 +306,7 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     let space = PageSpace::edited(&crate::edit::editor_at(s, i)?.doc, page)?;
     let mut after = before.clone();
     if book::is(s, i) {
-        after = book::text(s, i)?.changed(&before, &book::on_page(s, i, &id, page)?, &markup);
+        after = book::drawn_text(s, i)?.changed(&before, &book::on_page(s, i, &id, page)?, &markup);
     } else {
         records::update(&mut after, &markup, &space);
     }
