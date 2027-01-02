@@ -766,6 +766,17 @@ fn project(q: &Quad, dir: Point) -> (f32, f32, f32) {
 }
 
 impl TextPage {
+    /// Where the text is from. A line that a document's own layout broke inside a word ends in a soft
+    /// hyphen, and nothing else does there.
+    pub(crate) fn set_source(&mut self, source: TextSource) {
+        self.source = source;
+        if source == TextSource::Document {
+            for l in &mut self.lines {
+                l.hyphenated = self.chars.get(l.chars.end.wrapping_sub(1)).is_some_and(|c| c.c == '\u{AD}');
+            }
+        }
+    }
+
     pub fn empty(page: usize, size: Size) -> Self {
         Self { page, size, chars: Vec::new(), words: Vec::new(), lines: Vec::new(), source: TextSource::Pdf, styles: Vec::new() }
     }
@@ -1132,7 +1143,7 @@ impl TextPage {
                 continue;
             }
             if join {
-                if out.ends_with('-') {
+                if out.ends_with(['-', '\u{AD}']) {
                     out.pop();
                 }
             } else if written {
@@ -1143,6 +1154,10 @@ impl TextPage {
             }
             written = true;
             join = line.hyphenated && lb == line.chars.end;
+        }
+        if join && self.source == TextSource::Document {
+            // Only where the line was broken: nothing of the text.
+            out.pop();
         }
     }
 

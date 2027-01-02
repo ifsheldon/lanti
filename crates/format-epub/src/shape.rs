@@ -2327,6 +2327,37 @@ fn assemble_line(
     if line_font_size <= 0.0 {
         line_font_size = input.base_font_size;
     }
+    // Broken where the text has no space ("re-|use", "images/|blob", a word too long for the line):
+    // marked as a hyphen that isn't drawn, or the page's text would have a space there.
+    let inside = spec.hyphen.is_none()
+        && !spec.hard_end
+        && spec.content_end == spec.end
+        && clusters.get(spec.end).is_some_and(|c| !c.is_space)
+        && spec.end.checked_sub(1).and_then(|i| clusters.get(i)).is_some_and(|c| !c.is_space && !c.is_image);
+    let rtl = input.direction == Direction::Rtl;
+    if inside && let Some(last) = if rtl { runs.first() } else { runs.last() } {
+        let glyph = ShapedGlyph {
+            gid: 0,
+            x_offset: 0.0,
+            y_offset: 0.0,
+            x_advance: 0.06,
+            cluster_text: "-".to_string(),
+            char_offset: char_end,
+        };
+        let mark = LineRun {
+            transparent_text: true,
+            background_color: None,
+            underline: false,
+            line_through: false,
+            x: if rtl { last.x } else { last.x + last.width },
+            width: 0.0,
+            glyphs: vec![glyph],
+            link: None,
+            is_hyphen: true,
+            ..last.clone()
+        };
+        runs.insert(if rtl { 0 } else { runs.len() }, mark);
+    }
     if !has_normal || ascent <= 0.0 {
         ascent = 0.8 * input.base_font_size;
         if descent <= 0.0 {

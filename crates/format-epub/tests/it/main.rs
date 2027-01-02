@@ -1424,7 +1424,8 @@ fn table_never_clips_right_edge() {
     let layout = layout_epub(&book, &opts, fonts).expect("layout table");
     let pages = layout_pages(&layout);
     assert_glyph_bounds(&pages, 300.0, 500.0);
-    let text = pages_text(&pages);
+    // A word broken over lines has a soft hyphen where it is, which reading it drops.
+    let text = pages_text(&pages).replace('\u{AD}', "");
     for word in [
         "WideTableCaptionToken",
         "GroupOneHeading",

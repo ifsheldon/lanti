@@ -271,7 +271,11 @@ fn glyphs_label(glyphs: &[TextGlyph], band: Option<(f32, f32)>) -> String {
             && !out.ends_with(char::is_whitespace)
             && !glyph.text.starts_with(char::is_whitespace)
         {
-            out.push(' ');
+            if out.ends_with('\u{AD}') {
+                out.pop();
+            } else {
+                out.push(' ');
+            }
         }
         last_y = Some(glyph.rect.y0);
         out.push_str(&glyph.text);
@@ -1058,7 +1062,7 @@ fn draw_lines_into_page(
                         y: gy,
                     });
                 }
-                if !run.is_hyphen && !g.cluster_text.is_empty() {
+                if !g.cluster_text.is_empty() {
                     let adv = if adv.is_finite() && adv > 0.05 {
                         adv
                     } else {
@@ -1068,12 +1072,13 @@ fn draw_lines_into_page(
                     let clipped = intersect_rect(raw, page_rect);
                     if clipped.is_finite() && !clipped.is_empty() {
                         line_glyphs.push(TextGlyph {
-                            text: g.cluster_text.clone(),
+                            // A soft one, which search and copying join the word's halves by.
+                            text: if run.is_hyphen { "\u{AD}".to_string() } else { g.cluster_text.clone() },
                             rect: clipped,
                             size: run.font_size,
                             font_id: run.font_id,
                             weight: run.weight,
-                            invisible: run.transparent_text,
+                            invisible: run.transparent_text && !run.is_hyphen,
                         });
                     }
                 }
@@ -1102,7 +1107,9 @@ fn draw_lines_into_page(
                 .map(|g| g.text.as_str())
                 .collect();
             if !line_text.trim().is_empty() {
-                if !sem_text.is_empty() && !sem_text.ends_with(char::is_whitespace) {
+                if sem_text.ends_with('\u{AD}') {
+                    sem_text.pop();
+                } else if !sem_text.is_empty() && !sem_text.ends_with(char::is_whitespace) {
                     sem_text.push(' ');
                 }
                 sem_text.push_str(&line_text);

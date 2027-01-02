@@ -17,7 +17,7 @@
 
 use crate::error::{Error, ErrorKind, Result};
 use crate::geom::Rect;
-use crate::text::{TextPage, is_cjk};
+use crate::text::{TextPage, TextSource, is_cjk};
 use memchr::memmem;
 use std::sync::Arc;
 use unicode_normalization::char::{decompose_compatible, is_combining_mark};
@@ -273,7 +273,8 @@ pub(crate) fn walk_page(tp: &TextPage, mut emit: impl FnMut(char, usize, Option<
         }
         let mut drop_hyphen_caret: Option<usize> = None;
         let mut next_join = false;
-        if end > start && is_hyphen(chars[end - 1].c) {
+        // A document that lays its own lines out says with a soft one where it broke inside the text.
+        if end > start && is_hyphen(chars[end - 1].c) && (tp.source != TextSource::Document || chars[end - 1].c == '\u{00AD}') {
             // OCR marks its lines; for the PDF's own text, a hyphen right after a letter with a
             // lower-case letter starting the next line may split a word or a hyphenated compound.
             // A soft hyphen always drops. A kept hyphen right after an alphanumeric followed by an

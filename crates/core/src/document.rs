@@ -1020,7 +1020,7 @@ impl Document {
         let content = self.inner.backend.content(page)?;
         let mut analysis = analyze(size, &content);
         let mut tp = TextPage::from_glyphs(page, size, &content.glyphs);
-        tp.source = self.inner.backend.text_source();
+        tp.set_source(self.inner.backend.text_source());
         let images: Vec<Rect> = content.images.iter().map(|q| q.bbox()).collect();
         let invisible: Vec<(Rect, &str)> = content.glyphs.iter().filter(|g| g.invisible && !g.text.trim().is_empty()).map(|g| (g.quad.bbox(), g.text.as_str())).collect();
         self.inner
@@ -1041,7 +1041,7 @@ impl Document {
         let size = self.page_size(page)?;
         let content = self.inner.backend.content(page)?;
         let mut tp = TextPage::from_glyphs(page, size, &content.glyphs);
-        tp.source = self.inner.backend.text_source();
+        tp.set_source(self.inner.backend.text_source());
         if let Some(ocr) = self.inner.ocr.lock().unwrap().get(&page).cloned() {
             tp = tp.with_ocr(&ocr);
         }
@@ -1056,7 +1056,7 @@ impl Document {
         let size = self.page_size(page)?;
         let content = self.inner.backend.content_styled(page)?;
         let mut tp = TextPage::from_content(page, size, &content);
-        tp.source = self.inner.backend.text_source();
+        tp.set_source(self.inner.backend.text_source());
         if let Some(ocr) = self.inner.ocr.lock().unwrap().get(&page).cloned() {
             tp = tp.with_ocr(&ocr);
         }
@@ -1125,7 +1125,7 @@ impl Document {
         }
         let content = self.inner.backend.content(page)?;
         let mut tp = TextPage::from_glyphs(page, self.page_size(page)?, &content.glyphs);
-        tp.source = self.inner.backend.text_source();
+        tp.set_source(self.inner.backend.text_source());
         Ok(Arc::new(tp))
     }
 
