@@ -526,7 +526,7 @@ impl EpubBook {
             let cover_or_image_first = self.layout_looks_like_cover_or_image(0, &first);
             if !self.package.spine[0].fixed_layout
                 && !spine_is_standalone_image(&self.package.spine[0])
-                && let Some(bpp) = self.bytes_per_page(0, &first)
+                && let Some(bpp) = self.bytes_per_page(0, &first, &opts)
             {
                 calibrated_bpp = Some(bpp);
             }
@@ -538,7 +538,7 @@ impl EpubBook {
                     && !self.package.spine[1].fixed_layout
                     && !spine_is_standalone_image(&self.package.spine[1])
                 {
-                    calibrated_bpp = self.bytes_per_page(1, &second);
+                    calibrated_bpp = self.bytes_per_page(1, &second, &opts);
                 }
                 store_layout(1, &second, &mut summaries, &mut spine_counts);
                 laid_out = 2;
@@ -607,7 +607,7 @@ impl EpubBook {
         })
     }
 
-    fn bytes_per_page(&self, spine: usize, ch: &ChapterLayout) -> Option<f32> {
+    fn bytes_per_page(&self, spine: usize, ch: &ChapterLayout, opts: &LayoutOptions) -> Option<f32> {
         let pages = ch.pages.len();
         if pages == 0 {
             return None;
@@ -617,7 +617,10 @@ impl EpubBook {
         if bytes <= 0.0 {
             return None;
         }
-        Some((bytes / pages as f32).max(200.0))
+        // A title doesn't fill its page, whatever its size: of big text less fits one than that says. Chapters
+        // had more pages than were guessed for them, and a place in the rest of one was shown in the next.
+        let fits = if pages == 1 { (12.0 / opts.font_size_pt.max(12.0)).powf(1.6) } else { 1.0 };
+        Some((bytes / pages as f32 * fits).max(200.0))
     }
 
     fn layout_looks_like_cover_or_image(&self, spine: usize, ch: &ChapterLayout) -> bool {
