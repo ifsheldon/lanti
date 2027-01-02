@@ -251,9 +251,10 @@ impl Ingest<'_> {
         }
         drop(held);
         let item = &self.lib.items[pos];
-        // Another file may set the text elsewhere: the annotations follow it (spec 5). Reading the
-        // PDF takes its time, so nothing is held any more.
-        let relocated = (replaced && !opts.dry_run).then(|| if item.has_annotations { self.services.reader.relocate(&dir) } else { Ok(Relocated::default()) });
+        // Another file may set the text elsewhere: the annotations follow it (spec 5), as do those on a
+        // book that wasn't here yet. Reading the PDF takes its time, so nothing is held any more.
+        let waited_for = || item.has_annotations && item.read_annotations().is_ok_and(|f| f.is_some_and(|f| f.annotations.iter().any(|a| a.unlocated() && a.file() == Some(attachment.name.as_str()))));
+        let relocated = (!opts.dry_run && (replaced || waited_for())).then(|| if item.has_annotations { self.services.reader.relocate(&dir) } else { Ok(Relocated::default()) });
         Ok(Added {
             item: None,
             entry: item.bib.clone().unwrap_or_else(|| Entry::new("misc", &key)),

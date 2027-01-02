@@ -8,8 +8,10 @@
 
 use crate::NoFonts;
 use crate::book_marks::{BookText, Place, counts, settled};
+use crate::quote::same_letters;
 use reader_core::Document;
 use reader_format_epub::{EpubBook, Limits};
+use lanti_library::{Annotation, AnnotationFile, Json, MarkKind};
 use ref_formats::html::unescape_html;
 use roxmltree::{Node, NodeType, ParsingOptions};
 use std::collections::HashMap;
@@ -18,12 +20,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 /// A chapter with more elements and texts than this is taken for an attack.
 const MOST_NODES: u32 = 2_000_000;
-
-/// One that was read: a chapter, and two points of its document.
 /// The longest name XHTML has for a character, and what is around it.
 const LONGEST_NAME: usize = 33;
 /// The field of a mark that is where another program has it, until the book is there.
 pub const FIELD: &str = "cfi";
+
+/// One that was read: a chapter, and two points of its document.
 #[derive(Clone, Debug)]
 pub struct Cfi {
     chapter: u32,
@@ -134,13 +136,13 @@ fn without_names(xml: &str) -> String {
 
 impl Source {
     fn parse(xml: &str) -> Option<Source> {
-        let options = || ParsingOptions { allow_dtd: true, nodes_limit: MOST_NODES, ..ParsingOptions::default() };
-        let named;
         // What it names itself can be long, and said again and again: 107 KB came to more than there was
         // memory for. Hardly any book names anything.
         if xml.contains("<!ENTITY") {
             return None;
         }
+        let options = || ParsingOptions { allow_dtd: true, nodes_limit: MOST_NODES, ..ParsingOptions::default() };
+        let named;
         let doc = match roxmltree::Document::parse_with_options(xml, options()) {
             Ok(doc) => doc,
             Err(_) => {
@@ -202,6 +204,11 @@ impl Source {
     }
 }
 
+/// Where another program has mark `a`, which has no place here yet.
+fn theirs(a: &Annotation) -> Option<Cfi> {
+    a.get(FIELD).and_then(Json::as_str).and_then(Cfi::parse)
+}
+
 /// A book whose places other programs have named, as it is laid out and as it is written.
 pub struct Written {
     text: BookText,
@@ -228,6 +235,11 @@ impl Written {
         &self.text
     }
 
+    /// The chapter a CFI calls `n`, which counts those the book lists and hasn't got too.
+    fn named(&self, n: u32) -> Option<u32> {
+        self.book.spine_index_of_itemref(n.checked_sub(1)?)?.checked_add(1)
+    }
+
     fn chapter(&self, chapter: u32) -> Option<Arc<Chapter>> {
         if let Some(c) = self.read.lock().unwrap_or_else(PoisonError::into_inner).get(&chapter) {
             return c.clone();
@@ -238,27 +250,62 @@ impl Written {
         read
     }
 
-    /// Where `cfi` is. `words`: what the other program has as the words there, for a book it reads
-    /// otherwise. `None` when it isn't shown, and they are nowhere.
-    pub fn place(&self, cfi: &Cfi, words: &str) -> Option<Place> {
-        let chapter = self.chapter(cfi.chapter);
-        let at = chapter.as_deref().and_then(|c| Some((c, c.source.before(&cfi.start)?, c.source.before(&cfi.end)?))).filter(|(_, from, to)| from <= to);
-        let Some((chapter, from, to)) = at else { return self.text.nearest(cfi.chapter, words, 0) };
-        if words.is_empty() || from == to {
-            // Before the first character from there on, or after the last before it: what is nearer.
-            let (before, after) = (chapter.shown.get(..from)?, chapter.shown.get(from..)?);
-            let after = after.iter().enumerate().find_map(|(n, c)| Some((n, (*c)?)));
-            let before = before.iter().rev().enumerate().find_map(|(n, c)| Some((n + 1, (*c)? + 1)));
-            let (_, at) = after.into_iter().chain(before).min_by_key(|(n, _)| *n)?;
-            return Some(Place { chapter: cfi.chapter, from: at, to: at });
-        }
+    /// Where `cfi` starts: before the first character from there on, or after the last before it, what is
+    /// nearer. `None` when nothing of its chapter is shown.
+    pub fn point(&self, cfi: &Cfi) -> Option<Place> {
+        let n = self.named(cfi.chapter)?;
+        let chapter = self.chapter(n)?;
+        let from = chapter.source.before(&cfi.start)?;
+        let (before, after) = (chapter.shown.get(..from)?, chapter.shown.get(from..)?);
+        let after = after.iter().enumerate().find_map(|(n, c)| Some((n, (*c)?)));
+        let before = before.iter().rev().enumerate().find_map(|(n, c)| Some((n + 1, (*c)? + 1)));
+        let (_, at) = after.into_iter().chain(before).min_by_key(|(n, _)| *n)?;
+        Some(Place { chapter: n, from: at, to: at })
+    }
+
+    /// The text `cfi` is on. `words`: what the other program has as the words there, for a book it reads
+    /// otherwise; none when it didn't say. `None` when it isn't shown, and they are nowhere.
+    pub fn text_at(&self, cfi: &Cfi, words: &str) -> Option<Place> {
+        let n = self.named(cfi.chapter)?;
+        let near = |at| self.text.nearest(n, words, at);
+        let chapter = self.chapter(n);
+        let Some((chapter, from, to)) = chapter.as_deref().and_then(|c| Some((c, c.source.before(&cfi.start)?, c.source.before(&cfi.end)?))) else { return near(0) };
         let shown = || chapter.shown.get(from..to).unwrap_or_default().iter().flatten();
         // Half of it at least, or it is of something that isn't shown.
-        if let (Some(first), Some(last)) = (shown().next(), shown().last())
-            && 2 * shown().count() >= to - from
-        {
-            return Some(Place { chapter: cfi.chapter, from: *first, to: last + 1 });
+        let on = match (shown().next(), shown().last()) {
+            (Some(first), Some(last)) if 2 * shown().count() >= to - from => Place { chapter: n, from: *first, to: last + 1 },
+            _ => return near(from),
+        };
+        // Something hidden right before it can have been taken for its first letters, which are the same.
+        let whole = || near(on.from).filter(|p| p.from < on.to && on.from < p.to);
+        if words.is_empty() || self.text.reads(on, words) { Some(on) } else { whole().or(Some(on)) }
+    }
+
+    /// Whether this is the book the other program has, as far as its marks on `name`, this file, tell: at
+    /// least half of those that have words are on them here. A person may give another edition.
+    pub fn is_theirs(&self, file: &AnnotationFile, name: &str) -> bool {
+        let of = |a: &Annotation| {
+            let words = a.get("quote").and_then(Json::as_str).filter(|w| !w.is_empty())?;
+            let at = self.text_at(&theirs(a)?, words);
+            Some(at.is_some_and(|at| self.text.reads(at, words)))
+        };
+        let on: Vec<bool> = file.annotations.iter().filter(|a| a.file() == Some(name)).filter_map(of).collect();
+        2 * on.iter().filter(|on| **on).count() >= on.len()
+    }
+
+    /// Mark `a`, where the other program has it ([`FIELD`]), given the library's place: true when it was
+    /// found. In a book that isn't `sure` to be the one that program has, only on its own words. The words
+    /// it has there are kept when they say something else.
+    pub fn anchor(&self, a: &mut Annotation, sure: bool) -> bool {
+        let Some(at) = theirs(a) else { return false };
+        let words = a.get("quote").and_then(Json::as_str).unwrap_or_default().to_string();
+        let place = if a.kind() == Some(MarkKind::Note) { self.point(&at) } else { self.text_at(&at, &words) };
+        let Some(place) = place.filter(|p| sure || !words.is_empty() && self.text.reads(*p, &words)) else { return false };
+        self.text.put(a, place);
+        a.unset("unlocated");
+        if !words.is_empty() && !same_letters(&words, a.get("quote").and_then(Json::as_str).unwrap_or_default()) {
+            a.set("original_text", Json::Str(words));
         }
-        self.text.nearest(cfi.chapter, words, from)
+        true
     }
 }

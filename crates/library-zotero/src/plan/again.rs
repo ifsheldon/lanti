@@ -29,8 +29,8 @@ pub struct MoreJob {
     pub dir: PathBuf,
     pub files: Vec<FileJob>,
     /// What the table lists and is there already, from the person or by `lib fetch`: no longer
-    /// waited for.
-    pub settled: Vec<String>,
+    /// waited for. Each with its name here.
+    pub settled: Vec<(String, String)>,
     /// What it still doesn't get.
     pub problems: Vec<Problem>,
 }
@@ -100,7 +100,7 @@ impl Planner<'_> {
         let pictures: Vec<(usize, &Attachment)> = one.words(self.data).iter().filter_map(|w| self.pictures.get(&w.of)).flatten().filter_map(|&i| Some((i, self.data.attachments.get(i)?))).collect();
         for (key, name) in left {
             let (of, rel) = key.split_once('/').map_or((key.as_str(), None), |(of, rel)| (of, Some(rel)));
-            if rel.is_some() && left.contains_key(of) && !job.settled.iter().any(|k| k == of) {
+            if rel.is_some() && left.contains_key(of) && !job.settled.iter().any(|(k, _)| k == of) {
                 // It comes with the file it is beside, which is before it in the table.
                 continue;
             }
@@ -120,7 +120,7 @@ impl Planner<'_> {
             let there = item.dir.join(&name).exists();
             let listed = || item.lock.iter().any(|e| e.name == name && e.hash.is_some());
             if there && (f.from.is_none() || listed() || (rest_dir.is_none() && is_html(a, &f.name) && !f.rest.is_empty())) {
-                job.settled.push(key.clone());
+                job.settled.push((key.clone(), name));
             } else if f.from.is_none() {
                 job.problems.push(missing(a, &f));
             } else {

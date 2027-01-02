@@ -69,6 +69,8 @@ impl ManifestItem {
 /// One resolved reading-order item from the OPF `spine`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpineItem {
+    /// Which element of the spine it is, from 0: those with nothing in the manifest count too.
+    pub itemref: u32,
     pub idref: String,
     pub path: String,
     pub media_type: String,
@@ -973,9 +975,9 @@ pub fn parse_package(container: &Container, cancel: Option<CancelFn<'_>>) -> Res
     let mut spine: Vec<SpineItem> = Vec::new();
     let mut spine_by_path: FxHashMap<String, u32> = FxHashMap::default();
 
-    for node in spine_node
-        .children()
-        .filter(|c| c.is_element() && local_eq(*c, "itemref"))
+    for (itemref, node) in (0u32..)
+        .zip(spine_node.children().filter(|c| c.is_element()))
+        .filter(|(_, c)| local_eq(*c, "itemref"))
     {
         check_cancel(cancel)?;
         let Some(idref) = attr(node, "idref").map(str::trim).filter(|s| !s.is_empty()) else {
@@ -1025,6 +1027,7 @@ pub fn parse_package(container: &Container, cancel: Option<CancelFn<'_>>) -> Res
             spine_by_path.insert(lower, idx);
         }
         spine.push(SpineItem {
+            itemref,
             idref: idref.to_string(),
             path,
             media_type: item.media_type.clone(),

@@ -20,7 +20,6 @@ rusqlite = { version = "0.44", default-features = false, features = ["bundled"] 
 # Annotation places, synced settings and citations in notes are JSON.
 serde_json = "1"
 # File and collection names in one form (macOS may have kept them decomposed).
-unicode-normalization = "0.1"
 
 # Non-default lints for our own code (docs/dev/rust.md says what each guards against and why
 # the popular ones left out are). `warn`, not `deny`: CI's clippy runs with `-D warnings`, and a

@@ -357,13 +357,21 @@ impl BookText {
     pub(crate) fn stands(&self, a: &Annotation) -> Option<Place> {
         let place = Place::of(a)?;
         let c = self.chapter(place.chapter)?;
-        let here = c.text.get(place.from..place.to)?;
+        let (quote, before, after) = (Plain::word(a, "quote"), Plain::word(a, "before"), Plain::word(a, "after"));
         let same = if place.empty() {
-            c.has_around(&(place.from..place.to), &Plain::word(a, "before"), &Plain::word(a, "after"))
+            // One that has words, or none around it where there are some, never had a place: it was only
+            // said to be somewhere in the chapter.
+            quote.is_empty() && (c.text.is_empty() || !before.is_empty() || !after.is_empty()) && c.has_around(&(place.from..place.to), &before, &after)
         } else {
-            Plain::of(here.iter().copied()).chars == Plain::word(a, "quote")
+            Plain::of(c.text.get(place.from..place.to)?.iter().copied()).chars == quote
         };
         same.then_some(place)
+    }
+
+    /// Whether `words` are what is at `place`.
+    pub(crate) fn reads(&self, place: Place, words: &str) -> bool {
+        let here = self.chapter(place.chapter);
+        here.as_ref().and_then(|c| c.text.get(place.from..place.to)).is_some_and(|t| Plain::of(t.iter().copied()).chars == Plain::of(words.chars()).chars)
     }
 
     /// Where the words of mark `a` are in these chapters. Those of a note put down by hand are the
@@ -416,11 +424,21 @@ impl BookText {
     }
 
     /// Every place these words are in the book, in order, whatever lines and pages they run over.
-    /// Case and accents must match, as in a PDF ([`crate::quote::find`]).
+    /// Accents must match, as in a PDF ([`crate::quote::find`]). Capitals tell places apart where they
+    /// can: a heading's can be its style's, so that nobody has them in its words.
     pub fn find_words(&self, words: &str) -> Vec<Place> {
-        let words = Plain::of(words.chars()).chars;
-        let chapters = self.all_chapters().filter_map(|n| Some((n, self.chapter(n)?)));
-        chapters.flat_map(|(chapter, c)| c.plain().find(&words).into_iter().map(move |r| Place { chapter, from: r.start, to: r.end })).collect()
+        let (given, words) = (plain(words.chars()).collect::<Vec<_>>(), Plain::of(words.chars()).chars);
+        let (mut out, mut same) = (Vec::new(), Vec::new());
+        for (chapter, c) in self.all_chapters().filter_map(|n| Some((n, self.chapter(n)?))) {
+            for r in c.plain().find(&words) {
+                let place = Place { chapter, from: r.start, to: r.end };
+                out.push(place);
+                if c.text.get(r).is_some_and(|t| plain(t.iter().copied()).eq(given.iter().copied())) {
+                    same.push(place);
+                }
+            }
+        }
+        if same.is_empty() { out } else { same }
     }
 
     /// Of the places in a chapter where these words are, the one nearest to character `at`.

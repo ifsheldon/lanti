@@ -276,6 +276,75 @@ fn marks_in_a_book_come_in_as_marks() {
     assert_eq!(without_ids(&marks("later")), without_ids(&placed));
 }
 
+/// What marks in a book wait for can come otherwise than by an import: given by the person, it has them at
+/// their places at once; put there by hand, with the next import. Until then nothing says that they were
+/// found. Two books waited for both come once their items are one.
+#[test]
+fn a_book_marks_wait_for_can_come_from_the_person() {
+    let (dir, root) = project("zotero-book-given");
+    let src = tmp("zotero-book-given-src");
+    let z = Zotero::new(&src);
+    // The words are there twice, so that they alone don't say where the mark was.
+    let given = book(&src, "b.epub", "<dc:title>A book</dc:title>", "<p>Some words here. Some words here.</p>");
+    let at = |path: &str| format!(r#"{{"type":"FragmentSelector","value":"epubcfi(/6/2!{path})"}}"#);
+    for (id, key) in [(1, "given"), (11, "put"), (21, "one"), (31, "two")] {
+        z.item(id, "book", &[("title", key), ("citationKey", key)], None);
+        z.file(id + 1, Some(id), "application/epub+zip", "storage:b.epub", None);
+        z.mark(id + 2, id + 1, 1, ["Some words", "", "#2ea8e5"], &at("/4/2,/1:17,/1:27"));
+        z.mark(id + 3, id + 1, 2, ["", "a note", "#ffd400"], &at("/4/2/1:5"));
+    }
+    import(&dir, &root, &z, &[]);
+    let run = |args: &[&str]| {
+        let o = Command::new(bin()).args(args).current_dir(&dir).env("RUNE_DIRS_ROOT", &root).output().unwrap();
+        assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        String::from_utf8(o.stdout).unwrap()
+    };
+    let marks = |key: &str| std::fs::read_to_string(dir.join("refs").join(key).join("annotation.jsonc")).unwrap();
+    let placed = |key: &str| {
+        let m = marks(key);
+        assert!(m.contains(r#""at": [14, 23]"#) && m.contains(r#""at": [4, 4]"#) && !m.contains("unlocated") && !m.contains("cfi"), "{m}");
+    };
+
+    run(&["lib", "add", given.to_str().unwrap(), "--to", "given"]);
+    placed("given");
+
+    std::fs::copy(&given, dir.join("refs/put/put.epub")).unwrap();
+    import(&dir, &root, &z, &[]);
+    placed("put");
+
+    run(&["lib", "merge", "one", "two"]);
+    for id in [22, 32] {
+        let there = z.dir.join(format!("storage/KEY{id:05}"));
+        std::fs::create_dir_all(&there).unwrap();
+        book(&there, "b.epub", &format!("<dc:title>{id}</dc:title>"), "<p>Some words here. Some words here.</p>");
+    }
+    import(&dir, &root, &z, &[]);
+    let books = std::fs::read_dir(dir.join("refs/one")).unwrap().filter(|f| f.as_ref().unwrap().path().extension().is_some_and(|e| e == "epub")).count();
+    assert_eq!(books, 2);
+    assert_eq!(marks("one").matches(r#""at": [14, 23]"#).count(), 2, "{}", marks("one"));
+}
+
+/// A mark whose place isn't in the book says so, and isn't one on no words that nobody sees; one without
+/// Zotero's words is on those at its place; one after something hidden has its first letters.
+#[test]
+fn a_mark_in_a_book_is_on_its_words_or_says_it_is_lost() {
+    let (dir, root) = project("zotero-book-odd");
+    let src = tmp("zotero-book-odd-src");
+    let z = Zotero::new(&src);
+    let chapter = "<p>Alpha beta gamma.</p><p style=\"display:none\">the hidden one</p><p>the shown words, and more of them</p>";
+    let bytes = std::fs::read(book(&src, "b.epub", "<dc:title>A book</dc:title>", chapter)).unwrap();
+    z.item(1, "book", &[("title", "odd"), ("citationKey", "odd")], None);
+    z.file(2, Some(1), "application/epub+zip", "storage:b.epub", Some(&bytes));
+    for (id, words, path) in [(3, "of another edition", "/4/2,/1:400,/1:420"), (4, "", "/4/2,/1:0,/1:5"), (5, "the shown", "/4/6,/1:0,/1:9")] {
+        z.mark(id, 2, 1, [words, "", "#2ea8e5"], &format!(r#"{{"type":"FragmentSelector","value":"epubcfi(/6/2!{path})"}}"#));
+    }
+    import(&dir, &root, &z, &[]);
+    let marks = std::fs::read_to_string(dir.join("refs/odd/annotation.jsonc")).unwrap();
+    let of = |part: &str| marks.lines().find(|l| l.contains(part)).unwrap_or_else(|| panic!("{part} in {marks}"));
+    assert!(of(r#""quote": "of another edition""#).contains(r#""unlocated": true"#), "{marks}");
+    assert!(of(r#""quote": "Alpha""#).contains(r#""at": [0, 5]"#) && of(r#""quote": "the shown""#).contains(r#""at": [15, 23]"#), "{marks}");
+}
+
 /// A book from anyone can name a long text and then say that name a thousand times: read so, one of
 /// 100 KB took all the memory there was.
 #[test]

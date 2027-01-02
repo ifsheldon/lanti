@@ -6,6 +6,7 @@
 //! those go by the words around them.
 
 use crate::book_marks::{self, BookText};
+use crate::cfi::{self, Written};
 use crate::markup::text_at;
 use crate::ocr;
 use crate::quote::{self, QuoteMatch};
@@ -158,13 +159,18 @@ fn settle(a: &mut Annotation, r: &mut Relocation, was_unlocated: bool) {
     }
 }
 
-/// [`relocate`] in a book: by the words, or for a note the words around it, in any chapter.
-fn relocate_in_book(text: &BookText, file: &mut AnnotationFile, attachment: &str) -> Vec<Relocation> {
+/// [`relocate`] in a book: by the words, or for a note the words around it, in any chapter. One that has
+/// only the place another program gives it is looked for there first.
+fn relocate_in_book(text: &BookText, file: &mut AnnotationFile, path: &Path, attachment: &str) -> Vec<Relocation> {
+    let waits = file.annotations.iter().any(|a| a.file() == Some(attachment) && a.get(cfi::FIELD).is_some());
+    let written = waits.then(|| Written::open(path)).flatten().map(|w| (w.is_theirs(file, attachment), w));
     let mut out = Vec::new();
     for a in file.annotations.iter_mut().filter(|a| a.file() == Some(attachment) && a.chapter().is_some()) {
         let (chapter, was_unlocated) = (a.chapter().unwrap_or(0), a.unlocated());
         let mut r = Relocation { id: a.id().unwrap_or("").to_string(), file: attachment.to_string(), outcome: Outcome::Kept, page: chapter, new_page: chapter, in_book: true, matches: 1, context_matches: 1, changed: false };
-        if text.stands(a).is_some() {
+        if written.as_ref().is_some_and(|(sure, w)| w.anchor(a, *sure)) {
+            (r.outcome, r.new_page, r.changed) = (Outcome::Moved, a.chapter().unwrap_or(0), true);
+        } else if text.stands(a).is_some() {
             r.outcome = if was_unlocated { Outcome::Found } else { Outcome::Kept };
         } else {
             let found = text.matches(a, text.all_chapters());
@@ -224,7 +230,7 @@ pub fn relocate_item(dir: &Path, password: Option<&str>, run: Run) -> Result<Ite
             }
             let doc = ocr::open(dir, &name, password)?;
             let found = if book_marks::by_text(&doc) {
-                book_marks::settled(doc).map(|doc| relocate_in_book(&BookText::of(&doc), file, &name))
+                book_marks::settled(doc).map(|doc| relocate_in_book(&BookText::of(&doc), file, &path, &name))
             } else {
                 relocate(&doc, file, &name)
             };

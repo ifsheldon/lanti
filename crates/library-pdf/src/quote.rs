@@ -38,6 +38,12 @@ fn query(quote: &str) -> Result<Query> {
     Query::new(quote, EXACT).map_err(|e| Error::new(ErrorKind::InvalidArgument, e.message))
 }
 
+/// Whether two readings of a passage are the same but for spaces, signs and capitals.
+pub fn same_letters(a: &str, b: &str) -> bool {
+    let letters = |s: &str| s.nfkc().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+    letters(a) == letters(b)
+}
+
 /// Whether `quote` has anything the search can look for. Text of invisible characters alone (a
 /// soft hyphen at a line's end, a zero-width space) has not, though it isn't blank to
 /// `str::trim`: [`find`] refuses it as an empty query.

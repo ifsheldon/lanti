@@ -1,29 +1,27 @@
 //! Zotero's annotations as the library's (spec 5.1, 5.3). Both keep places in PDF user space, so a
 //! place is copied, not computed; the PDF is opened only for the words under a mark and around
 //! them, written as this app's own marks have them. In a book Zotero keeps an EPUB CFI, which the book
-//! is needed to make a place of; until it is there a mark keeps that ([`CFI`]), unlocated.
+//! is needed to make a place of; until it is there a mark keeps that ([`cfi::FIELD`]), unlocated.
 
 use crate::note::plain;
 use crate::source::Annotation as Mark;
 use lanti_library::annotate::{self, num, quads_json, rect_json};
 use lanti_library::look::Passage;
 use lanti_library::{Annotation, AnnotationFile, FileKind, Json, MarkKind, look};
-use lanti_library_pdf::cfi::{Cfi, Written};
+use lanti_library_pdf::cfi::{self, Cfi, Written};
 use lanti_library_pdf::markup::{set_turn, text_at};
+use lanti_library_pdf::quote::same_letters;
 use lanti_library_pdf::space::PageSpace;
 use ref_formats::text::collapse_ws;
 use reader_core::{DocLocation, Document};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::path::Path;
-use unicode_normalization::UnicodeNormalization;
 
 /// The line of an area's box, in points: Zotero's own.
 const AREA_WIDTH: f64 = 2.0;
 /// The size of text typed on a page that doesn't say its own.
 const TEXT_SIZE: f64 = 14.0;
-/// The field of a mark in a book that isn't on this computer: where Zotero has it.
-const CFI: &str = "cfi";
 
 /// An item's file, open to look up what marks on it are on.
 pub enum Open {
@@ -47,8 +45,20 @@ impl Open {
     pub fn anchor(&self, file: &mut AnnotationFile, name: &str) {
         match self {
             Open::Pdf(doc) => anchor(file, name, doc),
-            Open::Book(b) => file.annotations.iter_mut().filter(|a| a.file() == Some(name)).for_each(|a| b.anchor(a)),
+            Open::Book(b) => b.anchor(file, name, true),
         }
+    }
+}
+
+/// The same for the book `name` in `dir`, which the person put there: it may be another edition. Nothing of
+/// a PDF, whose marks have their places.
+pub fn anchor_given(file: &mut AnnotationFile, dir: &Path, name: &str) {
+    let waits = |a: &Annotation| a.file() == Some(name) && a.get(cfi::FIELD).is_some();
+    if file.annotations.iter().any(waits)
+        && let Some(Open::Book(b)) = Open::at(&dir.join(name))
+    {
+        let sure = b.0.is_theirs(file, name);
+        b.anchor(file, name, sure);
     }
 }
 
@@ -56,22 +66,16 @@ impl Open {
 pub struct Book(Written);
 
 impl Book {
-    /// Where `at` is: in the book's own words, on which page (0-based), and of how many.
-    pub fn location(&self, at: &Cfi) -> Option<(DocLocation, usize, usize)> {
-        let (place, page) = self.0.text().location(self.0.place(at, "")?)?;
-        Some((place, page, self.0.text().document().page_count()))
+    fn anchor(&self, file: &mut AnnotationFile, name: &str, sure: bool) {
+        for a in file.annotations.iter_mut().filter(|a| a.file() == Some(name)) {
+            self.0.anchor(a, sure);
+        }
     }
 
-    /// A mark with Zotero's place alone, given the library's. One that isn't found keeps it.
-    fn anchor(&self, a: &mut Annotation) {
-        let Some(at) = a.get(CFI).and_then(Json::as_str).and_then(Cfi::parse) else { return };
-        let text = a.get("quote").and_then(Json::as_str).unwrap_or_default().to_string();
-        let Some(place) = self.0.place(&at, &text) else { return };
-        self.0.text().put(a, place);
-        a.unset("unlocated");
-        if !text.is_empty() && letters(&text) != letters(a.get("quote").and_then(Json::as_str).unwrap_or_default()) {
-            a.set("original_text", Json::Str(text));
-        }
+    /// Where `at` is: in the book's own words, on which page (0-based), and of how many.
+    pub fn location(&self, at: &Cfi) -> Option<(DocLocation, usize, usize)> {
+        let (place, page) = self.0.text().location(self.0.point(at)?)?;
+        Some((place, page, self.0.text().document().page_count()))
     }
 }
 
@@ -88,11 +92,6 @@ fn rects(v: Option<&Value>) -> Vec<[f64; 4]> {
 fn quad(r: &[f64; 4]) -> [f64; 8] {
     let [x0, y0, x1, y1] = *r;
     [x0, y0, x1, y0, x0, y1, x1, y1]
-}
-
-/// The letters and digits of `s`, for telling whether two readings of a passage are the same.
-fn letters(s: &str) -> String {
-    s.nfkc().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
 }
 
 /// A mark's comment: its words, and its tags as `#tag`, which the library's marks haven't got.
@@ -132,7 +131,7 @@ fn turn(a: &mut Annotation, doc: &Document, page: u64) {
 /// else and is of this mark alone (`whole`), for the person can correct a mark's text there (a
 /// scan's bad reading).
 fn quote(a: &mut Annotation, words: Passage, text: &str, whole: bool) {
-    if whole && !text.is_empty() && letters(text) != letters(&words.quote) {
+    if whole && !text.is_empty() && !same_letters(text, &words.quote) {
         a.set("original_text", Json::Str(text.to_string()));
     }
     look::set_quote(a, words);
@@ -217,14 +216,14 @@ impl Writer<'_> {
         let mut a = self.look(m, kind);
         a.set("chapter", Json::num(Cfi::parse(cfi)?.chapter()));
         a.set("at", Json::Arr(vec![Json::num(0), Json::num(0)]));
-        a.set(CFI, Json::Str(cfi.to_string()));
+        a.set(cfi::FIELD, Json::Str(cfi.to_string()));
         a.set("unlocated", Json::Bool(true));
         let text = collapse_ws(&m.text);
         if kind != MarkKind::Note && !text.is_empty() {
             a.set("quote", Json::Str(text));
         }
         if let Some(book) = self.on.and_then(Open::book).filter(|_| !self.dry) {
-            book.anchor(&mut a);
+            book.0.anchor(&mut a, true);
         }
         Some(a)
     }

@@ -2045,7 +2045,6 @@ dependencies = [
  "ref-formats",
  "rusqlite",
  "serde_json",
- "unicode-normalization",
 ]
 
 [[package]]

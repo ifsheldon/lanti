@@ -4,7 +4,7 @@
 
 use super::fill::Run;
 use super::{Outcome, Status};
-use crate::marks::Open;
+use crate::marks::{self, Open};
 use crate::plan::MoreJob;
 use lanti_library::guard::{self, ItemFolder};
 use lanti_library::hidden;
@@ -90,13 +90,16 @@ pub(super) fn complete(run: &Run, job: &MoreJob, out: &mut Outcome) -> Result<()
             left.remove(&key);
         }
     }
-    for key in &job.settled {
+    for (key, _) in &job.settled {
         left.remove(key);
     }
 
     let mut file = annotate::read(dir)?;
     let before = file.to_string();
     let added = meta.added().unwrap_or_default();
+    for (_, name) in &job.settled {
+        marks::anchor_given(&mut file, dir, name);
+    }
     for c in &came {
         let on = c.hash.as_ref().filter(|_| c.job.has_places()).and_then(|_| Open::at(&dir.join(&c.job.name)));
         if let Some(on) = &on {

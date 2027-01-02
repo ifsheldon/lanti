@@ -346,6 +346,12 @@ impl EpubBook {
         Some((w as f32, h as f32))
     }
 
+    /// The chapter the `n`-th element of the spine is, from 0.
+    pub fn spine_index_of_itemref(&self, n: u32) -> Option<u32> {
+        let at = self.package.spine.binary_search_by_key(&n, |i| i.itemref).ok()?;
+        u32::try_from(at).ok()
+    }
+
     /// The XHTML of chapter `spine` as the book has it.
     pub fn chapter_source(&self, spine: usize) -> Result<String> {
         let item = self.package.spine.get(spine).ok_or_else(|| Error::invalid("spine index out of range"))?;
