@@ -4,6 +4,7 @@
 //! text made here, the real binary.
 
 use super::library::{project, put, snapshot};
+use crate::common::book;
 use lopdf::{Document, Object, Stream, dictionary};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -264,6 +265,32 @@ fn relocate_moves_a_unique_quote_and_marks_an_ambiguous_one() {
     assert!(delta.trim_end_matches(',').ends_with("\"unlocated\": true}"), "{delta}");
     let check = run_in(&p, &root, &["lib", "check", "--json"]);
     assert!(String::from_utf8_lossy(&check.stdout).contains("annotation_unlocated"));
+}
+
+/// A book's pages are as many as its text's size makes, so a mark there is kept by the words it is on:
+/// counted in the chapter, and found again when the text before them has changed.
+#[test]
+fn a_mark_in_a_book_is_kept_by_its_words() {
+    let (p, root, dir) = item("book");
+    std::fs::remove_file(dir.join("k.pdf")).unwrap();
+    let text = |start: &str| format!("<h1>One</h1>{start}<p>alpha beta gamma delta</p><p>alpha beta again</p>");
+    book(&dir, "k.epub", "", &text(""));
+    let (e, _) = err_in(&p, &root, &["annotate", "@k", "--quote", "alpha beta"]);
+    assert_eq!(e["code"], "quote_ambiguous", "{e}");
+    json_in(&p, &root, &["annotate", "@k", "--quote", "beta gamma"]);
+    let made = annotations_text(&dir);
+    assert!(made.contains("{\"id\": \"ID\", \"file\": \"k.epub\", \"chapter\": 1, \"at\": [8, 17], \"kind\": \"highlight\""), "{made}");
+    assert_eq!(json_in(&p, &root, &["annotations", "@k"])["annotations"][0]["page"], 1);
+
+    book(&dir, "k.epub", "", &text("<p>A new start.</p>"));
+    let v = json_in(&p, &root, &["lib", "relocate", "k"]);
+    assert_eq!(v["results"][0]["outcome"], "moved", "{v}");
+    let moved = annotations_text(&dir);
+    assert!(moved.contains("\"chapter\": 1, \"at\": [18, 27]") && moved.contains("\"quote\": \"beta gamma\""), "{moved}");
+
+    book(&dir, "k.epub", "", "<p>Nothing of it is left.</p>");
+    json_in(&p, &root, &["lib", "relocate", "k"]);
+    assert!(annotations_text(&dir).contains("\"at\": [18, 27]") && annotations_text(&dir).contains("\"unlocated\": true"));
 }
 
 /// A mark still on its words stays, though another program drew it taller than the line, the words

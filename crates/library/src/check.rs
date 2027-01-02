@@ -234,7 +234,8 @@ fn check_item(item: &Item, hashes: bool) -> Vec<Problem> {
                 out.push(problem(AnnotationUnknownFile, item, Some(ANNOTATION_FILE), format!("{which} is on {file}, which the item doesn't have")));
             }
             if a.unlocated() {
-                out.push(problem(AnnotationUnlocated, item, Some(ANNOTATION_FILE), format!("{which} on page {} wasn't found in its file again; place it again", a.page().unwrap_or(0))));
+                let at = a.chapter().map_or_else(|| format!("on page {}", a.page().unwrap_or(0)), |c| format!("in chapter {c}"));
+                out.push(problem(AnnotationUnlocated, item, Some(ANNOTATION_FILE), format!("{which} {at} wasn't found in its file again; place it again")));
             }
         }
     }

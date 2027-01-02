@@ -10,6 +10,8 @@ use clap::Args;
 use lanti_library::annotate::{self, TextAnnotation};
 use lanti_library::look::Passage;
 use lanti_library::{Annotation, ErrorKind, MarkKind, Run, time};
+use lanti_library_pdf::book_marks::{self, BookText, Place};
+use lanti_library_pdf::markup as records;
 use lanti_library_pdf::quote::{self, QuoteMatch};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -26,7 +28,8 @@ pub struct QuoteArgs {
     /// needn't match, letters, case and accents must. It must match exactly one place.
     #[arg(long, value_name = "TEXT")]
     pub quote: Option<String>,
-    /// Look on this page only (1-based); the whole document by default.
+    /// Look on this page only (1-based); the whole document by default. A book's (EPUB) pages are
+    /// those `text` and `render` give.
     #[arg(short, long)]
     pub page: Option<usize>,
     /// highlight, underline, squiggly, strikeout or note (a note is placed over the text and needs --comment).
@@ -58,16 +61,52 @@ pub struct MatchDoc {
     before: String,
     after: String,
     /// PDF user space (points, origin bottom-left), one per line: `[x0, y0, x1, y0, x0, y1, x1, y1]`.
+    /// None in a book.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     quads: Vec<[f64; 8]>,
+    /// In a book: the chapter, from 1 in the reading order, and where in it the text starts and ends,
+    /// in characters without white space and hyphens.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    at: Option<[usize; 2]>,
 }
 
-fn match_doc(m: &QuoteMatch) -> MatchDoc {
-    let Passage { quote, before, after } = m.passage.clone();
-    MatchDoc { page: m.page + 1, text: quote, before, after, quads: m.quads.clone() }
+/// A place a quote matched, and what makes it a mark.
+enum Match {
+    OnPage(QuoteMatch),
+    InBook(Place, Passage, usize),
 }
 
-fn context_line(m: &QuoteMatch) -> String {
-    format!("page {}: …{}[{}]{}…", m.page + 1, m.passage.before, m.passage.quote, m.passage.after)
+impl Match {
+    fn passage(&self) -> &Passage {
+        match self {
+            Match::OnPage(m) => &m.passage,
+            Match::InBook(_, p, _) => p,
+        }
+    }
+
+    /// From 1.
+    fn page(&self) -> usize {
+        match self {
+            Match::OnPage(m) => m.page + 1,
+            Match::InBook(.., page) => page + 1,
+        }
+    }
+}
+
+fn match_doc(m: &Match) -> MatchDoc {
+    let Passage { quote, before, after } = m.passage().clone();
+    let (quads, place) = match m {
+        Match::OnPage(m) => (m.quads.clone(), None),
+        Match::InBook(p, ..) => (Vec::new(), Some(p)),
+    };
+    MatchDoc { page: m.page(), text: quote, before, after, quads, chapter: place.map(|p| p.chapter), at: place.map(|p| [p.from, p.to]) }
+}
+
+fn context_line(m: &Match) -> String {
+    let p = m.passage();
+    format!("page {}: …{}[{}]{}…", m.page(), p.before, p.quote, p.after)
 }
 
 pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
@@ -88,12 +127,21 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
     let r = item_named(arg)?;
     let input = Input::open(&r.path.to_string_lossy(), a.password.get()?)?;
     let doc = input.doc()?;
+    let settled = crate::input::settle_ref(doc)?;
+    let doc = settled.as_ref().unwrap_or(doc);
+    let book = book_marks::by_text(doc).then(|| BookText::of(doc));
     let pages = match a.page {
         Some(p) if p == 0 || p > doc.page_count() => return Err(Fail::of(ErrorKind::PageOutOfRange, format!("page {p} is not in the document ({} pages)", doc.page_count()))),
         Some(p) => Some(vec![p - 1]),
         None => None,
     };
-    let found = quote::find(doc, quote_text, pages).map_err(fail)?;
+    let found: Vec<Match> = if let Some(book) = &book {
+        let on = |place: &Place| book.page_of(*place).unwrap_or(0);
+        let places = book.find_words(quote_text).into_iter().filter(|p| pages.as_ref().is_none_or(|pages| pages.contains(&on(p))));
+        places.map(|p| Match::InBook(p, book.passage(p), on(&p))).collect()
+    } else {
+        quote::find(doc, quote_text, pages).map_err(fail)?.into_iter().map(Match::OnPage).collect()
+    };
     let doc_of = |added: &[Annotation]| LibAnnotateDoc { matches: found.iter().map(match_doc).collect(), ..LibAnnotateDoc::of(&r, "add", added, a.dry_run) };
     let where_ = a.page.map_or_else(|| "in the document".to_string(), |p| format!("on page {p}"));
     if found.len() != 1 {
@@ -109,23 +157,36 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
         let list: Vec<String> = found.iter().map(context_line).collect();
         return Err(Fail::of(Own::QuoteAmbiguous, format!("the quote matches {} places {where_}:\n  {}", found.len(), list.join("\n  "))).hint("give --page P, or a longer quote that only one place has"));
     }
-    let m = &found[0];
-    let t = TextAnnotation {
-        file: r.file.clone(),
-        page: m.page as u64 + 1,
-        kind,
-        color: a.color.clone(),
-        quads: m.quads.clone(),
-        turns: m.turns.clone(),
-        passage: m.passage.clone(),
-        comment: a.comment.clone(),
-        by: a.by.clone(),
-        created: time::now_utc(),
-    };
-    let added = annotate::add(&r.item.dir, &t, Run::dry_if(a.dry_run)).map_err(fail)?;
+    let (run, created) = (Run::dry_if(a.dry_run), time::now_utc());
+    let added = match (&found[0], &book) {
+        (Match::InBook(place, ..), Some(book)) => {
+            let shape = records::text_mark(kind);
+            let mut m = records::plain_mark(shape.clone(), lanti_library::color::parse(&a.color, kind.shade()).map_or_else(|| records::usual_color(&shape), records::fractions));
+            m.contents.clone_from(&a.comment);
+            m.author.clone_from(&a.by);
+            annotate::insert(&r.item.dir, book.record(&r.file, *place, &m, &created), run)
+        }
+        (Match::OnPage(m), _) => {
+            let t = TextAnnotation {
+                file: r.file.clone(),
+                page: m.page as u64 + 1,
+                kind,
+                color: a.color.clone(),
+                quads: m.quads.clone(),
+                turns: m.turns.clone(),
+                passage: m.passage.clone(),
+                comment: a.comment.clone(),
+                by: a.by.clone(),
+                created,
+            };
+            annotate::add(&r.item.dir, &t, run)
+        }
+        (Match::InBook(..), None) => return Err(Fail::usage("not a book")),
+    }
+    .map_err(fail)?;
     if g.json {
         return print_json(&doc_of(&[added]));
     }
     let rel = rel_file(&r);
-    line(format!("{} {} to {}: page {} {} \"{}\"", if a.dry_run { "would add" } else { "added" }, added.id().unwrap_or(""), rel.display(), t.page, t.kind.as_str(), t.passage.quote))
+    line(format!("{} {} to {}: page {} {} \"{}\"", if a.dry_run { "would add" } else { "added" }, added.id().unwrap_or(""), rel.display(), found[0].page(), kind.as_str(), found[0].passage().quote))
 }

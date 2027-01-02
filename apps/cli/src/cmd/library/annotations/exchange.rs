@@ -159,12 +159,21 @@ fn say_skipped(skipped: &BTreeMap<String, usize>) {
     }
 }
 
+/// XFDF has places on pages, which a book hasn't.
+fn not_a_book(r: &ItemRef) -> Result<(), Fail> {
+    if !lanti_library_pdf::book::is_book(&r.path) {
+        return Ok(());
+    }
+    Err(Fail::unsupported(format!("{} is a book, and XFDF has no place for a mark in one", r.file)).hint(format!("`{BIN} annotations @{0}/{1} --json` lists them, `{BIN} lib export {0} --pdf -o FILE.pdf` writes the book as a PDF with them", r.item.key, r.file)))
+}
+
 // ---- annotate export ----
 
 pub fn export(a: &ExportArgs, g: &Global) -> Result<(), Fail> {
     let password = a.password.get()?;
     let (key, file, source, written, mut skipped) = if let Some(r) = item_ref::item_ref(&a.from) {
         let r = r?;
+        not_a_book(&r)?;
         let f = annotate::read(&r.item.dir).map_err(fail)?;
         let written = xfdf::write(&f.annotations, &r.file);
         let left = own::read(&crate::cmd::edit::open(&*Input::open(&r.path.to_string_lossy(), password)?, password)?, &f.hidden(&r.file)).marks.len();
@@ -244,6 +253,7 @@ fn read_marks(a: &ImportArgs, to: &ItemRef, pdf: &Input, password: Option<&str>)
 pub fn import(a: &ImportArgs, g: &Global) -> Result<(), Fail> {
     let password = a.password.get()?;
     let r = item_named(&a.to)?;
+    not_a_book(&r)?;
     let input = Input::open(&r.path.to_string_lossy(), password)?;
     let (brought, source) = read_marks(a, &r, &input, password)?;
     let done = exchange::import(&r.item.dir, &r.file, &open(&input, password)?, brought, Run::dry_if(a.dry_run)).map_err(fail)?;

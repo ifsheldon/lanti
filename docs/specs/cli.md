@@ -177,6 +177,7 @@
   - 一处都没有、或者有好几处，都报错并且什么都不写；有好几处时列出每一处的页码和上下文。
   - 选项：`--kind`（默认高亮）、`--color`（默认黄）、`--comment`、`--by`、`--dry-run`。便签必须带 `--comment`。
   - 给的是库里附件的路径而不是 `@键`，效果一样。给的是库外的 PDF 则报错。
+  - 附件是书（EPUB）时写章和字数，不写页码和坐标，见 5.3。
 - 改备注、改颜色、挪动、删标注用 `annotate edit / move / delete @键`（第 6 节），也可以直接改标注文件。
 - `schema` 里各文件格式的名字就是文件名：`schema annotation.jsonc`、`schema ref.bib`、`schema metadata.toml`、`schema link.toml`、`schema lock.toml`、`schema projects.toml`，以及项目文件的名字。
 - 另有两组不在帮助里显示的命令，只给测试用。`lib diag`：算一个条目会得到什么引用键，查一个编号的书目信息，读 PDF 上的 arXiv 版本戳，把一个条目的文件读进来再写回去。`lib state`：读写状态库。

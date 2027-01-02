@@ -13,7 +13,7 @@
 //! this way reads and writes back unchanged:
 //! - `version`, then keys this version doesn't know (sorted), then `annotations`; two spaces a
 //!   level, an annotation's comments above it at its indent;
-//! - annotations by page, then top to bottom, then left to right (PDF points from the page's
+//! - annotations by page, or a book's by chapter, then top to bottom, then left to right (PDF points from the page's
 //!   bottom-left: the first quad's top, else `rect`'s, else the first `ink` stroke's first
 //!   point, else the top of a `line` or of `points`), then by id;
 //! - each annotation on one line, `"key": value` joined by `, `: [`KNOWN`] keys in that order,
@@ -21,6 +21,9 @@
 //!
 //! A comment at the end of an annotation's line moves above it. Whole-line comments elsewhere
 //! (above `version`, after the last annotation, before the closing brace) stay where they are.
+//! A book (EPUB) has no pages of its own: how many there are and what is on each depends on the size
+//! its text is shown at. An annotation there has in place of `page` and its quads the `chapter` (from
+//! 1, in the book's reading order) and `at`, where its text starts and ends in it ([`Annotation::at`]).
 //! An annotation is marked unlocated (spec 5: its text wasn't found again in a new version of
 //! its file) with `"unlocated": true`.
 
@@ -31,7 +34,7 @@ use std::collections::HashSet;
 pub(crate) const FORMAT_VERSION: u64 = 1;
 
 /// The keys an annotation line starts with, in this order.
-pub const KNOWN: &[&str] = &["id", "name", "file", "page", "kind", "color", "opacity", "width", "dash", "fill", "border", "size", "font", "align", "fit", "rect", "quads", "turn", "ink", "pressure", "line", "ends", "points", "measure", "quote", "before", "after", "comment", "subject", "status", "by", "created", "modified", "unlocated"];
+pub const KNOWN: &[&str] = &["id", "name", "file", "page", "chapter", "at", "kind", "color", "opacity", "width", "dash", "fill", "border", "size", "font", "align", "fit", "rect", "quads", "turn", "ink", "pressure", "line", "ends", "points", "measure", "quote", "before", "after", "comment", "subject", "status", "by", "created", "modified", "unlocated"];
 
 /// The file's key for the PDFs' own annotations that aren't shown ([`AnnotationFile::hide`]).
 const HIDDEN: &str = "hidden";
@@ -184,6 +187,21 @@ impl Annotation {
         self.get("page").and_then(Json::as_u64)
     }
 
+    /// The chapter of a book it is in, from 1.
+    pub fn chapter(&self) -> Option<u64> {
+        self.get("chapter").and_then(Json::as_u64)
+    }
+
+    /// Where its text starts and ends in its chapter, in characters from the chapter's start; white
+    /// space and hyphens don't count, for they change with the lines. A note placed by hand has both
+    /// the same: it stands before that character.
+    pub fn at(&self) -> Option<(u64, u64)> {
+        match self.get("at")?.as_array()? {
+            [from, to] => Some((from.as_u64()?, to.as_u64()?)).filter(|(from, to)| from <= to),
+            _ => None,
+        }
+    }
+
     /// None for a kind this version doesn't know, which [`Self::kind_word`] still names.
     pub fn kind(&self) -> Option<MarkKind> {
         MarkKind::parse(self.kind_word())
@@ -206,12 +224,19 @@ impl Annotation {
         self.get("unlocated") == Some(&Json::Bool(true))
     }
 
-    /// What makes it unusable: no `file` text, no 1-based whole `page`.
+    /// What makes it unusable: no `file` text, no 1-based whole `page` and no place in a book.
     pub(crate) fn invalid(&self) -> Option<String> {
         if self.file().is_none() {
             return Some("no file".into());
         }
-        if self.page().is_none_or(|p| p == 0) {
+        if self.get("chapter").is_some() {
+            if self.chapter().is_none_or(|c| c == 0) {
+                return Some("chapter must be a whole number from 1".into());
+            }
+            if self.at().is_none() {
+                return Some("at must be where its text starts and ends in the chapter".into());
+            }
+        } else if self.page().is_none_or(|p| p == 0) {
             return Some("page must be a whole number from 1".into());
         }
         None
@@ -251,6 +276,10 @@ impl Annotation {
     }
 
     fn sort_key(&self) -> SortKey<'_> {
+        if let (Some(chapter), Some((from, to))) = (self.chapter(), self.at()) {
+            #[expect(clippy::cast_precision_loss, reason = "a chapter has far fewer characters")]
+            return (chapter, from as f64, to as f64, self.id().unwrap_or(""));
+        }
         let (top, left) = self.position().unwrap_or((f64::NEG_INFINITY, f64::INFINITY));
         (self.page().unwrap_or(u64::MAX), -top, left, self.id().unwrap_or(""))
     }

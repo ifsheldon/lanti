@@ -1,11 +1,12 @@
 //! An item's annotations on the pages `render` draws.
 
-use crate::cmd::library::common::warn;
+use crate::cmd::library::common::{fail, warn};
 use crate::cmd::library::item_ref;
 use crate::input::Input;
 use crate::out::{BIN, Fail};
-use lanti_library::annotate;
+use lanti_library::{AnnotationFile, annotate};
 use lanti_library::item::ANNOTATION_FILE;
+use lanti_library_pdf::book_marks::{self, BookText};
 use lanti_library_pdf::markup::Layer;
 use reader_core::Document;
 use reader_ops::edit::EditDoc;
@@ -40,6 +41,9 @@ pub(crate) fn unreadable_note(e: lanti_library::Error) -> String {
 /// the file has none to draw: the PDF renders as it is. A file that doesn't read is a note on
 /// stderr and `error`, and the PDF renders as it is.
 pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fail> {
+    if item_ref::attachment_of(std::path::Path::new(&input.name)).is_some() && book_marks::by_text(input.doc()?) {
+        return in_book(input);
+    }
     let laid = match laid(input, || crate::cmd::edit::open(input, password)) {
         Ok(l) => l,
         Err(Unread::Command(e)) => return Err(e),
@@ -49,6 +53,39 @@ pub fn drawn(input: &Input, password: Option<&str>) -> Result<Option<Drawn>, Fai
     let o = ed.overlay().map_err(Fail::from)?;
     let doc = input.doc()?.with_overlay(o).map_err(Fail::from)?;
     Ok(Some(Drawn { doc: Some(doc), per_page, error: None }))
+}
+
+/// The same of a book.
+fn in_book(input: &Input) -> Result<Option<Drawn>, Fail> {
+    let (found, file) = match marks_of(input) {
+        Ok(Some(f)) => f,
+        Ok(None) => return Ok(None),
+        Err(msg) => return Ok(Some(Drawn { doc: None, per_page: Vec::new(), error: Some(msg) })),
+    };
+    let doc = crate::input::settle(input.doc()?.clone())?;
+    let text = BookText::of(&doc);
+    let mut per_page = vec![0; doc.page_count()];
+    let on = |a: &lanti_library::Annotation| a.page().and_then(|p| usize::try_from(p).ok()?.checked_sub(1));
+    for page in text.on_pages(&found.annotations, &file).iter().filter_map(on) {
+        per_page[page] += 1;
+    }
+    Ok(Some(Drawn { doc: Some(text.with_marks(&found.annotations, &file).map_err(fail)?), per_page, error: None }))
+}
+
+/// A library attachment's annotation file, when it has any annotations for it, and the attachment's
+/// name. A file that doesn't read is a note on stderr, and is why.
+fn marks_of(input: &Input) -> Result<Option<(AnnotationFile, String)>, String> {
+    if input.name == "-" {
+        return Ok(None);
+    }
+    let Some((dir, file)) = item_ref::attachment_of(std::path::Path::new(&input.name)) else { return Ok(None) };
+    let found = annotate::read(&dir).map_err(|e| {
+        let msg = unreadable_note(e);
+        warn(&msg);
+        msg
+    })?;
+    let any = !found.hidden(&file).is_empty() || found.annotations.iter().any(|a| a.file() == Some(file.as_str()));
+    Ok(any.then_some((found, file)))
 }
 
 /// The same laid over `ed`, the attachment opened to be read: its measurements and marks are
@@ -71,22 +108,8 @@ enum Unread {
 }
 
 fn laid(input: &Input, open: impl FnOnce() -> Result<EditDoc, Fail>) -> Result<Option<(EditDoc, Vec<usize>)>, Unread> {
-    if input.name == "-" {
-        return Ok(None);
-    }
-    let Some((dir, file)) = item_ref::attachment_of(std::path::Path::new(&input.name)) else { return Ok(None) };
-    let found = match annotate::read(&dir) {
-        Ok(f) => f,
-        Err(e) => {
-            let msg = unreadable_note(e);
-            warn(&msg);
-            return Err(Unread::Annotations(msg));
-        }
-    };
+    let Some((found, file)) = marks_of(input).map_err(Unread::Annotations)? else { return Ok(None) };
     let hidden = found.hidden(&file);
-    if hidden.is_empty() && !found.annotations.iter().any(|a| a.file() == Some(file.as_str())) {
-        return Ok(None);
-    }
     let mut ed = open().map_err(Unread::Command)?;
     let mut per_page = vec![0; ed.page_count()];
     for mark in Layer::of(&ed, &found.annotations, &file, &hidden).lay(&mut ed) {

@@ -1,13 +1,15 @@
 //! Marks between an item and a PDF: the pages' own and the XFDF a PDF of ours carries brought into
 //! an annotation file, and an annotation file's drawn on a copy to send (spec 5.2).
 
+use crate::book_marks::BookText;
 use crate::markup::{Layer, set_turn, text_at};
 use crate::own::{Mark, Own, read};
 use crate::space::PageSpace;
 use crate::{ocr, of_engine};
 use lanti_library::incoming::{self, BroughtIn, Index, close_in};
 use lanti_library::{Annotation, AnnotationFile, Error, ErrorKind, Json, Result, Run, annotate, look, xfdf};
-use reader_core::Document;
+use reader_core::{CancelToken, Document};
+use reader_ops::convert::{self, ConvertOptions};
 use reader_ops::edit::attachments::{AttachmentSpec, add_attachment, remove_attachment};
 use reader_ops::edit::{EditDoc, open_engine};
 use reader_ops::inspect::Inspector;
@@ -241,6 +243,21 @@ pub struct DrawnOn {
     pub unlocated: usize,
     /// Of a kind that isn't drawn, or that couldn't be.
     pub skipped: usize,
+}
+
+/// A book as a PDF of the pages it is laid out on, with the item's annotations on it, for a copy to
+/// send. The XFDF has no place for a mark in a book, so there is none in it.
+pub fn book_as_pdf(text: &BookText, annotations: &AnnotationFile, file: &str) -> Result<(EditDoc, DrawnOn)> {
+    let bytes = convert::to_pdf(text.document(), &ConvertOptions::default(), &CancelToken::new()).map_err(of_engine)?;
+    let mut doc = reader_ops::edit::open(Arc::new(reader_ops::Bytes::Owned(bytes)), None, None).map_err(of_engine)?;
+    let pieces = text.on_pages(&annotations.annotations, file);
+    let marks = Layer::of(&doc, &pieces, file, &[]).marks;
+    doc.apply_batch(marks.iter().map(|m| m.op.clone()).collect()).map_err(of_engine)?;
+    let drawn: HashSet<&str> = marks.iter().map(|m| m.id.as_str()).collect();
+    let all = || annotations.annotations.iter().filter(|a| a.file() == Some(file));
+    let unlocated = all().filter(|a| a.unlocated()).count();
+    let out = DrawnOn { drawn: drawn.len(), unlocated, skipped: all().count() - unlocated - drawn.len() };
+    Ok((doc, out))
 }
 
 /// Draw an item's annotations on `doc`, its attachment, for a copy to send: the marks of the

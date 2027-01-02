@@ -1,4 +1,5 @@
-//! `lib export KEY --pdf`: a copy of an item's PDF with its annotations drawn on it (spec 5.2).
+//! `lib export KEY --pdf`: a copy of an item's PDF with its annotations drawn on it (spec 5.2); of a
+//! book (EPUB), the book as a PDF with them.
 
 use super::annotations::item_named;
 use super::common::warn;
@@ -9,6 +10,7 @@ use crate::out::{Fail, line, print_json};
 use crate::write::{WriteOpts, Written};
 use clap::Args;
 use lanti_library::annotate;
+use lanti_library_pdf::book_marks::{self, BookText};
 use lanti_library_pdf::exchange::{self, Xfdf};
 use reader_ops::edit::SaveOptions;
 use schemars::JsonSchema;
@@ -18,7 +20,7 @@ use serde::Serialize;
 pub struct ExportArgs {
     /// The item, KEY or @KEY (@KEY/FILE for another of its attachments).
     pub key: String,
-    /// The PDF, its annotations drawn on it.
+    /// The PDF, its annotations drawn on it. A book (EPUB) is made into a PDF.
     #[arg(long, required = true)]
     pub pdf: bool,
     /// The file to write.
@@ -55,9 +57,17 @@ pub fn run(a: &ExportArgs, g: &Global) -> Result<(), Fail> {
     let r = item_named(&arg)?;
     let f = annotate::read(&r.item.dir).map_err(fail)?;
     let input = Input::open(&r.path.to_string_lossy(), password)?;
-    let mut edit = crate::cmd::edit::open(&input, password)?;
-    let xfdf = if a.embed_xfdf { Xfdf::Attach } else { Xfdf::LeaveOut };
-    let drawn = exchange::draw_on(&mut edit, &f, &r.file, xfdf).map_err(Fail::from)?;
+    let (edit, drawn) = if book_marks::by_text(input.doc()?) {
+        if a.embed_xfdf {
+            return Err(Fail::unsupported(format!("{} is a book, and XFDF has no place for a mark in one", r.file)).hint("leave out --embed-xfdf"));
+        }
+        exchange::book_as_pdf(&BookText::of(&crate::input::settle(input.doc()?.clone())?), &f, &r.file).map_err(fail)?
+    } else {
+        let mut edit = crate::cmd::edit::open(&input, password)?;
+        let xfdf = if a.embed_xfdf { Xfdf::Attach } else { Xfdf::LeaveOut };
+        let drawn = exchange::draw_on(&mut edit, &f, &r.file, xfdf).map_err(Fail::from)?;
+        (edit, drawn)
+    };
     crate::confine::write(&a.output)?;
     let w = WriteOpts { output: Some(a.output.clone()), in_place: false, dry_run: false, rewrite: true, incremental: false };
     let pages = edit.page_count();
@@ -71,7 +81,7 @@ pub fn run(a: &ExportArgs, g: &Global) -> Result<(), Fail> {
     let doc = LibExportDoc {
         schema: schema("lib-export"),
         key: r.item.key.clone(),
-        file: r.file.clone(),
+        file: r.file,
         output: written,
         annotations: drawn.drawn,
         unlocated: drawn.unlocated,

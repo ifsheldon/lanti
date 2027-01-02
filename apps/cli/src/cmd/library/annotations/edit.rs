@@ -62,6 +62,15 @@ fn fill(c: &str, shade: Shade) -> Result<Option<[f64; 3]>, Fail> {
     if c.eq_ignore_ascii_case("none") { Ok(None) } else { color(c, shade).map(Some) }
 }
 
+/// A book's pages are as its text is laid out, so a place on one means nothing in its file.
+fn by_words(r: &ItemRef) -> Fail {
+    Fail::unsupported(format!("{} is a book: its marks are on words, not at places on a page", r.file)).hint(format!("mark its words: `{BIN} annotate @{}/{} --quote TEXT`", r.item.key, r.file))
+}
+
+fn is_book(r: &ItemRef) -> bool {
+    lanti_library_pdf::book::is_book(&r.path)
+}
+
 fn page_index(doc: &Document, page: usize) -> Result<usize, Fail> {
     page.checked_sub(1).filter(|p| *p < doc.page_count()).ok_or_else(|| Fail::usage(format!("page {page} is not in the document ({} pages)", doc.page_count())))
 }
@@ -83,7 +92,8 @@ fn report(r: &ItemRef, action: &'static str, a: &Annotation, dry_run: bool, g: &
     let s = |k: &str| a.get(k).and_then(Json::as_str).unwrap_or("");
     let quote = if s("quote").is_empty() { String::new() } else { format!(" \"{}\"", s("quote")) };
     let to = if action == "add" { "to" } else { "in" };
-    line(format!("{verb} {} {to} {}: page {} {}{quote}", a.id().unwrap_or(""), rel_file(r).display(), a.page().unwrap_or(0), a.kind_word()))
+    let at = a.chapter().map_or_else(|| format!("page {}", a.page().unwrap_or(0)), |c| format!("chapter {c}"));
+    line(format!("{verb} {} {to} {}: {at} {}{quote}", a.id().unwrap_or(""), rel_file(r).display(), a.kind_word()))
 }
 
 // ---- add ----
@@ -93,6 +103,9 @@ pub fn add(a: &AnnotateAddArgs, g: &Global) -> Option<Result<(), Fail>> {
 }
 
 fn add_to(r: &ItemRef, a: &AnnotateAddArgs, g: &Global) -> Result<(), Fail> {
+    if is_book(r) {
+        return Err(by_words(r));
+    }
     let mut shape = shape_of(a)?;
     let shade = records::kind_of(&shape).shade();
     no_place(
@@ -161,7 +174,7 @@ fn record(r: &ItemRef, id: &str, page: usize) -> Result<Annotation, Fail> {
             return Err(Fail::usage(format!("annotation {id} is on {}, not {}", a.file().unwrap_or("?"), r.file)).hint(format!("name that attachment: @{}/{}", r.item.key, a.file().unwrap_or("?"))));
         }
         let on = usize::try_from(a.page().unwrap_or(0)).unwrap_or(usize::MAX);
-        if page != 0 && on != page {
+        if page != 0 && on != page && a.chapter().is_none() {
             return Err(Fail::usage(format!("annotation {id} is on page {on}, not page {page}")));
         }
         return Ok(a.clone());
@@ -241,6 +254,9 @@ fn edit_in(r: &ItemRef, a: &AnnotateEditArgs, g: &Global) -> Result<(), Fail> {
     )?;
     let to = a.rect.as_deref().map(|b| box_of(b, "--box")).transpose()?;
     let restyled = a.fill.is_some() || a.opacity.is_some() || a.width.is_some() || a.font.is_some();
+    if (to.is_some() || restyled) && is_book(r) {
+        return Err(by_words(r));
+    }
     // What only the drawn mark can say needs the PDF; its words and its colour don't.
     let drawn = to.is_some() || restyled;
     let password = if drawn { a.files.password.get()? } else { None };
@@ -288,6 +304,9 @@ fn move_in(r: &ItemRef, a: &AnnotateMoveArgs, g: &Global) -> Result<(), Fail> {
         return Err(Fail::usage("annotate move takes one of --by dx,dy, --to x,y,w,h, --rotate deg, or a line's --start and --end x,y"));
     }
     record(r, &a.id, a.page)?;
+    if is_book(r) {
+        return Err(by_words(r));
+    }
     let password = a.files.password.get()?;
     // From where the record is under the lock, so a move another process made since stays the
     // start of this one.

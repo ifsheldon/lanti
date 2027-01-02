@@ -2,8 +2,10 @@
 //! that still sits on its quote stays, however its place was drawn; otherwise its quote is looked for with its context, then
 //! alone, and moves only when exactly one place matches. None or several: it is marked
 //! `"unlocated": true` and keeps its old place, for a person to confirm, never a guess (the same
-//! words can appear more than once).
+//! words can appear more than once). In a book, whose notes put down by hand are between words too,
+//! those go by the words around them.
 
+use crate::book_marks::{self, BookText};
 use crate::markup::text_at;
 use crate::ocr;
 use crate::quote::{self, QuoteMatch};
@@ -46,9 +48,10 @@ pub struct Relocation {
     /// The attachment it is on.
     pub file: String,
     pub outcome: Outcome,
-    /// 1-based, before and after.
+    /// 1-based, before and after: a page, or a book's chapter.
     pub page: u64,
     pub new_page: u64,
+    pub in_book: bool,
     /// Places the quote alone matched in the document.
     pub matches: usize,
     /// Of those, places its context matched too.
@@ -115,7 +118,7 @@ fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> Resu
         let was_unlocated = a.unlocated();
         let (before, after) = (folded(a.get("before").and_then(Json::as_str).unwrap_or("")), folded(a.get("after").and_then(Json::as_str).unwrap_or("")));
         let in_context: Vec<&QuoteMatch> = found.iter().filter(|m| folded(&m.passage.before).ends_with(&before) && folded(&m.passage.after).starts_with(&after)).collect();
-        let mut r = Relocation { id, file: attachment.to_string(), outcome: Outcome::Kept, page, new_page: page, matches: found.len(), context_matches: in_context.len(), changed: false };
+        let mut r = Relocation { id, file: attachment.to_string(), outcome: Outcome::Kept, page, new_page: page, in_book: false, matches: found.len(), context_matches: in_context.len(), changed: false };
         if found.iter().any(|m| same_place(a, m)) || on_its_quote(doc, a, &q) {
             r.outcome = if was_unlocated { Outcome::Found } else { Outcome::Kept };
         } else {
@@ -136,18 +139,48 @@ fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> Resu
                 None => r.outcome = Outcome::Unlocated,
             }
         }
-        if r.outcome == Outcome::Unlocated {
-            if !was_unlocated {
-                a.set("unlocated", Json::Bool(true));
-                r.changed = true;
-            }
-        } else if was_unlocated {
-            a.unset("unlocated");
-            r.changed = true;
-        }
+        settle(a, &mut r, was_unlocated);
         out.push(r);
     }
     Ok(out)
+}
+
+/// Says in the record whether its place is known now.
+fn settle(a: &mut Annotation, r: &mut Relocation, was_unlocated: bool) {
+    if r.outcome == Outcome::Unlocated {
+        if !was_unlocated {
+            a.set("unlocated", Json::Bool(true));
+            r.changed = true;
+        }
+    } else if was_unlocated {
+        a.unset("unlocated");
+        r.changed = true;
+    }
+}
+
+/// [`relocate`] in a book: by the words, or for a note the words around it, in any chapter.
+fn relocate_in_book(text: &BookText, file: &mut AnnotationFile, attachment: &str) -> Vec<Relocation> {
+    let mut out = Vec::new();
+    for a in file.annotations.iter_mut().filter(|a| a.file() == Some(attachment) && a.chapter().is_some()) {
+        let (chapter, was_unlocated) = (a.chapter().unwrap_or(0), a.unlocated());
+        let mut r = Relocation { id: a.id().unwrap_or("").to_string(), file: attachment.to_string(), outcome: Outcome::Kept, page: chapter, new_page: chapter, in_book: true, matches: 1, context_matches: 1, changed: false };
+        if text.stands(a).is_some() {
+            r.outcome = if was_unlocated { Outcome::Found } else { Outcome::Kept };
+        } else {
+            let found = text.matches(a, text.all_chapters());
+            (r.matches, r.context_matches) = (found.all.len(), found.in_context.len());
+            match found.one() {
+                Some(place) => {
+                    text.put(a, place);
+                    (r.outcome, r.new_page, r.changed) = (Outcome::Moved, place.chapter.into(), true);
+                }
+                None => r.outcome = Outcome::Unlocated,
+            }
+        }
+        settle(a, &mut r, was_unlocated);
+        out.push(r);
+    }
+    out
 }
 
 /// What [`relocate_item`] did to one item.
@@ -190,7 +223,12 @@ pub fn relocate_item(dir: &Path, password: Option<&str>, run: Run) -> Result<Ite
                 continue;
             }
             let doc = ocr::open(dir, &name, password)?;
-            out.results.extend(relocate(&doc, file, &name).map_err(|e| e.at(&path))?);
+            let found = if book_marks::by_text(&doc) {
+                book_marks::settled(doc).map(|doc| relocate_in_book(&BookText::of(&doc), file, &name))
+            } else {
+                relocate(&doc, file, &name)
+            };
+            out.results.extend(found.map_err(|e| e.at(&path))?);
         }
         out.written = run == Run::Real && out.results.iter().any(|r| r.changed);
         Ok(out)

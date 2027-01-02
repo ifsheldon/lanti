@@ -10,6 +10,7 @@ use crate::input::Input;
 use crate::out::{Fail, line, note, print_json};
 use lanti_library::item::ANNOTATION_FILE;
 use lanti_library::{Annotation, Json, MarkKind, annotate};
+use lanti_library_pdf::book_marks::{self, BookText, Place};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -19,8 +20,11 @@ use std::collections::BTreeSet;
 pub struct ListedAnnotation {
     /// `library` (the item's annotation.jsonc) or `pdf` (the PDF's own, read-only: spec 5).
     source: &'static str,
-    /// 1-based.
+    /// 1-based. In a book (EPUB), the page `text` and `render` have it on.
     page: usize,
+    /// In a book: the chapter, from 1 in the reading order.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter: Option<u64>,
     /// The library's `kind` (highlight, underline, strikeout, note, ink...) or the PDF's subtype.
     kind: String,
     /// The library's `id`, or the PDF object's (`"12 0"`).
@@ -62,6 +66,11 @@ pub struct LibAnnotationsDoc {
     annotations: Vec<ListedAnnotation>,
 }
 
+/// The page of a book an annotation is on, from 1: of one that isn't found, where it was counted to.
+fn page_in(book: &BookText, a: &Annotation) -> usize {
+    book.find(a).or_else(|| Place::of(a)).and_then(|p| book.page_of(p)).map_or(1, |p| p + 1)
+}
+
 /// `annotations` on one input that is a library attachment (`@KEY`, or its path, as each input
 /// is resolved): `None` for any other, which `annotations` lists as before. Each of several inputs
 /// is looked at on its own, so `annotations @a @b plain.pdf` lists both items' files.
@@ -88,8 +97,14 @@ fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g:
     };
     let mut out: Vec<ListedAnnotation> = Vec::new();
     let s = |a: &Annotation, k: &str| a.get(k).and_then(Json::as_str).map(str::to_string);
+    let book = input.doc()?;
+    let settled = crate::input::settle_ref(book)?;
+    let book = book_marks::by_text(book).then(|| BookText::of(settled.as_ref().unwrap_or(book)));
     for x in file.annotations.iter().filter(|x| x.file() == Some(r.file.as_str())) {
-        let page = usize::try_from(x.page().unwrap_or(0)).unwrap_or(usize::MAX);
+        let page = match &book {
+            Some(book) => page_in(book, x),
+            None => usize::try_from(x.page().unwrap_or(0)).unwrap_or(usize::MAX),
+        };
         if !wanted.contains(&page.wrapping_sub(1)) {
             continue;
         }
@@ -97,9 +112,10 @@ fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g:
         if !a.types.is_empty() && !a.types.iter().any(|t| t.eq_ignore_ascii_case(&kind)) {
             continue;
         }
-        out.push(ListedAnnotation { source: "library", page, kind, id: s(x, "id"), text: s(x, "quote"), comment: s(x, "comment"), by: s(x, "by"), read_only: false, unlocated: x.unlocated(), record: annotation_value(x) });
+        out.push(ListedAnnotation { source: "library", page, chapter: x.chapter(), kind, id: s(x, "id"), text: s(x, "quote"), comment: s(x, "comment"), by: s(x, "by"), read_only: false, unlocated: x.unlocated(), record: annotation_value(x) });
     }
-    let insp = input.inspector()?;
+    // A book has none of its own.
+    let insp = if book.is_none() { Some(input.inspector()?) } else { None };
     // Those the file has are listed from there.
     let names = file.hidden(&r.file);
     let hidden: BTreeSet<String> = if names.is_empty() {
@@ -108,7 +124,7 @@ fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g:
         let edit = crate::cmd::edit::open(input, a.common.password.get()?)?;
         lanti_library_pdf::own::hidden_refs(&edit, &names).into_iter().map(|(_, r)| format!("{} {}", r.num, r.gn)).collect()
     };
-    for &p in &pages {
+    for (insp, &p) in insp.iter().flat_map(|i| pages.iter().map(move |p| (i, p))) {
         for mut x in insp.annotations(p)? {
             if x.id.as_ref().is_some_and(|id| hidden.contains(id)) {
                 continue;
@@ -141,6 +157,7 @@ fn list(r: &ItemRef, input: &Input, a: &crate::cmd::inspect::AnnotationsArgs, g:
             out.push(ListedAnnotation {
                 source: "pdf",
                 page: p + 1,
+                chapter: None,
                 kind: x.subtype.clone(),
                 id: x.id.clone(),
                 text: x.text.clone(),

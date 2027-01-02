@@ -3,6 +3,7 @@
 //! and the fake's log of what was asked. No network, no waiting.
 
 use super::library::{project, put, snapshot};
+use crate::common::book;
 use lopdf::{Document, Object, Stream, dictionary};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -171,26 +172,6 @@ fn add_a_pdf_recognised_and_resolved() {
     let (shown, _) = e.json(&["show", "vaswani2017attention"], None);
     assert_eq!(shown["incomplete"], false);
     assert_eq!(shown["tags"], json!(["attention", "nlp"]));
-}
-
-/// A book of one chapter, whose package has `meta` in it.
-fn book(dir: &Path, name: &str, meta: &str, chapter: &str) -> PathBuf {
-    use std::io::Write;
-    let path = dir.join(name);
-    let mut z = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
-    let xhtml = |body: &str| format!("<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>t</title></head><body>{body}</body></html>");
-    for (name, text) in [
-        ("mimetype", "application/epub+zip".to_string()),
-        ("META-INF/container.xml", "<container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\"><rootfiles><rootfile full-path=\"c.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>".to_string()),
-        ("c.opf", format!("<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"i\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\">{meta}</metadata><manifest><item id=\"n\" href=\"n.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/><item id=\"a\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"a\"/></spine></package>")),
-        ("n.xhtml", xhtml("<nav epub:type=\"toc\"><ol><li><a href=\"a.xhtml\">One</a></li></ol></nav>")),
-        ("a.xhtml", xhtml(chapter)),
-    ] {
-        z.start_file(name, zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored)).unwrap();
-        z.write_all(text.as_bytes()).unwrap();
-    }
-    z.finish().unwrap();
-    path
 }
 
 /// A book says what it is: nobody is asked to recognise it, its ISBN is looked up, and one that no

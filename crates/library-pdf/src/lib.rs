@@ -2,7 +2,8 @@
 //! `lanti-library` so the library stays light. For adding papers: what the recogniser is sent from
 //! a PDF (`recognize`), which version of an arXiv paper it is ([`stamp`]) what was recognised
 //! on its scanned pages ([`ocr`]) and what a book says of itself ([`book`]). For annotations: where a quoted passage sits ([`quote`]), a
-//! page's two spaces ([`space`]), a record as the editor draws it and back ([`markup`]), a PDF's own
+//! page's two spaces ([`space`]), a record as the editor draws it and back ([`markup`]), where one in a
+//! book is on its pages ([`book_marks`]), a PDF's own
 //! as records ([`own`]), bringing marks in and sending them out ([`exchange`]), and finding them again
 //! after their attachment changed ([`relocate`]). The CLI and the app use it alike.
 //!
@@ -11,6 +12,7 @@
 //! module would have the same two users.
 
 pub mod book;
+pub mod book_marks;
 pub mod exchange;
 pub mod markup;
 pub mod ocr;

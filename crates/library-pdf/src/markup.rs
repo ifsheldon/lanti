@@ -38,6 +38,17 @@ pub fn kind_of(shape: &Shape) -> MarkKind {
     }
 }
 
+/// A mark of `kind`, one that takes a quote, before it has a place.
+pub fn text_mark(kind: MarkKind) -> Shape {
+    match kind {
+        MarkKind::Underline => Shape::Underline(Vec::new()),
+        MarkKind::Squiggly => Shape::Squiggly(Vec::new()),
+        MarkKind::StrikeOut => Shape::StrikeOut(Vec::new()),
+        MarkKind::Note => Shape::Note([0.0, 0.0]),
+        _ => Shape::Highlight(Vec::new()),
+    }
+}
+
 /// The keys a place is under: a record has one of them.
 const PLACES: [&str; 5] = ["rect", "quads", "ink", "line", "points"];
 
