@@ -130,3 +130,30 @@ fn a_name_tree_that_shares_its_kids_is_read_once() {
     let report = edit::redact::redact(&mut doc, &[(0, vec![[0.0, 30.0, 90.0, 60.0]])], &[], None, &["Secret".into()], true).unwrap();
     assert_eq!(report.annotations_removed, 1);
 }
+
+fn redacted(file: Vec<u8>) -> (edit::redact::RedactReport, Vec<u8>) {
+    let mut doc = edit::open(Arc::new(Bytes::Owned(file)), None, None).unwrap();
+    let report = edit::redact::redact(&mut doc, &[(0, vec![[0.0, 30.0, 90.0, 60.0]])], &[], None, &[], false).unwrap();
+    (report, doc.to_bytes(&SaveOptions { mode: SaveMode::Rewrite, ..Default::default() }).unwrap())
+}
+
+/// A redaction reads the names of the fields that stay, where the same sharing took 2^31 steps.
+#[test]
+fn inline_fields_that_share_their_kids_are_swept_once() {
+    let kids = (9..=39).map(|next| format!("[<</T (a) /Kids {next} 0 R>> <</T (b) /Kids {next} 0 R>>]"));
+    let file = one_page("/AcroForm <</Fields [7 0 R]>>", ["<</T (p) /Kids 8 0 R>>".into()].into_iter().chain(kids).chain(["[<</T (end) /FT /Tx>>]".into()]));
+    assert_eq!(redacted(file).0.annotations_removed, 1);
+}
+
+/// And the actions that follow one another: six at every level that go on to the same array of six
+/// were 6^12 to go through, and as many to write where the last of them went with the widget.
+#[test]
+fn actions_that_share_the_next_ones_are_swept_once() {
+    let next = (8..=19).map(|next| format!("[{}]", format!("<</S /URI /URI (x) /Next {next} 0 R>>").repeat(6)));
+    let file = one_page("/OpenAction <</S /Hide /T (q) /Next 7 0 R>>", next.chain(["[<</S /Hide /T (w)>> <</S /Hide /T (q)>>]".into()]));
+    let (report, saved) = redacted(file);
+    assert!(report.actions_removed > 0);
+    let has = |what: &[u8]| saved.windows(what.len()).any(|w| w == what);
+    assert!(has(b"(q)") && !has(b"(w)"), "what hides the removed widget is gone, the rest stays");
+    assert!(saved.len() < 20_000_000, "{} bytes", saved.len());
+}

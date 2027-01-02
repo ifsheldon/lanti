@@ -104,12 +104,20 @@ enum AaEdit {
     Replaced { obj: Obj, count: usize },
 }
 
+/// The items of indirect `/Next` arrays that are rewritten anew wherever they are met. An array's answer
+/// is kept at first only where nothing above it could change it, for arrays may run in a circle; but
+/// arrays that share the next one at every level multiply the work at each (six items, 16 levels: 6^16).
+/// Past this, more than a real document has, each array's first answer stands.
+const MAX_ARRAY_ITEMS: usize = 100_000;
+
 struct ActionSweeper<'a> {
     removed: &'a HashSet<Ref>,
     dead_names: HashSet<String>,
     dead_movies: HashSet<String>,
     memo: HashMap<Ref, ActionEdit>,
     next_arr_memo: HashMap<Ref, ActionEdit>,
+    /// The items of indirect `/Next` arrays rewritten so far ([`MAX_ARRAY_ITEMS`]).
+    array_items: usize,
     arr_refs_cache: HashMap<Ref, Vec<Ref>>,
     aa_cache: HashMap<Ref, AaEdit>,
     array_cache: HashMap<Ref, ArrayEdit>,
@@ -198,6 +206,7 @@ impl<'a> ActionSweeper<'a> {
                 if d.is_whole_single_source() {
                     let mut stack: Vec<Ref> = Vec::new();
                     let mut seen_f = HashSet::new();
+                    let mut seen_arrs = HashSet::new();
                     for &cr in cats {
                         let Some(af) = d
                             .get_only_dict(cr)
@@ -220,19 +229,16 @@ impl<'a> ActionSweeper<'a> {
                         if !removed.contains(&r) && d.key(r, b"T").is_some() {
                             dead_ids.remove(&field_name_id(d, &mut trie, &mut ids, Some(r)));
                         }
-                        if let Some(Obj::Array(kids)) = d.key(r, b"Kids").map(|k| d.resolve(&k)) {
-                            let mut kstack: Vec<(Obj, usize)> = kids.into_iter().map(|k| (k, 0usize)).collect();
-                            while let Some((k, depth)) = kstack.pop() {
-                                if let Some(kr) = d.resolve_ref(&k) {
-                                    stack.push(kr);
-                                } else if depth < 32
-                                    && let Obj::Dict(sub) = k
-                                    && let Some(Obj::Array(sk)) = sub.get(b"Kids").map(|x| d.resolve(x))
-                                {
-                                    for item in sk {
-                                        kstack.push((item, depth + 1));
-                                    }
-                                }
+                        let kids = resolve_array_once(d, d.key(r, b"Kids").as_ref(), &mut seen_arrs);
+                        let mut kstack: Vec<(Obj, usize)> = kids.into_iter().map(|k| (k, 0usize)).collect();
+                        while let Some((k, depth)) = kstack.pop() {
+                            if let Some(kr) = d.resolve_ref(&k) {
+                                stack.push(kr);
+                            } else if depth < 32
+                                && let Obj::Dict(sub) = k
+                            {
+                                let kids = resolve_array_once(d, sub.get(b"Kids"), &mut seen_arrs);
+                                kstack.extend(kids.into_iter().map(|k| (k, depth + 1)));
                             }
                         }
                     }
@@ -248,6 +254,7 @@ impl<'a> ActionSweeper<'a> {
             dead_movies,
             memo: HashMap::new(),
             next_arr_memo: HashMap::new(),
+            array_items: 0,
             arr_refs_cache: HashMap::new(),
             aa_cache: HashMap::new(),
             array_cache: HashMap::new(),
@@ -385,9 +392,10 @@ impl<'a> ActionSweeper<'a> {
         self.eval_self(d, &ad).0
     }
 
-    /// Collect indirect `/Next` refs reachable from `o`, memoizing indirect `/Next` arrays so
-    /// shared DAG arrays still report their target refs to every caller while breaking cycles.
-    fn push_next_refs(&mut self, d: &EditDoc, o: &Obj, out: &mut Vec<Ref>, active_arrs: &mut HashSet<Ref>, depth: usize) {
+    /// Collect indirect `/Next` refs reachable from `o`, each indirect `/Next` array gone into once
+    /// (`seen_arrs`, empty for a new `o`): arrays that share the next one at every level would
+    /// multiply the walk at each. The refs of the first array are kept for other callers.
+    fn push_next_refs(&mut self, d: &EditDoc, o: &Obj, out: &mut Vec<Ref>, seen_arrs: &mut HashSet<Ref>, depth: usize) {
         if depth >= 32 {
             return;
         }
@@ -397,17 +405,17 @@ impl<'a> ActionSweeper<'a> {
                 return;
             }
             if let Some(Obj::Array(arr)) = d.get(r) {
-                if !active_arrs.insert(r) {
+                let first = seen_arrs.is_empty();
+                if !seen_arrs.insert(r) {
                     return;
                 }
                 let mut local = Vec::new();
                 for el in &arr {
-                    self.push_next_refs(d, el, &mut local, active_arrs, depth + 1);
+                    self.push_next_refs(d, el, &mut local, seen_arrs, depth + 1);
                 }
-                active_arrs.remove(&r);
                 let mut uniq = HashSet::with_capacity(local.len());
                 local.retain(|x| uniq.insert(*x));
-                if active_arrs.is_empty() {
+                if first {
                     self.arr_refs_cache.insert(r, local.clone());
                 }
                 out.extend(local);
@@ -419,12 +427,12 @@ impl<'a> ActionSweeper<'a> {
         match o {
             Obj::Array(arr) => {
                 for el in arr {
-                    self.push_next_refs(d, el, out, active_arrs, depth + 1);
+                    self.push_next_refs(d, el, out, seen_arrs, depth + 1);
                 }
             }
             Obj::Dict(ad) => {
                 if let Some(next) = ad.get(b"Next") {
-                    self.push_next_refs(d, next, out, active_arrs, depth + 1);
+                    self.push_next_refs(d, next, out, seen_arrs, depth + 1);
                 }
             }
             _ => {}
@@ -438,8 +446,8 @@ impl<'a> ActionSweeper<'a> {
             Post(Ref),
         }
         let mut seeds = Vec::new();
-        let mut active_arrs = HashSet::new();
-        self.push_next_refs(d, root, &mut seeds, &mut active_arrs, 0);
+        let mut seen_arrs = HashSet::new();
+        self.push_next_refs(d, root, &mut seeds, &mut seen_arrs, 0);
         let mut work: Vec<Frame> = seeds.into_iter().map(Frame::Visit).collect();
         let mut expanded: HashSet<Ref> = HashSet::new();
         self.pending_cycle_recheck.clear();
@@ -456,8 +464,8 @@ impl<'a> ActionSweeper<'a> {
                     work.push(Frame::Post(r));
                     if let Some(next) = d.key(r, b"Next") {
                         let mut kids = Vec::new();
-                        active_arrs.clear();
-                        self.push_next_refs(d, &next, &mut kids, &mut active_arrs, 0);
+                        seen_arrs.clear();
+                        self.push_next_refs(d, &next, &mut kids, &mut seen_arrs, 0);
                         for kr in kids {
                             if !self.memo.contains_key(&kr) && !expanded.contains(&kr) {
                                 work.push(Frame::Visit(kr));
@@ -526,9 +534,15 @@ impl<'a> ActionSweeper<'a> {
                 if !seen_arrs.insert(r) {
                     return ActionEdit::Unchanged;
                 }
-                let res = self.rewrite_next_array(d, &arr, seen_arrs, depth + 1);
+                self.array_items += arr.len();
+                let mut res = self.rewrite_next_array(d, &arr, seen_arrs, depth + 1);
                 seen_arrs.remove(&r);
-                if seen_arrs.is_empty() && !self.hit_dead_back_edge {
+                let spent = self.array_items > MAX_ARRAY_ITEMS;
+                if spent && let ActionEdit::Replaced(rep @ (Obj::Array(_) | Obj::Dict(_))) = res {
+                    // Shared, as the array was: written out at each place it would multiply too.
+                    res = ActionEdit::Replaced(Obj::Ref(d.add(rep)));
+                }
+                if spent || (seen_arrs.is_empty() && !self.hit_dead_back_edge) {
                     self.next_arr_memo.insert(r, res.clone());
                 }
                 return res;
