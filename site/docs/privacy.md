@@ -39,9 +39,9 @@ These switches don’t apply to `lanti` commands that you or an agent run. The o
 The extension sends nothing to us. It has no account, no statistics and no ads, and it saves nothing to Zotero’s servers. In Chrome and Edge, it asks before it reads anything.
 
 - **On the pages you open**, it checks inside the browser whether there is a paper to save, so that its button can say so. What it finds stays in the browser.
-- **When you click its button**, it reads that page: the paper’s details, the page’s address and title, and the PDF. It hands them to Lanti on the same computer, and to nobody else.
+- **When you click its button**, it reads that page: the paper’s details, the page’s address and title, and the PDF or EPUB. It hands them to Lanti on the same computer, and to nobody else.
 - **To look up a paper**, it visits the paper’s own site, doi.org, arXiv or library catalogues.
-- **Cookies** are used only to read the paper’s details and fetch its PDF from the site you are signed in to, as the browser would. They are not stored or handed to Lanti.
+- **Cookies** are used only to read the paper’s details and fetch its PDF or EPUB from the site you are signed in to, as the browser would. They are not stored or handed to Lanti.
 - **If you read through your library’s proxy**, it remembers the proxy’s address and the sites you open through it. This stays in the browser; you can change it or turn it off in the extension’s preferences.
 
 We don’t sell this data, pass it on, or use it for anything but saving the papers you choose. The extension’s use of data follows the Chrome Web Store User Data Policy, including the Limited Use requirements.

@@ -39,9 +39,9 @@ Queste opzioni non valgono per i comandi `lanti` eseguiti da te o da un agente. 
 L’estensione non ci invia nulla. Non ha account, statistiche né pubblicità, e non salva nulla sui server di Zotero. In Chrome ed Edge chiede il permesso prima di leggere qualsiasi cosa.
 
 - **Nelle pagine che apri** controlla, dentro il browser, se c’è un articolo da salvare, così il suo pulsante può segnalarlo. Quello che trova resta nel browser.
-- **Quando fai clic sul suo pulsante**, legge quella pagina: i dati dell’articolo, l’indirizzo e il titolo della pagina, e il PDF. Li passa a Lanti sullo stesso computer, e a nessun altro.
+- **Quando fai clic sul suo pulsante**, legge quella pagina: i dati dell’articolo, l’indirizzo e il titolo della pagina, e il PDF o l’EPUB. Li passa a Lanti sullo stesso computer, e a nessun altro.
 - **Per cercare i dati di un articolo** visita il sito stesso, doi.org, arXiv o cataloghi di biblioteche.
-- **I cookie** servono solo a leggere i dati dell’articolo e a prendere il PDF dal sito in cui hai effettuato l’accesso, come farebbe il browser. Non vengono conservati né passati a Lanti.
+- **I cookie** servono solo a leggere i dati dell’articolo e a prendere il PDF o l’EPUB dal sito in cui hai effettuato l’accesso, come farebbe il browser. Non vengono conservati né passati a Lanti.
 - **Se leggi attraverso il proxy della tua biblioteca**, ricorda l’indirizzo del proxy e i siti che apri da lì. Questi dati restano nel browser; puoi modificarli o disattivare la funzione nelle impostazioni dell’estensione.
 
 Non vendiamo questi dati, non li cediamo e non li usiamo per altro che per salvare gli articoli che scegli. L’uso dei dati da parte dell’estensione rispetta le norme relative ai dati utente del Chrome Web Store, compresi i requisiti di uso limitato (Limited Use).

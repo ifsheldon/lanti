@@ -1208,9 +1208,9 @@ Estos interruptores no afectan a los comandos `lanti` que ejecutes tú o que eje
 La extensión no nos envía nada. No tiene cuentas, estadísticas ni anuncios, y no guarda nada en los servidores de Zotero. En Chrome y Edge, pide permiso antes de leer nada.
 
 - **En las páginas que abres**, comprueba dentro del navegador si hay un artículo que guardar, para que su botón pueda indicarlo. Lo que encuentra se queda en el navegador.
-- **Cuando haces clic en su botón**, lee esa página: los datos del artículo, la dirección y el título de la página, y el PDF. Se los entrega a Lanti en el mismo ordenador, y a nadie más.
+- **Cuando haces clic en su botón**, lee esa página: los datos del artículo, la dirección y el título de la página, y el PDF o EPUB. Se los entrega a Lanti en el mismo ordenador, y a nadie más.
 - **Para buscar los datos de un artículo**, consulta el propio sitio, doi.org, arXiv o catálogos de bibliotecas.
-- **Las cookies** solo se usan para leer los datos del artículo y obtener su PDF del sitio en el que has iniciado sesión, como haría el navegador. No se guardan ni se entregan a Lanti.
+- **Las cookies** solo se usan para leer los datos del artículo y obtener su PDF o EPUB del sitio en el que has iniciado sesión, como haría el navegador. No se guardan ni se entregan a Lanti.
 - **Si lees a través del proxy de tu biblioteca**, recuerda la dirección del proxy y los sitios que abres con él. Eso se queda en el navegador; puedes cambiarlo o desactivarlo en los ajustes de la extensión.
 
 No vendemos estos datos, no los cedemos ni los usamos para nada que no sea guardar los artículos que eliges. El uso que hace la extensión de los datos cumple la Política de Datos de Usuario de Chrome Web Store, incluidos los requisitos de uso limitado.

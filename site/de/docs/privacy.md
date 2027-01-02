@@ -39,9 +39,9 @@ Für `lanti`-Befehle, die du oder ein Agent ausführt, gelten diese Schalter nic
 Die Erweiterung sendet nichts an uns. Sie hat kein Konto, keine Statistik und keine Werbung, und sie speichert nichts auf den Servern von Zotero. In Chrome und Edge fragt sie, bevor sie etwas liest.
 
 - **Auf den Seiten, die du öffnest,** prüft sie im Browser, ob es dort einen Artikel zum Speichern gibt, damit ihre Schaltfläche das anzeigen kann. Was sie findet, bleibt im Browser.
-- **Wenn du auf ihre Schaltfläche klickst,** liest sie diese Seite: die Angaben zum Artikel, Adresse und Titel der Seite und das PDF. Sie übergibt das an Lanti auf demselben Computer und an niemanden sonst.
+- **Wenn du auf ihre Schaltfläche klickst,** liest sie diese Seite: die Angaben zum Artikel, Adresse und Titel der Seite und das PDF oder EPUB. Sie übergibt das an Lanti auf demselben Computer und an niemanden sonst.
 - **Um einen Artikel nachzuschlagen,** ruft sie die Website selbst, doi.org, arXiv oder Bibliothekskataloge auf.
-- **Cookies** werden nur verwendet, um auf der Website, bei der du angemeldet bist, die Angaben zum Artikel zu lesen und sein PDF zu laden, so wie es der Browser täte. Sie werden weder gespeichert noch an Lanti übergeben.
+- **Cookies** werden nur verwendet, um auf der Website, bei der du angemeldet bist, die Angaben zum Artikel zu lesen und sein PDF oder EPUB zu laden, so wie es der Browser täte. Sie werden weder gespeichert noch an Lanti übergeben.
 - **Wenn du über den Proxy deiner Hochschulbibliothek liest,** merkt sie sich die Adresse des Proxys und die Websites, die du darüber öffnest. Das bleibt im Browser; in den Einstellungen der Erweiterung kannst du es ändern oder abschalten.
 
 Wir verkaufen diese Daten nicht, geben sie nicht weiter und verwenden sie für nichts anderes, als die Artikel zu speichern, die du auswählst. Der Umgang der Erweiterung mit Daten folgt der Nutzerdatenrichtlinie des Chrome Web Store (User Data Policy), einschließlich der Anforderungen zur eingeschränkten Nutzung (Limited Use).

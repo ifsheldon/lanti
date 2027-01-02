@@ -1208,9 +1208,9 @@ Bu anahtarlar, sizin veya bir yapay zekâ aracısının çalıştırdığı `lan
 Uzantı bize hiçbir şey göndermez. Hesabı, istatistikleri ve reklamı yoktur; Zotero’nun sunucularına da hiçbir şey kaydetmez. Chrome ve Edge’de, herhangi bir şey okumadan önce sorar.
 
 - **Açtığınız sayfalarda**, kaydedilecek bir makale olup olmadığına tarayıcının içinde bakar ve sonucu düğmesinde gösterir. Buldukları tarayıcıda kalır.
-- **Düğmesini tıkladığınızda** o sayfayı okur: makalenin bilgilerini, sayfanın adresini ve başlığını, PDF’yi. Bunları aynı bilgisayardaki Lanti’ye verir, başka kimseye vermez.
+- **Düğmesini tıkladığınızda** o sayfayı okur: makalenin bilgilerini, sayfanın adresini ve başlığını, PDF veya EPUB dosyasını. Bunları aynı bilgisayardaki Lanti’ye verir, başka kimseye vermez.
 - **Bir makalenin bilgilerini bulmak için** sitenin kendisine, doi.org’a, arXiv’e veya kütüphane kataloglarına bağlanır.
-- **Çerezler** yalnızca, oturum açtığınız sitede makalenin bilgilerini okumak ve PDF’sini almak için, tarayıcının yapacağı gibi kullanılır. Saklanmaz ve Lanti’ye verilmez.
+- **Çerezler** yalnızca, oturum açtığınız sitede makalenin bilgilerini okumak ve PDF veya EPUB dosyasını almak için, tarayıcının yapacağı gibi kullanılır. Saklanmaz ve Lanti’ye verilmez.
 - **Kütüphanenizin vekil sunucusu üzerinden okuyorsanız** vekil sunucunun adresini ve onun üzerinden açtığınız siteleri hatırlar. Bunlar tarayıcıda kalır; uzantının ayarlarından değiştirebilir veya kapatabilirsiniz.
 
 Bu verileri satmayız, başkasına aktarmayız ve seçtiğiniz makaleleri kaydetmek dışında hiçbir şey için kullanmayız. Uzantının veri kullanımı, Sınırlı Kullanım şartları da dahil olmak üzere Chrome Web Mağazası Kullanıcı Verileri Politikası’na uyar.

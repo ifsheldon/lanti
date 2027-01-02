@@ -106,19 +106,19 @@ Save papers and their references from the page you are viewing to the Lanti app 
 |---|---|
 | tabs | To know which tab the button was clicked in, and its address and title, which become part of the saved reference. |
 | contextMenus | Adds "Save to Lanti" and its choices to the button's right-click menu. |
-| cookies | To read a paper's details and download its PDF from the site the user is signed in to. Cookies go only to the site they belong to. They are not stored or sent elsewhere. |
-| scripting | Runs the extension's own packaged scripts in the page being saved, to show the panel and to fetch PDFs that load only inside the page. |
+| cookies | To read a paper's details and download its PDF or EPUB from the site the user is signed in to. Cookies go only to the site they belong to. They are not stored or sent elsewhere. |
+| scripting | Runs the extension's own packaged scripts in the page being saved, to show the panel and to fetch PDFs and EPUBs that load only inside the page. |
 | offscreen | Service workers have no DOM. The packaged site scripts that read a paper's details need one to parse pages. |
 | webRequest | Reads response headers to tell when a tab shows a PDF and to recognise a library's proxy. |
-| declarativeNetRequest | Sets the Referer, Cookie and similar headers on the extension's own requests for a PDF, which some publishers require. |
+| declarativeNetRequest | Sets the Referer, Cookie and similar headers on the extension's own requests for a PDF or EPUB, which some publishers require. |
 | webNavigation | To check the page again for a paper when a frame loads or the address changes without a reload. |
 | storage | Keeps the user's preferences and library proxy settings in the browser. |
 | clipboardWrite（可选） | Asked for only when the user chooses to copy a link without the library's proxy. |
-| 所有网站 | Papers are on thousands of publishers', universities' and libraries' sites, and their PDFs often on other hosts, so no fixed list would do. Each page is checked inside the browser; nothing is handed to Lanti until the user clicks the button. 127.0.0.1 is the Lanti app itself. |
+| 所有网站 | Papers are on thousands of publishers', universities' and libraries' sites, and their files often on other hosts, so no fixed list would do. Each page is checked inside the browser; nothing is handed to Lanti until the user clicks the button. 127.0.0.1 is the Lanti app itself. |
 
 **Remote code**：No。755 个网站的抓取脚本都在包里，不从网上取代码。
 
-**Data usage**：勾 Web history（存下来的那一页的网址和标题）和 Website content（论文信息和 PDF）。别的不勾。下面三条声明都勾，内容属实：不出售，不用于无关用途，不用于判断信用。
+**Data usage**：勾 Web history（存下来的那一页的网址和标题）和 Website content（论文信息，PDF 或 EPUB）。别的不勾。下面三条声明都勾，内容属实：不出售，不用于无关用途，不用于判断信用。
 
 ## Edge
 

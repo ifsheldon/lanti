@@ -39,9 +39,9 @@ Essas opções não valem para os comandos `lanti` que você ou um agente de IA 
 A extensão não nos envia nada. Ela não tem conta, estatísticas nem anúncios, e não salva nada nos servidores do Zotero. No Chrome e no Edge, ela pergunta antes de ler qualquer coisa.
 
 - **Nas páginas que você abre**, ela verifica, dentro do navegador, se há um artigo para salvar, para que o botão possa indicar isso. O resultado fica no navegador.
-- **Quando você clica no botão**, ela lê aquela página: os dados do artigo, o endereço e o título da página e o PDF. Ela os entrega ao Lanti no mesmo computador, e a mais ninguém.
+- **Quando você clica no botão**, ela lê aquela página: os dados do artigo, o endereço e o título da página e o PDF ou EPUB. Ela os entrega ao Lanti no mesmo computador, e a mais ninguém.
 - **Para buscar os dados de um artigo**, ela acessa o próprio site, doi.org, arXiv ou catálogos de bibliotecas.
-- **Os cookies** são usados só para ler os dados do artigo e obter o PDF no site em que você já entrou na conta, como o navegador faria. Eles não são guardados nem entregues ao Lanti.
+- **Os cookies** são usados só para ler os dados do artigo e obter o PDF ou EPUB no site em que você já entrou na conta, como o navegador faria. Eles não são guardados nem entregues ao Lanti.
 - **Se você lê pelo proxy da sua biblioteca**, ela lembra o endereço do proxy e os sites que você abre por ele. Isso fica no navegador; você pode mudar ou desativar nas configurações da extensão.
 
 Não vendemos esses dados, não os repassamos e não os usamos para nada além de salvar os artigos que você escolhe. O uso de dados pela extensão segue a Política de Dados do Usuário da Chrome Web Store, incluindo os requisitos de Uso Limitado.

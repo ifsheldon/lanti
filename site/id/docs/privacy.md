@@ -39,9 +39,9 @@ Sakelar ini tidak berlaku untuk perintah `lanti` yang dijalankan oleh Anda atau 
 Ekstensi tidak mengirim apa pun kepada kami. Tidak ada akun, statistik, atau iklan, dan tidak ada yang disimpan ke server Zotero. Di Chrome dan Edge, ekstensi meminta izin sebelum membaca apa pun.
 
 - **Di halaman yang Anda buka**, ekstensi memeriksa di dalam browser apakah ada makalah yang dapat disimpan, supaya tombolnya dapat menunjukkannya. Hasilnya tetap di browser.
-- **Saat Anda mengeklik tombolnya**, ekstensi membaca halaman itu: detail makalah, alamat dan judul halaman, serta PDF-nya. Semua itu diserahkan ke Lanti di komputer yang sama, dan tidak ke pihak lain.
+- **Saat Anda mengeklik tombolnya**, ekstensi membaca halaman itu: detail makalah, alamat dan judul halaman, serta PDF atau EPUB-nya. Semua itu diserahkan ke Lanti di komputer yang sama, dan tidak ke pihak lain.
 - **Untuk mencari data makalah**, ekstensi mengunjungi situs itu sendiri, doi.org, arXiv, atau katalog perpustakaan.
-- **Cookie** hanya dipakai untuk membaca detail makalah dan mengambil PDF-nya dari situs tempat Anda masuk, seperti yang dilakukan browser. Cookie tidak disimpan atau diserahkan ke Lanti.
+- **Cookie** hanya dipakai untuk membaca detail makalah dan mengambil PDF atau EPUB-nya dari situs tempat Anda masuk, seperti yang dilakukan browser. Cookie tidak disimpan atau diserahkan ke Lanti.
 - **Jika Anda membaca lewat proksi perpustakaan**, ekstensi mengingat alamat proksi dan situs yang Anda buka melaluinya. Data ini tetap di browser; Anda dapat mengubah atau menonaktifkannya di pengaturan ekstensi.
 
 Kami tidak menjual data ini, tidak meneruskannya, dan tidak memakainya untuk apa pun selain menyimpan makalah yang Anda pilih. Penggunaan data oleh ekstensi mengikuti Kebijakan Data Pengguna Chrome Web Store, termasuk persyaratan Penggunaan Terbatas.

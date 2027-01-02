@@ -39,9 +39,9 @@ Ces options ne s’appliquent pas aux commandes `lanti` que vous ou un agent ex�
 L’extension ne nous envoie rien. Elle n’a ni compte, ni statistiques, ni publicité, et n’enregistre rien sur les serveurs de Zotero. Dans Chrome et Edge, elle demande votre accord avant de lire quoi que ce soit.
 
 - **Sur les pages que vous ouvrez**, elle vérifie dans le navigateur s’il y a un article à enregistrer, pour que son bouton puisse l’indiquer. Ce qu’elle trouve reste dans le navigateur.
-- **Quand vous cliquez sur son bouton**, elle lit cette page : les informations de l’article, l’adresse et le titre de la page, et le PDF. Elle les transmet à Lanti sur le même ordinateur, et à personne d’autre.
+- **Quand vous cliquez sur son bouton**, elle lit cette page : les informations de l’article, l’adresse et le titre de la page, et le PDF ou l’EPUB. Elle les transmet à Lanti sur le même ordinateur, et à personne d’autre.
 - **Pour chercher un article**, elle consulte le site lui-même, doi.org, arXiv ou des catalogues de bibliothèques.
-- **Les cookies** servent uniquement à lire les informations de l’article et à récupérer son PDF sur le site où vous êtes connecté, comme le ferait le navigateur. Ils ne sont ni conservés ni transmis à Lanti.
+- **Les cookies** servent uniquement à lire les informations de l’article et à récupérer son PDF ou EPUB sur le site où vous êtes connecté, comme le ferait le navigateur. Ils ne sont ni conservés ni transmis à Lanti.
 - **Si vous lisez par le proxy de votre établissement**, elle retient l’adresse du proxy et les sites que vous ouvrez par son intermédiaire. Cela reste dans le navigateur ; vous pouvez le modifier ou le désactiver dans les réglages de l’extension.
 
 Nous ne vendons pas ces données, ne les transmettons à personne et ne les utilisons que pour enregistrer les articles que vous choisissez. L’utilisation des données par l’extension respecte le règlement du Chrome Web Store relatif aux données utilisateur, y compris ses exigences d’utilisation limitée.
