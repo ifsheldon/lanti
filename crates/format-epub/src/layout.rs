@@ -253,12 +253,32 @@ fn union_rect(a: Rect, b: Rect) -> Rect {
     Rect::new(a.x0.min(b.x0), a.y0.min(b.y0), a.x1.max(b.x1), a.y1.max(b.y1))
 }
 
+/// Whether a letter is in a band cut of a table's row. The cut is between lines, to a rounding error.
+fn in_band(glyph: &TextGlyph, (y0, y1): (f32, f32)) -> bool {
+    glyph.rect.y1 > y0 + 0.02 && glyph.rect.y0 < y1 - 0.02
+}
+
+/// Where a row that goes on over the page is cut, from `start` to `end` of it at most: above any line of
+/// a cell that the page's end would go through. A line taller than all there is, is cut.
+fn between_lines(row: &RowLayout, start: f32, end: f32, whole: f32) -> f32 {
+    let lines = || row.cells.iter().flat_map(|c| c.chunk.glyphs.iter().map(|g| (g.rect.y0 + c.pad_top, g.rect.y1 + c.pad_top)));
+    let mut at = end;
+    while at < whole - 0.01 {
+        let up = lines().filter(|(top, bottom)| *top < at - 0.01 && *bottom > at + 0.01).map(|(top, _)| top).fold(at, f32::min);
+        if up >= at {
+            break;
+        }
+        at = up;
+    }
+    if at > start + 1.0 { at - start } else { end - start }
+}
+
 fn glyphs_label(glyphs: &[TextGlyph], band: Option<(f32, f32)>) -> String {
     let mut out = String::new();
     let mut last_y: Option<f32> = None;
     for glyph in glyphs {
-        if let Some((y0, y1)) = band
-            && !(glyph.rect.y1 > y0 && glyph.rect.y0 < y1)
+        if let Some(band) = band
+            && !in_band(glyph, band)
         {
             continue;
         }
@@ -1490,7 +1510,7 @@ fn place_chunk(
         }
     }
     for g in &chunk.glyphs {
-        if band.is_none_or(|(y0, y1)| g.rect.y1 > y0 && g.rect.y0 < y1) {
+        if band.is_none_or(|band| in_band(g, band)) {
             let mut ng = g.clone();
             ng.rect = g.rect.translate(dx, dy);
             pb.glyphs.push(ng);
@@ -3340,6 +3360,7 @@ impl<'e, 'o, 'a> Flow<'e, 'o, 'a> {
                 avail = self.remaining_h();
             }
             let band_h = avail.min(total_h - offset).max(1.0);
+            let band_h = between_lines(row, offset, offset + band_h, total_h);
             let y0 = self.cur_y();
             self.sem_push(SemanticRole::Row);
             let band = (offset, offset + band_h);
@@ -3405,6 +3426,8 @@ impl<'e, 'o, 'a> Flow<'e, 'o, 'a> {
                 let inner_x = cx0 + cell.pad_left;
                 let inner_y = y0 + cell.pad_top;
                 let clip = Rect::new(cx0, y0, cx0 + cw, y0 + band_h);
+                // What is in the cell starts below its padding.
+                let band = (band.0 - cell.pad_top, band.1 - cell.pad_top);
                 if let Some(cur) = self.cur.as_mut() {
                     place_chunk(
                         cur,
