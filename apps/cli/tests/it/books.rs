@@ -1,4 +1,4 @@
-//! What a book's formulas read as, and what its links lead to (spec 6).
+//! What a book's words and formulas read as, and what its links lead to (spec 6).
 
 use crate::common::*;
 use std::process::Command;
@@ -18,6 +18,18 @@ fn a_formula_in_a_book_can_be_read() {
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let text = String::from_utf8(out.stdout).unwrap();
     assert_eq!(text.split_whitespace().collect::<Vec<_>>().join(" "), "∑i=1n xi = 1/(2a) A = [1, 0; 0, 1] x = y = 2 the words");
+}
+
+/// A letter drawn in several pieces, a mark over an Arabic one or the parts of a Devanagari one, leaves
+/// its word whole: a third of a Hindi book's words had a space in them, and weren't found.
+#[test]
+fn marks_on_letters_leave_words_whole() {
+    let dir = tmp("book-marks");
+    let (hindi, arabic) = ("हमारे दिवाली साल थी हिन्दी में", "جدّي قطّ أحدٌ صلّى رمضانًا");
+    let path = book(&dir, "w.epub", "<dc:title>w</dc:title>", &format!("<p>{hindi}</p><p dir=\"rtl\">{arabic}</p>"));
+    let out = Command::new(bin()).arg("text").arg(&path).output().unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(text.split_whitespace().collect::<Vec<_>>().join(" "), format!("{hindi} {arabic}"));
 }
 
 /// A note is shown whole and alone, over two paragraphs where it has them, whether its book marks it

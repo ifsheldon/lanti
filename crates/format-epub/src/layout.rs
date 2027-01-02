@@ -1042,9 +1042,20 @@ fn draw_lines_into_page(
             let mut pen = x + run.x;
             let mut visual_positions: Vec<(f32, f32, f32, usize)> =
                 Vec::with_capacity(run.glyphs.len());
+            // Where a letter made of several glyphs is, and how wide: its text is on the first of
+            // them, which can be an Arabic mark without a width or a part of a Devanagari letter.
+            // A box of that one's width leaves a gap before the next, which reads as a space.
+            let mut letters: Vec<Option<(f32, f32)>> = vec![None; run.glyphs.len()];
+            let mut first = 0;
             for (gi, g) in run.glyphs.iter().enumerate() {
                 let gx = pen + g.x_offset;
                 let gy = baseline + shift + g.y_offset;
+                if gi > 0 && g.cluster_text.is_empty() && g.char_offset == run.glyphs[first].char_offset {
+                    let (_, wide) = letters[first].get_or_insert((pen - run.glyphs[first].x_advance, run.glyphs[first].x_advance));
+                    *wide += g.x_advance;
+                } else {
+                    first = gi;
+                }
                 pen += g.x_advance;
                 visual_positions.push((gx, gy, g.x_advance, gi));
             }
@@ -1063,6 +1074,7 @@ fn draw_lines_into_page(
                     });
                 }
                 if !g.cluster_text.is_empty() {
+                    let (gx, gy, adv) = letters[gi].map_or((gx, gy, adv), |(x, wide)| (x, baseline + shift, wide));
                     let adv = if adv.is_finite() && adv > 0.05 {
                         adv
                     } else {
