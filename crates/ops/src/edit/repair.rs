@@ -99,13 +99,15 @@ pub fn check(doc: &EditDoc) -> Damage {
 /// Write the repaired copy of `doc` to `path` (`in_place`: `path` is its own file): a full
 /// rewrite to a file beside `path`, checked to hold what the repaired reading shows (`verify`)
 /// before it replaces anything, so a copy short of a page is refused, never handed back. An
-/// encrypted document's copy stays encrypted, with its password and permissions (`crypt::kept`).
+/// encrypted document's copy stays encrypted, with its password and permissions (`crypt::kept`). An
+/// object that can't be read is left out of a copy; the file itself isn't written over without it, for
+/// another program may still read it there.
 pub fn write(doc: &EditDoc, path: &std::path::Path, in_place: bool) -> reader_core::Result<crate::pdf::SaveReport> {
     use reader_core::{Error, ErrorKind};
     let tmp = crate::pdf::durable::temp_beside(path, "repair");
     let res = (|| {
         let encrypt = crate::pdf::crypt::kept(doc.source(0))?;
-        let o = crate::pdf::SaveOptions { mode: crate::pdf::SaveMode::Rewrite, new_file: !in_place, encrypt, drop_unreadable: true, ..Default::default() };
+        let o = crate::pdf::SaveOptions { mode: crate::pdf::SaveMode::Rewrite, new_file: !in_place, encrypt, drop_unreadable: !in_place, ..Default::default() };
         // The save's own read-back refusing the copy (a page dropped) is said as a repair's limit.
         let report = doc.save(&tmp, false, &o).map_err(|e| {
             let lead = format!("{}: not saved: the written file ", tmp.display());

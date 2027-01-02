@@ -81,7 +81,10 @@ pub fn run(a: &RepairArgs, g: &Global) -> Result<(), Fail> {
         // replaces anything (`repair::write`); stdout gets it through a temporary file.
         let dest = if out == "-" { reader_core::private::create_in(&std::env::temp_dir(), "reader-repair-", ".pdf").map_err(Fail::write)?.0 } else { std::path::PathBuf::from(&out) };
         let mut stdout_guard = RemoveOnDrop((out == "-").then(|| dest.clone()));
-        let rep = repair::write(&doc, &dest, a.in_place).map_err(|e| Fail::from(e).file(&a.file))?;
+        let rep = repair::write(&doc, &dest, a.in_place).map_err(|e| {
+            let f = Fail::from(e).file(&a.file);
+            if a.in_place { f.hint("-o writes what can be read to another file, and leaves this one as it is") } else { f }
+        })?;
         // An encrypted input's copy is encrypted as it is: it opens with the same password.
         // Scoped so any memory mapping of `dest` is dropped before `stdout_guard` unlinks it
         // (Windows cannot unlink a mapped file).
