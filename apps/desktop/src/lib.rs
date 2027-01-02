@@ -275,6 +275,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         .on_any_press(|s: &mut App, _, _, _| {
             s.keyed = false;
             s.alt_tap = None;
+            s.stop_key_scroll();
             link_preview::dismiss(s);
         })
         // Nothing fades, scales or slides in (DESIGN.md); leaving keeps its motion.
@@ -396,6 +397,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
                 }
             } else {
                 s.clear_bars();
+                s.stop_key_scroll();
                 link_preview::dismiss(s);
             }
         })
@@ -456,6 +458,8 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
         .modifier_keys()
         // Every key goes to the keymap first, before whatever has focus (keymap.rs).
         .on_key_capture(keymap::dispatch)
+        // Arrow keys let go anywhere in the window end their hold, whatever has focus.
+        .on_key_up_capture(keymap::key_up_capture)
         // Option (Alt) held moves one pane of a synced split alone; other modifiers disarm a
         // pending Alt tap.
         .on_modifiers(|s: &mut App, m: rune::Mods, tx: &mut Tx| {
@@ -486,13 +490,27 @@ pub fn build_headless_app(size: (f32, f32)) -> rune::App<app::App> {
                 reader_log::flush();
             }
         })
-        .on_popup_menu(|s: &mut App, req: PopupMenuRequest, _tx: &mut Tx| s.popup = Some(req))
+        .on_popup_menu(|s: &mut App, req: PopupMenuRequest, _tx: &mut Tx| {
+            s.stop_key_scroll();
+            s.popup = Some(req);
+        })
         .on_focus(|s: &mut App, focused: bool, _tx: &mut Tx| {
             if focused {
                 windows::focused(s);
                 app::reload_config(s);
                 default_app::focused(s);
             } else {
+                s.stop_key_scroll();
+                s.held = None;
+                s.space = None;
+                link_preview::dismiss(s);
+            }
+        })
+        .on_visibility(|s: &mut App, visible: bool, _tx: &mut Tx| {
+            if !visible {
+                s.stop_key_scroll();
+                s.held = None;
+                s.space = None;
                 link_preview::dismiss(s);
             }
         })
@@ -635,6 +653,8 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
         .modifier_keys()
         // Every key goes to the keymap first, before whatever has focus (keymap.rs).
         .on_key_capture(keymap::dispatch)
+        // Arrow keys let go anywhere in the window end their hold, whatever has focus.
+        .on_key_up_capture(keymap::key_up_capture)
         // ⌥ (Alt) held moves one pane of a synced split alone; other modifiers disarm a pending
         // Alt tap.
         .on_modifiers(|s: &mut App, m: rune::Mods, tx: &mut Tx| {
@@ -662,9 +682,20 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
     let app = if cpu_only() { app.cpu_first(rune::CpuFirst::Only) } else { app };
     // The print dialogs' parent window (none in the browser, which takes no native window hooks).
     let app = print::attach(app);
-    // Minimised, the working set goes back to Windows (rest.rs).
-    #[cfg(windows)]
-    let app = app.on_visibility(rest::on_visibility);
+    // Hidden without a blur (e.g. tab hidden on web or minimized): stop any held keyboard scroll;
+    // on Windows, also trim the minimised working set (rest.rs).
+    let app = app.on_visibility(|s: &mut App, visible: bool, tx: &mut Tx| {
+        if !visible {
+            s.stop_key_scroll();
+            s.held = None;
+            s.space = None;
+            link_preview::dismiss(s);
+        }
+        #[cfg(windows)]
+        rest::on_visibility(s, visible, tx);
+        #[cfg(not(windows))]
+        let _ = tx;
+    });
     #[cfg(any(windows, target_os = "linux"))]
     let app = app.on_open_args(|app, launch, _| {
         boot::open_args(app, launch);
@@ -705,7 +736,10 @@ pub(crate) fn window(size: (f32, f32), init: fn() -> App, place: Option<rune::Wi
                 reader_log::flush();
             }
         })
-        .on_popup_menu(|s: &mut App, req: PopupMenuRequest, _tx: &mut Tx| s.popup = Some(req))
+        .on_popup_menu(|s: &mut App, req: PopupMenuRequest, _tx: &mut Tx| {
+            s.stop_key_scroll();
+            s.popup = Some(req);
+        })
         .on_focus(|s: &mut App, focused: bool, _tx: &mut Tx| {
             if focused {
                 windows::focused(s);
