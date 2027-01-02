@@ -148,6 +148,8 @@ pub fn guard_write(path: &str) -> Result<(), Fail> {
         (dir.file_name().map_or_default(|n| n.to_string_lossy().into_owned()), name)
     } else if item::is_own_file(Path::new(path), brand::PROJECT_FILE) {
         return Err(Fail::of(Own::LibraryFile, "the library keeps this file itself, and an output would replace what is in it or make another thing of its folder").file(path).hint("choose another file for the output"));
+    } else if let Some(key) = item::main_at(Path::new(path), brand::PROJECT_FILE) {
+        return Err(Fail::of(Own::LibraryAttachment, format!("a file of that name would be {key}'s own, and only adding it makes one that")).file(path).hint(format!("`{BIN} lib add FILE --to {key}` gives the item its PDF or book; else choose another name for the output")));
     } else {
         return Ok(());
     };

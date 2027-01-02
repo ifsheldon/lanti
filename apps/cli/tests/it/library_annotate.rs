@@ -293,6 +293,27 @@ fn a_mark_in_a_book_is_kept_by_its_words() {
     assert!(annotations_text(&dir).contains("\"at\": [18, 27]") && annotations_text(&dir).contains("\"unlocated\": true"));
 }
 
+/// Of a book's words that differ only in their capitals the ones asked for are marked. A mark there without
+/// its chapter, as on a PDF, is said to be wrong, for nobody sees it. And the book exported as a PDF
+/// doesn't become the item's own file.
+#[test]
+fn a_book_is_not_taken_for_a_pdf() {
+    let (p, root, dir) = item("book-odd");
+    std::fs::remove_file(dir.join("k.pdf")).unwrap();
+    book(&dir, "k.epub", "", "<h1>ALPHA BETA</h1><p>It is alpha beta.</p>");
+    json_in(&p, &root, &["annotate", "@k", "--quote", "alpha beta"]);
+    let made = annotations_text(&dir);
+    assert!(made.contains("\"at\": [13, 22]"), "{made}");
+
+    std::fs::write(dir.join("annotation.jsonc"), made.replace("\"chapter\": 1, \"at\": [13, 22]", "\"page\": 1")).unwrap();
+    let check = run_in(&p, &root, &["lib", "check", "--json"]);
+    assert!(String::from_utf8_lossy(&check.stdout).contains("annotation_invalid"));
+
+    let (e, _) = err_in(&p, &root, &["lib", "export", "k", "--pdf", "-o", dir.join("k.pdf").to_str().unwrap()]);
+    assert_eq!(e["code"], "library_attachment", "{e}");
+    assert!(!dir.join("k.pdf").exists());
+}
+
 /// A mark still on its words stays, though another program drew it taller than the line, the words
 /// are on every page, or it is on two passages apart: it was made unlocated in a PDF that hadn't
 /// changed, and so left the page and what is exported.

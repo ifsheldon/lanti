@@ -80,6 +80,17 @@ pub fn is_own_file(path: &Path, marker: &str) -> bool {
     (link || name == BIB_FILE) && spellings(path, dir).iter().any(|d| project_above(d, marker).is_some_and(|p| Places::new(&p).changed(d, |_| false) == Changed::Collection))
 }
 
+/// The item whose own PDF or book a new file at `path` would be by its name (`<key>.pdf`, `<key>.epub`):
+/// written by a command's `-o`, it would be the item's from then on, unlisted, and come before the one
+/// it has. `None` when something is there ([`attachment_of`] tells what).
+pub fn main_at(path: &Path, marker: &str) -> Option<String> {
+    let given = std::path::absolute(path).ok().filter(|p| !p.exists())?;
+    let (dir, name) = (given.parent()?.canonicalize().ok()?, given.file_name()?.to_string_lossy().into_owned());
+    let key = dir.file_name()?.to_string_lossy().into_owned();
+    let own = FileKind::of_name(&name).is_some() && given.file_stem().is_some_and(|s| crate::key::same(&s.to_string_lossy(), &key));
+    (own && is_item(&dir) && in_library(path, &dir, marker)).then_some(key)
+}
+
 /// Whether the folder `dir` is an item now (holds `ref.bib`).
 pub(crate) fn is_item(dir: &Path) -> bool {
     dir.join(BIB_FILE).is_file()

@@ -163,10 +163,11 @@ pub fn attachment_of(path: &Path) -> Option<(PathBuf, String)> {
     lanti_library::item::attachment_of(path, crate::brand::PROJECT_FILE)
 }
 
-/// Refuse to write `path` when it is a library attachment (spec 4.6: never changed once added):
-/// every save and replace the app makes passes here (`files`).
+/// Refuse to write `path` when it is a library attachment (spec 4.6: never changed once added), or would
+/// be an item's own by its name: every save and replace the app makes passes here (`files`).
 pub fn guard(path: &Path) -> std::io::Result<()> {
-    attachment_of(path).is_none().ok_or_else(|| std::io::Error::new(std::io::ErrorKind::PermissionDenied, t::library_attachment_read_only()))
+    let may = attachment_of(path).is_none() && lanti_library::item::main_at(path, crate::brand::PROJECT_FILE).is_none();
+    may.ok_or_else(|| std::io::Error::new(std::io::ErrorKind::PermissionDenied, t::library_attachment_read_only()))
 }
 
 /// Tab `i`'s library mode, while it shows the attachment it opened.
