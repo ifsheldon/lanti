@@ -9,10 +9,13 @@
 //! what a place is, and so do some publishers'; where the name says nothing, what stands there does.
 //!
 //! No place found for certain is no preview: a wrong one is worse than none.
+//!
+//! A book (an EPUB) has neither the inspector nor names: its own links say where they lead, its
+//! marked notes how long they are, and its paragraphs are known for what they are.
 
-use reader_core::{CancelToken, Document, Rect, TextPage};
+use reader_core::{CancelToken, Document, LinkTarget, PaginationState, Rect, TextPage};
 use reader_export::{Block, Flow, Pass, flow};
-use reader_ops::inspect::{Dest, Inspector};
+use reader_ops::inspect::{Dest, Inspector, Link};
 use regex::Regex;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -66,7 +69,8 @@ pub struct Preview {
 /// between threads: a worker works a preview out while others read theirs.
 pub struct Previews {
     doc: Document,
-    insp: Inspector,
+    /// None for a book.
+    insp: Option<Inspector>,
     pass: OnceLock<Option<Pass>>,
     /// The named destinations by the kind their names say, then in the document's order.
     named: OnceLock<BTreeMap<String, Vec<Start>>>,
@@ -131,21 +135,57 @@ fn compile(pattern: &str) -> Regex {
 }
 
 impl Previews {
-    /// None for a document the inspector can't read.
+    /// None for a document the inspector can't read, and isn't a book.
     pub fn new(doc: &Document) -> Option<Self> {
-        Some(Self { doc: doc.clone(), insp: Inspector::from_document(doc)?, pass: OnceLock::new(), named: OnceLock::new(), unnamed: OnceLock::new(), pages: Mutex::default() })
+        let insp = if doc.is_pdf() { Some(Inspector::from_document(doc)?) } else { None };
+        Some(Self { doc: doc.clone(), insp, pass: OnceLock::new(), named: OnceLock::new(), unnamed: OnceLock::new(), pages: Mutex::default() })
     }
 
     /// What the link at `rect` on `page` (0-based), as the document's links have it, leads to.
     pub fn of_link(&self, page: usize, rect: [f32; 4], cancel: &CancelToken) -> Option<Preview> {
         // The same link read twice, one of them rounded to a hundredth of a point.
         let same = |r: &[f32; 4]| r.iter().zip(rect).all(|(a, b)| (a - b).abs() < 0.02);
-        let link = self.insp.links(page).ok()?.into_iter().find(|l| l.action.kind == "goto" && same(&l.rect))?;
+        let Some(insp) = &self.insp else {
+            // Until all of a book is laid out its pages' numbers move.
+            if !matches!(self.doc.pagination_state(), PaginationState::Exact) {
+                return None;
+            }
+            let (i, link) = self.doc.links(page).into_iter().enumerate().find(|(_, l)| same(&l.rect))?;
+            let LinkTarget::Page { page: to, top } = link.target else { return None };
+            return self.in_book(to, top, self.doc.note_preview(page, i).map(|n| n.text), cancel);
+        };
+        let link = insp.links(page).ok()?.into_iter().find(|l| l.action.kind == "goto" && same(&l.rect))?;
         self.of_dest(link.action.dest.as_ref()?, cancel)
     }
 
+    /// What a book has at `y` on `page`, where a chapter starts without one: a note of this text, or
+    /// what stands there.
+    fn in_book(&self, page: usize, y: Option<f32>, note: Option<String>, cancel: &CancelToken) -> Option<Preview> {
+        let read = self.read(page, cancel)?;
+        let drawn: Vec<Rect> = read.flow.blocks.iter().filter_map(|b| b.region).filter(|r| r.0 == page).map(|r| r.1).collect();
+        let y = y.or_else(|| drawn.iter().chain(read.lines.iter().filter(|l| l.page == page).map(|l| &l.rect)).map(|r| r.y0).min_by(f32::total_cmp))?;
+        let start = (page, None, y);
+        // Down the page and then over it: a book's page is one column, whatever stands indented.
+        let under = |l: &&(usize, &Line)| l.1.page > page || mid(&l.1.rect) > y - 1.0 && l.1.rect.y0 < y + NEAR;
+        let first = read.lines.iter().enumerate().filter(|l| under(&l)).min_by(|a, b| (a.1.page, a.1.rect.y0).partial_cmp(&(b.1.page, b.1.rect.y0)).unwrap_or(Ordering::Equal)).map(|(i, _)| i);
+        if let (Some(first), Some(note)) = (first, note) {
+            return read.note(first, &note);
+        }
+        let over = first.and_then(|i| read.lines.get(i)).filter(|l| l.page == page).map_or(f32::MAX, |l| l.rect.y0);
+        let figure = drawn.iter().any(|r| r.y1 > y && r.y0 < (y + NEAR).min(over));
+        figure.then(|| read.figure(start, None)).flatten().or_else(|| first.and_then(|i| read.item(i).or_else(|| read.passage(i))))
+    }
+
+    /// What `link`, one of this document's, leads to.
+    pub fn of(&self, link: &Link, cancel: &CancelToken) -> Option<Preview> {
+        match self.insp {
+            Some(_) => self.of_dest(link.action.dest.as_ref()?, cancel),
+            None => self.of_link(link.page.checked_sub(1)?, link.rect, cancel),
+        }
+    }
+
     /// What a destination of this document names.
-    pub fn of_dest(&self, dest: &Dest, cancel: &CancelToken) -> Option<Preview> {
+    fn of_dest(&self, dest: &Dest, cancel: &CancelToken) -> Option<Preview> {
         let page = dest.page?.checked_sub(1)?;
         let class = dest.name.as_deref().map(class_of);
         let class = class.as_deref();
@@ -196,7 +236,7 @@ impl Previews {
                 .named
                 .get_or_init(|| {
                     let mut by: BTreeMap<String, Vec<Start>> = BTreeMap::new();
-                    let mut all: Vec<_> = self.insp.named_dests().iter().filter_map(|(name, d)| Some((class_of(&String::from_utf8_lossy(name)), (d.page?.checked_sub(1)?, d.x, d.y?)))).collect();
+                    let mut all: Vec<_> = self.insp.iter().flat_map(Inspector::named_dests).filter_map(|(name, d)| Some((class_of(&String::from_utf8_lossy(name)), (d.page?.checked_sub(1)?, d.x, d.y?)))).collect();
                     all.sort_by(|a, b| a.1.0.cmp(&b.1.0).then(a.1.2.total_cmp(&b.1.2)));
                     for (class, start) in all {
                         by.entry(class).or_default().push(start);
@@ -208,7 +248,7 @@ impl Previews {
             None => Some(
                 self.unnamed
                     .get_or_init(|| {
-                        let links = (0..self.insp.page_count()).filter_map(|p| self.insp.links(p).ok()).flatten();
+                        let links = self.insp.iter().flat_map(|i| (0..i.page_count()).filter_map(|p| i.links(p).ok())).flatten();
                         let mut all: Vec<Start> = links.filter_map(|l| l.action.dest.filter(|d| d.name.is_none())).filter_map(|d| Some((d.page?.checked_sub(1)?, d.x, d.y?))).collect();
                         all.sort_by(|a, b| a.0.cmp(&b.0).then(a.2.total_cmp(&b.2)).then(a.1.partial_cmp(&b.1).unwrap_or(Ordering::Equal)));
                         all
@@ -341,11 +381,13 @@ impl Read {
     fn words(&self, lines: &[usize]) -> String {
         let mut out = String::new();
         for l in lines.iter().filter_map(|&i| self.lines.get(i)) {
-            let hyphenated = self.texts.iter().filter(|t| t.page == l.page).flat_map(|t| &t.lines).any(|t| t.hyphenated && t.chars.end == l.chars.end);
+            let page = self.texts.iter().filter(|t| t.page == l.page);
+            let hyphenated = page.clone().flat_map(|t| &t.lines).any(|t| t.hyphenated && t.chars.end == l.chars.end);
+            let broken = page.filter_map(|t| t.chars.get(l.chars.clone())?.last()).any(|c| c.c == '\u{ad}');
             out.push_str(self.text(l).replace('\n', " ").trim());
             if hyphenated && out.ends_with(['-', '\u{ad}', '‐']) {
                 out.pop();
-            } else {
+            } else if !broken {
                 out.push(' ');
             }
         }
@@ -646,6 +688,36 @@ impl Read {
             }
         }
         out
+    }
+
+    /// The paragraph that `first` starts when it has a number or a sign of its own: a note, or an
+    /// entry of a list, and nothing that follows it.
+    fn item(&self, first: usize) -> Option<Preview> {
+        static SIGN: LazyLock<Regex> = LazyLock::new(|| compile(r"^\s*(?:\[[^\]\s]{1,12}\]|\(?\d{1,4}[.)]?(?:\s|$)|[*†‡§¶]+)\s*"));
+        let head = self.lines.get(first)?;
+        let starts = first.checked_sub(1).and_then(|i| self.lines.get(i)).is_none_or(|l| l.block != head.block);
+        let heading = matches!(self.flow.blocks.get(head.block)?.block, Block::Heading { .. } | Block::Title(_));
+        let text = self.text(head);
+        let sign = SIGN.find(&text).filter(|_| starts && !heading)?;
+        // The sign can have a line of its own, which is read as a block.
+        let alone = sign.end() == text.len();
+        let last = head.block + usize::from(alone);
+        let n = self.lines.get(first..)?.iter().take(LONGEST).take_while(|l| l.block <= last).count();
+        Some(self.shown(Kind::Text, &(first..first + n).collect::<Vec<_>>()))
+    }
+
+    /// A book's note, from its first line on for as many letters as it has, over the page too.
+    fn note(&self, first: usize, text: &str) -> Option<Preview> {
+        let letters = |t: &str| t.chars().filter(|c| c.is_alphanumeric()).count();
+        let all = letters(text);
+        let mut got = 0;
+        let more = |l: &&Line| {
+            let on = got < all;
+            got += letters(&self.text(l));
+            on
+        };
+        let n = self.lines.get(first..)?.iter().take(LONGEST).take_while(more).count();
+        (n > 0).then(|| self.shown(Kind::Footnote, &(first..first + n).collect::<Vec<_>>()))
     }
 
     /// A footnote from its first line on: down the page to the next one's, whatever blocks the

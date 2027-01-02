@@ -300,7 +300,7 @@ pub fn links(a: &LinksArgs, g: &Global) -> Result<(), Fail> {
             all.extend(v?);
         }
         if g.json {
-            let links = crate::cmd::link_preview::with(input, all, a.preview, g)?;
+            let links = crate::cmd::link_preview::with(|| core.map_or_else(|| input.doc(), Ok), all, a.preview, g)?;
             return print_json(&LinksDoc { schema: schema("links"), file: input.name.clone(), count: links.len(), links });
         }
         for l in &all {

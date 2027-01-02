@@ -1,4 +1,4 @@
-//! What a book's formulas read as (spec 6).
+//! What a book's formulas read as, and what its links lead to (spec 6).
 
 use crate::common::*;
 use std::process::Command;
@@ -18,4 +18,18 @@ fn a_formula_in_a_book_can_be_read() {
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let text = String::from_utf8(out.stdout).unwrap();
     assert_eq!(text.split_whitespace().collect::<Vec<_>>().join(" "), "∑i=1n xi = 1/(2a) A = [1, 0; 0, 1] x = y = 2 the words");
+}
+
+/// A note is shown whole and alone, over two paragraphs where it has them, whether its book marks it
+/// as one or only links to it. Hardly any book does mark them.
+#[test]
+fn a_note_in_a_book_is_shown_whole() {
+    let dir = tmp("book-note");
+    let body = "<p>Said here<a epub:type=\"noteref\" href=\"#a\">1</a> and there<a href=\"#b\">[2]</a>.</p>\
+        <aside id=\"a\" epub:type=\"footnote\"><p>1. The first note.</p><p>Its second paragraph.</p></aside>\
+        <p id=\"b\">[2] The second note.</p><p>Words that are in no note.</p>";
+    let path = book(&dir, "n.epub", "<dc:title>n</dc:title>", body);
+    let shown = json(&["links", path.to_str().unwrap(), "--preview"]);
+    let texts: Vec<&str> = shown["links"].as_array().unwrap().iter().map(|l| l["preview"]["text"].as_str().unwrap()).collect();
+    assert_eq!(texts, ["1. The first note. Its second paragraph.", "[2] The second note."]);
 }
