@@ -56,7 +56,9 @@ fn is_relation(node: Node<'_, '_>) -> bool {
 
 /// The whole of its formula is `node`.
 fn is_alone(node: Node<'_, '_>) -> bool {
-    node.ancestors().skip(1).take_while(|a| a.is_element() && (ROWS.contains(&local_tag(*a).as_str()) || local_tag(*a) == "semantics")).all(|a| local_tag(a) == "semantics" || math_child_nodes(a).len() == 1)
+    // Two children are enough to know: counting all of them for each of 60,000 tables in one row took 25 s.
+    let holds_one = |a: Node<'_, '_>| a.children().filter(|c| c.is_element() || c.text().is_some_and(|t| c.is_text() && !t.trim().is_empty())).take(2).count() == 1;
+    node.ancestors().skip(1).take_while(|a| a.is_element() && (ROWS.contains(&local_tag(*a).as_str()) || local_tag(*a) == "semantics")).all(|a| local_tag(a) == "semantics" || holds_one(a))
 }
 
 /// A sum, an integral, a limit, with what it goes from and to.
