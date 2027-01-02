@@ -61,6 +61,10 @@ pub trait PaperReader {
     /// now and written back (spec 5): the new file may set the text elsewhere. What can't be found
     /// keeps its place and is marked unlocated.
     fn relocate(&self, dir: &Path) -> Result<Relocated>;
+
+    /// The marks of the item in `dir` that waited for the book `name`, which is there now, put on their
+    /// words (`annotate::wait_for`).
+    fn place_in_book(&self, dir: &Path, name: &str) -> Result<()>;
 }
 
 /// The services ingest works through.

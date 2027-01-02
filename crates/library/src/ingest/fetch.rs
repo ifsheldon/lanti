@@ -9,7 +9,7 @@ use super::version::pinned;
 use crate::hidden;
 use crate::lock::{self, LockEntry};
 use crate::net::{Address, DownloadOptions};
-use crate::{Error, ErrorKind, FileKind, Item, Result, item, tree};
+use crate::{Error, ErrorKind, FileKind, Item, Result, annotate, item, tree};
 use std::path::PathBuf;
 
 /// The largest tracked asset fetched (a talk's video); an attachment is capped at
@@ -100,7 +100,14 @@ impl Ingest<'_> {
             return Err(Error::new(ErrorKind::InvalidArgument, format!("{name} isn't inside its item's folder (a symlink?)")).at(&target));
         }
         if hash_recorded { put_listed(&held.item, &tmp, name, &l) } else { tree::into_place(&tmp, &target) }?;
-        self.read_again(held.pos);
+        let (dir, pos) = (dir.to_path_buf(), held.pos);
+        // Finding them takes the item for itself.
+        drop(held);
+        if item::read_annotations(&dir).is_ok_and(|f| f.is_some_and(|f| annotate::wait_for(&f, name))) {
+            // One that isn't found keeps what is needed to look for it again; the file is there.
+            let _not_found = self.services.reader.place_in_book(&dir, name);
+        }
+        self.read_again(pos);
         Ok(Fetched { path: target, bytes: got.bytes, hash, hash_recorded })
     }
 }

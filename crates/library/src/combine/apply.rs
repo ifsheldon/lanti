@@ -4,6 +4,7 @@ use super::files::{Plan, links_to};
 use super::stamps_of;
 use crate::delete::Trash;
 use crate::guard::{self, Projects};
+use crate::ingest::PaperReader;
 use crate::kept::{Kept, Of};
 use crate::link::{self, LINK_FILE, Unlinked};
 use crate::project::Project;
@@ -69,11 +70,15 @@ pub struct Finished {
 impl Plan {
     /// Do it, on the project as it is now. An error when it couldn't be done, and then nothing is:
     /// `Changed` when one of the items isn't as it was.
-    pub fn apply(&self) -> Result<Merged> {
+    pub fn apply(&self, reader: &dyn PaperReader) -> Result<Merged> {
         // The copies first, with no one kept waiting: whether an item changed meanwhile is looked at
         // when it is set aside.
         let stage = hidden::folder(&self.refs, self.dir.parent().unwrap_or(&self.refs))?;
         self.build(&stage)?;
+        for book in &self.waiting {
+            // One that isn't found keeps what is needed to look for it again: no reason not to merge.
+            let _not_found = reader.place_in_book(&stage, book);
+        }
         let held = guard::projects([self.project.root.as_path()])?;
         let now = scan::folders(&self.project);
         let dirs: Vec<&Path> = self.of.iter().map(|(d, ..)| d.as_path()).collect();

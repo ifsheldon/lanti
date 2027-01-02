@@ -72,7 +72,12 @@ pub(super) fn complete(run: &Run, job: &MoreJob, out: &mut Outcome) -> Result<()
     let was = lock.to_string();
     for c in &mut came {
         let name = &c.job.name;
-        if !move_in(&held, &stage, name, out)? && lock::hash_file(&dir.join(name)).ok() != c.hash {
+        // The item has it, byte for byte: it was merged with one that did.
+        let had = c.job.places().count() == 1 && lock.entries().iter().any(|e| e.name != *name && e.hash == c.hash && dir.join(&e.name).is_file());
+        if had {
+            c.hash = None;
+            c.left.clear();
+        } else if !move_in(&held, &stage, name, out)? && lock::hash_file(&dir.join(name)).ok() != c.hash {
             // Put there by the person since, who has the file they want.
             c.hash = None;
             c.left.clear();

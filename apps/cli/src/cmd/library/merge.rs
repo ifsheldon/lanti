@@ -96,7 +96,7 @@ pub fn run(a: &MergeArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let (originals, bad) = if a.dry_run {
         (originals, Vec::new())
     } else {
-        let merged = plan.apply().map_err(fail)?;
+        let merged = plan.apply(&lanti_library_pdf::Engine).map_err(fail)?;
         let bad = bad_links(&p.root, &merged.unlinked);
         let done = merged.finish(&lanti_trash::Trash).map_err(fail)?;
         let kept = super::store::Remember::default();

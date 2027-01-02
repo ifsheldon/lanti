@@ -104,7 +104,7 @@ fn two_items_become_one_and_two_again() {
     assert_eq!(choice.shown("entrysubtype"), "");
     choice.key = 0;
 
-    let merged = combine::plan(&p, &sources, &choice).unwrap().apply().unwrap();
+    let merged = combine::plan(&p, &sources, &choice).unwrap().apply(&lanti_library_pdf::Engine).unwrap();
     assert!(merged.unlinked.is_empty(), "{:?}", merged.unlinked);
     let one = dir.join("refs/reading/pre2018");
     let bib = read(one.join("ref.bib"));
@@ -133,7 +133,7 @@ fn two_items_become_one_and_two_again() {
     assert!(!bin.0.exists());
 
     // Also when it and what it is related to were renamed since.
-    let mut merged = combine::plan(&p, &sources, &choice).unwrap().apply().unwrap();
+    let mut merged = combine::plan(&p, &sources, &choice).unwrap().apply(&lanti_library_pdf::Engine).unwrap();
     // The app tells it of all that moves, of its own originals too.
     merged.follow(&merged.moved());
     for (from, to) in [("refs/other2020", "z1"), ("refs/reading/pre2018", "z2"), ("refs/z1", "other2020")] {
@@ -146,7 +146,7 @@ fn two_items_become_one_and_two_again() {
     std::fs::remove_dir_all(&bin.0).unwrap();
 
     // With a trash that takes nothing, nothing is merged.
-    let again = || combine::plan(&p, &combine::read(&p, &[dir.join("refs/nlp/pre2018"), dir.join("refs/reading/bert2019")]).unwrap(), &choice).unwrap().apply().unwrap();
+    let again = || combine::plan(&p, &combine::read(&p, &[dir.join("refs/nlp/pre2018"), dir.join("refs/reading/bert2019")]).unwrap(), &choice).unwrap().apply(&lanti_library_pdf::Engine).unwrap();
     assert_eq!(again().finish(&Bin(bin.0.clone(), true)).unwrap_err().kind, ErrorKind::Trash);
     assert_eq!(differ(&snapshot(&dir), &before), none);
 
@@ -166,7 +166,7 @@ fn two_items_become_one_and_two_again() {
     let plan = combine::plan(&p, &sources, &combine::suggest(&sources)).unwrap();
     std::fs::write(one.join("ref.bib"), format!("{bib}% more\n")).unwrap();
     let now = snapshot(&dir);
-    assert_eq!(plan.apply().unwrap_err().kind, ErrorKind::Changed);
+    assert_eq!(plan.apply(&lanti_library_pdf::Engine).unwrap_err().kind, ErrorKind::Changed);
     assert_eq!(differ(&snapshot(&dir), &now), none);
 }
 
@@ -188,7 +188,7 @@ fn a_merge_keeps_what_was_only_pointed_at() {
     let sources = combine::read(&p, &[dir.join("refs/proc1"), dir.join("refs/proc2")]).unwrap();
     let mut choice = combine::suggest(&sources);
     (choice.base, choice.key) = (0, 0);
-    let _merged = combine::plan(&p, &sources, &choice).unwrap().apply().unwrap();
+    let _merged = combine::plan(&p, &sources, &choice).unwrap().apply(&lanti_library_pdf::Engine).unwrap();
     let one = dir.join("refs/proc1");
     let lock = read(one.join("lock.toml"));
     assert!(lock.contains("name = \"supplement.pdf\"\nurl = \"https://example.org/s.pdf\""), "{lock}");
@@ -232,7 +232,7 @@ fn copies_of_one_pdf_are_one_after_a_merge() {
     let sources = combine::read(&p, &[dir.join("refs/one"), dir.join("refs/two")]).unwrap();
     let mut choice = combine::suggest(&sources);
     (choice.base, choice.key, choice.pdf) = (0, 0, Some(1));
-    let _merged = combine::plan(&p, &sources, &choice).unwrap().apply().unwrap();
+    let _merged = combine::plan(&p, &sources, &choice).unwrap().apply(&lanti_library_pdf::Engine).unwrap();
     let one = dir.join("refs/one");
     assert_eq!(snapshot(&one).into_keys().collect::<Vec<_>>(), ["annotation.jsonc", "lock.toml", "metadata.toml", "one.pdf", "ref.bib"]);
     let listed = read(one.join("lock.toml"));
@@ -254,7 +254,26 @@ fn a_mark_both_have_in_a_book_is_there_once() {
     let p = open(&dir);
     let sources = combine::read(&p, &[dir.join("refs/one"), dir.join("refs/two")]).unwrap();
     let choice = combine::suggest(&sources);
-    let _merged = combine::plan(&p, &sources, &choice).unwrap().apply().unwrap();
+    let _merged = combine::plan(&p, &sources, &choice).unwrap().apply(&lanti_library_pdf::Engine).unwrap();
     let notes = read(dir.join("refs/one/annotation.jsonc"));
     assert_eq!(["[3, 8]", "[10, 15]", "[20, 24]", "[30, 34]"].map(|at| notes.matches(at).count()), [1, 2, 1, 1], "{notes}");
+}
+
+/// What opens of a book and its PDF made one is the PDF, whichever item's file was chosen: how far either
+/// was read is kept by it. And a file still to come from Zotero isn't the other item's of the same name.
+#[test]
+fn a_merge_goes_by_the_pdf_and_waits_for_the_right_file() {
+    let (dir, _root) = project("merge-kinds");
+    let (added, files) = ("added = \"2026-01-01T00:00:00Z\"\nzotero = [\"zotero://select/library/items/", ["book.epub", "paper.pdf"]);
+    put(&dir, "refs/book", &[("ref.bib", "@book{book,\n  title = {One},\n}\n"), ("metadata.toml", &format!("{added}AAAA1111\"]\n")), ("lock.toml", &lock(&[(files[0], "a book"), ("supplement.epub", "its own")])), (files[0], "a book"), ("supplement.epub", "its own")]);
+    put(&dir, "refs/paper", &[("ref.bib", "@book{paper,\n  title = {One},\n}\n"), ("metadata.toml", &format!("{added}BBBB2222\"]\nzotero-left = {{ CCCC3333 = \"supplement.epub\" }}\n")), ("lock.toml", &lock(&[(files[1], "a paper")])), (files[1], "a paper")]);
+    let p = open(&dir);
+    let sources = combine::read(&p, &[dir.join("refs/book"), dir.join("refs/paper")]).unwrap();
+    let mut choice = combine::suggest(&sources);
+    (choice.base, choice.key, choice.pdf) = (0, 0, Some(0));
+    let plan = combine::plan(&p, &sources, &choice).unwrap();
+    assert_eq!(plan.pdf, Some(format!("blake3:{}", blake3::hash(b"a paper").to_hex())));
+    let _merged = plan.apply(&lanti_library_pdf::Engine).unwrap();
+    let about = read(dir.join("refs/book/metadata.toml"));
+    assert!(about.contains("CCCC3333 = \"supplement-2.epub\""), "{about}");
 }

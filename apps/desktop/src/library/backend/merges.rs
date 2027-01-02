@@ -51,7 +51,7 @@ impl Merge {
     pub fn run(&self) -> Result<Box<One>, Error> {
         let project = Project::open(&self.root, crate::brand::PROJECT_FILE)?;
         let plan = combine::plan(&project, &self.sources, &self.choice)?;
-        let merged = plan.apply()?;
+        let merged = plan.apply(super::platform::reader())?;
         Ok(Box::new(One { merged, read: plan.read, pdf: plan.pdf, as_far: None }))
     }
 }

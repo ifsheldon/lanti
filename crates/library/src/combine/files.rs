@@ -38,6 +38,8 @@ pub struct Plan {
     pub(super) copies: Vec<(PathBuf, String)>,
     /// Its own files: name and text.
     pub(super) writes: Vec<(&'static str, String)>,
+    /// The books that marks waited for and have now.
+    pub(super) waiting: Vec<String>,
     /// What each item's files are called in the one's folder. Two items' copies of one file are one.
     pub files: Vec<PlannedFile>,
     /// What isn't copied, only in the originals: links and what else isn't a file.
@@ -365,8 +367,14 @@ impl<'a> Making<'a> {
                         None if kept.iter().any(|k| k.name == own) || left.values().any(|n| *n == name) => self.names.free(&[&was]),
                         _ => name,
                     }
+                } else if let Some(now) = self.named.now(*i, &name) {
+                    now
                 } else {
-                    self.named.now(*i, &name).unwrap_or(name)
+                    // Another's file by that name isn't the one that is still to come.
+                    if self.is_anothers(*i, &name) {
+                        self.names.take(&name);
+                    }
+                    self.names.free(&[&name])
                 };
                 left.entry(k).or_insert(name);
             }
@@ -384,7 +392,7 @@ impl<'a> Making<'a> {
 
     /// `annotation.jsonc` of the one: every item's marks, on what their files are called now. A mark
     /// that is there already, drawn alike with the same words, isn't there twice.
-    fn annotations(&self) -> Result<Option<String>> {
+    fn annotations(&self) -> Result<Option<AnnotationFile>> {
         let mut out: Option<AnnotationFile> = None;
         let seed = annotate::id_seed();
         let mut n = 0;
@@ -422,7 +430,7 @@ impl<'a> Making<'a> {
                 all.hide(now, &hidden);
             }
         }
-        Ok(out.map(|a| a.to_string()))
+        Ok(out)
     }
 }
 
@@ -483,7 +491,9 @@ pub(super) fn plan(project: &Project, sources: &[Source], choice: &Choice) -> Re
     let skipped = making.nested()?;
     let mut writes = vec![(BIB_FILE, item::bib_text(&base.text, &entry)), (METADATA_FILE, making.metadata(&kept)?)];
     writes.extend(making.lock()?.map(|t| (LOCK_FILE, t)));
-    writes.extend(making.annotations()?.map(|t| (ANNOTATION_FILE, t)));
+    let marks = making.annotations()?;
+    let waiting = marks.iter().flat_map(|m| kept.iter().filter(|k| k.on_disk && annotate::wait_for(m, &k.name))).map(|k| k.name.clone()).collect();
+    writes.extend(marks.map(|m| (ANNOTATION_FILE, m.to_string())));
     let refs = project.refs_dirs().into_iter().map(|(_, r)| r).find(|r| base.item.dir.starts_with(r)).unwrap_or_else(|| base.item.dir.clone());
     let dirs: Vec<&Path> = sources.iter().map(|s| s.item.dir.as_path()).collect();
     let links = scan::folders(project).links;
@@ -496,16 +506,25 @@ pub(super) fn plan(project: &Project, sources: &[Source], choice: &Choice) -> Re
         base: choice.base,
         dir: base.item.dir.with_file_name(&key),
         refs,
-        key,
         entry,
         collections: collections_of(sources, &to_them, choice.base),
         copies: making.copies,
         writes,
+        waiting,
         files,
         skipped,
         read: sources.iter().filter_map(|s| Some(MainPdf { hash: s.item.main_hash()?.to_string(), added: s.item.added.as_deref().and_then(time::parse_utc) })).collect(),
-        pdf: choice.pdf.and_then(|i| sources.get(i)?.item.main_hash().map(str::to_string)),
+        pdf: main_of_these(&kept, &key).and_then(|k| k.hash.clone()),
+        key,
     })
+}
+
+/// What opens of an item with these attachments and this key, as [`item::Item::main_attachment`] has it:
+/// not always the chosen one, for a PDF is before a book.
+fn main_of_these<'a>(kept: &'a [Kept], key: &str) -> Option<&'a Kept> {
+    let of = |kind: FileKind| kept.iter().filter(move |k| FileKind::of_name(&k.name) == Some(kind));
+    let here = FileKind::ALL.into_iter().filter(|k| of(*k).any(|f| f.on_disk));
+    here.chain(FileKind::ALL).find_map(|kind| of(kind).min_by_key(|k| (k.name != format!("{key}.{}", kind.ext()), &k.name)))
 }
 
 /// Those of `links` that lead to one of the items in the folders `dirs`.

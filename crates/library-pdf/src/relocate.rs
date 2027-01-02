@@ -189,6 +189,18 @@ fn relocate_in_book(text: &BookText, file: &mut AnnotationFile, path: &Path, att
     out
 }
 
+/// The marks of the item in `dir` on its book `name` alone, and written: those that came without it
+/// have only the place another program gives them.
+pub fn place_in_book(dir: &Path, name: &str) -> Result<(), Error> {
+    annotate::locked(dir, |file| {
+        let doc = book_marks::settled(ocr::open(dir, name, None)?)?;
+        if book_marks::by_text(&doc) {
+            relocate_in_book(&BookText::of(&doc), file, &dir.join(name), name);
+        }
+        Ok(())
+    })
+}
+
 /// What [`relocate_item`] did to one item.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ItemRelocation {

@@ -74,4 +74,8 @@ impl PaperReader for Engine {
     fn relocate(&self, dir: &Path) -> lanti_library::Result<Relocated> {
         relocate::relocate_item(dir, None, Run::Real).map(relocate::ItemRelocation::counts)
     }
+
+    fn place_in_book(&self, dir: &Path, name: &str) -> lanti_library::Result<()> {
+        relocate::place_in_book(dir, name)
+    }
 }

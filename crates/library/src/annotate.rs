@@ -205,6 +205,12 @@ pub fn locked<T>(item_dir: &Path, f: impl FnOnce(&mut AnnotationFile) -> Result<
     with_file(item_dir, Run::Real, f)
 }
 
+/// Whether marks on the attachment `name` came without it, with only the place another program gives
+/// them in a book: [`crate::ingest::PaperReader::place_in_book`] finds the words when it is there.
+pub(crate) fn wait_for(file: &AnnotationFile, name: &str) -> bool {
+    file.annotations.iter().any(|a| a.file() == Some(name) && a.unlocated() && a.get("cfi").is_some())
+}
+
 /// [`locked`], or a dry run of it, which reads under the lock too and writes nothing.
 pub(crate) fn with_file<T>(item_dir: &Path, run: Run, f: impl FnOnce(&mut AnnotationFile) -> Result<T>) -> Result<T> {
     let _lock = crate::guard::item(item_dir)?;
