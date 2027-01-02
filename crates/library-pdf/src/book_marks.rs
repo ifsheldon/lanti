@@ -99,18 +99,21 @@ pub(crate) fn counts(c: char) -> bool {
     !c.is_whitespace() && !matches!(c, '-' | '\u{AD}' | '\u{2010}' | '\u{2011}')
 }
 
+/// Characters as [`Plain`] has them, but for capitals.
+fn plain(text: impl Iterator<Item = char>) -> impl Iterator<Item = char> {
+    text.nfkd().filter_map(|c| match c {
+        '\u{2018}'..='\u{201B}' => Some('\''),
+        '\u{201C}'..='\u{201F}' => Some('"'),
+        '\u{2012}'..='\u{2015}' | '\u{2212}' | '\u{200B}'..='\u{200F}' | '\u{2060}' | '\u{FEFF}' => None,
+        c => Some(c).filter(|c| counts(*c)),
+    })
+}
+
 impl Plain {
     fn of(text: impl Iterator<Item = char>) -> Plain {
         let mut out = Plain::default();
         for (i, c) in text.enumerate() {
-            for c in c.to_lowercase().nfkd() {
-                let c = match c {
-                    '\u{2018}'..='\u{201B}' => '\'',
-                    '\u{201C}'..='\u{201F}' => '"',
-                    '\u{2012}'..='\u{2015}' | '\u{2212}' | '\u{200B}'..='\u{200F}' | '\u{2060}' | '\u{FEFF}' => continue,
-                    c if !counts(c) => continue,
-                    c => c,
-                };
+            for c in plain(c.to_lowercase()) {
                 out.chars.push(c);
                 out.of.push(i);
             }

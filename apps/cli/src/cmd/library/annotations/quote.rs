@@ -25,7 +25,8 @@ pub struct QuoteArgs {
     #[arg(value_name = "@KEY")]
     pub item: Option<String>,
     /// The text to mark, as it reads on the page: whitespace and a word hyphenated across lines
-    /// needn't match, letters, case and accents must. It must match exactly one place.
+    /// needn't match, letters, case and accents must. It must match exactly one place. In a book, whose
+    /// style can set words in capitals, case only tells places apart.
     #[arg(long, value_name = "TEXT")]
     pub quote: Option<String>,
     /// Look on this page only (1-based); the whole document by default. A book's (EPUB) pages are
@@ -149,8 +150,9 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
             print_json(&LibAnnotateDoc { written: false, ..doc_of(&[]) })?;
         }
         if found.is_empty() {
+            let case = if book.is_some() { "letters" } else { "letters, case" };
             return Err(Fail::of(Own::QuoteNotFound, format!("the quote isn't {where_}")).hint(format!(
-                "letters, case and accents must match the page's text (whitespace and line-break hyphens needn't): `{BIN} search @{} TEXT` shows what it has",
+                "{case} and accents must match the page's text (whitespace and line-break hyphens needn't): `{BIN} search @{} TEXT` shows what it has",
                 r.item.key
             )));
         }
