@@ -30,6 +30,8 @@ pub struct TextAnnotation {
     /// `#rrggbb` or a name (`color::parse`); written as the first.
     pub color: String,
     pub quads: Vec<[f64; 8]>,
+    /// Which way each runs, in quarter turns clockwise; none when all are upright.
+    pub turns: Vec<u8>,
     pub passage: Passage,
     pub comment: Option<String>,
     /// Who made it; `None` leaves the field out (spec 5.1: never filled in for the caller).
@@ -61,14 +63,27 @@ pub fn rect_json(r: [f64; 4]) -> Json {
     Json::Arr(r.iter().map(|v| num(*v)).collect())
 }
 
-/// Set an annotation's place: a note's `rect`, any other kind's `quads`.
-pub fn set_place(a: &mut Annotation, quads: &[[f64; 8]]) {
+/// A record's `turn` from the quarter turns of its lines ([`look::turns`]): one number for all of
+/// them, or one for each when they differ; none when all are upright.
+pub fn turn_json(turns: &[u8]) -> Option<Json> {
+    let degrees = |t: &u8| Json::num(u32::from(t % 4) * 90);
+    let first = turns.first()?;
+    if turns.iter().any(|t| t != first) { Some(Json::Arr(turns.iter().map(degrees).collect())) } else { (first % 4 != 0).then(|| degrees(first)) }
+}
+
+/// Set an annotation's place: a note's `rect`, any other kind's `quads`, whose text runs as `turns`
+/// say.
+pub fn set_place(a: &mut Annotation, quads: &[[f64; 8]], turns: &[u8]) {
+    a.unset("turn");
     if a.kind() == Some(MarkKind::Note) {
         if let Some(r) = bounds(quads) {
             a.set("rect", rect_json(r));
         }
     } else {
         a.set("quads", quads_json(quads));
+        if let Some(t) = turn_json(turns) {
+            a.set("turn", t);
+        }
     }
 }
 
@@ -107,7 +122,7 @@ impl TextAnnotation {
         a.set("page", Json::num(self.page));
         a.set_kind(self.kind);
         a.set("color", Json::Str(color_of(&self.color, self.kind).unwrap_or_else(|_| self.color.clone())));
-        set_place(&mut a, &self.quads);
+        set_place(&mut a, &self.quads, &self.turns);
         look::set_quote(&mut a, self.passage.clone());
         if let Some(c) = &self.comment {
             a.set("comment", Json::Str(c.clone()));

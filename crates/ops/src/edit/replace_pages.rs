@@ -514,6 +514,7 @@ pub fn apply_replace_pages_at(doc: &mut EditDoc, source: usize, mappings: &[(usi
             {
                 ad.set("InkList", mapped);
             }
+            super::turned::carried(&mut ad, cp.g_new.rotate - cp.g_old.rotate);
             ad.remove(b"Popup");
             ad.remove(b"Parent");
             ad.set("P", Obj::Ref(cp.new_ref));

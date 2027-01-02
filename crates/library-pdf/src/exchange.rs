@@ -1,7 +1,7 @@
 //! Marks between an item and a PDF: the pages' own and the XFDF a PDF of ours carries brought into
 //! an annotation file, and an annotation file's drawn on a copy to send (spec 5.2).
 
-use crate::markup::{Layer, text_at};
+use crate::markup::{Layer, set_turn, text_at};
 use crate::own::{Mark, Own, read};
 use crate::space::PageSpace;
 use crate::{ocr, of_engine};
@@ -39,8 +39,12 @@ fn fill_quotes(doc: &Document, marks: &mut Vec<Annotation>) -> usize {
     for a in marks.iter_mut().filter(|a| a.get("quote").is_none() && a.get("quads").is_some()) {
         let Some(page) = a.page().and_then(|p| usize::try_from(p).ok()).and_then(|p| p.checked_sub(1)) else { continue };
         let Some(tp) = pages.entry(page).or_insert_with(|| doc.text_page(page).ok()) else { continue };
-        if let Some(p) = text_at(tp, &PageSpace::of(doc, page), &look::lists(a, "quads")) {
+        let space = PageSpace::of(doc, page);
+        if let Some(p) = text_at(tp, &space, &look::lists(a, "quads")) {
             look::set_quote(a, p);
+        }
+        if a.get("turn").is_none() {
+            set_turn(a, tp, &space);
         }
     }
     before - marks.len()

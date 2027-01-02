@@ -440,6 +440,36 @@ fn annotate_add_on_an_item_goes_to_its_annotation_file() {
     assert_eq!(sha(&dir.join("k.pdf")), before);
 }
 
+/// On a page its PDF shows sideways, a mark's record says which way its words run, and what is made
+/// of it is along them: the underline was a thick bar across the line's end (spec 5.1, `turn`).
+#[test]
+fn a_mark_on_a_sideways_page_says_which_way_its_words_run() {
+    let (p, root, dir) = item("turned");
+    let mut doc = Document::load(dir.join("k.pdf")).unwrap();
+    let first = doc.page_iter().next().unwrap();
+    doc.get_dictionary_mut(first).unwrap().set("Rotate", 90);
+    doc.save(dir.join("k.pdf")).unwrap();
+    json_in(&p, &root, &["annotate", "@k", "--quote", "lazy dog", "--page", "1", "--kind", "underline"]);
+    // As shown, the line "over the lazy dog today" is a column 660 points down from user space's top.
+    json_in(&p, &root, &["annotate", "add", "@k", "-p", "1", "--type", "strike", "--box", "655,70,20,60"]);
+    json_in(&p, &root, &["annotate", "@k", "--quote", "another lazy dog", "--kind", "underline"]);
+    let recs = records(&dir);
+    let turns: Vec<_> = recs.iter().map(|r| (r["page"].as_u64(), r.get("turn").and_then(Value::as_u64))).collect();
+    assert_eq!(turns, [(Some(1), Some(90)), (Some(1), Some(90)), (Some(2), None)], "{recs:#?}");
+
+    let out = p.parent().unwrap().join("annot-turned-out.pdf");
+    json_in(&p, &root, &["lib", "export", "k", "--pdf", "-o", out.to_str().unwrap()]);
+    let sent = Document::load(&out).unwrap();
+    for (page, _) in sent.page_iter().zip(0..2) {
+        for a in sent.get_page_annotations(page).unwrap().iter().filter(|a| a.get(b"Subtype").and_then(Object::as_name).is_ok_and(|n| n != b"Highlight")) {
+            // From its words' top left to their top right, then the bottom: across in user space.
+            let q: Vec<f32> = a.get(b"QuadPoints").and_then(Object::as_array).unwrap().iter().map(|v| v.as_float().unwrap()).collect();
+            assert!(q[2] - q[0] > 30.0 && (q[3] - q[1]).abs() < 0.1 && q[1] - q[5] > 5.0, "{q:?}");
+        }
+    }
+    std::fs::remove_file(&out).unwrap();
+}
+
 #[test]
 fn annotate_edit_move_delete_change_the_files_record_by_its_id() {
     let (p, root, dir) = item("edit");

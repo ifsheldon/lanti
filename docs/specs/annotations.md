@@ -73,7 +73,7 @@
 
 字段和写法：
 
-- 一条标注里字段的顺序固定：`id`、`name`、`file`、`page`、`kind`、`color`、`opacity`、`width`、`dash`、`fill`、`border`、`size`、`font`、`align`、`fit`、`rect`、`quads`、`ink`、`pressure`、`line`、`ends`、`points`、`measure`、`quote`、`before`、`after`、`comment`、`subject`、`status`、`by`、`created`、`modified`、`unlocated`，然后是不认识的字段，按名字排。
+- 一条标注里字段的顺序固定：`id`、`name`、`file`、`page`、`kind`、`color`、`opacity`、`width`、`dash`、`fill`、`border`、`size`、`font`、`align`、`fit`、`rect`、`quads`、`turn`、`ink`、`pressure`、`line`、`ends`、`points`、`measure`、`quote`、`before`、`after`、`comment`、`subject`、`status`、`by`、`created`、`modified`、`unlocated`，然后是不认识的字段，按名字排。
 - 位置五选一：`quads`（文字上的标注）、`ink`（手写）、`line`（直线的两个端点）、`points`（多边形和折线的各个角）、`rect`（其余的）。
 - 排序里“页面上的位置”指从上到下、再从左到右，最后按 `id`。
 - 找不到位置的标注带 `"unlocated": true`。
@@ -97,6 +97,9 @@
   - 手写文件时也可以写名字：`yellow`、`green`、`blue`、`purple`、`red`、`black`、`orange`、`pink`。读的时候按标注种类取深浅，改到那一条时才换成 `#rrggbb`。
   - 理由：名字表达不了别的软件画的颜色，用户自己选的颜色也存不下。
 - `quads` 里一行文字一个四边形，八个数，顺序是左下、右下、左上、右上。数字最多两位小数。
+- `turn` 是字的方向：从“附件自己显示这一页时是正的”算起，顺时针 90、180 或 270 度。正的不写。各行方向不同时写成一列，和 `quads` 一一对应。文字上的标注和文本框才有。
+  - 用户在应用里把页面转了，`turn` 不变，画的时候加上转过的角度。
+  - 理由：只记每一行的框，看不出框里的字朝哪边。横着的页面上，下划线会画成横在行尾的一块，文本框会按窄的那一边折行。
 - `id` 一般是四个小写字母或数字，不全是数字，在文件里唯一。导入的标注，编号已经是四到八个这样的字符时直接用它。
 - `name` 是从别处带进来的标注原来的编号，只在它不能直接当 `id` 用时才写。再导入一次时靠它认出是同一条。
 - `before` 和 `after` 各取同一页上 32 个字符，换行算作空格。

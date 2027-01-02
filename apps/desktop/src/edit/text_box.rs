@@ -18,6 +18,7 @@ use reader_i18n::t;
 use reader_core::{CancelToken, PageTheme, PixelRect, RenderRequest};
 use reader_ops::edit::{FontSpec, Op};
 use reader_ops::edit::annots::{self, Markup, Shape, TextBoxPreview};
+use reader_ops::edit::turned::{page_rect, to_page, upright_point, upright_rect};
 use reader_ops::pdf::Ref;
 use rune::shape::Shape as Drawn;
 use rune::{Color, El, TextEdit, Tx, canvas, el, text_input};
@@ -25,8 +26,6 @@ use rune_kit::Kit;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-/// Room kept between a box that grows and the page's right edge, in points.
-const EDGE: f64 = 8.0;
 /// Space between a box's edge and its text (`annots::TEXT_PAD`), in points.
 const PAD: f64 = 2.0;
 /// The most characters typed on a page: a page full of the smallest print has as many, and each is
@@ -48,6 +47,9 @@ pub struct Open {
     pub annot: Option<Ref>,
     /// Where it is: its top-left, and the width its text wraps at.
     pub rect: [f64; 4],
+    /// Which way its text runs on the page (`Markup::turns`): it is typed in upright
+    /// (`turned::typed_at`).
+    turn: u8,
     pub size: f64,
     pub color: [f64; 3],
     pub font: Option<FontSpec>,
@@ -110,9 +112,9 @@ impl Drop for Under {
     }
 }
 
-/// What a box is drawn for: its text, rectangle, size, whether it fits its rectangle, font and colour
-/// (as bits) and the pixels per point.
-type Key = (PageTheme, String, [u64; 4], u64, bool, Option<FontSpec>, [u64; 3], u32, u32);
+/// What a box is drawn for: its text, rectangle, which way it runs, size, whether it fits its
+/// rectangle, font and colour (as bits) and the pixels per point.
+type Key = (PageTheme, String, [u64; 4], u8, u64, bool, Option<FontSpec>, [u64; 3], u32, u32);
 
 /// A box's text as drawn: the preview, and its glyphs as pixels (by the renderer's own
 /// rasteriser, as the page's tiles are drawn) on nothing, at `origin` (view points on the page),
@@ -143,14 +145,14 @@ pub fn set_size(text: &str, rect: [f64; 4], size: f64, fit: bool, font: Option<&
     if fit { annots::text_box_fit_with_font(text, rect, size, font).unwrap_or(size) } else { size }
 }
 
-/// `text` set in a box at `rect`, `size` points (or less, to `fit` it), in `color`, drawn for zoom
-/// `z`. Keep the field editable even when its font or a character is unavailable.
+/// `text` set in a box at `rect`, running `turn`, `size` points (or less, to `fit` it), in `color`,
+/// drawn for zoom `z`. Keep the field editable even when its font or a character is unavailable.
 #[allow(clippy::too_many_arguments)]
-pub fn shown(s: &App, text: &str, rect: [f64; 4], size: f64, fit: bool, font: Option<&FontSpec>, color: [f64; 3], z: f32) -> Option<Rc<Shown>> {
+pub fn shown(s: &App, text: &str, rect: [f64; 4], turn: u8, size: f64, fit: bool, font: Option<&FontSpec>, color: [f64; 3], z: f32) -> Option<Rc<Shown>> {
     let ds = s.scale;
     let px = z * ds;
     let theme = s.tab().map(|t| t.view.page_theme).unwrap_or_default();
-    let key: Key = (theme, text.to_string(), rect.map(f64::to_bits), size.to_bits(), fit, font.cloned(), color.map(f64::to_bits), px.to_bits(), ds.to_bits());
+    let key: Key = (theme, text.to_string(), rect.map(f64::to_bits), turn, size.to_bits(), fit, font.cloned(), color.map(f64::to_bits), px.to_bits(), ds.to_bits());
     let mut cache = s.edit.tb.shown.borrow_mut();
     if let Some((was, d)) = cache.as_ref()
         && *was == key
@@ -158,6 +160,7 @@ pub fn shown(s: &App, text: &str, rect: [f64; 4], size: f64, fit: bool, font: Op
         return Some(d.clone());
     }
     let t0 = rune::time::now();
+    let rect = upright_rect(rect, turn);
     let set = set_size(text, rect, size, fit, font);
     let p = match annots::text_box_preview_with_font(text, rect, set, font) {
         Ok(p) => {
@@ -183,10 +186,10 @@ pub fn shown(s: &App, text: &str, rect: [f64; 4], size: f64, fit: bool, font: Op
     // fits its rectangle is at least as tall as it).
     let snap = |v: f32| (v * ds).floor() / ds;
     let bottom = if fit { p.height.max(rect[3] - rect[1]) } else { p.height };
-    let (right, bottom) = ((rect[0] + p.width.max(rect[2] - rect[0])) as f32, (rect[1] + bottom) as f32);
-    let origin = [snap(rect[0] as f32 * z - 2.0), snap(rect[1] as f32 * z - 2.0)];
+    let [left, top, right, bottom] = page_rect([rect[0], rect[1], rect[0] + p.width.max(rect[2] - rect[0]), rect[1] + bottom], turn).map(|v| v as f32);
+    let origin = [snap(left * z - 2.0), snap(top * z - 2.0)];
     let (w, h) = (side((right * z + 2.0 - origin[0]) * ds), side((bottom * z + 2.0 - origin[1]) * ds));
-    let to_px = kurbo::Affine::scale(ds as f64) * kurbo::Affine::translate((-origin[0] as f64, -origin[1] as f64)) * kurbo::Affine::scale(z as f64);
+    let to_px = kurbo::Affine::scale(ds as f64) * kurbo::Affine::translate((-origin[0] as f64, -origin[1] as f64)) * kurbo::Affine::scale(z as f64) * to_page(turn);
     let glyphs: Vec<kurbo::BezPath> = p.glyphs.iter().map(|g| to_px * g.clone()).collect();
     let c = color.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
     let pixels = rune::Pixels::new();
@@ -259,14 +262,16 @@ pub fn draw(e: El, key: &str, d: &Shown, under: Option<&Under>) -> El {
     e.child(el().key(key.to_string()).absolute(d.origin[0], d.origin[1]).size(d.size[0], d.size[1]).pixels(&d.pixels))
 }
 
-fn page_w(s: &App, page: usize) -> f64 {
-    s.tab().and_then(|t| t.view.layout.sizes.get(page)).map_or(612.0, |z| z.w as f64)
-}
-
 /// The rectangle `o`'s text is laid out in: a growing box has the room to the page's edge.
 fn layout_rect(s: &App, o: &Open) -> [f64; 4] {
     let r = o.rect;
-    if o.grows { [r[0], r[1], (page_w(s, o.page) - EDGE).max(r[0] + o.size * 2.0), r[3]] } else { r }
+    let on_page = o.was.as_ref().map_or(r, |w| w.1);
+    if o.grows { [r[0], r[1], r[0] + super::turned::room(s, o.page, on_page, o.turn).max(o.size * 2.0), r[3]] } else { r }
+}
+
+/// `typed`, a rectangle where `o` is typed in, on the page.
+fn put_back(o: &Open, typed: [f64; 4]) -> [f64; 4] {
+    o.was.as_ref().map_or(typed, |w| super::turned::put_back(w.1, o.turn, typed))
 }
 
 /// The box that holds `p`, `o`'s text: as wide as it was given, or as its text for one that
@@ -329,7 +334,7 @@ pub fn place(s: &mut App, page: usize, at: [f64; 2], drawn: Option<([f64; 4], bo
     });
     s.edit.mk.picked = None;
     let font = annots::normalize_text_box_font(s.edit.mk.font.clone());
-    open(s, Open { tab: tab_id, page, annot: None, rect, size, color, font, grows: drawn.is_none(), fit, was: None }, String::new(), 0);
+    open(s, Open { tab: tab_id, page, annot: None, rect, turn: 0, size, color, font, grows: drawn.is_none(), fit, was: None }, String::new(), 0);
 }
 
 /// Type in picked text box `annot` of `page` again, the caret at page point `at` (none: at its
@@ -342,15 +347,17 @@ pub fn edit(s: &mut App, page: usize, annot: Ref, at: Option<[f64; 2]>) -> bool 
     let Some(tab_id) = s.tab().map(|t| t.id) else { return false };
     let Some(ed) = super::editor(s) else { return false };
     let Some(m) = annots::list(&ed.doc, page).ok().and_then(|l| l.into_iter().find(|a| a.annot == annot)).and_then(|a| a.markup) else { return false };
+    let turn = m.turn(0);
     let Shape::FreeText { rect, size, font, fit, .. } = m.shape else { return false };
     let font = annots::normalize_text_box_font(font);
     let text = m.contents.unwrap_or_default();
-    let p = annots::text_box_preview_with_font(&text, rect, set_size(&text, rect, size, fit, font.as_ref()), font.as_ref()).ok();
+    let set_in = upright_rect(rect, turn);
+    let p = annots::text_box_preview_with_font(&text, set_in, set_size(&text, set_in, size, fit, font.as_ref()), font.as_ref()).ok();
     // A box its text doesn't wrap in (placed with a click, or never made narrower) goes on growing.
     let grows = !fit && p.as_ref().is_some_and(|p| p.lines.len() == text.split('\n').count());
-    let o = Open { tab: tab_id, page, annot: Some(annot), rect, size, color: m.color, grows, fit, was: Some((text.clone(), rect, size, m.color, font.clone())), font };
+    let o = Open { tab: tab_id, page, annot: Some(annot), rect: super::turned::typed_at(s, page, rect, turn), turn, size, color: m.color, grows, fit, was: Some((text.clone(), rect, size, m.color, font.clone())), font };
     let caret = match (at, p) {
-        (Some(pt), Some(p)) => char_at(&p, pt),
+        (Some(pt), Some(p)) => char_at(&p, upright_point(pt, turn)),
         _ => text.chars().count(),
     };
     open(s, o, text, caret);
@@ -391,7 +398,7 @@ pub(super) fn has_uncommitted_in(s: &App, tab_id: u64) -> bool {
     let text = s.edit.tb.text.text.trim_end();
     match &o.was {
         None => !text.trim().is_empty(),
-        Some((was, rect, size, color, font)) => was != text || *rect != o.rect || *size != o.size || *color != o.color || *font != o.font,
+        Some((was, rect, size, color, font)) => was != text || (o.turn == 0 && *rect != o.rect) || *size != o.size || *color != o.color || *font != o.font,
     }
 }
 
@@ -413,10 +420,10 @@ pub fn commit(s: &mut App) -> bool {
         s.edit.tb.open = Some(o);
         return false;
     };
-    let rect = fitted(&o, &p);
+    let rect = put_back(&o, fitted(&o, &p));
     let empty = text.trim().is_empty();
     let z = s.tab().map_or(1.0, |t| t.view.layout.zoom);
-    let shown = (!empty).then(|| shown(s, &text, layout_rect(s, &o), o.size, o.fit, o.font.as_ref(), o.color, z)).flatten();
+    let shown = (!empty).then(|| shown(s, &text, put_back(&o, layout_rect(s, &o)), o.turn, o.size, o.fit, o.font.as_ref(), o.color, z)).flatten();
     let under = o.annot.zip(o.was.as_ref()).and_then(|(r, w)| under(s, o.page, r, w.1, z));
     let date = annots::stamp().1;
     let kept = match o.annot {
@@ -496,7 +503,7 @@ pub fn apply_moved(s: &mut App, page: usize, a: &annots::PageAnnot, to: &Markup,
     let z = s.tab().map_or(1.0, |t| t.view.layout.zoom);
     let drawn = match (&a.markup, &to.shape) {
         (Some(Markup { shape: Shape::FreeText { rect: from, .. }, .. }), Shape::FreeText { rect, size, font, fit, .. }) => {
-            shown(s, to.contents.as_deref().unwrap_or(""), *rect, *size, *fit, font.as_ref(), to.color, z).map(|d| (d, under(s, page, a.annot, *from, z)))
+            shown(s, to.contents.as_deref().unwrap_or(""), *rect, to.turn(0), *size, *fit, font.as_ref(), to.color, z).map(|d| (d, under(s, page, a.annot, *from, z)))
         }
         _ => None,
     };
@@ -610,7 +617,7 @@ pub fn paste_clip(s: &mut App, mut clip: Clip) {
     // Shown as it is until the page's new pixels are on screen, as a box just typed.
     let z = s.tab().map_or(1.0, |t| t.view.layout.zoom);
     if let Shape::FreeText { rect, size, ref font, fit, .. } = shape {
-        let shown = shown(s, m.contents.as_deref().unwrap_or(""), rect, size, fit, font.as_ref(), m.color, z);
+        let shown = shown(s, m.contents.as_deref().unwrap_or(""), rect, m.turn(0), size, fit, font.as_ref(), m.color, z);
         let doc = s.tab().and_then(|t| t.doc.as_ref()).map(|d| d.id());
         s.edit.tb.linger = shown.zip(doc).map(|(shown, doc)| Linger { tab: tab_id, page, doc, shown, under: None, z });
     }
@@ -657,7 +664,7 @@ pub fn menu_point(s: &App) -> Option<(f32, f32)> {
         return None;
     }
     let (z, r) = (l.zoom, l.page_rect(o.page));
-    let d = shown(s, &s.edit.tb.text.text, layout_rect(s, o), o.size, o.fit, o.font.as_ref(), o.color, z)?;
+    let d = shown(s, &s.edit.tb.text.text, layout_rect(s, o), 0, o.size, o.fit, o.font.as_ref(), o.color, z)?;
     let b = fitted(o, &d.preview);
     Some((s.canvas_at[0] + r.x0 + b[0] as f32 * z - tab.view.scroll[0], s.canvas_at[1] + r.y0 + b[3] as f32 * z - tab.view.scroll[1] + 4.0))
 }
@@ -682,7 +689,7 @@ pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, e: El) -> El {
     let t = &s.edit.tb.text;
     // What the field shows: the text, with an input method's composition at the caret.
     let (text, pre) = t.display();
-    let Some(d) = shown(s, &text, layout_rect(s, o), o.size, o.fit, o.font.as_ref(), o.color, z) else { return e };
+    let Some(d) = shown(s, &text, layout_rect(s, o), 0, o.size, o.fit, o.font.as_ref(), o.color, z) else { return e };
     let err = error(s, &text, o.font.as_ref());
     let p = &d.preview;
     let frame = fitted(o, p);

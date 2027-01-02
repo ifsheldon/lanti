@@ -1719,7 +1719,7 @@ pub fn page_styles(d: &EditDoc, page: usize) -> Result<Vec<StyledSpan>> {
         let super::annots::Shape::FreeText { rect, size, font, fit, .. } = m.shape else { continue };
         let font = super::annots::normalize_text_box_font(font);
         let text = m.contents.as_deref().unwrap_or("");
-        let eff = if fit { super::annots::text_box_fit_with_font(text, rect, size, font.as_ref()).unwrap_or(size) } else { size };
+        let eff = if fit { super::annots::text_box_fit_with_font(text, super::turned::set_rect(rect, &m.turns), size, font.as_ref()).unwrap_or(size) } else { size };
         let (bold, italic) = super::fonts::font_style(font.as_ref());
         out.push(StyledSpan {
             rect,

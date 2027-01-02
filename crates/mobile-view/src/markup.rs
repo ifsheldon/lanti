@@ -1,5 +1,6 @@
 use super::*;
 use reader_ops::edit::annots::{self, Markup, Shape};
+use reader_ops::edit::turned;
 
 fn rect_box(r: Rect) -> [f64; 4] {
     [r.x0 as f64, r.y0 as f64, r.x1 as f64, r.y1 as f64]
@@ -92,6 +93,7 @@ impl MobileView {
         let opacity = if t == Tool::Highlight { 0.35 } else { 1.0 };
         for (page, boxes) in group_rects(rects) {
             let feedback = boxes.clone();
+            let turns = self.doc.as_ref().and_then(|d| d.text_page(page).ok()).map_or(Vec::new(), |tp| turned::under(&tp, &boxes));
             let shape = match t {
                 Tool::Highlight => Shape::Highlight(boxes),
                 Tool::Underline => Shape::Underline(boxes),
@@ -99,7 +101,7 @@ impl MobileView {
                 _ => return Err("unsupported markup tool".into()),
             };
             let (id, date) = annots::stamp();
-            let markup = Markup { shape, color, opacity, ..Markup::default() };
+            let markup = Markup { shape, color, opacity, turns, ..Markup::default() };
             self.apply(Op::AddMarkup { page, markup, id, date })?;
             self.mark_feedback(page, t, feedback, self.swatch(t).paint());
         }

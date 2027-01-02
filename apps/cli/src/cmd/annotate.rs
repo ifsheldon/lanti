@@ -11,7 +11,7 @@ use crate::out::Fail;
 use clap::{Args, Subcommand, ValueEnum};
 use reader_ops::edit::annots::{self, LineEnding, Markup, Shape};
 use reader_ops::edit::links::{self, DestFit, LinkSpec, LinkTarget, OcgStateOp};
-use reader_ops::edit::{EditDoc, FontSpec, Op, OpResult, SaveOptions, StandardFont, layers, sign};
+use reader_ops::edit::{EditDoc, FontSpec, Op, OpResult, SaveOptions, StandardFont, layers, sign, turned};
 use reader_ops::pdf::Ref;
 use std::sync::Arc;
 
@@ -1067,6 +1067,14 @@ pub(crate) fn shape_of(a: &AnnotateAddArgs) -> Result<Shape, Fail> {
     })
 }
 
+/// Which way the text a mark is put on runs (`Markup::turns`).
+pub(crate) fn turns_under(doc: &reader_core::Document, page: usize, shape: &Shape) -> Vec<u8> {
+    match shape {
+        Shape::Highlight(rs) | Shape::Underline(rs) | Shape::StrikeOut(rs) | Shape::Squiggly(rs) => doc.text_page(page).map_or(Vec::new(), |tp| turned::under(&tp, rs)),
+        _ => Vec::new(),
+    }
+}
+
 fn markup_of(doc: &EditDoc, page: usize, a: &AnnotateAddArgs) -> Result<Markup, Fail> {
     let shape = shape_of(a)?;
     // Text marks are translucent (highlights most of all); a note's icon is opaque.
@@ -1101,6 +1109,7 @@ fn markup_of(doc: &EditDoc, page: usize, a: &AnnotateAddArgs) -> Result<Markup, 
         insert_at: None,
         measure: None,
         status: Default::default(),
+        turns: Vec::new(),
     };
     if let Some(id) = &a.reply_to {
         let r = obj_id(id)?;
@@ -1122,9 +1131,10 @@ fn annotate_add(a: &AnnotateAddArgs, g: &Global) -> Result<(), Fail> {
         "annotate add",
         &a.files,
         g,
-        |_, doc| {
+        |input, doc| {
             let page = page_of(doc.page_count(), a.page)?;
-            let m = markup_of(doc, page, a)?;
+            let mut m = markup_of(doc, page, a)?;
+            m.turns = turns_under(input.doc()?, page, &m.shape);
             let (id, date) = annots::stamp();
             let date = a.date.as_deref().map(annots::pdf_date).filter(|d| !d.is_empty()).unwrap_or(date);
             let OpResult::Annot(r) = doc.apply(Op::AddMarkup { page, markup: m.clone(), id, date }).map_err(Fail::from)? else {

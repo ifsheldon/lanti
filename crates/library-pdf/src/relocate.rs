@@ -127,7 +127,7 @@ fn relocate(doc: &Document, file: &mut AnnotationFile, attachment: &str) -> Resu
             match one {
                 Some(m) => {
                     a.set("page", Json::num(m.page + 1));
-                    set_place(a, &m.quads);
+                    set_place(a, &m.quads, &m.turns);
                     look::set_quote(a, m.passage.clone());
                     r.outcome = Outcome::Moved;
                     r.new_page = m.page as u64 + 1;

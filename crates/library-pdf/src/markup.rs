@@ -10,13 +10,13 @@
 
 use crate::quote::{passage, searchable};
 use crate::space::PageSpace;
-use lanti_library::annotate::{num, quads_json, rect_json};
+use lanti_library::annotate::{num, quads_json, rect_json, turn_json};
 use lanti_library::look::{self, ENDS, Passage, TEXT_SIZE, WIDTH, lists, nums};
 use lanti_library::{Annotation, Json, MarkKind, color};
 use reader_core::TextPage;
 use reader_core::measure::{AnnotStatus, MeasureData, MeasureKind, Scale, Unit};
 use reader_ops::edit::annots::{self, LineEnding, Markup, Shape};
-use reader_ops::edit::{EditDoc, FontSpec, Op, OpResult, StandardFont};
+use reader_ops::edit::{EditDoc, FontSpec, Op, OpResult, StandardFont, turned};
 use reader_ops::pdf::Ref;
 
 /// What the file calls a shape (spec 5.1).
@@ -57,6 +57,16 @@ fn place_of(shape: &Shape, space: &PageSpace) -> (&'static str, Json) {
         Shape::Square(r) | Shape::Circle(r) | Shape::Caret(r) | Shape::FreeText { rect: r, .. } => rect(*r),
         Shape::Arrow(from, to) | Shape::Line { from, to, .. } => ("line", flat(&mut [*from, *to].into_iter())),
         Shape::Polygon(v) | Shape::PolyLine(v) => ("points", flat(&mut v.iter().copied())),
+    }
+}
+
+/// How many lines of text a shape is on, or has: the words of a mark and of a text box run one way
+/// or another, a drawing's don't.
+fn lines(shape: &Shape) -> usize {
+    match shape {
+        Shape::Highlight(v) | Shape::Underline(v) | Shape::Squiggly(v) | Shape::StrikeOut(v) => v.len(),
+        Shape::FreeText { .. } => 1,
+        _ => 0,
     }
 }
 
@@ -179,12 +189,13 @@ pub fn markup_of(a: &Annotation, space: &PageSpace) -> Option<Markup> {
     m.subject = a.get("subject").and_then(Json::as_str).map(str::to_string);
     m.status = a.get("status").and_then(Json::as_str).and_then(AnnotStatus::parse).unwrap_or_default();
     m.measure = a.get("measure").and_then(measure_of);
+    m.turns = space.turns_to_page(&look::turns(a), lines(&m.shape));
     Some(m)
 }
 
 /// How a markup looks in the file's terms: each key with its value, none where the file leaves it
 /// out (it is as usual, or this kind of mark hasn't it). Always the same keys in the same order.
-fn look(m: &Markup) -> Vec<(&'static str, Option<Json>)> {
+fn look(m: &Markup, space: &PageSpace) -> Vec<(&'static str, Option<Json>)> {
     let word = |w: &str| Json::Str(w.to_string());
     let list = |v: &mut dyn Iterator<Item = f64>| Json::Arr(v.map(num).collect());
     let kind = kind_of(&m.shape);
@@ -214,6 +225,7 @@ fn look(m: &Markup) -> Vec<(&'static str, Option<Json>)> {
     let subject = m.subject.as_deref().filter(|s| !s.trim().is_empty()).map(word);
     let status = (m.status != AnnotStatus::None).then(|| word(&m.status.as_pdf_str().to_lowercase()));
     out.extend([("border", border), ("size", size), ("font", font), ("align", align), ("fit", fit), ("ends", ends), ("pressure", pressure)]);
+    out.push(("turn", turn_json(&space.turns_to_record(&m.turns, lines(&m.shape)))));
     out.extend([("measure", m.measure.as_ref().map(measure_json)), ("subject", subject), ("status", status)]);
     out
 }
@@ -276,7 +288,7 @@ fn put(a: &mut Annotation, key: &str, v: Option<Json>) {
 /// file has it. `by` is the caller's to change.
 pub fn update(a: &mut Annotation, now: &Markup, space: &PageSpace) {
     let Some(was) = markup_of(a, space) else { return };
-    for ((key, old), (_, new)) in look(&was).into_iter().zip(look(now)) {
+    for ((key, old), (_, new)) in look(&was, space).into_iter().zip(look(now, space)) {
         if old != new {
             put(a, key, new);
         }
@@ -355,6 +367,13 @@ pub fn text_under(tp: &TextPage, rects: &[[f64; 4]]) -> Option<Passage> {
 pub fn text_at(tp: &TextPage, space: &PageSpace, places: &[Vec<f64>]) -> Option<Passage> {
     let on_page: Vec<[f64; 4]> = places.iter().map(|p| space.rect(p)).collect();
     text_under(tp, &on_page).filter(|p| searchable(&p.quote))
+}
+
+/// A mark on text says which way the text under it runs: one made elsewhere doesn't. `tp` is its
+/// page's text, `space` that page as the attachment shows it.
+pub fn set_turn(a: &mut Annotation, tp: &TextPage, space: &PageSpace) {
+    let on_page: Vec<[f64; 4]> = lists(a, "quads").iter().map(|q| space.rect(q)).collect();
+    put(a, "turn", turn_json(&turned::under(tp, &on_page)));
 }
 
 /// A mark on text that is on other words now gets their text: its quote is what finds it again in
@@ -506,7 +525,7 @@ pub fn record(file: &str, page: usize, m: &Markup, space: &PageSpace, passage: O
     a.set("file", Json::Str(file.to_string()));
     a.set("page", Json::num(page as u64 + 1));
     a.set_kind(kind_of(&m.shape));
-    for (key, v) in look(m) {
+    for (key, v) in look(m, space) {
         if let Some(v) = v {
             a.set(key, v);
         }

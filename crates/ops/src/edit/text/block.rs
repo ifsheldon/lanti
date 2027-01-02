@@ -1955,7 +1955,7 @@ fn requad(d: &mut EditDoc, page: usize, p: &Prep, a: &Anchor, quads: &[[f64; 4]]
         };
         if let Some(shape) = shape {
             let date = a.changed.clone().unwrap_or_else(|| super::super::annots::stamp().1);
-            return super::super::annots::edit(d, page, r, &Markup { shape, ..m.clone() }, &date);
+            return super::super::annots::edit(d, page, r, &Markup { shape, turns: vec![m.turn(0); quads.len()], ..m.clone() }, &date);
         }
     }
     let user = |x: f64, y: f64| {

@@ -17,6 +17,7 @@ use crate::tab::Tab;
 use reader_core::Point;
 use reader_ops::edit::annots::{self, Markup, Shape};
 use reader_ops::edit::text::{self as page_text, StyledSpan, TextStyle};
+use reader_ops::edit::turned::{page_rect, set_rect, turned_point, upright_point, upright_rect};
 use reader_ops::edit::{FontSpec, Op, OpResult, StandardFont};
 use reader_ops::pdf::Ref;
 use rune::shape::Shape as Drawn;
@@ -450,7 +451,7 @@ fn start_format_painter(s: &mut App) {
         && let Shape::FreeText { rect, size, font, fit, .. } = m.shape
     {
         let font = annots::normalize_text_box_font(font);
-        let eff = super::text_box::set_size(m.contents.as_deref().unwrap_or(""), rect, size, fit, font.as_ref());
+        let eff = super::text_box::set_size(m.contents.as_deref().unwrap_or(""), set_rect(rect, &m.turns), size, fit, font.as_ref());
         Some(style_from_parts(font, eff, m.color))
     } else if let Some((page, first)) = first_selection_rect(s) {
         let sampled = super::editor(s).and_then(|ed| page_text::sample_style_in_rect(&ed.doc, page, first).ok().flatten()).map(|sp| sp.style);
@@ -820,13 +821,14 @@ fn mark_selection(s: &mut App, tool: Tool) {
             recolor_markup(s, p, annot, m, s.edit.mk.color_of(tool));
             continue;
         }
+        let turns = super::turned::under(s, p, &rects);
         let shape = match tool {
             Tool::Underline => Shape::Underline(rects),
             Tool::StrikeOut => Shape::StrikeOut(rects),
             Tool::Squiggly => Shape::Squiggly(rects),
             _ => Shape::Highlight(rects),
         };
-        let m = markup(s, shape);
+        let m = Markup { turns, ..markup(s, shape) };
         add(s, p, m);
     }
     clear_selection(s);
@@ -838,7 +840,8 @@ fn mark_selection(s: &mut App, tool: Tool) {
 fn note_selection(s: &mut App) {
     let mut first = None;
     for (p, rects) in selection_rects(s) {
-        let m = markup(s, Shape::Highlight(rects));
+        let turns = super::turned::under(s, p, &rects);
+        let m = Markup { turns, ..markup(s, Shape::Highlight(rects)) };
         let r = add(s, p, m);
         first = first.or(r.map(|r| (p, r)));
     }
@@ -1565,12 +1568,14 @@ pub fn on_drag(s: &mut App, d: &mut Drag, alt: bool, shift: bool) -> bool {
                 if let (Some((side, r)), Some((_, a))) = (s.edit.mk.sizing, picked_annot(s)) {
                     // Room for a character across; a line of the least size its text fits at down.
                     let min = a.markup.as_ref().map_or(12.0, |m| if let Shape::FreeText { size, .. } = m.shape { size * 2.0 } else { 12.0 });
+                    let turn = a.markup.as_ref().map_or(0, |m| m.turn(0));
+                    let (r, pt) = (upright_rect(r, turn), upright_point(pt, turn));
                     let r = match side {
                         Edge::Right => [r[0], r[1], pt[0].max(r[0] + min), r[3]],
                         Edge::Left => [pt[0].min(r[2] - min), r[1], r[2], r[3]],
                         Edge::Foot => [r[0], r[1], r[2], pt[1].max(r[1] + annots::FIT_MIN * 1.2 + 4.0)],
                     };
-                    s.edit.mk.sizing = Some((side, r));
+                    s.edit.mk.sizing = Some((side, page_rect(r, turn)));
                 }
                 true
             }
@@ -1597,13 +1602,14 @@ pub fn on_drag(s: &mut App, d: &mut Drag, alt: bool, shift: bool) -> bool {
                     && let Some(m) = a.markup
                     && mark_lines(&m).is_some_and(|old| !same_lines(old, &st.lines))
                 {
+                    let turns = super::turned::under(s, page, &st.lines);
                     let shape = match m.shape {
                         Shape::Underline(_) => Shape::Underline(st.lines),
                         Shape::StrikeOut(_) => Shape::StrikeOut(st.lines),
                         Shape::Squiggly(_) => Shape::Squiggly(st.lines),
                         _ => Shape::Highlight(st.lines),
                     };
-                    super::apply(s, Op::EditMarkup { page, annot: a.annot, markup: Markup { shape, ..m }, date: annots::stamp().1 });
+                    super::apply(s, Op::EditMarkup { page, annot: a.annot, markup: Markup { shape, turns, ..m }, date: annots::stamp().1 });
                 }
                 true
             }
@@ -1768,7 +1774,7 @@ pub fn cursor(s: &App) -> Option<Cursor> {
             return Some(Cursor::ResizeEw);
         }
         if let Some((side, _)) = mk.sizing {
-            return Some(if side == Edge::Foot { Cursor::ResizeNs } else { Cursor::ResizeEw });
+            return Some(if seen_at(s, side) == Edge::Foot { Cursor::ResizeNs } else { Cursor::ResizeEw });
         }
         if let Some(cur) = &mk.handling {
             return Some(cur.handle.cursor(true));
@@ -1864,7 +1870,7 @@ fn hover_span_at(s: &App, page: usize, pt: [f64; 2]) -> Option<StyledSpan> {
                 let m = tb.1;
                 let Shape::FreeText { rect, size, font, fit, .. } = m.shape else { return None };
                 let font = annots::normalize_text_box_font(font);
-                let eff = super::text_box::set_size(m.contents.as_deref().unwrap_or(""), rect, size, fit, font.as_ref());
+                let eff = super::text_box::set_size(m.contents.as_deref().unwrap_or(""), set_rect(rect, &m.turns), size, fit, font.as_ref());
                 Some(StyledSpan { rect, style: style_from_parts(font, eff, m.color) })
             }
             PaintTarget::Run(run) if run.visible && run.blocked.is_none() => Some(StyledSpan { rect: run.rect, style: mk.painter.clone()? }),
@@ -2034,7 +2040,7 @@ pub fn hover(s: &mut App, x: f32, y: f32) -> bool {
             return Some(Hover::Handle(h));
         }
         if let Some((_, _, side)) = text_box_edge(s, page, pt) {
-            return Some(Hover::Edge(side));
+            return Some(Hover::Edge(seen_at(s, side)));
         }
         if let Some((_, _, end)) = mark_end(s, page, pt) {
             return Some(Hover::Edge(if end { Edge::Right } else { Edge::Left }));
@@ -2050,7 +2056,9 @@ pub fn hover(s: &mut App, x: f32, y: f32) -> bool {
 /// of one whose text fits it. The box, its rectangle, which edge.
 fn text_box_edge(s: &App, page: usize, pt: [f64; 2]) -> Option<(usize, (Ref, [f64; 4]), Edge)> {
     let (p, a) = picked_annot(s).filter(|(p, _)| *p == page)?;
-    let Shape::FreeText { rect, fit, .. } = a.markup?.shape else { return None };
+    let m = a.markup?;
+    let Shape::FreeText { rect: on_page, fit, .. } = m.shape else { return None };
+    let (rect, pt) = (set_rect(on_page, &m.turns), upright_point(pt, m.turn(0)));
     let grab = (EDGE_GRAB / s.tab()?.view.layout.zoom) as f64;
     if pt[1] < rect[1] - grab || pt[1] > rect[3] + grab || pt[0] < rect[0] - grab || pt[0] > rect[2] + grab {
         return None;
@@ -2064,7 +2072,18 @@ fn text_box_edge(s: &App, page: usize, pt: [f64; 2]) -> Option<(usize, (Ref, [f6
     } else {
         return None;
     };
-    Some((p, (a.annot, rect), side))
+    Some((p, (a.annot, on_page), side))
+}
+
+/// Where edge `side` of the picked text box is seen: one whose text runs up or down the page has
+/// its left and right above and below, and its foot beside it.
+fn seen_at(s: &App, side: Edge) -> Edge {
+    let sideways = picked_annot(s).and_then(|(_, a)| a.markup).is_some_and(|m| m.turn(0) % 2 == 1);
+    match side {
+        _ if !sideways => side,
+        Edge::Foot => Edge::Right,
+        _ => Edge::Foot,
+    }
 }
 
 /// Whether the turn handle flips below `rect` (when it would sit past the page's top edge).
@@ -2361,31 +2380,35 @@ pub fn sampling_open_text_box(s: &App, tab_id: u64) -> bool {
 /// Rewrap after a width, size or family change. A box drawn to fit keeps its height; a single-click
 /// non-wrapping box expands or contracts its width cleanly when its font or size changes.
 fn reflow_box(s: &mut App, page: usize, a: &annots::PageAnnot, mut m: Markup) {
+    let turn = m.turn(0);
     let Shape::FreeText { rect, size, fit, font, .. } = &mut m.shape else { return };
+    let end = upright_rect(*rect, turn)[0] + super::turned::room(s, page, *rect, turn);
+    *rect = upright_rect(*rect, turn);
     let text = m.contents.as_deref().unwrap_or_default();
     let old_unwrapped = if let Some(Markup { shape: Shape::FreeText { rect: old_rect, size: old_size, fit: old_fit, font: old_font, .. }, .. }) = &a.markup {
+        let old_rect = upright_rect(*old_rect, turn);
         let width_unchanged = ((old_rect[2] - old_rect[0]) - (rect[2] - rect[0])).abs() < 0.01;
         !*fit
             && !old_fit
             && width_unchanged
-            && annots::text_box_preview_with_font(text, *old_rect, *old_size, old_font.as_ref())
+            && annots::text_box_preview_with_font(text, old_rect, *old_size, old_font.as_ref())
                 .ok()
                 .is_some_and(|p| p.lines.len() == text.split('\n').count())
     } else {
         false
     };
-    let page_w = s.tab().and_then(|t| t.view.layout.sizes.get(page)).map_or(612.0, |z| z.w as f64);
-    let measure_rect = if old_unwrapped { [rect[0], rect[1], (page_w - 8.0).max(rect[0] + *size * 2.0), rect[3]] } else { *rect };
+    let measure_rect = if old_unwrapped { [rect[0], rect[1], end.max(rect[0] + *size * 2.0), rect[3]] } else { *rect };
     let set = super::text_box::set_size(text, measure_rect, *size, *fit, font.as_ref());
     match annots::text_box_preview_with_font(text, measure_rect, set, font.as_ref()) {
         Ok(p) => {
             if !*fit {
                 if old_unwrapped {
-                    let max_w = (page_w - 8.0 - rect[0]).max(*size);
+                    let max_w = (end - rect[0]).max(*size);
                     rect[2] = rect[0] + (p.width + 1.0).ceil().max(*size).min(max_w);
                 }
                 rect[3] = rect[1] + p.height;
             }
+            *rect = page_rect(*rect, turn);
             let op = Op::EditMarkup { page, annot: a.annot, markup: m.clone(), date: annots::stamp().1 };
             super::text_box::apply_moved(s, page, a, &m, op);
         }
@@ -3132,11 +3155,12 @@ pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, mut e: El) -> El {
         if let Some((m, rect, size, fit, font)) = text_box {
             r = mk.sizing.map_or([rect[0] + off[0], rect[1] + off[1], rect[2] + off[0], rect[3] + off[1]], |(_, r)| r);
             if r != rect
-                && let Some(d) = super::text_box::shown(s, m.contents.as_deref().unwrap_or(""), r, size, fit, font.as_ref(), m.color, z)
+                && let Some(d) = super::text_box::shown(s, m.contents.as_deref().unwrap_or(""), r, m.turn(0), size, fit, font.as_ref(), m.color, z)
             {
                 // One whose text fits it keeps the height it's given.
                 if !fit {
-                    r[3] = r[1] + d.preview.height;
+                    let [x0, y0, x1, _] = upright_rect(r, m.turn(0));
+                    r = page_rect([x0, y0, x1, y0 + d.preview.height], m.turn(0));
                 }
                 let under = super::text_box::under(s, i, a.annot, rect, z);
                 e = super::text_box::draw(e, "text-box-moved", &d, under.as_deref());
@@ -3196,9 +3220,12 @@ pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, mut e: El) -> El {
             let (first, last) = (ls[0], ls[ls.len() - 1]);
             e = mark_handles(e, first, last, mark_sides(s, i, first, last), z, paper, ink);
         }
-        if let Some((.., fit, _)) = text_box {
-            let foot = fit.then_some(("foot", x0 + rw / 2.0, y0 + rh));
-            for (side, x, y) in [("left", x0, y0 + rh / 2.0), ("right", x0 + rw, y0 + rh / 2.0)].into_iter().chain(foot) {
+        if let Some((m, .., fit, _)) = text_box {
+            let u = upright_rect([x0, y0, x0 + rw, y0 + rh].map(f64::from), m.turn(0));
+            let (xm, ym) = ((u[0] + u[2]) / 2.0, (u[1] + u[3]) / 2.0);
+            let foot = fit.then_some(("foot", [xm, u[3]]));
+            for (side, at) in [("left", [u[0], ym]), ("right", [u[2], ym])].into_iter().chain(foot) {
+                let [x, y] = turned_point(at, m.turn(0)).map(|v| v as f32);
                 e = e.child(el().key(format!("text-box-{side}")).absolute(x - 3.5, y - 3.5).size(7.0, 7.0).radius(3.5).fill(paper.c.bg_base).border(1.5, ink));
             }
         }

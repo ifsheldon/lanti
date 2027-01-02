@@ -328,6 +328,90 @@ fn a_page_turned_after_a_delete_keeps_its_text_box_in_place() {
     assert_eq!(rect(&d), rect(&saved), "the live document reads the box in another place than the saved file");
 }
 
+/// What is red on the first page shown turned `rotate` in all, drawn at scale 1: its box.
+fn red_box(d: &EditDoc, rotate: i32) -> [u32; 4] {
+    let mut d = open(&d.to_bytes(&SaveOptions::default()).unwrap());
+    d.apply(Op::Rotate { pages: vec![0], degrees: rotate, absolute: true }).unwrap();
+    let doc = Document::from_bytes(d.to_bytes(&SaveOptions::default()).unwrap(), None).unwrap();
+    let b = doc.render(&RenderRequest::page(0, 1.0), &CancelToken::new()).unwrap();
+    let mut r = [u32::MAX, u32::MAX, 0, 0];
+    for (i, _) in (0u32..).zip(b.data.as_chunks::<4>().0).filter(|(_, p)| p[0] > 200 && p[1] < 150 && p[2] < 150) {
+        let (x, y) = (i % b.width, i / b.width);
+        r = [r[0].min(x), r[1].min(y), r[2].max(x + 1), r[3].max(y + 1)];
+    }
+    r
+}
+
+fn close(a: [u32; 4], b: [u32; 4], why: &str) {
+    assert!(a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 1), "{why}: {a:?}, not {b:?}");
+}
+
+/// A line of text marked on a page that shows it sideways or upside down is marked along it: an
+/// underline was a thick bar across its end, for it was drawn along the bottom of the line's box.
+#[test]
+fn a_mark_follows_its_text_on_a_turned_page() {
+    use reader_ops::edit::turned;
+
+    let content = "BT /F1 24 Tf 60 300 Td (Words on a line) Tj ET";
+    let page = |rotate: i32| {
+        pdf(&[
+            "<< /Type /Catalog /Pages 2 0 R >>".into(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 400] >>".into(),
+            format!("<< /Type /Page /Parent 2 0 R /Rotate {rotate} /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>"),
+            format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".into(),
+        ])
+    };
+    let marked = |rotate: i32, shape: fn(Vec<[f64; 4]>) -> Shape| {
+        let bytes = page(rotate);
+        let tp = Document::from_bytes(bytes.clone(), None).unwrap().text_page(0).unwrap();
+        let rects: Vec<[f64; 4]> = tp.range_rects(0..tp.chars.len()).iter().map(|r| [r.x0, r.y0, r.x1, r.y1].map(f64::from)).collect();
+        let turns = turned::under(&tp, &rects);
+        let mut d = open(&bytes);
+        let (id, date) = annots::stamp();
+        d.apply(Op::AddMarkup { page: 0, markup: Markup { shape: shape(rects), color: [1.0, 0.0, 0.0], turns, ..Markup::default() }, id, date }).unwrap();
+        d
+    };
+    for shape in [Shape::Underline, Shape::StrikeOut, Shape::Squiggly] {
+        let upright = red_box(&marked(0, shape), 0);
+        assert!(upright[2] - upright[0] > 100 && upright[3] - upright[1] < 8, "{upright:?} isn't a line");
+        for rotate in [90, 180, 270] {
+            let d = marked(rotate, shape);
+            close(red_box(&d, 0), upright, "marked on a turned page");
+            // Read from the file and changed, it is still along its text.
+            let mut d = open(&d.to_bytes(&SaveOptions::default()).unwrap());
+            let a = annots::list(&d, 0).unwrap().pop().unwrap();
+            let markup = Markup { width: 1.5, ..a.markup.unwrap() };
+            d.apply(Op::EditMarkup { page: 0, annot: a.annot, markup, date: annots::stamp().1 }).unwrap();
+            close(red_box(&d, 0), upright, "changed on a turned page");
+        }
+    }
+}
+
+/// A text box made on a turned page keeps how its words are set when the page is turned back and
+/// the box changed there: they were set again upright, in the narrow width it has sideways.
+#[test]
+fn a_text_box_keeps_its_words_as_set_when_its_page_is_turned() {
+    for made in [0, 90, 180, 270] {
+        let blank = pdf(&["<< /Type /Catalog /Pages 2 0 R >>".into(), "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 400 400] >>".into(), format!("<< /Type /Page /Parent 2 0 R /Rotate {made} >>")]);
+        let mut d = open(&blank);
+        let shape = Shape::FreeText { rect: [40.0, 120.0, 240.0, 150.0], size: 14.0, align: None, border_color: None, fill_color: None, font: None, fit: false };
+        let markup = Markup { shape, contents: Some("Received with many thanks".into()), color: [1.0, 0.0, 0.0], ..Markup::default() };
+        let (id, date) = annots::stamp();
+        d.apply(Op::AddMarkup { page: 0, markup, id, date }).unwrap();
+        let was = red_box(&d, made);
+        assert!(was[2] - was[0] > 120 && was[3] - was[1] < 20, "{was:?} isn't one line");
+        for turned in [90, 180, 270] {
+            let mut d = open(&d.to_bytes(&SaveOptions::default()).unwrap());
+            d.apply(Op::Rotate { pages: vec![0], degrees: turned, absolute: false }).unwrap();
+            let a = annots::list(&d, 0).unwrap().pop().unwrap();
+            let markup = Markup { color: [0.9, 0.0, 0.0], ..a.markup.unwrap() };
+            d.apply(Op::EditMarkup { page: 0, annot: a.annot, markup, date: annots::stamp().1 }).unwrap();
+            close(red_box(&d, made), was, "changed on its page turned");
+        }
+    }
+}
+
 #[test]
 fn text_style_sampling_round_trip() {
     use reader_ops::edit::{FontSpec, StandardFont, text};

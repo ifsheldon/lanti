@@ -5,7 +5,7 @@
 
 use super::fonts::{FontSpec, StandardFont};
 use super::scripts::Setter;
-use super::{EditDoc, PageGeom, rect_of, rect_obj, real};
+use super::{EditDoc, PageGeom, rect_of, rect_obj, real, turned};
 use crate::pdf::{Data, Dict, Obj, Ref, StreamObj};
 use crate::util::{decode_text, encode_text, invalid};
 use kurbo::{Affine, Point};
@@ -285,6 +285,17 @@ pub struct Markup {
     /// Review status.
     #[serde(default)]
     pub status: reader_core::measure::AnnotStatus,
+    /// Which way each line of a text mark runs, or a text box's text: quarter turns clockwise
+    /// from upright as the page is shown ([`turned`]); none when all are upright.
+    #[serde(default)]
+    pub turns: Vec<u8>,
+}
+
+impl Markup {
+    /// Which way line `i`'s text runs (a text box's only line is 0).
+    pub fn turn(&self, i: usize) -> u8 {
+        self.turns.get(i).map_or(0, |t| t % 4)
+    }
 }
 
 impl Default for Markup {
@@ -306,6 +317,7 @@ impl Default for Markup {
             insert_at: None,
             measure: None,
             status: reader_core::measure::AnnotStatus::None,
+            turns: Vec::new(),
         }
     }
 }
@@ -2220,6 +2232,11 @@ fn markup_of(d: &EditDoc, g: &PageGeom, a: &Dict) -> Option<Markup> {
         _ => None,
     };
     let measure = measure_of(d, a, &shape, it.as_deref());
+    let turns = match d.dget(a, turned::ROTATE).and_then(|r| r.as_f64()).filter(|_| matches!(shape, Shape::FreeText { .. })) {
+        Some(degrees) => turned::kept(vec![turned::of_rotate(degrees, t)]),
+        None if text_mark => turned::of_quads(&numbers(d, a.get(b"QuadPoints").unwrap_or(&Obj::Null)), t),
+        None => Vec::new(),
+    };
     Some(Markup {
         shape,
         color: color.unwrap_or(default),
@@ -2237,6 +2254,7 @@ fn markup_of(d: &EditDoc, g: &PageGeom, a: &Dict) -> Option<Markup> {
         insert_at: None,
         measure,
         status: super::measure::status_of(d, a),
+        turns,
     })
 }
 
@@ -2487,7 +2505,7 @@ fn build(d: &mut EditDoc, page: Ref, page_idx: usize, m: &Markup, mut base: Dict
     // Without a measurement of ours, an existing intent (/IT) stays: another app's free text or
     // stamp may use it.
     let kept_it = if m.measure.is_none() { base.get(b"IT").cloned() } else { None };
-    for k in [b"QuadPoints".as_slice(), b"InkList", b"L", b"LE", b"Vertices", b"AP", b"Name", b"Open", b"BS", b"RD", b"IC", b"AS", b"Border", b"DA", b"Q", b"IT", b"Measure", b"ReaderMeasure", b"Cap", BORDER_COLOR, PRESSURE, FIT_SIZE, FONT_FAMILY] {
+    for k in [b"QuadPoints".as_slice(), b"InkList", b"L", b"LE", b"Vertices", b"AP", b"Name", b"Open", b"BS", b"RD", b"IC", b"AS", b"Border", b"DA", b"Q", b"IT", b"Measure", b"ReaderMeasure", b"Cap", BORDER_COLOR, PRESSURE, FIT_SIZE, FONT_FAMILY, turned::ROTATE] {
         base.remove(k);
     }
     if let Some(it) = kept_it {
@@ -2577,7 +2595,7 @@ fn build(d: &mut EditDoc, page: Ref, page_idx: usize, m: &Markup, mut base: Dict
     };
     match &m.shape {
         Shape::Highlight(rs) | Shape::Underline(rs) | Shape::StrikeOut(rs) | Shape::Squiggly(rs) => {
-            let q: Vec<Obj> = rs.iter().flat_map(|r| corners(r).into_iter().flat_map(&u).map(real).collect::<Vec<_>>()).collect();
+            let q: Vec<Obj> = rs.iter().enumerate().flat_map(|(i, r)| turned::corners(m, i, r).into_iter().flat_map(&u).map(real).collect::<Vec<_>>()).collect();
             base.set("QuadPoints", Obj::Array(q));
         }
         Shape::Note(_) => base.set("Name", icon.unwrap_or_else(|| Obj::name(b"Note"))),
@@ -2613,6 +2631,7 @@ fn build(d: &mut EditDoc, page: Ref, page_idx: usize, m: &Markup, mut base: Dict
         }
         Shape::FreeText { size, align, border_color, fill_color, font, fit, .. } => {
             base.set("DA", free_text_da(font, *size, m.color));
+            base.set(turned::ROTATE, Obj::Int(turned::rotate(m.turn(0), g.to_page())));
             if let Some(FontSpec::System(name)) = font
                 && !name.trim().is_empty()
             {
@@ -2655,12 +2674,19 @@ fn build(d: &mut EditDoc, page: Ref, page_idx: usize, m: &Markup, mut base: Dict
     };
     let text = m.contents.as_deref().unwrap_or("");
     let (base_std, content, fallbacks) = with_text_setter(text, text_font, |set, base_std, _| {
-        // Readers that regenerate from /DA need the fitted size too.
-        if let Shape::FreeText { rect, size, font, fit: true, .. } = &m.shape {
-            base.set("DA", free_text_da(font, fit_size(set, text, *rect, *size)?, m.color));
+        let mut content = String::new();
+        for (m, back) in turned::upright(m) {
+            // Readers that regenerate from /DA need the fitted size too.
+            if let Shape::FreeText { rect, size, font, fit: true, .. } = &m.shape {
+                base.set("DA", free_text_da(font, fit_size(set, text, *rect, *size)?, m.color));
+            }
+            let u = |p: [f64; 2]| {
+                let q = back * Point::new(p[0], p[1]);
+                u([q.x, q.y])
+            };
+            content += &appearance(&m, &u, set, standard_resource(base_std), g.size(), page_scale)?;
         }
-        let content = appearance(m, &u, set, standard_resource(base_std), g.size(), page_scale)?.into_bytes();
-        Ok((base_std, content, set.fonts(d)))
+        Ok((base_std, content.into_bytes(), set.fonts(d)))
     })?;
     let mut gs = Dict::new();
     gs.set("CA", real(m.opacity.clamp(0.0, 1.0)));

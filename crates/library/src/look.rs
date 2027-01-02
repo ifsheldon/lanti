@@ -53,6 +53,19 @@ pub fn areas(a: &Annotation) -> Vec<Vec<f64>> {
     rect(a).map_or_else(|| lists(a, "quads"), |r| vec![r.to_vec()])
 }
 
+/// Which way each line of its text runs, in quarter turns clockwise from upright as the attachment
+/// shows the page (spec 5.1's `turn`): fewer than its lines where the rest are upright.
+#[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "one of 0 to 3")]
+pub fn turns(a: &Annotation) -> Vec<u8> {
+    let quarters = |degrees: f64| if degrees.is_finite() { (degrees / 90.0).round().rem_euclid(4.0) as u8 } else { 0 };
+    match a.get("turn") {
+        Some(Json::Arr(v)) => v.iter().map(|d| d.as_f64().map_or(0, quarters)).collect(),
+        // One for all of them.
+        Some(d) => vec![d.as_f64().map_or(0, quarters); lists(a, "quads").len().max(1)],
+        None => Vec::new(),
+    }
+}
+
 /// The box around points.
 pub fn around(points: impl IntoIterator<Item = [f64; 2]>) -> Option<[f64; 4]> {
     let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];

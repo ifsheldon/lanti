@@ -116,6 +116,7 @@ pub fn annotate(a: &QuoteArgs, g: &Global) -> Result<(), Fail> {
         kind,
         color: a.color.clone(),
         quads: m.quads.clone(),
+        turns: m.turns.clone(),
         passage: m.passage.clone(),
         comment: a.comment.clone(),
         by: a.by.clone(),

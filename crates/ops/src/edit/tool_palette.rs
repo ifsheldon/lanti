@@ -856,5 +856,6 @@ pub fn markup_from_tool(
         insert_at: None,
         measure,
         status: AnnotStatus::None,
+        turns: Vec::new(),
     }
 }

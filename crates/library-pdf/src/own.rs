@@ -8,7 +8,7 @@ use lanti_library::foreign::{self, Style, iso_date, join_reply};
 use lanti_library::{Annotation, Json, look};
 use reader_core::Document;
 use reader_ops::edit::annots::{self, Markup, Shape};
-use reader_ops::edit::{EditDoc, Op, StandardFont};
+use reader_ops::edit::{EditDoc, Op, PageGeom, StandardFont, turned};
 use reader_ops::pdf::{Dict, Obj, Ref};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -93,7 +93,7 @@ pub fn read(doc: &EditDoc, hidden: &[&str]) -> Own {
                 placed.insert(x.annot, None);
                 continue;
             }
-            let markup = x.markup.or_else(|| (x.subtype == "FreeText").then(|| text_box(doc, &a, x.rect))).and_then(|m| whole(m, x.rect));
+            let markup = x.markup.or_else(|| (x.subtype == "FreeText").then(|| text_box(doc, page, &a, x.rect))).and_then(|m| whole(m, x.rect));
             let Some(mut markup) = markup else {
                 *out.skipped.entry(x.subtype).or_default() += 1;
                 continue;
@@ -174,7 +174,7 @@ fn whole(mut m: Markup, rect: [f64; 4]) -> Option<Markup> {
 
 /// Another program's text box, which the editor doesn't draw again (it would lose its rich text and
 /// fonts) but a record can stand for: its words, their colour and size, its frame and ground.
-fn text_box(doc: &EditDoc, a: &Dict, rect: [f64; 4]) -> Markup {
+fn text_box(doc: &EditDoc, page: usize, a: &Dict, rect: [f64; 4]) -> Markup {
     let style = Style::of_pdf(string(doc, a, b"DS").as_deref(), string(doc, a, b"DA").as_deref());
     let shade = |c: [u8; 3]| c.map(|v| f64::from(v) / 255.0);
     let color = style.color.map_or([0.0; 3], shade);
@@ -205,6 +205,7 @@ fn text_box(doc: &EditDoc, a: &Dict, rect: [f64; 4]) -> Markup {
         opacity: number(doc, a, b"CA").unwrap_or(1.0),
         contents: string(doc, a, b"Contents"),
         author: string(doc, a, b"T"),
+        turns: turned::kept(number(doc, a, b"Rotate").and_then(|r| Some(turned::of_rotate(r, PageGeom::of(doc, doc.page(page).ok()?).to_page()))).into_iter().collect()),
         ..Markup::default()
     }
 }

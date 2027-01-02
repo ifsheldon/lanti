@@ -14,6 +14,7 @@ use reader_core::{CancelToken, Document, FindEvent, FindRequest, Query, SearchOp
 use lanti_library::annotate::CONTEXT_CHARS;
 use lanti_library::look::Passage;
 use lanti_library::{Error, ErrorKind, Result};
+use reader_ops::edit::turned;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
@@ -25,6 +26,8 @@ pub struct QuoteMatch {
     /// PDF user space (points, origin bottom-left), one per line, each
     /// `[x0, y0, x1, y0, x0, y1, x1, y1]`.
     pub quads: Vec<[f64; 8]>,
+    /// Which way each runs ([`look::turns`](lanti_library::look::turns)).
+    pub turns: Vec<u8>,
     /// As the page's text has it (lines joined by a space, a hyphenated word whole).
     pub passage: Passage,
 }
@@ -100,7 +103,8 @@ fn run(doc: &Document, query: Query, pages: Option<Vec<usize>>) -> Result<Vec<Qu
         let tp = doc.text_page(pm.page).map_err(of_engine)?;
         let space = PageSpace::of(doc, pm.page);
         for h in doc.resolve_matches(pm.page, &pm.matches).map_err(of_engine)? {
-            out.push(QuoteMatch { page: pm.page, quads: h.rects.iter().map(|r| space.quad([r.x0, r.y0, r.x1, r.y1].map(f64::from))).collect(), passage: passage(&tp, h.start..h.end) });
+            let rects: Vec<[f64; 4]> = h.rects.iter().map(|r| [r.x0, r.y0, r.x1, r.y1].map(f64::from)).collect();
+            out.push(QuoteMatch { page: pm.page, quads: rects.iter().map(|r| space.quad(*r)).collect(), turns: turned::under(&tp, &rects), passage: passage(&tp, h.start..h.end) });
         }
     }
     Ok(out)

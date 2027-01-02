@@ -87,6 +87,11 @@ struct AnnotationFormat {
     /// `[x0, y0, x1, y0, x0, y1, x1, y1]` (bottom-left, bottom-right, top-left, top-right).
     #[serde(default)]
     quads: Option<Vec<[f64; 8]>>,
+    /// Which way the text of a mark's lines, or of a text box, runs, when it isn't upright as the
+    /// PDF shows the page: `90`, `180` or `270` degrees clockwise; a list, one for each of `quads`,
+    /// when they differ.
+    #[serde(default)]
+    turn: Option<TurnFormat>,
     /// Handwriting: strokes, each `[x, y, x, y, ...]` in PDF user space.
     #[serde(default)]
     ink: Option<Vec<Vec<f64>>>,
@@ -136,6 +141,15 @@ struct AnnotationFormat {
     /// file: its place is the old one, for a person to confirm. `lib relocate KEY` retries.
     #[serde(default)]
     unlocated: Option<bool>,
+}
+
+/// Degrees for every line, or for each of them.
+#[derive(JsonSchema)]
+#[serde(untagged)]
+#[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
+enum TurnFormat {
+    All(u16),
+    Each(Vec<u16>),
 }
 
 /// A measurement on a drawing.

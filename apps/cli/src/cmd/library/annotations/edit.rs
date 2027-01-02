@@ -17,7 +17,7 @@
 
 use crate::cmd::library::exits::Own;
 use super::{LibAnnotateDoc, rel_file};
-use crate::cmd::annotate::{AnnotateAddArgs, AnnotateDeleteArgs, AnnotateEditArgs, AnnotateMoveArgs, box_of, dash_of, font_spec, parse_xy, shape_of};
+use crate::cmd::annotate::{AnnotateAddArgs, AnnotateDeleteArgs, AnnotateEditArgs, AnnotateMoveArgs, box_of, dash_of, font_spec, parse_xy, shape_of, turns_under};
 use crate::cmd::edit::EditFiles;
 use crate::cmd::library::common::fail;
 use crate::cmd::library::item_ref::{self, ItemRef};
@@ -133,6 +133,7 @@ fn add_to(r: &ItemRef, a: &AnnotateAddArgs, g: &Global) -> Result<(), Fail> {
     let doc = input.doc()?;
     let page = page_index(doc, a.page)?;
     let space = PageSpace::of(doc, page);
+    m.turns = turns_under(doc, page, &m.shape);
     let quote = match &m.shape {
         Shape::Highlight(rs) | Shape::Underline(rs) | Shape::Squiggly(rs) | Shape::StrikeOut(rs) => doc.text_page(page).ok().and_then(|tp| records::text_under(&tp, rs)),
         _ => None,

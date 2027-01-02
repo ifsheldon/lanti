@@ -38,6 +38,7 @@ pub mod text_edit;
 #[cfg(target_arch = "wasm32")]
 pub mod text_fonts;
 pub mod tool_palette;
+pub(crate) mod turned;
 pub mod watermarks;
 
 use reader_i18n::t;

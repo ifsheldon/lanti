@@ -7,7 +7,7 @@ use crate::source::Annotation as Mark;
 use lanti_library::annotate::{self, num, quads_json, rect_json};
 use lanti_library::look::Passage;
 use lanti_library::{Annotation, AnnotationFile, Json, MarkKind, look};
-use lanti_library_pdf::markup::text_at;
+use lanti_library_pdf::markup::{set_turn, text_at};
 use lanti_library_pdf::space::PageSpace;
 use ref_formats::text::collapse_ws;
 use reader_core::Document;
@@ -64,6 +64,15 @@ fn words_at(doc: &Document, page: u64, places: &[Vec<f64>]) -> Option<Passage> {
     text_at(&*doc.text_page(page).ok()?, &PageSpace::of(doc, page), places)
 }
 
+/// Give a mark on `page` (0-based) of `doc` the way its text runs there.
+fn turn(a: &mut Annotation, doc: &Document, page: u64) {
+    if let Some(page) = usize::try_from(page).ok().filter(|p| *p < doc.page_count())
+        && let Ok(tp) = doc.text_page(page)
+    {
+        set_turn(a, &tp, &PageSpace::of(doc, page));
+    }
+}
+
 /// Give a mark the words under it. `text`: what Zotero has for them, kept when it says something
 /// else and is of this mark alone (`whole`), for the person can correct a mark's text there (a
 /// scan's bad reading).
@@ -82,6 +91,7 @@ pub fn anchor(file: &mut AnnotationFile, name: &str, doc: &Document) {
         let quads = look::lists(a, "quads");
         let Some(page) = a.page().and_then(|p| p.checked_sub(1)).filter(|_| !quads.is_empty()) else { continue };
         let Some(words) = words_at(doc, page, &quads) else { continue };
+        turn(a, doc, page);
         // One that goes on on the next page is two here, the text of both with the first.
         let goes_on = made.iter().any(|(p, at)| *p == Some(page + 2) && at.is_some() && at.as_ref() == a.get("created"));
         let text = a.get("quote").and_then(Json::as_str).unwrap_or_default().to_string();
@@ -137,6 +147,9 @@ impl Writer<'_> {
         for (page, rects) in parts.iter().filter(|(_, r)| !r.is_empty()) {
             let Some(mut a) = self.base(m, *page, kind) else { continue };
             a.set("quads", quads_json(&rects.iter().map(quad).collect::<Vec<_>>()));
+            if let Some(doc) = self.doc {
+                turn(&mut a, doc, *page);
+            }
             let text = collapse_ws(&m.text);
             match self.words(*page, rects) {
                 Some(words) => quote(&mut a, words, &text, whole),
