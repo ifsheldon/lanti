@@ -300,6 +300,19 @@ fn edit(s: &mut App, i: usize, page: usize, annot: Ref, markup: Markup, date: St
     }
     let id = id_of(s, i, annot)?;
     let before = mode(s, i)?.shown.list.iter().find(|a| a.id() == Some(&*id))?.clone();
+    // A book's pages are being made anew, so there is none to take a change to, and the words typed in the
+    // note's bubble need none: they were lost when it was closed meanwhile.
+    if book::is(s, i) && !book::takes_marks(s, i) {
+        let words = markup.contents.unwrap_or_default();
+        if before.get("comment").and_then(Json::as_str).unwrap_or_default() == words {
+            return None;
+        }
+        if !set_comment(s, i, &id, &words) {
+            give_back(s, &words);
+            return None;
+        }
+        return Some(OpResult::None);
+    }
     // Another view may have changed something since: it can be another object now, on another page.
     crate::documents::adopt(s, i);
     let (page, annot) = drawn_on(s, i, &id, page).unwrap_or((page, annot));

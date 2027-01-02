@@ -470,7 +470,8 @@ fn take(s: &mut App, i: usize, now: Now) {
     s.tabs[i].title = title;
     let other = mine.is_none_or(|(id, _)| id != base.id());
     if other {
-        // Read again after another app wrote it, or a save started it over.
+        // Read again after another app wrote it, or a save started it over, or a book laid out anew.
+        crate::library::hooks::tab_lays_out(s, i);
         s.tabs[i].edit.editor = None;
         Reload::of(base, &path).apply(s, i);
         let page = s.tabs[i].view.current_page(s.viewport);

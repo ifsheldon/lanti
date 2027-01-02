@@ -650,6 +650,53 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// The words typed in a note's bubble in a book are written when its text is set anew: closed while it
+    /// is being laid out, and open in another window as that takes the new pages up.
+    #[test]
+    fn a_note_typed_in_a_book_set_anew_is_kept() {
+        use crate::edit::markup;
+        let (root, [pdf, _]) = project("book-note");
+        let path = pdf.with_extension("epub");
+        let page = |body: &str| format!("<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>t</title></head><body>{body}</body></html>");
+        let files = [
+            ("mimetype", "application/epub+zip".to_string()),
+            ("META-INF/container.xml", "<container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\"><rootfiles><rootfile full-path=\"c.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>".to_string()),
+            ("c.opf", "<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\"><metadata/><manifest><item id=\"n\" href=\"n.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/><item id=\"a\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"a\"/></spine></package>".to_string()),
+            ("n.xhtml", page("<nav epub:type=\"toc\"><ol><li><a href=\"a.xhtml\">One</a></li></ol></nav>")),
+            ("a.xhtml", page("<p>A few words that are to be marked.</p>")),
+        ];
+        std::fs::write(&path, reader_export::images::bundle_zip(&files.map(|(name, text)| (name.to_string(), text.into_bytes()))).unwrap()).unwrap();
+        let note_on = |s: &mut App, from: usize, words: &str| {
+            let at = |index| reader_core::TextPos::new(0, index);
+            s.tabs[0].view.selection = Some(reader_core::Selection { anchor_start: at(from), anchor_end: at(from), focus: at(from + 5), granularity: reader_core::Granularity::Char });
+            markup::command(s, markup::Tool::Note);
+            assert!(markup::bubble_open(s), "{:?}", s.edit.error);
+            s.edit.mk.note = TextEdit::new(words);
+        };
+        crate::config::with_test("version = 1\n", || {
+            let mut a = crate::app::init_headless();
+            a.tabs.clear();
+            a.open_path(path.clone());
+            crate::documents::poll(&mut a);
+            let mut b = crate::app::beside(&a);
+            b.open_path(path.clone());
+            crate::documents::poll(&mut b);
+            note_on(&mut b, 12, "in the other");
+            crate::documents::poll(&mut a);
+            note_on(&mut a, 0, "in this one");
+            crate::book_style::step_size(&mut a, 1);
+            markup::close_bubble(&mut a);
+            assert_eq!(comments(&path), ["in this one", ""], "{:?}", a.edit.error);
+            while !crate::book_style::poll(&mut a) {
+                std::thread::yield_now();
+            }
+            crate::documents::poll(&mut a);
+            crate::documents::poll(&mut b);
+            assert_eq!(comments(&path), ["in this one", "in the other"], "{:?}", b.edit.error);
+        });
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Marks picked are the ones deleted: made in another window, and with another program's
     /// change to the file taken in between them.
     #[test]
