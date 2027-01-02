@@ -240,3 +240,21 @@ fn copies_of_one_pdf_are_one_after_a_merge() {
     let notes = read(one.join("annotation.jsonc"));
     assert!(notes.contains("{\"one.pdf\": [\"a\", \"b\"]}") && notes.contains("\"file\": \"one.pdf\""), "{notes}");
 }
+
+/// A book two items have keeps one of a mark that both have on the same words, as a PDF does, and both of
+/// those that say something else or are elsewhere.
+#[test]
+fn a_mark_both_have_in_a_book_is_there_once() {
+    let (dir, _root) = project("merge-books");
+    for (key, comment, at) in [("one", "mine", "[20, 24]"), ("two", "theirs", "[30, 34]")] {
+        let mark = |id: &str, at: &str, comment: &str| format!("{{\"id\": \"{id}\", \"file\": \"{key}.epub\", \"chapter\": 2, \"at\": {at}, \"kind\": \"highlight\", \"color\": \"#ffd400\", \"quote\": \"words\", \"comment\": \"{comment}\", \"created\": \"{key}\"}}");
+        let notes = format!("{{\n  \"version\": 1,\n  \"annotations\": [\n    {},\n    {},\n    {}\n  ]\n}}\n", mark("aaaa", "[3, 8]", "both"), mark("bbbb", "[10, 15]", comment), mark("cccc", at, "both"));
+        put(&dir, &format!("refs/{key}"), &[("ref.bib", &format!("@book{{{key},\n  title = {{One}},\n}}\n")), ("lock.toml", &lock(&[(&format!("{key}.epub"), "same")])), ("annotation.jsonc", &notes), (&format!("{key}.epub"), "same")]);
+    }
+    let p = open(&dir);
+    let sources = combine::read(&p, &[dir.join("refs/one"), dir.join("refs/two")]).unwrap();
+    let choice = combine::suggest(&sources);
+    let _merged = combine::plan(&p, &sources, &choice).unwrap().apply().unwrap();
+    let notes = read(dir.join("refs/one/annotation.jsonc"));
+    assert_eq!(["[3, 8]", "[10, 15]", "[20, 24]", "[30, 34]"].map(|at| notes.matches(at).count()), [1, 2, 1, 1], "{notes}");
+}

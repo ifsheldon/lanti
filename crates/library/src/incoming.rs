@@ -71,7 +71,7 @@ pub fn bring_in(item_dir: &Path, file: &str, marks: Vec<Annotation>, hidden: &[S
 pub struct Index {
     /// By id and by name.
     named: HashMap<String, Vec<usize>>,
-    /// By kind and page.
+    /// By kind and page, or chapter of a book.
     placed: HashMap<(String, Option<u64>), Vec<Placed>>,
 }
 
@@ -97,10 +97,15 @@ fn place_of(a: &Annotation) -> Vec<f64> {
         }
     }
     let mut out = Vec::new();
-    if let Some(v) = ["quads", "rect", "ink", "line", "points"].iter().find_map(|k| a.get(k)) {
+    if let Some(v) = ["quads", "rect", "ink", "line", "points", "at"].iter().find_map(|k| a.get(k)) {
         flat(v, &mut out);
     }
     out
+}
+
+/// The page it is on, or the chapter of a book.
+fn part_of(a: &Annotation) -> Option<u64> {
+    a.page().or_else(|| a.get("chapter").and_then(Json::as_u64))
 }
 
 impl Index {
@@ -117,7 +122,7 @@ impl Index {
         for n in names(a) {
             self.named.entry(n.to_string()).or_default().push(at);
         }
-        self.placed.entry((a.kind_word().to_string(), a.page())).or_default().push(Placed { at, place: place_of(a) });
+        self.placed.entry((a.kind_word().to_string(), part_of(a))).or_default().push(Placed { at, place: place_of(a) });
     }
 
     /// Those that `a` is, in order.
@@ -125,7 +130,7 @@ impl Index {
         let mut out: Vec<usize> = names(a).filter_map(|n| self.named.get(n)).flatten().copied().collect();
         if names(a).next().is_none() {
             let place = place_of(a);
-            let near = self.placed.get(&(a.kind_word().to_string(), a.page())).into_iter().flatten();
+            let near = self.placed.get(&(a.kind_word().to_string(), part_of(a))).into_iter().flatten();
             out.extend(near.filter(|p| p.place.len() == place.len() && p.place.iter().zip(&place).all(|(x, y)| (x - y).abs() < NEAR)).map(|p| p.at));
         }
         out.sort_unstable();
@@ -138,11 +143,11 @@ impl Index {
 const NEAR: f64 = 0.05;
 
 /// Whether two records are the same mark drawn the same with the same words, as far as XFDF has a
-/// place for it: when it was made or changed, and the text under it (which another program
+/// place for it (it has none in a book, whose marks are compared as they are): when it was made or changed, and the text under it (which another program
 /// doesn't give), aren't compared.
 pub(crate) fn same(a: &Annotation, b: &Annotation) -> bool {
     let plain = |a: &Annotation| -> Option<Vec<(String, Json)>> {
-        let mut m = xfdf::there_and_back(a)?;
+        let mut m = if a.get("chapter").is_some() { a.clone() } else { xfdf::there_and_back(a)? };
         m.fields.retain(|(k, _)| !matches!(k.as_str(), "id" | "name" | "created" | "modified" | "quote" | "before" | "after"));
         m.fields.sort_by(|a, b| a.0.cmp(&b.0));
         Some(m.fields)
