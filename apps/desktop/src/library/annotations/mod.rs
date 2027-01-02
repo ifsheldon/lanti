@@ -36,9 +36,7 @@ pub(super) use retarget::follow_moved;
 pub(super) use ops::give_back;
 pub use ops::{Routed, can_redo, can_undo, intercept, page_scale, redo, remove, set_comment, undo};
 pub use embedded::{has_own, own, own_at, read_only};
-#[cfg(feature = "fs")]
-pub use save_copy::ask_copy;
-pub use save_copy::{ask_save, leaving};
+pub use save_copy::{ask_copy, ask_save, leaving};
 pub use watch::{Followed, window_closed};
 
 use super::backend::jobs::Job;
