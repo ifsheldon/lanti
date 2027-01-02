@@ -2027,6 +2027,7 @@ dependencies = [
  "reader-ops",
  "ref-formats",
  "regex",
+ "roxmltree",
  "schemars",
  "serde",
  "serde_json",

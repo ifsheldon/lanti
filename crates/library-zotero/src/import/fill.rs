@@ -2,10 +2,10 @@
 //! where the caller says. A file that can't be had is a problem of its own, and the rest goes on.
 
 use super::{Outcome, ReadAt};
-use crate::marks;
+use crate::marks::{self, Open};
 use crate::note::{Names, to_markdown};
 use crate::plan::{FileJob, NoteJob, Plan, Problem, ProblemKind, TextJob, cited};
-use crate::source::{Annotation as Mark, Attachment};
+use crate::source::{Annotation as Mark, Attachment, LastRead};
 use lanti_library::annotate::id_seed;
 use lanti_files::clone::copy_file;
 use lanti_library::fsio::write_atomic;
@@ -13,7 +13,6 @@ use lanti_library::ingest::copy_hashing;
 use lanti_library::item::ASSETS_DIR;
 use lanti_library::{Annotation, AnnotationFile, Error, LockEntry, Result};
 use ref_formats::text::collapse_ws;
-use reader_core::Document;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -43,6 +42,11 @@ impl Names for NoteNames<'_> {
     }
 }
 
+/// Whether this is Zotero's own file, not one beside it, and was left somewhere.
+fn left_at<'a>(c: &'a Came) -> Option<&'a LastRead> {
+    c.of.read_at.as_ref().filter(|_| c.job.key == c.of.object.key)
+}
+
 /// One of an item's files, after it was to be copied.
 pub(super) struct Came<'a> {
     pub(super) job: &'a FileJob,
@@ -58,6 +62,25 @@ impl Came<'_> {
     /// How `lock.toml` lists it, when it does.
     pub(super) fn listed(&self) -> Option<LockEntry> {
         self.job.is_listed(self.hash.is_some()).then(|| LockEntry { name: self.job.name.clone(), hash: self.hash.clone(), url: self.job.url.clone() })
+    }
+
+    /// It, in the folder `dir`, when it came and something there is to be looked up: what marks are on,
+    /// or where a book was left.
+    pub(super) fn open(&self, dir: &Path) -> Option<Open> {
+        let needed = self.job.marks || matches!(left_at(self), Some(LastRead::InBook(_)));
+        self.hash.as_ref().filter(|_| needed).and_then(|_| Open::at(&dir.join(&self.job.name)))
+    }
+
+    /// Where it was last read at, its item added at `added`. `on`: it, open.
+    pub(super) fn read_at(&self, on: Option<&Open>, added: &str) -> Option<ReadAt> {
+        let (hash, added) = (self.hash.clone()?, lanti_library::time::parse_utc(added));
+        match left_at(self)? {
+            LastRead::Page(page) => Some(ReadAt { hash, page: *page, book: None, added }),
+            LastRead::InBook(at) => {
+                let (at, page, pages) = on?.book()?.location(at)?;
+                Some(ReadAt { hash, page: u32::try_from(page).ok()?, book: Some((at, u32::try_from(pages).ok()?)), added })
+            }
+        }
     }
 
     /// Its path in `assets/`, when it is one that can be fetched again: those are tracked.
@@ -139,16 +162,9 @@ impl Run<'_> {
         Ok(all)
     }
 
-    /// Where the files that came were last read at.
-    pub(super) fn pages(came: &[Came], added: &str) -> Vec<ReadAt> {
-        let added = lanti_library::time::parse_utc(added);
-        came.iter().filter(|c| c.job.key == c.of.object.key).filter_map(|c| Some(ReadAt { hash: c.hash.clone()?, page: c.of.page?, added })).collect()
-    }
-
-    /// The marks on `f`, whose file is at `path`, as records in `file`.
-    pub(super) fn marks(&self, file: &mut AnnotationFile, f: &FileJob, path: Option<&Path>, out: &mut Outcome) {
-        let doc = path.filter(|_| f.marks).and_then(|p| Document::open(p).ok());
-        let writer = marks::Writer { file: &f.name, pages: doc.as_ref().map(Document::page_count), doc: doc.as_ref(), by: self.by };
+    /// The marks on `f`, which is `on` when it came, as records in `file`.
+    pub(super) fn marks(&self, file: &mut AnnotationFile, f: &FileJob, on: Option<&Open>, out: &mut Outcome) {
+        let writer = marks::Writer { file: &f.name, on, dry: false, by: self.by };
         marks::insert(file, records(self.plan, f, &writer, out), id_seed());
     }
 

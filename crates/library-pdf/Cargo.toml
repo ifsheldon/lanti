@@ -25,6 +25,8 @@ regex = "1"
 # What a book's package says, read without laying the book out (`book`).
 reader-format-epub = { path = "../format-epub", default-features = false }
 ref-formats = { path = "../ref-formats" }
+# A chapter as it is written, which other programs count their places in (`cfi`).
+roxmltree = "0.21"
 # A quote's letters without their accents (`quote::find_again`).
 unicode-normalization = "0.1"
 

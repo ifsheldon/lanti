@@ -52,7 +52,7 @@ impl Remember {
 
     /// Where files were last read at in Zotero, their items now in `project` (`Store::read_to`).
     pub fn read_to(&self, project: &Path, pages: &[&lanti_library_zotero::ReadAt]) {
-        self.with("where files were read to", |s| pages.iter().try_for_each(|r| s.read_to(project, &r.hash, r.page, r.added)));
+        self.with("where files were read to", |s| pages.iter().try_for_each(|r| s.read_to(project, &r.hash, r.page, r.book.as_ref().and_then(in_book).as_ref(), r.added)));
     }
 
     /// The one item `plan` made has been read as far as any of those it is made of.
@@ -129,4 +129,10 @@ impl Statuses {
         let (page, pages) = (k.position?.page + 1, k.book.as_ref()?.pages.max(1));
         Some((page.min(pages).saturating_mul(100) + pages / 2) / pages)
     }
+}
+
+/// A place in a book as the store has it.
+fn in_book((at, pages): &(reader_core::DocLocation, u32)) -> Option<lanti_state::BookPlace> {
+    let reader_core::DocLocation::Flow { spine, block, char_offset, anchor } = at else { return None };
+    Some(lanti_state::BookPlace { chapter: *spine, block: *block, char: *char_offset, anchor: anchor.clone(), pages: *pages })
 }

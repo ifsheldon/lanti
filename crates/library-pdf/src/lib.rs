@@ -3,7 +3,7 @@
 //! a PDF (`recognize`), which version of an arXiv paper it is ([`stamp`]) what was recognised
 //! on its scanned pages ([`ocr`]) and what a book says of itself ([`book`]). For annotations: where a quoted passage sits ([`quote`]), a
 //! page's two spaces ([`space`]), a record as the editor draws it and back ([`markup`]), where one in a
-//! book is on its pages ([`book_marks`]), a PDF's own
+//! book is on its pages ([`book_marks`]) and where other programs' places in one are ([`cfi`]), a PDF's own
 //! as records ([`own`]), bringing marks in and sending them out ([`exchange`]), and finding them again
 //! after their attachment changed ([`relocate`]). The CLI and the app use it alike.
 //!
@@ -11,8 +11,10 @@
 //! PDF. It is here because it is ours: the reader's crates are upstream's, and another crate for one
 //! module would have the same two users.
 
+mod align;
 pub mod book;
 pub mod book_marks;
+pub mod cfi;
 pub mod exchange;
 pub mod markup;
 pub mod ocr;
@@ -24,6 +26,7 @@ pub mod relocate;
 pub mod space;
 pub mod stamp;
 
+use book::NoFonts;
 use lanti_library::{Error, ErrorKind, Run};
 use lanti_library::ingest::{FirstLook, PaperReader, Relocated};
 use std::path::Path;

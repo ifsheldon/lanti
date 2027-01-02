@@ -9,12 +9,15 @@ use crate::source::Attachment;
 use lanti_library::fsio::is_safe_relative;
 use lanti_library::tree::refuse_symlinks;
 use lanti_library::item::ASSETS_DIR;
-use lanti_library::{Item, Library};
+use lanti_library::{FileKind, Item, Library};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
-/// What the table calls the item's own PDF: its key may change before the file comes.
-pub const MAIN: &str = "<key>.pdf";
+/// What the table calls the item's own PDF or book, by its extension: its key may change before the
+/// file comes.
+pub(super) fn main(ext: &str) -> String {
+    format!("<key>.{ext}")
+}
 
 /// What there is to add to an item an earlier import made.
 #[derive(Clone, Debug)]
@@ -103,8 +106,9 @@ impl Planner<'_> {
             }
             // Gone from Zotero since: nothing to bring.
             let Some((i, a)) = one.attachments(self.data).chain(pictures.iter().copied()).find(|(_, a)| a.object.key == of) else { continue };
-            let main = name == MAIN;
-            let name = if main { format!("{}.pdf", item.key) } else { name.clone() };
+            let kind = FileKind::ALL.into_iter().find(|k| *name == main(k.ext()));
+            let main = kind.is_some();
+            let name = kind.map_or_else(|| name.clone(), |k| format!("{}.{}", item.key, k.ext()));
             if !is_safe_relative(&name) || refuse_symlinks(&item.dir, &name).is_err() {
                 continue;
             }

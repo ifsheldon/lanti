@@ -346,6 +346,13 @@ impl EpubBook {
         Some((w as f32, h as f32))
     }
 
+    /// The XHTML of chapter `spine` as the book has it.
+    pub fn chapter_source(&self, spine: usize) -> Result<String> {
+        let item = self.package.spine.get(spine).ok_or_else(|| Error::invalid("spine index out of range"))?;
+        let bytes = self.container.read_entry(&item.path, self.limits.max_xhtml_bytes, None)?;
+        Ok(crate::sanitize::decode_text(&bytes))
+    }
+
     fn chapter_ir(
         &self,
         spine: u32,

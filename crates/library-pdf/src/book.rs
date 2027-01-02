@@ -16,7 +16,7 @@ use std::sync::{Arc, LazyLock};
 const FRONT_PAGES: usize = 16;
 
 /// Nothing is drawn here.
-struct NoFonts;
+pub(crate) struct NoFonts;
 
 impl FontProvider for NoFonts {
     fn family(&self, _: &str, _: bool, _: bool) -> Option<FontFace> {

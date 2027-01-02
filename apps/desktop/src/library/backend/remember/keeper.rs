@@ -132,7 +132,7 @@ pub(super) fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>
             Cmd::Keep(kept) => k.with("an item's fetched BibTeX", |s| s.keep(&kept)),
             Cmd::ReadTo(root, pages) => {
                 let kept = k.with("where files were read to in Zotero", |s| {
-                    pages.iter().try_for_each(|r| s.read_to(&root, &r.hash, r.page, r.added))?;
+                    pages.iter().try_for_each(|r| s.read_to(&root, &r.hash, r.page, r.book.clone().and_then(|(at, pages)| in_store(InBook { at, pages })).as_ref(), r.added))?;
                     pages.iter().filter_map(|r| s.attachment(&r.hash).transpose()).collect::<lanti_state::Result<Vec<_>>>()
                 });
                 kept.map(|all| k.reply(Reply::ReadTo(all.into_iter().map(row).collect())))

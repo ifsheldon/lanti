@@ -87,14 +87,15 @@ struct Chapter {
 }
 
 /// Text to compare by: letters apart from their accents, ligatures as letters, straight quotes, no
-/// dashes. Each with the character it is of.
+/// dashes, and no capitals, which a book's style may make of any words (a heading's). Each with the
+/// character it is of.
 #[derive(Default)]
 struct Plain {
     chars: Vec<char>,
     of: Vec<usize>,
 }
 
-fn counts(c: char) -> bool {
+pub(crate) fn counts(c: char) -> bool {
     !c.is_whitespace() && !matches!(c, '-' | '\u{AD}' | '\u{2010}' | '\u{2011}')
 }
 
@@ -102,7 +103,7 @@ impl Plain {
     fn of(text: impl Iterator<Item = char>) -> Plain {
         let mut out = Plain::default();
         for (i, c) in text.enumerate() {
-            for c in std::iter::once(c).nfkd() {
+            for c in c.to_lowercase().nfkd() {
                 let c = match c {
                     '\u{2018}'..='\u{201B}' => '\'',
                     '\u{201C}'..='\u{201F}' => '"',
@@ -334,7 +335,8 @@ impl BookText {
 
     /// Mark `a` is at `place`: that, and the words there.
     pub fn put(&self, a: &mut Annotation, place: Place) {
-        for key in WHERE.iter().chain(&["quote", "before", "after"]) {
+        // `cfi`: where another program had it, until the book was there.
+        for key in WHERE.iter().chain(&["quote", "before", "after", "cfi"]) {
             a.unset(key);
         }
         a.set("chapter", Json::num(place.chapter));
@@ -416,6 +418,37 @@ impl BookText {
         let words = Plain::of(words.chars()).chars;
         let chapters = self.all_chapters().filter_map(|n| Some((n, self.chapter(n)?)));
         chapters.flat_map(|(chapter, c)| c.plain().find(&words).into_iter().map(move |r| Place { chapter, from: r.start, to: r.end })).collect()
+    }
+
+    /// Of the places in a chapter where these words are, the one nearest to character `at`.
+    pub(crate) fn nearest(&self, chapter: u32, words: &str, at: usize) -> Option<Place> {
+        let words = Plain::of(words.chars()).chars;
+        let found = self.chapter(chapter)?.plain().find(&words);
+        found.into_iter().min_by_key(|r| r.start.abs_diff(at)).map(|r| Place { chapter, from: r.start, to: r.end })
+    }
+
+    /// Which character of a chapter each of `written`'s is, its text as the book has it: `None` of what
+    /// isn't shown. What is shown besides (a list's numbers, a picture's words) is passed over.
+    pub(crate) fn of_written(&self, chapter: u32, written: &[char]) -> Vec<Option<usize>> {
+        let mut out = vec![None; written.len()];
+        let Some(chapter) = self.chapter(chapter) else { return out };
+        let (own, here) = (Plain::of(written.iter().copied()), chapter.plain());
+        for (i, j) in crate::align::pairs(&own.chars, &here.chars) {
+            if let (Some(i), Some(j)) = (own.of.get(i), here.of.get(j))
+                && let Some(at @ None) = out.get_mut(*i)
+            {
+                *at = Some(*j);
+            }
+        }
+        out
+    }
+
+    /// Where the line `place` starts on is, as the layout's own places are ([`Document::locate`]), and
+    /// the page that is, from 0.
+    pub fn location(&self, place: Place) -> Option<(DocLocation, usize)> {
+        let (tp, r) = self.pieces(Place { to: place.from, ..place }).into_iter().next()?;
+        let top = tp.line_of(r.start).and_then(|l| tp.lines.get(l)).map(|l| l.bbox.y0);
+        Some((self.doc.anchor_at(tp.page, top), tp.page))
     }
 
     /// The first page `place` is on, from 0.

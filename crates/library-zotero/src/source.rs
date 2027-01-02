@@ -7,6 +7,7 @@
 
 use lanti_files::private_dir::PrivateDir;
 use crate::{Error, ErrorKind, Result};
+use lanti_library_pdf::cfi::Cfi;
 use ref_formats::schema::is_date_field;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
@@ -353,8 +354,17 @@ pub struct Attachment {
     /// The note written on the attachment itself (HTML), if any.
     pub note: String,
     pub collections: Vec<i64>,
-    /// The page (0-based) it was last read at.
-    pub page: Option<u32>,
+    /// Where it was last read at.
+    pub read_at: Option<LastRead>,
+}
+
+/// Where a file was left in Zotero's reader.
+#[derive(Clone, Debug)]
+pub enum LastRead {
+    /// 0-based.
+    Page(u32),
+    /// A book (EPUB), which has no pages of its own.
+    InBook(Cfi),
 }
 
 #[derive(Clone, Debug)]
@@ -515,18 +525,21 @@ fn fields(db: &Db) -> Result<HashMap<i64, Vec<(String, String)>>> {
     Ok(fields)
 }
 
-/// The page each PDF was left at, by library (`u`, `g123`) and key.
-fn pages(db: &Db) -> Result<HashMap<(String, String), u32>> {
-    let mut pages: HashMap<(String, String), u32> = HashMap::new();
+/// Where each file was left at, by library (`u`, `g123`) and key.
+fn places(db: &Db) -> Result<HashMap<(String, String), LastRead>> {
+    let mut places = HashMap::new();
     for r in db.rows_if("syncedSettings", &["setting", "value"], "SELECT setting, value FROM syncedSettings WHERE setting LIKE 'lastPageIndex%'")? {
-        // `lastPageIndex_u_KEY`, `lastPageIndex_g123_KEY`; an EPUB's is a place, not a number.
+        // `lastPageIndex_u_KEY`, `lastPageIndex_g123_KEY`.
         let name = r.text(0);
         let mut parts = name.split('_').skip(1);
-        if let (Some(lib), Some(key), Ok(p)) = (parts.next(), parts.next(), r.text(1).trim_matches('"').parse()) {
-            pages.insert((lib.to_string(), key.to_string()), p);
+        if let (Some(lib), Some(key)) = (parts.next(), parts.next()) {
+            let value = r.text(1);
+            let value = value.trim_matches('"');
+            let at = value.parse().map_or_else(|_| Cfi::parse(value).map(LastRead::InBook), |page| Some(LastRead::Page(page)));
+            places.extend(at.map(|at| ((lib.to_string(), key.to_string()), at)));
         }
     }
-    Ok(pages)
+    Ok(places)
 }
 
 /// Read the database at `at`.
@@ -570,7 +583,7 @@ pub fn read(at: &Location) -> Result<Data> {
     for r in db.rows_if("itemRelations", &["object"], "SELECT r.itemID, r.object FROM itemRelations r JOIN relationPredicates p USING (predicateID) WHERE p.predicate = 'dc:relation' ORDER BY r.itemID, r.object")? {
         related.entry(r.int(0)).or_default().extend(uri_path(&r.text(1)));
     }
-    let pages = pages(&db)?;
+    let places = places(&db)?;
 
     let mut objects: HashMap<i64, (Object, String)> = HashMap::new();
     let mut order: Vec<i64> = Vec::new();
@@ -613,9 +626,9 @@ pub fn read(at: &Location) -> Result<Data> {
                     _ => Held::Stored,
                 };
                 let lib = data.libraries.iter().find(|l| l.id == object.library).and_then(|l| l.group.as_ref()).map_or_else(|| "u".to_string(), |g| format!("g{}", g.id));
-                let page = pages.get(&(lib, object.key.clone())).copied();
+                let read_at = places.get(&(lib, object.key.clone())).cloned();
                 let note = notes.get(id).map_or_default(|n| n.2.clone());
-                data.attachments.push(Attachment { parent: r.opt_int(1), held, mime: r.text(3), path: r.text(4), title: title_of(&f, "title"), url: title_of(&f, "url"), note, collections: within, page, object });
+                data.attachments.push(Attachment { parent: r.opt_int(1), held, mime: r.text(3), path: r.text(4), title: title_of(&f, "title"), url: title_of(&f, "url"), note, collections: within, read_at, object });
             }
             "note" => {
                 let (parent, title, html) = notes.get(id).cloned().unwrap_or_default();

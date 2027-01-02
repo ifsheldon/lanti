@@ -11,18 +11,18 @@ use crate::marks::has_words;
 use crate::names::{self, Taken};
 use crate::note::plain;
 use crate::source::{Annotation, Attachment, Data, Held, Item, Library, Location, Note, Object, Tag, uri_path};
-use find::{ASSET_EXT, Found, PLAIN_TITLES, find, is_html, is_pdf, last_part, web};
+use find::{ASSET_EXT, Found, PLAIN_TITLES, find, is_html, kind, last_part, web};
 use folders::Folders;
 use lanti_library::bibtex::Entry;
 use lanti_library::ids::EntryIds;
 use lanti_library::ingest::dup::{self, Index, Rule};
 use lanti_library::item::{ASSETS_DIR, is_item_file};
 use crate::{Error, ErrorKind, Result};
-use lanti_library::{Collection, Project, collection, key};
+use lanti_library::{Collection, FileKind, Project, collection, key};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-pub use again::{MAIN, MoreJob};
+pub use again::MoreJob;
 pub use loose::{LooseNote, LoosePicture, ending};
 
 #[derive(Clone, Debug, Default)]
@@ -111,7 +111,7 @@ impl FileJob {
     /// It and each of the files beside it: what the table of what is still to come calls it, and
     /// where that says it goes.
     pub fn places(&self) -> impl Iterator<Item = (String, String)> {
-        let own = (self.key.clone(), if self.main { MAIN.to_string() } else { self.name.clone() });
+        let own = (self.key.clone(), if self.main { again::main(names::split(&self.name).1) } else { self.name.clone() });
         std::iter::once(own).chain(self.rest.iter().map(|r| {
             let rel = r.iter().map(std::ffi::OsStr::to_string_lossy).collect::<Vec<_>>().join("/");
             (format!("{}/{rel}", self.key), format!("{}/{rel}", self.rest_dir))
@@ -120,7 +120,7 @@ impl FileJob {
 
     /// Whether the annotation file has places for what is marked on it.
     pub fn has_places(&self) -> bool {
-        !self.is_asset() && self.name.to_ascii_lowercase().ends_with(".pdf")
+        !self.is_asset() && FileKind::of_name(&self.name).is_some()
     }
 
     /// Whether `lock.toml` lists it: every attachment that came or can be fetched, or has
@@ -130,8 +130,7 @@ impl FileJob {
     }
 }
 
-/// The annotations of a file the annotation file has no places for (an EPUB, a web page), as a
-/// Markdown file.
+/// The annotations of a file the annotation file has no places for (a web page), as a Markdown file.
 #[derive(Clone, Debug)]
 pub struct TextJob {
     pub attachment: usize,
@@ -396,17 +395,18 @@ impl Planner<'_> {
         self.index.is_taken(k) || self.keys.contains(&k.to_ascii_lowercase())
     }
 
-    /// What attachment `i` becomes in the folder of an item whose names are `taken`: `<main>.pdf`
+    /// What attachment `i` becomes in the folder of an item whose names are `taken`: `<main>.pdf`, `<main>.epub`
     /// when it is to be the item's own PDF.
     fn file(&self, i: usize, a: &Attachment, f: Found, main: Option<&str>, taken: &mut Taken) -> FileJob {
         let ext = names::split(&f.name).1.to_ascii_lowercase();
-        let ext = if ext.is_empty() && is_pdf(a, &f.name) { "pdf".to_string() } else { ext };
-        let asset = !is_pdf(a, &f.name) && (ASSET_EXT.contains(&ext.as_str()) || is_html(a, &f.name) || ["video/", "audio/", "image/"].iter().any(|p| a.mime.starts_with(p)));
+        let kind = kind(a, &f.name);
+        let ext = kind.filter(|_| ext.is_empty()).map_or(ext, |k| k.ext().to_string());
+        let asset = kind.is_none() && (ASSET_EXT.contains(&ext.as_str()) || is_html(a, &f.name) || ["video/", "audio/", "image/"].iter().any(|p| a.mime.starts_with(p)));
         let title = a.title.trim();
         let stem = names::split(&f.name).0;
         // A title the person wrote says more than `41586_2020_ESM.pdf`.
         let say = if !title.is_empty() && web(title).is_none() && !PLAIN_TITLES.contains(&title.to_lowercase().as_str()) { names::split(title).0 } else { stem };
-        let name = main.map_or_else(|| names::file(&if ext.is_empty() { say.to_string() } else { format!("{say}.{ext}") }), |k| format!("{k}.pdf"));
+        let name = main.map_or_else(|| names::file(&if ext.is_empty() { say.to_string() } else { format!("{say}.{ext}") }), |k| format!("{k}.{}", kind.unwrap_or(FileKind::Pdf).ext()));
         let name = if main.is_none() && !asset && is_item_file(&name) { format!("file-{name}") } else { name };
         let folder = asset && is_html(a, &f.name) && !f.rest.is_empty();
         let mut job = FileJob { attachment: i, key: a.object.key.clone(), from: f.from, name: String::new(), main: main.is_some(), url: web(&a.url), rest: f.rest, rest_dir: String::new(), marks: false };
@@ -453,12 +453,13 @@ impl Planner<'_> {
         }
         // Zotero's own order for the one it opens: PDFs, then the one from the item's address,
         // then the oldest; one that is on the disk before one that isn't.
-        found.sort_by_key(|(_, a, f)| (!is_pdf(a, &f.name), f.from.is_none(), a.url.is_empty() || a.url != url, a.object.added.clone(), a.object.id));
+        found.sort_by_key(|(_, a, f)| (kind(a, &f.name).map_or(FileKind::ALL.len(), |k| k as usize), f.from.is_none(), a.url.is_empty() || a.url != url, a.object.added.clone(), a.object.id));
         for (i, a, f) in found {
             if f.from.is_none() {
                 out.problems.push(missing(a, &f));
             }
-            let main = (out.files.is_empty() && is_pdf(a, &f.name)).then_some(k);
+            // One of each, as they are named when added here.
+            let main = kind(a, &f.name).filter(|kind| !out.files.iter().any(|f| f.main && FileKind::of_name(&f.name) == Some(*kind))).map(|_| k);
             let job = self.file(i, a, f, main, &mut taken);
             out.files.push(job);
         }

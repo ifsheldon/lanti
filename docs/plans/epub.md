@@ -8,7 +8,7 @@
 - [x] **2. 入库。** 见规格[第 7 节](../specs/ingest.md)。扩展改了，版本号是 0.1.1，要重新提交给各家商店。
 - [x] **3. 当附件读。** 见规格[第 6 节](../specs/reading.md)。
 - [x] **4. 标注。** 见规格 [5.3](../specs/annotations.md)。
-- [ ] **5. 从 Zotero 导入。** EPUB 上的标注变成真的标注，不再抄成一份 Markdown；读到的位置也带过来。
+- [x] **5. 从 Zotero 导入。** 见规格 [7.4](../specs/ingest.md)。
 - [ ] **6. 补齐。** 脚注的悬停预览，公式里求和号的上下限读得懂，官网和文档。
 - [ ] **7. 验收和发布。** 用真实的学术书在 Linux、Windows、macOS 上试，量速度，再照 [`dev/release.md`](../dev/release.md) 发布。
 

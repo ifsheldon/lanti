@@ -1,24 +1,79 @@
-//! Zotero's annotations as the library's (spec 5.1). Both keep places in PDF user space, so a
+//! Zotero's annotations as the library's (spec 5.1, 5.3). Both keep places in PDF user space, so a
 //! place is copied, not computed; the PDF is opened only for the words under a mark and around
-//! them, written as this app's own marks have them.
+//! them, written as this app's own marks have them. In a book Zotero keeps an EPUB CFI, which the book
+//! is needed to make a place of; until it is there a mark keeps that ([`CFI`]), unlocated.
 
 use crate::note::plain;
 use crate::source::Annotation as Mark;
 use lanti_library::annotate::{self, num, quads_json, rect_json};
 use lanti_library::look::Passage;
-use lanti_library::{Annotation, AnnotationFile, Json, MarkKind, look};
+use lanti_library::{Annotation, AnnotationFile, FileKind, Json, MarkKind, look};
+use lanti_library_pdf::cfi::{Cfi, Written};
 use lanti_library_pdf::markup::{set_turn, text_at};
 use lanti_library_pdf::space::PageSpace;
 use ref_formats::text::collapse_ws;
-use reader_core::Document;
+use reader_core::{DocLocation, Document};
 use serde_json::Value;
 use std::collections::HashSet;
+use std::path::Path;
 use unicode_normalization::UnicodeNormalization;
 
 /// The line of an area's box, in points: Zotero's own.
 const AREA_WIDTH: f64 = 2.0;
 /// The size of text typed on a page that doesn't say its own.
 const TEXT_SIZE: f64 = 14.0;
+/// The field of a mark in a book that isn't on this computer: where Zotero has it.
+const CFI: &str = "cfi";
+
+/// An item's file, open to look up what marks on it are on.
+pub enum Open {
+    Pdf(Document),
+    Book(Book),
+}
+
+impl Open {
+    pub fn at(path: &Path) -> Option<Open> {
+        match FileKind::of_name(path.to_str()?)? {
+            FileKind::Pdf => Document::open(path).ok().map(Open::Pdf),
+            FileKind::Epub => Written::open(path).map(|b| Open::Book(Book(b))),
+        }
+    }
+
+    pub fn book(&self) -> Option<&Book> {
+        if let Open::Book(b) = self { Some(b) } else { None }
+    }
+
+    /// The marks on `name`, this file, that came in when it wasn't there, given their places and words.
+    pub fn anchor(&self, file: &mut AnnotationFile, name: &str) {
+        match self {
+            Open::Pdf(doc) => anchor(file, name, doc),
+            Open::Book(b) => file.annotations.iter_mut().filter(|a| a.file() == Some(name)).for_each(|a| b.anchor(a)),
+        }
+    }
+}
+
+/// A book, with Zotero's places in it.
+pub struct Book(Written);
+
+impl Book {
+    /// Where `at` is: in the book's own words, on which page (0-based), and of how many.
+    pub fn location(&self, at: &Cfi) -> Option<(DocLocation, usize, usize)> {
+        let (place, page) = self.0.text().location(self.0.place(at, "")?)?;
+        Some((place, page, self.0.text().document().page_count()))
+    }
+
+    /// A mark with Zotero's place alone, given the library's. One that isn't found keeps it.
+    fn anchor(&self, a: &mut Annotation) {
+        let Some(at) = a.get(CFI).and_then(Json::as_str).and_then(Cfi::parse) else { return };
+        let text = a.get("quote").and_then(Json::as_str).unwrap_or_default().to_string();
+        let Some(place) = self.0.place(&at, &text) else { return };
+        self.0.text().put(a, place);
+        a.unset("unlocated");
+        if !text.is_empty() && letters(&text) != letters(a.get("quote").and_then(Json::as_str).unwrap_or_default()) {
+            a.set("original_text", Json::Str(text));
+        }
+    }
+}
 
 fn numbers(v: &Value) -> Vec<f64> {
     v.as_array().map_or_default(|a| a.iter().filter_map(Value::as_f64).filter(|n| n.is_finite()).collect())
@@ -85,7 +140,7 @@ fn quote(a: &mut Annotation, words: Passage, text: &str, whole: bool) {
 
 /// The marks on `name` that came in when it wasn't there, with Zotero's text alone or none, given
 /// the words `doc`, that file, has under them.
-pub fn anchor(file: &mut AnnotationFile, name: &str, doc: &Document) {
+fn anchor(file: &mut AnnotationFile, name: &str, doc: &Document) {
     let made: Vec<(Option<u64>, Option<Json>)> = file.annotations.iter().map(|a| (a.page(), a.get("created").cloned())).collect();
     for a in file.annotations.iter_mut().filter(|a| a.file() == Some(name) && a.get("before").is_none() && a.get("after").is_none()) {
         let quads = look::lists(a, "quads");
@@ -99,29 +154,45 @@ pub fn anchor(file: &mut AnnotationFile, name: &str, doc: &Document) {
     }
 }
 
-/// Writes the marks on one PDF into the item's annotation file.
+/// Writes the marks on one PDF or book into the item's annotation file.
 pub struct Writer<'a> {
     pub file: &'a str,
-    /// How many pages the PDF has, when it is there and opens.
-    pub pages: Option<usize>,
-    /// The PDF, for the words under the marks; a dry run goes without them.
-    pub doc: Option<&'a Document>,
+    /// The file, when it is there and opens.
+    pub on: Option<&'a Open>,
+    /// A dry run goes without the words under the marks.
+    pub dry: bool,
     /// Who made those that don't say.
     pub by: Option<&'a str>,
 }
 
 impl Writer<'_> {
-    /// `m`, on `page` (0-based), as a record without its place; none when the PDF has no such page.
+    fn pdf(&self) -> Option<&Document> {
+        if let Some(Open::Pdf(doc)) = self.on { Some(doc) } else { None }
+    }
+
+    /// The PDF, for the words under the marks.
+    fn doc(&self) -> Option<&Document> {
+        self.pdf().filter(|_| !self.dry)
+    }
+
+    /// `m`, on `page` (0-based), as a record without its place there; none when the PDF has no such
+    /// page.
     fn base(&self, m: &Mark, page: u64, kind: MarkKind) -> Option<Annotation> {
         let number = page.checked_add(1)?;
-        if self.pages.is_some_and(|n| page >= n as u64) {
+        if self.pdf().is_some_and(|d| page >= d.page_count() as u64) {
             return None;
         }
+        let mut a = self.look(m, kind);
+        a.set("page", Json::num(number));
+        Some(a)
+    }
+
+    /// `m` as a record that is nowhere yet.
+    fn look(&self, m: &Mark, kind: MarkKind) -> Annotation {
         // As Zotero has it; one it doesn't say, or nobody can read, is the kind's yellow.
         let color = annotate::color_of(&m.color, kind).or_else(|_| annotate::color_of("yellow", kind)).unwrap_or_default();
         let mut a = Annotation::default();
         a.set("file", Json::Str(self.file.to_string()));
-        a.set("page", Json::num(number));
         a.set_kind(kind);
         a.set("color", Json::Str(color));
         if let Some(by) = Some(m.author.trim()).filter(|a| !a.is_empty()).or(self.by) {
@@ -131,12 +202,36 @@ impl Writer<'_> {
         if m.object.modified != m.object.added && !m.object.modified.is_empty() {
             a.set("modified", Json::Str(m.object.modified.clone()));
         }
+        a
+    }
+
+    /// `m`, in a book: its place from Zotero's, when the book is there.
+    fn in_book(&self, m: &Mark, position: &Value) -> Option<Annotation> {
+        let kind = match m.kind {
+            1 => MarkKind::Highlight,
+            5 => MarkKind::Underline,
+            2 => MarkKind::Note,
+            _ => return None,
+        };
+        let cfi = position.get("value").and_then(Value::as_str)?;
+        let mut a = self.look(m, kind);
+        a.set("chapter", Json::num(Cfi::parse(cfi)?.chapter()));
+        a.set("at", Json::Arr(vec![Json::num(0), Json::num(0)]));
+        a.set(CFI, Json::Str(cfi.to_string()));
+        a.set("unlocated", Json::Bool(true));
+        let text = collapse_ws(&m.text);
+        if kind != MarkKind::Note && !text.is_empty() {
+            a.set("quote", Json::Str(text));
+        }
+        if let Some(book) = self.on.and_then(Open::book).filter(|_| !self.dry) {
+            book.anchor(&mut a);
+        }
         Some(a)
     }
 
     /// The words under `rects` on `page` as the PDF has them, with those around them.
     fn words(&self, page: u64, rects: &[[f64; 4]]) -> Option<Passage> {
-        words_at(self.doc?, page, &rects.iter().map(|r| r.to_vec()).collect::<Vec<_>>())
+        words_at(self.doc()?, page, &rects.iter().map(|r| r.to_vec()).collect::<Vec<_>>())
     }
 
     /// A mark on text: on its page, and the rest of it on the next when it goes on there.
@@ -147,7 +242,7 @@ impl Writer<'_> {
         for (page, rects) in parts.iter().filter(|(_, r)| !r.is_empty()) {
             let Some(mut a) = self.base(m, *page, kind) else { continue };
             a.set("quads", quads_json(&rects.iter().map(quad).collect::<Vec<_>>()));
-            if let Some(doc) = self.doc {
+            if let Some(doc) = self.doc() {
                 turn(&mut a, doc, *page);
             }
             let text = collapse_ws(&m.text);
@@ -164,9 +259,12 @@ impl Writer<'_> {
     /// `m` as the library's records, in no file yet (no `id`); none when it has no place.
     pub fn records(&self, m: &Mark) -> Vec<Annotation> {
         let Ok(position) = serde_json::from_str::<Value>(&m.position) else { return Vec::new() };
-        let Some(page) = position.get("pageIndex").and_then(Value::as_u64) else { return Vec::new() };
+        let in_book = FileKind::of_name(self.file) == Some(FileKind::Epub);
+        let page = position.get("pageIndex").and_then(Value::as_u64);
+        let Some(page) = page.or_else(|| in_book.then_some(0)) else { return Vec::new() };
         let mut comment = comment_of(m);
         let mut out = match m.kind {
+            _ if in_book => self.in_book(m, &position).into_iter().collect(),
             1 => self.on_text(m, page, &position, MarkKind::Highlight),
             5 => self.on_text(m, page, &position, MarkKind::Underline),
             2 | 3 | 6 => {
@@ -222,8 +320,8 @@ pub fn insert(file: &mut AnnotationFile, records: Vec<Annotation>, seed: u64) {
     }
 }
 
-/// The marks on a file the library's annotation file has no places for (an EPUB, a web page), as
-/// a Markdown note: each passage quoted, its comment under it, in Zotero's order.
+/// The marks on a file the library's annotation file has no places for (a web page), as a Markdown
+/// note: each passage quoted, its comment under it, in Zotero's order.
 pub fn as_markdown(title: &str, marks: &[&Mark]) -> String {
     let mut out = format!("# {title}\n");
     for m in marks {

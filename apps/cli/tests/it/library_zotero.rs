@@ -230,6 +230,52 @@ fn what_an_import_missed_comes_with_the_next() {
     assert_eq!(snapshot(&dir), made);
 }
 
+/// Marks in a book (EPUB) are marks here, whose places Zotero has as steps through a chapter; where it
+/// was left comes too. Of a book that isn't on this computer they wait for it.
+#[test]
+fn marks_in_a_book_come_in_as_marks() {
+    let (dir, root) = project("zotero-book");
+    let src = tmp("zotero-book-src");
+    let z = Zotero::new(&src);
+    // A script and an entity of XHTML's, a list's numbers and the white space between: all in the way.
+    let chapter = "\n<h1>One</h1>\n<script>var x = 'not text';</script><p>A caf&#233; &amp; a <i>small</i> tree, a tree.</p>\n<ol><li>First</li><li>Second tree</li></ol>";
+    let bytes = std::fs::read(book(&src, "b.epub", "<dc:title>A book</dc:title>", chapter)).unwrap();
+    let cfi = |path: &str| format!(r#"{{"type":"FragmentSelector","conformsTo":"http://www.idpf.org/epub/linking/cfi/epub-cfi.html","value":"epubcfi(/6/2[a]!{path})"}}"#);
+    for (id, key, had) in [(1, "here", true), (11, "later", false)] {
+        z.item(id, "book", &[("title", key), ("citationKey", key)], None);
+        z.file(id + 1, Some(id), "application/epub+zip", "storage:b.epub", had.then_some(&bytes));
+        // From within the italics to the second of two same words; a note; an underline in the list.
+        z.mark(id + 2, id + 1, 1, ["all tree, a tree", "why", "#2ea8e5"], &cfi("/4/6,/2/1:2,/3:13"));
+        z.mark(id + 3, id + 1, 2, ["", "beside", "#ffd400"], &cfi("/4/8/4/1:0"));
+        z.mark(id + 4, id + 1, 5, ["Second", "", "#5fb236"], &cfi("/4/8/4,/1:0,/1:6"));
+    }
+    z.sql("CREATE TABLE syncedSettings (setting TEXT, libraryID INT, value TEXT); INSERT INTO syncedSettings VALUES ('lastPageIndex_u_KEY00002', 1, '\"/6/2!/4/8/4/1:0\"')");
+
+    let doc = import(&dir, &root, &z, &[]);
+    assert_eq!((&doc["imported"], &doc["annotations"], &doc["problems"]), (&2.into(), &6.into(), &serde_json::json!({ "missing_file": 1 })), "{doc}");
+    let marks = |key: &str| std::fs::read_to_string(dir.join("refs").join(key).join("annotation.jsonc")).unwrap();
+    let placed = marks("here");
+    for part in [r##""at": [12, 25], "kind": "highlight", "color": "#2ea8e5", "quote": "all tree, a tree""##, r##""comment": "why""##, r##""kind": "underline", "color": "#5fb236", "quote": "Second""##, r##""kind": "note", "color": "#ffd400""##] {
+        assert!(placed.contains(part), "{part} in {placed}");
+    }
+    assert!(!placed.contains("unlocated") && !placed.contains("cfi"), "{placed}");
+    let waits = marks("later");
+    assert!(waits.matches(r#""unlocated": true"#).count() == 3 && waits.contains(r#""file": "later.epub""#) && waits.contains(r#""quote": "all tree, a tree""#), "{waits}");
+    // Left at the list's second line, which the layout has as a block of its own.
+    let lock = std::fs::read_to_string(dir.join("refs/here/lock.toml")).unwrap();
+    let hash = lock.split('"').find(|s| s.starts_with("blake3:")).unwrap();
+    let state = Command::new(bin()).args(["lib", "state", "get", hash, "--json"]).current_dir(&dir).env("RUNE_DIRS_ROOT", &root).output().unwrap();
+    let state: serde_json::Value = serde_json::from_slice(&state.stdout).unwrap();
+    assert_eq!((&state["attachment"]["book"]["block"], &state["attachment"]["book"]["pages"]), (&4.into(), &1.into()), "{state}");
+
+    std::fs::create_dir_all(z.dir.join("storage/KEY00012")).unwrap();
+    std::fs::write(z.dir.join("storage/KEY00012/b.epub"), &bytes).unwrap();
+    let doc = import(&dir, &root, &z, &[]);
+    assert_eq!((&doc["completed"], &doc["files"]), (&1.into(), &1.into()), "{doc}");
+    let without_ids = |s: &str| s.lines().map(|l| l.split_once(r#""chapter""#).map_or("", |(_, l)| l.split(r#", "created""#).next().unwrap_or(l)).to_string()).collect::<Vec<_>>();
+    assert_eq!(without_ids(&marks("later")), without_ids(&placed));
+}
+
 /// An identifier in its field and again in Extra, where Zotero's own plugins and older versions
 /// put it: the item comes in whole, and a second, different one stays with the remarks.
 #[test]

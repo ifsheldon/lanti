@@ -296,15 +296,18 @@ impl Store {
 
     /// The attachment is a book, read to `p`, which is at `place` of its words.
     pub fn set_book_position(&self, hash: &str, p: Position, place: &BookPlace) -> Result<()> {
-        self.db.tx(|db| {
-            self.set_position(hash, p)?;
-            let BookPlace { chapter, block, char, anchor, pages } = place;
-            db.exec(
-                "INSERT INTO book (hash, chapter, block, char, anchor, pages) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (hash) DO UPDATE SET chapter = excluded.chapter, block = excluded.block, char = excluded.char, anchor = excluded.anchor, pages = excluded.pages",
-                vec![hash.into(), i64::from(*chapter).into(), i64::from(*block).into(), i64::from(*char).into(), anchor.as_deref().into(), i64::from(*pages).into()],
-            )?;
-            Ok(())
-        })
+        self.db.tx(|_| self.write_book_position(hash, p, place))
+    }
+
+    /// [`Store::set_book_position`], within a transaction.
+    fn write_book_position(&self, hash: &str, p: Position, place: &BookPlace) -> Result<()> {
+        self.set_position(hash, p)?;
+        let BookPlace { chapter, block, char, anchor, pages } = place;
+        self.db.exec(
+            "INSERT INTO book (hash, chapter, block, char, anchor, pages) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (hash) DO UPDATE SET chapter = excluded.chapter, block = excluded.block, char = excluded.char, anchor = excluded.anchor, pages = excluded.pages",
+            vec![hash.into(), i64::from(*chapter).into(), i64::from(*block).into(), i64::from(*char).into(), anchor.as_deref().into(), i64::from(*pages).into()],
+        )?;
+        Ok(())
     }
 
     pub fn set_zoom(&self, hash: &str, z: Zoom) -> Result<()> {
@@ -320,9 +323,9 @@ impl Store {
     }
 
     /// The attachment, of an item of `project` added at `added` (Unix seconds), was last read at
-    /// `page` in another program: kept unless there is a place for it already. One the store has
-    /// nothing of gets [`read_elsewhere`]'s status too.
-    pub fn read_to(&self, project: &Path, hash: &str, page: u32, added: Option<i64>) -> Result<()> {
+    /// `page` in another program, a book at `book`: kept unless there is a place for it already. One the
+    /// store has nothing of gets [`read_elsewhere`]'s status too.
+    pub fn read_to(&self, project: &Path, hash: &str, page: u32, book: Option<&BookPlace>, added: Option<i64>) -> Result<()> {
         // One step: the paper may be opened in another window or program meanwhile.
         self.db.tx(|_| {
             let kept = self.attachment(hash)?;
@@ -330,7 +333,11 @@ impl Store {
                 self.set_status(hash, read_elsewhere(added, self.seen_at(project)?.unwrap_or(i64::MAX)))?;
             }
             if kept.is_none_or(|a| a.position.is_none()) {
-                self.set_position(hash, Position { page, offset: 0.0 })?;
+                let at = Position { page, offset: 0.0 };
+                match book {
+                    Some(place) => self.write_book_position(hash, at, place)?,
+                    None => self.set_position(hash, at)?,
+                }
             }
             Ok(())
         })

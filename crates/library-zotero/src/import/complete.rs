@@ -4,14 +4,13 @@
 
 use super::fill::Run;
 use super::{Outcome, Status};
-use crate::marks;
+use crate::marks::Open;
 use crate::plan::MoreJob;
 use lanti_library::guard::{self, ItemFolder};
 use lanti_library::hidden;
 use lanti_library::tree::{into_place, refuse_symlinks};
 use lanti_library::item::{self, ASSETS_DIR};
 use lanti_library::{Error, ErrorKind, Result, annotate, lock};
-use reader_core::Document;
 use std::path::Path;
 
 fn is_there(path: &Path) -> bool {
@@ -97,10 +96,13 @@ pub(super) fn complete(run: &Run, job: &MoreJob, out: &mut Outcome) -> Result<()
 
     let mut file = annotate::read(dir)?;
     let before = file.to_string();
-    for c in came.iter().filter(|c| c.hash.is_some() && c.job.has_places()) {
-        if let Ok(doc) = Document::open(dir.join(&c.job.name)) {
-            marks::anchor(&mut file, &c.job.name, &doc);
+    let added = meta.added().unwrap_or_default();
+    for c in &came {
+        let on = c.hash.as_ref().filter(|_| c.job.has_places()).and_then(|_| Open::at(&dir.join(&c.job.name)));
+        if let Some(on) = &on {
+            on.anchor(&mut file, &c.job.name);
         }
+        out.pages.extend(c.read_at(on.as_ref(), &added));
     }
     if file.to_string() != before {
         item::write_annotations(dir, &file)?;
@@ -114,7 +116,6 @@ pub(super) fn complete(run: &Run, job: &MoreJob, out: &mut Outcome) -> Result<()
     }
     meta.set_zotero_left(&left);
     item::write_metadata(dir, &meta)?;
-    out.pages = Run::pages(&came, &meta.added().unwrap_or_default());
     if out.files == 0 {
         out.status = Status::Already;
     }

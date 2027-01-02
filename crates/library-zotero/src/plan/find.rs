@@ -2,6 +2,7 @@
 
 use crate::names;
 use crate::source::{BASE, Attachment, Held, Location};
+use lanti_library::FileKind;
 use std::path::{Path, PathBuf};
 
 /// Kinds of file that go into `assets/` whatever Zotero says they are: media, what goes with
@@ -14,8 +15,10 @@ pub(super) const ASSET_EXT: &[&str] = &[
 /// Titles Zotero and its translators give a file, which say less than its name.
 pub(super) const PLAIN_TITLES: &[&str] = &["pdf", "epub", "full text", "full text pdf", "fulltext", "full-text pdf", "snapshot", "submitted version", "accepted version", "published version", "attachment", "video", "audio", "image", "preprint pdf", "arxiv.org snapshot", "arxiv fulltext pdf"];
 
-pub(super) fn is_pdf(a: &Attachment, name: &str) -> bool {
-    a.mime == "application/pdf" || names::split(name).1.eq_ignore_ascii_case("pdf")
+/// A PDF or a book, when it is one: what is read here.
+pub(super) fn kind(a: &Attachment, name: &str) -> Option<FileKind> {
+    let is = |mime: &str, kind: FileKind| (a.mime == mime || names::split(name).1.eq_ignore_ascii_case(kind.ext())).then_some(kind);
+    is("application/pdf", FileKind::Pdf).or_else(|| is("application/epub+zip", FileKind::Epub))
 }
 
 pub(super) fn is_html(a: &Attachment, name: &str) -> bool {

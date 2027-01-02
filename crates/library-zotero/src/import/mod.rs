@@ -5,7 +5,7 @@
 mod complete;
 mod fill;
 
-use crate::marks::Writer;
+use crate::marks::{Open, Writer};
 use crate::plan::{FileJob, ItemJob, Left, LoosePicture, MoreJob, Plan, Problem, ProblemKind, WebLink};
 use fill::{Came, Run, records, with_words};
 use lanti_library::fsio::{self, write_atomic};
@@ -15,10 +15,10 @@ use lanti_library::item::{self, ASSETS_DIR, BIB_FILE};
 use lanti_files::clone;
 use lanti_files::parallel::{at_once, par_map};
 use lanti_library::related::{self, Change};
-use lanti_library::{AnnotationFile, Error, ErrorKind, Item, Library, Lock, Metadata, Result, guard, link};
+use lanti_library::{AnnotationFile, Error, ErrorKind, FileKind, Item, Library, Lock, Metadata, Result, guard, link};
 use lanti_library::guard::Projects;
 use ref_formats::text::collapse_ws;
-use reader_core::Document;
+use reader_core::{DocLocation, Document};
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -80,8 +80,10 @@ impl Outcome {
 pub struct ReadAt {
     /// The file's content hash.
     pub hash: String,
-    /// 0-based.
+    /// 0-based; of a book, in the layout it opens with here.
     pub page: u32,
+    /// Where in a book (EPUB), by its own words, and how many pages that layout has.
+    pub book: Option<(DocLocation, u32)>,
     /// When its item was added (Unix seconds): a paper read in Zotero is never unread here, and
     /// this says whether it is one being read or one of an old library's.
     pub added: Option<i64>,
@@ -167,7 +169,9 @@ fn make<'a>(run: &Run, at: usize, job: &'a ItemJob, out: &mut Outcome) -> Result
             lock.upsert(&e);
         }
         left.extend(c.left.clone());
-        run.marks(&mut annotations, c.job, c.hash.as_ref().map(|_| stage.join(&c.job.name)).as_deref(), out);
+        let on = c.open(stage);
+        run.marks(&mut annotations, c.job, on.as_ref(), out);
+        out.pages.extend(c.read_at(on.as_ref(), &job.added));
     }
     for t in &job.texts {
         run.text(&assets, &t.name, t, out)?;
@@ -199,7 +203,6 @@ fn make<'a>(run: &Run, at: usize, job: &'a ItemJob, out: &mut Outcome) -> Result
     if !annotations.annotations.is_empty() {
         item::write_annotations(stage, &annotations)?;
     }
-    out.pages = Run::pages(&came, &job.added);
     let files = came.iter().filter(|c| c.hash.is_some() && !c.job.is_asset()).map(|c| c.job.name.clone()).collect();
     Ok(Made { at, job, staged, out: out.clone(), bib, meta, lock, files })
 }
@@ -338,8 +341,8 @@ fn planned(job: &ItemJob, plan: &Plan) -> Outcome {
         ..outcome(&job.link, &job.title, Status::Imported, &job.key)
     };
     for f in job.files.iter().filter(|f| f.marks) {
-        let pages = f.from.as_deref().and_then(|p| Document::open(p).ok()).map(|d| d.page_count());
-        records(plan, f, &Writer { file: &f.name, pages, doc: None, by: None }, &mut out);
+        let on = f.from.as_deref().and_then(|p| Document::open(p).ok()).map(Open::Pdf).filter(|_| FileKind::of_name(&f.name) == Some(FileKind::Pdf));
+        records(plan, f, &Writer { file: &f.name, on: on.as_ref(), dry: true, by: None }, &mut out);
     }
     out
 }
