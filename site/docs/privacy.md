@@ -7,7 +7,7 @@ Your papers, annotations and notes stay on your own computer. There’s no accou
 | When | What is sent | To |
 |---|---|---|
 | You add a PDF that Lanti can’t identify by itself: dragged in, from its address, or saved in the browser | Its file name, its built-in details, and the text and layout of its first 5 pages | Zotero’s recognition service |
-| You add a paper by DOI, arXiv ID or ISBN, or a PDF was identified | That identifier | doi.org, arXiv or library catalogues |
+| You add a paper by DOI, arXiv ID or ISBN, or a PDF or EPUB was identified | That identifier | doi.org, arXiv or library catalogues |
 | You add a paper from arXiv or from an address | A request for the PDF | The site that has it |
 | You add a citation style from an address | A request for the style | The site that has it |
 | Once a day, to look for a new version | The version you have | GitHub |

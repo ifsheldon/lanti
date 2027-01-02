@@ -38,7 +38,7 @@ Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, 
 | `lanti lib relocate KEY` | Mencari lagi letak anotasi setelah PDF berubah |
 | `lanti lib export KEY --pdf -o FILE` | Mengekspor PDF beserta anotasinya |
 | `lanti lib import zotero` | Mengimpor dari Zotero |
-| `lanti lib import folder FOLDER` | Menyalin semua PDF di sebuah folder, dengan folder di dalamnya sebagai koleksi |
+| `lanti lib import folder FOLDER` | Menyalin semua PDF dan EPUB di sebuah folder, dengan folder di dalamnya sebagai koleksi |
 | `lanti lib connector` | Menerima makalah dari ekstensi browser tanpa aplikasi |
 | `lanti lib check` | Memeriksa apakah ada masalah di proyek |
 

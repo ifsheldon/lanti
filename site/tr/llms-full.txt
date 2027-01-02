@@ -182,7 +182,7 @@ Kopya korumalı (DRM) kitaplar eklenebilir, ama Lanti onları açamaz.
 
 ### Bir klasörü topluca ekleyin
 
-“Dosya › PDF klasörünü içe aktar…” komutunu seçin ya da klasörü pencerenin üzerine sürükleyin. Lanti önce kaç PDF bulduğunu söyler. Onayladığınızda PDF’leri geçerli projeye kopyalar, içerideki klasörler de koleksiyon olur.
+“Dosya › PDF veya EPUB klasörünü içe aktar…” komutunu seçin ya da klasörü pencerenin üzerine sürükleyin. Lanti önce kaç dosya bulduğunu söyler. Onayladığınızda dosyaları geçerli projeye kopyalar, içerideki klasörler de koleksiyon olur.
 
 Klasörün kendisi olduğu gibi kalır, projeye dönüşmez. Bir klasörü bulunduğu yerde kullanmak için onu [proje olarak ekleyin](https://lanti.reify.ing/tr/docs/library/#projects). Aynı klasörü sonra yeniden içe aktarırsanız yalnızca yeni olanlar eklenir.
 
@@ -995,7 +995,7 @@ Artık bu klasörde veya altındaki herhangi bir yerde çalıştırdığınız k
 | `lanti lib relocate KEY` | PDF değiştikten sonra ek açıklamaların yerini yeniden bulur |
 | `lanti lib export KEY --pdf -o DOSYA` | PDF’yi ek açıklamalarıyla dışa aktarır |
 | `lanti lib import zotero` | Zotero’dan içe aktarır |
-| `lanti lib import folder KLASÖR` | Bir klasördeki bütün PDF’leri kopyalar, alt klasörlerini koleksiyon yapar |
+| `lanti lib import folder KLASÖR` | Bir klasördeki bütün PDF ve EPUB’ları kopyalar, alt klasörlerini koleksiyon yapar |
 | `lanti lib connector` | Tarayıcı uzantısından gelen makaleleri uygulama olmadan alır |
 | `lanti lib check` | Projede sorun olup olmadığını denetler |
 
@@ -1176,7 +1176,7 @@ Makaleleriniz, ek açıklamalarınız ve notlarınız kendi bilgisayarınızda k
 | Ne zaman | Ne gönderilir | Nereye |
 |---|---|---|
 | Lanti’nin kendi başına tanıyamadığı bir PDF eklediğinizde: sürükleyerek, adresinden veya tarayıcıdan kaydederek | Dosya adı, içine gömülü bilgiler ve ilk 5 sayfasının metni ile sayfa düzeni | Zotero’nun tanıma hizmeti |
-| DOI, arXiv kimliği veya ISBN ile makale eklediğinizde ya da bir PDF tanındığında | O kimlik | doi.org, arXiv veya kütüphane katalogları |
+| DOI, arXiv kimliği veya ISBN ile makale eklediğinizde ya da bir PDF veya EPUB tanındığında | O kimlik | doi.org, arXiv veya kütüphane katalogları |
 | arXiv’den veya bir adresten makale eklediğinizde | PDF için bir istek | PDF’nin bulunduğu site |
 | Bir adresten atıf stili eklediğinizde | Stil için bir istek | Stilin bulunduğu site |
 | Günde bir kez, yeni sürüm var mı diye bakmak için | Sizdeki sürüm | GitHub |

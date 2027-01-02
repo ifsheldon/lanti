@@ -38,7 +38,7 @@ Les commandes que vous exécutez dans ce dossier, ou n’importe où en dessous,
 | `lanti lib relocate KEY` | Retrouver la place des annotations après un changement de PDF |
 | `lanti lib export KEY --pdf -o FICHIER` | Exporter le PDF avec ses annotations |
 | `lanti lib import zotero` | Importer depuis Zotero |
-| `lanti lib import folder DOSSIER` | Copier tous les PDF d’un dossier, ses sous-dossiers devenant des collections |
+| `lanti lib import folder DOSSIER` | Copier tous les PDF et EPUB d’un dossier, ses sous-dossiers devenant des collections |
 | `lanti lib connector` | Recevoir les articles de l’extension du navigateur sans l’app |
 | `lanti lib check` | Chercher d’éventuels problèmes dans le projet |
 

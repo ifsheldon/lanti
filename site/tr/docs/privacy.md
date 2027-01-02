@@ -7,7 +7,7 @@ Makaleleriniz, ek açıklamalarınız ve notlarınız kendi bilgisayarınızda k
 | Ne zaman | Ne gönderilir | Nereye |
 |---|---|---|
 | Lanti’nin kendi başına tanıyamadığı bir PDF eklediğinizde: sürükleyerek, adresinden veya tarayıcıdan kaydederek | Dosya adı, içine gömülü bilgiler ve ilk 5 sayfasının metni ile sayfa düzeni | Zotero’nun tanıma hizmeti |
-| DOI, arXiv kimliği veya ISBN ile makale eklediğinizde ya da bir PDF tanındığında | O kimlik | doi.org, arXiv veya kütüphane katalogları |
+| DOI, arXiv kimliği veya ISBN ile makale eklediğinizde ya da bir PDF veya EPUB tanındığında | O kimlik | doi.org, arXiv veya kütüphane katalogları |
 | arXiv’den veya bir adresten makale eklediğinizde | PDF için bir istek | PDF’nin bulunduğu site |
 | Bir adresten atıf stili eklediğinizde | Stil için bir istek | Stilin bulunduğu site |
 | Günde bir kez, yeni sürüm var mı diye bakmak için | Sizdeki sürüm | GitHub |

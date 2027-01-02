@@ -28,7 +28,7 @@ Los libros con protección anticopia (DRM) se pueden añadir, pero Lanti no pued
 
 ## Añadir una carpeta entera {#folder}
 
-Elige «Archivo › Importar una carpeta de PDF…» o arrastra la carpeta sobre la ventana. Lanti te dice primero cuántos PDF ha encontrado. Cuando confirmas, los copia en el proyecto actual, y las carpetas que haya dentro se convierten en colecciones.
+Elige «Archivo › Importar una carpeta de PDF o EPUB…» o arrastra la carpeta sobre la ventana. Lanti te dice primero cuántos archivos ha encontrado. Cuando confirmas, los copia en el proyecto actual, y las carpetas que haya dentro se convierten en colecciones.
 
 La carpeta original se queda como está y no se convierte en un proyecto. Para usar una carpeta donde está, [añádela como proyecto](/es/docs/library/#projects). Si más adelante vuelves a importar la misma carpeta, solo se añade lo nuevo.
 

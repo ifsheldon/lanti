@@ -38,7 +38,7 @@ Artık bu klasörde veya altındaki herhangi bir yerde çalıştırdığınız k
 | `lanti lib relocate KEY` | PDF değiştikten sonra ek açıklamaların yerini yeniden bulur |
 | `lanti lib export KEY --pdf -o DOSYA` | PDF’yi ek açıklamalarıyla dışa aktarır |
 | `lanti lib import zotero` | Zotero’dan içe aktarır |
-| `lanti lib import folder KLASÖR` | Bir klasördeki bütün PDF’leri kopyalar, alt klasörlerini koleksiyon yapar |
+| `lanti lib import folder KLASÖR` | Bir klasördeki bütün PDF ve EPUB’ları kopyalar, alt klasörlerini koleksiyon yapar |
 | `lanti lib connector` | Tarayıcı uzantısından gelen makaleleri uygulama olmadan alır |
 | `lanti lib check` | Projede sorun olup olmadığını denetler |
 

@@ -38,7 +38,7 @@ lanti lib init --gitignore
 | `lanti lib relocate KEY` | PDF 更換後，重新尋找標注的位置 |
 | `lanti lib export KEY --pdf -o 檔案` | 匯出帶標注的 PDF |
 | `lanti lib import zotero` | 從 Zotero 匯入 |
-| `lanti lib import folder 資料夾` | 把一個資料夾裡的 PDF 全部複製進來，裡面的資料夾變成集合 |
+| `lanti lib import folder 資料夾` | 把一個資料夾裡的 PDF 和 EPUB 全部複製進來，裡面的資料夾變成集合 |
 | `lanti lib connector` | 不打開 App，接收瀏覽器擴充功能存來的論文 |
 | `lanti lib check` | 檢查專案有沒有問題 |
 

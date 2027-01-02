@@ -38,7 +38,7 @@ lanti lib init --gitignore
 | `lanti lib relocate KEY` | PDF बदलने के बाद एनोटेशन की जगह फिर से ढूंढता है |
 | `lanti lib export KEY --pdf -o FILE` | एनोटेशन के साथ PDF निर्यात करता है |
 | `lanti lib import zotero` | Zotero से आयात करता है |
-| `lanti lib import folder DIR` | फ़ोल्डर की हर PDF कॉपी करता है, अंदर के फ़ोल्डर संग्रह बनते हैं |
+| `lanti lib import folder DIR` | फ़ोल्डर की हर PDF और EPUB कॉपी करता है, अंदर के फ़ोल्डर संग्रह बनते हैं |
 | `lanti lib connector` | ऐप के बिना ब्राउज़र एक्सटेंशन से पेपर लेता है |
 | `lanti lib check` | प्रोजेक्ट में गड़बड़ियाँ जाँचता है |
 

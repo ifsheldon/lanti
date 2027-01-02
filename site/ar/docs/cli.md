@@ -38,7 +38,7 @@ lanti lib init --gitignore
 | `lanti lib relocate KEY` | العثور من جديد على مواضع التعليقات التوضيحية بعد تغيّر ملف PDF |
 | `lanti lib export KEY --pdf -o FILE` | تصدير ملف PDF مع تعليقاته التوضيحية |
 | `lanti lib import zotero` | الاستيراد من Zotero |
-| `lanti lib import folder DIR` | نسخ كل ملفات PDF الموجودة في مجلد، وتصبح مجلداته مجموعات |
+| `lanti lib import folder DIR` | نسخ كل ملفات PDF وEPUB الموجودة في مجلد، وتصبح مجلداته مجموعات |
 | `lanti lib connector` | استقبال الأوراق من إضافة المتصفح دون التطبيق |
 | `lanti lib check` | فحص المشروع بحثًا عن مشكلات |
 

@@ -28,7 +28,7 @@ Kopya korumalı (DRM) kitaplar eklenebilir, ama Lanti onları açamaz.
 
 ## Bir klasörü topluca ekleyin {#folder}
 
-“Dosya › PDF klasörünü içe aktar…” komutunu seçin ya da klasörü pencerenin üzerine sürükleyin. Lanti önce kaç PDF bulduğunu söyler. Onayladığınızda PDF’leri geçerli projeye kopyalar, içerideki klasörler de koleksiyon olur.
+“Dosya › PDF veya EPUB klasörünü içe aktar…” komutunu seçin ya da klasörü pencerenin üzerine sürükleyin. Lanti önce kaç dosya bulduğunu söyler. Onayladığınızda dosyaları geçerli projeye kopyalar, içerideki klasörler de koleksiyon olur.
 
 Klasörün kendisi olduğu gibi kalır, projeye dönüşmez. Bir klasörü bulunduğu yerde kullanmak için onu [proje olarak ekleyin](/tr/docs/library/#projects). Aynı klasörü sonra yeniden içe aktarırsanız yalnızca yeni olanlar eklenir.
 

@@ -38,7 +38,7 @@ Da qui in poi i comandi che esegui in questa cartella, o in una qualsiasi al suo
 | `lanti lib relocate KEY` | Ritrova la posizione delle annotazioni dopo che il PDF è cambiato |
 | `lanti lib export KEY --pdf -o FILE` | Esporta il PDF con le sue annotazioni |
 | `lanti lib import zotero` | Importa da Zotero |
-| `lanti lib import folder CARTELLA` | Copia tutti i PDF di una cartella; le sue cartelle diventano raccolte |
+| `lanti lib import folder CARTELLA` | Copia tutti i PDF e gli EPUB di una cartella; le sue cartelle diventano raccolte |
 | `lanti lib connector` | Riceve articoli dall’estensione del browser senza l’app |
 | `lanti lib check` | Controlla se il progetto ha problemi |
 

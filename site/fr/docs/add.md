@@ -28,7 +28,7 @@ Les livres protégés contre la copie (DRM) peuvent être ajoutés, mais Lanti n
 
 ## Ajouter un dossier entier {#folder}
 
-Choisissez « Fichier › Importer un dossier de PDF… », ou glissez le dossier sur la fenêtre. Lanti vous dit d’abord combien de PDF il a trouvés. Quand vous confirmez, il les copie dans le projet en cours, et les dossiers qu’il contient deviennent des collections.
+Choisissez « Fichier › Importer un dossier de PDF ou d’EPUB… », ou glissez le dossier sur la fenêtre. Lanti vous dit d’abord combien de fichiers il a trouvés. Quand vous confirmez, il les copie dans le projet en cours, et les dossiers qu’il contient deviennent des collections.
 
 Le dossier d’origine reste tel quel et ne devient pas un projet. Pour utiliser un dossier là où il est, [ajoutez-le comme projet](/fr/docs/library/#projects). Si vous importez à nouveau le même dossier plus tard, seules les nouveautés sont ajoutées.
 

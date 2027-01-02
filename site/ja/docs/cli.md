@@ -38,7 +38,7 @@ lanti lib init --gitignore
 | `lanti lib relocate KEY` | PDFが変わったあと、注釈の位置を探し直す |
 | `lanti lib export KEY --pdf -o FILE` | 注釈付きのPDFを書き出す |
 | `lanti lib import zotero` | Zoteroから読み込む |
-| `lanti lib import folder DIR` | フォルダのPDFをすべてコピーして取り込む。中のフォルダはコレクションになります |
+| `lanti lib import folder DIR` | フォルダのPDFとEPUBをすべてコピーして取り込む。中のフォルダはコレクションになります |
 | `lanti lib connector` | アプリなしで、ブラウザの拡張機能から論文を受け取る |
 | `lanti lib check` | プロジェクトに問題がないかを確認する |
 

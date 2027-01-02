@@ -38,7 +38,7 @@ Commands you run in this folder, or anywhere below it, now use this project, muc
 | `lanti lib relocate KEY` | Find annotations again after the PDF changed |
 | `lanti lib export KEY --pdf -o FILE` | Export the PDF with its annotations |
 | `lanti lib import zotero` | Import from Zotero |
-| `lanti lib import folder DIR` | Copy in every PDF of a folder, its folders as collections |
+| `lanti lib import folder DIR` | Copy in every PDF and EPUB of a folder, its folders as collections |
 | `lanti lib connector` | Receive papers from the browser extension without the app |
 | `lanti lib check` | Check the project for problems |
 

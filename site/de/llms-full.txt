@@ -182,7 +182,7 @@ Bücher mit Kopierschutz (DRM) kannst du hinzufügen, aber Lanti kann sie nicht 
 
 ### Einen ganzen Ordner hinzufügen
 
-Wähle „Datei › Ordner mit PDFs importieren …“ oder zieh den Ordner über das Fenster. Lanti sagt dir zuerst, wie viele PDFs es gefunden hat. Bestätigst du, kopiert es sie ins aktuelle Projekt, und die Ordner darin werden zu Sammlungen.
+Wähle „Datei › Ordner mit PDFs oder EPUBs importieren …“ oder zieh den Ordner über das Fenster. Lanti sagt dir zuerst, wie viele Dateien es gefunden hat. Bestätigst du, kopiert es sie ins aktuelle Projekt, und die Ordner darin werden zu Sammlungen.
 
 Der Ordner selbst bleibt, wie er ist, und wird nicht zum Projekt. Willst du einen Ordner dort verwenden, wo er liegt, [füge ihn als Projekt hinzu](https://lanti.reify.ing/de/docs/library/#projects). Importierst du denselben Ordner später noch einmal, kommt nur das Neue dazu.
 
@@ -995,7 +995,7 @@ Befehle, die du in diesem Ordner oder irgendwo darunter ausführst, verwenden je
 | `lanti lib relocate KEY` | Anmerkungen wiederfinden, nachdem sich das PDF geändert hat |
 | `lanti lib export KEY --pdf -o DATEI` | Das PDF mit seinen Anmerkungen exportieren |
 | `lanti lib import zotero` | Aus Zotero importieren |
-| `lanti lib import folder ORDNER` | Alle PDFs eines Ordners hineinkopieren, seine Ordner werden zu Sammlungen |
+| `lanti lib import folder ORDNER` | Alle PDFs und EPUBs eines Ordners hineinkopieren, seine Ordner werden zu Sammlungen |
 | `lanti lib connector` | Artikel von der Browsererweiterung ohne die App empfangen |
 | `lanti lib check` | Das Projekt auf Probleme prüfen |
 
@@ -1176,7 +1176,7 @@ Deine Artikel, Anmerkungen und Notizen bleiben auf deinem eigenen Computer. Es g
 | Wann | Was gesendet wird | An |
 |---|---|---|
 | Du fügst ein PDF hinzu, das Lanti nicht selbst zuordnen kann: hineingezogen, über seine Adresse oder im Browser gespeichert | Sein Dateiname, seine eingebetteten Angaben sowie Text und Layout der ersten 5 Seiten | Den Erkennungsdienst von Zotero |
-| Du fügst einen Artikel per DOI, arXiv-ID oder ISBN hinzu, oder ein PDF wurde zugeordnet | Diese Kennung | doi.org, arXiv oder Bibliothekskataloge |
+| Du fügst einen Artikel per DOI, arXiv-ID oder ISBN hinzu, oder ein PDF oder EPUB wurde zugeordnet | Diese Kennung | doi.org, arXiv oder Bibliothekskataloge |
 | Du fügst einen Artikel von arXiv oder über eine Adresse hinzu | Eine Anfrage nach dem PDF | Die Website, auf der es liegt |
 | Du fügst einen Zitierstil über eine Adresse hinzu | Eine Anfrage nach dem Stil | Die Website, auf der er liegt |
 | Einmal am Tag, um nach einer neuen Version zu suchen | Die Version, die du hast | GitHub |

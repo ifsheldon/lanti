@@ -7,7 +7,7 @@ Seus artigos, anotações e notas ficam no seu próprio computador. Não há con
 | Quando | O que é enviado | Para |
 |---|---|---|
 | Você adiciona um PDF que o Lanti não consegue identificar sozinho: arrastado, a partir do endereço ou salvo pelo navegador | O nome do arquivo, os dados incorporados, e o texto e a disposição das 5 primeiras páginas | O serviço de reconhecimento do Zotero |
-| Você adiciona um artigo por DOI, ID do arXiv ou ISBN, ou um PDF foi identificado | Esse identificador | doi.org, arXiv ou catálogos de bibliotecas |
+| Você adiciona um artigo por DOI, ID do arXiv ou ISBN, ou um PDF ou EPUB foi identificado | Esse identificador | doi.org, arXiv ou catálogos de bibliotecas |
 | Você adiciona um artigo do arXiv ou a partir de um endereço | Um pedido do PDF | O site que o tem |
 | Você adiciona um estilo de citação a partir de um endereço | Um pedido do estilo | O site que o tem |
 | Uma vez por dia, para procurar uma nova versão | A versão que você tem | GitHub |

@@ -38,7 +38,7 @@ Befehle, die du in diesem Ordner oder irgendwo darunter ausführst, verwenden je
 | `lanti lib relocate KEY` | Anmerkungen wiederfinden, nachdem sich das PDF geändert hat |
 | `lanti lib export KEY --pdf -o DATEI` | Das PDF mit seinen Anmerkungen exportieren |
 | `lanti lib import zotero` | Aus Zotero importieren |
-| `lanti lib import folder ORDNER` | Alle PDFs eines Ordners hineinkopieren, seine Ordner werden zu Sammlungen |
+| `lanti lib import folder ORDNER` | Alle PDFs und EPUBs eines Ordners hineinkopieren, seine Ordner werden zu Sammlungen |
 | `lanti lib connector` | Artikel von der Browsererweiterung ohne die App empfangen |
 | `lanti lib check` | Das Projekt auf Probleme prüfen |
 

@@ -28,7 +28,7 @@ Books with copy protection (DRM) can be added, but Lanti can’t open them.
 
 ## Add a whole folder {#folder}
 
-Choose “File › Import a folder of PDFs…”, or drag the folder over the window. Lanti first tells you how many PDFs it found. When you confirm, it copies them into the current project, and the folders inside become collections.
+Choose “File › Import a folder of PDFs or EPUBs…”, or drag the folder over the window. Lanti first tells you how many it found. When you confirm, it copies them into the current project, and the folders inside become collections.
 
 The folder itself stays as it is and doesn’t become a project. To use a folder where it is, [add it as a project](/docs/library/#projects). Import the same folder again later, and only what’s new is added.
 

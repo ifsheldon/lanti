@@ -182,7 +182,7 @@ EPUB 也是拖进来就行。兰亭先看书里写的书名、作者这些信息
 
 ### 导入整个文件夹
 
-选“文件 › 导入一个文件夹里的 PDF…”，或者把文件夹拖到窗口里。兰亭先告诉你找到了多少个 PDF，确认后把它们复制到当前的项目，里面的文件夹变成集合。
+选“文件 › 导入一个文件夹里的 PDF 和 EPUB…”，或者把文件夹拖到窗口里。兰亭先告诉你找到了多少个文件，确认后把它们复制到当前的项目，里面的文件夹变成集合。
 
 原来的文件夹不会改变，也不会变成项目。想直接用一个文件夹，不复制，就把它[添加为项目](https://lanti.reify.ing/zh/docs/library/#projects)。以后再导入同一个文件夹，只会加上新的。
 
@@ -995,7 +995,7 @@ lanti lib init --gitignore
 | `lanti lib relocate 键` | 换了 PDF 以后，重新找标注的位置 |
 | `lanti lib export 键 --pdf -o 文件` | 导出带标注的 PDF |
 | `lanti lib import zotero` | 从 Zotero 导入 |
-| `lanti lib import folder 文件夹` | 把一个文件夹里的 PDF 都复制进来，里面的文件夹变成集合 |
+| `lanti lib import folder 文件夹` | 把一个文件夹里的 PDF 和 EPUB 都复制进来，里面的文件夹变成集合 |
 | `lanti lib connector` | 不打开应用，接收浏览器扩展存来的论文 |
 | `lanti lib check` | 检查项目有没有问题 |
 
@@ -1176,7 +1176,7 @@ tail "$(lanti paths app-log)"
 | 什么时候 | 发出去什么 | 发给谁 |
 |---|---|---|
 | 添加一篇兰亭自己认不出的 PDF：拖进来的、粘贴网址的、从浏览器保存的 | 文件名、PDF 自带的信息、前 5 页的文字和版面 | Zotero 的识别服务 |
-| 用 DOI、arXiv 号或 ISBN 添加论文，或者认出了一篇 PDF | 这个编号 | doi.org、arXiv 或图书馆目录 |
+| 用 DOI、arXiv 号或 ISBN 添加论文，或者认出了一个 PDF 或 EPUB | 这个编号 | doi.org、arXiv 或图书馆目录 |
 | 从 arXiv 或一个网址添加论文 | 下载 PDF 的请求 | 存放 PDF 的网站 |
 | 从一个网址添加引文样式 | 下载样式的请求 | 存放样式的网站 |
 | 每天一次，检查新版本 | 你在用的版本号 | GitHub |

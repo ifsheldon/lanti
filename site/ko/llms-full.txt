@@ -182,7 +182,7 @@ EPUB도 똑같이 끌어다 놓으면 됩니다. Lanti는 먼저 책에 적힌 �
 
 ### 폴더째 추가하기
 
-“파일 › PDF 폴더 가져오기…”를 선택하거나 폴더를 창 위로 끌어오세요. 먼저 PDF를 몇 개 찾았는지 알려 줍니다. 확인하면 PDF를 현재 프로젝트에 복사하고, 안에 있는 폴더는 컬렉션이 됩니다.
+“파일 › PDF 또는 EPUB 폴더 가져오기…”를 선택하거나 폴더를 창 위로 끌어오세요. 먼저 파일을 몇 개 찾았는지 알려 줍니다. 확인하면 파일을 현재 프로젝트에 복사하고, 안에 있는 폴더는 컬렉션이 됩니다.
 
 원래 폴더는 그대로 남으며 프로젝트가 되지 않습니다. 폴더를 있는 자리에서 그대로 쓰려면 [프로젝트로 추가](https://lanti.reify.ing/ko/docs/library/#projects)하세요. 나중에 같은 폴더를 다시 가져오면 새로 생긴 것만 추가됩니다.
 
@@ -995,7 +995,7 @@ lanti lib init --gitignore
 | `lanti lib relocate KEY` | PDF가 바뀐 뒤 주석의 위치 다시 찾기 |
 | `lanti lib export KEY --pdf -o 파일` | 주석이 포함된 PDF 내보내기 |
 | `lanti lib import zotero` | Zotero에서 가져오기 |
-| `lanti lib import folder 폴더` | 폴더의 모든 PDF를 복사해 넣기. 안의 폴더는 컬렉션이 됨 |
+| `lanti lib import folder 폴더` | 폴더의 모든 PDF와 EPUB를 복사해 넣기. 안의 폴더는 컬렉션이 됨 |
 | `lanti lib connector` | 앱 없이 브라우저 확장 프로그램에서 논문 받기 |
 | `lanti lib check` | 프로젝트에 문제가 있는지 확인 |
 
@@ -1176,7 +1176,7 @@ tail "$(lanti paths app-log)"
 | 언제 | 보내는 것 | 받는 곳 |
 |---|---|---|
 | Lanti가 스스로 식별할 수 없는 PDF를 추가할 때(끌어다 놓기, 주소로 추가, 브라우저에서 저장) | 파일 이름, 파일에 포함된 정보, 앞 5페이지의 텍스트와 레이아웃 | Zotero의 인식 서비스 |
-| DOI, arXiv ID, ISBN으로 논문을 추가하거나 PDF가 식별되었을 때 | 그 식별 번호 | doi.org, arXiv 또는 도서관 목록 |
+| DOI, arXiv ID, ISBN으로 논문을 추가하거나 PDF나 EPUB가 식별되었을 때 | 그 식별 번호 | doi.org, arXiv 또는 도서관 목록 |
 | arXiv나 주소로 논문을 추가할 때 | PDF 요청 | PDF가 있는 사이트 |
 | 주소로 인용 스타일을 추가할 때 | 스타일 요청 | 스타일이 있는 사이트 |
 | 하루에 한 번, 새 버전을 확인할 때 | 사용 중인 버전 | GitHub |

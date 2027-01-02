@@ -182,7 +182,7 @@ EPUB 一樣是拖進來就好。蘭亭會先看書裡寫的書名、作者等資
 
 ### 匯入整個資料夾
 
-選「檔案 › 匯入一個資料夾裡的 PDF…」，或者把資料夾拖到視窗上。蘭亭會先告訴你找到多少個 PDF，你確認後才把它們複製到目前的專案，裡面的資料夾會變成集合。
+選「檔案 › 匯入一個資料夾裡的 PDF 和 EPUB…」，或者把資料夾拖到視窗上。蘭亭會先告訴你找到多少個檔案，你確認後才把它們複製到目前的專案，裡面的資料夾會變成集合。
 
 原來的資料夾不會改變，也不會變成專案。想直接使用某個資料夾，就把它[加入為專案](https://lanti.reify.ing/zh-hant/docs/library/#projects)。以後再匯入同一個資料夾，只會加入新增的部分。
 
@@ -995,7 +995,7 @@ lanti lib init --gitignore
 | `lanti lib relocate KEY` | PDF 更換後，重新尋找標注的位置 |
 | `lanti lib export KEY --pdf -o 檔案` | 匯出帶標注的 PDF |
 | `lanti lib import zotero` | 從 Zotero 匯入 |
-| `lanti lib import folder 資料夾` | 把一個資料夾裡的 PDF 全部複製進來，裡面的資料夾變成集合 |
+| `lanti lib import folder 資料夾` | 把一個資料夾裡的 PDF 和 EPUB 全部複製進來，裡面的資料夾變成集合 |
 | `lanti lib connector` | 不打開 App，接收瀏覽器擴充功能存來的論文 |
 | `lanti lib check` | 檢查專案有沒有問題 |
 
@@ -1176,7 +1176,7 @@ tail "$(lanti paths app-log)"
 | 什麼時候 | 傳送什麼 | 傳給誰 |
 |---|---|---|
 | 加入一個蘭亭自己認不出來的 PDF：拖進來的、用網址加入的，或從瀏覽器儲存的 | 檔案名稱、內嵌資訊，以及前 5 頁的文字和版面 | Zotero 的辨識服務 |
-| 用 DOI、arXiv 編號或 ISBN 加入論文，或者認出了一個 PDF | 這個編號 | doi.org、arXiv 或圖書館目錄 |
+| 用 DOI、arXiv 編號或 ISBN 加入論文，或者認出了一個 PDF 或 EPUB | 這個編號 | doi.org、arXiv 或圖書館目錄 |
 | 從 arXiv 或某個網址加入論文 | 下載 PDF 的要求 | 存放 PDF 的網站 |
 | 從某個網址加入引文樣式 | 下載樣式的要求 | 存放樣式的網站 |
 | 每天一次，檢查有沒有新版本 | 你目前使用的版本 | GitHub |

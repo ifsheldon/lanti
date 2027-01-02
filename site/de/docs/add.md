@@ -28,7 +28,7 @@ Bücher mit Kopierschutz (DRM) kannst du hinzufügen, aber Lanti kann sie nicht 
 
 ## Einen ganzen Ordner hinzufügen {#folder}
 
-Wähle „Datei › Ordner mit PDFs importieren …“ oder zieh den Ordner über das Fenster. Lanti sagt dir zuerst, wie viele PDFs es gefunden hat. Bestätigst du, kopiert es sie ins aktuelle Projekt, und die Ordner darin werden zu Sammlungen.
+Wähle „Datei › Ordner mit PDFs oder EPUBs importieren …“ oder zieh den Ordner über das Fenster. Lanti sagt dir zuerst, wie viele Dateien es gefunden hat. Bestätigst du, kopiert es sie ins aktuelle Projekt, und die Ordner darin werden zu Sammlungen.
 
 Der Ordner selbst bleibt, wie er ist, und wird nicht zum Projekt. Willst du einen Ordner dort verwenden, wo er liegt, [füge ihn als Projekt hinzu](/de/docs/library/#projects). Importierst du denselben Ordner später noch einmal, kommt nur das Neue dazu.
 

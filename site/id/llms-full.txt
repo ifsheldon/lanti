@@ -182,7 +182,7 @@ Buku dengan perlindungan salinan (DRM) bisa ditambahkan, tetapi Lanti tidak dapa
 
 ### Tambahkan satu folder penuh
 
-Pilih “File › Impor folder berisi PDF…”, atau seret foldernya ke atas jendela. Lanti memberi tahu dulu berapa PDF yang ditemukan. Setelah Anda menyetujui, Lanti menyalin semuanya ke proyek saat ini, dan folder di dalamnya menjadi koleksi.
+Pilih “File › Impor folder berisi PDF atau EPUB…”, atau seret foldernya ke atas jendela. Lanti memberi tahu dulu berapa file yang ditemukan. Setelah Anda menyetujui, Lanti menyalin semuanya ke proyek saat ini, dan folder di dalamnya menjadi koleksi.
 
 Folder aslinya tetap seperti semula dan tidak menjadi proyek. Untuk memakai folder langsung di tempatnya, [tambahkan sebagai proyek](https://lanti.reify.ing/id/docs/library/#projects). Jika nanti Anda mengimpor folder yang sama lagi, hanya yang baru yang ditambahkan.
 
@@ -995,7 +995,7 @@ Perintah yang Anda jalankan di folder ini, atau di folder mana pun di dalamnya, 
 | `lanti lib relocate KEY` | Mencari lagi letak anotasi setelah PDF berubah |
 | `lanti lib export KEY --pdf -o FILE` | Mengekspor PDF beserta anotasinya |
 | `lanti lib import zotero` | Mengimpor dari Zotero |
-| `lanti lib import folder FOLDER` | Menyalin semua PDF di sebuah folder, dengan folder di dalamnya sebagai koleksi |
+| `lanti lib import folder FOLDER` | Menyalin semua PDF dan EPUB di sebuah folder, dengan folder di dalamnya sebagai koleksi |
 | `lanti lib connector` | Menerima makalah dari ekstensi browser tanpa aplikasi |
 | `lanti lib check` | Memeriksa apakah ada masalah di proyek |
 
@@ -1176,7 +1176,7 @@ Makalah, anotasi, dan catatan Anda tetap di komputer Anda sendiri. Tidak ada aku
 | Kapan | Apa yang dikirim | Ke mana |
 |---|---|---|
 | Anda menambahkan PDF yang tidak dapat dikenali Lanti sendiri: diseret, dari alamatnya, atau disimpan dari browser | Nama filenya, informasi yang tertanam di dalamnya, serta teks dan tata letak 5 halaman pertamanya | Layanan pengenalan Zotero |
-| Anda menambahkan makalah dengan DOI, ID arXiv, atau ISBN, atau sebuah PDF berhasil dikenali | Nomor itu | doi.org, arXiv, atau katalog perpustakaan |
+| Anda menambahkan makalah dengan DOI, ID arXiv, atau ISBN, atau sebuah PDF atau EPUB berhasil dikenali | Nomor itu | doi.org, arXiv, atau katalog perpustakaan |
 | Anda menambahkan makalah dari arXiv atau dari sebuah alamat | Permintaan untuk mengambil PDF-nya | Situs yang menyimpannya |
 | Anda menambahkan gaya sitasi dari sebuah alamat | Permintaan untuk mengambil gayanya | Situs yang menyimpannya |
 | Sekali sehari, untuk memeriksa versi baru | Versi yang Anda pakai | GitHub |

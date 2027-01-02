@@ -38,7 +38,7 @@ Los comandos que ejecutes en esta carpeta, o en cualquiera que esté dentro, usa
 | `lanti lib relocate KEY` | Vuelve a ubicar las anotaciones cuando ha cambiado el PDF |
 | `lanti lib export KEY --pdf -o ARCHIVO` | Exporta el PDF con sus anotaciones |
 | `lanti lib import zotero` | Importa desde Zotero |
-| `lanti lib import folder CARPETA` | Copia todos los PDF de una carpeta; las carpetas de dentro pasan a ser colecciones |
+| `lanti lib import folder CARPETA` | Copia todos los PDF y EPUB de una carpeta; las carpetas de dentro pasan a ser colecciones |
 | `lanti lib connector` | Recibe artículos de la extensión del navegador sin la app |
 | `lanti lib check` | Comprueba si el proyecto tiene problemas |
 

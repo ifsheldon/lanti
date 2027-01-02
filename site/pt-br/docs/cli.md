@@ -38,7 +38,7 @@ Os comandos que você executar nessa pasta, ou em qualquer pasta dentro dela, pa
 | `lanti lib relocate KEY` | Localiza de novo as anotações depois que o PDF mudou |
 | `lanti lib export KEY --pdf -o ARQUIVO` | Exporta o PDF com as anotações |
 | `lanti lib import zotero` | Importa do Zotero |
-| `lanti lib import folder PASTA` | Copia todos os PDFs de uma pasta; as pastas dentro dela viram coleções |
+| `lanti lib import folder PASTA` | Copia todos os PDFs e EPUBs de uma pasta; as pastas dentro dela viram coleções |
 | `lanti lib connector` | Recebe artigos da extensão do navegador sem o app |
 | `lanti lib check` | Verifica se há problemas no projeto |
 

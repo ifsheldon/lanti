@@ -38,7 +38,7 @@ lanti lib init --gitignore
 | `lanti lib relocate 键` | 换了 PDF 以后，重新找标注的位置 |
 | `lanti lib export 键 --pdf -o 文件` | 导出带标注的 PDF |
 | `lanti lib import zotero` | 从 Zotero 导入 |
-| `lanti lib import folder 文件夹` | 把一个文件夹里的 PDF 都复制进来，里面的文件夹变成集合 |
+| `lanti lib import folder 文件夹` | 把一个文件夹里的 PDF 和 EPUB 都复制进来，里面的文件夹变成集合 |
 | `lanti lib connector` | 不打开应用，接收浏览器扩展存来的论文 |
 | `lanti lib check` | 检查项目有没有问题 |
 

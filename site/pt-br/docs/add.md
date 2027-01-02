@@ -28,7 +28,7 @@ Livros com proteção contra cópia (DRM) podem ser adicionados, mas o Lanti nã
 
 ## Adicione uma pasta inteira {#folder}
 
-Escolha “Arquivo › Importar uma pasta de PDFs…” ou arraste a pasta sobre a janela. O Lanti primeiro diz quantos PDFs encontrou. Quando você confirma, ele os copia para o projeto atual, e as pastas internas viram coleções.
+Escolha “Arquivo › Importar uma pasta de PDFs ou EPUBs…” ou arraste a pasta sobre a janela. O Lanti primeiro diz quantos arquivos encontrou. Quando você confirma, ele os copia para o projeto atual, e as pastas internas viram coleções.
 
 A pasta em si fica como está e não vira um projeto. Para usar uma pasta no lugar onde ela está, [adicione-a como projeto](/pt-br/docs/library/#projects). Se você importar a mesma pasta de novo mais tarde, só o que for novo é adicionado.
 

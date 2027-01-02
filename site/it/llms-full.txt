@@ -182,7 +182,7 @@ I libri con protezione anticopia (DRM) si possono aggiungere, ma Lanti non può 
 
 ### Aggiungere una cartella intera
 
-Scegli “File › Importa una cartella di PDF…” oppure trascina la cartella sulla finestra. Lanti ti dice prima quanti PDF ha trovato. Quando confermi, li copia nel progetto corrente, e le cartelle al suo interno diventano raccolte.
+Scegli “File › Importa una cartella di PDF o EPUB…” oppure trascina la cartella sulla finestra. Lanti ti dice prima quanti file ha trovato. Quando confermi, li copia nel progetto corrente, e le cartelle al suo interno diventano raccolte.
 
 La cartella originale resta com’è e non diventa un progetto. Per usare una cartella lì dove si trova, [aggiungila come progetto](https://lanti.reify.ing/it/docs/library/#projects). Se più avanti importi di nuovo la stessa cartella, viene aggiunto solo ciò che è nuovo.
 
@@ -995,7 +995,7 @@ Da qui in poi i comandi che esegui in questa cartella, o in una qualsiasi al suo
 | `lanti lib relocate KEY` | Ritrova la posizione delle annotazioni dopo che il PDF è cambiato |
 | `lanti lib export KEY --pdf -o FILE` | Esporta il PDF con le sue annotazioni |
 | `lanti lib import zotero` | Importa da Zotero |
-| `lanti lib import folder CARTELLA` | Copia tutti i PDF di una cartella; le sue cartelle diventano raccolte |
+| `lanti lib import folder CARTELLA` | Copia tutti i PDF e gli EPUB di una cartella; le sue cartelle diventano raccolte |
 | `lanti lib connector` | Riceve articoli dall’estensione del browser senza l’app |
 | `lanti lib check` | Controlla se il progetto ha problemi |
 
@@ -1176,7 +1176,7 @@ Articoli, annotazioni e note restano sul tuo computer. Non serve un account, e L
 | Quando | Che cosa viene inviato | A chi |
 |---|---|---|
 | Aggiungi un PDF che Lanti non riesce a identificare da solo: trascinato, dal suo indirizzo o salvato dal browser | Il nome del file, i dati incorporati, e il testo e l’impaginazione delle prime 5 pagine | Il servizio di riconoscimento di Zotero |
-| Aggiungi un articolo tramite DOI, ID arXiv o ISBN, oppure un PDF è stato identificato | Quell’identificativo | doi.org, arXiv o cataloghi di biblioteche |
+| Aggiungi un articolo tramite DOI, ID arXiv o ISBN, oppure un PDF o un EPUB è stato identificato | Quell’identificativo | doi.org, arXiv o cataloghi di biblioteche |
 | Aggiungi un articolo da arXiv o da un indirizzo | La richiesta del PDF | Il sito che lo ospita |
 | Aggiungi uno stile di citazione da un indirizzo | La richiesta dello stile | Il sito che lo ospita |
 | Una volta al giorno, per vedere se c’è una nuova versione | La versione che hai | GitHub |

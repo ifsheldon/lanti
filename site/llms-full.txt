@@ -182,7 +182,7 @@ Books with copy protection (DRM) can be added, but Lanti can’t open them.
 
 ### Add a whole folder
 
-Choose “File › Import a folder of PDFs…”, or drag the folder over the window. Lanti first tells you how many PDFs it found. When you confirm, it copies them into the current project, and the folders inside become collections.
+Choose “File › Import a folder of PDFs or EPUBs…”, or drag the folder over the window. Lanti first tells you how many it found. When you confirm, it copies them into the current project, and the folders inside become collections.
 
 The folder itself stays as it is and doesn’t become a project. To use a folder where it is, [add it as a project](https://lanti.reify.ing/docs/library/#projects). Import the same folder again later, and only what’s new is added.
 
@@ -995,7 +995,7 @@ Commands you run in this folder, or anywhere below it, now use this project, muc
 | `lanti lib relocate KEY` | Find annotations again after the PDF changed |
 | `lanti lib export KEY --pdf -o FILE` | Export the PDF with its annotations |
 | `lanti lib import zotero` | Import from Zotero |
-| `lanti lib import folder DIR` | Copy in every PDF of a folder, its folders as collections |
+| `lanti lib import folder DIR` | Copy in every PDF and EPUB of a folder, its folders as collections |
 | `lanti lib connector` | Receive papers from the browser extension without the app |
 | `lanti lib check` | Check the project for problems |
 
@@ -1176,7 +1176,7 @@ Your papers, annotations and notes stay on your own computer. There’s no accou
 | When | What is sent | To |
 |---|---|---|
 | You add a PDF that Lanti can’t identify by itself: dragged in, from its address, or saved in the browser | Its file name, its built-in details, and the text and layout of its first 5 pages | Zotero’s recognition service |
-| You add a paper by DOI, arXiv ID or ISBN, or a PDF was identified | That identifier | doi.org, arXiv or library catalogues |
+| You add a paper by DOI, arXiv ID or ISBN, or a PDF or EPUB was identified | That identifier | doi.org, arXiv or library catalogues |
 | You add a paper from arXiv or from an address | A request for the PDF | The site that has it |
 | You add a citation style from an address | A request for the style | The site that has it |
 | Once a day, to look for a new version | The version you have | GitHub |

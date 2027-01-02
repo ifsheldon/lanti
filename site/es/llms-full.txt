@@ -182,7 +182,7 @@ Los libros con protección anticopia (DRM) se pueden añadir, pero Lanti no pued
 
 ### Añadir una carpeta entera
 
-Elige «Archivo › Importar una carpeta de PDF…» o arrastra la carpeta sobre la ventana. Lanti te dice primero cuántos PDF ha encontrado. Cuando confirmas, los copia en el proyecto actual, y las carpetas que haya dentro se convierten en colecciones.
+Elige «Archivo › Importar una carpeta de PDF o EPUB…» o arrastra la carpeta sobre la ventana. Lanti te dice primero cuántos archivos ha encontrado. Cuando confirmas, los copia en el proyecto actual, y las carpetas que haya dentro se convierten en colecciones.
 
 La carpeta original se queda como está y no se convierte en un proyecto. Para usar una carpeta donde está, [añádela como proyecto](https://lanti.reify.ing/es/docs/library/#projects). Si más adelante vuelves a importar la misma carpeta, solo se añade lo nuevo.
 
@@ -995,7 +995,7 @@ Los comandos que ejecutes en esta carpeta, o en cualquiera que esté dentro, usa
 | `lanti lib relocate KEY` | Vuelve a ubicar las anotaciones cuando ha cambiado el PDF |
 | `lanti lib export KEY --pdf -o ARCHIVO` | Exporta el PDF con sus anotaciones |
 | `lanti lib import zotero` | Importa desde Zotero |
-| `lanti lib import folder CARPETA` | Copia todos los PDF de una carpeta; las carpetas de dentro pasan a ser colecciones |
+| `lanti lib import folder CARPETA` | Copia todos los PDF y EPUB de una carpeta; las carpetas de dentro pasan a ser colecciones |
 | `lanti lib connector` | Recibe artículos de la extensión del navegador sin la app |
 | `lanti lib check` | Comprueba si el proyecto tiene problemas |
 
@@ -1176,7 +1176,7 @@ Tus artículos, anotaciones y notas se quedan en tu propio ordenador. No hay cue
 | Cuándo | Qué se envía | A quién |
 |---|---|---|
 | Añades un PDF que Lanti no puede identificar por sí solo: arrastrado, desde su dirección o guardado en el navegador | Su nombre de archivo, sus datos incrustados y el texto y la disposición de sus 5 primeras páginas | Servicio de reconocimiento de Zotero |
-| Añades un artículo por DOI, identificador de arXiv o ISBN, o se ha identificado un PDF | Ese identificador | doi.org, arXiv o catálogos de bibliotecas |
+| Añades un artículo por DOI, identificador de arXiv o ISBN, o se ha identificado un PDF o un EPUB | Ese identificador | doi.org, arXiv o catálogos de bibliotecas |
 | Añades un artículo desde arXiv o desde una dirección | Una petición del PDF | El sitio que lo tiene |
 | Añades un estilo de cita desde una dirección | Una petición del estilo | El sitio que lo tiene |
 | Una vez al día, para ver si hay una versión nueva | La versión que tienes | GitHub |

@@ -38,7 +38,7 @@ lanti lib init --gitignore
 | `lanti lib relocate KEY` | PDF가 바뀐 뒤 주석의 위치 다시 찾기 |
 | `lanti lib export KEY --pdf -o 파일` | 주석이 포함된 PDF 내보내기 |
 | `lanti lib import zotero` | Zotero에서 가져오기 |
-| `lanti lib import folder 폴더` | 폴더의 모든 PDF를 복사해 넣기. 안의 폴더는 컬렉션이 됨 |
+| `lanti lib import folder 폴더` | 폴더의 모든 PDF와 EPUB를 복사해 넣기. 안의 폴더는 컬렉션이 됨 |
 | `lanti lib connector` | 앱 없이 브라우저 확장 프로그램에서 논문 받기 |
 | `lanti lib check` | 프로젝트에 문제가 있는지 확인 |
 

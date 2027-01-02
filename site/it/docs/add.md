@@ -28,7 +28,7 @@ I libri con protezione anticopia (DRM) si possono aggiungere, ma Lanti non può 
 
 ## Aggiungere una cartella intera {#folder}
 
-Scegli “File › Importa una cartella di PDF…” oppure trascina la cartella sulla finestra. Lanti ti dice prima quanti PDF ha trovato. Quando confermi, li copia nel progetto corrente, e le cartelle al suo interno diventano raccolte.
+Scegli “File › Importa una cartella di PDF o EPUB…” oppure trascina la cartella sulla finestra. Lanti ti dice prima quanti file ha trovato. Quando confermi, li copia nel progetto corrente, e le cartelle al suo interno diventano raccolte.
 
 La cartella originale resta com’è e non diventa un progetto. Per usare una cartella lì dove si trova, [aggiungila come progetto](/it/docs/library/#projects). Se più avanti importi di nuovo la stessa cartella, viene aggiunto solo ciò che è nuovo.
 

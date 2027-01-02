@@ -28,7 +28,7 @@ Buku dengan perlindungan salinan (DRM) bisa ditambahkan, tetapi Lanti tidak dapa
 
 ## Tambahkan satu folder penuh {#folder}
 
-Pilih “File › Impor folder berisi PDF…”, atau seret foldernya ke atas jendela. Lanti memberi tahu dulu berapa PDF yang ditemukan. Setelah Anda menyetujui, Lanti menyalin semuanya ke proyek saat ini, dan folder di dalamnya menjadi koleksi.
+Pilih “File › Impor folder berisi PDF atau EPUB…”, atau seret foldernya ke atas jendela. Lanti memberi tahu dulu berapa file yang ditemukan. Setelah Anda menyetujui, Lanti menyalin semuanya ke proyek saat ini, dan folder di dalamnya menjadi koleksi.
 
 Folder aslinya tetap seperti semula dan tidak menjadi proyek. Untuk memakai folder langsung di tempatnya, [tambahkan sebagai proyek](/id/docs/library/#projects). Jika nanti Anda mengimpor folder yang sama lagi, hanya yang baru yang ditambahkan.
 

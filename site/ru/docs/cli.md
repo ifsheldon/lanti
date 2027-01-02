@@ -38,7 +38,7 @@ lanti lib init --gitignore
 | `lanti lib relocate KEY` | Заново находит места аннотаций, если PDF изменился |
 | `lanti lib export KEY --pdf -o ФАЙЛ` | Экспортирует PDF вместе с аннотациями |
 | `lanti lib import zotero` | Импортирует из Zotero |
-| `lanti lib import folder ПАПКА` | Копирует все PDF из папки, вложенные папки становятся коллекциями |
+| `lanti lib import folder ПАПКА` | Копирует все PDF и EPUB из папки, вложенные папки становятся коллекциями |
 | `lanti lib connector` | Принимает статьи от расширения для браузера без приложения |
 | `lanti lib check` | Проверяет, нет ли в проекте ошибок |
 
