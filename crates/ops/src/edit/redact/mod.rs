@@ -292,6 +292,7 @@ pub(crate) fn redact_inner(d: &mut EditDoc, areas: &[(usize, Vec<[f64; 4]>)], im
         let mut cx = Ctx {
             page: *p,
             rects: &user,
+            sizes: vec![0.0; user.len()],
             report: &mut report,
             fonts: HashMap::new(),
             depth: 0,
@@ -309,6 +310,8 @@ pub(crate) fn redact_inner(d: &mut EditDoc, areas: &[(usize, Vec<[f64; 4]>)], im
         lost.insert(pid, std::mem::take(&mut cx.mcids));
         // The pictures of what couldn't be cut, from the page as it still is in `d`.
         let patches = std::mem::take(&mut cx.raster);
+        // Text past where the content stops parsing isn't known.
+        let sizes = if complete { std::mem::take(&mut cx.sizes) } else { vec![f64::INFINITY; user.len()] };
         drop(cx);
         if complete {
             for r in rewritten_images {
@@ -389,7 +392,7 @@ pub(crate) fn redact_inner(d: &mut EditDoc, areas: &[(usize, Vec<[f64; 4]>)], im
         }
         if let Some([r, gg, b]) = fill {
             let mut s = format!("q {} {} {} rg\n", fmt(r), fmt(gg), fmt(b));
-            for u in user.iter().map(padded_box) {
+            for u in user.iter().zip(&sizes).map(|(u, &size)| padded_box(u, size)) {
                 s.push_str(&format!("{} {} {} {} re\n", fmt(u[0]), fmt(u[1]), fmt(u[2] - u[0]), fmt(u[3] - u[1])));
             }
             s.push_str("f Q\n");

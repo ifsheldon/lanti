@@ -200,6 +200,9 @@ fn resolve_font(d: &EditDoc, font_dict: &Dict, fname: &[u8], local: &mut HashMap
 pub(super) struct Ctx<'a> {
     pub(super) page: usize,
     pub(super) rects: &'a [[f64; 4]],
+    /// For each of `rects`, the size of the largest text under it (user space; 0 for none, infinite
+    /// where it can't be told), which says whether it's drawn round a line of text ([`padded_box`]).
+    pub(super) sizes: Vec<f64>,
     pub(super) report: &'a mut RedactReport,
     /// Parsed indirect font metrics and Type 3 glyph tables keyed by indirect font object `Ref`
     /// (never by resource name/depth) so sibling Form XObjects, SMask groups, and Type 3
@@ -338,8 +341,14 @@ const GAP_QUANTUM: f64 = 250.0;
 
 /// A box drawn over an area, its sides rounded up to a quarter of its shorter side (from its
 /// lower-left corner), for the same reason: a box hugging a removed word has the word's width.
-pub(super) fn padded_box(u: &[f64; 4]) -> [f64; 4] {
+/// `size` is the text's under it. An area larger than a line of that (18 pt where there is none that
+/// can be read) was drawn by hand round more than a word: rounded up, it would hide up to a quarter
+/// more of what is beside it, and that text would still be in the file.
+pub(super) fn padded_box(u: &[f64; 4], size: f64) -> [f64; 4] {
     let (w, h) = (u[2] - u[0], u[3] - u[1]);
+    if w.min(h) > 2.0 * if size > 0.0 { size } else { 18.0 } + 1.0 {
+        return *u;
+    }
     let q = (w.min(h) / 4.0).max(1.0);
     [u[0], u[1], u[0] + (w / q - 1e-9).ceil() * q, u[1] + (h / q - 1e-9).ceil() * q]
 }
@@ -709,6 +718,12 @@ pub(super) fn rewrite(d: &mut EditDoc, ops: Vec<Operation>, res: &Dict, base: Af
                                 let code = code_bytes.iter().fold(0u32, |a, &b| a << 8 | b as u32);
                                 let w0 = f.widths.get(&code).copied().unwrap_or(f.default) * f.scale;
                                 let center = trm(tm) * Point::new(w0 / 2.0, (f.ascent + f.descent) / 2.0);
+                                for (_, size) in cx.rects.iter().zip(&mut cx.sizes).filter(|(r, _)| hit(std::slice::from_ref(r), center)) {
+                                    let up = trm(tm) * Point::new(0.0, 1.0) - trm(tm) * Point::ORIGIN;
+                                    // Askew, its area is higher than the line.
+                                    let straight = up.x.abs().min(up.y.abs()) < 0.01 * up.hypot();
+                                    *size = size.max(if straight && t3.is_none() { up.hypot() } else { f64::INFINITY });
+                                }
                                 let space = if step == 1 && code == 32 { gs.tw } else { 0.0 };
                                 let tx = (w0 * gs.size + gs.tc + space) * gs.th;
                                 // A Type 3 glyph reaching into an area (by its own box, not its
@@ -1018,7 +1033,7 @@ fn redact_cell(d: &mut EditDoc, res: &Dict, name: &[u8], base: Affine, areas: &[
     let pres = d.dget(&p.dict, b"Resources").and_then(|r| r.as_dict().cloned()).unwrap_or_default();
     let terms = cx.terms;
     let (pops, ok) = parse_complete(&content);
-    let mut sub = Ctx { page: cx.page, rects: &rects, report: &mut *cx.report, fonts: HashMap::new(), depth: cx.depth + 1, terms, mcids: Vec::new(), to_page: Affine::IDENTITY, page_box: kurbo::Rect::ZERO, raster: Vec::new(), images: cx.images, rewritten_images: &mut *cx.rewritten_images, complete: ok };
+    let mut sub = Ctx { page: cx.page, rects: &rects, sizes: vec![0.0; rects.len()], report: &mut *cx.report, fonts: HashMap::new(), depth: cx.depth + 1, terms, mcids: Vec::new(), to_page: Affine::IDENTITY, page_box: kurbo::Rect::ZERO, raster: Vec::new(), images: cx.images, rewritten_images: &mut *cx.rewritten_images, complete: ok };
     let res = rewrite(d, pops, &pres, Affine::IDENTITY, &mut sub);
     if !sub.complete {
         cx.complete = false;
