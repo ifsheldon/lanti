@@ -1940,6 +1940,26 @@ fn lazy_pagination_and_settle() {
     assert_eq!(page_count(&exact), page_count(&eager), "settled page count must match eager layout");
 }
 
+/// More pages than a chapter has are guessed for one with much markup, and its last page shows on the
+/// rest: a place read there is that page's, not the chapter's start, where a reader was taken once the
+/// pages were counted.
+#[test]
+fn a_place_on_a_page_guessed_past_the_chapters_last() {
+    let words: String = (0..900).map(|n| format!("word{n} ")).collect();
+    let bodies = ["<p>Title</p>".to_string(), format!("<!--{}--><p>{words}</p>", "x".repeat(140 * 1024))];
+    let mut files: Vec<_> = (0..).zip(&bodies).map(|(n, body)| text_file(&format!("OEBPS/c{n}.xhtml"), &xhtml_doc("Guessed", "", body))).collect();
+    let meta = r#"<dc:title>Guessed</dc:title><dc:identifier id="pub-id">urn:isbn:guessed</dc:identifier>"#;
+    let manifest = r#"<item id="c0" href="c0.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/>"#;
+    files.push(text_file("OEBPS/content.opf", &opf_doc("3.0", meta, manifest, "", r#"<itemref idref="c0"/><itemref idref="c1"/>"#)));
+    let fonts: Arc<dyn FontProvider> = Arc::new(TestFonts::new());
+    let book = open_epub(build_epub(files), fonts.clone()).expect("open guessed book");
+    let guessed = layout_epub(&book, &LayoutOptions { eager: false, ..base_layout_opts() }, fonts).expect("layout guessed");
+    let counted = settle_epub(&guessed).expect("settle").expect("its pages were guessed");
+    assert!(page_count(&guessed) > page_count(&counted) && page_count(&counted) > 3);
+    let place = anchor_at(&guessed, page_count(&guessed) - 1, None);
+    assert_eq!(locate(&counted, &place).map(|(page, _)| page), Some(page_count(&counted) - 1), "{place:?}");
+}
+
 #[test]
 fn rtl_bidi_paragraph() {
     let body = r#"<p dir="rtl">שלום عالم 12345</p>"#;

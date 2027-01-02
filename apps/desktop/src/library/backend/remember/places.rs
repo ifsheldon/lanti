@@ -214,14 +214,11 @@ fn camera(s: &App, t: &Tab) -> Option<Camera> {
 fn save(s: &mut App, id: u64) {
     let Some(t) = s.tabs.iter().find(|t| t.id == id) else { return };
     let Some(cam) = camera(s, t) else { return };
-    let book = cam.of.and_then(|pages| Some(InBook { at: crate::book_style::words(t)?, pages }));
-    let Some(o) = s.library.reading.open.get_mut(&id) else { return };
-    let Some(h) = o.hash.clone() else { return };
     // Not before the stored place was put in (or found missing): the view's first place isn't
     // the reader's, and would overwrite theirs.
-    if !o.seen || o.sent == Some(cam) {
-        return;
-    }
+    let Some(h) = s.library.reading.open.get(&id).filter(|o| o.seen && o.sent != Some(cam)).and_then(|o| o.hash.clone()) else { return };
+    let book = cam.of.and_then(|pages| Some(InBook { at: crate::book_style::words(t)?, pages }));
+    let Some(o) = s.library.reading.open.get_mut(&id) else { return };
     o.sent = Some(cam);
     o.sent_at = Some(Instant::now());
     let mut r = store_mut(s);
@@ -288,7 +285,10 @@ pub(super) fn save_due(s: &mut App, tx: &mut Tx) {
     let tabs = &s.tabs;
     s.library.reading.open.retain(|id, _| tabs.iter().any(|t| t.id == *id));
     let now = Instant::now();
-    let ids: Vec<u64> = s.library.reading.open.keys().copied().collect();
+    // A book's once its pages are counted: to say which words a place among guessed pages is at, their
+    // chapter is laid out on this thread, and a scroll bar dragged through a long book stopped at each.
+    let counting = |id: &u64| tabs.iter().any(|t| t.id == *id && t.book.busy());
+    let ids: Vec<u64> = s.library.reading.open.keys().copied().filter(|id| !counting(id)).collect();
     for id in ids {
         let due = s.library.reading.open.get(&id).and_then(|o| o.sent_at).map_or(Duration::ZERO, |at| EVERY.saturating_sub(now - at));
         if due.is_zero() {

@@ -975,8 +975,12 @@ impl EpubLayout {
         let Some((spine, local)) = self.spine_for_page(page) else {
             return FlowLocation::default();
         };
-        if let Some(ch) = self.cached_chapter(spine)
-            && let Some(pl) = ch.pages.get(local)
+        // Its pages are only guessed, and there can be fewer than that: laid out, the last of them is what
+        // is shown there (`chapter_page`). Said to be the chapter's start, a view went back to it.
+        let guessed = self.summaries.get(spine).is_none_or(Option::is_none);
+        let chapter = if guessed { self.chapter_layout(spine, None).ok() } else { self.cached_chapter(spine) };
+        if let Some(ch) = chapter
+            && let Some(pl) = ch.pages.get(local.min(ch.pages.len().saturating_sub(1)))
         {
             // Below all that is on the page: what comes next is on the one after it.
             let below = |y: f32| !pl.blocks.is_empty() && pl.blocks.iter().all(|b| b.y_bottom + 0.5 <= y);
