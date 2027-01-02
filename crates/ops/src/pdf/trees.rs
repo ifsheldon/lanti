@@ -4,6 +4,7 @@
 //! 64 entries is one leaf, a larger one is split into leaves under parents with /Limits.
 
 use super::{Dict, EditDoc, Obj, Ref};
+use crate::edit::tree::resolve_array_once;
 use std::collections::{BTreeMap, HashSet};
 
 /// The most entries a leaf holds.
@@ -120,6 +121,8 @@ pub fn build_number_tree(entries: Vec<(i64, Obj)>, add: &mut dyn FnMut(Obj) -> R
     add(Obj::Dict(root))
 }
 
+/// A node is read once, and so is an array of kids: those written inline have no number for `seen`
+/// to know them by, and one array that two nodes share at every level would double the walk at each.
 fn read_names(d: &EditDoc, node: &Obj, depth: usize, seen: &mut HashSet<Ref>, out: &mut Vec<(Vec<u8>, Obj)>) {
     if depth > 64 {
         return;
@@ -139,10 +142,8 @@ fn read_names(d: &EditDoc, node: &Obj, depth: usize, seen: &mut HashSet<Ref>, ou
             }
         }
     }
-    if let Some(Obj::Array(kids)) = dict.get(b"Kids").map(|o| d.resolve(o)) {
-        for k in kids {
-            read_names(d, &k, depth + 1, seen, out);
-        }
+    for k in resolve_array_once(d, dict.get(b"Kids"), seen) {
+        read_names(d, &k, depth + 1, seen, out);
     }
 }
 
@@ -165,10 +166,8 @@ fn read_numbers(d: &EditDoc, node: &Obj, depth: usize, seen: &mut HashSet<Ref>, 
             }
         }
     }
-    if let Some(Obj::Array(kids)) = dict.get(b"Kids").map(|o| d.resolve(o)) {
-        for k in kids {
-            read_numbers(d, &k, depth + 1, seen, out);
-        }
+    for k in resolve_array_once(d, dict.get(b"Kids"), seen) {
+        read_numbers(d, &k, depth + 1, seen, out);
     }
 }
 

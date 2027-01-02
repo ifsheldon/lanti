@@ -2,6 +2,7 @@
 //! content holds redacted text, and the sweep that removes media annotations, embedded files and
 //! metadata holding it.
 
+use crate::edit::tree::resolve_array_once;
 use crate::edit::{EditDoc, catalog_of, put_sub, sub_dict};
 use crate::pdf::{Dict, Obj, Ref};
 use reader_core::Result;
@@ -357,9 +358,9 @@ fn embedded_files(d: &EditDoc) -> Vec<(Vec<u8>, Obj)> {
                 }
             }
         }
-        if let Some(kids) = nd.get(b"Kids").and_then(|a| d.resolve(a).as_array().cloned()) {
-            stack.extend(kids.into_iter().rev().map(|k| (k, depth + 1)));
-        }
+        // Once for an array, as `trees::read_names` does.
+        let kids = resolve_array_once(d, nd.get(b"Kids"), &mut seen);
+        stack.extend(kids.into_iter().rev().map(|k| (k, depth + 1)));
     }
     out
 }

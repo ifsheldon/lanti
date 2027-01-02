@@ -119,3 +119,14 @@ fn inline_fields_that_share_their_kids_are_read_once() {
     assert!(form.fields.iter().any(|f| f.value == Some("last".into())), "the field at the end is listed");
     assert!(form.fields.len() < 100, "{} fields", form.fields.len());
 }
+
+/// The same with a tree of names, which a redaction reads for its scripts and its attachments.
+#[test]
+fn a_name_tree_that_shares_its_kids_is_read_once() {
+    let kids = (8..=38).map(|next| format!("[<</Kids {next} 0 R>> <</Kids {next} 0 R>>]"));
+    let script = "[<</Names [(x) <</S /JavaScript /JS (1)>>]>>]";
+    let file = one_page("/Names <</JavaScript <</Kids 7 0 R>> /EmbeddedFiles <</Kids 7 0 R>>>>", kids.chain([script.into()]));
+    let mut doc = edit::open(Arc::new(Bytes::Owned(file)), None, None).unwrap();
+    let report = edit::redact::redact(&mut doc, &[(0, vec![[0.0, 30.0, 90.0, 60.0]])], &[], None, &["Secret".into()], true).unwrap();
+    assert_eq!(report.annotations_removed, 1);
+}
