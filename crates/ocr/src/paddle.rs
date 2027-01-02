@@ -663,11 +663,7 @@ pub fn detect(det: &Detector, img: ImageRef<'_>, max_side: u32, run: Option<RunO
     let nw = (((w * scale) / 32.0).round() as usize).max(1) * 32;
     let nh = (((h * scale) / 32.0).round() as usize).max(1) * 32;
     #[cfg(not(target_arch = "wasm32"))]
-    let rgb = if run.as_ref().is_none_or(|r| r.thread_pool.is_none()) {
-        img.resize_rgb_par(nw as u32, nh as u32)
-    } else {
-        img.resize_rgb(nw as u32, nh as u32)
-    };
+    let rgb = on_its_threads(run.as_ref(), || img.resize_rgb_par(nw as u32, nh as u32));
     #[cfg(target_arch = "wasm32")]
     let rgb = img.resize_rgb(nw as u32, nh as u32);
     const MEAN: [f32; 3] = [0.485, 0.456, 0.406];
@@ -1009,6 +1005,17 @@ fn batch_by_width<'a>(order: &'a [usize], widths: &[usize], max_batch: usize) ->
     chunks
 }
 
+/// `op`, its parallel loops on the threads of `run` where it has its own: a cap on them (Android, a
+/// machine of more than 16 cores, `PaddleConfig::threads`) holds for the loops too, and no threads of
+/// rayon's shared pool stay behind when the engine goes.
+#[cfg(not(target_arch = "wasm32"))]
+fn on_its_threads<R: Send>(run: Option<&RunOptions>, op: impl FnOnce() -> R + Send) -> R {
+    match run.and_then(|r| r.thread_pool.as_ref()) {
+        Some(pool) => pool.run(op),
+        None => op(),
+    }
+}
+
 /// Recognise each detected line.
 pub fn read_lines(rec: &Recognizer, img: ImageRef<'_>, boxes: &[(Strip, f32)], batch: usize, run: Option<RunOptions>, cancel: &CancelToken) -> Result<Vec<RawLine>, OcrError> {
     let widths: Vec<usize> = boxes
@@ -1020,21 +1027,17 @@ pub fn read_lines(rec: &Recognizer, img: ImageRef<'_>, boxes: &[(Strip, f32)], b
     let chunks = batch_by_width(&order, &widths, batch);
     let decoded: Vec<Vec<(usize, Option<RawLine>)>> = {
         #[cfg(not(target_arch = "wasm32"))]
-        if run.as_ref().is_none_or(|r| r.thread_pool.is_none()) {
+        {
             use rayon::prelude::*;
-            // Uncapped desktop pool: overlap batches so each multi-threaded model run keeps all
-            // cores busy. When a thread cap is set (Android, >16-core hosts, or explicit
-            // `PaddleConfig::threads`), stay off process-global rayon so we neither exceed the cap
-            // nor leak permanent rayon worker threads after the engine is dropped.
-            chunks
-                .par_iter()
-                .map(|chunk| read_chunk(rec, img, boxes, &widths, chunk, run.clone(), cancel))
-                .collect::<Result<_, _>>()?
-        } else {
-            chunks
-                .iter()
-                .map(|chunk| read_chunk(rec, img, boxes, &widths, chunk, run.clone(), cancel))
-                .collect::<Result<_, _>>()?
+            // Batches run concurrently; each model run is itself multi-threaded, and overlapping
+            // them keeps all the threads busy. One after another they take half as long again
+            // (two scanned pages on 20 cores, which are capped at 16 threads: 4.2 s for 2.7).
+            on_its_threads(run.as_ref(), || {
+                chunks
+                    .par_iter()
+                    .map(|chunk| read_chunk(rec, img, boxes, &widths, chunk, run.clone(), cancel))
+                    .collect::<Result<_, _>>()
+            })?
         }
         #[cfg(target_arch = "wasm32")]
         chunks
@@ -1083,14 +1086,11 @@ fn read_chunk(rec: &Recognizer, img: ImageRef<'_>, boxes: &[(Strip, f32)], width
         let item = 3 * REC_H * bw;
         let mut data = vec![0f32; chunk.len() * item];
         #[cfg(not(target_arch = "wasm32"))]
-        if run.as_ref().is_none_or(|r| r.thread_pool.is_none()) {
+        {
             use rayon::prelude::*;
+            // On the threads `read_lines` put this on.
             data.par_chunks_mut(item)
                 .zip(chunk.par_iter())
-                .for_each(|(buf, &i)| fill_crop(buf, &boxes[i].0, widths[i], bw, img));
-        } else {
-            data.chunks_mut(item)
-                .zip(chunk.iter())
                 .for_each(|(buf, &i)| fill_crop(buf, &boxes[i].0, widths[i], bw, img));
         }
         #[cfg(target_arch = "wasm32")]
