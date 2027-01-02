@@ -134,11 +134,33 @@ fn without_names(xml: &str) -> String {
     out
 }
 
+/// The most an element can say of itself, as in the reader (`reader_format_epub`).
+const MOST_SAID: usize = 256;
+
+/// Whether no element says more of itself than [`MOST_SAID`]. Each is compared with all before it: one
+/// with 150,000 took 16 s.
+fn reads(xml: &str) -> bool {
+    let b = xml.as_bytes();
+    let (mut inside, mut said) = (false, 0);
+    for (i, c) in b.iter().enumerate() {
+        match c {
+            b'<' => (inside, said) = (true, 0),
+            b'>' => inside = false,
+            b'=' if inside && b[i + 1..].iter().find(|c| !c.is_ascii_whitespace()).is_some_and(|c| matches!(c, b'"' | b'\'')) => said += 1,
+            _ => {}
+        }
+        if said > MOST_SAID {
+            return false;
+        }
+    }
+    true
+}
+
 impl Source {
     fn parse(xml: &str) -> Option<Source> {
         // What it names itself can be long, and said again and again: 107 KB came to more than there was
         // memory for. Hardly any book names anything.
-        if xml.contains("<!ENTITY") {
+        if xml.contains("<!ENTITY") || !reads(xml) {
             return None;
         }
         let options = || ParsingOptions { allow_dtd: true, nodes_limit: MOST_NODES, ..ParsingOptions::default() };
