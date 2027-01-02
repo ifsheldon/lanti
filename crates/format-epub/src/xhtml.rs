@@ -22,6 +22,8 @@ use crate::sanitize;
 use crate::style::{StyleIndex, Stylesheet};
 use crate::types::LinkTarget;
 
+mod formula;
+
 const XHTML_NS: &str = "http://www.w3.org/1999/xhtml";
 const EPUB_NS: &str = "http://www.idpf.org/2007/ops";
 const XLINK_NS: &str = "http://www.w3.org/1999/xlink";
@@ -748,6 +750,7 @@ impl<'a> Parser<'a> {
                 }
                 if let Some(alttext) = attr_ci(node, "alttext")
                     && !alttext.trim().is_empty()
+                    && !formula::is_said(node)
                 {
                     self.push_text(sink, alttext, style, flags.link.as_ref());
                     return Ok(());
@@ -993,7 +996,7 @@ impl<'a> Parser<'a> {
                 }
                 let mut sink = InlineSink::new();
                 if let Some(alttext) = attr_ci(node, "alttext") {
-                    if !alttext.trim().is_empty() {
+                    if !alttext.trim().is_empty() && !formula::is_said(node) {
                         self.push_text(&mut sink, alttext, &style, flags.link.as_ref());
                     } else {
                         self.collect_math_element(node, "math", &style, flags, &mut sink)?;
@@ -1700,6 +1703,9 @@ impl<'a> Parser<'a> {
         sink: &mut InlineSink,
     ) -> Result<()> {
         self.budget.tick_op()?;
+        if self.collect_formula(node, tag, style, flags, sink)? {
+            return Ok(());
+        }
         match tag {
             "msup" | "msub" => {
                 let kids = math_child_nodes(node);

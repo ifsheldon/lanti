@@ -11,6 +11,7 @@ mod author_forms;
 mod author_links_annots;
 mod author_scripts;
 mod author_showcase;
+mod books;
 mod cli;
 mod compress;
 mod direct_edit;
