@@ -2048,19 +2048,16 @@ impl EditDoc {
             buf.extend_from_slice(b"\nendobj\n");
         }
         let main_xref = buf.len() as u64;
-        let main_start = hint_num + 1;
-        let main_count = size.saturating_sub(main_start);
-        if main_count == 0 {
-            buf.extend_from_slice(b"xref\n0 1\n0000000000 65535 f\r\n");
-        } else {
-            buf.extend_from_slice(format!("xref\n{main_start} {main_count}\n").as_bytes());
-            for num in main_start..size {
-                let off = offsets[num as usize];
-                if off > 9_999_999_999 {
-                    return Err(Error::new(ErrorKind::Unsupported, "the file is too large for a classic cross-reference table"));
-                }
-                buf.extend_from_slice(format!("{off:010} 00000 n\r\n").as_bytes());
+        // All the objects, the first page's too: readers find object n's entry by its place alone, 20
+        // bytes each from where /T says object 0's is (poppler does).
+        buf.extend_from_slice(format!("xref\n0 {size}").as_bytes());
+        let main_entries = buf.len() as u64;
+        buf.extend_from_slice(b"\n0000000000 65535 f\r\n");
+        for &off in &offsets[1..] {
+            if off > 9_999_999_999 {
+                return Err(Error::new(ErrorKind::Unsupported, "the file is too large for a classic cross-reference table"));
             }
+            buf.extend_from_slice(format!("{off:010} 00000 n\r\n").as_bytes());
         }
         buf.extend_from_slice(format!("trailer\n<< /Size {size} /Root {root_num} 0 R").as_bytes());
         if let Some(n) = info_num {
@@ -2180,7 +2177,7 @@ impl EditDoc {
         patch_dec10(&mut buf, pos_hint_off, hint_off)?;
         patch_dec10(&mut buf, pos_hint_len, hint_len)?;
         patch_dec10(&mut buf, pos_end, end_page1)?;
-        patch_dec10(&mut buf, pos_main, main_xref)?;
+        patch_dec10(&mut buf, pos_main, main_entries)?;
         patch_dec10(&mut buf, pos_prev, main_xref)?;
         for num in 1..=hint_num {
             patch_dec10(&mut buf, first_xref_pos[num as usize], offsets[num as usize])?;
