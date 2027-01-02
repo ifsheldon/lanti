@@ -154,7 +154,7 @@ pub enum LibCommand {
     Style(style::StyleArgs),
     /// Rename an item's citation key: its folder, the files named after it, the BibTeX key, lock.toml and the annotations' file names, together.
     Rename(rename::RenameArgs),
-    /// Add papers: PDFs (recognised and resolved online), DOIs, arXiv ids, ISBNs, URLs of PDFs, reference files (BibTeX, RIS and the rest). A paper the project has already is reported, not added again.
+    /// Add papers and books: PDFs (recognised and resolved online), EPUBs, DOIs, arXiv ids, ISBNs, URLs of PDFs and EPUBs, reference files (BibTeX, RIS and the rest). A paper the project has already is reported, not added again.
     Add(ingest::AddArgs),
     /// Download the files lock.toml lists that aren't on disk, and check their hashes.
     Fetch(ingest::FetchArgs),
@@ -184,7 +184,7 @@ pub enum LibCommand {
     Unrelate(relate::UnrelateArgs),
     /// Make items that are one paper into one item: the most complete data, filled in from the others, with everyone's files, annotations, tags and collections. The originals go to the system's trash, whole.
     Merge(merge::MergeArgs),
-    /// Bring a Zotero library, or a folder of PDFs, into the project.
+    /// Bring a Zotero library, or a folder of PDFs and EPUBs, into the project.
     Import(import::ImportArgs),
     /// Reference files (.bib, .ris and the rest) as files: look into one, convert it, change its keys and fields. Needs no project, and adds nothing to one.
     File(file::FileArgs),

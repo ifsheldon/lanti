@@ -23,7 +23,7 @@ use std::path::Path;
 
 #[derive(Args, Debug)]
 pub struct AddArgs {
-    /// What to add, each in turn: PDF files, DOIs, arXiv ids or URLs, ISBNs, URLs of PDFs, reference files (BibTeX, RIS, EndNote, CSL JSON and some 20 more, told apart by their content); `-` reads one from stdin, or the DOIs, arXiv ids and URLs in the text there.
+    /// What to add, each in turn: PDF and EPUB files, DOIs, arXiv ids or URLs, ISBNs, URLs of PDFs and EPUBs, reference files (BibTeX, RIS, EndNote, CSL JSON and some 20 more, told apart by their content); `-` reads one from stdin, or the DOIs, arXiv ids and URLs in the text there.
     #[arg(required_unless_present = "new", num_args = 1.., value_name = "WHAT")]
     pub what: Vec<String>,
     /// Put new items in this collection (`transformers/vision`), made if it isn't there.
@@ -50,7 +50,7 @@ pub struct AddArgs {
     /// Recognise and look everything up, and report what would be added, but write and download nothing.
     #[arg(long)]
     pub dry_run: bool,
-    /// Give the PDF (a file or a PDF's URL) to this existing item as its attachment, `KEY.pdf`, instead of adding a new item; refused when it has one.
+    /// Give the PDF or the EPUB (a file or its URL) to this existing item as its attachment, `KEY.pdf` or `KEY.epub`, instead of adding a new item; refused when it has one of that kind.
     #[arg(long, value_name = "KEY", value_parser = super::item_ref::key_arg, conflicts_with_all = ["collection", "tags", "new_version", "as_is"])]
     pub to: Option<String>,
 }

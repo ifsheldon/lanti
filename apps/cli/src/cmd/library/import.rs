@@ -29,13 +29,13 @@ pub struct ImportArgs {
 pub enum ImportFrom {
     /// Bring a Zotero library in, once and one way: items, collections, tags, files, notes, annotations. Zotero's own data isn't changed. Importing again leaves what is in already as it is, but for files an earlier import couldn't find or read; a stopped import goes on.
     Zotero(ZoteroArgs),
-    /// Add every PDF in a folder and the folders in it, which become collections: the PDFs are copied, and the folder stays as it is. It isn't made a project (`lib init` makes one). Importing it again adds only what is new.
+    /// Add every PDF and EPUB in a folder and the folders in it, which become collections: the files are copied, and the folder stays as it is. It isn't made a project (`lib init` makes one). Importing it again adds only what is new.
     Folder(FolderArgs),
 }
 
 #[derive(Args, Debug)]
 pub struct FolderArgs {
-    /// The folder of PDFs. Hidden files, links to folders and projects in it are passed over.
+    /// The folder of PDFs and EPUBs. Hidden files, links to folders and projects in it are passed over.
     #[arg(value_name = "DIR")]
     pub dir: PathBuf,
     /// Put everything under this collection, made if it isn't there; the top by default.
@@ -186,7 +186,7 @@ fn folder(a: &FolderArgs, at: &ProjectArgs, g: &Global) -> Result<(), Fail> {
     let mut asked: Vec<super::ingest::Asked> = found.requests(&under, &opts).into_iter().map(Ok).collect();
     asked.extend(found.unread.into_iter().map(|e| Err((e.path.as_deref().unwrap_or(&a.dir).to_string_lossy().into_owned(), fail(e)))));
     if asked.is_empty() {
-        return Err(Fail::of(ErrorKind::NotFound, format!("no PDFs in {}", a.dir.display())));
+        return Err(Fail::of(ErrorKind::NotFound, format!("no PDFs or EPUBs in {}", a.dir.display())));
     }
     ended(super::ingest::add_all(&p, asked, a.dry_run, true, g)?)
 }
