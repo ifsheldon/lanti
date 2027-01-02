@@ -222,6 +222,29 @@ fn richmedia_native_wrapper_3d_and_flash() {
     assert!(m.reason.as_deref().is_some_and(|r| r.contains("Flash")));
 }
 
+/// Inline kids have no number to be known by, and two that go on to the same array at every level
+/// were 2^31 to go through.
+#[test]
+fn assets_that_share_their_kids_are_read_once() {
+    let mut b = Builder::new();
+    let swf = b.stream("<< /Type /EmbeddedFile >>", b"CWS\x10\x00\x00\x00x");
+    let (fs_mp4, mp4) = embedded(&mut b, "clip.mp4", "video#2Fmp4", MP4);
+    let fs_swf = b.dict(&format!("<< /Type /Filespec /UF (VPlayer.swf) /F (VPlayer.swf) /EF << /F {swf} 0 R >> >>"));
+    let mut kids = b.dict("[]");
+    for _ in 0..30 {
+        kids = b.dict(&format!("[<< /Kids {kids} 0 R >> << /Kids {kids} 0 R >>]"));
+    }
+    let inst = b.dict(&format!("<< /Type /RichMediaInstance /Subtype /Video /Asset {fs_swf} 0 R /Params << /FlashVars (source=clip.mp4) >> >>"));
+    let cfg = b.dict(&format!("<< /Type /RichMediaConfiguration /Subtype /Video /Instances [{inst} 0 R] >>"));
+    let content = b.dict(&format!("<< /Type /RichMediaContent /Assets << /Kids [<< /Kids {kids} 0 R >> << /Names [(VPlayer.swf) {fs_swf} 0 R (clip.mp4) {fs_mp4} 0 R] >>] >> /Configurations [{cfg} 0 R] >>"));
+    let a = b.dict(&format!("<< /Type /Annot /Subtype /RichMedia /Rect [40 60 300 240] /RichMediaContent {content} 0 R >>"));
+    let root = b.page(&[a]);
+    let doc = doc_of(b, root);
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || tx.send(doc.media(0)[0].source.obj().unwrap().num));
+    assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(5)), Ok(mp4 as u32));
+}
+
 #[test]
 fn richmedia_flashvars_traversal_is_refused() {
     let mut b = Builder::new();

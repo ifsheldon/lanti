@@ -131,6 +131,23 @@ fn a_name_tree_that_shares_its_kids_is_read_once() {
     assert_eq!(report.annotations_removed, 1);
 }
 
+/// And what only reads the file goes through it: what it has in it, its scripts, and writing it again.
+#[test]
+fn a_name_tree_that_shares_its_kids_is_looked_through_once() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let kids = (8..=36).map(|next| format!("[<</Kids {next} 0 R>> <</Kids {next} 0 R>>]"));
+        let tree = "<</Kids [<</Kids 7 0 R>> <</Names [(x) <</S /JavaScript /JS (last)>>]>>]>>";
+        let file = one_page(&format!("/Names <</JavaScript {tree} /EmbeddedFiles {tree}>>"), kids.chain(["[]".into()]));
+        let doc = edit::open(Arc::new(Bytes::Owned(file.clone())), None, None).unwrap();
+        let scripts = reader_ops::action::document_actions(&doc);
+        inspect_and_rewrite(file);
+        tx.send(format!("{scripts:?}"))
+    });
+    let scripts = rx.recv_timeout(std::time::Duration::from_secs(5)).expect("read in no time");
+    assert!(scripts.contains("last"), "{scripts}");
+}
+
 fn redacted(file: Vec<u8>) -> (edit::redact::RedactReport, Vec<u8>) {
     let mut doc = edit::open(Arc::new(Bytes::Owned(file)), None, None).unwrap();
     let report = edit::redact::redact(&mut doc, &[(0, vec![[0.0, 30.0, 90.0, 60.0]])], &[], None, &[], false).unwrap();

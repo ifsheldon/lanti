@@ -816,6 +816,22 @@ fn hostile_files_fail_cleanly() {
     });
 }
 
+/// Forms that draw forms put half a million pieces of text on one baseline from a few kilobytes:
+/// each was compared with every other, for minutes.
+#[test]
+fn text_in_a_great_many_pieces_is_read() {
+    let words = within(5, || {
+        let glyph = |k: usize| {
+            let x = (k % 2) as f32 * 100.0;
+            let p = |x, y| reader_core::Point { x, y };
+            reader_core::RawGlyph { text: "a".into(), quad: reader_core::Quad { points: [p(x, 10.0), p(x + 6.0, 10.0), p(x + 6.0, 22.0), p(x, 22.0)] }, size: 12.0, ..Default::default() }
+        };
+        let glyphs: Vec<_> = (0..50_000).map(glyph).collect();
+        reader_core::TextPage::from_glyphs(0, Size { w: 600.0, h: 600.0 }, &glyphs).words.len()
+    });
+    assert_eq!(words, 50_000);
+}
+
 /// H-3 (security review): a whole-page render is capped (2^28 pixels, sides to 65532); a page past it draws at the largest scale that fits, and one past the drawing budget in images draws them less sharp.
 #[test]
 fn renders_are_capped() {

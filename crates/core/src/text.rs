@@ -507,6 +507,11 @@ fn big_op(c: char) -> bool {
     matches!(c as u32, 0x220F..=0x2211 | 0x222B..=0x2233 | 0x22C0..=0x22C3 | 0x2A00..=0x2A0C)
 }
 
+/// Pairs of a page's runs compared (and the glyphs looked through in those that could join) before
+/// the rest are left as drawn: a file can draw half a million runs on one baseline, and each would be
+/// compared with every other. A paper's page takes some hundreds.
+const MAX_PIECE_WORK: usize = 20_000_000;
+
 /// Pieces of one line drawn apart, each a run of its own: justified text drawn a run at a time, its
 /// lines' pieces interleaved (the census report's footnotes read "per c ent", "Na tiv e", in any
 /// direction). Runs in one direction, size and baseline, end to end with at most 0.8 em between them
@@ -556,9 +561,14 @@ fn join_pieces(runs: Vec<Vec<G>>) -> Vec<Vec<G>> {
         };
         Some((*g, outer.c.is_whitespace()))
     };
-    for (k, &i) in order.iter().enumerate() {
+    let mut work = 0;
+    'pairs: for (k, &i) in order.iter().enumerate() {
         let Some(a) = &pieces[i] else { continue };
         for &j in &order[k + 1..] {
+            work += 1;
+            if work > MAX_PIECE_WORK {
+                break 'pairs;
+            }
             let Some(b) = &pieces[j] else { continue };
             // Sorted by baseline: past 0.2 em of the larger size (at most 1.3 times a's), none further.
             if b.across - a.across > 0.26 * a.size {
@@ -573,6 +583,7 @@ fn join_pieces(runs: Vec<Vec<G>>) -> Vec<Vec<G>> {
                 && gap <= 0.8 * s
                 && gap >= -0.15 * s
             {
+                work += runs[i].len() + runs[j].len();
                 let (l, r) = if b.lo >= a.hi - 0.15 * s { (i, j) } else { (j, i) };
                 // Or, in a right-to-left line drawn in visual pieces, two that touch with no space between
                 // (issue11656's "סעיף 15(ב)(4)": its number and brackets drawn after the words to their
@@ -687,9 +698,14 @@ fn in_reading_order(runs: &mut [Vec<G>], joined: &[bool], info: &[Option<Extent>
         }
         i
     }
-    for (k, &i) in idx.iter().enumerate() {
+    let mut work = 0;
+    'pairs: for (k, &i) in idx.iter().enumerate() {
         let (da, sa, aa, la, ha) = get(i);
         for &j in &idx[k + 1..] {
+            work += 1;
+            if work > MAX_PIECE_WORK {
+                break 'pairs;
+            }
             let (db, sb, ab, lb, hb) = get(j);
             if ab - aa > reach {
                 break;

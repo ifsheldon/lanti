@@ -1092,6 +1092,8 @@ impl<'a> Device<'a> for Collect {
         }
     }
     fn push_clip_path(&mut self, clip: &ClipPath) {
+        // Every form clips to its box, so forms that draw forms are counted where nothing is drawn.
+        self.charge();
         self.last_fill = None;
         let b = kurbo::Shape::bounding_box(&clip.path);
         let inside = self.clips.last().map_or(b, |c| c.intersect(b));

@@ -353,7 +353,13 @@ impl HeadingLines {
     /// Page `page` (`height` points tall) from its glyphs read with styles
     /// ([`crate::Backend::content_styled`]).
     pub fn new(page: usize, height: f32, glyphs: &[crate::backend::RawGlyph]) -> Self {
-        Self { page, height, lines: lines_of(page, glyphs) }
+        let mut lines = lines_of(page, glyphs);
+        // Each line is compared with the page's others: a file can draw half a million on a page,
+        // and a page of this many has no heading to find.
+        if lines.len() > 10_000 {
+            lines.clear();
+        }
+        Self { page, height, lines }
     }
 
     pub fn page(&self) -> usize {

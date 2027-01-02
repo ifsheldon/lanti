@@ -837,7 +837,9 @@ fn asset_dict_lifetime<'a>(value: Object<'a>) -> Option<Dict<'a>> {
     }
 }
 
-fn collect_assets<'a>(pdf: &'a Pdf, tree: &Dict<'a>, out: &mut Vec<AssetInfo>, depth: usize) {
+/// `seen`: the nodes and arrays of kids gone into, each once. Kids that share one array at every
+/// level would double the walk at each.
+fn collect_assets<'a>(pdf: &'a Pdf, tree: &Dict<'a>, out: &mut Vec<AssetInfo>, depth: usize, seen: &mut HashSet<ObjRef>) {
     if depth > 32 || out.len() >= MAX_ASSETS {
         return;
     }
@@ -857,15 +859,18 @@ fn collect_assets<'a>(pdf: &'a Pdf, tree: &Dict<'a>, out: &mut Vec<AssetInfo>, d
             }
         }
     }
+    if matches!(tree.get_raw::<Array<'_>>(b"Kids"), Some(MaybeRef::Ref(r)) if !seen.insert(r)) {
+        return;
+    }
     if let Some(kids) = tree.get::<Array<'_>>(b"Kids") {
         for kid in kids.raw_iter() {
             match kid {
                 MaybeRef::Ref(r) => {
-                    if let Some(d) = pdf.xref().get::<Dict<'a>>(r.into()) {
-                        collect_assets(pdf, &d, out, depth + 1);
+                    if seen.insert(r) && let Some(d) = pdf.xref().get::<Dict<'a>>(r.into()) {
+                        collect_assets(pdf, &d, out, depth + 1, seen);
                     }
                 }
-                MaybeRef::NotRef(Object::Dict(d)) => collect_assets(pdf, &d, out, depth + 1),
+                MaybeRef::NotRef(Object::Dict(d)) => collect_assets(pdf, &d, out, depth + 1, seen),
                 _ => {}
             }
         }
@@ -1139,7 +1144,7 @@ pub(crate) fn classify_richmedia(pdf: &Pdf, annot: &Dict<'_>, _caps: &Capabiliti
         return RichMediaClass::Flash { asset: asset_id.or(obj), title };
     };
     let mut assets = Vec::new();
-    collect_assets(pdf, &assets_list, &mut assets, 0);
+    collect_assets(pdf, &assets_list, &mut assets, 0, &mut HashSet::new());
     let Some(found) = resolve_wrapped(&assets, &want) else {
         return RichMediaClass::Flash { asset: asset_id.or(obj), title };
     };

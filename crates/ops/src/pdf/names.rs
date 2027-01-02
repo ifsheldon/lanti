@@ -47,7 +47,7 @@ fn walk_node(node: &Obj, read: &mut dyn FnMut(&Obj) -> Option<Obj>, depth: usize
         return;
     }
     // An indirect node read twice is a loop (a kid that leads back); an inline one has no
-    // identity, so only the depth cap bounds it.
+    // identity, so the array of kids that holds it is gone into once (below).
     if let Obj::Ref(r) = node
         && !seen.insert(*r)
     {
@@ -68,7 +68,9 @@ fn walk_node(node: &Obj, read: &mut dyn FnMut(&Obj) -> Option<Obj>, depth: usize
             out.push((key, value.clone()));
         }
     }
-    if let Some(kids) = d.get(b"Kids").and_then(|k| resolve(read, k)).and_then(|k| match k { Obj::Array(a) => Some(a), _ => None }) {
+    // Two inline nodes that share one array of kids at every level would double the walk at each.
+    let shared = matches!(d.get(b"Kids"), Some(Obj::Ref(r)) if !seen.insert(*r));
+    if let Some(kids) = d.get(b"Kids").filter(|_| !shared).and_then(|k| resolve(read, k)).and_then(|k| match k { Obj::Array(a) => Some(a), _ => None }) {
         for kid in kids {
             walk_node(&kid, read, depth + 1, seen, out);
             if out.len() >= MAX_ENTRIES {
