@@ -27,6 +27,7 @@
 //! An annotation is marked unlocated (spec 5: its text wasn't found again in a new version of
 //! its file) with `"unlocated": true`.
 
+use crate::FileKind;
 use crate::look::nums;
 use crate::mark_kind::MarkKind;
 use std::collections::HashSet;
@@ -224,12 +225,10 @@ impl Annotation {
         self.get("unlocated") == Some(&Json::Bool(true))
     }
 
-    /// What makes it unusable: no `file` text, no 1-based whole `page` and no place in a book.
+    /// What makes it unusable: no `file` text, no 1-based whole `page` on a PDF, no place in a book.
     pub(crate) fn invalid(&self) -> Option<String> {
-        if self.file().is_none() {
-            return Some("no file".into());
-        }
-        if self.get("chapter").is_some() {
+        let Some(file) = self.file() else { return Some("no file".into()) };
+        if FileKind::of_name(file) == Some(FileKind::Epub) {
             if self.chapter().is_none_or(|c| c == 0) {
                 return Some("chapter must be a whole number from 1".into());
             }

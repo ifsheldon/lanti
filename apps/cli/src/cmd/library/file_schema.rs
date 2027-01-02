@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 /// changed). JSON with comments (`//`, `/* */`). Written one way: `{`, `"version": 1,`, then keys
 /// this version doesn't know (sorted, kept), then `"annotations": [`, one annotation per line
 /// (two levels of two-space indent, `, ` between fields), sorted by page, then top to bottom,
-/// then left to right, then id. A comment on its own line belongs to the annotation below it and
+/// then left to right, then id (in a book by `chapter`, `at`, then id). A comment on its own line belongs to the annotation below it and
 /// moves with it; a comment at the end of an annotation's line moves above it; a comment inside
 /// an annotation's braces is lost. Unknown fields are kept, numbers as written. A file whose
 /// version is newer than this program's is neither read nor written. Hand-written files needn't
@@ -33,7 +33,8 @@ struct AnnotationFileFormat {
 
 /// One annotation, its fields in this order: FIELD_ORDER, then unknown fields by name. Its place
 /// is one of `quads` (marks on text), `ink` (handwriting), `line`, `points` (a polygon) or `rect`
-/// (the rest).
+/// (the rest). In a book (EPUB) it is `chapter` and `at` instead, without `page` and any of those: only
+/// marks on text and notes can be there.
 #[derive(JsonSchema)]
 #[expect(dead_code, reason = "a description of a file format for the JSON schema: never built")]
 struct AnnotationFormat {
@@ -44,8 +45,18 @@ struct AnnotationFormat {
     name: Option<String>,
     /// The attachment it is on: a file name in the item folder (`vaswani2017attention.pdf`).
     file: String,
-    /// 1-based.
-    page: u64,
+    /// 1-based. Always there on a PDF, never in a book.
+    #[serde(default)]
+    page: Option<u64>,
+    /// In a book, always: which file of its reading order it is in, from 1.
+    #[serde(default)]
+    chapter: Option<u64>,
+    /// In a book, always: `[from, to]`, where its text starts and ends in the chapter (`to` is the first
+    /// character after it), from 0, in characters without white space and hyphens, as `text` gives the
+    /// chapter. A note has both the same: it stands before that character. When the `quote` isn't there
+    /// but elsewhere in the chapter, it is shown there.
+    #[serde(default)]
+    at: Option<[u64; 2]>,
     /// On text: KINDS. Drawn on the page: DRAWN. Any other is kept, and not drawn.
     kind: String,
     /// `#rrggbb` as the program writes it: the line's, the mark's or a text box's words'. A file
@@ -141,6 +152,13 @@ struct AnnotationFormat {
     /// file: its place is the old one, for a person to confirm. `lib relocate KEY` retries.
     #[serde(default)]
     unlocated: Option<bool>,
+    /// In a book, with `unlocated`: where the program it was imported from has it (an EPUB CFI), until
+    /// the book is there to find it in.
+    #[serde(default)]
+    cfi: Option<String>,
+    /// What the program it was imported from has as its text, when the file says something else.
+    #[serde(default)]
+    original_text: Option<String>,
 }
 
 /// Degrees for every line, or for each of them.
