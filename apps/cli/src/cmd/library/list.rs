@@ -209,6 +209,9 @@ pub struct ShelfItem {
     /// The page (from 1) the paper was left at.
     #[serde(skip_serializing_if = "Option::is_none")]
     page: Option<u32>,
+    /// How far of it was read, 0 to 100, when it is a book (EPUB): the size of its text decides its pages.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    percent: Option<u32>,
 }
 
 /// A registered project; one that can't be read is said, and the others go on.
@@ -246,7 +249,7 @@ pub(super) fn shelf(a: &ShelfArgs, at: &ProjectArgs, g: &Global) -> Result<(), F
             kept.look_at(&lib.project.root);
             let item = |&n: &usize| {
                 let i = &lib.items[n];
-                ShelfItem { item: ItemSummary { status: kept.of(i).map(ReadingStatus::as_str), last_read: kept.last_read(i).map(lanti_library::time::format_utc), ..summary(i) }, page: kept.page(i) }
+                ShelfItem { item: ItemSummary { status: kept.of(i).map(ReadingStatus::as_str), last_read: kept.last_read(i).map(lanti_library::time::format_utc), ..summary(i) }, page: kept.page(i), percent: kept.percent(i) }
             };
             rows.push(ShelfRow { project: project_doc(&lib.project), last_read: made.last_read.map(lanti_library::time::format_utc), reading: made.reading.iter().map(item).collect(), next: made.next.iter().map(item).collect() });
         }
@@ -269,7 +272,11 @@ pub(super) fn shelf(a: &ShelfArgs, at: &ProjectArgs, g: &Global) -> Result<(), F
             out.push('\n');
             for &n in list {
                 let i = &lib.items[n];
-                let page = kept.page(i).map_or_default(|p| format!("  (page {p})"));
+                let page = match (kept.page(i), kept.percent(i)) {
+                    (Some(p), _) => format!("  (page {p})"),
+                    (None, Some(p)) => format!("  ({p}%)"),
+                    (None, None) => String::new(),
+                };
                 out.extend(["  ", &item_line(i, width), &page, "\n"]);
             }
         }

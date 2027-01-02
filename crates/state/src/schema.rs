@@ -63,6 +63,20 @@ CREATE TABLE project (
 ) STRICT;
 ";
 
+/// Where a book (EPUB) was read to, by the book's own words: its pages are laid out anew for every
+/// size of text, so `attachment.page` is the page of one size alone. Added to version 1 as
+/// [`PROJECT`] is: an older build that opens the store doesn't look at it, and goes by the page.
+const BOOK: &str = "
+CREATE TABLE book (
+    hash TEXT PRIMARY KEY,
+    chapter INTEGER NOT NULL,
+    block INTEGER NOT NULL,
+    char INTEGER NOT NULL,
+    anchor TEXT,
+    pages INTEGER NOT NULL
+) STRICT;
+";
+
 /// A table's name and its rows.
 pub(crate) type Rows = (&'static str, Vec<Vec<Val>>);
 
@@ -70,7 +84,7 @@ pub(crate) type Rows = (&'static str, Vec<Vec<Val>>);
 /// each as far as it goes, so a damaged page costs the rows on it and not those after.
 pub(crate) fn readable(db: &Db) -> Vec<Rows> {
     let mut out = Vec::new();
-    for table in ["attachment", "item", "task", "search", "project"] {
+    for table in ["attachment", "item", "task", "search", "project", "book"] {
         for order in ["rowid", "rowid DESC"] {
             out.push((table, db.rows_readable(&format!("SELECT * FROM {table} ORDER BY {order}"))));
         }
@@ -123,9 +137,11 @@ pub(crate) fn prepare(db: &Db, version: i64) -> Result<()> {
     if version == VERSION {
         // Looked for first: a read, where making it unconditionally would be a write every open.
         // Asked again inside the write lock: another process may be making it at the same time.
-        let missing = |db: &Db| db.row("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'project'", vec![]).map(|r| r.is_none());
-        if missing(db)? {
-            db.tx(|db| if missing(db)? { db.batch(PROJECT) } else { Ok(()) })?;
+        for (table, sql) in [("project", PROJECT), ("book", BOOK)] {
+            let missing = |db: &Db| db.row("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?1", vec![table.into()]).map(|r| r.is_none());
+            if missing(db)? {
+                db.tx(|db| if missing(db)? { db.batch(sql) } else { Ok(()) })?;
+            }
         }
         return Ok(());
     }
@@ -137,6 +153,7 @@ pub(crate) fn prepare(db: &Db, version: i64) -> Result<()> {
             }
             db.batch(CREATE)?;
             db.batch(PROJECT)?;
+            db.batch(BOOK)?;
             db.batch(&format!("PRAGMA user_version = {VERSION}"))
         });
     }

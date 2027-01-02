@@ -1,6 +1,6 @@
 //! Where the attachments open in tabs are read to: put back when one opens, kept as it is read.
 
-use super::{Cmd, Status, store, store_mut};
+use super::{Cmd, InBook, Status, store, store_mut};
 use crate::app::App;
 use crate::library::annotations;
 use crate::tab::{Fit, Restore, Tab};
@@ -13,8 +13,16 @@ use std::time::Duration;
 /// Where reading is saved at most this often (and when the tab closes or the app quits).
 const EVERY: Duration = Duration::from_secs(1);
 
-/// A view's camera as kept: page, offset, fit, zoom.
-type Camera = (u32, f32, Fit, f32);
+/// A view's camera as kept.
+#[derive(Clone, Copy, PartialEq)]
+struct Camera {
+    page: u32,
+    offset: f32,
+    fit: Fit,
+    zoom: f32,
+    /// How many pages a book has as its text is laid out now.
+    of: Option<u32>,
+}
 
 /// A library attachment open in a tab.
 pub struct Open {
@@ -123,6 +131,7 @@ fn opened(s: &mut App, id: u64, hash: &str) {
             t.view.fit = fit;
         }
         t.view.restore = Some(r);
+        t.book.restore_location = k.book.map(|b| b.at);
     }
 }
 
@@ -157,13 +166,16 @@ fn camera(s: &App, t: &Tab) -> Option<Camera> {
     // As the person reads it (`View::user_zoom`), not of the view's points, which the system's text
     // size changes: what `Restore` takes.
     let zoom = if zoom.is_finite() && zoom > 0.0 { zoom * crate::tab::sanitize_ui_scale(v.ui_scale) } else { 1.0 };
-    Some((u32::try_from(page).unwrap_or(u32::MAX), offset, fit, zoom))
+    let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    let of = t.doc.as_ref().filter(|_| crate::book_style::is_book(t)).map(|d| count(d.page_count()));
+    Some(Camera { page: count(page), offset, fit, zoom, of })
 }
 
 /// Send tab `id`'s place if it moved since it was last sent.
 fn save(s: &mut App, id: u64) {
     let Some(t) = s.tabs.iter().find(|t| t.id == id) else { return };
     let Some(cam) = camera(s, t) else { return };
+    let book = cam.of.and_then(|pages| Some(InBook { at: crate::book_style::words(t)?, pages }));
     let Some(o) = s.library.reading.open.get_mut(&id) else { return };
     let Some(h) = o.hash.clone() else { return };
     // Not before the stored place was put in (or found missing): the view's first place isn't
@@ -175,10 +187,11 @@ fn save(s: &mut App, id: u64) {
     o.sent_at = Some(Instant::now());
     let mut r = store_mut(s);
     let k = r.kept.entry(h.clone()).or_default();
-    k.place = Some((cam.0, cam.1));
-    k.zoom = Some((cam.2, cam.3));
-    r.send(Cmd::Place(h.clone(), cam.0, cam.1));
-    r.send(Cmd::Zoom(h, cam.2, cam.3));
+    k.place = Some((cam.page, cam.offset));
+    k.book.clone_from(&book);
+    k.zoom = Some((cam.fit, cam.zoom));
+    r.send(Cmd::Place(h.clone(), cam.page, cam.offset, book));
+    r.send(Cmd::Zoom(h, cam.fit, cam.zoom));
 }
 
 /// Tab `i` closing: its place now.

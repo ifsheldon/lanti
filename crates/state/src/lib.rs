@@ -57,6 +57,21 @@ pub struct Position {
     pub offset: f32,
 }
 
+/// Where a book (EPUB) was read to, in its own words: kept with a [`Position`], whose page is that of
+/// one layout, and the next may have other pages.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BookPlace {
+    /// Which file of the reading order, from 0.
+    pub chapter: u32,
+    /// Which block (paragraph, heading, picture) of it, from 0, and how many characters into that.
+    pub block: u32,
+    pub char: u32,
+    /// The name the book gives the place, where it has one.
+    pub anchor: Option<String>,
+    /// How many pages the book had, laid out as it was then: what [`Position::page`] is out of.
+    pub pages: u32,
+}
+
 /// How the view fits the page, as the reader's view names it (`width`, `page`, `none`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fit {
@@ -95,6 +110,8 @@ pub struct Zoom {
 pub struct AttachmentState {
     pub hash: String,
     pub position: Option<Position>,
+    /// For a book, the same by its words.
+    pub book: Option<BookPlace>,
     pub zoom: Option<Zoom>,
     pub status: ReadingStatus,
     /// Unix seconds.
@@ -247,7 +264,7 @@ impl Store {
 
     pub fn attachment(&self, hash: &str) -> Result<Option<AttachmentState>> {
         check_hash(hash)?;
-        let row = self.db.row(&format!("{ATTACHMENTS} WHERE hash = ?1"), vec![hash.into()])?;
+        let row = self.db.row(&format!("{ATTACHMENTS} WHERE a.hash = ?1"), vec![hash.into()])?;
         Ok(row.map(|r| attachment_from(&r)))
     }
 
@@ -275,6 +292,19 @@ impl Store {
             vec![hash.into(), i64::from(p.page).into(), f64::from(p.offset).into()],
         )?;
         Ok(())
+    }
+
+    /// The attachment is a book, read to `p`, which is at `place` of its words.
+    pub fn set_book_position(&self, hash: &str, p: Position, place: &BookPlace) -> Result<()> {
+        self.db.tx(|db| {
+            self.set_position(hash, p)?;
+            let BookPlace { chapter, block, char, anchor, pages } = place;
+            db.exec(
+                "INSERT INTO book (hash, chapter, block, char, anchor, pages) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (hash) DO UPDATE SET chapter = excluded.chapter, block = excluded.block, char = excluded.char, anchor = excluded.anchor, pages = excluded.pages",
+                vec![hash.into(), i64::from(*chapter).into(), i64::from(*block).into(), i64::from(*char).into(), anchor.as_deref().into(), i64::from(*pages).into()],
+            )?;
+            Ok(())
+        })
     }
 
     pub fn set_zoom(&self, hash: &str, z: Zoom) -> Result<()> {
@@ -538,10 +568,14 @@ fn f32_of(x: f64) -> f32 {
 }
 
 /// Attachments, in the columns [`attachment_from`] reads.
-const ATTACHMENTS: &str = "SELECT hash, page, offset, fit, zoom, status, opened_at FROM attachment";
+const ATTACHMENTS: &str = "SELECT a.hash, a.page, a.offset, a.fit, a.zoom, a.status, a.opened_at, b.chapter, b.block, b.char, b.anchor, b.pages FROM attachment a LEFT JOIN book b ON b.hash = a.hash";
 
 fn attachment_from(r: &[Val]) -> AttachmentState {
     let position = r[1].int().map(|page| Position { page: u32_of(page), offset: f32_of(r[2].real().unwrap_or(0.0)) });
+    let book = r[7].int().map(|chapter| {
+        let n = |i: usize| u32_of(r[i].int().unwrap_or(0));
+        BookPlace { chapter: u32_of(chapter), block: n(8), char: n(9), anchor: r[10].text().map(str::to_string), pages: n(11) }
+    });
     let zoom = match (r[3].text().and_then(Fit::parse), r[4].real()) {
         (Some(fit), Some(f)) => Some(Zoom { fit, factor: f32_of(f) }),
         _ => None,
@@ -549,6 +583,7 @@ fn attachment_from(r: &[Val]) -> AttachmentState {
     AttachmentState {
         hash: r[0].text().unwrap_or_default().to_string(),
         position,
+        book,
         zoom,
         status: r[5].text().and_then(ReadingStatus::parse).unwrap_or_default(),
         opened_at: r[6].int(),

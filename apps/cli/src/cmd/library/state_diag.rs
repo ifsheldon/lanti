@@ -127,6 +127,7 @@ fn attachment_json(s: &AttachmentState) -> Value {
     json!({
         "hash": s.hash,
         "position": s.position.map(|p| json!({"page": p.page, "offset": p.offset})),
+        "book": s.book.as_ref().map(|b| json!({"chapter": b.chapter, "block": b.block, "char": b.char, "anchor": b.anchor, "pages": b.pages})),
         "zoom": s.zoom.map(|z| json!({"fit": z.fit.as_str(), "factor": z.factor})),
         "status": s.status.as_str(),
         "opened_at": s.opened_at,

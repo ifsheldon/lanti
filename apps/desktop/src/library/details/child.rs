@@ -152,7 +152,8 @@ fn read(of: &Look) -> Read {
 #[expect(clippy::cast_precision_loss, reason = "a width on the screen")]
 fn first_page(path: &Path, width: u32) -> reader_core::Result<Read> {
     let doc = crate::files::open_document(path, None)?;
-    let mut out = Read { pages: Some(doc.page_count()), ..Read::default() };
+    // A book has as many as its text's size makes.
+    let mut out = Read { pages: (!doc.capabilities().is_reflowable()).then(|| doc.page_count()), ..Read::default() };
     let size = doc.page_size(0)?;
     if size.w > 0.0 && size.h > 0.0 {
         let (wide, tall) = (width as f32, (size.h / size.w).min(TALLEST));

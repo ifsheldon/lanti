@@ -1843,7 +1843,7 @@ impl App {
         let path = saved.path.clone();
         let new = self.add_tab(path.clone());
         let tab = self.tabs.last_mut().unwrap();
-        (tab.view.fit, tab.view.restore) = (Fit::parse(&saved.fit), Some(saved.restore()));
+        (tab.view.fit, tab.view.restore, tab.book.restore_location) = (Fit::parse(&saved.fit), Some(saved.restore()), saved.location.clone());
         (tab.page_theme_override, tab.view.page_theme) = theme;
         self.activate(self.tabs.len() - 1);
         self.start_open(new, path);
@@ -1964,6 +1964,7 @@ impl App {
                 if caps.is_reflowable() {
                     // Reflowable books use the book text options, not PDF Reading mode.
                     tab.reading = Default::default();
+                    crate::book_style::opening(tab);
                 } else {
                     // A document left in reading mode reopens in it (reading::poll, once it's shown).
                     tab.reading.resume = !tab.reading.on && self.reading_docs.contains(&tab.path);
@@ -2223,7 +2224,7 @@ impl App {
             crate::js::closing(self, i);
         }
         // The last view goes on to the next document opened, also once no tab is left.
-        if let Some(v) = self.tabs.get(i).and_then(|t| self.last_view_of(&t.view)) {
+        if let Some(v) = self.tabs.get(i).filter(|t| !crate::book_style::is_book(t)).and_then(|t| self.last_view_of(&t.view)) {
             self.last_view = Some(v);
         }
         // In the split: it ends, and the tab of the other pane stays active.
@@ -2496,7 +2497,7 @@ impl App {
 
     /// The view to carry into a newly opened document: the active tab's, else the last kept.
     pub fn current_last_view(&self) -> Option<session::LastView> {
-        self.tabs.get(self.active).and_then(|t| self.last_view_of(&t.view)).or_else(|| self.last_view.clone())
+        self.tabs.get(self.active).filter(|t| !crate::book_style::is_book(t)).and_then(|t| self.last_view_of(&t.view)).or_else(|| self.last_view.clone())
     }
 
     /// A view's fit, zoom and pages per row, to start documents opened later in: none while its

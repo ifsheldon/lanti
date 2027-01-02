@@ -525,17 +525,44 @@ fn meta(parts: &[&str]) -> String {
     parts.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join(" · ")
 }
 
-/// Where the person is in a paper: the page (from 1) and, once its first page is drawn, how many.
-fn place(s: &App, p: &Paper) -> Option<(usize, Option<usize>)> {
-    let pages = s.library.backend.shelf.borrow().covers.of(&p.path).map(|c| c.pages);
-    let page = remember::store(s).page(p.hash.as_deref()?)? as usize + 1;
-    Some((pages.map_or(page, |n| page.min(n.max(1))), pages))
+/// Where the person is in a paper.
+struct Place {
+    /// The page (from 1) and, once its first page is drawn, how many.
+    page: usize,
+    of: Option<usize>,
+    /// It is a book: its pages are as many as its text's size makes, so what is said is how far of it
+    /// was read.
+    book: bool,
+}
+
+impl Place {
+    fn of(s: &App, p: &Paper) -> Option<Place> {
+        let (page, in_book) = remember::store(s).page(p.hash.as_deref()?)?;
+        let of = match in_book {
+            Some(n) => Some(n as usize),
+            None => s.library.backend.shelf.borrow().covers.of(&p.path).map(|c| c.pages),
+        };
+        let page = page as usize + 1;
+        Some(Place { page: of.map_or(page, |n| page.min(n.max(1))), of, book: in_book.is_some() })
+    }
+
+    /// How far that is, 0 to 1.
+    fn part(&self) -> f32 {
+        let count = |n: usize| f32::from(u16::try_from(n).unwrap_or(u16::MAX));
+        self.of.map_or(0.0, |n| (count(self.page) / count(n.max(1))).min(1.0))
+    }
+
+    fn words(&self) -> String {
+        match self.of {
+            Some(_) if self.book => format!("{:.0}%", self.part() * 100.0),
+            Some(n) => format!("{} / {n}", self.page),
+            None => t::library_shelf_page(self.page),
+        }
+    }
 }
 
 /// How far that is: the accent's, over a groove.
-fn progress((page, pages): (usize, Option<usize>), w: f32, tk: &Tokens) -> El {
-    let count = |n: usize| f32::from(u16::try_from(n).unwrap_or(u16::MAX));
-    let part = pages.map_or(0.0, |n| (count(page) / count(n.max(1))).min(1.0));
+fn progress(part: f32, w: f32, tk: &Tokens) -> El {
     row().w(w).h(4.0).radius(2.0).fill(tk.text_strong.alpha(0.08)).a11y_hidden().child(el().w((w * part).max(4.0)).h(4.0).radius(2.0).fill(tk.accent))
 }
 
@@ -546,16 +573,16 @@ fn paper_card(s: &App, root: &Path, c: &Card, tk: &Tokens, k: &Kit) -> El {
     let shared = s.library.backend.shelf.borrow();
     let cover = shared.covers.of(&p.path);
     let small = k.ty.small.features(crate::chrome::TNUM);
-    let at = place(s, p).filter(|_| c.reading);
-    let foot = match at {
+    let at = Place::of(s, p).filter(|_| c.reading);
+    let foot = match &at {
         Some(at) => {
-            let words = at.1.map_or_else(|| t::library_shelf_page(at.0), |n| [at.0, n].map(|n| n.to_string()).join(" / "));
-            row().w_full().gap(8.0).center_y().child(progress(at, 48.0, tk)).child(text(words).font(small).color(tk.text_muted).dir(rune::Direction::Ltr).truncate().min_w(0.0).shrink())
+            let words = at.words();
+            row().w_full().gap(8.0).center_y().child(progress(at.part(), 48.0, tk)).child(text(words).font(small).color(tk.text_muted).dir(rune::Direction::Ltr).truncate().min_w(0.0).shrink())
         }
         None => text(p.about.clone()).font(small).color(tk.text_muted).truncate().w_full(),
     };
     let read = remember::store(s).opened_at(p.hash.as_deref().unwrap_or_default()).filter(|_| c.reading).and_then(lanti_library::columns::Date::local).map(|d| t::library_shelf_last_read(d.text()));
-    let words: Vec<String> = [Some(p.title.clone()).filter(|t| !t.is_empty()), Some(p.about.clone()).filter(|t| !t.is_empty()), at.and_then(|(page, n)| Some(t::library_shelf_page_of(page, n?))), read].into_iter().flatten().collect();
+    let words: Vec<String> = [Some(p.title.clone()).filter(|t| !t.is_empty()), Some(p.about.clone()).filter(|t| !t.is_empty()), at.filter(|at| !at.book).and_then(|at| Some(t::library_shelf_page_of(at.page, at.of?))), read].into_iter().flatten().collect();
     let words = words.join("\n");
     let (root, paper) = (root.to_path_buf(), p.clone());
     let (menu_root, menu_paper) = (root.clone(), p.clone());

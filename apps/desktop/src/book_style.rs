@@ -286,7 +286,7 @@ fn matches_doc(prefs: &Prefs, doc: &Document) -> bool {
 /// Where the view was when a burst of changes began, for both panes.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Anchors {
-    primary: Option<DocLocation>,
+    pub(crate) primary: Option<DocLocation>,
     second: Option<DocLocation>,
 }
 
@@ -454,7 +454,9 @@ fn view_anchor(doc: &Document, view: &crate::tab::View) -> Option<DocLocation> {
         return None;
     }
     let page = view.layout.page_at(view.scroll[1] + GAP).min(view.layout.len() - 1);
-    let top = ((view.scroll[1] - view.layout.tops[page]) / view.layout.zoom)
+    // A point further down: a view put at a line stands at a whole pixel, which may be a little above
+    // it, and was taken for the line before: back by one with every time the book was opened.
+    let top = ((view.scroll[1] + 1.0 - view.layout.tops[page]) / view.layout.zoom)
         .clamp(0.0, view.layout.sizes[page].h.max(0.0));
     Some(doc.anchor_at(page, Some(top)))
 }
@@ -466,8 +468,16 @@ fn capture_anchors(tab: &Tab, doc: &Document) -> Anchors {
     }
 }
 
+/// The page `loc` is on and how far down it. The words a page starts with are at its very top, its
+/// margin above them: at the words' own height, a page that was whole in the view lost its margin,
+/// and a book just opened moved up by as much once its pages were counted.
+fn locate(doc: &Document, loc: &DocLocation) -> Option<(usize, Option<f32>)> {
+    let (page, top) = doc.locate(loc)?;
+    Some((page, top.filter(|_| doc.anchor_at(page, None) != *loc)))
+}
+
 fn place_at(view: &mut crate::tab::View, doc: &Document, loc: &DocLocation, viewport: [f32; 2], scale: f32) -> bool {
-    let Some((page, top)) = doc.locate(loc) else { return false };
+    let Some((page, top)) = locate(doc, loc) else { return false };
     let n = view.layout.len();
     if n == 0 {
         return false;
@@ -653,8 +663,8 @@ fn set_view_sizes(view: &mut crate::tab::View, sizes: Arc<Vec<reader_core::Size>
 fn swap_document(s: &mut App, tab_id: u64, new_doc: Document, anchors: &Anchors) -> bool {
     let Some(index) = s.tabs.iter().position(|t| t.id == tab_id) else { return false };
     let (vp_default, scale) = (s.viewport, s.scale);
-    let p1 = anchors.primary.as_ref().and_then(|loc| new_doc.locate(loc));
-    let p2 = anchors.second.as_ref().and_then(|loc| new_doc.locate(loc));
+    let p1 = anchors.primary.as_ref().and_then(|loc| locate(&new_doc, loc));
+    let p2 = anchors.second.as_ref().and_then(|loc| locate(&new_doc, loc));
     let hints: Vec<usize> = p1.into_iter().chain(p2).map(|(p, _)| p).collect();
     let sizes = Arc::new(new_doc.page_sizes_quick(&hints).0);
     let last = sizes.len().saturating_sub(1);
@@ -743,6 +753,21 @@ fn swap_document(s: &mut App, tab_id: u64, new_doc: Document, anchors: &Anchors)
     true
 }
 
+/// The tab shows a book, whose text is laid out as the person set it.
+pub(crate) fn is_book(tab: &Tab) -> bool {
+    tab.doc.as_ref().is_some_and(|d| d.capabilities().is_reflowable())
+}
+
+/// A book about to be laid out in its tab. One that wasn't read before shows a page at a time, and
+/// not in the view last used, which was another document's: its pages are a paperback's, and fitted
+/// to a wide window their text is as tall as a headline (600% in one of 2560 points). Nor do other
+/// documents start in a book's view (`App::current_last_view`).
+pub(crate) fn opening(tab: &mut Tab) {
+    if tab.book.restore_location.is_none() && !tab.view.placed {
+        (tab.view.fit, tab.view.restore) = (crate::tab::Fit::Page, None);
+    }
+}
+
 /// Called when a document finishes opening: restore its flow place, apply the book preferences
 /// when they differ from its current layout, and settle provisional pagination in the background.
 pub fn on_opened(s: &mut App, tab_id: u64) {
@@ -791,7 +816,13 @@ pub fn on_opened(s: &mut App, tab_id: u64) {
 
 /// Where a book's tab is, before its document is replaced (`reloaded`): none for other documents.
 pub(crate) fn place(tab: &Tab) -> Option<Anchors> {
-    tab.doc.as_ref().filter(|d| d.capabilities().is_reflowable()).map(|d| capture_anchors(tab, d))
+    tab.doc.as_ref().filter(|_| is_book(tab)).map(|d| capture_anchors(tab, d))
+}
+
+/// The words a book's tab is at. While its text is being laid out anew, those it was at before, where
+/// it goes back to.
+pub(crate) fn words(tab: &Tab) -> Option<DocLocation> {
+    tab.book.anchors.clone().or_else(|| place(tab))?.primary
 }
 
 /// Tab `i`'s book was read again after its file changed, or another tab on it laid it out anew

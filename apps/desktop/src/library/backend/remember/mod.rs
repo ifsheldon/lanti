@@ -43,6 +43,7 @@ use crate::tab::Fit;
 use lanti_library::combine::MainPdf;
 use lanti_library::reading::StatusChange;
 use lanti_library::{kept, reading};
+use reader_core::DocLocation;
 use rune::Tx;
 use rune::time::Instant;
 use std::collections::{HashMap, HashSet};
@@ -54,20 +55,38 @@ use std::time::Duration;
 /// How long quitting waits for the store's thread to write what's left.
 const QUIT_WAIT: Duration = Duration::from_millis(500);
 
+/// Where a book is read to: at these words, and how many pages it had as its text was laid out then.
+#[derive(Clone, Debug)]
+struct InBook {
+    at: DocLocation,
+    pages: u32,
+}
+
 /// What is kept of one attachment.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 struct Kept {
     /// The page (0-based) at the top of the view and how far down it the view starts (0..1).
     place: Option<(u32, f32)>,
+    /// The same of a book, whose pages are others with the next size of its text.
+    book: Option<InBook>,
     zoom: Option<(Fit, f32)>,
     status: Status,
     /// When it was last opened (Unix seconds).
     opened: Option<i64>,
 }
 
+impl Kept {
+    /// Read to where `there` was, unless it has a place already.
+    fn stand_at(&mut self, there: Kept) {
+        if self.place.is_none() {
+            (self.place, self.book) = (there.place, there.book);
+        }
+    }
+}
+
 #[cfg_attr(target_arch = "wasm32", expect(dead_code, reason = "the browser has no store to send it to"))]
 enum Cmd {
-    Place(String, u32, f32),
+    Place(String, u32, f32, Option<InBook>),
     Zoom(String, Fit, f32),
     Status(String, Status),
     Opened(String),
@@ -229,9 +248,11 @@ impl Remember {
         self.kept.get(hash)?.opened
     }
 
-    /// The page (0-based) the attachment with this hash was left at.
-    pub fn page(&self, hash: &str) -> Option<u32> {
-        self.kept.get(hash)?.place.map(|(page, _)| page)
+    /// The page (0-based) the attachment with this hash was left at; of a book, out of how many, which
+    /// its first page doesn't tell.
+    pub fn page(&self, hash: &str) -> Option<(u32, Option<u32>)> {
+        let k = self.kept.get(hash)?;
+        k.place.map(|(page, _)| (page, k.book.as_ref().map(|b| b.pages)))
     }
 
     /// When the store first saw the project at `root`, asking it the first time (with `latest`,
@@ -318,7 +339,7 @@ impl Remember {
         if first {
             k.status = Status::Reading;
         }
-        let k = *k;
+        let k = k.clone();
         // An unread one becomes reading. One that was there before the project was first seen
         // stays read, written as such: the row `Opened` makes would otherwise say unread.
         if first || fresh == Some(Status::Read) {
@@ -374,10 +395,10 @@ impl Backend {
                     for (h, k) in kept {
                         match r.kept.get_mut(&h) {
                             Some(ui) => {
-                                ui.place = ui.place.or(k.place);
                                 ui.zoom = ui.zoom.or(k.zoom);
                                 ui.status = k.status;
                                 ui.opened = ui.opened.max(k.opened);
+                                ui.stand_at(k);
                             }
                             None => {
                                 r.kept.insert(h, k);
@@ -389,7 +410,12 @@ impl Backend {
                 Reply::ReadTo(kept) => {
                     // One known here is as the UI left it, perhaps since that was sent.
                     for (h, k) in kept {
-                        r.kept.entry(h).and_modify(|ui| ui.place = ui.place.or(k.place)).or_insert(k);
+                        match r.kept.get_mut(&h) {
+                            Some(ui) => ui.stand_at(k),
+                            None => {
+                                r.kept.insert(h, k);
+                            }
+                        }
                     }
                 }
                 Reply::Status { asked, hash, kept } => {

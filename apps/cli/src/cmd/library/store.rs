@@ -116,8 +116,17 @@ impl Statuses {
         self.kept.get(item.main_hash()?)?.opened_at
     }
 
-    /// The page (from 1) the item's main attachment was left at.
+    /// The page (from 1) the item's main attachment was left at. Not a book's: its pages are as many
+    /// as the size of its text makes ([`percent`](Self::percent)).
     pub fn page(&self, item: &Item) -> Option<u32> {
-        self.kept.get(item.main_hash()?)?.position.map(|p| p.page + 1)
+        let k = self.kept.get(item.main_hash()?)?;
+        k.position.filter(|_| k.book.is_none()).map(|p| p.page + 1)
+    }
+
+    /// How far of a book was read, 0 to 100.
+    pub fn percent(&self, item: &Item) -> Option<u32> {
+        let k = self.kept.get(item.main_hash()?)?;
+        let (page, pages) = (k.position?.page + 1, k.book.as_ref()?.pages.max(1));
+        Some((page.min(pages).saturating_mul(100) + pages / 2) / pages)
     }
 }

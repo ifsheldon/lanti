@@ -1,8 +1,9 @@
 //! The store itself, on a thread of its own: what it is sent, what it answers.
 
-use super::{Cmd, Kept, Reply};
+use super::{Cmd, InBook, Kept, Reply};
 use crate::tab::Fit;
-use lanti_state::Opened;
+use lanti_state::{BookPlace, Opened};
+use reader_core::DocLocation;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender};
 
@@ -88,7 +89,16 @@ impl Keeper {
 
 /// An attachment's row, as the UI keeps it.
 fn row(a: lanti_state::AttachmentState) -> (String, Kept) {
-    (a.hash, Kept { place: a.position.map(|p| (p.page, p.offset)), zoom: a.zoom.map(|z| (Fit::parse(z.fit.as_str()), z.factor)), status: a.status, opened: a.opened_at })
+    let book = a.book.map(|b| InBook { at: DocLocation::Flow { spine: b.chapter, block: b.block, char_offset: b.char, anchor: b.anchor }, pages: b.pages });
+    (a.hash, Kept { place: a.position.map(|p| (p.page, p.offset)), book, zoom: a.zoom.map(|z| (Fit::parse(z.fit.as_str()), z.factor)), status: a.status, opened: a.opened_at })
+}
+
+/// The same of a book's place, as the store keeps it.
+fn in_store(b: InBook) -> Option<BookPlace> {
+    match b.at {
+        DocLocation::Flow { spine, block, char_offset, anchor } => Some(BookPlace { chapter: spine, block, char: char_offset, anchor, pages: b.pages }),
+        DocLocation::Page { .. } | DocLocation::Named(_) => None,
+    }
 }
 
 /// The store's thread: open it, hand the UI every attachment's row, then write what it's sent.
@@ -109,7 +119,13 @@ pub(super) fn worker(path: Option<PathBuf>, rx: Receiver<Cmd>, tx: Sender<Reply>
     while let Ok(c) = rx.recv() {
         // What is written answers nothing: `with` has said what went wrong.
         match c {
-            Cmd::Place(h, page, offset) => k.with("a reading position", |s| s.set_position(&h, Position { page, offset })),
+            Cmd::Place(h, page, offset, book) => {
+                let (at, place) = (Position { page, offset }, book.and_then(in_store));
+                k.with("a reading position", |s| match &place {
+                    Some(place) => s.set_book_position(&h, at, place),
+                    None => s.set_position(&h, at),
+                })
+            }
             Cmd::Zoom(h, f, factor) => k.with("a zoom", |s| s.set_zoom(&h, Zoom { fit: fit(f), factor })),
             Cmd::Status(h, st) => k.with("a reading status", |s| s.set_status(&h, st)),
             Cmd::Opened(h) => k.with("when an attachment was opened", |s| s.mark_opened(&h)),
