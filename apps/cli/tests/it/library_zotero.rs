@@ -276,6 +276,23 @@ fn marks_in_a_book_come_in_as_marks() {
     assert_eq!(without_ids(&marks("later")), without_ids(&placed));
 }
 
+/// A book from anyone can name a long text and then say that name a thousand times: read so, one of
+/// 100 KB took all the memory there was.
+#[test]
+fn a_book_that_grows_as_it_is_read_is_not_read() {
+    let (dir, root) = project("zotero-book-grows");
+    let src = tmp("zotero-book-grows-src");
+    let z = Zotero::new(&src);
+    let path = book_from(&src, "b.epub", "<dc:title>A book</dc:title>", &format!("<!DOCTYPE html [<!ENTITY a \"{}\">]>", "x".repeat(1000)), &format!("<p>Some words.</p><p>{}</p>", "&a;".repeat(1000)));
+    z.item(1, "book", &[("title", "grows"), ("citationKey", "grows")], None);
+    z.file(2, Some(1), "application/epub+zip", "storage:b.epub", Some(&std::fs::read(path).unwrap()));
+    // Without its words, which would find it too.
+    z.mark(3, 2, 1, ["", "", "#2ea8e5"], r#"{"type":"FragmentSelector","value":"epubcfi(/6/2!/4/2,/1:0,/1:4)"}"#);
+    import(&dir, &root, &z, &[]);
+    let marks = std::fs::read_to_string(dir.join("refs/grows/annotation.jsonc")).unwrap();
+    assert!(marks.contains(r#""unlocated": true"#), "{marks}");
+}
+
 /// An identifier in its field and again in Extra, where Zotero's own plugins and older versions
 /// put it: the item comes in whole, and a second, different one stays with the remarks.
 #[test]

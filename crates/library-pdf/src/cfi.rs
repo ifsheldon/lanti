@@ -20,6 +20,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 const MOST_NODES: u32 = 2_000_000;
 
 /// One that was read: a chapter, and two points of its document.
+/// The longest name XHTML has for a character, and what is around it.
+const LONGEST_NAME: usize = 33;
+/// The field of a mark that is where another program has it, until the book is there.
+pub const FIELD: &str = "cfi";
 #[derive(Clone, Debug)]
 pub struct Cfi {
     chapter: u32,
@@ -111,7 +115,8 @@ fn without_names(xml: &str) -> String {
     let mut rest = xml;
     while let Some((before, from)) = rest.split_once('&') {
         out.push_str(before);
-        let name = from.split_once(';').map(|(name, _)| name).filter(|n| !n.is_empty() && n.len() < 32 && n.bytes().all(|b| b.is_ascii_alphanumeric()));
+        // Not looked for to the end of the chapter: one of 2 MB with nothing but `&` took minutes.
+        let name = from.bytes().take(LONGEST_NAME).position(|b| b == b';').and_then(|n| from.get(..n)).filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_alphanumeric()));
         rest = match name.filter(|n| !matches!(*n, "amp" | "lt" | "gt" | "quot" | "apos")).and_then(|n| from.get(n.len() + 1..).map(|after| (n, after))) {
             Some((name, after)) => {
                 out.push_str(&unescape_html(&format!("&{name};")).replace('&', "&amp;"));
@@ -131,6 +136,11 @@ impl Source {
     fn parse(xml: &str) -> Option<Source> {
         let options = || ParsingOptions { allow_dtd: true, nodes_limit: MOST_NODES, ..ParsingOptions::default() };
         let named;
+        // What it names itself can be long, and said again and again: 107 KB came to more than there was
+        // memory for. Hardly any book names anything.
+        if xml.contains("<!ENTITY") {
+            return None;
+        }
         let doc = match roxmltree::Document::parse_with_options(xml, options()) {
             Ok(doc) => doc,
             Err(_) => {
@@ -177,7 +187,7 @@ impl Source {
         let mut e = self.elements.first()?;
         for n in &p.steps {
             if n % 2 == 0 {
-                e = e.elements.get(n / 2 - 1).and_then(|i| self.elements.get(*i))?;
+                e = (n / 2).checked_sub(1).and_then(|n| e.elements.get(n)).and_then(|i| self.elements.get(*i))?;
                 continue;
             }
             let Some((at, text)) = e.texts.get(n / 2).and_then(|i| self.texts.get(*i)) else { return Some(e.at) };

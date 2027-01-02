@@ -214,6 +214,11 @@ pub fn password_file(dir: &std::path::Path, pw: &str) -> String {
 
 /// A book of one chapter, whose package has `meta` in it.
 pub fn book(dir: &Path, name: &str, meta: &str, chapter: &str) -> PathBuf {
+    book_from(dir, name, meta, "", chapter)
+}
+
+/// [`book`], with this at the start of the chapter's file.
+pub fn book_from(dir: &Path, name: &str, meta: &str, start: &str, chapter: &str) -> PathBuf {
     use std::io::Write;
     let path = dir.join(name);
     let mut z = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
@@ -223,7 +228,7 @@ pub fn book(dir: &Path, name: &str, meta: &str, chapter: &str) -> PathBuf {
         ("META-INF/container.xml", "<container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\"><rootfiles><rootfile full-path=\"c.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>".to_string()),
         ("c.opf", format!("<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"i\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\">{meta}</metadata><manifest><item id=\"n\" href=\"n.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/><item id=\"a\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"a\"/></spine></package>")),
         ("n.xhtml", xhtml("<nav epub:type=\"toc\"><ol><li><a href=\"a.xhtml\">One</a></li></ol></nav>")),
-        ("a.xhtml", xhtml(chapter)),
+        ("a.xhtml", format!("{start}{}", xhtml(chapter))),
     ] {
         z.start_file(name, zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored)).unwrap();
         z.write_all(text.as_bytes()).unwrap();
