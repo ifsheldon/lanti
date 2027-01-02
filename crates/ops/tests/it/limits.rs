@@ -90,3 +90,32 @@ fn hostile_cross_references_fail_cleanly() {
         case();
     }
 }
+
+/// A page with a word on it and, from object 6, `more`: numbered from 6 in `catalog`.
+fn one_page(catalog: &str, more: impl IntoIterator<Item = String>) -> Vec<u8> {
+    let mut objects = vec![
+        format!("<</Type /Catalog /Pages 2 0 R {catalog}>>"),
+        "<</Type /Pages /Kids [3 0 R] /Count 1>>".into(),
+        "<</Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R /Resources <</Font <</F1 5 0 R>>>> /Annots [6 0 R]>>".into(),
+        "<</Length 36>>\nstream\nBT /F1 12 Tf 10 50 Td (Secret) Tj ET \nendstream".into(),
+        "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>".into(),
+        "<</Type /Annot /Subtype /Widget /FT /Tx /T (w) /Rect [0 40 90 70]>>".to_string(),
+    ];
+    objects.extend(more);
+    let objects: Vec<&[u8]> = objects.iter().map(|o| o.as_bytes()).collect();
+    pdf(&objects, |o| {
+        let rows: String = o.iter().map(|o| format!("{o:010} 00000 n \n")).collect();
+        format!("xref\n0 {0}\n0000000000 65535 f \n{rows}trailer\n<</Size {0} /Root 1 0 R>>", o.len() + 1).into_bytes()
+    })
+}
+
+/// Fields written inline have no number to be known by: with one array of kids for both of them at
+/// every level, the form had 2^31 fields, and listing them took all the memory there was.
+#[test]
+fn inline_fields_that_share_their_kids_are_read_once() {
+    let kids = (8..=38).map(|next| format!("[<</T (a) /Kids {next} 0 R>> <</T (b) /Kids {next} 0 R>>]"));
+    let file = one_page("/AcroForm <</Fields 7 0 R>>", kids.chain(["[<</T (end) /FT /Tx /V (last)>>]".into()]));
+    let form = Inspector::open(Arc::new(Bytes::Owned(file)), None).unwrap().form();
+    assert!(form.fields.iter().any(|f| f.value == Some("last".into())), "the field at the end is listed");
+    assert!(form.fields.len() < 100, "{} fields", form.fields.len());
+}

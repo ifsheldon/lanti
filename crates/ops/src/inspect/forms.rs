@@ -2,7 +2,7 @@
 
 use super::{Inspector, id_str, name, page_transform, rect_of, text, user_rect};
 use crate::util::{decode_text, rect4};
-use hayro_interpret::hayro_syntax::object::{Array, Dict, Object, ObjectIdentifier};
+use hayro_interpret::hayro_syntax::object::{Array, Dict, MaybeRef, Object, ObjectIdentifier};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 
@@ -271,7 +271,10 @@ impl Inspector {
             inh.ff = ff;
         }
         // Kids with their own names are child fields; kids without are this field's widgets.
-        let kids = d.get::<Array<'a>>(b"Kids").map(|a| self.dict_entries(a)).unwrap_or_default();
+        // An array of them is gone into once: kids written inline have no number for `seen` to know
+        // them by, and one array that two fields share at every level would double the walk at each.
+        let shared = matches!(d.get_raw::<Array<'a>>(b"Kids"), Some(MaybeRef::Ref(r)) if !seen.insert(r.into()));
+        let kids = d.get::<Array<'a>>(b"Kids").filter(|_| !shared).map(|a| self.dict_entries(a)).unwrap_or_default();
         let (children, mut widgets): (Vec<_>, Vec<_>) = kids.into_iter().partition(|(k, _)| k.contains_key(b"T"));
         if !children.is_empty() {
             ancestors.push((d.clone(), d_ref));
