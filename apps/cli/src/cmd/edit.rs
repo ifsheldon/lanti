@@ -982,7 +982,8 @@ fn compress_run(command: &str, e: &EditFiles, g: &Global, images: Option<(f32, u
     if e.write.incremental {
         return Err(Fail::usage("compress writes the whole file: --incremental doesn't apply"));
     }
-    const UNCHANGED: &str = "the rewritten file wasn't smaller; the input is written unchanged (--force keeps the rewrite)";
+    // `optimize` has no --force.
+    let unchanged = format!("the rewritten file wasn't smaller; the input is written unchanged{}", if command == "compress" { " (--force keeps the rewrite)" } else { "" });
     let level = match images {
         None => edit::compress::Level::Lossless,
         Some((max_dpi, quality)) => edit::compress::Level::Custom { max_dpi, quality },
@@ -1037,7 +1038,7 @@ fn compress_run(command: &str, e: &EditFiles, g: &Global, images: Option<(f32, u
                     })?;
                 } else {
                     let _ = std::fs::remove_file(&tmp);
-                    warnings.push(UNCHANGED.into());
+                    warnings.push(unchanged.clone());
                     // In place: the input is already there, untouched. Elsewhere: its bytes
                     // written whole, through a temporary name of its own (never a fixed one
                     // beside the target, where a symlink could be planted).
@@ -1056,7 +1057,7 @@ fn compress_run(command: &str, e: &EditFiles, g: &Global, images: Option<(f32, u
                 if made.smaller() || force {
                     crate::out::emit(&bytes)?;
                 } else {
-                    warnings.push(UNCHANGED.into());
+                    warnings.push(unchanged.clone());
                     crate::out::emit(input.bytes.as_ref().as_ref())?;
                 }
             }
