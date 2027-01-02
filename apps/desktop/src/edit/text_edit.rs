@@ -589,7 +589,7 @@ pub(super) fn open_first_para_for_test(s: &mut App, page: usize) -> bool {
         return false;
     }
     let rect = lines.iter().copied().reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]).unwrap();
-    let p = Para { lines, rect, size: 12.0, font: String::new(), why: None, move_why: None };
+    let p = Para { found: 0, lines, rect, size: 12.0, font: String::new(), why: None, move_why: None };
     open_para(s, page, p, [rect[0], rect[1]]);
     s.edit.te.open.is_some()
 }

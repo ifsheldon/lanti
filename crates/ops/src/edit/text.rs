@@ -2043,6 +2043,9 @@ fn median(mut v: Vec<f64>) -> Option<f64> {
 /// changes a line at a time, where it does.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PageBlock {
+    /// Its place among the blocks found (after `manual`'s splits and joins): one drawn only in
+    /// invisible text has no outline, so the ones after it come earlier here than there.
+    pub found: usize,
     pub lines: Vec<[f64; 4]>,
     pub rect: [f64; 4],
     pub size: f64,
@@ -2095,7 +2098,7 @@ pub fn page_blocks(d: &EditDoc, page: usize, mut found: Vec<(Vec<[f64; 4]>, Opti
     let pt = PageText::new(d, page)?;
     let checked = pt.blocks(&lines);
     let mut out = Vec::new();
-    for ((lines, why), b) in found.into_iter().zip(checked) {
+    for (found, ((lines, why), b)) in found.into_iter().zip(checked).enumerate() {
         // A block drawn only in invisible text (an OCR layer's) isn't an editor outline: no box to
         // drag, click or change.
         let matches = |i: usize, r: &[f64; 4]| {
@@ -2112,7 +2115,7 @@ pub fn page_blocks(d: &EditDoc, page: usize, mut found: Vec<(Vec<[f64; 4]>, Opti
         let why = why.or(b.line_only).or_else(|| b.align.is_none().then(|| "It can't be told how its lines are set.".to_string()));
         let selected: Vec<&Show> = block::block_runs(&pt, &lines).into_iter().filter_map(|i| pt.w.shows.get(i)).collect();
         let move_why = block::move_refusal(&pt.w, &selected);
-        out.push(PageBlock { lines, rect, size: b.size, font: b.font, why, move_why });
+        out.push(PageBlock { found, lines, rect, size: b.size, font: b.font, why, move_why });
     }
     Ok(out)
 }

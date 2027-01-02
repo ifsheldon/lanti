@@ -97,7 +97,7 @@ pub fn replace(d: &mut EditDoc, view: &Document, hits: &[Match], with: &str, can
         let found = text_blocks(view, page, &pass, cancel)?;
         let lines: Vec<(Vec<[f64; 4]>, Option<String>)> = found.iter().map(|b| (b.lines.iter().map(|l| rect64(&l.rect)).collect(), b.line_only().map(str::to_string))).collect();
         let blocks = text::page_blocks(d, page, lines, &[])?;
-        // Each match's unit: its paragraph (a block's index), or its line (its top), its runs
+        // Each match's unit: its paragraph (its index in `blocks`), or its line (its top), its runs
         // edited together (their matches' places read before any of them changes).
         let mut units: Vec<(f64, Option<usize>, Vec<Named>)> = Vec::new();
         for (i, h) in hits.iter().enumerate().filter(|(_, h)| h.page == page) {
@@ -113,7 +113,7 @@ pub fn replace(d: &mut EditDoc, view: &Document, hits: &[Match], with: &str, can
                 })
                 .min_by_key(|&(_, span)| span)
                 .map(|(k, _)| k);
-            let block = within.filter(|&k| blocks[k].why.is_none());
+            let block = within.and_then(|k| blocks.iter().position(|b| b.found == k)).filter(|&k| blocks[k].why.is_none());
             let top = block.map_or(h.rects.first().map_or(0.0, |r| r[1]), |k| blocks[k].rect[1]);
             match units.iter_mut().find(|u| u.1 == block && (block.is_some() || (u.0 - top).abs() < 1.0)) {
                 Some(u) => u.2.push((i, h, t)),
@@ -124,7 +124,7 @@ pub fn replace(d: &mut EditDoc, view: &Document, hits: &[Match], with: &str, can
         for (_, block, list) in units {
             let r = match block {
                 Some(k) => {
-                    let block_chars: Vec<std::ops::Range<usize>> = found[k].lines.iter().map(|l| l.chars.clone()).collect();
+                    let block_chars: Vec<std::ops::Range<usize>> = found[blocks[k].found].lines.iter().map(|l| l.chars.clone()).collect();
                     in_block(d, page, &blocks[k].lines, &block_chars, &tp, &list, with)
                 }
                 None => in_runs(d, page, &tp, &list, with),
@@ -369,7 +369,8 @@ fn run_of<'a>(runs: &'a [Run], rects: &[[f64; 4]], t: &str, dir: (f64, f64)) -> 
         let h = a[2].min(r[2]) - a[0].max(r[0]);
         v > 0.5 * (a[3] - a[1]).min(r[3] - r[1]) && h > 0.0
     };
-    let under: Vec<&Run> = runs.iter().filter(|x| !x.text.trim().is_empty() && on(&x.rect)).collect();
+    // Changing an OCR layer's run would say it's done while the page still shows the old words.
+    let under: Vec<&Run> = runs.iter().filter(|x| x.visible && !x.text.trim().is_empty() && on(&x.rect)).collect();
     let Some(run) = under.iter().copied().find(|x| x.text.contains(t)) else {
         return Err(match under.len() {
             0 => (Refused::Other, "no text run of the page's content holds it (it may be an OCR layer's or a form's)".into()),

@@ -19,8 +19,12 @@ use rune::{El, TextEdit, Transition, Tx, el, row, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Toast};
 use rune_theme_opencode::icons as ic;
 use std::ops::Range;
-use std::sync::mpsc::{Receiver, channel};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
+
+/// Why a replace failed whose worker panicked, or never started.
+const DIED: &str = "something went wrong inside the app";
 
 /// How long a toast with nothing to fix stays, unless the pointer rests on it.
 const SHOWN: Duration = Duration::from_secs(5);
@@ -137,7 +141,9 @@ pub fn run(s: &mut App, all: bool) {
     let waker = s.waker.clone();
     let _ = crate::background::spawn("replace", move || {
         let before = doc.history().len();
-        let did = replace_in(&mut doc, &base, &which, &with);
+        // A page that ends it by a panic is a failure like any other: without an answer the bar
+        // would wait for it, and Replace do nothing, until the app is started again.
+        let did = catch_unwind(AssertUnwindSafe(|| replace_in(&mut doc, &base, &which, &with))).unwrap_or_else(|_| Err(DIED.into()));
         let _ = tx.send(did.map(|(replaced, refused)| Did { replaced, refused, after: (doc.history().len() > before).then_some(doc) }));
         if let Some(w) = waker {
             w();
@@ -178,7 +184,11 @@ fn replace_in(doc: &mut EditDoc, base: &Document, which: &Which, with: &str) -> 
 /// A replace's answer: its operations applied as one step, and what it did in the toast.
 pub fn poll(s: &mut App) -> bool {
     let Some(Running { doc, rev, first_source, rx }) = &s.edit.rp.running else { return false };
-    let Ok(r) = rx.try_recv() else { return false };
+    let r = match rx.try_recv() {
+        Ok(r) => r,
+        Err(TryRecvError::Empty) => return false,
+        Err(TryRecvError::Disconnected) => Err(DIED.into()),
+    };
     let (doc, rev, first_source) = (*doc, *rev, *first_source);
     s.edit.rp.running = None;
     let Some(i) = s.tabs.iter().position(|t| t.id == doc) else { return true };

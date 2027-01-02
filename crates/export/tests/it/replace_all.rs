@@ -309,3 +309,47 @@ fn lines_text_and_markdown_handle_drawn_and_undrawn_soft_hyphens() {
     assert!(uplain.contains("foobar"), "undrawn mid-line U+00AD became '-': {uplain:?}");
     assert!(uplain.contains("multiaccount"), "undrawn line-end U+00AD emitted '-': {uplain:?}");
 }
+
+/// A scan's invisible layer of recognised text is found but can't be edited, so it isn't among the
+/// page's blocks: the paragraphs after it were taken for the ones before them, and the last ended
+/// the program.
+#[test]
+fn invisible_text_does_not_shift_the_paragraphs_after_it() {
+    let lines = [
+        (3, 700, "This scanned page was read by text recognition."),
+        (3, 686, "Its words are an invisible layer over the picture."),
+        (0, 400, "A typed stamp paragraph which has the word alpha in it"),
+        (0, 386, "and goes on for one more line of the same width here."),
+        (0, 300, "Another paragraph down here with the word beta in it is"),
+        (0, 286, "set the same way and has two lines also, as one sees."),
+    ];
+    let page = |lines: &[(i32, i32, &str)]| {
+        let c: String = lines.iter().map(|(tr, y, t)| format!("BT {tr} Tr /F1 11 Tf 72 {y} Td ({t}) Tj ET\n")).collect();
+        pdf(&[
+            "<< /Type /Catalog /Pages 2 0 R >>".into(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".into(),
+            format!("<< /Length {} >>\nstream\n{c}\nendstream", c.len()),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".into(),
+        ])
+    };
+    // As the find bar has them: the page's own hits, with their places in its characters.
+    let hit = |view: &Document, query: &str| {
+        let tp = view.text_page(0).unwrap();
+        let h = tp.find(query, Default::default()).remove(0);
+        let rects = tp.range_rects(h.start..h.end).iter().map(|r| [r.x0 as f64, r.y0 as f64, r.x1 as f64, r.y1 as f64]).collect();
+        Match { page: 0, start: h.start, end: h.end, rects }
+    };
+    let (view, mut d) = open(page(&lines));
+    let hits = ["words", "alpha", "beta"].map(|query| hit(&view, query));
+    let done = replace::replace(&mut d, &view, &hits, "gamma", &CancelToken::new()).unwrap();
+    assert_eq!((done.replaced, done.refused.len()), (2, 1), "{:?}", done.refused);
+    assert_eq!(done.refused[0].index, 0, "the layer's own match is refused");
+    let now = view.with_overlay(d.overlay().unwrap()).unwrap().text_page(0).unwrap().text();
+    assert!(now.contains("Its words are") && !now.contains("alpha") && !now.contains("beta") && now.matches("the word gamma in").count() == 2, "{now}");
+    // A page that is a scan alone: nothing of it can be edited, and that is said.
+    let (view, mut d) = open(page(&lines[..2]));
+    let hits = [hit(&view, "words")];
+    let done = replace::replace(&mut d, &view, &hits, "gamma", &CancelToken::new()).unwrap();
+    assert_eq!((done.replaced, done.refused.len()), (0, 1));
+}
